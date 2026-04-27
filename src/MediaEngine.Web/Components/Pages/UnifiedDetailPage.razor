@@ -1,0 +1,90 @@
+@page "/details/{EntityType}/{Id:guid}"
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.Details
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient ApiClient
+@inject NavigationManager Nav
+
+@namespace MediaEngine.Web.Components.Pages
+
+<PageTitle>@((_detail?.Title ?? "Details")) - Tuvima Library</PageTitle>
+
+@if (_loading)
+{
+    <div class="tl-detail-page">
+        <div class="tl-glass-panel">
+            <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+        </div>
+    </div>
+}
+else if (_detail is null)
+{
+    <div class="tl-detail-page">
+        <div class="tl-glass-panel">
+            <MudText Typo="Typo.h5">Detail page not found</MudText>
+            <MudText Typo="Typo.body2">This item could not be loaded from your library.</MudText>
+        </div>
+    </div>
+}
+else
+{
+    <DetailPage Model="_detail" OnActionSelected="HandleActionAsync" />
+}
+
+@code {
+    [Parameter] public string EntityType { get; set; } = string.Empty;
+    [Parameter] public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "context")]
+    public string? Context { get; set; }
+
+    private DetailPageViewModel? _detail;
+    private bool _loading = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _detail = null;
+
+        if (!TryParseEntityType(EntityType, out var entityType))
+        {
+            _loading = false;
+            return;
+        }
+
+        var context = ParseContext(Context);
+        _detail = await ApiClient.GetDetailPageAsync(entityType, Id, context);
+        _loading = false;
+    }
+
+    private Task HandleActionAsync(DetailAction action)
+    {
+        if (!string.IsNullOrWhiteSpace(action.Route))
+            Nav.NavigateTo(action.Route);
+
+        return Task.CompletedTask;
+    }
+
+    private static bool TryParseEntityType(string value, out DetailEntityType entityType)
+    {
+        var normalized = value.Replace("-", string.Empty, StringComparison.Ordinal).Replace("_", string.Empty, StringComparison.Ordinal);
+        if (normalized.Contains("podcast", StringComparison.OrdinalIgnoreCase))
+        {
+            entityType = default;
+            return false;
+        }
+
+        return Enum.TryParse(normalized, ignoreCase: true, out entityType);
+    }
+
+    private static DetailPresentationContext ParseContext(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return DetailPresentationContext.Default;
+
+        var normalized = value.Replace("-", string.Empty, StringComparison.Ordinal).Replace("_", string.Empty, StringComparison.Ordinal);
+        return Enum.TryParse(normalized, ignoreCase: true, out DetailPresentationContext context)
+            ? context
+            : DetailPresentationContext.Default;
+    }
+}
