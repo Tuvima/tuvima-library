@@ -41,6 +41,7 @@ public static class FileSourceMutationPolicyFactory
             isDestination: string.Equals(library.PrimaryDestination?.Id, source.Id, StringComparison.OrdinalIgnoreCase),
             isMergeTarget,
             LibraryFileHandlingResolver.ResolveWriteTags(library.WriteTags, source.WriteTagsOverride),
+            library.WriteNfo,
             allowDelete,
             isMergeJob,
             source.ScanEnabled);
@@ -73,6 +74,7 @@ public static class FileSourceMutationPolicyFactory
             isDestination: string.Equals(library.PrimaryDestination?.Id, source.Id, StringComparison.OrdinalIgnoreCase),
             isMergeTarget,
             LibraryFileHandlingResolver.ResolveWriteTags(library.OrganizationPolicy.WriteTags, source.FileHandlingOverride?.WriteTags),
+            library.OrganizationPolicy.WriteNfo,
             allowDelete,
             isMergeJob,
             source.ScanEnabled);
@@ -92,6 +94,7 @@ public static class FileSourceMutationPolicyFactory
         bool isDestination,
         bool isMergeTarget,
         bool writeTags,
+        bool writeNfo,
         bool allowDelete,
         bool isMergeJob,
         bool scanEnabled)
@@ -107,6 +110,7 @@ public static class FileSourceMutationPolicyFactory
             AllowMove = managed,
             AllowRename = managed,
             AllowMetadataWriteback = managed && writeTags,
+            AllowNfoWrite = managed && writeNfo,
             AllowDelete = managed && allowDelete,
             AllowAsDestination = managed && (isDestination || isMergeTarget),
             IsMergeJob = isMergeJob,

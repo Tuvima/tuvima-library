@@ -50,6 +50,18 @@ public sealed class LibraryFileHandlingTests
     }
 
     [Fact]
+    public void ALibraryOrganizationPolicyWritesNoNfoFilesByDefaultAndKeepsTheChoiceUnderItsWireName()
+    {
+        Assert.False(new LibraryOrganizationPolicyConfig().WriteNfo);
+        Assert.False(JsonSerializer.Deserialize<LibraryOrganizationPolicyConfig>("{\"mode\":\"keep_original_names\"}")!.WriteNfo);
+
+        var json = JsonSerializer.Serialize(new LibraryOrganizationPolicyConfig { WriteNfo = true });
+
+        Assert.Contains("\"write_nfo\":true", json, StringComparison.Ordinal);
+        Assert.True(JsonSerializer.Deserialize<LibraryOrganizationPolicyConfig>(json)!.WriteNfo);
+    }
+
+    [Fact]
     public void AFolderWithScanningOffIsNotScannableButStillCatalogued()
     {
         var paused = Source(A);

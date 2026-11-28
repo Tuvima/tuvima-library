@@ -210,6 +210,7 @@ public sealed class CoreSettingsWireContractTests
                     MediaTypes = ["Movies"],
                     IsVault = true,
                     FileHandling = new LibraryFileHandlingDto { DuplicatePolicy = "keep_both" },
+                    OrganizationPolicy = new LibraryOrganizationPolicyDto { WriteNfo = true },
                     Sources =
                     [
                         new LibrarySourceDto
@@ -238,6 +239,7 @@ public sealed class CoreSettingsWireContractTests
         var library = storage.Libraries.Single();
         Assert.True(library.IsVault);
         Assert.Equal("keep_both", library.FileHandling.DuplicatePolicy);
+        Assert.True(library.OrganizationPolicy.WriteNfo);
         Assert.False(library.Sources[0].ScanEnabled);
         Assert.Equal("keep_one", library.Sources[0].FileHandlingOverride!.DuplicatePolicy);
         Assert.False(library.Sources[0].FileHandlingOverride!.WriteTags);
@@ -247,11 +249,14 @@ public sealed class CoreSettingsWireContractTests
         var dto = contract.Libraries.Single();
         Assert.True(dto.IsVault);
         Assert.Equal("keep_both", dto.FileHandling.DuplicatePolicy);
+        Assert.True(dto.OrganizationPolicy.WriteNfo);
         Assert.False(dto.Sources[0].ScanEnabled);
         Assert.Equal("keep_one", dto.Sources[0].FileHandlingOverride!.DuplicatePolicy);
         Assert.False(dto.Sources[0].FileHandlingOverride!.WriteTags);
         var json = JsonSerializer.Serialize(contract, JsonOptions);
         Assert.Contains("\"vault\":true", json, StringComparison.Ordinal);
+        Assert.Contains("\"write_nfo\":true", json, StringComparison.Ordinal);
+        Assert.Contains("\"write_nfo\":false", JsonSerializer.Serialize(new LibraryOrganizationPolicyDto(), JsonOptions), StringComparison.Ordinal);
         Assert.Contains("\"scan_enabled\":false", json, StringComparison.Ordinal);
         Assert.Contains("\"file_handling_override\":{\"duplicate_policy\":\"keep_one\",\"write_tags\":false}", json, StringComparison.Ordinal);
     }
