@@ -71,6 +71,7 @@ public static class LibraryFolderEntryFactory
             Id = library.Id,
             Name = library.Name,
             WriteTags = library.OrganizationPolicy.WriteTags,
+            WriteNfo = library.OrganizationPolicy.WriteNfo,
             OrganizationMode = library.OrganizationPolicy.Mode,
             CustomOrganizationTemplate = library.OrganizationPolicy.CustomTemplate,
             Kind = library.Kind,
