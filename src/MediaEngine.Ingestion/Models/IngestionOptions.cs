@@ -18,6 +18,9 @@ public sealed class LibraryFolderEntry
 
     /// <summary>Write tags into this library's media files (managed folders only; see the mutation policy).</summary>
     public bool WriteTags { get; init; } = true;
+
+    /// <summary>Write Library's own NFO files beside this library's films and episodes (managed folders only).</summary>
+    public bool WriteNfo { get; init; }
     public string OrganizationMode { get; init; } = LibraryOrganizationModes.TuvimaStandard;
     public string? CustomOrganizationTemplate { get; init; }
 

@@ -76,6 +76,7 @@ public static class MediaEngineIngestionServiceCollectionExtensions
         services.TryAddSingleton<WriteBackService>();
         services.TryAddSingleton<IWriteBackService>(sp => sp.GetRequiredService<WriteBackService>());
         services.TryAddSingleton<IWriteBackOutcomeService>(sp => sp.GetRequiredService<WriteBackService>());
+        services.TryAddSingleton<INfoSidecarWriter, NfoSidecarWriter>();
         services.TryAddSingleton<IBackgroundWorker, BackgroundWorker>();
         services.TryAddSingleton<IOrganizationGate, OrganizationGate>();
         services.TryAddSingleton<IImportFolderService, ImportFolderService>();

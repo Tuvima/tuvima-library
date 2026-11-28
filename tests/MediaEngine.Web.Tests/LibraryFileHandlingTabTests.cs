@@ -60,15 +60,15 @@ public sealed class LibraryFileHandlingTabTests : AsyncBunitContext
         _dialogs = Render<AppDialogHost>();
     }
 
-    private static LibraryFolderDto Library(bool vault = false, string mode = "keep_original_names", bool managed = false, bool tags = false) => new()
+    private static LibraryFolderDto Library(bool vault = false, string mode = "keep_original_names", bool managed = false, bool tags = false, bool nfo = false, string kindKey = "movies") => new()
     {
         Id = LibraryId,
         Name = "Movies",
-        KindKey = "movies",
+        KindKey = kindKey,
         Area = "watch",
         MediaTypes = ["Movies"],
         IsVault = vault,
-        OrganizationPolicy = new() { Mode = mode, WriteTags = tags },
+        OrganizationPolicy = new() { Mode = mode, WriteTags = tags, WriteNfo = nfo },
         Sources =
         [
             new()
@@ -352,5 +352,104 @@ public sealed class LibraryFileHandlingTabTests : AsyncBunitContext
 
         var link = cut.FindAll("a").Single(anchor => Text(anchor) == "How writing metadata works");
         Assert.Contains("guides/library-settings/#when-changes-reach-your-files", link.GetAttribute("href"), StringComparison.Ordinal);
+    }
+
+    private const string NfoHelp = "A small text file beside each film or episode, so Kodi, Jellyfin and Emby recognize it, in folders Library may change.";
+
+    private static string RowLine(IRenderedComponent<LibraryFileHandlingTab> cut, string label) =>
+        Text(cut.FindAll(".app-switch-row").Single(row => row.QuerySelector(".app-switch-row__label")!.TextContent == label));
+
+    [Fact]
+    public void AMoviesLibraryShowsWriteNfoFilesAsTheThirdRowOfFileChanges_OffByDefault_WithItsHelpLine()
+    {
+        var cut = Open();
+
+        var rows = cut.FindAll(".library-handling__card")[1].QuerySelectorAll(".app-switch-row__label").Select(label => label.TextContent).ToArray();
+        Assert.Equal(["Rename or move files automatically", "Write metadata into media files", "Write NFO files"], rows);
+        Assert.False(Switch(cut, "Write NFO files").HasAttribute("checked"));
+        Assert.False(Switch(cut, "Write NFO files").HasAttribute("disabled"));
+        Assert.Contains(NfoHelp, RowLine(cut, "Write NFO files"), StringComparison.Ordinal);
+        Assert.Contains("Writing metadata waits for a regular pass over your files.", Text(cut.FindAll(".library-handling__note")[0]), StringComparison.Ordinal);
+        Assert.DoesNotContain("NFO files waits", Text(cut.FindAll(".library-handling__note")[0]), StringComparison.Ordinal);
+        Assert.Equal("Files stay exactly where they are and keep their names.", Text(cut.FindAll(".library-handling__example")[1].QuerySelector("code")!));
+        Assert.Empty(cut.FindAll(".app-save-bar"));
+    }
+
+    [Fact]
+    public void SwitchingWriteNfoFilesOnChangesTheNoteAndTheExampleAndOffersSaveChanges()
+    {
+        var cut = Open();
+
+        Switch(cut, "Write NFO files").Change(true);
+
+        var note = Text(cut.FindAll(".library-handling__note")[0]);
+        Assert.StartsWith("Writing metadata and NFO files waits for a regular pass over your files. An NFO file that is already there is left alone.", note, StringComparison.Ordinal);
+        Assert.Equal("Dune (2021).mkv gets Dune (2021).nfo beside it, with its title, year, description and IDs.", Text(cut.FindAll(".library-handling__example")[1].QuerySelector("code")!));
+        Assert.NotEmpty(cut.FindAll(".app-save-bar"));
+    }
+
+    [Fact]
+    public void ATvLibraryExampleSaysEachEpisodeAndTheShowFolderGetAnNfo()
+    {
+        _library = Library(nfo: true, kindKey: "tv");
+        var cut = Open();
+
+        Assert.True(Switch(cut, "Write NFO files").HasAttribute("checked"));
+        Assert.Equal("Each episode gets an NFO beside it and the show folder gets tvshow.nfo.", Text(cut.FindAll(".library-handling__example")[1].QuerySelector("code")!));
+    }
+
+    [Fact]
+    public void AWriteNfoFilesRowIsNotShownForBooksMusicOrOtherLibraries()
+    {
+        foreach (var kind in new[] { "books", "music", "other_videos", "photos" })
+        {
+            _library = Library(nfo: true, kindKey: kind);
+            var cut = Open();
+
+            Assert.DoesNotContain(cut.FindAll(".app-switch-row__label"), label => label.TextContent == "Write NFO files");
+            Assert.DoesNotContain("NFO", cut.FindAll(".library-handling__card")[1].TextContent, StringComparison.Ordinal);
+            Assert.StartsWith("Both are off until you switch them on.", Text(cut.FindAll(".library-handling__card")[1].QuerySelector(".app-settings-group__helper") ?? cut.FindAll(".library-handling__card")[1]), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void WithNoFolderLibraryMayChangeTheNfoRowCannotBeSwitchedAndSaysWhy()
+    {
+        _library = Library();
+        _library.Sources.Clear();
+        var cut = Open();
+
+        Assert.True(Switch(cut, "Write NFO files").HasAttribute("disabled"));
+        Assert.Contains("Library writes NFO files only in folders it may change.", RowLine(cut, "Write NFO files"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Kodi, Jellyfin and Emby", RowLine(cut, "Write NFO files"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheWriteNfoChoiceIsSavedWithTheLibraryAndDiscardPutsItBack()
+    {
+        var cut = Open();
+        Switch(cut, "Write NFO files").Change(true);
+        Button(cut, "Discard").Click();
+        Assert.False(Switch(cut, "Write NFO files").HasAttribute("checked"));
+        Assert.Empty(cut.FindAll(".app-save-bar"));
+
+        Switch(cut, "Write NFO files").Change(true);
+        Button(cut, "Save changes").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(_mutations));
+        Assert.True(_mutations[0].Library!.OrganizationPolicy.WriteNfo);
+        Assert.False(_mutations[0].ExpectedLibrary!.OrganizationPolicy.WriteNfo);
+        Assert.False(_mutations[0].Library!.OrganizationPolicy.WriteTags);
+    }
+
+    [Fact]
+    public void OnAPhoneTheWriteNfoRowIsShownButCannotBeChanged()
+    {
+        _library = Library(managed: true, nfo: true);
+        var cut = Open(readOnly: true);
+
+        Assert.True(Switch(cut, "Write NFO files").HasAttribute("checked"));
+        Assert.True(Switch(cut, "Write NFO files").HasAttribute("disabled"));
+        Assert.Empty(cut.FindAll(".app-save-bar"));
     }
 }

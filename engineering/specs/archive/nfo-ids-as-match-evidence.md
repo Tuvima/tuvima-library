@@ -1,6 +1,6 @@
 # Spec: NFO IDs as match evidence
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-11-28 · **Related docs:** [Product overview](../product/overview.md) · [Videos](videos.md) (D5, NFO in the plain Videos kind)
+> **Status:** Built · **Version:** 1 · **Last updated:** 2026-11-28 · **Related docs:** [Product overview](../../product/overview.md) · [Videos](../videos.md) (D5, NFO in the plain Videos kind)
 
 ## 1. Goal
 
