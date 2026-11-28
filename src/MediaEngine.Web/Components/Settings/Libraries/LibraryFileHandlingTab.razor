@@ -57,7 +57,7 @@
         </ChildContent>
     </AppSettingsGroup>
 
-    <AppSettingsGroup Class="library-handling__card" Heading="@L["LibraryFileHandlingTab_FileChanges"].Value" Helper="Both are off until you switch them on. Renaming and moving use the naming above; writing metadata puts titles, people and artwork into the files themselves.">
+    <AppSettingsGroup Class="library-handling__card" Heading="@L["LibraryFileHandlingTab_FileChanges"].Value" Helper="@FileChangesHelper">
         <ChildContent>
             <AppSwitchRow Label="@L["LibraryFileHandlingTab_RenameOrMoveFilesAutomatically"].Value"
                           Description="@RenameDescription"
@@ -92,7 +92,15 @@
                           Value="@_tags"
                           ValueChanged="@((bool value) => _tags = value)"
                           Disabled="@Locked" />
-            <p class="library-handling__note">@L["LibraryFileHandlingTab_WritingMetadataWaitsForA"] <AppLink Href="@HowWritingWorksAddress" Target="_blank">@L["LibraryFileHandlingTab_HowWritingMetadataWorks"]</AppLink></p>
+            @if (ShowNfo)
+            {
+                <AppSwitchRow Label="@L["LibraryFileHandlingTab_WriteNfoFiles"].Value"
+                              Description="@NfoDescription"
+                              Value="@_nfo"
+                              ValueChanged="@((bool value) => _nfo = value)"
+                              Disabled="@(Locked || ChangeableCount == 0)" />
+            }
+            <p class="library-handling__note">@(_nfo && ShowNfo ? L["LibraryFileHandlingTab_WritingMetadataAndNfoWaitsForA"] : L["LibraryFileHandlingTab_WritingMetadataWaitsForA"]) <AppLink Href="@HowWritingWorksAddress" Target="_blank">@L["LibraryFileHandlingTab_HowWritingMetadataWorks"]</AppLink></p>
             <div class="library-handling__example"><span>@L["LibraryFileHandlingTab_Example"]</span><code>@FileChangesExample</code></div>
         </ChildContent>
     </AppSettingsGroup>
@@ -156,15 +164,16 @@
     [Parameter] public EventCallback Changed { get; set; }
 
     // What the tab edits, as one value so "has anything changed" is a single comparison.
-    private sealed record Values(string Mode, string Template, bool Rename, bool Tags, string Duplicate, bool Recycle);
+    private sealed record Values(string Mode, string Template, bool Rename, bool Tags, bool Nfo, string Duplicate, bool Recycle);
 
     private AppSavedNote? _savedNote;
     private string? _failure;
-    private Values _saved = new(LibraryFileHandlingChoices.PreserveNames, string.Empty, false, false, LibraryFileHandlingChoices.ServerDefault, false);
+    private Values _saved = new(LibraryFileHandlingChoices.PreserveNames, string.Empty, false, false, false, LibraryFileHandlingChoices.ServerDefault, false);
     private string _mode = LibraryFileHandlingChoices.PreserveNames;
     private string _template = string.Empty;
     private bool _rename;
     private bool _tags;
+    private bool _nfo;
     private string _dup = LibraryFileHandlingChoices.ServerDefault;
     private bool _recycle;
     private bool _savedRename;
@@ -189,7 +198,10 @@
     private string FoldersAddress => $"{LibraryListing.AddressOf(Library.Id)}?tab={LibraryShell.FoldersTab}";
     private static string HowWritingWorksAddress => ProjectLinks.DocsSite + "guides/library-settings/#when-changes-reach-your-files";
 
-    private Values Current => new(_mode, _template.Trim(), _rename, _tags, _dup, _recycle);
+    // Only Movies and TV libraries have the NFO row; for any other kind the saved value is left as it is.
+    private bool ShowNfo => LibraryFileHandlingChoices.SupportsNfo(Library);
+
+    private Values Current => new(_mode, _template.Trim(), _rename, _tags, _nfo, _dup, _recycle);
     private bool HasChanges => Current != _saved;
     private bool CanSave => _mode != LibraryFileHandlingChoices.Custom
         || (!string.IsNullOrWhiteSpace(_template) && string.IsNullOrEmpty(_templateError) && !string.IsNullOrEmpty(_templateExample));
@@ -198,6 +210,18 @@
         ? "Add a folder first. Library renames and moves files only in folders it may change."
         : "Library may rename and move the files in this library's folders to match the organization above.";
 
+    private string FileChangesHelper => ShowNfo
+        ? L["LibraryFileHandlingTab_FileChangesHelperWithNfo"].Value
+        : "Both are off until you switch them on. Renaming and moving use the naming above; writing metadata puts titles, people and artwork into the files themselves.";
+
+    private string NfoDescription => ChangeableCount == 0
+        ? L["LibraryFileHandlingTab_NfoOnlyInChangeableFolders"].Value
+        : L["LibraryFileHandlingTab_AFilmOrEpisodeNfoHelp"].Value;
+
+    private string NfoExample => LibraryFileHandlingChoices.IsTvKind(Library)
+        ? L["LibraryFileHandlingTab_NfoExampleShow"].Value
+        : L["LibraryFileHandlingTab_NfoExampleFilm"].Value;
+
     private string OrganizationExample => _mode switch
     {
         LibraryFileHandlingChoices.PreserveNames => "Original folder/Original name.ext (nothing is renamed)",
@@ -205,9 +229,20 @@
         _ => _standardExample ?? LibraryFileHandlingChoices.FallbackExample(TemplateKey),
     };
 
-    private string FileChangesExample => _rename
-        ? $"Dune.2021.1080p.mkv becomes {(_mode == LibraryFileHandlingChoices.PreserveNames ? "Dune.2021.1080p.mkv (kept)" : OrganizationExample)}"
-        : "Files stay exactly where they are and keep their names.";
+    private string FileChangesExample
+    {
+        get
+        {
+            var nfo = _nfo && ShowNfo;
+            if (_rename)
+            {
+                var renamed = $"Dune.2021.1080p.mkv becomes {(_mode == LibraryFileHandlingChoices.PreserveNames ? "Dune.2021.1080p.mkv (kept)" : OrganizationExample)}";
+                return nfo ? $"{renamed}. {NfoExample}" : renamed;
+            }
+
+            return nfo ? NfoExample : "Files stay exactly where they are and keep their names.";
+        }
+    }
 
     private string DuplicateExample
     {
@@ -230,6 +265,7 @@
             _template = saved.Template;
             _rename = saved.Rename;
             _tags = saved.Tags;
+            _nfo = saved.Nfo;
             _dup = saved.Duplicate;
             _recycle = saved.Recycle;
             _templateError = null;
@@ -259,6 +295,7 @@
             (policy.CustomTemplate ?? string.Empty).Trim(),
             folders.Count > 0 && folders.All(LibraryFileHandlingChoices.IsManaged),
             policy.WriteTags,
+            policy.WriteNfo,
             LibraryFileHandlingChoices.DuplicateChoice(Library),
             Library.RecycleBin);
     }
@@ -394,6 +431,7 @@
         _template = _saved.Template;
         _rename = _saved.Rename;
         _tags = _saved.Tags;
+        _nfo = _saved.Nfo;
         _dup = _saved.Duplicate;
         _recycle = _saved.Recycle;
         _templateError = null;
@@ -422,6 +460,7 @@
             }
 
             edited.OrganizationPolicy.WriteTags = _tags;
+            edited.OrganizationPolicy.WriteNfo = _nfo;
             edited.FileHandling.DuplicatePolicy = _dup == LibraryFileHandlingChoices.ServerDefault ? null : _dup;
             edited.RecycleBin = _recycle;
 
