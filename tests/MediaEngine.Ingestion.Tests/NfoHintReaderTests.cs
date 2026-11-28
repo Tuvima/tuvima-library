@@ -1,0 +1,114 @@
+using MediaEngine.Domain;
+using MediaEngine.Ingestion.Detection;
+
+namespace MediaEngine.Ingestion.Tests;
+
+/// <summary>Reading IDs from NFO files with real temp files: no network.</summary>
+public sealed class NfoHintReaderTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-nfo-{Guid.NewGuid():N}");
+
+    public NfoHintReaderTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void Read_FilmWithStructuredIds_ReturnsTmdbAndImdb()
+    {
+        var film = Touch("Film (1999)/Film.mkv", "x");
+        Touch("Film (1999)/Film.nfo", "<movie><title>Ignored</title><uniqueid type=\"tmdb\" default=\"true\">603</uniqueid><uniqueid type=\"imdb\">tt0133093</uniqueid></movie>");
+
+        var hints = NfoHintReader.Read(film, NfoTitleKind.Film);
+
+        Assert.Equal("603", hints.BridgeIds[BridgeIdKeys.TmdbId]);
+        Assert.Equal("tt0133093", hints.BridgeIds[BridgeIdKeys.ImdbId]);
+    }
+
+    [Fact]
+    public void Read_FilmWithAddressOnlyFile_ReadsIdFromAddress()
+    {
+        var film = Touch("A/Film.mkv", "x");
+        Touch("A/movie.nfo", "https://www.themoviedb.org/movie/603-the-matrix\n");
+
+        Assert.Equal("603", NfoHintReader.Read(film, NfoTitleKind.Film).BridgeIds[BridgeIdKeys.TmdbId]);
+    }
+
+    [Fact]
+    public void Read_FilmWithXmlThenAddress_ReadsBoth()
+    {
+        var film = Touch("A/Film.mkv", "x");
+        Touch("A/Film.nfo", "<movie><title>T</title></movie>\nhttps://www.imdb.com/title/tt0133093/");
+
+        Assert.Equal("tt0133093", NfoHintReader.Read(film, NfoTitleKind.Film).BridgeIds[BridgeIdKeys.ImdbId]);
+    }
+
+    [Fact]
+    public void Read_MovieNfoInFolderWithTwoFilms_IsIgnored()
+    {
+        var film = Touch("Shared/One.mkv", "x");
+        Touch("Shared/Two.mkv", "x");
+        Touch("Shared/movie.nfo", "<movie><uniqueid type=\"tmdb\">1</uniqueid></movie>");
+
+        Assert.False(NfoHintReader.Read(film, NfoTitleKind.Film).HasAnything);
+    }
+
+    [Fact]
+    public void Read_ReleaseNoteNfo_IsIgnored()
+    {
+        var film = Touch("A/Film.mkv", "x");
+        Touch("A/Film.nfo", "##### RELEASE #####\nGreat rip. More at https://www.imdb.com/title/tt0133093/ enjoy\n");
+
+        Assert.False(NfoHintReader.Read(film, NfoTitleKind.Film).HasAnything);
+    }
+
+    [Fact]
+    public void Read_OversizedFile_IsIgnored()
+    {
+        var film = Touch("A/Film.mkv", "x");
+        Touch("A/Film.nfo", "<movie><uniqueid type=\"tmdb\">1</uniqueid><!--" + new string('a', 1_100_000) + "--></movie>");
+
+        Assert.False(NfoHintReader.Read(film, NfoTitleKind.Film).HasAnything);
+    }
+
+    [Fact]
+    public void Read_EpisodeUsesShowFileIdsAndEpisodeFileNumbers()
+    {
+        var episode = Touch("Show/Season 1/Show - s01e02.mkv", "x");
+        Touch("Show/tvshow.nfo", "<tvshow><uniqueid type=\"tvdb\">81189</uniqueid></tvshow>");
+        Touch("Show/Season 1/Show - s01e02.nfo", "<episodedetails><season>1</season><episode>2</episode><uniqueid type=\"tvdb\">999</uniqueid></episodedetails>");
+
+        var hints = NfoHintReader.Read(episode, NfoTitleKind.Episode);
+
+        Assert.Equal("81189", hints.BridgeIds[BridgeIdKeys.TvdbId]);
+        Assert.Equal(1, hints.Season);
+        Assert.Equal(2, hints.Episode);
+    }
+
+    [Fact]
+    public void Read_FilmFileNamingTvdb_DropsTheTvdbId()
+    {
+        var film = Touch("A/Film.mkv", "x");
+        Touch("A/Film.nfo", "<movie><uniqueid type=\"tvdb\">5</uniqueid><uniqueid type=\"tmdb\">6</uniqueid></movie>");
+
+        var ids = NfoHintReader.Read(film, NfoTitleKind.Film).BridgeIds;
+
+        Assert.DoesNotContain(BridgeIdKeys.TvdbId, ids.Keys);
+        Assert.Equal("6", ids[BridgeIdKeys.TmdbId]);
+    }
+
+    [Fact]
+    public void IsWrittenByLibrary_FileWithMarker_IsTrue()
+    {
+        var path = Touch("A/x.nfo", "<movie><!-- " + NfoHintReader.LibraryMarker + " --></movie>");
+        Assert.True(NfoHintReader.IsWrittenByLibrary(path));
+        Assert.False(NfoHintReader.IsWrittenByLibrary(Touch("A/y.nfo", "<movie/>")));
+    }
+
+    private string Touch(string relative, string content)
+    {
+        var path = Path.Combine(_root, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+        return path;
+    }
+}

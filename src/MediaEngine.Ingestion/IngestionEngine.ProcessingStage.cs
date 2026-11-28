@@ -250,6 +250,31 @@ public sealed partial class IngestionEngine
         }
     }
 
+    // Which NFO reading applies: Movies or TV libraries only. The plain Videos kind keeps its own NFO reading.
+    private static NfoTitleKind? NfoKindFor(IngestionPipelineContext context, Processors.Models.ProcessorResult result)
+    {
+        var types = context.Library?.MediaTypes;
+        if (types is { Count: > 0 })
+        {
+            if (types.Contains(MediaType.TV) && (!types.Contains(MediaType.Movies) || HasEpisodeClaims(result)))
+            {
+                return NfoTitleKind.Episode;
+            }
+
+            return types.Contains(MediaType.Movies) ? NfoTitleKind.Film : null;
+        }
+
+        return result.DetectedType switch
+        {
+            MediaType.TV => NfoTitleKind.Episode,
+            MediaType.Movies => NfoTitleKind.Film,
+            _ => null,
+        };
+    }
+
+    private static bool HasEpisodeClaims(Processors.Models.ProcessorResult result) =>
+        result.Claims.Any(c => c.Key is MetadataFieldConstants.ShowName or MetadataFieldConstants.EpisodeNumber or MetadataFieldConstants.SeasonNumber);
+
     private async Task RunProcessStageAsync(IngestionPipelineContext context, CancellationToken ct)
     {
         var candidate = context.Candidate;
@@ -304,6 +329,37 @@ public sealed partial class IngestionEngine
                 "OrganizationHintParser: seeded {Count} bridge ID claim(s) from path for {File} — {Keys}",
                 pathHints.BridgeIds.Count, Path.GetFileName(candidate.Path),
                 string.Join(", ", pathHints.BridgeIds.Keys));
+        }
+
+        // Step 6a-2: NFO files beside films and shows (spec "NFO IDs as match evidence"). Movies and TV libraries only; the IDs are
+        // treated like IDs in a folder name, and a disagreement with one is never settled silently.
+        if (!context.IsVault && NfoKindFor(context, result) is { } nfoKind)
+        {
+            var nfo = NfoHintReader.Read(candidate.Path, nfoKind);
+            if (nfo.HasAnything)
+            {
+                var seeded = NfoClaimSeeder.Apply(result.Claims, nfo);
+                result = new Processors.Models.ProcessorResult
+                {
+                    FilePath = result.FilePath,
+                    DetectedType = result.DetectedType,
+                    Claims = seeded.Claims,
+                    CoverImage = result.CoverImage,
+                    CoverImageMimeType = result.CoverImageMimeType,
+                    IsCorrupt = result.IsCorrupt,
+                    CorruptReason = result.CorruptReason,
+                    MediaTypeCandidates = result.MediaTypeCandidates,
+                };
+                if (seeded.Added.Count > 0)
+                {
+                    _logger.LogInformation("NFO file seeded {Keys} for {File}", string.Join(", ", seeded.Added), Path.GetFileName(candidate.Path));
+                }
+
+                if (seeded.Conflicts.Count > 0)
+                {
+                    _logger.LogWarning("NFO file disagrees with another ID source on {Keys} for {File}; none of them is trusted as exact", string.Join(", ", seeded.Conflicts), Path.GetFileName(candidate.Path));
+                }
+            }
         }
 
         // A Plex-style {edition-Director's Cut} in the path is the person's own word for the cut, so it wins over a guess from the name.
