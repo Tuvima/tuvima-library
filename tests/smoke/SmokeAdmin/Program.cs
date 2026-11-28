@@ -63,6 +63,15 @@ if (args.Length >= 3 && args[2] is "--complete" or "--probe")
         });
         stepResponse.EnsureSuccessStatusCode();
     }
+    // The server check ("tools") and the server's name ("welcome") are required before setup can finish.
+    using var toolsResponse = await client.PostAsJsonAsync("/setup/v1/steps/tools", new
+    {
+        status = "passed", detail = "Accepted for isolated smoke verification.",
+    });
+    toolsResponse.EnsureSuccessStatusCode();
+    using var identity = JsonDocument.Parse(await client.GetStringAsync("/setup/v1/server-identity"));
+    using var nameResponse = await client.PutAsJsonAsync("/setup/v1/server-identity", identity.RootElement);
+    nameResponse.EnsureSuccessStatusCode();
     using var completeResponse = await client.PostAsJsonAsync("/setup/v1/complete", new { });
     completeResponse.EnsureSuccessStatusCode();
     Console.WriteLine("Completed disposable setup with media folders and providers deferred.");

@@ -10,10 +10,21 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 has no $IsWindows, so ask the operating system.
+$onWindows = $env:OS -eq 'Windows_NT'
 
 function Get-RepoRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 }
+
+# One library per synthetic media type. Comic rows live in the Books library.
+$smokeLibraries = @(
+    @{ Id = '11111111-1111-4111-8111-111111111111'; Category = 'Books'; KindKey = 'books'; Area = 'read' }
+    @{ Id = '22222222-2222-4222-8222-222222222222'; Category = 'Audiobooks'; KindKey = 'audiobooks'; Area = 'listen' }
+    @{ Id = '33333333-3333-4333-8333-333333333333'; Category = 'TV'; KindKey = 'tv'; Area = 'watch' }
+    @{ Id = '44444444-4444-4444-8444-444444444444'; Category = 'Movies'; KindKey = 'movies'; Area = 'watch' }
+    @{ Id = '55555555-5555-4555-8555-555555555555'; Category = 'Music'; KindKey = 'music'; Area = 'listen' }
+)
 
 function Set-JsonFile([string]$Path, [scriptblock]$Update) {
     $value = Get-Content -Raw $Path | ConvertFrom-Json
@@ -34,9 +45,9 @@ function Wait-HttpOk([string]$Uri, [int]$TimeoutSeconds = 45) {
 }
 
 function Assert-LocalPortAvailable([int]$Port) {
-    $listener = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-        Where-Object { $_.LocalPort -eq $Port } | Select-Object -First 1
-    if ($listener) { throw "Port $Port is already listening (PID $($listener.OwningProcess)). Choose another smoke port." }
+    $listening = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() |
+        Where-Object { $_.Port -eq $Port } | Select-Object -First 1
+    if ($listening) { throw "Port $Port is already listening. Choose another smoke port." }
 }
 
 function Remove-SmokeFixture([string]$Path) {
@@ -50,16 +61,30 @@ function Remove-SmokeFixture([string]$Path) {
 }
 
 function Add-SyntheticRows([string]$DatabasePath, [string]$RepoRoot) {
-    $sqliteAssembly = Join-Path $RepoRoot "src\MediaEngine.Api\bin\$Configuration\net10.0\Microsoft.Data.Sqlite.dll"
-    if (-not (Test-Path $sqliteAssembly)) {
-        throw "Synthetic seeding needs a built Storage project at $sqliteAssembly. Run dotnet build first."
+    $buildDirectory = Join-Path $RepoRoot "src/MediaEngine.Api/bin/$Configuration/net10.0"
+    if (-not (Test-Path (Join-Path $buildDirectory 'Microsoft.Data.Sqlite.dll'))) {
+        throw "Synthetic seeding needs a built Engine in $buildDirectory. Run dotnet build first."
     }
-    $assemblyDirectory = Split-Path $sqliteAssembly -Parent
+    $assemblyDirectory = $buildDirectory
+    if (-not $onWindows) {
+        # macOS and Linux look for the native SQLite library beside the loading assembly, not on PATH. Copy both
+        # into the disposable fixture so nothing in the build output changes.
+        $assemblyDirectory = Join-Path (Split-Path (Split-Path $DatabasePath -Parent) -Parent) 'sqlite'
+        New-Item -ItemType Directory -Force -Path $assemblyDirectory | Out-Null
+        Copy-Item -Path (Join-Path $buildDirectory 'Microsoft.Data.Sqlite.dll'), (Join-Path $buildDirectory 'SQLitePCLRaw*.dll') -Destination $assemblyDirectory -Force
+        $native = Get-ChildItem -Path (Join-Path $buildDirectory 'runtimes/*/native/libe_sqlite3.*') | Select-Object -First 1
+        if (-not $native) { throw "The native SQLite library is missing under $buildDirectory/runtimes. Run dotnet build first." }
+        Copy-Item -LiteralPath $native.FullName -Destination $assemblyDirectory -Force
+    }
+    $sqliteAssembly = Join-Path $assemblyDirectory 'Microsoft.Data.Sqlite.dll'
     foreach ($dependency in 'SQLitePCLRaw.core.dll', 'SQLitePCLRaw.provider.e_sqlite3.dll', 'SQLitePCLRaw.batteries_v2.dll') {
         Add-Type -Path (Join-Path $assemblyDirectory $dependency)
     }
     Add-Type -Path $sqliteAssembly
-    $env:PATH = (Join-Path $assemblyDirectory 'runtimes\win-x64\native') + [IO.Path]::PathSeparator + $env:PATH
+    if ($onWindows) {
+        $architecture = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant()
+        $env:PATH = (Join-Path $buildDirectory "runtimes/win-$architecture/native") + [IO.Path]::PathSeparator + $env:PATH
+    }
     [SQLitePCL.Batteries_V2]::Init()
     $connection = [Microsoft.Data.Sqlite.SqliteConnection]::new("Data Source=$DatabasePath")
     $connection.Open()
@@ -219,7 +244,7 @@ $templateFiles = @(
     'core.json', 'ai.json', 'network.json', 'libraries.json', 'writeback.json',
     'writeback-fields.json', 'hydration.json', 'pipelines.json', 'media_types.json',
     'field_priorities.json', 'maintenance.json', 'scoring.json',
-    'disambiguation.json', 'transcoding.json', 'pipeline-priority-defaults.json'
+    'disambiguation.json', 'transcoding.json', 'pipeline-priority-defaults.json', 'library_kinds.json'
 )
 foreach ($name in $templateFiles) {
     Copy-Item -LiteralPath (Join-Path $repoRoot (Join-Path 'config' $name)) -Destination (Join-Path $paths.Config $name)
@@ -260,7 +285,6 @@ Set-JsonFile (Join-Path $paths.Config 'ai.json') {
     param($ai)
     $ai.dev_skip_download = $true
     $ai.models_directory = $paths.Models
-    $ai.features.PSObject.Properties | ForEach-Object { $_.Value = $false }
 }
 Set-JsonFile (Join-Path $paths.Config 'network.json') {
     param($network)
@@ -274,15 +298,27 @@ Set-JsonFile (Join-Path $paths.Config 'libraries.json') {
         $location.path = Join-Path $paths.Library $location.id
         New-Item -ItemType Directory -Force -Path $location.path | Out-Null
     }
-    foreach ($library in $libraries.libraries) {
-        foreach ($source in $library.sources) {
-            $source.path = Join-Path (Join-Path $paths.Library 'media') $library.category
-            New-Item -ItemType Directory -Force -Path $source.path | Out-Null
-            $source.management_mode = 'existing_library'
-            $source.access_mode = 'read_only'
+    # The shipped configuration starts with no libraries, so declare the ones the synthetic rows belong to.
+    $libraries.libraries = @(
+        foreach ($seed in $smokeLibraries) {
+            $folder = Join-Path (Join-Path $paths.Library 'media') $seed.Category
+            New-Item -ItemType Directory -Force -Path $folder | Out-Null
+            [ordered]@{
+                id = $seed.Id
+                name = $seed.Category
+                category = $seed.Category
+                kind_key = $seed.KindKey
+                area = $seed.Area
+                media_types = @($seed.Category)
+                sources = @([ordered]@{
+                    id = [Guid]::NewGuid().ToString('D')
+                    path = $folder
+                    management_mode = 'existing_library'
+                    access_mode = 'read_only'
+                })
+            }
         }
-        $library.primary_destination_source_id = $null
-    }
+    )
 }
 
 $result = [ordered]@{
@@ -313,8 +349,15 @@ try {
     $env:TUVIMA_MODELS_DIR = $paths.Models; $env:TUVIMA_BACKUP_DIR = $paths.Backups; $env:TUVIMA_DATA_PROTECTION_DIR = $paths.Keys; $env:TUVIMA_LOG_DIR = $paths.Logs
     $env:ASPNETCORE_ENVIRONMENT = 'Development'
     $env:ASPNETCORE_URLS = $result.EngineUrl
-    $engineBinary = Join-Path $repoRoot "src\MediaEngine.Api\bin\$Configuration\net10.0\MediaEngine.Api.exe"
-    $engine = Start-Process -FilePath $engineBinary -WorkingDirectory $repoRoot -PassThru -WindowStyle Hidden `
+    # Windows starts each app's own executable in a hidden window. Elsewhere the window option is an error, and the
+    # apps start through `dotnet`, because a Homebrew PowerShell points child programs at its own .NET runtime.
+    function Get-AppLaunch([string]$Project) {
+        $output = Join-Path $repoRoot "src/$Project/bin/$Configuration/net10.0/$Project"
+        if ($onWindows) { return @{ FilePath = "$output.exe"; WindowStyle = 'Hidden' } }
+        return @{ FilePath = 'dotnet'; ArgumentList = "`"$output.dll`"" }
+    }
+    $engineLaunch = Get-AppLaunch 'MediaEngine.Api'
+    $engine = Start-Process @engineLaunch -WorkingDirectory $repoRoot -PassThru `
         -RedirectStandardOutput (Join-Path $paths.Logs 'engine.stdout.log') `
         -RedirectStandardError (Join-Path $paths.Logs 'engine.stderr.log')
     Wait-HttpOk "$($result.EngineUrl)/health/live"
@@ -323,8 +366,8 @@ try {
     $result.SyntheticData = 'After setup completion, run this script with -SeedExistingFixture <FixtureRoot>.'
 
     $env:TUVIMA_ENGINE_URL = $result.EngineUrl; $env:ASPNETCORE_URLS = $result.DashboardUrl
-    $dashboardBinary = Join-Path $repoRoot "src\MediaEngine.Web\bin\$Configuration\net10.0\MediaEngine.Web.exe"
-    $dashboard = Start-Process -FilePath $dashboardBinary -WorkingDirectory $repoRoot -PassThru -WindowStyle Hidden `
+    $dashboardLaunch = Get-AppLaunch 'MediaEngine.Web'
+    $dashboard = Start-Process @dashboardLaunch -WorkingDirectory $repoRoot -PassThru `
         -RedirectStandardOutput (Join-Path $paths.Logs 'dashboard.stdout.log') `
         -RedirectStandardError (Join-Path $paths.Logs 'dashboard.stderr.log')
     Wait-HttpOk "$($result.DashboardUrl)/health/live"
