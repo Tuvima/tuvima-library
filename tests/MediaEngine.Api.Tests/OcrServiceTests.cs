@@ -127,6 +127,39 @@ public sealed class OcrServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Capability_SeedsLanguageDataFromTheShareFolderBesideTheHelpersBinFolder()
+    {
+        var prefix = Path.Combine(_root, "homebrew");
+        PlaceHelper(Path.Combine(prefix, "bin"));
+        PlaceLanguageData(Path.Combine(prefix, "share", "tessdata"));
+        var service = Service(baseDirectory: Path.Combine(_root, "app"), pathDirectories: [Path.Combine(prefix, "bin")]);
+
+        var capability = await service.GetCapabilityAsync();
+
+        Assert.True(capability.IsAvailable);
+        Assert.Equal(["eng"], capability.InstalledLanguages);
+        Assert.True(capability.HasOrientationData);
+    }
+
+    [Fact]
+    public async Task Capability_PrefersTheConfiguredLanguageDataFolderOverTheShareFolder()
+    {
+        var prefix = Path.Combine(_root, "homebrew");
+        PlaceHelper(Path.Combine(prefix, "bin"));
+        PlaceLanguageData(Path.Combine(prefix, "share", "tessdata"));
+        var configured = Path.Combine(_root, "configured");
+        PlaceLanguageData(configured, content: 9);
+        var service = Service(
+            baseDirectory: Path.Combine(_root, "app"),
+            pathDirectories: [Path.Combine(prefix, "bin")],
+            languageDataFolders: [configured]);
+
+        await service.GetCapabilityAsync();
+
+        Assert.Equal([9], File.ReadAllBytes(Path.Combine(service.LanguageDataDirectory, "eng.traineddata")));
+    }
+
+    [Fact]
     public async Task Capability_WhenTheHelperFailsToRun_IsUnavailable()
     {
         var bin = Path.Combine(_root, "bin");
@@ -226,12 +259,13 @@ public sealed class OcrServiceTests : IDisposable
         string baseDirectory,
         IReadOnlyList<string>? pathDirectories = null,
         string? dataRoot = null,
-        IReadOnlyList<string>? standardFolders = null) => new(
+        IReadOnlyList<string>? standardFolders = null,
+        IReadOnlyList<string>? languageDataFolders = null) => new(
         _configuration,
         new AssetPathService(Path.Combine(_root, "library"), null, Path.Combine(_root, "data")),
         _runner,
         NullLogger<OcrService>.Instance,
-        new OcrEnvironment(baseDirectory, pathDirectories ?? [], dataRoot, standardFolders, SystemLanguageDataFolders: []));
+        new OcrEnvironment(baseDirectory, pathDirectories ?? [], dataRoot, standardFolders, SystemLanguageDataFolders: languageDataFolders ?? []));
 
     private static string PlaceHelper(string directory, bool withLanguageData = false)
     {
@@ -246,6 +280,13 @@ public sealed class OcrServiceTests : IDisposable
         }
 
         return executable;
+    }
+
+    private static void PlaceLanguageData(string directory, byte content = 1)
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllBytes(Path.Combine(directory, "eng.traineddata"), [content]);
+        File.WriteAllBytes(Path.Combine(directory, "osd.traineddata"), [content]);
     }
 
     public void Dispose()

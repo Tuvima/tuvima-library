@@ -313,16 +313,20 @@ public sealed partial class OcrService : IOcrService
             yield return Path.Combine(beside, "tessdata");
         }
 
-        if (_environment.SystemLanguageDataFolders is { } folders)
+        foreach (var folder in _environment.SystemLanguageDataFolders ?? MachineLanguageDataFolders())
         {
-            foreach (var folder in folders)
-            {
-                yield return folder;
-            }
-
-            yield break;
+            yield return folder;
         }
 
+        // A package manager such as Homebrew puts the helper in <prefix>/bin and its data in <prefix>/share/tessdata.
+        if (beside is not null && Path.GetDirectoryName(beside) is { } installPrefix)
+        {
+            yield return Path.Combine(installPrefix, "share", "tessdata");
+        }
+    }
+
+    private static IEnumerable<string> MachineLanguageDataFolders()
+    {
         var prefix = Environment.GetEnvironmentVariable("TESSDATA_PREFIX");
         if (!string.IsNullOrWhiteSpace(prefix))
         {
@@ -330,7 +334,7 @@ public sealed partial class OcrService : IOcrService
             yield return Path.Combine(prefix, "tessdata");
         }
 
-        foreach (var root in new[] { "/usr/share/tesseract-ocr", "/usr/share/tessdata", "/usr/local/share/tessdata" })
+        foreach (var root in new[] { "/usr/share/tesseract-ocr", "/usr/share/tessdata", "/usr/local/share/tessdata", "/opt/homebrew/share/tessdata" })
         {
             if (!Directory.Exists(root))
             {
