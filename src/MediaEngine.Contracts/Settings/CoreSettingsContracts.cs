@@ -315,6 +315,10 @@ public sealed class LibraryOrganizationPolicyDto
 
     [JsonPropertyName("write_tags")]
     public bool WriteTags { get; set; } = true;
+
+    /// <summary>Write NFO files beside matched films and episodes (Movies and TV libraries); off by default.</summary>
+    [JsonPropertyName("write_nfo")]
+    public bool WriteNfo { get; set; }
 }
 
 public sealed class FileHandlingDto

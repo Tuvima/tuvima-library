@@ -372,6 +372,13 @@ public sealed class LibraryOrganizationPolicyConfig
     [JsonPropertyName("write_tags")]
     public bool WriteTags { get; set; } = true;
 
+    /// <summary>
+    /// Write a small NFO file beside each matched film and episode (and <c>tvshow.nfo</c> in each show folder) so Kodi, Jellyfin
+    /// and Emby recognize it. Off by default; applies only in managed folders and only to Movies and TV libraries.
+    /// </summary>
+    [JsonPropertyName("write_nfo")]
+    public bool WriteNfo { get; set; }
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? UnmappedProperties { get; set; }
 }

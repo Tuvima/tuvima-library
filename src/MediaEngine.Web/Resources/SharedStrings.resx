@@ -4379,6 +4379,27 @@
   <data name="LibraryFileHandlingTab_HowWritingMetadataWorks" xml:space="preserve">
     <value>How writing metadata works</value>
   </data>
+  <data name="LibraryFileHandlingTab_FileChangesHelperWithNfo" xml:space="preserve">
+    <value>All are off until you switch them on. Renaming and moving use the naming above; writing metadata puts titles, people and artwork into the files themselves; NFO files are small text files beside them.</value>
+  </data>
+  <data name="LibraryFileHandlingTab_WriteNfoFiles" xml:space="preserve">
+    <value>Write NFO files</value>
+  </data>
+  <data name="LibraryFileHandlingTab_AFilmOrEpisodeNfoHelp" xml:space="preserve">
+    <value>A small text file beside each film or episode, so Kodi, Jellyfin and Emby recognize it, in folders Library may change.</value>
+  </data>
+  <data name="LibraryFileHandlingTab_NfoOnlyInChangeableFolders" xml:space="preserve">
+    <value>Library writes NFO files only in folders it may change.</value>
+  </data>
+  <data name="LibraryFileHandlingTab_WritingMetadataAndNfoWaitsForA" xml:space="preserve">
+    <value>Writing metadata and NFO files waits for a regular pass over your files. An NFO file that is already there is left alone.</value>
+  </data>
+  <data name="LibraryFileHandlingTab_NfoExampleFilm" xml:space="preserve">
+    <value>Dune (2021).mkv gets Dune (2021).nfo beside it, with its title, year, description and IDs.</value>
+  </data>
+  <data name="LibraryFileHandlingTab_NfoExampleShow" xml:space="preserve">
+    <value>Each episode gets an NFO beside it and the show folder gets tvshow.nfo.</value>
+  </data>
   <data name="LibraryFileHandlingTab_UsingTheServerDefault" xml:space="preserve">
     <value>Using the server default ({0})</value>
   </data>
