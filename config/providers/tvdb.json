@@ -55,6 +55,12 @@
           "query": "text"
         }
       },
+      "search_remote_id": {
+        "path": "/search/remoteid/{remote_id}",
+        "args": {
+          "remote_id": "text"
+        }
+      },
       "series_extended": {
         "path": "/series/{id}/extended",
         "args": {
@@ -227,100 +233,205 @@
           ],
           "else": [
             {
-              "stop_if": [
-                {
-                  "blank": "$show_name"
-                }
-              ]
-            },
-            {
-              "call": "search",
-              "args": {
-                "query": "$show_name"
-              },
-              "into": "hits"
-            },
-            {
-              "pick": "show",
-              "from": "$hits",
-              "take": 10,
-              "candidate_id": [
-                "tvdb_id",
-                "id"
-              ],
-              "tests": [
-                {
-                  "path": "name",
-                  "equals": "$show_name",
-                  "ignore_case": true
-                },
-                {
-                  "via": {
-                    "call": "series_translation",
-                    "args": {
-                      "id": "$candidate_id",
-                      "lang": "eng"
-                    }
-                  },
-                  "path": "name",
-                  "equals": "$show_name",
-                  "ignore_case": true
-                },
-                {
-                  "path": "name",
-                  "equals": "$show_name",
-                  "ignore_case": true,
-                  "min_word_overlap": 0.8
-                }
-              ],
-              "fallback": "only_candidate"
+              "set": "remote_series_id",
+              "from": null
             },
             {
               "if": [
                 {
-                  "blank": "$show"
+                  "present": "@hint.imdb_id"
                 }
               ],
               "then": [
                 {
-                  "each": "term",
-                  "in": {
-                    "parts_of": "$show_name"
+                  "call": "search_remote_id",
+                  "args": {
+                    "remote_id": "@hint.imdb_id"
                   },
+                  "into": "remote_hits",
+                  "on_error": "ignore"
+                },
+                {
+                  "each": "remote_hit",
+                  "in": "$remote_hits",
                   "do": [
                     {
                       "if": [
                         {
-                          "blank": "$show"
+                          "blank": "$remote_series_id"
                         }
                       ],
                       "then": [
                         {
-                          "call": "search",
-                          "args": {
-                            "query": "$term"
-                          },
-                          "into": "hits"
-                        },
+                          "set": "remote_series_id",
+                          "from": {
+                            "digits_of": [
+                              "$remote_hit.series.id"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "if": [
+                {
+                  "blank": "$remote_series_id"
+                },
+                {
+                  "present": "@hint.tmdb_id"
+                }
+              ],
+              "then": [
+                {
+                  "call": "search_remote_id",
+                  "args": {
+                    "remote_id": "@hint.tmdb_id"
+                  },
+                  "into": "remote_hits",
+                  "on_error": "ignore"
+                },
+                {
+                  "each": "remote_hit",
+                  "in": "$remote_hits",
+                  "do": [
+                    {
+                      "if": [
                         {
-                          "pick": "show",
-                          "from": "$hits",
-                          "take": 10,
-                          "candidate_id": [
-                            "tvdb_id",
-                            "id"
-                          ],
-                          "tests": [
+                          "blank": "$remote_series_id"
+                        }
+                      ],
+                      "then": [
+                        {
+                          "set": "remote_series_id",
+                          "from": {
+                            "digits_of": [
+                              "$remote_hit.series.id"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "if": [
+                {
+                  "present": "$remote_series_id"
+                }
+              ],
+              "then": [
+                {
+                  "call": "series_extended",
+                  "args": {
+                    "id": "$remote_series_id"
+                  },
+                  "into": "show"
+                }
+              ],
+              "else": [
+                {
+                  "stop_if": [
+                    {
+                      "blank": "$show_name"
+                    }
+                  ]
+                },
+                {
+                  "call": "search",
+                  "args": {
+                    "query": "$show_name"
+                  },
+                  "into": "hits"
+                },
+                {
+                  "pick": "show",
+                  "from": "$hits",
+                  "take": 10,
+                  "candidate_id": [
+                    "tvdb_id",
+                    "id"
+                  ],
+                  "tests": [
+                    {
+                      "path": "name",
+                      "equals": "$show_name",
+                      "ignore_case": true
+                    },
+                    {
+                      "via": {
+                        "call": "series_translation",
+                        "args": {
+                          "id": "$candidate_id",
+                          "lang": "eng"
+                        }
+                      },
+                      "path": "name",
+                      "equals": "$show_name",
+                      "ignore_case": true
+                    },
+                    {
+                      "path": "name",
+                      "equals": "$show_name",
+                      "ignore_case": true,
+                      "min_word_overlap": 0.8
+                    }
+                  ],
+                  "fallback": "only_candidate"
+                },
+                {
+                  "if": [
+                    {
+                      "blank": "$show"
+                    }
+                  ],
+                  "then": [
+                    {
+                      "each": "term",
+                      "in": {
+                        "parts_of": "$show_name"
+                      },
+                      "do": [
+                        {
+                          "if": [
                             {
-                              "path": "name",
-                              "equals": "$show_name",
-                              "ignore_case": true
+                              "blank": "$show"
+                            }
+                          ],
+                          "then": [
+                            {
+                              "call": "search",
+                              "args": {
+                                "query": "$term"
+                              },
+                              "into": "hits"
                             },
                             {
-                              "path": "name",
-                              "equals": "$show_name",
-                              "ignore_case": true,
-                              "min_word_overlap": 0.8
+                              "pick": "show",
+                              "from": "$hits",
+                              "take": 10,
+                              "candidate_id": [
+                                "tvdb_id",
+                                "id"
+                              ],
+                              "tests": [
+                                {
+                                  "path": "name",
+                                  "equals": "$show_name",
+                                  "ignore_case": true
+                                },
+                                {
+                                  "path": "name",
+                                  "equals": "$show_name",
+                                  "ignore_case": true,
+                                  "min_word_overlap": 0.8
+                                }
+                              ]
                             }
                           ]
                         }
