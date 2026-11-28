@@ -38,7 +38,7 @@ public sealed record NfoHints(
 public static partial class NfoHintReader
 {
     /// <summary>The marker line Library writes into its own NFO files so it can tell them from another app's.</summary>
-    public const string LibraryMarker = "Written by Tuvima Library";
+    public const string LibraryMarker = "Written by Library";
 
     private const long MaxBytes = 1024 * 1024;
     private const int MaxFolderLevelsForShow = 3;
