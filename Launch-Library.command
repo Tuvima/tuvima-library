@@ -4,8 +4,9 @@
 # The Dashboard opens in your browser and, unless Settings > Network turns it off, phones, TVs and tablets on
 # your home network can open it too. The Engine stays on this computer only.
 #
-# Optional settings (for a throwaway test copy, never needed for normal use):
-#   TUVIMA_CONFIG_DIR, TUVIMA_ENGINE_PORT, TUVIMA_NO_BROWSER=1
+# Optional settings: TUVIMA_ENGINE_PORT, TUVIMA_NO_BROWSER=1.
+# TUVIMA_LAUNCH_TEST=1 (throwaway test copies only) keeps TUVIMA_CONFIG_DIR, TUVIMA_DB_PATH, TUVIMA_WATCH_FOLDER
+# and TUVIMA_LIBRARY_ROOT from the environment. Without it they are ignored and the repository's config is used.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -18,7 +19,7 @@ fail() {
     exit 1
 }
 
-# A double-clicked script does not see the Terminal's settings, so find the tools here.
+# The Terminal profile may not list these tools, so find them here.
 if [ -x "$HOME/.dotnet/dotnet" ]; then
     export DOTNET_ROOT="$HOME/.dotnet"
     PATH="$HOME/.dotnet:$PATH"
@@ -33,32 +34,55 @@ fi
 
 command -v dotnet >/dev/null 2>&1 || fail "The .NET SDK was not found. Install the version named in global.json."
 command -v ffmpeg >/dev/null 2>&1 || echo "  Note: FFmpeg was not found (brew install ffmpeg-full). Video features will be off."
+command -v exiftool >/dev/null 2>&1 || echo "  Note: ExifTool was not found (brew install exiftool). Writing details into photos and videos will be off."
 
 engine_port="${TUVIMA_ENGINE_PORT:-61495}"
 engine_url="http://localhost:$engine_port"
+# A leftover setting from a test run must never point your real configuration at other data.
+if [ "${TUVIMA_LAUNCH_TEST:-}" != "1" ]; then
+    unset TUVIMA_CONFIG_DIR TUVIMA_DB_PATH TUVIMA_WATCH_FOLDER TUVIMA_LIBRARY_ROOT
+fi
 export TUVIMA_CONFIG_DIR="${TUVIMA_CONFIG_DIR:-$repo/config}"
 export ASPNETCORE_ENVIRONMENT=Development
 export DOTNET_ENVIRONMENT=Development
 log_dir="$repo/logs"
 mkdir -p "$log_dir"
 
+# Building over a running copy would change its files underneath it, so look for either half first.
+running="$(pgrep -fl 'MediaEngine\.(Api|Web)(\.dll)?( |$)' || true)"
+if [ -n "$running" ]; then
+    echo "$running"
+    fail "Library is already running (listed above). Stop that copy first."
+fi
 if curl -s -o /dev/null --max-time 2 "$engine_url/health/live"; then
-    fail "Something is already answering at $engine_url. Stop that copy of Library first."
+    fail "Something is already answering at $engine_url. Stop it first."
 fi
 
 echo
 echo "  Library - launching (data untouched)"
 echo
-dotnet restore MediaEngine.slnx --verbosity quiet
-dotnet build src/MediaEngine.Api/MediaEngine.Api.csproj --no-restore --verbosity quiet
-dotnet build src/MediaEngine.Web/MediaEngine.Web.csproj --no-restore --verbosity quiet
+build_failed="Something went wrong while preparing Library. Scroll up for the reason."
+dotnet restore MediaEngine.slnx --verbosity quiet || fail "$build_failed"
+dotnet build src/MediaEngine.Api/MediaEngine.Api.csproj --no-restore --verbosity quiet || fail "$build_failed"
+dotnet build src/MediaEngine.Web/MediaEngine.Web.csproj --no-restore --verbosity quiet || fail "$build_failed"
 
 engine_pid=""
 dashboard_pid=""
 stop_app() {
-    trap - EXIT INT TERM HUP
+    # A second Ctrl+C must not end this script while a program is still stopping.
+    trap '' INT TERM HUP
+    trap - EXIT
+    local pid waited
     for pid in $dashboard_pid $engine_pid; do
         kill "$pid" 2>/dev/null || true
+    done
+    for pid in $dashboard_pid $engine_pid; do
+        waited=0
+        while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt 20 ]; do
+            sleep 1
+            waited=$((waited + 1))
+        done
+        kill -9 "$pid" 2>/dev/null || true
     done
     wait 2>/dev/null || true
 }
