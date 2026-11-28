@@ -112,3 +112,45 @@ public sealed class NfoHintReaderTests : IDisposable
         return path;
     }
 }
+
+public sealed class NfoFileBuilderTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-nfob-{Guid.NewGuid():N}");
+
+    public NfoFileBuilderTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void Build_Movie_IsReadBackByTheReaderWithTheSameIds()
+    {
+        var film = Path.Combine(_root, "Film.mkv");
+        File.WriteAllText(film, "x");
+        var text = NfoFileBuilder.Build(new NfoFileContent(NfoFileShape.Movie, "Fish & <Chips>", 1999, "Plot", null, null, "603", null, "tt0133093"));
+        File.WriteAllText(Path.Combine(_root, "Film.nfo"), text);
+
+        var hints = NfoHintReader.Read(film, NfoTitleKind.Film);
+
+        Assert.Equal("603", hints.BridgeIds[BridgeIdKeys.TmdbId]);
+        Assert.Equal("tt0133093", hints.BridgeIds[BridgeIdKeys.ImdbId]);
+        Assert.Contains(NfoHintReader.LibraryMarker, text);
+        Assert.Contains("Fish &amp; &lt;Chips&gt;", text);
+        Assert.DoesNotContain("<thumb", text);
+    }
+
+    [Fact]
+    public void Build_TvShowAndEpisode_ReadBackShowIdAndNumbers()
+    {
+        var episode = Path.Combine(_root, "Show", "Season 1", "S01E02.mkv");
+        Directory.CreateDirectory(Path.GetDirectoryName(episode)!);
+        File.WriteAllText(episode, "x");
+        File.WriteAllText(Path.Combine(_root, "Show", "tvshow.nfo"), NfoFileBuilder.Build(new NfoFileContent(NfoFileShape.TvShow, "Show", 2010, null, null, null, null, "81189", null)));
+        File.WriteAllText(Path.ChangeExtension(episode, ".nfo"), NfoFileBuilder.Build(new NfoFileContent(NfoFileShape.Episode, "Ep", null, null, 1, 2, null, null, null)));
+
+        var hints = NfoHintReader.Read(episode, NfoTitleKind.Episode);
+
+        Assert.Equal("81189", hints.BridgeIds[BridgeIdKeys.TvdbId]);
+        Assert.Equal(1, hints.Season);
+        Assert.Equal(2, hints.Episode);
+    }
+}
