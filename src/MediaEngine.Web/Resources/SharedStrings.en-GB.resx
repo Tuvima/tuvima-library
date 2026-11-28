@@ -230,4 +230,7 @@
   <data name="MediaBrowseShell_NoPlaylistsMessage" xml:space="preserve">
     <value>Create a playlist or smart playlist to organise music for later.</value>
   </data>
+  <data name="LibraryFileHandlingTab_AFilmOrEpisodeNfoHelp" xml:space="preserve">
+    <value>A small text file beside each film or episode, so Kodi, Jellyfin and Emby recognise it, in folders Library may change.</value>
+  </data>
 </root>

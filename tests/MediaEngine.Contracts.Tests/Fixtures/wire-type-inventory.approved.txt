@@ -13045,7 +13045,8 @@
   Mode: System.String | json=mode | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   CustomTemplate: System.String | json=custom_template | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   WriteTags: System.Boolean | json=write_tags | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"mode":"sample","custom_template":"sample","write_tags":true}
+  WriteNfo: System.Boolean | json=write_nfo | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"mode":"sample","custom_template":"sample","write_tags":true,"write_nfo":true}
 
 [contracts] MediaEngine.Contracts.Settings.LibraryPreferencesDiagnosticsResponse
   kind=class | converter=default | number-handling=default | unmapped=default

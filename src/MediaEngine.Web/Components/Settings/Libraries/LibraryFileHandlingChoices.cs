@@ -50,6 +50,14 @@ internal static class LibraryFileHandlingChoices
         return !string.IsNullOrWhiteSpace(kind.NamingTemplate) && kind.MediaTypes.Length > 0;
     }
 
+    /// <summary>The kinds whose titles can get an NFO file: Movies and TV (not the plain Videos kinds, music, books or View).</summary>
+    public static bool SupportsNfo(LibraryFolderDto library) =>
+        !library.IsVault && library.KindKey is { } key
+        && (key.Equals("movies", StringComparison.OrdinalIgnoreCase) || key.Equals("tv", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether the NFO example speaks of shows and episodes (TV) rather than films.</summary>
+    public static bool IsTvKind(LibraryFolderDto library) => string.Equals(library.KindKey, "tv", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The naming tokens a custom pattern may use for a kind's naming template.</summary>
     public static string TokensFor(string? templateKey) => templateKey?.ToLowerInvariant() switch
     {
