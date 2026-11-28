@@ -45,8 +45,15 @@ function Wait-HttpOk([string]$Uri, [int]$TimeoutSeconds = 45) {
 }
 
 function Assert-LocalPortAvailable([int]$Port) {
-    $listening = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() |
-        Where-Object { $_.Port -eq $Port } | Select-Object -First 1
+    # Connecting works everywhere; on macOS the system's listener list does not show other programs' ports.
+    $client = [System.Net.Sockets.TcpClient]::new()
+    try {
+        $listening = $client.ConnectAsync([System.Net.IPAddress]::Loopback, $Port).Wait(1000) -and $client.Connected
+    } catch {
+        $listening = $false
+    } finally {
+        $client.Dispose()
+    }
     if ($listening) { throw "Port $Port is already listening. Choose another smoke port." }
 }
 
