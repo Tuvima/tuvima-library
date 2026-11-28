@@ -16,6 +16,9 @@ public sealed record FileSourceMutationPolicy
     public bool AllowMove { get; init; }
     public bool AllowRename { get; init; }
     public bool AllowMetadataWriteback { get; init; }
+
+    /// <summary>Library may write its own NFO files here (spec "Write NFO files" D1, D2): a folder it may change, in a library with the switch on.</summary>
+    public bool AllowNfoWrite { get; init; }
     public bool AllowDelete { get; init; }
     public bool AllowAsDestination { get; init; }
 
@@ -45,6 +48,7 @@ public enum SourceMutationKind
     Move,
     Rename,
     MetadataWriteback,
+    NfoWrite,
     Delete,
     UseAsDestination,
 }

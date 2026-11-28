@@ -76,6 +76,7 @@ public sealed class SourceMutationPolicyGate : ISourceMutationPolicyGate
             SourceMutationKind.Move => request.Source.AllowMove,
             SourceMutationKind.Rename => request.Source.AllowRename,
             SourceMutationKind.MetadataWriteback => request.Source.AllowMetadataWriteback,
+            SourceMutationKind.NfoWrite => request.Source.AllowNfoWrite,
             SourceMutationKind.Delete => request.Source.AllowDelete,
             SourceMutationKind.UseAsDestination => request.Source.AllowAsDestination,
             _ => false,

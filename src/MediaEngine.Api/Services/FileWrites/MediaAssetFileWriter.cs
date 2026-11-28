@@ -16,7 +16,8 @@ public sealed class MediaAssetFileWriter(
     IConfigurationLoader configuration,
     ILogger<MediaAssetFileWriter> logger,
     OutsideChangeGuard? changeGuard = null,
-    IAssetRereader? rereader = null) : IFileWriteTargetWriter
+    IAssetRereader? rereader = null,
+    MediaEngine.Ingestion.Contracts.INfoSidecarWriter? nfoWriter = null) : IFileWriteTargetWriter
 {
     public string TargetKind => MediaFileWriteIntentRepository.MediaAssetKind;
 
@@ -90,6 +91,8 @@ public sealed class MediaAssetFileWriter(
             outcome = WriteBackOutcome.Failed(ex.Message);
         }
 
+        outcome = await WriteNfoAsync(intent, outcome, ct);
+
         if (!settings.Enabled || !settings.ArtworkEnabled || !IsArtworkMediaType(intent.MediaType))
         {
             return outcome;
@@ -120,6 +123,36 @@ public sealed class MediaAssetFileWriter(
         {
             logger.LogWarning(ex, "Embedding artwork into asset {AssetId} failed.", intent.AssetId);
             return outcome.Kind == WriteBackOutcomeKind.Verified ? WriteBackOutcome.Failed(ex.Message) : outcome;
+        }
+
+        return outcome;
+    }
+
+    // Library's own NFO file beside a matched film or episode, when the library has the switch on (spec "Write NFO files"). It rides
+    // the same pass as the tags, so it never slows the scan. A failure is reported on the file's row; the title itself is unaffected.
+    private async Task<WriteBackOutcome> WriteNfoAsync(MediaFileWriteIntent intent, WriteBackOutcome outcome, CancellationToken ct)
+    {
+        if (nfoWriter is null)
+        {
+            return outcome;
+        }
+
+        try
+        {
+            var result = await nfoWriter.WriteForAssetAsync(intent.AssetId, ct);
+            if (result.Kind == MediaEngine.Ingestion.Contracts.NfoWriteKind.Failed && outcome.Kind != WriteBackOutcomeKind.Failed)
+            {
+                return WriteBackOutcome.Failed(result.Reason ?? "The NFO file could not be written.");
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Writing the NFO file of asset {AssetId} failed.", intent.AssetId);
+            return outcome.Kind == WriteBackOutcomeKind.Failed ? outcome : WriteBackOutcome.Failed(ex.Message);
         }
 
         return outcome;
