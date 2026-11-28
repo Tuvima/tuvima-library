@@ -11129,6 +11129,7 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.LibraryOrganizatio
   Mode: System.String | nullability=not-null | accessors=get,set
   CustomTemplate: System.String | nullability=nullable | accessors=get,set
   WriteTags: System.Boolean | nullability=not-null | accessors=get,set
+  WriteNfo: System.Boolean | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.LibraryPreferencesDiagnosticsResponse
   source_path: System.String | nullability=not-null | accessors=get,init

@@ -630,6 +630,24 @@ public sealed class ConfigurationDirectoryLoaderValidationTests
     }
 
     [Fact]
+    public void SaveLibraries_KeepsWriteNfoOffByDefaultAndRoundTripsItWhenSwitchedOn()
+    {
+        using var temp = TempConfig.Create();
+        var loader = new ConfigurationDirectoryLoader(temp.Path);
+        var config = CreateValidCataloguedLibrary();
+        Assert.False(config.Libraries[0].OrganizationPolicy.WriteNfo);
+
+        loader.SaveLibraries(config);
+        Assert.False(loader.LoadLibraries().Libraries[0].OrganizationPolicy.WriteNfo);
+
+        config.Libraries[0].OrganizationPolicy.WriteNfo = true;
+        loader.SaveLibraries(config);
+
+        Assert.True(loader.LoadLibraries().Libraries[0].OrganizationPolicy.WriteNfo);
+        Assert.Contains("\"write_nfo\": true", File.ReadAllText(System.IO.Path.Combine(temp.Path, "libraries.json")));
+    }
+
+    [Fact]
     public void SaveLibraries_KeepsAFolderOverrideNullWhenEveryFieldIsNull()
     {
         using var temp = TempConfig.Create();
