@@ -49,6 +49,7 @@ Start the two runtime apps in separate terminals:
 
 - Engine: `dotnet run --project src/MediaEngine.Api`
 - Dashboard: `dotnet run --project src/MediaEngine.Web`
+- Mac: `./Launch-Library.command` restores, builds and runs both (finds `~/.dotnet`, Homebrew `ffmpeg-full` and Tesseract language data)
 
 Default local URLs:
 
