@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Write NFO files mockups</title>
+<style>
+:root{color-scheme:dark;--bg:#101115;--nav:#14151A;--card:#1A1B21;--hover:#272830;--line:#2F3039;--text:#f2f3f7;--t2:#b9bcc8;--t3:#8e92a3;--accent:#8852fc;--warn:#f59e0b}
+*{box-sizing:border-box}body{margin:0;background:#08090c;color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}h1{font-size:20px;margin:0 0 4px}.lead{color:var(--t3);margin:0 0 16px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}nav button{font:inherit;background:none;cursor:pointer;border:1px solid var(--line);border-radius:4px;padding:8px 14px;color:var(--t2);min-height:44px}nav button.on{background:rgba(136,82,252,.18);color:var(--text);border-color:var(--accent)}
+section{display:none}section.on{display:block}h2{font-size:16px;margin:0 0 10px}
+.frame{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:24px 24px 24px 44px;overflow-x:auto}
+.frame{width:1148px}.phone .frame{width:auto}.wrap{overflow-x:auto}.mk{position:absolute;left:566px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font:700 12px/22px system-ui;text-align:center}
+.crumb{color:var(--t3);margin-bottom:6px}.title{font-size:20px;font-weight:600;margin-bottom:10px}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:20px}.tabs span{padding:10px 0;color:var(--t2)}.tabs span.on{color:var(--text);border-bottom:2px solid var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 32px}.group h3{margin:0;font-size:15px;font-weight:600}.group .help{color:var(--t3);margin:2px 0 8px}
+.sw{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:4px 0}.sw b{font-weight:500;display:block}.sw small{color:var(--t3);font-size:12.5px;line-height:1.4;display:block}
+.tg{width:40px;height:22px;border-radius:11px;background:#3a3c47;position:relative}.tg:after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#cfd2dc}.tg.on{background:var(--accent)}.tg.on:after{left:21px;background:#fff}
+.off{opacity:.45}.note{color:var(--t3);margin:6px 0}.note u{color:#b79bff}
+.ex{display:flex;flex-wrap:wrap;gap:8px;color:var(--t3);margin-top:6px}.ex code{color:var(--text);font-family:Consolas,monospace;font-size:13px}
+.dim{opacity:.35}.new{outline:1px dashed rgba(136,82,252,.7);outline-offset:4px;border-radius:4px}
+.bar{display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.btn{border-radius:4px;padding:10px 16px;min-height:44px;color:var(--text);background:var(--hover)}.btn.p{background:var(--accent)}
+.caps{margin:12px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}.caps li{background:var(--card);border-radius:8px;padding:10px 12px;color:var(--t2)}.caps b{color:#fff;background:var(--accent);border-radius:50%;display:inline-block;width:20px;height:20px;text-align:center;font-size:12px;line-height:20px;margin-right:8px}
+.phone{width:390px;margin:0 auto}.phone .grid{grid-template-columns:1fr}.phone .frame{padding:16px 16px 16px 40px}.phone .mk{left:10px}
+.kv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.kv span:last-child{color:var(--t2)}
+</style></head><body><div class="wrap">
+<h1>Write NFO files: one new switch</h1>
+<p class="lead">Approved mockups (Shy, 2026-11-28), dark only. Everything shown already exists on a library's File handling tab except the dashed row. Numbered markers match the captions.</p>
+<nav><button class="on" data-t="a">1 Switch off (default)</button><button data-t="b">2 Switch on</button><button data-t="c">3 No folder Library may change</button><button data-t="d">4 Phone</button></nav>
+
+<section id="a" class="on"><h2>Settings, Libraries, Movies, File handling (1280 wide)</h2><div class="frame">
+<span class="mk" style="top:182px">1</span><span class="mk" style="top:398px">2</span><span class="mk" style="top:496px">3</span>
+<div class="crumb">Libraries</div><div class="title">Movies</div>
+<div class="tabs"><span>Folders</span><span class="on">File handling</span><span>Activity</span><span>Lookup</span></div>
+<div class="grid">
+<div class="group dim"><h3>Organization</h3><div class="help">How Library names and files each title.</div><div class="sw"><div><b>Library standard</b><small>Library names and files each title the same way.</small></div></div><div class="ex"><span>Example</span><code>Movies/Dune (2021)/Dune (2021).mkv</code></div></div>
+<div class="group"><h3>File changes</h3><div class="help">All are off until you switch them on. Renaming and moving use the naming above; writing metadata puts titles, people and artwork into the files themselves; NFO files are small text files beside them.</div>
+<div class="sw"><div><b>Rename or move files automatically</b><small>Library may rename and move the files in this library's folders to match the organization above.</small></div><div class="tg"></div></div>
+<div class="sw"><div><b>Write metadata into media files</b><small>Titles, people and artwork are written into the files themselves, in folders Library may change.</small></div><div class="tg"></div></div>
+<div class="sw new"><div><b>Write NFO files</b><small>A small text file beside each film or episode, so Kodi, Jellyfin and Emby recognize it, in folders Library may change.</small></div><div class="tg"></div></div>
+<p class="note">Writing metadata waits for a regular pass over your files. <u>How writing metadata works</u></p>
+<div class="ex"><span>Example</span><code>Files stay exactly where they are and keep their names.</code></div></div>
+<div class="group dim"><h3>Duplicates</h3><div class="help">When the same file arrives twice.</div></div>
+<div class="group dim"><h3>Deleted files</h3><div class="help">When on, deleting a title sends its file to the Recycle bin.</div></div>
+</div>
+<div class="bar"><span class="btn dim">Discard</span><span class="btn p dim">Save changes</span></div></div>
+<ul class="caps"><li><b>1</b>The card's help line changes from "Both are off" to "All are off" and gains a few words about NFO files. Nothing else on the card moves.</li><li><b>2</b>New row, third in the card, same switch row as the two above it. Off by default. Shown only for Movies and TV libraries.</li><li><b>3</b>The Example line is unchanged while the switch is off.</li></ul></section>
+
+<section id="b"><h2>Switch on, before saving (1280 wide)</h2><div class="frame">
+<span class="mk" style="top:300px">1</span><span class="mk" style="top:352px">2</span><span class="mk" style="top:400px">3</span>
+<div class="title">Movies</div><div class="tabs"><span>Folders</span><span class="on">File handling</span><span>Activity</span><span>Lookup</span></div>
+<div class="grid"><div class="group dim"><h3>Organization</h3><div class="help">How Library names and files each title.</div></div>
+<div class="group"><h3>File changes</h3>
+<div class="sw"><div><b>Rename or move files automatically</b><small>Library may rename and move the files in this library's folders to match the organization above.</small></div><div class="tg"></div></div>
+<div class="sw"><div><b>Write metadata into media files</b><small>Titles, people and artwork are written into the files themselves, in folders Library may change.</small></div><div class="tg"></div></div>
+<div class="sw new"><div><b>Write NFO files</b><small>A small text file beside each film or episode, so Kodi, Jellyfin and Emby recognize it, in folders Library may change.</small></div><div class="tg on"></div></div>
+<p class="note">Writing metadata and NFO files waits for a regular pass over your files. An NFO file that is already there is left alone. <u>How writing metadata works</u></p>
+<div class="ex"><span>Example</span><code>Dune (2021).mkv gets Dune (2021).nfo beside it, with its title, year, description and IDs.</code></div></div></div>
+<div class="bar"><span class="btn">Discard</span><span class="btn p">Save changes</span></div></div>
+<ul class="caps"><li><b>1</b>Switch on. Nothing is written until Save changes, like every other choice on this tab.</li><li><b>2</b>The existing note gains "and NFO files" and one sentence: an NFO that is already there is left alone.</li><li><b>3</b>The Example line adds what the NFO holds. For a TV library it reads: "Each episode gets an NFO beside it and the show folder gets tvshow.nfo."</li></ul></section>
+
+<section id="c"><h2>Library with only Read-only folders (1280 wide)</h2><div class="frame">
+<span class="mk" style="top:294px">1</span>
+<div class="title">Movies</div><div class="tabs"><span>Folders</span><span class="on">File handling</span><span>Activity</span><span>Lookup</span></div>
+<div class="grid"><div class="group dim"><h3>Organization</h3></div>
+<div class="group"><h3>File changes</h3>
+<div class="sw off"><div><b>Rename or move files automatically</b><small>Add a folder first. Library renames and moves files only in folders it may change.</small></div><div class="tg"></div></div>
+<div class="sw"><div><b>Write metadata into media files</b><small>Titles, people and artwork are written into the files themselves, in folders Library may change.</small></div><div class="tg"></div></div>
+<div class="sw off new"><div><b>Write NFO files</b><small>Library writes NFO files only in folders it may change.</small></div><div class="tg"></div></div>
+</div></div></div>
+<ul class="caps"><li><b>1</b>With no folder Library may change, the row is shown but cannot be switched, with the reason in its own line, the same way "Rename or move files automatically" already behaves.</li></ul></section>
+
+<section id="d"><h2>Phone (390 wide): shown, not changeable, as today</h2><div class="phone"><div class="frame">
+<span class="mk" style="top:336px">1</span>
+<div class="title">Movies</div><div class="tabs"><span class="on">File handling</span></div>
+<div class="group"><h3>File changes</h3>
+<div class="sw off"><div><b>Rename or move files automatically</b><small>Library may rename and move the files in this library's folders to match the organization above.</small></div><div class="tg"></div></div>
+<div class="sw off"><div><b>Write metadata into media files</b><small>Titles, people and artwork are written into the files themselves, in folders Library may change.</small></div><div class="tg"></div></div>
+<div class="sw off new"><div><b>Write NFO files</b><small>A small text file beside each film or episode, so Kodi, Jellyfin and Emby recognize it, in folders Library may change.</small></div><div class="tg"></div></div></div></div></div>
+<ul class="caps"><li><b>1</b>On a phone this tab shows its choices but none can be changed, and there is no Save bar. The new row follows the same rule: it is changed on a tablet or desktop.</li></ul></section>
+</div>
+<script>document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');document.getElementById(b.dataset.t).classList.add('on')})</script>
+</body></html>
