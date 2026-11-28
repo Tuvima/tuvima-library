@@ -27,7 +27,8 @@ public sealed record OcrRecognition(string Text, double? AverageConfidence, int 
 /// <paramref name="StandardFolders"/> are the operating system's usual install folders, searched last.
 /// <paramref name="SystemLanguageDataFolders"/> are the machine-wide language data folders copied from when preparing
 /// language data; null means the real ones (<c>TESSDATA_PREFIX</c> and the usual system folders), so tests can pass an
-/// empty list and not depend on what happens to be installed.
+/// empty list and not depend on what happens to be installed. The <c>share/tessdata</c> folder beside the helper's own
+/// <c>bin</c> folder is always searched last.
 /// </summary>
 public sealed record OcrEnvironment(
     string BaseDirectory,

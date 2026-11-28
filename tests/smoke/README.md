@@ -2,6 +2,8 @@
 
 This fixture uses only generated temp directories, synthetic catalogue rows, and a disposable administrator. It copies an explicit nonsecret config allowlist, disables AI downloads and provider integrations, and never scans a personal library.
 
+The script runs on Windows, macOS and Linux (PowerShell 7 elsewhere than Windows). Outside Windows, the `dotnet` found first on `PATH` must be the SDK named in `global.json`; a Homebrew PowerShell also installs a newer .NET, so put `~/.dotnet` first.
+
 From the repository root:
 
 ```powershell
@@ -14,7 +16,7 @@ dotnet tests/smoke/SmokeAdmin/bin/Debug/net10.0/SmokeAdmin.dll <FixtureRoot> htt
 ./tests/smoke/New-IsolatedEngineDashboardSmoke.ps1 -SeedExistingFixture <FixtureRoot>
 ```
 
-Use the `FixtureRoot` printed by the start command. The helper writes login details only to `<FixtureRoot>/smoke-login.json`; read them there for browser login and do not paste them into chat or logs. Setup completion must precede seeding. If the Engine restarts, seed again: startup removes synthetic rows whose files are absent.
+Use the `FixtureRoot` printed by the start command. The helper writes login details only to `<FixtureRoot>/smoke-login.json`; read them there for browser login and do not paste them into chat or logs. Setup completion must precede seeding, and the Engine's first folder check runs right after it, so wait about 15 seconds before seeding or that check removes the rows. If the Engine restarts, seed again: startup removes synthetic rows whose files are absent.
 
 Open the Dashboard at `http://127.0.0.1:5018`. The fixture includes a movie, book, audiobook, 10-track album, three-issue comic run, and 1,000-episode show. The generated work and collection IDs vary per seed; obtain them from the temporary SQLite database or Dashboard. `SmokeAdmin --probe <API-path>` makes an authenticated read-only API request.
 
