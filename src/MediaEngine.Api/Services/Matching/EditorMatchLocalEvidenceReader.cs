@@ -272,6 +272,15 @@ public sealed partial class EditorMatchLocalEvidenceReader(
             var hints = OrganizationHintParser.Parse(path);
             Add(EditorMatchIdentifierKinds.Tmdb, hints.BridgeIds.GetValueOrDefault(BridgeIdKeys.TmdbId));
             Add(EditorMatchIdentifierKinds.Imdb, hints.BridgeIds.GetValueOrDefault(BridgeIdKeys.ImdbId));
+
+            // An NFO file beside a film or show is local evidence too (spec "NFO IDs as match evidence").
+            NfoTitleKind? nfoKind = kind == EditorKinds.Movie ? NfoTitleKind.Film : kind == EditorKinds.TvEpisode ? NfoTitleKind.Episode : null;
+            if (nfoKind is { } k)
+            {
+                var nfo = NfoHintReader.Read(path, k);
+                Add(EditorMatchIdentifierKinds.Tmdb, nfo.BridgeIds.GetValueOrDefault(BridgeIdKeys.TmdbId));
+                Add(EditorMatchIdentifierKinds.Imdb, nfo.BridgeIds.GetValueOrDefault(BridgeIdKeys.ImdbId));
+            }
         }
 
         if (fileName is not null && ImdbIn(fileName) is { } imdb)
