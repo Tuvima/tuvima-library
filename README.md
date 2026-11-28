@@ -89,6 +89,7 @@ Other ways to install:
 - **Windows 10 or 11:** the [Windows installer](https://docs.tuvima.com/products/library/install/windows/) (Early Access) runs Tuvima as Windows services.
 - **NAS:** step-by-step guides for [Unraid](https://docs.tuvima.com/products/library/install/unraid/), [Synology](https://docs.tuvima.com/products/library/install/synology/), [QNAP](https://docs.tuvima.com/products/library/install/qnap/) and [TrueNAS SCALE](https://docs.tuvima.com/products/library/install/truenas-scale/).
 - **From source:** for developers and evaluators, see [Run from source](https://docs.tuvima.com/products/library/install/from-source/).
+- **On a Mac (from source):** run `Launch-Library.command` in the repository folder. It needs the .NET SDK and, from Homebrew, `ffmpeg-full`, `tesseract` and `exiftool`.
 
 ## Private by design
 
