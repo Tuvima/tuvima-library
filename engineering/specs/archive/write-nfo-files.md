@@ -1,6 +1,6 @@
 # Spec: Write NFO files
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-11-28 · **Related docs:** [Product overview](../product/overview.md) · [NFO IDs as match evidence](nfo-ids-as-match-evidence.md) (reading, Locked) · mockups `../design/mockups/write-nfo-files.html`
+> **Status:** Built · **Version:** 1 · **Last updated:** 2026-11-28 · **Related docs:** [Product overview](../../product/overview.md) · [NFO IDs as match evidence](nfo-ids-as-match-evidence.md) (reading, Locked) · mockups `../design/mockups/write-nfo-files.html`
 
 ## 1. Goal
 
