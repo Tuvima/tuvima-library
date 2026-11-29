@@ -11,6 +11,9 @@ struct TuvimaApp: App {
                 .environmentObject(environment)
                 .environmentObject(environment.playback)
                 .onOpenURL(perform: environment.handleDeepLink)
+                // Library is dark only, as on the Dashboard and the Android app.
+                .preferredColorScheme(.dark)
+                .tint(TuvimaTokens.accentPrimaryHover)
         }
     }
 }

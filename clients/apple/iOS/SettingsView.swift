@@ -61,6 +61,10 @@ struct SettingsView: View {
     @State private var showingPin = false
     @State private var photoAccess = false
     @State private var confirmingSignOut = false
+    /// A Kids profile sees only the people on this device and Sign out.
+    var limited = false
+    /// Set when the menu's Sign out row was pressed: ask, then clear it.
+    @Binding var signOutAsked: Bool
 
     private let qualityChoices: [(key: String, label: String)] = [
         ("mobile-standard", "Standard (720p)"),
@@ -68,15 +72,19 @@ struct SettingsView: View {
     ]
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            PageHeading(limited ? "Profile" : "Settings")
             Form {
+                profileSection
+              if !limited {
                 Section("Server") {
                     LabeledContent("Address", value: environment.serverAddress)
                     Text("Sign out to connect to a different server.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                profileSection
+              }
+              if !limited {
                 Section {
                     LabeledContent("Photos and videos", value: photoAccess ? "Allowed" : "Not allowed")
                 } header: {
@@ -99,15 +107,20 @@ struct SettingsView: View {
                 } footer: {
                     Text("You choose the quality each time you download. New downloads are blocked once downloads use the whole limit; delete a download to make room.")
                 }
+              }
                 Section {
                     Button("Sign out", role: .destructive) { confirmingSignOut = true }
                 } footer: {
                     Text("Signing out removes this device from your library on the server.")
                 }
             }
-            .navigationTitle("Settings")
+            .scrollContentBackground(.hidden)
         }
-        .miniPlayerInset()
+        .onChange(of: signOutAsked, initial: true) { _, asked in
+            guard asked else { return }
+            signOutAsked = false
+            confirmingSignOut = true
+        }
         .task {
             await model.load(api: environment.api)
             if let api = environment.api { photoAccess = await api.hasPhotoAccess }

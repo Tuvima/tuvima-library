@@ -13,7 +13,7 @@ final class AppEnvironment: ObservableObject {
 
     @Published private(set) var api: TuvimaAPIClient?
     @Published private(set) var pendingDetail: NativeDetailLink?
-    /// Bumped after a profile switch so the Home, Libraries, Search and Downloads screens load again for the new person.
+    /// Bumped after a profile switch so the shell and its pages load again for the new person.
     @Published private(set) var sessionRevision = 0
     let playback = PlaybackCoordinator()
     let downloads = OfflineDownloadManager()

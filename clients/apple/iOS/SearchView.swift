@@ -6,16 +6,64 @@ struct SearchView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @State private var query = ""
     @State private var state: LoadState<SearchResponse>?
+    /// Set when Search covers the screen (iPhone): shows Cancel.
+    var onCancel: (() -> Void)? = nil
+    @FocusState private var typing: Bool
 
     var body: some View {
         NavigationStack {
-            content
-                .navigationTitle("Search")
-                .searchable(text: $query, prompt: "Search your library")
-                .onSubmit(of: .search) { Task { await search() } }
-                .appDestinations()
+            VStack(spacing: 0) {
+                searchBar
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .background(TuvimaTokens.bgRoot.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            // On the root only: each pushed page brings its own bar.
+            .miniPlayerInset()
+            .appDestinations()
         }
-        .miniPlayerInset()
+        // Searches shortly after typing stops, once there are two characters, as the Android app does.
+        .task(id: query) {
+            let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty { state = nil }
+            guard text.count >= 2 else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            if !Task.isCancelled { await search() }
+        }
+    }
+
+    /// The box and, over the screen, Cancel: one press leaves Search even while the keyboard is up.
+    private var searchBar: some View {
+        HStack(spacing: TuvimaTokens.space2) {
+            HStack(spacing: TuvimaTokens.space2) {
+                Image(systemName: "magnifyingglass").foregroundStyle(TuvimaTokens.textMuted)
+                TextField("Search your library", text: $query)
+                    .focused($typing)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onSubmit { Task { await search() } }
+                if !query.isEmpty {
+                    Button { query = ""; typing = true } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(TuvimaTokens.textMuted)
+                            .frame(width: TuvimaTokens.tapTarget, height: TuvimaTokens.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.leading, TuvimaTokens.space3)
+            .frame(minHeight: TuvimaTokens.controlHeight)
+            .background(TuvimaTokens.bgSurface, in: RoundedRectangle(cornerRadius: TuvimaTokens.controlRadius))
+            if let onCancel {
+                Button("Cancel", action: onCancel)
+                    .frame(minHeight: TuvimaTokens.tapTarget)
+            }
+        }
+        .padding(.horizontal, TuvimaTokens.pageMarginCompact)
+        .padding(.vertical, TuvimaTokens.space2)
+        .onAppear { if query.isEmpty { typing = true } }
     }
 
     @ViewBuilder
@@ -44,6 +92,8 @@ struct SearchView: View {
                         }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .scrollDismissesKeyboard(.immediately)
             }
         }
     }
@@ -66,9 +116,12 @@ struct SearchView: View {
     private func search() async {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let api = environment.api else { return }
-        state = .loading
+        if case .loaded = state {} else { state = .loading }
         do {
-            state = .loaded(try await api.search(query: text))
+            let response = try await api.search(query: text)
+            // A newer query has been typed meanwhile: its own search answers.
+            guard text == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+            state = .loaded(response)
         } catch {
             if isCancellation(error) { return }
             state = .failed(error.localizedDescription)
