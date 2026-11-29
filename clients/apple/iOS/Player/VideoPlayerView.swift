@@ -39,7 +39,7 @@ struct VideoPlayerView: View {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { controlsShown = false }
         }
-        .onChange(of: playback.isPlaying) { _, playing in
+        .onChange(of: playback.isPlaying, initial: true) { _, playing in
             UIApplication.shared.isIdleTimerDisabled = playing
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -303,7 +303,7 @@ private struct EndCardView: View {
                 Text(card.heading).font(.caption.bold())
                 if let countdown = card.countdown { Text(countdown).font(.caption).opacity(0.85) }
                 HStack(spacing: TuvimaTokens.space3) {
-                    ArtworkImage(path: next.artworkPath.map { ClientRoutes.clientPath($0) })
+                    ArtworkImage(path: ClientRoutes.serverPicturePath(next.artworkPath))
                         .frame(width: 96, height: 54)
                         .clipShape(RoundedRectangle(cornerRadius: TuvimaTokens.radiusSm))
                     VStack(alignment: .leading, spacing: 2) {

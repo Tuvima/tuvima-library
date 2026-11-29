@@ -221,7 +221,7 @@ extension PlaybackCoordinator {
     func entry(for episode: ShowEpisode, after previous: PlaybackQueueEntry) -> PlaybackQueueEntry {
         PlaybackQueueEntry(
             assetID: episode.assetID, title: episode.title.isEmpty ? previous.title : episode.title,
-            artworkPath: episode.stillPath.map { ClientRoutes.clientPath($0) } ?? previous.artworkPath, kind: previous.kind,
+            artworkPath: ClientRoutes.serverPicturePath(episode.stillPath) ?? previous.artworkPath, kind: previous.kind,
             durationSeconds: episode.durationSeconds, workID: episode.workID, showID: previous.showID,
             showTitle: show.showTitle ?? previous.showTitle, seasonNumber: episode.season, episodeNumber: episode.number
         )
@@ -235,7 +235,7 @@ extension PlaybackCoordinator {
         if let next = upNext.first(where: { $0.assetId != current.assetID }) {
             if let known = show.find(next.assetId) { return entry(for: known, after: current) }
             return PlaybackQueueEntry(
-                assetID: next.assetId, title: next.title ?? "Next episode", artworkPath: next.stillUrl,
+                assetID: next.assetId, title: next.title ?? "Next episode", artworkPath: ClientRoutes.serverPicturePath(next.stillUrl),
                 kind: current.kind, workID: next.workId, showID: current.showID, showTitle: current.showTitle,
                 seasonNumber: next.seasonNumber, episodeNumber: next.episodeNumber
             )

@@ -1,3 +1,4 @@
+import AVFoundation
 import AVKit
 import SwiftUI
 import TuvimaCore
@@ -36,12 +37,22 @@ struct AirPlayButton: UIViewRepresentable {
 struct PlayElsewhereButton: View {
     let play: () -> Void
 
+    /// Closing the picker without choosing anything must not start the title on this device.
+    private func playIfSentElsewhere() {
+        Task { @MainActor in
+            // The route changes a moment after the picker goes.
+            try? await Task.sleep(for: .seconds(1))
+            let outputs = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType)
+            if outputs.contains(where: { $0 != .builtInSpeaker && $0 != .builtInReceiver }) { play() }
+        }
+    }
+
     var body: some View {
         Label(PlayerWords.playOnAnotherDevice, systemImage: "airplayvideo")
             .foregroundStyle(TuvimaTokens.accentPrimaryHover)
             .frame(maxWidth: .infinity, minHeight: TuvimaTokens.controlHeight)
             .background(.quaternary, in: RoundedRectangle(cornerRadius: TuvimaTokens.controlRadius))
             .accessibilityHidden(true)
-            .overlay { AirPlayButton(video: true, hidden: true, didClose: play) }
+            .overlay { AirPlayButton(video: true, hidden: true, didClose: playIfSentElsewhere) }
     }
 }

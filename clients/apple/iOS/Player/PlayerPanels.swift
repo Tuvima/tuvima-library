@@ -19,6 +19,8 @@ struct PlayerPanelSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        // Solid, so the words stay readable over a bright picture.
+        .presentationBackground(TuvimaTokens.bgSurfaceRaised)
     }
 
     @ViewBuilder
@@ -381,7 +383,7 @@ struct BookmarksPanel: View {
                 dismiss()
             } label: {
                 HStack(spacing: TuvimaTokens.space3) {
-                    ArtworkImage(path: row.bookmark.frameUrl.map { ClientRoutes.clientPath($0) } ?? playback.current?.artworkPath)
+                    ArtworkImage(path: ClientRoutes.serverPicturePath(row.bookmark.frameUrl) ?? playback.current?.artworkPath)
                         .frame(width: playback.current?.kind.isVideo == true ? 78 : 44, height: 44)
                         .clipShape(RoundedRectangle(cornerRadius: TuvimaTokens.radiusSm))
                     VStack(alignment: .leading, spacing: 2) {
@@ -657,7 +659,7 @@ struct EpisodesPanel: View {
                 dismiss()
             } label: {
                 HStack(spacing: TuvimaTokens.space3) {
-                    ArtworkImage(path: episode.stillPath.map { ClientRoutes.clientPath($0) } ?? current.artworkPath)
+                    ArtworkImage(path: ClientRoutes.serverPicturePath(episode.stillPath) ?? current.artworkPath)
                         .frame(width: 96, height: 54)
                         .clipShape(RoundedRectangle(cornerRadius: TuvimaTokens.radiusSm))
                     VStack(alignment: .leading, spacing: 2) {
