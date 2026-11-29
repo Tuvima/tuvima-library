@@ -228,7 +228,9 @@ public enum DetailPlayTarget: Equatable, Sendable {
                 title: child.title,
                 subtitle: line.isEmpty ? nil : line,
                 artworkPath: child.artworkPath ?? artworkPath,
-                kind: .music
+                kind: .music,
+                artist: child.subtitle ?? artist,
+                album: title
             )
         }
         if !songs.isEmpty { return .songs(songs) }

@@ -138,7 +138,8 @@ private struct HeroSlideView: View {
                         title: card.title,
                         subtitle: card.subtitle,
                         artworkPath: card.artworkPath,
-                        kind: ListPlay.kind(forType: card.mediaType)
+                        kind: ListPlay.kind(forType: card.mediaType),
+                        workID: card.workId
                     )],
                     source: nil
                 )
