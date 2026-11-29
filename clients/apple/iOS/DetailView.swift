@@ -1,22 +1,138 @@
 import SwiftUI
 import TuvimaCore
 
-/// A title's details: poster, title, year, runtime, synopsis, cast, editions, and Play or Resume with Download.
-/// The play and download buttons need a file to act on: they appear when the person opened the title from a
-/// card that names its file (Home, a Library, a Collection or a Universe).
+/// A title's details: poster, title, year, runtime, synopsis, cast, editions, Play or Resume (an album plays its songs,
+/// with Shuffle), Download and Download all, and the My List plus with a "..." menu. The single-file Play and Download
+/// appear when the page knows the file: from a card that names it, or from the page's own list of files.
 struct DetailView: View {
+    @EnvironmentObject private var environment: AppEnvironment
+    let route: DetailRoute
+
+    var body: some View {
+        DetailPageView(route: route, store: environment.saved, downloads: environment.downloads)
+    }
+}
+
+private struct DetailPageView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var playback: PlaybackCoordinator
     let route: DetailRoute
-    @State private var state: LoadState<DetailPage> = .loading
+    @ObservedObject var store: SavedStore
+    @ObservedObject var downloads: OfflineDownloadManager
+    @State private var state: LoadState<DetailAnswer> = .loading
+    /// What the last "Download all" did, said in a line of words.
+    @State private var note: String?
+    @State private var choosingBatch = false
+    @State private var choosingQuality = false
+
+    private var answer: DetailAnswer? {
+        if case .loaded(let value) = state { return value }
+        return nil
+    }
+
+    private var savedKey: SavedKey? {
+        guard let answer else { return nil }
+        return SavedLogic.key(
+            entityType: route.entityType,
+            id: route.id.uuidString,
+            showID: answer.listing.showID?.uuidString
+        )
+    }
 
     var body: some View {
         content
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    SavedToggle(store: store, key: savedKey)
+                    menu
+                }
+            }
+            .sheet(isPresented: $choosingBatch) {
+                if let answer {
+                    DownloadAllSheet(groups: answer.listing.groups) { scope, quality in
+                        note = downloads.downloadBatch(
+                            scope.children,
+                            parentTitle: answer.page.title,
+                            showID: answer.listing.showID
+                                ?? (OfflineLogic.isShowEntity(route.entityType) ? route.id : nil),
+                            videoQuality: quality
+                        )
+                    }
+                }
+            }
+            .confirmationDialog("Download quality", isPresented: $choosingQuality, titleVisibility: .visible) {
+                if let answer, let asset = route.assetID {
+                    ForEach(OfflineLogic.qualityChoices(for: OfflineLogic.downloadKind(forEntityType: route.entityType))) { choice in
+                        Button(choice.label) {
+                            downloads.requestDownload(item(asset, answer.page).request(profileKey: choice.key))
+                        }
+                    }
+                }
+            }
             .task {
+                store.ensureLoaded()
                 if case .loaded = state { return }
                 await load()
             }
+    }
+
+    @ViewBuilder
+    private var menu: some View {
+        let items = menuItems
+        if !items.isEmpty {
+            Menu {
+                ForEach(items) { entry in
+                    Button(entry.label) { pick(entry.action) }.disabled(!entry.enabled)
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .frame(width: TuvimaTokens.tapTarget, height: TuvimaTokens.tapTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More actions")
+        }
+    }
+
+    private var menuItems: [DetailMenuItem] {
+        guard let answer else { return [] }
+        let held = route.assetID.flatMap { downloads.record(for: $0) }
+        let kind = OfflineLogic.downloadKind(forEntityType: route.entityType)
+        let label: String
+        switch held?.state {
+        case nil: label = "Download"
+        case .complete: label = "Downloaded"
+        case .failed: label = "Retry download"
+        default: label = "Downloading"
+        }
+        return DetailMenuLogic.items(
+            canSave: savedKey != nil && store.titles != nil,
+            isSaved: savedKey.map { store.titles?.contains($0) == true } ?? false,
+            canDownload: route.assetID != nil && kind != .excluded,
+            downloadLabel: label,
+            downloadEnabled: held == nil || held?.state == .failed,
+            canDownloadNextEpisodes: OfflineLogic.isShowEntity(route.entityType),
+            canDownloadAll: OfflineBatchLogic.offersBatch(answer.listing.groups)
+        )
+    }
+
+    private func pick(_ action: DetailMenuAction) {
+        switch action {
+        case .toggleMyList:
+            if let savedKey { store.toggle(savedKey) }
+        case .download:
+            guard let asset = route.assetID else { return }
+            if downloads.record(for: asset)?.state == .failed {
+                downloads.resume(asset)
+                note = "Trying this download again. Track it under Downloads."
+            } else {
+                choosingQuality = true
+            }
+        case .downloadNextEpisodes:
+            downloadNextEpisodes()
+        case .downloadAll:
+            choosingBatch = true
+        }
     }
 
     @ViewBuilder
@@ -26,11 +142,18 @@ struct DetailView: View {
             ProgressView("Loading details…")
         case .failed(let message):
             LoadFailedView(message: message) { Task { await load() } }
-        case .loaded(let detail):
+        case .loaded(let answer):
+            let detail = answer.page
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header(detail)
-                    actions(detail)
+                    if let note {
+                        Text(note).font(.footnote).foregroundStyle(TuvimaTokens.textSecondaryColor)
+                    }
+                    if store.changeFailed {
+                        Text(MyListLogic.couldNotChange).font(.footnote).foregroundStyle(.red)
+                    }
+                    actions(answer)
                     if let tagline = detail.tagline, !tagline.isEmpty {
                         Text(tagline).font(.headline)
                     }
@@ -65,46 +188,104 @@ struct DetailView: View {
         }
     }
 
+    private func item(_ asset: UUID, _ detail: DetailPage) -> DownloadItem {
+        DownloadItem(
+            assetID: asset,
+            title: detail.title,
+            subtitle: detail.subtitle,
+            artworkPath: detail.posterPath,
+            entityType: route.entityType,
+            showID: OfflineLogic.isShowEntity(route.entityType) ? route.id : nil
+        )
+    }
+
     @ViewBuilder
-    private func actions(_ detail: DetailPage) -> some View {
-        if let asset = route.assetID {
-            HStack {
+    private func actions(_ answer: DetailAnswer) -> some View {
+        let detail = answer.page
+        let target = DetailPlayTarget.resolve(
+            assetID: route.assetID,
+            groups: answer.listing.groups,
+            title: detail.title,
+            artist: detail.subtitle,
+            artworkPath: detail.posterPath
+        )
+        let offersBatch = OfflineBatchLogic.offersBatch(answer.listing.groups)
+        HStack {
+            if target != .nothing {
                 Button {
-                    playback.play(assetID: asset, title: detail.title, preferLocal: true)
+                    play(target, detail, shuffled: false)
                 } label: {
-                    Label(detail.isInProgress ? "Resume" : "Play", systemImage: "play.fill")
+                    if case .oneFile = target, detail.isInProgress {
+                        Label(HomeHeroLogic.resume, systemImage: "play.fill")
+                    } else {
+                        Label(ListPlay.play, systemImage: "play.fill")
+                    }
                 }
                 .buttonStyle(.borderedProminent)
-                DownloadControl(
-                    item: DownloadItem(
-                        assetID: asset,
-                        title: detail.title,
-                        subtitle: detail.subtitle,
-                        artworkPath: detail.posterPath,
-                        entityType: route.entityType,
-                        showID: OfflineLogic.isShowEntity(route.entityType) ? route.id : nil
-                    )
-                )
-                .buttonStyle(.bordered)
             }
-            if OfflineLogic.isShowEntity(route.entityType) {
+            if target.offersShuffle {
                 Button {
-                    Task {
-                        await environment.downloads.downloadNextEpisodes(
-                            showID: route.id,
-                            afterAssetID: asset,
-                            profileKey: OfflineDownloadManager.defaultProfileKey
-                        )
-                    }
+                    play(target, detail, shuffled: true)
                 } label: {
-                    Label("Download next episodes", systemImage: "arrow.down.circle")
+                    Label(ListPlay.shuffle, systemImage: "shuffle")
                 }
                 .buttonStyle(.bordered)
             }
-        } else {
+            if let asset = route.assetID {
+                DownloadControl(item: item(asset, detail)).buttonStyle(.bordered)
+            }
+        }
+        if route.assetID != nil, OfflineLogic.isShowEntity(route.entityType) {
+            Button {
+                downloadNextEpisodes()
+            } label: {
+                Label("Download next episodes", systemImage: "arrow.down.circle")
+            }
+            .buttonStyle(.bordered)
+        }
+        if offersBatch {
+            Button(DetailMenuLogic.downloadAllLabel) { choosingBatch = true }
+                .buttonStyle(.bordered)
+        }
+        if target == .nothing && !offersBatch {
             Text("Play and Download appear when you open a title from Home, a Library or a Collection.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    private func play(_ target: DetailPlayTarget, _ detail: DetailPage, shuffled: Bool) {
+        switch target {
+        case .nothing:
+            return
+        case .songs(let songs):
+            let request = shuffled
+                ? ListPlay.shuffledRequest(songs, source: detail.title)
+                : ListPlay.request(songs, source: detail.title)
+            if let request { playback.play(request) }
+        case .oneFile(let asset):
+            playback.play(
+                queue: [PlaybackQueueEntry(
+                    assetID: asset,
+                    title: detail.title,
+                    subtitle: detail.subtitle,
+                    artworkPath: detail.posterPath,
+                    // An audiobook found by search comes as a plain work; its file is still a book.
+                    kind: ListPlay.kind(forType: route.assetID == nil ? "audiobook" : route.entityType)
+                )],
+                source: nil
+            )
+        }
+    }
+
+    private func downloadNextEpisodes() {
+        guard let asset = route.assetID else { return }
+        Task {
+            await downloads.downloadNextEpisodes(
+                showID: route.id,
+                afterAssetID: asset,
+                profileKey: OfflineDownloadManager.defaultProfileKey
+            )
         }
     }
 
@@ -153,10 +334,10 @@ struct DetailView: View {
         }
         state = .loading
         do {
-            state = .loaded(try await api.details(entityType: route.entityType, id: route.id))
+            state = .loaded(try await api.detailAnswer(entityType: route.entityType, id: route.id))
         } catch {
             if isCancellation(error) { return }
-            state = .failed(error.localizedDescription)
+            state = .failed(listErrorMessage(error))
         }
     }
 }

@@ -90,6 +90,14 @@ public struct DisplayShelf: Decodable, Identifiable, Sendable {
     public let subtitle: String?
     public let items: [DisplayCard]
     public let seeAllRoute: String?
+
+    public init(key: String, title: String, subtitle: String? = nil, items: [DisplayCard], seeAllRoute: String? = nil) {
+        self.key = key
+        self.title = title
+        self.subtitle = subtitle
+        self.items = items
+        self.seeAllRoute = seeAllRoute
+    }
 }
 
 public struct DisplayCard: Decodable, Identifiable, Sendable {
@@ -108,6 +116,10 @@ public struct DisplayCard: Decodable, Identifiable, Sendable {
     public let artwork: DisplayArtwork?
     public let progress: DisplayProgress?
     public let flags: DisplayCardFlags?
+    /// What the Engine says this card is: "work", "album", "artist", "show", "series", "collection" ...
+    public let groupingType: String?
+    /// A song's artist, album and length, when the list gives them.
+    public let listMetadata: DisplayListMetadata?
 
     public var playableAssetID: UUID? { actions.compactMap(\.assetId).first ?? assetId }
 
@@ -119,7 +131,7 @@ public struct DisplayCard: Decodable, Identifiable, Sendable {
 
     /// Artwork path (relative to the server) suited to the card's preferred shape.
     public var artworkPath: String? {
-        if preferredShape == "square" {
+        if preferredShape?.lowercased() == "square" {
             return artwork?.squareMediumUrl ?? artwork?.squareUrl ?? artwork?.coverMediumUrl ?? artwork?.coverUrl
         }
         return artwork?.coverMediumUrl ?? artwork?.coverUrl ?? artwork?.coverLargeUrl
@@ -130,6 +142,14 @@ public struct DisplayCard: Decodable, Identifiable, Sendable {
 public struct DisplayCardFlags: Decodable, Sendable {
     public let isPlayable: Bool?
     public let isReadable: Bool?
+    /// The Engine's own flag that this song is one of the profile's Favorites.
+    public let isFavorite: Bool?
+}
+
+public struct DisplayListMetadata: Decodable, Sendable {
+    public let artist: String?
+    public let album: String?
+    public let duration: String?
 }
 
 public struct DisplayArtwork: Decodable, Sendable {
@@ -140,6 +160,7 @@ public struct DisplayArtwork: Decodable, Sendable {
     public let squareMediumUrl: String?
     public let squareLargeUrl: String?
     public let backgroundUrl: String?
+    public let backgroundLargeUrl: String?
 }
 
 public struct DisplayProgress: Decodable, Sendable {
@@ -158,6 +179,7 @@ public struct DisplayAction: Decodable, Sendable {
 
 public struct SearchResponse: Decodable, Sendable {
     public let query: String
+    public let topResult: SearchResult?
     public let sections: [SearchSection]
 }
 
@@ -176,6 +198,9 @@ public struct SearchResult: Decodable, Identifiable, Sendable {
     public let subtitle: String?
     public let description: String?
     public let detailRoute: String
+    public let creator: String?
+    public let year: String?
+    public let artworkUrl: String?
 
     public var detailTarget: (entityType: String, id: UUID)? { detailTargetFromRoute(detailRoute) }
 }

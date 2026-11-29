@@ -464,7 +464,7 @@ public actor TuvimaAPIClient {
 
     /// `rejected` is the access token a request just used and the Engine refused with 401: when the current token is no
     /// longer that one (another call already refreshed, or the profile was switched), it is used as is and nothing is sent.
-    private func accessToken(forceRefresh: Bool = false, rejecting rejected: String? = nil) async throws -> String {
+    func accessToken(forceRefresh: Bool = false, rejecting rejected: String? = nil) async throws -> String {
         try requireBoundProfile()
         guard let current = token else { throw TuvimaClientError.notPaired }
         if let rejected, current.accessToken != rejected { return current.accessToken }
@@ -542,12 +542,12 @@ public actor TuvimaAPIClient {
         return value
     }
 
-    private func endpoints() async throws -> Discovery {
+    func endpoints() async throws -> Discovery {
         if let discovery { return discovery }
         return try await discoverServer()
     }
 
-    private func get<T: Decodable>(
+    func get<T: Decodable>(
         _ path: String,
         authenticated: Bool = true,
         keys: JSONDecoder.KeyDecodingStrategy = .useDefaultKeys
@@ -558,7 +558,7 @@ public actor TuvimaAPIClient {
     }
 
     /// A GET on a photo route (snake_case): a 403 becomes `photoAccessDenied` so a screen can explain it.
-    private func getPhoto<T: Decodable>(_ path: String) async throws -> T {
+    func getPhoto<T: Decodable>(_ path: String) async throws -> T {
         do { return try await get(path, keys: .convertFromSnakeCase) }
         catch let error as TuvimaClientError { throw Self.photoError(error) }
     }
@@ -568,7 +568,7 @@ public actor TuvimaAPIClient {
         return error
     }
 
-    private func post<T: Decodable>(
+    func post<T: Decodable>(
         _ path: String,
         json: [String: Any],
         authenticated: Bool = true,
@@ -581,7 +581,7 @@ public actor TuvimaAPIClient {
         return try await send(request, authenticated: authenticated, keys: keys)
     }
 
-    private func send<T: Decodable>(
+    func send<T: Decodable>(
         _ original: URLRequest,
         authenticated: Bool,
         keys: JSONDecoder.KeyDecodingStrategy = .useDefaultKeys
@@ -592,7 +592,7 @@ public actor TuvimaAPIClient {
         return try decoder.decode(T.self, from: data)
     }
 
-    private func sendRaw(_ original: URLRequest, authenticated: Bool) async throws -> Data {
+    func sendRaw(_ original: URLRequest, authenticated: Bool) async throws -> Data {
         var request = original
         var used: String?
         if authenticated {
@@ -614,7 +614,7 @@ public actor TuvimaAPIClient {
         return data
     }
 
-    private func resolve(_ path: String) throws -> URL {
+    func resolve(_ path: String) throws -> URL {
         if let absolute = URL(string: path), absolute.scheme != nil { return absolute }
         guard let resolved = URL(string: path, relativeTo: origin)?.absoluteURL else { throw TuvimaClientError.invalidServer }
         return resolved

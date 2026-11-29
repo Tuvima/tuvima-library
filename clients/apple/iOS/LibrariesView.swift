@@ -8,7 +8,8 @@ struct SectionView: View {
     var body: some View {
         Group {
             switch section {
-            case .watch, .read, .listen: LaneBrowseView(lane: section.rawValue)
+            case .watch, .read: LaneBrowseView(lane: section.rawValue)
+            case .listen: ListenView()
             case .view: ViewGridView()
             case .collections: CollectionsView()
             }
@@ -26,12 +27,11 @@ struct LaneTab: Hashable {
     var grouping: String? = nil
 }
 
-/// Each lane's tabs are the Dashboard's: Movies and TV, Books and Comics, Music (albums) and Audiobooks.
+/// Each lane's tabs are the Dashboard's: Movies and TV, Books and Comics. Listen has its own page (`ListenView`).
 func laneTabs(for lane: String) -> [LaneTab] {
     switch lane {
     case "watch": return [LaneTab(label: "Movies", mediaType: "Movies"), LaneTab(label: "TV", mediaType: "TV", grouping: "shows")]
-    case "read": return [LaneTab(label: "Books", mediaType: "Books"), LaneTab(label: "Comics", mediaType: "Comics")]
-    default: return [LaneTab(label: "Music", mediaType: "Music", grouping: "timeline"), LaneTab(label: "Audiobooks", mediaType: "Audiobooks")]
+    default: return [LaneTab(label: "Books", mediaType: "Books"), LaneTab(label: "Comics", mediaType: "Comics")]
     }
 }
 
@@ -197,11 +197,7 @@ struct LaneTabGrid: View {
             } else if model.cards.isEmpty && model.isLoading {
                 ProgressView("Loading \(tab.label)…")
             } else if model.cards.isEmpty {
-                ContentUnavailableView(
-                    "Nothing found",
-                    systemImage: "tray",
-                    description: Text(model.query.hasFilters ? "No titles match these filters." : "This library is empty.")
-                )
+                MessageBlock(message: "Nothing here yet.")
             } else {
                 ScrollView {
                     LazyVGrid(columns: posterColumns, spacing: 16) {
