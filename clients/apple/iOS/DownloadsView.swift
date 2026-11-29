@@ -73,7 +73,7 @@ private struct DownloadsList: View {
                     DownloadRow(
                         manager: manager,
                         held: held,
-                        onPlay: { playback.play(assetID: held.assetId, title: held.title, preferLocal: true) },
+                        onPlay: { playback.play(.download(held)) },
                         onView: {
                             let items = manager.keptPhotoItems()
                             viewer = ViewerSelection(items: items, index: items.firstIndex { $0.id == held.assetId } ?? 0)

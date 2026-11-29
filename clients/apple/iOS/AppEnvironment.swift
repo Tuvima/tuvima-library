@@ -47,6 +47,7 @@ final class AppEnvironment: ObservableObject {
 
     /// Forgets the server on this device without telling it.
     func disconnect() {
+        playback.stop(tellServer: false)
         let current = api
         Task { await current?.signOut() }
         downloads.clearAll()
@@ -57,7 +58,7 @@ final class AppEnvironment: ObservableObject {
     /// Removes this device on the server, then forgets it here. If the server cannot be reached the device is
     /// still signed out locally and can be removed from the Dashboard's device list.
     func signOut() async {
-        playback.pause()
+        playback.stop()
         let current = api
         if let current {
             try? await current.revokeCurrentDevice()
@@ -72,7 +73,7 @@ final class AppEnvironment: ObservableObject {
     /// already cleared its tokens; like a sign-out, this removes every download and unsent record and returns to pairing.
     func sessionRevoked() {
         guard api != nil else { return }
-        playback.pause()
+        playback.stop(tellServer: false)
         downloads.clearAll()
         api = nil
         UserDefaults.standard.removeObject(forKey: "tuvima.server")
@@ -80,7 +81,7 @@ final class AppEnvironment: ObservableObject {
 
     /// Called after the app switched to another person: stops playback and reloads the screens.
     func profileSwitched() {
-        playback.pause()
+        playback.stop(tellServer: false)
         downloads.profileChanged()
         sessionRevision += 1
     }

@@ -11,7 +11,7 @@ never persisted.
 
 Orientation: the iPhone app is portrait only (`UISupportedInterfaceOrientations` in
 `project.yml`); iPad keeps all orientations. Only video playback may rotate: the video
-player (currently the video item in the photo viewer) calls `allowsVideoRotation`, and
+player (the Library video player and the video item in the photo viewer) calls `allowsVideoRotation`, and
 `TuvimaAppDelegate` then allows landscape via `OrientationPolicy` until the screen goes
 away, when the app is turned back to portrait.
 
@@ -66,7 +66,7 @@ and videos**, off by default; only when it is on does the app add the three `vie
 pairing request. The Engine's pairing screen still asks for approval. A `403` on any photo call shows
 "Photo access was not allowed for this device. Re-pair and tick photos and videos to enable it".
 
-Apple TV and the CarPlay scene are unchanged. The shared `TuvimaCore` framework holds the API client,
+Apple TV is unchanged. The shared `TuvimaCore` framework holds the API client,
 wire models and the pure logic (routes, sort and filter queries, photo timeline merging, typed
 profile-switch results) so it can be tested without a device.
 
@@ -102,8 +102,35 @@ xcodebuild test -project TuvimaApple.xcodeproj -scheme Tuvima -destination 'plat
 
 ## Player
 
-Apple TV and CarPlay follow the shared contract in
-[`clients/contracts/v1/player-controls.md`](../contracts/v1/player-controls.md).
+Every Apple player follows the shared contract in
+[`clients/contracts/v1/player-controls.md`](../contracts/v1/player-controls.md). The rules that do not need a screen
+(button order per media, the previous-restarts rule, queue order, speeds, Sleep timer, lock-screen fields and which
+remote commands are on, next episode and end card, lyrics and subtitle files) are in `Shared/` with tests
+(`PlayerRulesTests.swift` compares them with the contract's tables), so CarPlay and Apple TV can reuse them.
+
+**iPhone and iPad** (spec `ios-apps`, WP-A3; `iOS/PlaybackCoordinator.swift` and `iOS/Player/`):
+
+- One queue (next, previous, shuffle, repeat, auto-advance) over streams and downloads. A download keeps its place on
+  the device; a stream sends a heartbeat. A song starts at the beginning in a list; books and video resume.
+- A 56 point **mini player** above the dock, and a full **Now playing** (close chevron or swipe down, "Playing from",
+  the "..." menu, Like, Dislike and Favorite for a song). Music has Shuffle, Previous, Play, Next, Repeat, then
+  Lyrics, Queue and AirPlay; an audiobook has its five buttons, then Chapters, Speed, Sleep timer, Bookmarks and
+  AirPlay.
+- A **video player** that rotates to landscape: five transport buttons, Audio & subtitles, Episodes or Lessons,
+  Bookmarks, Playback settings, Picture in Picture, AirPlay, the Engine's WebVTT subtitles drawn over the picture,
+  paused details, Skip Intro and Skip Credits, and the end card.
+- Panels are bottom sheets. The lock screen and Control Center card and commands follow the contract's table; a Vault
+  file sends no metadata.
+- Preferences are read from the Engine; skips, speed, Autoplay, subtitle look and memory, the timeline choice and
+  Repeat stay on the device per person.
+
+Gaps for **iPhone and iPad**: Find lyrics and Find subtitles (WP-A5); "About lyrics sources" and "Add a lyrics file";
+Go to album and Go to artist on a queue row (the queue has no album or artist id); music Bookmarks (the Engine refuses
+them); bookmarks made offline; the lesson end card's homework block; brightness and volume slides on the video. A play
+from a poster button knows only the file and its title, so it has no second line, Favorite, Bookmarks or Episodes (open
+the title's page for those). Subtitles and chapters of a download need the Engine; picture subtitles cannot be switched
+on. iOS decides which of the skip and track buttons its lock screen draws when both are on.
+
 Gaps for **Apple TV**: it is unchanged from the first pilot, so it must be
 brought to the contract: the five transport buttons in order with Previous and
 Next dimmed in place, skips of 10 seconds back and 30 forward by default, the
