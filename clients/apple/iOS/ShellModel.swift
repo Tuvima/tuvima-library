@@ -11,6 +11,8 @@ final class ShellModel: ObservableObject {
     @Published var menuOpen = false
     /// The iPhone's full-screen Search. (On the iPad sidebar Search is a page, `ShellDestination.search`.)
     @Published var searchOpen = false
+    /// Set by the menu's Sign out row; Settings asks once and clears it.
+    @Published var signOutAsked = false
     @Published private(set) var profiles: [DeviceProfile] = []
 
     var activeProfile: DeviceProfile? { profiles.first { $0.isActive } }
@@ -36,8 +38,11 @@ final class ShellModel: ObservableObject {
         case .myList: go(to: .myList)
         case .recentlyAdded: go(to: .recentlyAdded)
         case .section(let section): go(to: .section(section))
-        case .settings, .switchProfile: go(to: .settings(openSignOut: false))
-        case .signOut: go(to: .settings(openSignOut: true))
+        // Settings lists the people first, so Switch profile lands on the picker.
+        case .settings, .switchProfile: go(to: .settings)
+        case .signOut:
+            go(to: .settings)
+            signOutAsked = true
         }
     }
 

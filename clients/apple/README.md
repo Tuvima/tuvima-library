@@ -39,7 +39,7 @@ The words and rules are in `Shared/ShellLogic.swift`; the views are `iOS/Shell*.
 | Collections | The catalogue, one collection's items and a Universe. A Universe opens with its name, a totals line ("3 Series · 14 Works · 2 formats") and its description, then each Series or show in the Engine's order (a heading with its kind and item count, the numbered run, and an "Also in this world" row beneath it; a Series with no numbered run shows only the Also row, never "0 items"), then a read-only Cast (name and "as …" characters) and Adaptations ("Title — Based on Source"), each hidden when empty. The rules are in `Shared/AppLogic.swift`. |
 | Search | `/display/search` as you type (from two characters), each result opens its details. |
 | Downloads | The offline library: artwork, title, size, quality and expiry for each download, Play from the device's own file (no connection needed), Pause and Resume, Delete, and "Download next episodes" for a show. Quality (Small, Standard, Audio) is picked each time a download is started from a poster or a details page. |
-| Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, default download quality and sign out (removes the device on the server). A Kids profile sees only the people and Sign out. |
+| Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, default download quality and sign out (removes the device on the server). People are listed first. A Kids profile sees only the people and Sign out (also what an adult sees until the profile list can be read). |
 | My List, Recently added | Not built yet (WP-A4). |
 
 ### Offline downloads

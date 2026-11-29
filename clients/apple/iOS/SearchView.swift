@@ -18,9 +18,10 @@ struct SearchView: View {
             }
             .background(TuvimaTokens.bgRoot.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            // On the root only: each pushed page brings its own bar.
+            .miniPlayerInset()
             .appDestinations()
         }
-        .miniPlayerInset()
         // Searches shortly after typing stops, once there are two characters, as the Android app does.
         .task(id: query) {
             let text = query.trimmingCharacters(in: .whitespacesAndNewlines)

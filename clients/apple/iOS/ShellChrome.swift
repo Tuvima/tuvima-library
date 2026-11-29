@@ -70,7 +70,7 @@ struct ShellTopBar: View {
             Spacer()
             BareIconButton(label: "Downloads", systemImage: "arrow.down.to.line") { model.go(to: .downloads) }
             BareIconButton(label: "My List", systemImage: "bookmark") { model.go(to: .myList) }
-            Button { model.go(to: .settings(openSignOut: false)) } label: {
+            Button { model.go(to: .settings) } label: {
                 Avatar(name: model.activeProfile?.displayName)
                     .frame(width: TuvimaTokens.tapTarget, height: TuvimaTokens.tapTarget)
                     .contentShape(Rectangle())
@@ -113,6 +113,7 @@ struct ShellChipRow: View {
             }
             .padding(.horizontal, TuvimaTokens.pageMarginCompact)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Sections")
     }
 }
@@ -216,6 +217,7 @@ struct ShellMenu: View {
             }
         }
         .background(TuvimaTokens.bgRoot.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { model.menuOpen = false }
     }

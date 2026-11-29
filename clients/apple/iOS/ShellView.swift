@@ -33,7 +33,10 @@ struct ShellView: View {
             if model.menuOpen && !usesSidebar { ShellMenu(model: model) }
         }
         .fullScreenCover(isPresented: $model.searchOpen) {
-            SearchView(onCancel: { model.searchOpen = false }).id(environment.sessionRevision)
+            SearchView(onCancel: { model.searchOpen = false })
+                .id(environment.sessionRevision)
+                // An alert on the screen underneath cannot show over Search.
+                .modifier(DownloadNoticeModifier(manager: environment.downloads))
         }
         .environmentObject(model)
         .task {
@@ -42,10 +45,11 @@ struct ShellView: View {
             await environment.downloads.activate()
         }
         .task(id: environment.sessionRevision) { await model.loadProfiles(api: environment.api) }
-        .modifier(DownloadNoticeModifier(manager: environment.downloads))
+        .modifier(DownloadNoticeModifier(manager: environment.downloads, isActive: !model.searchOpen))
         .onChange(of: environment.sessionRevision) { _, _ in model.profileSwitched() }
         .onChange(of: environment.pendingDetail) { _, _ in openPendingDetail() }
         .onChange(of: usesSidebar) { _, sidebar in
+            model.menuOpen = false
             // The phone layout has no Search page: show Search over the screen instead.
             if !sidebar && model.destination == .search {
                 model.go(to: .home)
@@ -95,9 +99,8 @@ struct ShellView: View {
             DownloadsView()
         case .section(let section):
             SectionView(section: section)
-        case .settings(let openSignOut):
-            SettingsView(limited: model.isKids, asksToSignOut: openSignOut)
-                .id(openSignOut)
+        case .settings:
+            SettingsView(limited: model.isKids, signOutAsked: $model.signOutAsked)
         }
     }
 

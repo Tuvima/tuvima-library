@@ -60,7 +60,7 @@ public enum ShellDestination: Hashable, Sendable {
     case recentlyAdded
     case downloads
     case section(ShellSection)
-    case settings(openSignOut: Bool)
+    case settings
 
     /// The dock tab that is lit; none on a section or a page the menu or top bar opened.
     public var litDockTab: ShellDockTab? {
