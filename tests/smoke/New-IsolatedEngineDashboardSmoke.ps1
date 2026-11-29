@@ -242,9 +242,10 @@ $paths = [ordered]@{
     Keys = Join-Path $fixtureRoot 'keys'
     Backups = Join-Path $fixtureRoot 'backups'
     Models = Join-Path $fixtureRoot 'models'
+    AiRuntime = Join-Path $fixtureRoot 'ai-runtime'
 }
 
-New-Item -ItemType Directory -Force -Path $paths.Config, $paths.Data, $paths.Library, $paths.Logs, $paths.Keys, $paths.Backups, $paths.Models | Out-Null
+New-Item -ItemType Directory -Force -Path $paths.Config, $paths.Data, $paths.Library, $paths.Logs, $paths.Keys, $paths.Backups, $paths.Models, $paths.AiRuntime | Out-Null
 # Copy only known, nonsecret configuration templates. Do not copy provider,
 # profile, device, service credential, backup, or secret files from this host.
 $templateFiles = @(
@@ -347,13 +348,21 @@ Assert-LocalPortAvailable $EnginePort
 Assert-LocalPortAvailable $DashboardPort
 
 $previousEnvironment = @{}
-foreach ($name in 'TUVIMA_CONFIG_DIR', 'TUVIMA_DB_PATH', 'TUVIMA_LIBRARY_ROOT', 'TUVIMA_MODELS_DIR', 'TUVIMA_BACKUP_DIR', 'TUVIMA_DATA_PROTECTION_DIR', 'TUVIMA_LOG_DIR', 'TUVIMA_ENGINE_URL', 'ASPNETCORE_URLS', 'ASPNETCORE_ENVIRONMENT') {
+$inheritedSettings = @(Get-ChildItem Env: | Where-Object { $_.Name -like 'TUVIMA_*' } | ForEach-Object { $_.Name })
+$smokeSettings = 'TUVIMA_CONFIG_DIR', 'TUVIMA_DATA_DIR', 'TUVIMA_AI_RUNTIME_DIR', 'TUVIMA_DB_PATH', 'TUVIMA_LIBRARY_ROOT', 'TUVIMA_MODELS_DIR', 'TUVIMA_BACKUP_DIR', 'TUVIMA_DATA_PROTECTION_DIR', 'TUVIMA_LOG_DIR', 'TUVIMA_ENGINE_URL', 'ASPNETCORE_URLS', 'ASPNETCORE_ENVIRONMENT'
+foreach ($name in @($smokeSettings) + $inheritedSettings) {
     $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 $engine = $null; $dashboard = $null; $startedSuccessfully = $false
 try {
     $env:TUVIMA_CONFIG_DIR = $paths.Config; $env:TUVIMA_DB_PATH = $paths.Database; $env:TUVIMA_LIBRARY_ROOT = $paths.Library
     $env:TUVIMA_MODELS_DIR = $paths.Models; $env:TUVIMA_BACKUP_DIR = $paths.Backups; $env:TUVIMA_DATA_PROTECTION_DIR = $paths.Keys; $env:TUVIMA_LOG_DIR = $paths.Logs
+    # No Library setting from this shell reaches the disposable apps: any of them can point at real data, a real
+    # secrets key, recorded provider answers or the real install's proxy port.
+    foreach ($name in $inheritedSettings) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    # Without these two the apps would use this computer's shared data folder (which holds the secrets key) and
+    # shared AI runtimes. The disposable apps make their own inside the fixture.
+    $env:TUVIMA_DATA_DIR = $paths.Data; $env:TUVIMA_AI_RUNTIME_DIR = $paths.AiRuntime
     $env:ASPNETCORE_ENVIRONMENT = 'Development'
     $env:ASPNETCORE_URLS = $result.EngineUrl
     # Windows starts each app's own executable in a hidden window. Elsewhere the window option is an error, and the
@@ -383,7 +392,11 @@ try {
     $startedSuccessfully = $true
     if ($Keep) { return }
 } finally {
-    foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], 'Process') }
+    foreach ($name in $previousEnvironment.Keys) {
+        # PowerShell passes $null to .NET as an empty string, so a setting that was absent is removed instead.
+        if ($null -eq $previousEnvironment[$name]) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+        else { Set-Item "Env:$name" $previousEnvironment[$name] }
+    }
     if (-not $Keep -or -not $startedSuccessfully) {
         if ($dashboard -and -not $dashboard.HasExited) { Stop-Process -Id $dashboard.Id -Force; Wait-Process -Id $dashboard.Id -Timeout 10 -ErrorAction SilentlyContinue }
         if ($engine -and -not $engine.HasExited) { Stop-Process -Id $engine.Id -Force; Wait-Process -Id $engine.Id -Timeout 10 -ErrorAction SilentlyContinue }
