@@ -1,6 +1,6 @@
 # Disposable authenticated editor smoke fixture
 
-This fixture uses only generated temp directories, synthetic catalogue rows, and a disposable administrator. It copies an explicit nonsecret config allowlist, disables AI downloads and provider integrations, and never scans a personal library.
+This fixture uses only generated temp directories, synthetic catalogue rows, and a disposable administrator. It keeps the shared data folder, secrets key and AI runtimes inside the fixture, copies an explicit nonsecret config allowlist, disables AI downloads and provider integrations, and never scans a personal library.
 
 The script runs on Windows, macOS and Linux (PowerShell 7 elsewhere than Windows). Outside Windows, the `dotnet` found first on `PATH` must be the SDK named in `global.json`; a Homebrew PowerShell also installs a newer .NET, so put `~/.dotnet` first.
 
