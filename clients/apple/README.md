@@ -1,6 +1,7 @@
 # Tuvima for Apple platforms
 
-The iOS application includes the CarPlay audio scene. Generate the Xcode project
+Two applications share the `TuvimaCore` framework: the iPhone and iPad app (scheme `Tuvima`) and the
+[Apple TV app](#apple-tv) (scheme `TuvimaTV`). The iOS application includes the CarPlay audio scene. Generate the Xcode project
 with `xcodegen generate`, then build the `Tuvima` scheme. A CarPlay Audio managed
 entitlement must be granted to the product's Apple Developer account before a
 signed CarPlay build can be distributed.
@@ -95,7 +96,7 @@ and videos**, off by default; only when it is on does the app add the three `vie
 pairing request. The Engine's pairing screen still asks for approval. A `403` on any photo call shows
 "Photo access was not allowed for this device. Re-pair and tick photos and videos to enable it".
 
-Apple TV is unchanged. The shared `TuvimaCore` framework holds the API client,
+The shared `TuvimaCore` framework (built for iOS and tvOS) holds the API client,
 wire models and the pure logic (routes, sort and filter queries, photo timeline merging, typed
 profile-switch results) so it can be tested without a device.
 
@@ -112,7 +113,47 @@ position.
   `.convertFromSnakeCase`. The routes are in `Shared/TuvimaAPIClient.swift` and `ClientRoutes`.
 - `Shared/FindAnotherLogic.swift`: the read-once rule (with a one-second rest for a television's focus) and the words.
 - `Shared/FindAnotherSheetModel.swift`: the sheet's state, entry-row rule and language list.
-- `iOS/Player/FindAnotherSheet.swift` draws it. Apple TV has no screen yet.
+- `iOS/Player/FindAnotherSheet.swift` draws it. Apple TV draws its own window (`tvOS/Player/TVFindWindow.swift`).
+
+## Apple TV
+
+Spec `ios-apps` WP-A7. Scheme `TuvimaTV`, tvOS 17 or later, bundle id `com.tuvima.library.tv`, shown as "Library",
+dark only. It pairs as the `tuvima-tv` client with device class `television`, talks only to the Dashboard's `/api/v1`,
+keeps tokens in the Keychain and sends the sign-in only to the person's own server.
+
+```bash
+xcodegen generate
+xcodebuild -project TuvimaApple.xcodeproj -scheme TuvimaTV -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+The screens are the Android TV app's (`clients/android/tv`), and no others:
+
+| Screen | What it does |
+| --- | --- |
+| Connect | The server address, the optional photos and videos tick, **Connect**, and **Find my server on this network** (the iPhone app's search; Android TV has no search for a server). |
+| Pairing | The address to open, the code, and "Waiting for approval…". |
+| Home | Watch, Read and Listen buttons, a Search field, then Continue, the Home shelves, Collections and View (the newest photos, or why they are not shown). A lane opens as the same page with the lane's shelves. |
+| Search | One column of results, each title once. |
+| Details | Title, facts, description, **PLAY** (only when the pressed card named a playable file) and **UNIVERSE**. |
+| Collection | Its titles as a grid, with **MORE**. |
+| Universe | Totals, each Series as a row with "Also in this world", read-only Cast and Adaptations. |
+| Photo | One photo (a video shows its picture) with PREVIOUS and NEXT. |
+| Error | "Library needs attention" and **Connect again** (forgets the sign-in). |
+
+The remote's Back button goes to the page before (there are no on-screen Back buttons). As on Android TV there is no
+playlists page, profile switch or settings page; a paired television changes person only by pairing again.
+
+The player (`tvOS/Player/`) follows the contract's **Televisions** section and the approved mock-up
+(`engineering/design/mockups/tv-player/tv-player-panels.html`), drawn at the mock's own sizes (text below 24 in the
+mock is 24). It draws its own focus: one invisible view takes the remote's presses and swipes
+(`TVRemoteInput.swift`) and the pure rules decide what happens, in `Shared/TVPlayerLogic.swift` (key map, focus,
+tools), `TVPlayerPanels.swift` (panel rows and keys), `TVFindAnotherKeys.swift` and `TVBrowseLogic.swift`, tested in
+`TVPlayerTests.swift`. The system's Now playing card and remote commands carry the contract's lock-screen fields, and a
+Vault item shows nothing. The playback preferences are read from the Engine; skips, speed, Autoplay, subtitle look and
+memory, the timeline choice and Repeat stay on the television per person.
+
+The icon and Top Shelf pictures in `tvOS/Assets.xcassets` are made from `assets/images/tuvima-icon.svg` on the dark
+background.
 
 ## CarPlay
 
@@ -143,11 +184,12 @@ request. Offline, downloaded titles are not listed in the car. Signed builds nee
 switch), and `OfflineLogicTests.swift` (the offline rules above and the device-downloads and next-episodes fixtures) and
 `PhotoOfflineLogicTests.swift` (kept photos: the storage limit, the purge rule, kinds and reports) and
 `FindAnotherTests.swift` (Find another: wire models, routes, the one-second reading rule and row wording) and
-`FindAnotherSheetTests.swift` (the phone sheet), `ServerDiscoveryTests.swift` (first connect),
+`FindAnotherSheetTests.swift` (the phone sheet), `TVPlayerTests.swift` (the television's keys, focus, panels, Find
+another focus and browse rules), `ServerDiscoveryTests.swift` (first connect),
 `EditInBrowserTests.swift` and
 `ListsFixtureTests.swift` and `ListsLogicTests.swift` (the list pages' wire shapes, routes, rules and words). The `TuvimaCoreTests`
 target in `project.yml` runs them on a Mac and CI runs them on every change that touches the apps
-(`.github/workflows/native-clients.yml`, job **iOS and CarPlay**). After `xcodegen generate`:
+(`.github/workflows/native-clients.yml`, job **iOS and CarPlay**, which also builds the Apple TV app). After `xcodegen generate`:
 
 ```bash
 xcodebuild test -project TuvimaApple.xcodeproj -scheme Tuvima -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' CODE_SIGNING_ALLOWED=NO
@@ -184,10 +226,15 @@ from a poster button knows only the file and its title, so it has no second line
 the title's page for those). Subtitles and chapters of a download need the Engine; picture subtitles cannot be switched
 on. iOS decides which of the skip and track buttons its lock screen draws when both are on.
 
-Gaps for **Apple TV**: it is unchanged from the first pilot, so it must be
-brought to the contract: the five transport buttons in order with Previous and
-Next dimmed in place, skips of 10 seconds back and 30 forward by default, the
-tool row (Episodes, Audio & subtitles, Bookmarks, Playback settings) with side
-panels on the right, Everyone | Mine bookmarks, paused details, the end card and
-the Autoplay switch. The television side panels are a first definition, to be settled in their own thread
-(Unified player v2, D29 and section 9).
+**Apple TV** (spec `ios-apps`, WP-A7; see [Apple TV](#apple-tv)) has the five transport buttons, the tool row,
+the 700 wide panels (Episodes, Audio & subtitles with Subtitle appearance and Find subtitles…, Bookmarks, Playback
+settings, Chapters, Lyrics), paused details, the end card and the Find another window. A card with no countdown (after
+Cancel, or with Autoplay off) closes on a second Cancel or Back, as on the iPhone, so Back is never trapped. A held
+arrow repeats; a swipe on the touch surface moves focus; Rewind and Fast-forward come from remotes that have them.
+
+Gaps for **Apple TV**: it has not been run on a television or a simulator (only built); no queue, so one song plays at a
+time (Shuffle only shows its state, Repeat replays the song, music Next is dimmed); no Lessons list or Homework block
+(no route returns them); an audiobook has Chapters only (no Speed, Sleep timer or Bookmarks tool, as on Android TV);
+picture subtitles are not listed; no hidden-title (Spoilers) rule; the home and outside address are not switched
+between as Android does; VoiceOver hears the focused player control but does not move it; a search result or a card
+without a playable file has no PLAY button.
