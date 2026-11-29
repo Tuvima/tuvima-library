@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iPhone and iPad: what differs from Android</title>
+<style>
+:root{--root:#101115;--shell:#14151A;--surface:#1A1B21;--raised:#1F2027;--hover:#272830;--menu:#2F3039;--text:#F5F7FB;--text2:#B6C2D6;--muted:#7d879a;--accent:#8852FC;--gold:#D6A84F;--line:rgba(255,255,255,.08);--ok:#3ecf8e}
+*{box-sizing:border-box}body{margin:0;background:#0b0c0f;color:var(--text);font:14px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px 80px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:20px;margin:48px 0 4px}.sub{color:var(--text2);max-width:860px;margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;margin-top:16px}
+.phone{width:300px;height:620px;background:var(--root);border-radius:34px;border:6px solid #000;position:relative;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.ipad{width:560px;height:420px;background:var(--root);border-radius:22px;border:7px solid #000;position:relative;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.notch{height:34px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 22px 4px;font-size:11px;color:var(--text)}
+.top{display:flex;align-items:center;justify-content:space-between;padding:6px 14px}
+.logo{font-weight:700;letter-spacing:.3px}.bare{color:var(--text);font-size:18px;width:32px;text-align:center}
+.chips{display:flex;gap:8px;padding:6px 14px;overflow:hidden}.chip{background:var(--surface);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--text2);white-space:nowrap}.chip.on{background:var(--accent);color:#fff}
+.shelf{padding:8px 14px}.shelf b{font-size:15px}.tiles{display:flex;gap:8px;margin-top:6px}.tile{width:84px;height:120px;border-radius:8px;background:linear-gradient(160deg,#2a2c38,#1c1d25)}
+.hero{margin:8px 14px;height:150px;border-radius:12px;background:linear-gradient(160deg,#3b2d63,#1c1d25);padding:12px;display:flex;flex-direction:column;justify-content:flex-end}
+.dock{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;height:48px;width:240px;background:var(--menu);border-radius:999px;display:flex;justify-content:space-around;align-items:center;font-size:12px;color:var(--text2)}
+.dock .on{color:var(--gold);font-weight:600}
+.mini{position:absolute;left:10px;right:10px;bottom:76px;height:56px;background:var(--menu);border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 10px}
+.art{width:40px;height:40px;border-radius:6px;background:linear-gradient(160deg,#5a3fa8,#2a2c38)}
+.mk{position:absolute;width:20px;height:20px;border-radius:50%;background:#ff6b3d;color:#000;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:5}
+ol.notes{max-width:300px;margin:0;padding-left:20px;color:var(--text2);font-size:13px}ol.notes li{margin-bottom:6px}
+.side{position:absolute;left:0;top:0;bottom:0;width:150px;background:var(--shell);padding:14px 10px;font-size:12px;color:var(--text2)}.side div{padding:8px;border-radius:8px}.side .on{background:var(--hover);color:var(--text)}
+.main{position:absolute;left:150px;right:0;top:0;bottom:0}
+.lock{background:linear-gradient(180deg,#1e1740,#0b0c0f);display:flex;flex-direction:column;align-items:center;padding-top:60px}
+.bigart{width:230px;height:230px;border-radius:14px;background:linear-gradient(160deg,#5a3fa8,#2a2c38);margin-top:30px}
+.bar{height:4px;background:var(--hover);border-radius:4px;width:230px;margin:18px 0}.bar i{display:block;height:4px;width:38%;background:#fff;border-radius:4px}
+.ctl{display:flex;gap:26px;font-size:22px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--menu);border-radius:18px 18px 0 0;padding:14px}
+.btn{height:44px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:600;margin-top:10px}.btn.sec{background:var(--hover)}
+.field{height:44px;border-radius:10px;background:var(--surface);padding:12px;color:var(--muted)}
+.perm{position:absolute;left:30px;right:30px;top:200px;background:#2c2c2e;border-radius:14px;padding:16px;text-align:center;font-size:12px}.perm .a{border-top:1px solid #444;margin:12px -16px 0;padding-top:10px;color:#4da3ff}
+.car{background:#000;border-radius:14px;padding:12px;width:300px}.car div{padding:12px;border-bottom:1px solid #222;font-size:14px}
+.note{max-width:860px;color:var(--text2)}
+.ic{display:flex;flex-direction:column;align-items:center;gap:4px;width:44px}.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ic i{font-style:normal;font-size:11px}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;margin-right:8px}
+</style></head><body>
+<h1>iPhone and iPad: what differs from Android</h1>
+<p class="sub">Dark only. These six screens show only what cannot simply be copied from the Android phone app. Everything else (Details, Search, Downloads, Playlists, My List, Places) follows the existing Android and Dashboard designs. Orange numbers match the notes beside each screen. Plain mock-ups, not final pixels.</p>
+
+<h2>1. Navigation on iPhone (and a regular iPad)</h2>
+<p class="sub">Same shell as Android and the Dashboard on a phone: top bar, section chips, a floating three-tab dock. The iPhone's own gestures stay: swipe from the left edge goes back.</p>
+<div class="row">
+ <div class="phone"><div class="notch"><span>9:41</span><span>●●●</span></div>
+  <div class="top"><span class="logo">Library</span><span><span class="bare">⇩</span><span class="bare">🔖</span><span class="bare">◔</span></span></div>
+  <div class="chips"><span class="chip on">Home</span><span class="chip">Watch</span><span class="chip">Read</span><span class="chip">Listen</span><span class="chip">View</span></div>
+  <div class="hero"><b>Dune: Part Two</b><span style="color:var(--text2);font-size:12px">Film · PG-13 · 2024</span></div>
+  <div class="shelf"><b>Continue</b><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></div>
+  <div class="dock"><span class="on">⌂ Home</span><span>⌕ Search</span><span>🔖 My List</span></div>
+  <span class="mk" style="left:10px;top:42px">1</span><span class="mk" style="left:10px;top:76px">2</span><span class="mk" style="left:50px;bottom:62px">3</span></div>
+ <div class="ipad"><div class="side"><div class="logo" style="padding:4px 8px">Library</div><div class="on">⌂ Home</div><div>⌕ Search</div><div>🔖 My List</div><div style="margin-top:10px;color:var(--muted)">SECTIONS</div><div>Watch</div><div>Read</div><div>Listen</div><div>View</div><div>Collections</div></div>
+  <div class="main"><div class="hero" style="height:160px"><b>Dune: Part Two</b></div><div class="shelf"><b>Continue</b><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></div></div>
+  <span class="mk" style="left:6px;top:6px">4</span></div>
+ <ol class="notes"><li>Top bar: Library wordmark, Downloads, My List and the profile, as bare icons (no borders).</li><li>Section chips: Home, Watch, Read, Listen, View (Collections under the menu), as on Android.</li><li>Floating dock: Home, Search, My List. The lit tab is gold-accented as on Android.</li><li>iPad: the dock and chips become a sidebar, because an iPad is wide. Same names, same order. Phone width inside a narrow iPad window falls back to screen 1's layout.</li></ol></div>
+
+<h2>2. Now playing, mini player and lock screen</h2>
+<p class="sub">The mini player sits above the dock. The full Now playing screen follows the Android order and the player contract (shuffle, previous, play, next, repeat for music). The lock screen and Control Center card are drawn by iOS from the same fields as the contract.</p>
+<div class="row">
+ <div class="phone"><div class="notch"><span>9:41</span><span>●●●</span></div>
+  <div class="top"><span class="logo">Home</span></div>
+  <div class="shelf"><b>Listen</b><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></div>
+  <div class="mini"><div class="art"></div><div style="flex:1;font-size:12px"><b>Roads</b><br><span style="color:var(--text2)">Portishead · Dummy</span></div><span>▶</span><span>⏭</span></div>
+  <div class="dock"><span>⌂ Home</span><span>⌕ Search</span><span>🔖 My List</span></div>
+  <span class="mk" style="left:10px;bottom:138px">1</span></div>
+ <div class="phone lock"><div style="color:var(--text2);font-size:12px">Playing from Dummy</div><div class="bigart"></div>
+  <div style="margin-top:14px;text-align:center"><b>Roads</b><br><span style="color:var(--text2)">Portishead</span></div>
+  <div class="bar"><i></i></div><div class="ctl"><span>⤮</span><span>⏮</span><span style="font-size:30px">▶</span><span>⏭</span><span>↻</span></div>
+  <div style="margin-top:22px;display:flex;gap:34px;color:var(--text2)">
+   <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h10M4 18h7"/></svg><i>Lyrics</i></span>
+   <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h12M4 10h12M4 14h7"/><path d="M16 14v6l5-3z" fill="currentColor"/></svg><i>Queue</i></span>
+   <span class="ic"><svg viewBox="0 0 24 24"><path d="M6 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1"/><path d="M12 14l5 6H7z" fill="currentColor"/></svg><i>AirPlay</i></span></div>
+  <span class="mk" style="left:12px;top:46px">2</span><span class="mk" style="left:12px;top:380px">3</span><span class="mk" style="left:200px;bottom:60px">4</span></div>
+ <div class="phone lock" style="padding-top:90px"><div style="font-size:48px;font-weight:300">9:41</div>
+  <div style="margin-top:50px;width:260px;background:rgba(255,255,255,.12);border-radius:20px;padding:12px;display:flex;gap:10px"><div class="art"></div><div style="flex:1"><b>Roads</b><br><span style="color:var(--text2);font-size:12px">Portishead · Dummy</span><div class="ctl" style="font-size:16px;gap:20px;margin-top:6px"><span>⏮</span><span>⏸</span><span>⏭</span></div></div></div>
+  <span class="mk" style="left:20px;top:200px">5</span></div>
+ <ol class="notes"><li>Mini player: cover, title, second line (artist · album), Play, Next. Tap opens Now playing. Swipe down closes the full screen.</li><li>Top line: "Playing from …" and a close chevron.</li><li>Cover, title, timeline and the contract's music row. Bookmarks and Playback settings live in the "..." menu.</li><li>Lyrics, Queue and AirPlay sit in the bottom row as bare icons (no borders) with a small label under each; AirPlay uses Apple's standard icon, which opens iOS's route picker.</li><li>Lock screen and Control Center: iOS draws it. We supply the cover, title, artist and album, and the buttons the contract lists. A locked Vault item shows nothing.</li></ol></div>
+
+<h2>3. AirPlay, Edit in browser, first connect</h2>
+<div class="row">
+ <div class="phone"><div class="notch"><span>9:41</span><span>●●●</span></div>
+  <div class="top"><span class="bare">‹</span><span class="logo">Dune: Part Two</span><span class="bare">⋯</span></div>
+  <div class="hero" style="height:120px"></div>
+  <div style="padding:0 14px"><div class="btn">▶ Play</div><div class="btn sec"><svg viewBox="0 0 24 24"><path d="M6 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1"/><path d="M12 14l5 6H7z" fill="currentColor"/></svg>Play on another device</div></div>
+  <div class="sheet"><div style="width:36px;height:4px;background:#555;border-radius:4px;margin:0 auto 10px"></div>
+   <div style="padding:10px 0">Mark as watched</div><div style="padding:10px 0">Add to My List</div><div style="padding:10px 0">Download…</div><div style="padding:10px 0;color:var(--text)">Edit in browser ↗</div></div>
+  <span class="mk" style="left:12px;top:218px">1</span><span class="mk" style="right:14px;bottom:36px">2</span></div>
+ <div class="phone"><div class="notch"><span>9:41</span><span>●●●</span></div>
+  <div style="padding:60px 20px 0;text-align:center"><div class="logo" style="font-size:22px">Library</div><p style="color:var(--text2)">Connect to your Library server</p>
+  <div class="field">Server address</div><div class="btn">Connect</div><div class="btn sec" style="font-size:12px">Find my server on this network</div></div>
+  <div class="perm"><b>“Library” would like to find and connect to devices on your local network</b><div style="color:#aaa;margin-top:6px">Library connects to your server on your home network.</div><div class="a">Don't allow &nbsp;&nbsp;|&nbsp;&nbsp; OK</div></div>
+  <span class="mk" style="left:34px;top:196px">3</span><span class="mk" style="left:20px;top:190px;display:none">3</span></div>
+ <ol class="notes"><li>Play on another device: on iPhone and iPad this opens iOS's own AirPlay picker (and still lists Chromecast TVs if the server offers them). Same row name and position as the Dashboard's menu entry.</li><li>Edit in browser: opens the Dashboard in Safari, signed in, at this item's page (decision D7, until a native editor is decided). Nothing is edited inside the app.</li><li>First connect: the app shows its own address field and a "find my server" button first, then iOS's one-time local network question with the sentence we supply. If the person taps Don't allow, the screen says plainly: "Library can't see your server without this. Turn it on in Settings > Library > Local Network."</li></ol></div>
+
+<h2>4. CarPlay</h2>
+<p class="sub">The car draws the screen, but the app chooses the tab icons and names. The tab order is the contract's. Needs Apple's CarPlay Audio entitlement for signed builds. Shown for agreement only.</p>
+<div class="row">
+ <div style="width:560px;height:300px;background:#000;border-radius:14px;display:flex;overflow:hidden;position:relative">
+  <div style="width:84px;background:#111;display:flex;flex-direction:column;justify-content:space-around;align-items:center;color:var(--text2)">
+   <span class="ic" style="color:var(--text)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg><i>Continue</i></span>
+   <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><i>Music</i></span>
+   <span class="ic"><svg viewBox="0 0 24 24"><path d="M3 5.5C6 4 9 4 12 5.5 15 4 18 4 21 5.5V19c-3-1.5-6-1.5-9 0-3-1.5-6-1.5-9 0z"/><path d="M12 5.5V19"/></svg><i>Audiobooks</i></span>
+   <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h12M4 10h12M4 14h7"/><path d="M16 14v6l5-3z" fill="currentColor"/></svg><i>Playlists</i></span></div>
+  <div style="flex:1;padding:10px"><div style="color:var(--text2);padding:6px 8px">Playlists</div>
+   <div style="display:flex;gap:10px;align-items:center;padding:8px;border-bottom:1px solid #222"><div class="art"></div>Road trip</div>
+   <div style="display:flex;gap:10px;align-items:center;padding:8px;border-bottom:1px solid #222"><div class="art"></div>Morning</div>
+   <div style="display:flex;gap:10px;align-items:center;padding:8px"><div class="art"></div>Focus</div></div>
+  <span class="mk" style="left:6px;top:6px">1</span><span class="mk" style="left:92px;top:8px">2</span></div>
+ <div style="width:560px;height:300px;background:#000;border-radius:14px;display:flex;gap:20px;padding:18px;position:relative">
+  <div class="bigart" style="margin:0;width:260px;height:260px"></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+   <b style="font-size:20px">Roads</b><span style="color:var(--text2)">Portishead</span><span style="color:var(--muted);font-size:12px">Dummy</span>
+   <div class="bar" style="width:100%"><i></i></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:-12px"><span>1:32</span><span>-3:03</span></div>
+   <div class="ctl" style="justify-content:center;margin-top:12px"><span>⏮</span><span style="font-size:30px">▶</span><span>⏭</span></div>
+   <div style="display:flex;justify-content:space-around;margin-top:16px;color:var(--text2)">
+    <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h12M4 10h12M4 14h7"/><path d="M16 14v6l5-3z" fill="currentColor"/></svg><i>Up Next</i></span>
+    <span class="ic"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><i>Shuffle</i></span>
+    <span class="ic"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><i>Repeat</i></span></div></div>
+  <span class="mk" style="left:8px;top:8px">3</span><span class="mk" style="left:290px;top:8px">4</span></div>
+ <ol class="notes" style="margin-top:8px"><li>Playback (3, 4): the car's own Now playing screen. Big cover on the left; title, artist and album, a timeline with elapsed and remaining time, Previous, Play and Next, and three round buttons: Up Next, Shuffle, Repeat. CarPlay draws it; we supply the cover, text and which buttons. Audiobooks show the chapter as the second line, with Back 10 s and Forward 30 s in place of Previous and Next, and a Speed button in place of Shuffle and Repeat. A locked Vault item shows nothing.</li></ol>
+ <ol class="notes"><li>Four icon tabs down the side, like Apple Music: Continue, Music, Audiobooks, Playlists. There is no "Listen" tab because everything in the car is listening; Music holds Recently played, Artists, Albums and Songs. CarPlay allows four tabs, so Search is a Siri voice request plus a search button inside Music.</li><li>Each tab opens a list with a small cover beside each row, then the Now playing card with the contract's buttons. No video. The car draws the screen; we supply only the icons, names and covers.</li></ol></div>
+</body></html>
