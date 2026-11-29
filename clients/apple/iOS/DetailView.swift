@@ -235,6 +235,9 @@ private struct DetailPageView: View {
                 DownloadControl(item: item(asset, detail)).buttonStyle(.bordered)
             }
         }
+        if target != .nothing {
+            PlayElsewhereButton { play(target, detail, shuffled: false) }
+        }
         if route.assetID != nil, OfflineLogic.isShowEntity(route.entityType) {
             Button {
                 downloadNextEpisodes()
@@ -264,17 +267,13 @@ private struct DetailPageView: View {
                 : ListPlay.request(songs, source: detail.title)
             if let request { playback.play(request) }
         case .oneFile(let asset):
-            playback.play(
-                queue: [PlaybackQueueEntry(
-                    assetID: asset,
-                    title: detail.title,
-                    subtitle: detail.subtitle,
-                    artworkPath: detail.posterPath,
-                    // An audiobook found by search comes as a plain work; its file is still a book.
-                    kind: ListPlay.kind(forType: route.assetID == nil ? "audiobook" : route.entityType)
-                )],
-                source: nil
-            )
+            playback.play(.details(
+                // An audiobook found by search comes as a plain work; its file is still a book.
+                entityType: route.assetID == nil ? "audiobook" : route.entityType,
+                id: route.id,
+                assetID: asset,
+                page: detail
+            ))
         }
     }
 

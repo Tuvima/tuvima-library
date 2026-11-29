@@ -328,9 +328,10 @@ public struct PlaybackManifest: Decodable, Sendable {
 }
 
 public struct PlaybackResume: Decodable, Sendable {
-    public let positionSeconds: Double
+    /// The Engine leaves out what it does not know.
+    public let positionSeconds: Double?
     public let durationSeconds: Double?
-    public let completed: Bool
+    public let completed: Bool?
 }
 
 public struct OfflineVariant: Decodable, Sendable {

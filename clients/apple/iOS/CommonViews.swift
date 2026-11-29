@@ -80,40 +80,6 @@ extension View {
     func miniPlayerInset() -> some View { modifier(MiniPlayerInset()) }
 }
 
-// MARK: Now playing
-
-struct MiniPlayerInset: ViewModifier {
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom) { MiniPlayerBar() }
-    }
-}
-
-/// The now-playing bar. It draws nothing while nothing is playing.
-struct MiniPlayerBar: View {
-    @EnvironmentObject private var playback: PlaybackCoordinator
-
-    var body: some View {
-        if let title = playback.title {
-            HStack {
-                VStack(alignment: .leading) {
-                    Text(title).lineLimit(1)
-                    if let error = playback.error {
-                        Text(error).font(.caption).foregroundStyle(.red).lineLimit(1)
-                    }
-                }
-                Spacer()
-                Button(playback.isPlaying ? "Pause" : "Play") {
-                    playback.isPlaying ? playback.pause() : playback.resume()
-                }
-                .frame(minHeight: TuvimaTokens.tapTarget)
-            }
-            .padding(.horizontal)
-            .padding(.vertical, TuvimaTokens.space2)
-            .background(.ultraThinMaterial)
-        }
-    }
-}
-
 // MARK: Cards and shelves
 
 /// A poster with its title, a progress line once started, the My List plus or tick in its top corner (only for a title
@@ -128,6 +94,19 @@ struct PosterTile: View {
     var onSelect: () -> Void = {}
     /// Replaces the plus or tick's save-or-remove (My List removes with Undo).
     var onSavedPress: ((SavedKey) -> Void)? = nil
+
+    /// What the player needs to know about a card: its kind and work decide the buttons, tools and lock-screen lines.
+    private func cardEntry(_ asset: UUID) -> PlaybackQueueEntry {
+        if let song = ListPlay.entry(card), ListPlay.kind(forType: card.mediaType) == .music { return song }
+        return PlaybackQueueEntry(
+            assetID: asset,
+            title: card.title,
+            subtitle: card.subtitle,
+            artworkPath: card.artworkPath,
+            kind: ListPlay.kind(forType: card.mediaType),
+            workID: card.workId
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -151,7 +130,7 @@ struct PosterTile: View {
             if selection == nil, let asset = card.playAssetID {
                 HStack(spacing: 18) {
                     Button {
-                        playback.play(assetID: asset, title: card.title, preferLocal: true)
+                        playback.play(queue: [cardEntry(asset)], source: nil)
                     } label: {
                         Image(systemName: "play.fill")
                     }

@@ -123,7 +123,10 @@ public enum PlaylistsLogic {
             subtitle: line.isEmpty ? nil : line,
             artworkPath: song.coverUrl,
             kind: .music,
-            durationSeconds: song.durationSeconds
+            durationSeconds: song.durationSeconds,
+            workID: song.workId,
+            artist: song.creator,
+            album: song.album
         )
     }
 

@@ -14,7 +14,12 @@ final class OrientationController {
         kind = newKind
         // Tell the system to re-read the allowed orientations; leaving video turns the phone back to portrait.
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        scene?.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        var controller = scene?.windows.first?.rootViewController
+        // The video player is presented over the app, so the screens above the root are asked too.
+        while let current = controller {
+            current.setNeedsUpdateOfSupportedInterfaceOrientations()
+            controller = current.presentedViewController
+        }
         if newKind != .video, UIDevice.current.userInterfaceIdiom == .phone {
             scene?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
         }

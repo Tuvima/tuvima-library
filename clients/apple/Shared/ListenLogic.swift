@@ -192,7 +192,10 @@ public enum ListPlay {
             subtitle: line.isEmpty ? nil : line,
             artworkPath: card.artwork?.squareUrl ?? card.artworkPath,
             kind: .music,
-            durationSeconds: seconds(card.listMetadata?.duration)
+            durationSeconds: seconds(card.listMetadata?.duration),
+            workID: card.workId,
+            artist: card.listMetadata?.artist,
+            album: card.listMetadata?.album
         )
     }
 
