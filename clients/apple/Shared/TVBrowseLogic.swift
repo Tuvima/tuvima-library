@@ -4,7 +4,7 @@ import Foundation
 // televisions show the same pages, and what the player needs from a details answer.
 
 public enum TVWords {
-    public static let connectTitle = "TUVIMA LIBRARY"
+    public static let connectTitle = "LIBRARY"
     public static let connectHint = "Enter the HTTPS address shown in Settings → Network & Remote Access."
     public static let addressField = "Dashboard address"
     public static let addressPlaceholder = "https://library.example"

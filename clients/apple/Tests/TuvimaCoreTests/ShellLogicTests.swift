@@ -60,3 +60,17 @@ final class ShellLogicTests: XCTestCase {
         XCTAssertEqual(TuvimaAPIClient.phoneClientID, "tuvima-mobile")
     }
 }
+
+final class CardDetailTargetTests: XCTestCase {
+    func testACardWithOnlyAPlayRouteOpensItsTitleNotTheFile() throws {
+        let work = UUID(), asset = UUID()
+        let json = """
+        {"id":"\(UUID().uuidString)","workId":"\(work.uuidString)","mediaType":"Movies","title":"A film","facts":[],
+         "actions":[{"type":"playAsset","label":"Play","assetId":"\(asset.uuidString)","webUrl":"/watch/player/\(asset.uuidString)"}]}
+        """
+        let card = try JSONDecoder().decode(DisplayCard.self, from: Data(json.utf8))
+        let target = cardDetailTarget(card)
+        XCTAssertEqual(target.entityType, "movie")
+        XCTAssertEqual(target.id, work)
+    }
+}
