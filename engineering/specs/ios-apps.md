@@ -22,6 +22,8 @@ Bring the iPhone and iPad app to the same screens as the Android phone app (whic
 - **D7.** Apple developer account: Tuvima is a registered company with a D-U-N-S number; Shy already paid for an individual account and asks Apple Support to convert it to an organization account. Nothing is submitted to the App Store, and the CarPlay entitlement is not requested, until the conversion is done. *(Shy, 2026-11-28; the conversion itself is Shy's, via Apple)*
 - **D8.** Commits to `clients/apple` carry a sign-off line with Shy's name and GitHub no-reply address. *(Shy, 2026-11-28)*
 - **D10.** Apple TV is built after the iPhone and iPad app; Shy owns an Apple TV. *(Shy, 2026-11-28)*
+- **D11.** Apple TV is sold with the phone app (one purchase, one listing family), not separately. *(Shy, 2026-11-29)*
+- **D12.** Apple's reviewers get a demo server: a small hosted test server Tuvima controls. *(Shy, 2026-11-29)*
 - **D9.** Everything else (Playlists, My List, Places, Details, Search, Downloads, Recently Added, Find another) follows the existing Android and Dashboard designs, with no new mock-ups.
 
 ## 4. UI behaviour
