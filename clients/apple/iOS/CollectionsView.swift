@@ -79,11 +79,7 @@ struct CollectionsView: View {
             } else if model.items.isEmpty && !model.loaded {
                 ProgressView("Loading collections…")
             } else if model.items.isEmpty {
-                ContentUnavailableView(
-                    "No collections yet",
-                    systemImage: "square.stack.3d.up",
-                    description: Text("Series, shows, collections and lists you can see appear here.")
-                )
+                MessageBlock(message: "No collections yet.")
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 16) {
@@ -160,11 +156,7 @@ struct CollectionDetailView: View {
             } else if model.items.isEmpty && !model.loaded {
                 ProgressView("Loading…")
             } else if model.items.isEmpty {
-                ContentUnavailableView(
-                    "Nothing here",
-                    systemImage: "tray",
-                    description: Text("There is nothing in this \(groupTypeLabel(route.groupType).lowercased()) that you can see.")
-                )
+                MessageBlock(message: "Nothing in this collection that you can see.")
             } else {
                 ScrollView {
                     if let qid = route.universeQid {

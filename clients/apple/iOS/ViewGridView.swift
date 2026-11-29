@@ -117,7 +117,7 @@ struct ViewerSelection: Identifiable {
     let index: Int
 }
 
-private let photoColumns = [GridItem(.adaptive(minimum: 96), spacing: 2)]
+let photoColumns = [GridItem(.adaptive(minimum: 96), spacing: 2)]
 
 // MARK: View tab
 
@@ -126,6 +126,8 @@ struct ViewGridView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case timeline = "Timeline"
         case galleries = "Galleries"
+        case people = "People"
+        case places = "Places"
 
         var id: String { rawValue }
     }
@@ -143,6 +145,8 @@ struct ViewGridView: View {
             switch mode {
             case .timeline: PhotoTimelineView()
             case .galleries: GalleriesListView()
+            case .people: PeopleListView()
+            case .places: PlacesListView()
             }
         }
     }
@@ -231,11 +235,7 @@ struct PhotoTimelineView: View {
             } else if model.months.isEmpty && model.isLoading {
                 ProgressView("Loading photos…")
             } else if model.months.isEmpty {
-                ContentUnavailableView(
-                    "No photos yet",
-                    systemImage: "photo",
-                    description: Text("Photos and videos in your View appear here.")
-                )
+                MessageBlock(message: "No photos or videos yet.")
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -294,15 +294,11 @@ struct GalleriesListView: View {
                 PhotoErrorView(message: message) { Task { await load() } }
             case .loaded(let galleries):
                 if galleries.owned.isEmpty && galleries.sharedWithYou.isEmpty {
-                    ContentUnavailableView(
-                        "No galleries yet",
-                        systemImage: "rectangle.stack",
-                        description: Text("Galleries you make, and galleries shared with you, appear here.")
-                    )
+                    MessageBlock(message: "No galleries yet.")
                 } else {
                     List {
                         if !galleries.owned.isEmpty {
-                            Section("Your galleries") {
+                            Section("My galleries") {
                                 ForEach(galleries.owned) { gallery in row(gallery) }
                             }
                         }
@@ -368,7 +364,7 @@ struct GalleryItemsView: View {
             } else if model.items.isEmpty && model.isLoading {
                 ProgressView("Loading gallery…")
             } else if model.items.isEmpty {
-                ContentUnavailableView("Empty gallery", systemImage: "photo", description: Text("This gallery has no photos yet."))
+                MessageBlock(message: "This gallery has nothing you can see yet.")
             } else {
                 ScrollView {
                     Text("Keeping a gallery saves 2048 px previews, not the originals, to save space.")
