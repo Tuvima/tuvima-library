@@ -56,6 +56,20 @@ final class PlaybackCoordinator: ObservableObject {
         }
     }
 
+    /// The entries last asked to play as a queue, and where they came from ("Playing from ...").
+    @Published private(set) var queue: [PlaybackQueueEntry] = []
+    @Published private(set) var queueSource: String?
+
+    /// Plays a list from `startIndex`. `shuffled` starts it in a random order.
+    func play(queue entries: [PlaybackQueueEntry], startIndex: Int = 0, source: String?, shuffled: Bool = false) {
+        let ordered = shuffled ? entries.shuffled() : entries
+        guard !ordered.isEmpty else { return }
+        let index = shuffled ? 0 : min(max(startIndex, 0), ordered.count - 1)
+        queue = ordered
+        queueSource = source
+        play(assetID: ordered[index].assetID, title: ordered[index].title, preferLocal: true)
+    }
+
     func pause() {
         player?.pause()
         isPlaying = false
