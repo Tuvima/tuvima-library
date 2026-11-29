@@ -10,8 +10,7 @@ private final class Counter: @unchecked Sendable {
 }
 
 /// Token refresh behaviour against a fake server: one refresh at a time, and only the exact `invalid_grant` answer signs
-/// the device out. They need no device or server, but they are not part of any target yet (see clients/apple/README.md for
-/// the project.yml stanza that turns them on), so CI does not run them.
+/// the device out. They need no device or server.
 final class TokenRefreshTests: XCTestCase {
     private let mary = UUID(uuidString: "33333333-3333-3333-3333-333333333333")!
     private let device = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!

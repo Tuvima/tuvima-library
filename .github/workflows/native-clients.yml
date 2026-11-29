@@ -109,7 +109,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.native == 'true'
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -119,9 +119,17 @@ jobs:
       - name: Generate project
         working-directory: clients/apple
         run: xcodegen generate
-      - name: Build for iOS Simulator
+      # Builds the app and runs TuvimaCoreTests. Tests need a real simulator, so the newest installed iPhone is picked
+      # by id: runner images rename and replace their simulators.
+      - name: Build and test on an iOS Simulator
         working-directory: clients/apple
-        run: >-
-          xcodebuild -project TuvimaApple.xcodeproj -scheme Tuvima
-          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO build
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-"))
+             | .key as $runtime | .value[] | select(.name | startswith("iPhone"))
+             | {udid, version: ($runtime | split("iOS-")[1] | split("-")[0:2] | map(tonumber))}]
+            | sort_by(.version) | last | .udid // empty')
+          if [ -z "$device" ]; then echo "No iPhone simulator is installed on this runner."; exit 1; fi
+          xcodebuild -project TuvimaApple.xcodeproj -scheme Tuvima \
+            -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO test
