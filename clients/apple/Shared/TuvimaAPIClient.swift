@@ -25,6 +25,11 @@ public actor TuvimaAPIClient {
     /// The app id every Engine registers for phones and tablets (the Android phone app uses it too). The Engine refuses
     /// to pair an id it does not know.
     public static let phoneClientID = "tuvima-mobile"
+    /// The app id every Engine registers for televisions (the Android TV app uses it too), and the device class it pairs
+    /// with.
+    public static let televisionClientID = "tuvima-tv"
+    public static let televisionDeviceClass = "television"
+    private let deviceClass: String
 
     public init(
         serverAddress: String,
@@ -32,6 +37,7 @@ public actor TuvimaAPIClient {
         clientName: String = "Library for iOS",
         clientVersion: String,
         deviceName: String,
+        deviceClass: String = "mobile",
         store: any TokenStoring = KeychainTokenStore(),
         session: URLSession? = nil,
         onSessionRevoked: (@Sendable () -> Void)? = nil
@@ -48,6 +54,7 @@ public actor TuvimaAPIClient {
         self.clientName = clientName
         self.clientVersion = clientVersion
         self.deviceName = deviceName
+        self.deviceClass = deviceClass
         self.store = store
         self.onSessionRevoked = onSessionRevoked
         self.token = store.load(for: origin)
@@ -63,7 +70,8 @@ public actor TuvimaAPIClient {
             "max_audio_channels": 8,
             "supports_hdr": true,
             "supports_playback_speed": true,
-            "supports_offline_downloads": true,
+            // A television keeps nothing for offline viewing.
+            "supports_offline_downloads": deviceClass != Self.televisionDeviceClass,
         ]
         let configuration = URLSessionConfiguration.default
         configuration.waitsForConnectivity = true
@@ -87,7 +95,7 @@ public actor TuvimaAPIClient {
             "client_name": clientName,
             "client_version": clientVersion,
             "device_name": deviceName,
-            "device_class": "mobile",
+            "device_class": deviceClass,
             "scope": scopes,
             "capabilities": capabilities,
         ], authenticated: false)

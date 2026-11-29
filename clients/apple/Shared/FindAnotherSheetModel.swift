@@ -254,6 +254,18 @@ public final class FindAnotherModel: ObservableObject {
         reads.readNow(items[index].key)
     }
 
+    /// A television: focus rests on a row, which becomes the selected one and is read only after one second there, once
+    /// per window.
+    public func focus(_ index: Int) {
+        guard !isApplying, phase == .rows, items.indices.contains(index) else { return }
+        selected = index
+        applyProblem = nil
+        reads.focusChanged(to: items[index].key)
+    }
+
+    /// A television: focus left the list, so a waiting read is called off.
+    public func leaveList() { reads.focusChanged(to: nil) }
+
     /// Use this: applies the selected row.
     public func useSelected() async {
         guard !isApplying, phase == .rows, items.indices.contains(selected) else { return }

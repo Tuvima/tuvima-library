@@ -447,6 +447,14 @@ public struct PlayerTimeline: Equatable, Sendable {
     public let start: Double
     public let end: Double?
 
+    public init(elapsed: String, left: String, fraction: Double, start: Double, end: Double?) {
+        self.elapsed = elapsed
+        self.left = left
+        self.fraction = fraction
+        self.start = start
+        self.end = end
+    }
+
     public func seconds(at fraction: Double) -> Double {
         guard let end, end > start else { return start }
         return start + min(max(fraction, 0), 1) * (end - start)
