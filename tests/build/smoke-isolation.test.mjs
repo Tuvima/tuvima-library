@@ -48,17 +48,23 @@ test('smoke apps never receive the shared data folder, AI runtimes or secrets ke
                 TUVIMA_AI_RUNTIME_DIR: join(shared, 'runtimes'),
                 TUVIMA_SECRETS_KEY: 'not-a-real-key',
                 TUVIMA_SECRETS_KEY_FILE: join(shared, 'root.key'),
+                TUVIMA_PROVIDER_ANSWERS_MODE: 'record',
+                TUVIMA_PROVIDER_ANSWERS_DIR: join(shared, 'answers'),
+                TUVIMA_PROXY_PORT: '5999',
             },
         });
         assert.equal(result.status, 0, result.stdout + result.stderr);
         const root = /^Smoke fixture: (.+)$/m.exec(result.stdout)[1].trim();
         for (const app of ['MediaEngine.Api', 'MediaEngine.Web']) {
             const env = JSON.parse(readFileSync(join(directory, app + '.json'), 'utf8'));
-            for (const name of ['TUVIMA_DATA_DIR', 'TUVIMA_AI_RUNTIME_DIR', 'TUVIMA_CONFIG_DIR', 'TUVIMA_DATA_PROTECTION_DIR']) {
+            for (const name of ['TUVIMA_DATA_DIR', 'TUVIMA_AI_RUNTIME_DIR', 'TUVIMA_CONFIG_DIR', 'TUVIMA_DATA_PROTECTION_DIR',
+                'TUVIMA_DB_PATH', 'TUVIMA_LIBRARY_ROOT', 'TUVIMA_MODELS_DIR', 'TUVIMA_BACKUP_DIR', 'TUVIMA_LOG_DIR']) {
                 assert.ok(env[name]?.startsWith(root), `${app} ${name}=${env[name]}`);
             }
-            assert.equal(env.TUVIMA_SECRETS_KEY, undefined, app);
-            assert.equal(env.TUVIMA_SECRETS_KEY_FILE, undefined, app);
+            for (const name of ['TUVIMA_SECRETS_KEY', 'TUVIMA_SECRETS_KEY_FILE', 'TUVIMA_PROVIDER_ANSWERS_MODE',
+                'TUVIMA_PROVIDER_ANSWERS_DIR', 'TUVIMA_PROXY_PORT']) {
+                assert.equal(env[name], undefined, `${app} ${name}`);
+            }
         }
         assert.ok(!existsSync(root), 'the fixture is removed when -Keep is not used');
         assert.ok(!existsSync(shared));
