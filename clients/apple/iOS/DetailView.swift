@@ -70,7 +70,7 @@ struct DetailView: View {
         if let asset = route.assetID {
             HStack {
                 Button {
-                    playback.play(assetID: asset, title: detail.title, preferLocal: true)
+                    playback.play(.details(entityType: route.entityType, id: route.id, assetID: asset, page: detail))
                 } label: {
                     Label(detail.isInProgress ? "Resume" : "Play", systemImage: "play.fill")
                 }
@@ -86,6 +86,9 @@ struct DetailView: View {
                     )
                 )
                 .buttonStyle(.bordered)
+            }
+            PlayElsewhereButton {
+                playback.play(.details(entityType: route.entityType, id: route.id, assetID: asset, page: detail))
             }
             if OfflineLogic.isShowEntity(route.entityType) {
                 Button {
