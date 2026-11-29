@@ -424,15 +424,16 @@ public actor TuvimaAPIClient {
     /// so a caller can read 204, 404 and 409 for what they mean.
     private func sendForStatus(_ original: URLRequest) async throws -> (status: Int, data: Data) {
         var request = original
+        guard let url = request.url, Self.isOwnServer(url, origin: origin) else { throw TuvimaClientError.invalidServer }
         let used = try await accessToken()
         request.setValue("Bearer \(used)", forHTTPHeaderField: "Authorization")
-        var (data, response) = try await session.data(for: request)
+        var (data, response) = try await exchange(request)
         if (response as? HTTPURLResponse)?.statusCode == 401 {
             request.setValue(
                 "Bearer \(try await accessToken(forceRefresh: true, rejecting: used))",
                 forHTTPHeaderField: "Authorization"
             )
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await exchange(request)
         }
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
     }
@@ -447,7 +448,10 @@ public actor TuvimaAPIClient {
 
     public func authorizedRequest(path: String) async throws -> URLRequest {
         var request = URLRequest(url: try resolve(path))
-        request.setValue("Bearer \(try await accessToken())", forHTTPHeaderField: "Authorization")
+        // An address on another host (a picture or stream the server only points at) is asked for without the sign-in.
+        if let url = request.url, Self.isOwnServer(url, origin: origin) {
+            request.setValue("Bearer \(try await accessToken())", forHTTPHeaderField: "Authorization")
+        }
         return request
     }
 
@@ -603,18 +607,26 @@ public actor TuvimaAPIClient {
     func sendRaw(_ original: URLRequest, authenticated: Bool) async throws -> Data {
         var request = original
         var used: String?
+        // The sign-in, and anything the app sends (a code, a refresh token, progress), goes only to the person's own
+        // server. Another host may be read from, with nothing attached.
+        let ownServer = request.url.map { Self.isOwnServer($0, origin: origin) } ?? false
+        if !ownServer {
+            guard (request.httpMethod ?? "GET") == "GET" else { throw TuvimaClientError.invalidServer }
+            request.setValue(nil, forHTTPHeaderField: "Authorization")
+        }
+        let authenticated = authenticated && ownServer
         if authenticated {
             let bearer = try await accessToken()
             used = bearer
             request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
         }
-        var (data, response) = try await session.data(for: request)
+        var (data, response) = try await exchange(request)
         if authenticated, (response as? HTTPURLResponse)?.statusCode == 401 {
             request.setValue(
                 "Bearer \(try await accessToken(forceRefresh: true, rejecting: used))",
                 forHTTPHeaderField: "Authorization"
             )
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await exchange(request)
         }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw TuvimaClientError.http((response as? HTTPURLResponse)?.statusCode ?? 0, String(decoding: data, as: UTF8.self))
@@ -628,12 +640,56 @@ public actor TuvimaAPIClient {
         return resolved
     }
 
+    /// Every request goes through here, so a redirect to another host never carries the sign-in.
+    private func exchange(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        try await session.data(for: request, delegate: SignInRedirectGuard(origin: origin))
+    }
+
+    /// Whether `url` is the person's own server: the same scheme, host and port as the address they connected to.
+    public static func isOwnServer(_ url: URL, origin: URL) -> Bool {
+        func port(_ value: URL) -> Int { value.port ?? (value.scheme?.lowercased() == "http" ? 80 : 443) }
+        return url.scheme?.lowercased() == origin.scheme?.lowercased()
+            && url.host?.lowercased() == origin.host?.lowercased() && port(url) == port(origin)
+    }
+
+    /// A host that may be reached without encryption: this device, a `.local` name, or a home-network IPv4 address
+    /// (10.x, 172.16 to 172.31, 192.168.x) written as four plain numbers. A name that merely starts with those digits
+    /// is an ordinary internet name.
     static func isLocalHost(_ host: String) -> Bool {
-        if host == "localhost" || host.hasSuffix(".local") || host.hasPrefix("10.") || host.hasPrefix("192.168.") {
-            return true
+        let name = host.lowercased()
+        if name == "localhost" || name.hasSuffix(".local") { return true }
+        let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        let octets = parts.compactMap { part -> Int? in
+            // A leading zero would be read as octal by the network, giving a different address from the one shown.
+            guard !part.isEmpty, part.allSatisfy({ $0.isASCII && $0.isNumber }), part.count == 1 || part.first != "0",
+                  let value = Int(part), value <= 255 else { return nil }
+            return value
         }
-        let octets = host.split(separator: ".").compactMap { Int($0) }
-        return octets.count == 4 && octets[0] == 172 && (16...31).contains(octets[1])
+        guard octets.count == 4 else { return false }
+        return octets[0] == 10 || (octets[0] == 192 && octets[1] == 168)
+            || (octets[0] == 172 && (16...31).contains(octets[1]))
+    }
+}
+
+/// Drops the sign-in from a redirect that leaves the person's own server.
+private final class SignInRedirectGuard: NSObject, URLSessionTaskDelegate {
+    private let origin: URL
+
+    init(origin: URL) { self.origin = origin }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        var next = request
+        if let url = next.url, TuvimaAPIClient.isOwnServer(url, origin: origin) {
+            completionHandler(next)
+        } else {
+            next.setValue(nil, forHTTPHeaderField: "Authorization")
+            // Only a read may follow: nothing the app was sending goes to another host.
+            completionHandler((next.httpMethod ?? "GET") == "GET" ? next : nil)
+        }
     }
 }
 
