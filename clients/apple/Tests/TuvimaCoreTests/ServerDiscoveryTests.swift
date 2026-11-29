@@ -4,7 +4,7 @@ import XCTest
 final class ServerDiscoveryTests: XCTestCase {
     func testTheEnginesAnnouncementBecomesAnAddressTheClientAccepts() throws {
         // What `LocalDiscoveryHostedService` sends: host "<name>.local", the Dashboard's port.
-        let server = try XCTUnwrap(ServerDiscoveryRules.server(name: "Tuvima Library", hostTarget: "Tuvima.local.", port: 5016))
+        let server = try XCTUnwrap(ServerDiscoveryRules.server(name: "Home server", hostTarget: "Tuvima.local.", port: 5016))
         XCTAssertEqual(server.address, "http://tuvima.local:5016")
         XCTAssertEqual(server.host, "tuvima")
         let client = try TuvimaAPIClient(
