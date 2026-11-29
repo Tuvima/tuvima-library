@@ -2,8 +2,7 @@ import XCTest
 @testable import TuvimaCore
 
 /// Pure-logic tests for photos kept on the device: the storage limit with photos, the purge rule, kind handling and the
-/// report results. They need no device or server. They are not part of any target yet (see clients/apple/README.md for
-/// the project.yml stanza that turns them on), so CI does not run them.
+/// report results. They need no device or server.
 final class PhotoOfflineLogicTests: XCTestCase {
     private let photoA = UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")!
     private let photoB = UUID(uuidString: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")!

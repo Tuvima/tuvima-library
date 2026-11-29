@@ -78,7 +78,8 @@ The shared code for the "Find another" lyrics and subtitle window (spec `find-an
 switch), and `OfflineLogicTests.swift` (the offline rules above and the device-downloads and next-episodes fixtures) and
 `PhotoOfflineLogicTests.swift` (kept photos: the storage limit, the purge rule, kinds and reports) and
 `FindAnotherTests.swift` (Find another: wire models, routes, the one-second reading rule and row wording). The `TuvimaCoreTests`
-target in `project.yml` runs them on a Mac (CI does not run them yet). After `xcodegen generate`:
+target in `project.yml` runs them on a Mac and CI runs them on every change that touches the apps
+(`.github/workflows/native-clients.yml`, job **iOS and CarPlay**). After `xcodegen generate`:
 
 ```bash
 xcodebuild test -project TuvimaApple.xcodeproj -scheme Tuvima -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' CODE_SIGNING_ALLOWED=NO
