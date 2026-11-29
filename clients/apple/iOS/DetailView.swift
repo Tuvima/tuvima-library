@@ -2,7 +2,7 @@ import SwiftUI
 import TuvimaCore
 
 /// A title's details: poster, title, year, runtime, synopsis, cast, editions, Play or Resume (an album plays its songs,
-/// with Shuffle), Download and Download all, and the My List plus with a "..." menu. The single-file Play and Download
+/// with Shuffle), Download and Download all, and the My List plus with a "..." menu (Edit in browser for an adult). The single-file Play and Download
 /// appear when the page knows the file: from a card that names it, or from the page's own list of files.
 struct DetailView: View {
     @EnvironmentObject private var environment: AppEnvironment
@@ -16,6 +16,8 @@ struct DetailView: View {
 private struct DetailPageView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var playback: PlaybackCoordinator
+    @Environment(\.treatAsKids) private var treatAsKids
+    @Environment(\.openURL) private var openURL
     let route: DetailRoute
     @ObservedObject var store: SavedStore
     @ObservedObject var downloads: OfflineDownloadManager
@@ -112,8 +114,22 @@ private struct DetailPageView: View {
             downloadLabel: label,
             downloadEnabled: held == nil || held?.state == .failed,
             canDownloadNextEpisodes: OfflineLogic.isShowEntity(route.entityType),
-            canDownloadAll: OfflineBatchLogic.offersBatch(answer.listing.groups)
+            canDownloadAll: OfflineBatchLogic.offersBatch(answer.listing.groups),
+            canEdit: editURL != nil
         )
+    }
+
+    /// This title's own page on the Dashboard; nil for a Kids profile and for a title the Dashboard cannot open. The
+    /// link carries no sign-in.
+    private var editURL: URL? {
+        guard EditInBrowser.isOffered(treatAsKids: treatAsKids), let answer, let api = environment.api else { return nil }
+        let showID = OfflineLogic.isShowEntity(route.entityType) ? route.id : answer.listing.showID
+        return EditInBrowser.pageURL(
+            serverAddress: api.origin.absoluteString,
+            entityType: route.entityType,
+            id: route.id.uuidString.lowercased(),
+            showID: showID?.uuidString.lowercased()
+        ).flatMap(URL.init(string:))
     }
 
     private func pick(_ action: DetailMenuAction) {
@@ -132,6 +148,11 @@ private struct DetailPageView: View {
             downloadNextEpisodes()
         case .downloadAll:
             choosingBatch = true
+        case .editInBrowser:
+            guard let url = editURL else { return }
+            openURL(url) { opened in
+                if !opened { note = EditInBrowser.noBrowser }
+            }
         }
     }
 
