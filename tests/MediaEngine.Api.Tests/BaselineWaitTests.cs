@@ -101,4 +101,44 @@ public sealed class BaselineWaitTests
         Assert.DoesNotContain("'Hydrating'", IngestionSettleQueries.ActiveJobsThroughStage3, StringComparison.Ordinal);
         Assert.DoesNotContain("'RetailMatchedNeedsReview'", IngestionSettleQueries.ActiveJobsThroughStage3, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Accounting_FailsAndNamesAFileWithNoOutcome_AndRecordsARealDuplicate()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "tuvima-accounting-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var db = Path.Combine(folder, "t.db");
+        try
+        {
+            await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db}"))
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE media_operations (operation_type TEXT, source_path TEXT, status TEXT, result_summary TEXT);
+                    INSERT INTO media_operations VALUES ('ingestion.file', '/lib/a.mkv', 'succeeded', NULL);
+                    INSERT INTO media_operations VALUES ('ingestion.file', '/lib/b.mkv', 'succeeded', 'duplicate');
+                    INSERT INTO media_operations VALUES ('ingestion.file', '/lib/c.mkv', 'running', NULL);
+                    """;
+                command.ExecuteNonQuery();
+            }
+
+            var files = new[] { "/lib/a.mkv", "/lib/b.mkv", "/lib/c.mkv", "/lib/d.mkv" }.Select(Path.GetFullPath).ToList();
+            var result = BaselineAccounting.Check(db, files);
+
+            Assert.False(result.IsComplete);
+            Assert.Equal(new[] { Path.GetFullPath("/lib/c.mkv"), Path.GetFullPath("/lib/d.mkv") }, result.Unaccounted.Order());
+            Assert.Equal(Path.GetFullPath("/lib/b.mkv"), Assert.Single(result.Duplicates));
+            Assert.Contains("NO OUTCOME", result.Summary(), StringComparison.Ordinal);
+
+            var passing = BaselineAccounting.Check(db, files.Take(2).ToList());
+            Assert.True(passing.IsComplete);
+            Assert.Single(passing.Duplicates);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }
