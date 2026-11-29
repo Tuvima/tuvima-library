@@ -177,6 +177,15 @@ Siri capability and a SiriKit media intents extension; neither is set up, so the
 request. Offline, downloaded titles are not listed in the car. Signed builds need Apple's CarPlay Audio entitlement
 (not requested yet); the Simulator's CarPlay screen (I/O, External Displays) needs a signed-to-run-locally build.
 
+## Signing, TestFlight and the App Store
+
+`release/testflight.sh` archives the iPhone and iPad app, signs it with an App Store Connect key read from the
+environment and sends it to TestFlight; `--check` makes an unsigned Release archive with no Apple account. No signing
+value or key is stored here. Version and build number are `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
+`project.yml`. The app icon is drawn from the brand mark by `release/make-app-icon.swift`. A distribution build leaves
+out the CarPlay entitlement until Apple grants it (`TUVIMA_CARPLAY=1` then). By-hand steps:
+`engineering/validation/native-apple-testflight-2026-11.md`.
+
 ## Tests
 
 `Tests/TuvimaCoreTests` holds XCTest sources (route building, wire-fixture decoding against
