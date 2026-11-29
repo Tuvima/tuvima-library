@@ -1,6 +1,6 @@
 # iPhone, iPad, CarPlay and Apple TV apps (revision of native-apps wave 5)
 
-> **Status:** In progress (Locked by Shy, 2026-11-28; build started 2026-11-28) · **Version:** 2 (of the Apple part of `native-apps.md`) · **Last updated:** 2026-11-28 · **Related docs:** [Native apps](native-apps.md) (Locked, version 1) · [Player controls v1](../../clients/contracts/v1/player-controls.md) · [Apple client README](../../clients/apple/README.md) · Mock-ups: [iOS differences](../design/mockups/ios-differences.html) (approved by Shy 2026-11-28) · Issues #784 (Apple TV), #786 (CarPlay)
+> **Status:** Built (Locked by Shy, 2026-11-28; built 2026-11-29), awaiting the Local checks; TestFlight and the store wait on the account conversion · **Version:** 2 (of the Apple part of `native-apps.md`) · **Last updated:** 2026-11-29 · **Related docs:** [Native apps](native-apps.md) (Locked, version 1) · [Player controls v1](../../clients/contracts/v1/player-controls.md) · [Apple client README](../../clients/apple/README.md) · Mock-ups: [iOS differences](../design/mockups/ios-differences.html) (approved by Shy 2026-11-28) · Issues #784 (Apple TV), #786 (CarPlay)
 
 ## 1. Goal
 
