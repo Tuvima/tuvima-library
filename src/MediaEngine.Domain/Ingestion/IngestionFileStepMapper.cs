@@ -7,19 +7,16 @@ namespace MediaEngine.Domain.Ingestion;
 /// Works out which <see cref="IngestionFileStep"/> a file has reached, and how it ended, from its intake operation and
 /// its identity job. This is the only place the pipeline's own stage and state names are turned into steps.
 /// <para>
-/// A file's intake operation is "open" while it is waiting or running, or while a retry is still due (see
+/// A file's intake operation is "open" while it is waiting or running, or while a retry is waiting (see
 /// <see cref="IsOperationOpen"/>). While it is open its own stage decides the step. Once it has stopped, the identity
 /// job of the file's asset decides; with no identity job the operation's status decides. An operation that stopped
-/// without finishing (interrupted, blocked, or a retry that never came) counts as finished and failed, so a stuck row
-/// can never keep the live page busy for ever. The data store query (<c>IngestionQueueProgressRepository</c>) applies
+/// without finishing (interrupted or blocked) counts as finished and failed. A retry that is overdue is shown as waiting,
+/// never as failed (it is only failed once the Engine has recorded that it gave up), and it does not keep the live page busy. The data store query (<c>IngestionQueueProgressRepository</c>) applies
 /// the same rule, so the two agree.
 /// </para>
 /// </summary>
 public static class IngestionFileStepMapper
 {
-    /// <summary>How long after a retry was due it is still treated as coming. After this a retry row counts as failed.</summary>
-    public static readonly TimeSpan RetryGrace = TimeSpan.FromMinutes(5);
-
     /// <summary>
     /// How long a file may sit in the queue (pending or queued, no asset yet) with nothing touching it before it counts as
     /// waiting instead of as work in progress (#708). A file nobody claims must never keep the whole queue "working".
@@ -56,7 +53,7 @@ public static class IngestionFileStepMapper
 
     /// <summary>
     /// Whether the intake operation is still in the queue: pending, queued, leased, running or paused, or waiting for a
-    /// retry that is due in the future or was due no more than <see cref="RetryGrace"/> ago.
+    /// retry (however overdue; only a recorded give-up leaves the queue).
     /// </summary>
     public static bool IsOperationOpen(string status, DateTimeOffset? nextRetryAt, DateTimeOffset now)
     {
@@ -71,7 +68,9 @@ public static class IngestionFileStepMapper
 
             case MediaOperationStatus.RetryWaiting:
             case MediaOperationStatus.FailedRetryable:
-                return nextRetryAt is { } due && due >= now - RetryGrace;
+                _ = nextRetryAt;
+                _ = now;
+                return true;
 
             default:
                 return false;
@@ -100,6 +99,12 @@ public static class IngestionFileStepMapper
             return new IngestionFileProgress(IngestionFileStep.Found, false, IngestionFileOutcome.None, UnclaimedWaitId);
         }
 
+        if (IsOverdueRetry(row, now))
+        {
+            // A retry that should have run by now is waiting, not failed. It is reported like an unclaimed file so the run can finish without it.
+            return new IngestionFileProgress(StepForStage(row), false, IngestionFileOutcome.None, UnclaimedWaitId);
+        }
+
         if (IsOperationOpen(row.Status, row.NextRetryAt, now))
         {
             // Still being worked on: the operation's own stage says where, whatever its asset's identity job says.
@@ -123,6 +128,12 @@ public static class IngestionFileStepMapper
 
         return progress;
     }
+
+    private static bool IsOverdueRetry(IngestionQueueFileRow row, DateTimeOffset now)
+        => row.HeldToolId is null
+           && (string.Equals(row.Status, MediaOperationStatus.RetryWaiting, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(row.Status, MediaOperationStatus.FailedRetryable, StringComparison.OrdinalIgnoreCase))
+           && (row.NextRetryAt is not { } due || due < now);
 
     private static bool IsUnclaimed(IngestionQueueFileRow row, DateTimeOffset now)
         => row.AssetId is null
