@@ -37,7 +37,9 @@ What you can do
 - Listen to music with a queue, lyrics and a lock-screen card, and to audiobooks with speed and a sleep timer.
 - Send playback to an Apple TV or speaker with AirPlay.
 - Download titles to play without a connection.
-- Keep a My List, and switch between the people in your household.
+- Switch between the people in your household.
+
+(Add "Keep a My List" once the My List page loads in the app.)
 
 Connecting
 1. Choose "Find my server on this network", or type your server's address.
