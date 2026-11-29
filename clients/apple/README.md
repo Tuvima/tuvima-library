@@ -44,10 +44,32 @@ Engine's route for making a playlist is not under `/api/v1`, so no paired app ca
 | Collections | The catalogue, one collection's items and a Universe. A Universe opens with its name, a totals line ("3 Series · 14 Works · 2 formats") and its description, then each Series or show in the Engine's order (a heading with its kind and item count, the numbered run, and an "Also in this world" row beneath it; a Series with no numbered run shows only the Also row, never "0 items"), then a read-only Cast (name and "as …" characters) and Adaptations ("Title — Based on Source"), each hidden when empty. The rules are in `Shared/AppLogic.swift`. |
 | My List | The saved titles as a poster grid (`/display/grids/personal/my-list`): Continue, kind chips, sort, Select, Remove finished, and Undo for about ten seconds after a removal. A plus or tick sits on every poster, the hero card and Details for a title My List can hold; a press shows at once and is put back if the server refuses. |
 | Recently added | The newest titles (`/display/recent`) with Watch, Read and Listen filters (not for a Kids profile). |
-| Details | Poster, facts, synopsis, cast and editions; Play or Resume (an album plays its songs, with Shuffle), Download, Download next episodes, Download all, and the My List plus with a "..." menu. |
+| Details | Poster, facts, synopsis, cast and editions; Play or Resume (an album plays its songs, with Shuffle), Download, Download next episodes, Download all, and the My List plus with a "..." menu. The menu ends with **Edit in browser** (below). |
 | Search | `/display/search` as you type (from two characters): the top result first, then a heading per kind, each title once; a playlist of your own opens its page. |
 | Downloads | The offline library: artwork, title, size, quality and expiry for each download, Play from the device's own file (no connection needed), Pause and Resume, Delete, and "Download next episodes" for a show. Quality (Small, Standard, Audio) is picked each time a download is started from a poster or a details page. |
 | Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, default download quality and sign out (removes the device on the server). People are listed first. A Kids profile sees only the people and Sign out (also what an adult sees until the profile list can be read). |
+
+### First connect
+
+The first screen has the app's own **Server address** field, **Connect**, and **Find my server on this network**, with
+the photo-access toggle under them. The search browses Bonjour for `_tuvima._tcp` (what the Engine announces) and
+lists each server as `http://<name>.local:<port>`; tapping one connects. It shows "Searching your network…", then a
+note to type the address when nothing answers in 8 seconds (it keeps looking). iOS asks its local network question the
+first time the app searches or connects to a home-network address. If it is refused, for a search or a typed or saved
+address, the screen says "Library can't see your server without this. Turn it on in Settings > Library > Local
+Network." with **Open Settings**, and tries again when the app comes back. A typed address without `http://` is read as
+`https://`, as on Android. A connection error offers **Try another server**. Rules and words:
+`Shared/ServerDiscoveryLogic.swift`; browsing and the permission probe: `iOS/ServerDiscovery.swift`.
+
+The Engine announces every server under the same service name ("Tuvima Library"), so two servers on one network may
+show as one result; type the other's address.
+
+### Edit in browser
+
+A title's "..." menu has **Edit in browser** (never for a Kids profile, nor before the profile is known to be an
+adult). It opens the title's Dashboard page in the default browser; an episode opens through its show. The link carries
+no sign-in: the Engine has no route to hand the app's sign-in to a browser, so the browser uses its own and asks if
+needed. Rules (ported from Android): `Shared/EditInBrowser.swift`. Books have no browser-reader button, as on Android.
 
 ### Offline downloads
 
@@ -77,21 +99,20 @@ Apple TV is unchanged. The shared `TuvimaCore` framework holds the API client,
 wire models and the pure logic (routes, sort and filter queries, photo timeline merging, typed
 profile-switch results) so it can be tested without a device.
 
-### Find another (groundwork, no screens yet)
+### Find another
 
-The shared code for the "Find another" lyrics and subtitle window (spec `find-another-on-tv`, WP7) is in
-`TuvimaCore`; the Apple TV and iPhone screens begin in their own threads and build on it:
+On iPhone and iPad, the video's **Audio & subtitles** panel has **Find subtitles…** and the **Lyrics** panel has
+**Find lyrics** (no lyrics yet) or **Find another** (footer). Each shows only when the Engine's sources check answers
+`Ready` and the item is not a download. The sheet lists the results with their checks; the best match is read at once
+and a tap reads and selects another; **Language** (subtitles only) searches again; **Use this** applies it, **Cancel**
+or a swipe down closes. The video pauses behind the sheet; after Use this the new subtitles or lyrics show at the same
+position.
 
-- `Shared/FindAnotherModels.swift`: the Engine's result, preview, sources and use-this shapes from
-  `Contracts/Playback/TextTrackResponses.cs`. Like the other app models they are decoded with
-  `.convertFromSnakeCase` (`source_id` is `sourceId`); the use-this body is written in snake_case.
-- `Shared/TuvimaAPIClient.swift`: `textTrackSources`, `textTrackAlternatives`, `previewTextTrackAlternative` and
-  `chooseTextTrackAlternative`, over `/api/v1/stream/{asset}/text-tracks/...` (paths in `ClientRoutes`).
-- `Shared/FindAnotherLogic.swift`: `FindAnotherReadingRule` (the best match is read when the list opens, any other row
-  only after focus rests on it for one second, moving away cancels, a row already read is never read again in the
-  window; the timer is injected through `DwellScheduling`, `MainQueueDwellScheduler` is the real one) and
-  `FindAnotherWording` (the row checks, preview lines and plain sentences for each status, the Engine's own message
-  first when it sent one).
+- `Shared/FindAnotherModels.swift`: the wire shapes from `Contracts/Playback/TextTrackResponses.cs`, decoded with
+  `.convertFromSnakeCase`. The routes are in `Shared/TuvimaAPIClient.swift` and `ClientRoutes`.
+- `Shared/FindAnotherLogic.swift`: the read-once rule (with a one-second rest for a television's focus) and the words.
+- `Shared/FindAnotherSheetModel.swift`: the sheet's state, entry-row rule and language list.
+- `iOS/Player/FindAnotherSheet.swift` draws it. Apple TV has no screen yet.
 
 ## Tests
 
@@ -100,6 +121,8 @@ The shared code for the "Find another" lyrics and subtitle window (spec `find-an
 switch), and `OfflineLogicTests.swift` (the offline rules above and the device-downloads and next-episodes fixtures) and
 `PhotoOfflineLogicTests.swift` (kept photos: the storage limit, the purge rule, kinds and reports) and
 `FindAnotherTests.swift` (Find another: wire models, routes, the one-second reading rule and row wording) and
+`FindAnotherSheetTests.swift` (the phone sheet), `ServerDiscoveryTests.swift` (first connect),
+`EditInBrowserTests.swift` and
 `ListsFixtureTests.swift` and `ListsLogicTests.swift` (the list pages' wire shapes, routes, rules and words). The `TuvimaCoreTests`
 target in `project.yml` runs them on a Mac and CI runs them on every change that touches the apps
 (`.github/workflows/native-clients.yml`, job **iOS and CarPlay**). After `xcodegen generate`:
@@ -132,7 +155,7 @@ remote commands are on, next episode and end card, lyrics and subtitle files) ar
 - Preferences are read from the Engine; skips, speed, Autoplay, subtitle look and memory, the timeline choice and
   Repeat stay on the device per person.
 
-Gaps for **iPhone and iPad**: Find lyrics and Find subtitles (WP-A5); "About lyrics sources" and "Add a lyrics file";
+Gaps for **iPhone and iPad**: "About lyrics sources" and "Add a lyrics file";
 Go to album and Go to artist on a queue row (the queue has no album or artist id); music Bookmarks (the Engine refuses
 them); bookmarks made offline; the lesson end card's homework block; brightness and volume slides on the video. A play
 from a poster button knows only the file and its title, so it has no second line, Favorite, Bookmarks or Episodes (open

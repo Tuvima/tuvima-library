@@ -30,21 +30,54 @@ final class ConnectionModel: ObservableObject {
     }
 
     @Published var phase: Phase = .server
+    /// iOS refused local network access to the typed or saved address (D6).
+    @Published private(set) var localNetworkRefused = false
     private var pollTask: Task<Void, Never>?
+    private let probe = LocalNetworkProbe()
 
     func start(environment: AppEnvironment) {
         guard let api = environment.api else { return }
-        connect(api)
+        reach(environment.serverAddress, api)
     }
 
     func connect(_ address: String, environment: AppEnvironment) {
-        do { connect(try environment.connect(address)) }
+        do { reach(address, try environment.connect(address)) }
         catch { phase = .error(error.localizedDescription) }
     }
 
     func cancelPairing() {
+        probe.cancel()
         pollTask?.cancel()
+        localNetworkRefused = false
         phase = .server
+    }
+
+    /// The person came back to the app, perhaps from Settings or from iOS's question: try the refused address again.
+    func retryIfRefused(environment: AppEnvironment) {
+        if localNetworkRefused { start(environment: environment) }
+    }
+
+    /// For an address on the home network, first finds out whether iOS lets the app reach it: a refused request would
+    /// otherwise wait for a connection that never comes.
+    private func reach(_ address: String, _ api: TuvimaAPIClient) {
+        probe.cancel()
+        pollTask?.cancel()
+        guard let target = ServerDiscoveryRules.localTarget(address) else {
+            localNetworkRefused = false
+            return connect(api)
+        }
+        phase = .loading("Connecting…")
+        probe.start(host: target.host, port: target.port) { [weak self] answer in
+            guard let self else { return }
+            switch answer {
+            case .refused:
+                self.localNetworkRefused = true
+                self.phase = .server
+            case .proceed:
+                self.localNetworkRefused = false
+                self.connect(api)
+            }
+        }
     }
 
     private func connect(_ api: TuvimaAPIClient) {

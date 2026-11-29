@@ -533,6 +533,10 @@ private struct PlaybackInformationPanel: View {
 
 struct AudioSubtitlesPanel: View {
     @EnvironmentObject private var playback: PlaybackCoordinator
+    @State private var canFind = false
+    @State private var finding: FindAnotherRequest?
+    /// Whether the video was playing when Find another opened: it pauses behind the sheet and goes back as it was.
+    @State private var resumeAfterFind = false
 
     var body: some View {
         List {
@@ -568,8 +572,34 @@ struct AudioSubtitlesPanel: View {
         }
         .navigationTitle("Audio & subtitles")
         .panelFooter {
-            NavigationLink("Subtitle appearance") { SubtitleAppearancePanel() }
+            VStack(spacing: 0) {
+                NavigationLink("Subtitle appearance") { SubtitleAppearancePanel() }
+                    .frame(minHeight: TuvimaTokens.tapTarget)
+                if canFind {
+                    Button(FindAnotherWording.findSubtitlesEntry) { openFind() }
+                        .frame(minHeight: TuvimaTokens.tapTarget)
+                }
+            }
         }
+        .task(id: "\(playback.current?.assetID.uuidString ?? "")-\(playback.isDownload)") {
+            canFind = false
+            let answer = await playback.canFindAnother(.subtitles)
+            if !Task.isCancelled { canFind = answer }
+        }
+        .onChange(of: playback.current?.assetID) { _, _ in finding = nil }
+        .sheet(item: $finding, onDismiss: {
+            if resumeAfterFind { playback.resume() }
+            resumeAfterFind = false
+        }) { request in
+            FindAnotherSheetView(itemName: request.itemName, model: request.model)
+        }
+    }
+
+    private func openFind() {
+        guard let request = playback.findSubtitlesRequest() else { return }
+        resumeAfterFind = playback.isPlaying
+        playback.pause()
+        finding = request
     }
 }
 

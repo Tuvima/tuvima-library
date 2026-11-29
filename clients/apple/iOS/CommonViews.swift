@@ -38,6 +38,18 @@ struct DetailRoute: Hashable {
     var assetID: UUID? = nil
 }
 
+private struct TreatAsKidsKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    /// The shell's fail-closed answer: true until the active profile is known to be an adult.
+    var treatAsKids: Bool {
+        get { self[TreatAsKidsKey.self] }
+        set { self[TreatAsKidsKey.self] = newValue }
+    }
+}
+
 extension DetailRoute {
     init(card: DisplayCard) {
         let target = cardDetailTarget(card)
