@@ -217,6 +217,11 @@ public static partial class BaselineRun
                 Console.WriteLine("WARNING: the Engine stopped before ingestion settled.");
                 exitCode = BaselineWait.ExitEngineStopped;
             }
+            else if (waitExit == BaselineWait.ExitFilesUnaccounted)
+            {
+                Console.WriteLine("WARNING: ingestion went quiet but some files have no outcome (listed above); the run is not complete.");
+                exitCode = BaselineWait.ExitFilesUnaccounted;
+            }
 
             Console.WriteLine($"Baseline record: {recordPath}");
             Console.WriteLine($"To look at the results in the Dashboard: pwsh -File tools/Run-IngestionBaseline.ps1 -OpenStoreOf {runId}");
