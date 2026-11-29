@@ -2,8 +2,7 @@ import XCTest
 @testable import TuvimaCore
 
 /// Pure-logic tests for keeping a sync run on one person and for telling a revoked sign-in from a bad moment. They need
-/// no device or server. They are not part of any target yet (see clients/apple/README.md for the project.yml stanza that
-/// turns them on), so CI does not run them.
+/// no device or server.
 final class SessionSafetyTests: XCTestCase {
     private let profileA = UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")!
     private let profileB = UUID(uuidString: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")!
