@@ -46,12 +46,17 @@ public sealed class ImportFileMover
     /// (an earlier attempt was interrupted after the copy), that file is adopted and only the original is removed, so a
     /// restart never leaves two copies. False for a genuine duplicate that must be kept with a unique name.
     /// </param>
+    /// <param name="onVerifiedCopy">
+    /// Called with the copy's final path once it is in place and checked byte for byte, just before the original is removed,
+    /// so the note kept for a restart can say where the file landed.
+    /// </param>
     public async Task<string?> MoveAsync(
         string sourcePath,
         string destinationPath,
         string? expectedHash,
         bool adoptIdenticalCopy = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<string>? onVerifiedCopy = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -77,6 +82,7 @@ public sealed class ImportFileMover
             if (adoptIdenticalCopy
                 && await FindIdenticalCopyAsync(sourcePath, destinationPath, expectedHash, ct).ConfigureAwait(false) is { } adopted)
             {
+                onVerifiedCopy?.Invoke(adopted);
                 await MoveHashCacheAsync(sourcePath, adopted, ct).ConfigureAwait(false);
                 await TryDeleteWithRetryAsync(sourcePath, ct).ConfigureAwait(false);
                 _logger.LogInformation(
@@ -87,7 +93,7 @@ public sealed class ImportFileMover
 
             return !AlwaysCopyAndVerify && VolumeProbe.SameVolume(sourcePath, destinationPath)
                 ? await RenameAsync(sourcePath, destinationPath, ct).ConfigureAwait(false)
-                : await CopyVerifyDeleteAsync(sourcePath, destinationPath, expectedHash, ct).ConfigureAwait(false);
+                : await CopyVerifyDeleteAsync(sourcePath, destinationPath, expectedHash, onVerifiedCopy, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -207,6 +213,7 @@ public sealed class ImportFileMover
         string sourcePath,
         string destinationPath,
         string? expectedHash,
+        Action<string>? onVerifiedCopy,
         CancellationToken ct)
     {
         var folder = Path.GetDirectoryName(destinationPath)!;
@@ -256,6 +263,7 @@ public sealed class ImportFileMover
             }
 
             var finalPath = RenameIntoPlace(partPath, destinationPath);
+            onVerifiedCopy?.Invoke(finalPath);
             await MoveHashCacheAsync(sourcePath, finalPath, ct).ConfigureAwait(false);
 
             // Only now, with a verified copy in place, is the original removed.

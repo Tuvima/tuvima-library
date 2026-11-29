@@ -35,6 +35,7 @@ public sealed class ImportFolderFiler : IImportFolderFiler
     private readonly IFileOrganizer _organizer;
     private readonly ISourceMutationPolicyGate _gate;
     private readonly ImportFileMover _mover;
+    private readonly IAssetHasher _hasher;
     private readonly ImportFilingJournal? _journal;
     private readonly IngestionOptions _options;
     private readonly ILogger<ImportFolderFiler> _logger;
@@ -51,6 +52,7 @@ public sealed class ImportFolderFiler : IImportFolderFiler
         ImportFileMover mover,
         IOptions<IngestionOptions> options,
         ILogger<ImportFolderFiler> logger,
+        IAssetHasher hasher,
         ImportFilingJournal? journal = null)
     {
         _importFolders = importFolders;
@@ -61,6 +63,7 @@ public sealed class ImportFolderFiler : IImportFolderFiler
         _organizer = organizer;
         _gate = gate;
         _mover = mover;
+        _hasher = hasher;
         _journal = journal;
         _options = options.Value;
         _logger = logger;
@@ -136,12 +139,28 @@ public sealed class ImportFolderFiler : IImportFolderFiler
         {
             ct.ThrowIfCancellationRequested();
             var asset = await _assets.FindByIdAsync(intent.AssetId, ct).ConfigureAwait(false);
-            var landed = asset is null
-                ? null
-                : await _mover.FindCopyByFingerprintAsync(intent.DestinationPath, intent.ContentHash, ct).ConfigureAwait(false);
-            if (asset is null || landed is null)
+            if (asset is null)
             {
-                // The asset is gone, or the file never reached its destination: there is nothing to finish.
+                // The asset is gone: there is nothing to finish.
+                _journal.Complete(intent.AssetId);
+                continue;
+            }
+
+            // Where the file landed: the place the note recorded when it knows, otherwise a copy that matches the fingerprint.
+            var landed = intent.LandedPath is { Length: > 0 } recorded && File.Exists(recorded)
+                ? recorded
+                : await _mover.FindCopyByFingerprintAsync(intent.DestinationPath, intent.ContentHash, ct).ConfigureAwait(false);
+            if (landed is null)
+            {
+                if (!DestinationReachable(intent))
+                {
+                    // The drive is away, so "not there" proves nothing. The note stays and is looked at again later (spec D2).
+                    _logger.LogWarning(
+                        "An interrupted import of asset {Id} cannot be checked yet: its destination is not reachable", asset.Id);
+                    continue;
+                }
+
+                // The file never reached its destination: there is nothing to finish.
                 _journal.Complete(intent.AssetId);
                 continue;
             }
@@ -157,7 +176,13 @@ public sealed class ImportFolderFiler : IImportFolderFiler
                 await _assets.SetLibraryIdAsync(asset.Id, intent.LibraryId, ct).ConfigureAwait(false);
             }
 
-            RemoveOriginal(intent.SourcePath);
+            var removal = await RemoveOriginalIfIdenticalAsync(intent.SourcePath, landed, ct).ConfigureAwait(false);
+            if (removal == OriginalRemoval.Failed)
+            {
+                // Could not be removed or read now; keep the note so a later start tries again (spec D2).
+                continue;
+            }
+
             _journal.Complete(intent.AssetId);
             finished++;
             _logger.LogInformation(
@@ -224,12 +249,70 @@ public sealed class ImportFolderFiler : IImportFolderFiler
         return filedPath;
     }
 
-    /// <summary>Removes a leftover original through the source-policy gate. A locked or protected file is simply left.</summary>
-    private void RemoveOriginal(string sourcePath)
+    private enum OriginalRemoval { Removed, Left, Failed }
+
+    /// <summary>
+    /// A drive that is not there is not the same as a file that is not there. With the destination folder (or, for notes
+    /// without one, the drive the destination is on) unreachable, nothing may be decided.
+    /// </summary>
+    private static bool DestinationReachable(ImportFilingIntent intent)
     {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(intent.DestinationRoot))
+            {
+                return Directory.Exists(Path.GetFullPath(intent.DestinationRoot));
+            }
+
+            var root = Path.GetPathRoot(Path.GetFullPath(intent.DestinationPath));
+            return !string.IsNullOrEmpty(root) && Directory.Exists(root);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException)
+        {
+            _ = ex;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Removes the leftover original through the source-policy gate, but only after both files were read in full and are the
+    /// same (spec D1). A different file at that place (a new arrival under the same name) stays and is taken in normally.
+    /// </summary>
+    private async Task<OriginalRemoval> RemoveOriginalIfIdenticalAsync(string sourcePath, string landedPath, CancellationToken ct)
+    {
+        if (!File.Exists(sourcePath))
+        {
+            return OriginalRemoval.Removed;
+        }
+
+        if (PathSafety.Comparer.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(landedPath)))
+        {
+            return OriginalRemoval.Left;
+        }
+
+        bool identical;
+        try
+        {
+            var present = await _hasher.ComputeFullAsync(sourcePath, ct).ConfigureAwait(false);
+            var landed = await _hasher.ComputeFullAsync(landedPath, ct).ConfigureAwait(false);
+            identical = string.Equals(present.Hex, landed.Hex, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not read both copies of an interrupted import; the original stays: {Path}", sourcePath);
+            return OriginalRemoval.Failed;
+        }
+
+        if (!identical)
+        {
+            _logger.LogInformation(
+                "A different file now sits where an interrupted import started; it is left to be taken in as a new arrival: {Path}",
+                sourcePath);
+            return OriginalRemoval.Left;
+        }
+
         var policy = _importFolders.CreateImportPolicy(allowDelete: true);
         if (policy is null
-            || !File.Exists(sourcePath)
             || !_gate.Evaluate(new SourceMutationRequest
             {
                 Source = policy,
@@ -237,17 +320,19 @@ public sealed class ImportFolderFiler : IImportFolderFiler
                 Path = sourcePath,
             }).Allowed)
         {
-            return;
+            return OriginalRemoval.Left;
         }
 
         try
         {
             File.Delete(sourcePath);
             _importFolders.RemoveEmptyFolders(Path.GetDirectoryName(sourcePath) ?? string.Empty);
+            return OriginalRemoval.Removed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(ex, "Could not remove the original of an interrupted import: {Path}", sourcePath);
+            return OriginalRemoval.Failed;
         }
     }
 

@@ -146,6 +146,7 @@ internal sealed class ImportFolderHarness : IDisposable
             Mover,
             Microsoft.Extensions.Options.Options.Create(Options),
             NullLogger<ImportFolderFiler>.Instance,
+            Hasher,
             Journal);
         Waiting = new ImportFolderWaitingReader(
             Importer, Assets, Canonicals, NullLogger<ImportFolderWaitingReader>.Instance);
