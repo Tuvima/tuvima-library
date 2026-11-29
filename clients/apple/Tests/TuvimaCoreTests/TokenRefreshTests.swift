@@ -85,7 +85,48 @@ final class TokenRefreshTests: XCTestCase {
         }
     }
 
+    func testATelevisionPairsAsATelevision() async throws {
+        StubURLProtocol.handler = { [self] request in
+            if request.url?.path == "/api/v1/oauth/device" {
+                return (200, "{\"device_code\":\"d\",\"user_code\":\"ABCD\",\"verification_uri\":\"u\",\"verification_uri_complete\":\"u\",\"expires_in\":600,\"interval\":5}")
+            }
+            return answer(request)
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let api = try TuvimaAPIClient(
+            serverAddress: origin.absoluteString,
+            clientID: TuvimaAPIClient.televisionClientID,
+            clientVersion: "test",
+            deviceName: "Test television",
+            deviceClass: TuvimaAPIClient.televisionDeviceClass,
+            store: MemoryTokenStore(),
+            session: URLSession(configuration: configuration)
+        )
+        _ = try await api.beginPairing(scopes: TVWords.scopes)
+
+        let sent = try XCTUnwrap(StubURLProtocol.seen.first { $0.url?.path == "/api/v1/oauth/device" })
+        let body = try XCTUnwrap(sent.httpBody ?? sent.httpBodyStream.map(Self.read))
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["client_id"] as? String, "tuvima-tv")
+        XCTAssertEqual(json["device_class"] as? String, "television")
+        XCTAssertEqual((json["capabilities"] as? [String: Any])?["supports_offline_downloads"] as? Bool, false)
+    }
+
     // MARK: Helpers
+
+    private static func read(_ stream: InputStream) -> Data {
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
 
     private func makeClient(expired: Bool) throws -> (TuvimaAPIClient, MemoryTokenStore, Counter) {
         let store = MemoryTokenStore()

@@ -1,0 +1,191 @@
+import Combine
+import SwiftUI
+import TuvimaCore
+import UIKit
+
+/// A page above Home.
+enum TVRoute: Hashable {
+    case lane(String)
+    case search(String)
+    case detail(TVDetailTarget)
+    case collection(id: UUID, name: String, kind: String)
+    case universe(qid: String)
+    case photos([ViewItem], Int)
+}
+
+/// The paired server, connecting and pairing, the pages the person is on and the player.
+@MainActor
+final class TVAppModel: ObservableObject {
+    enum Phase {
+        case server
+        case loading(String)
+        case pairing(PairingSession)
+        case ready
+        case error(String)
+    }
+
+    @Published private(set) var phase = Phase.server
+    @Published var path: [TVRoute] = []
+    @Published private(set) var player: TVPlayerController?
+    /// tvOS refused local network access to the typed or saved address.
+    @Published private(set) var localNetworkRefused = false
+    /// Counts connections, so a page loads again after one.
+    @Published private(set) var revision = 0
+    private(set) var api: TuvimaAPIClient?
+
+    private var task: Task<Void, Never>?
+    private let probe = LocalNetworkProbe()
+    private var started = false
+
+    private static let serverKey = "tuvima.tv.server"
+    private static let photosKey = "tuvima.tv.photos"
+
+    var savedServer: String? { UserDefaults.standard.string(forKey: Self.serverKey) }
+    var photosOptIn: Bool { UserDefaults.standard.bool(forKey: Self.photosKey) }
+
+    func start() {
+        guard !started else { return }
+        started = true
+        if let address = savedServer { connect(address) }
+    }
+
+    func connect(_ address: String, photos: Bool) {
+        UserDefaults.standard.set(photos, forKey: Self.photosKey)
+        connect(address)
+    }
+
+    private func connect(_ address: String) {
+        probe.cancel()
+        task?.cancel()
+        closePlayer()
+        path = []
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
+        let client: TuvimaAPIClient
+        do {
+            client = try TuvimaAPIClient(
+                serverAddress: address,
+                clientID: TuvimaAPIClient.televisionClientID,
+                clientName: "Library for Apple TV",
+                clientVersion: version,
+                deviceName: UIDevice.current.name,
+                deviceClass: TuvimaAPIClient.televisionDeviceClass,
+                // The Engine revoked this device: its tokens are already cleared, so connect again, which lands on the
+                // pairing screen.
+                onSessionRevoked: { [weak self] in
+                    Task { @MainActor in self?.sessionRevoked() }
+                }
+            )
+        } catch {
+            phase = .error(error.localizedDescription)
+            return
+        }
+        api = client
+        UserDefaults.standard.set(address, forKey: Self.serverKey)
+        guard let target = ServerDiscoveryRules.localTarget(address) else {
+            localNetworkRefused = false
+            return reach(client)
+        }
+        // A refused local request would wait for a connection that never comes, so the permission is checked first.
+        phase = .loading(TVWords.connecting)
+        probe.start(host: target.host, port: target.port) { [weak self] answer in
+            guard let self else { return }
+            switch answer {
+            case .refused:
+                self.localNetworkRefused = true
+                self.phase = .server
+            case .proceed:
+                self.localNetworkRefused = false
+                self.reach(client)
+            }
+        }
+    }
+
+    private func reach(_ client: TuvimaAPIClient) {
+        task?.cancel()
+        phase = .loading(TVWords.connecting)
+        task = Task {
+            do {
+                _ = try await client.discoverServer()
+                if await client.isPaired {
+                    ready()
+                } else {
+                    let pairing = try await client.beginPairing(
+                        scopes: PhotoScopes.requested(baseScopes: TVWords.scopes, includePhotos: photosOptIn)
+                    )
+                    guard !Task.isCancelled else { return }
+                    phase = .pairing(pairing)
+                    await poll(client, pairing)
+                }
+            } catch {
+                if !Task.isCancelled { phase = .error(tvMessage(error)) }
+            }
+        }
+    }
+
+    private func poll(_ client: TuvimaAPIClient, _ pairing: PairingSession) async {
+        var interval = pairing.interval
+        let deadline = Date().addingTimeInterval(TimeInterval(pairing.expiresIn))
+        while Date() < deadline {
+            try? await Task.sleep(for: .seconds(max(1, interval)))
+            if Task.isCancelled { return }
+            do {
+                switch try await client.pollPairing(pairing) {
+                case .authorized:
+                    ready()
+                    return
+                case .pending(let next):
+                    interval = next
+                case let .failed(code, description):
+                    phase = .error(description ?? code)
+                    return
+                }
+            } catch {
+                if !Task.isCancelled { phase = .error(tvMessage(error)) }
+                return
+            }
+        }
+        phase = .error(TVWords.pairExpired)
+    }
+
+    private func ready() {
+        revision += 1
+        phase = .ready
+    }
+
+    func retryIfRefused() {
+        if localNetworkRefused, let address = savedServer { connect(address) }
+    }
+
+    /// "Connect again": forgets the sign-in and goes back to the address.
+    func connectAgain() {
+        probe.cancel()
+        task?.cancel()
+        closePlayer()
+        let current = api
+        Task { await current?.signOut() }
+        api = nil
+        path = []
+        localNetworkRefused = false
+        phase = .server
+    }
+
+    private func sessionRevoked() {
+        guard api != nil else { return }
+        if let address = savedServer { connect(address) } else { connectAgain() }
+    }
+
+    func play(_ request: TVPlayRequest) {
+        guard let api, player == nil else { return }
+        player = TVPlayerController(api: api, request: request) { [weak self] in self?.closePlayer() }
+    }
+
+    func closePlayer() {
+        player?.close()
+        player = nil
+    }
+}
+
+func tvMessage(_ error: Error) -> String {
+    if case TuvimaClientError.photoAccessDenied = error { return photoAccessDeniedMessage }
+    return error.localizedDescription
+}
