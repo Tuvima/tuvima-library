@@ -1,6 +1,6 @@
 # Spec: Look up people as a group
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-11-28 · **Related docs:** [Product overview](../product/overview.md) · [Ingestion flow map](https://claude.ai/artifact/CZfyPXs6srQz1Qfkg7CGxh) · issue #1360 (ingestion speed)
+> **Status:** Locked · **Version:** 1.1 · **Last updated:** 2026-11-29 · **Related docs:** [Product overview](../product/overview.md) · [Ingestion flow map](https://claude.ai/artifact/CZfyPXs6srQz1Qfkg7CGxh) · issue #1360 (ingestion speed)
 
 ## 1. Goal
 
@@ -35,6 +35,7 @@ After a library is added, titles appear quickly but the cast and crew behind the
 - **D6. TMDB settings and picture lists are remembered.** TMDB's settings page is asked once per Engine start (refreshed daily). A person's picture list is asked once per person and remembered for the session. (Performance; also kinder to TMDB)
 - **D7. Same answers as today.** The set of people linked, their Wikidata IDs, roles and pictures must be the same as before for the same library. Any difference is a bug in this work, not an accepted trade-off. (Reliability)
 - **D8. Limits stay.** Wikidata stays at about 3 requests per second and three titles' people at once. This spec asks less; it does not ask faster. (Reliability, good citizenship)
+- **D9. A big group's job never loses its progress.** (Added in v1.1, Shy 2026-11-29.) A people job stops after 4 minutes today. A job that now covers a whole show, album or Series can need longer, so each person is saved as soon as they are done, and a job that runs out of time or is interrupted by a restart carries on with only the people still missing. Running out of time is not counted as a failure, so a large group is never left marked as needing attention just for being large. (Reliability)
 
 ## 4. UI behaviour
 
@@ -87,7 +88,7 @@ No new information is stored or shown. The background job list keeps one people 
 - **Files likely touched:** `src/MediaEngine.Providers/Services/EnrichmentService.cs`, `Workers/PersonEnrichmentWorker.cs`, `src/MediaEngine.Api/Services/PeopleEnrichmentHostedService.cs`, tests
 - **Depends on:** WP4
 - **Size:** Complex
-- **Done when:** ingesting the 3-episode fixture queues one first-pass and at most one remainder job, and every episode shows the right credits.
+- **Done when:** ingesting the 3-episode fixture queues one first-pass and at most one remainder job, and every episode shows the right credits. A group job stopped part-way (time limit or restart) finishes on its next turn without saving any finished person again, and does not count toward the give-up limit (D9).
 
 ### WP6 — Docs
 - **What it does:** Updates the public pipeline page and the performance page with how people are looked up, and the Tuvima.Wikidata changelog.
