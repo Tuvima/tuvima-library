@@ -151,6 +151,9 @@ extension PlaybackCoordinator {
     /// The card of what is loaded now.
     var lockScreenCard: LockScreenCard {
         guard let current, kindIsKnown else { return .hidden }
+        // Until the Engine has said whether this is a Vault item, a streamed title shows nothing. A finished download
+        // is shown at once: it must have a card with no connection.
+        if manifest == nil && offline?.record(for: current.assetID)?.isComplete != true { return .hidden }
         // A finished video with nothing after it leaves no card behind.
         if ended && current.kind.isVideo && nextVideo == nil { return .hidden }
         return LockScreen.card(

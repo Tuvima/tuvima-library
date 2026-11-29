@@ -112,6 +112,7 @@ final class PlaybackCoordinator: ObservableObject {
     private var recoveryAttempts = 0
     private var skippedFailures = 0
     private let pathMonitor = NWPathMonitor()
+    private var networkWasSatisfied = true
 
     init() {
         player.appliesMediaSelectionCriteriaAutomatically = false
@@ -120,10 +121,17 @@ final class PlaybackCoordinator: ObservableObject {
         observeSystem()
         presenter = PlayerPresenter(playback: self)
         pathMonitor.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
-            Task { @MainActor in self?.recoverAfterNetworkChange() }
+            let satisfied = path.status == .satisfied
+            Task { @MainActor in self?.networkChanged(satisfied: satisfied) }
         }
         pathMonitor.start(queue: DispatchQueue(label: "com.tuvima.library.network"))
+    }
+
+    /// Only a return from no connection reloads: a playing stream survives other changes on its own.
+    private func networkChanged(satisfied: Bool) {
+        let returned = satisfied && !networkWasSatisfied
+        networkWasSatisfied = satisfied
+        if returned { recoverAfterNetworkChange() }
     }
 
     func attach(_ api: TuvimaAPIClient) {
@@ -801,6 +809,7 @@ final class PlaybackCoordinator: ObservableObject {
                 self.loadState = .ready
                 self.isPlaying = play
                 if play { self.player.play() }
+                if item.status == .failed { return self.streamFailed() }
                 await self.loadAudioChoices(item: item, generation: wanted)
             } catch {
                 guard wanted == self.generation, !isCancellation(error) else { return }

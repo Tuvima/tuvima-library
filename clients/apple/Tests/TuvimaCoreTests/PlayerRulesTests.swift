@@ -321,3 +321,12 @@ final class PlayerRulesTests: XCTestCase {
         XCTAssertEqual(ClientRoutes.clientPath("/api/v1/stream/x"), "/api/v1/stream/x")
     }
 }
+
+final class PlayerPictureAddressTests: XCTestCase {
+    func testOnlyTheServersOwnPicturesAreAskedForWithTheSignIn() {
+        XCTAssertEqual(ClientRoutes.serverPicturePath("/stream/a/cover"), "/api/v1/stream/a/cover")
+        XCTAssertNil(ClientRoutes.serverPicturePath("https://images.example.com/still.jpg"))
+        XCTAssertNil(ClientRoutes.serverPicturePath("//images.example.com/still.jpg"))
+        XCTAssertNil(ClientRoutes.serverPicturePath(nil))
+    }
+}

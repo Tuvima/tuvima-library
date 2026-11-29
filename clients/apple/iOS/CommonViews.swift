@@ -95,6 +95,19 @@ struct PosterTile: View {
     /// Replaces the plus or tick's save-or-remove (My List removes with Undo).
     var onSavedPress: ((SavedKey) -> Void)? = nil
 
+    /// What the player needs to know about a card: its kind and work decide the buttons, tools and lock-screen lines.
+    private func cardEntry(_ asset: UUID) -> PlaybackQueueEntry {
+        if let song = ListPlay.entry(card), ListPlay.kind(forType: card.mediaType) == .music { return song }
+        return PlaybackQueueEntry(
+            assetID: asset,
+            title: card.title,
+            subtitle: card.subtitle,
+            artworkPath: card.artworkPath,
+            kind: ListPlay.kind(forType: card.mediaType),
+            workID: card.workId
+        )
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let ticked = selection {
@@ -117,7 +130,7 @@ struct PosterTile: View {
             if selection == nil, let asset = card.playAssetID {
                 HStack(spacing: 18) {
                     Button {
-                        playback.play(assetID: asset, title: card.title, preferLocal: true)
+                        playback.play(queue: [cardEntry(asset)], source: nil)
                     } label: {
                         Image(systemName: "play.fill")
                     }

@@ -168,6 +168,13 @@ public extension ClientRoutes {
     static func clientPath(_ path: String) -> String {
         path.hasPrefix("/stream/") || path.hasPrefix("/playback/") ? "/api/v1\(path)" : path
     }
+
+    /// A picture the player may ask the server for. Nil for an address that names its own host: requests carry this
+    /// device's sign-in, which must only ever go to the person's own server.
+    static func serverPicturePath(_ path: String?) -> String? {
+        guard let path, !path.hasPrefix("//"), URL(string: path)?.scheme == nil else { return nil }
+        return clientPath(path)
+    }
 }
 
 public extension TuvimaAPIClient {
