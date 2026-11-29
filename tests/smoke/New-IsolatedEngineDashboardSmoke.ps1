@@ -348,17 +348,21 @@ Assert-LocalPortAvailable $EnginePort
 Assert-LocalPortAvailable $DashboardPort
 
 $previousEnvironment = @{}
-foreach ($name in 'TUVIMA_CONFIG_DIR', 'TUVIMA_DATA_DIR', 'TUVIMA_AI_RUNTIME_DIR', 'TUVIMA_SECRETS_KEY', 'TUVIMA_SECRETS_KEY_FILE', 'TUVIMA_DB_PATH', 'TUVIMA_LIBRARY_ROOT', 'TUVIMA_MODELS_DIR', 'TUVIMA_BACKUP_DIR', 'TUVIMA_DATA_PROTECTION_DIR', 'TUVIMA_LOG_DIR', 'TUVIMA_ENGINE_URL', 'ASPNETCORE_URLS', 'ASPNETCORE_ENVIRONMENT') {
+$inheritedSettings = @(Get-ChildItem Env: | Where-Object { $_.Name -like 'TUVIMA_*' } | ForEach-Object { $_.Name })
+$smokeSettings = 'TUVIMA_CONFIG_DIR', 'TUVIMA_DATA_DIR', 'TUVIMA_AI_RUNTIME_DIR', 'TUVIMA_DB_PATH', 'TUVIMA_LIBRARY_ROOT', 'TUVIMA_MODELS_DIR', 'TUVIMA_BACKUP_DIR', 'TUVIMA_DATA_PROTECTION_DIR', 'TUVIMA_LOG_DIR', 'TUVIMA_ENGINE_URL', 'ASPNETCORE_URLS', 'ASPNETCORE_ENVIRONMENT'
+foreach ($name in @($smokeSettings) + $inheritedSettings) {
     $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 $engine = $null; $dashboard = $null; $startedSuccessfully = $false
 try {
     $env:TUVIMA_CONFIG_DIR = $paths.Config; $env:TUVIMA_DB_PATH = $paths.Database; $env:TUVIMA_LIBRARY_ROOT = $paths.Library
     $env:TUVIMA_MODELS_DIR = $paths.Models; $env:TUVIMA_BACKUP_DIR = $paths.Backups; $env:TUVIMA_DATA_PROTECTION_DIR = $paths.Keys; $env:TUVIMA_LOG_DIR = $paths.Logs
-    # Without these the apps would use this computer's shared Library data folder (which holds the secrets key) and
-    # shared AI runtimes, or a secrets key named by the environment. The disposable apps make their own inside the fixture.
+    # No Library setting from this shell reaches the disposable apps: any of them can point at real data, a real
+    # secrets key, recorded provider answers or the real install's proxy port.
+    foreach ($name in $inheritedSettings) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    # Without these two the apps would use this computer's shared data folder (which holds the secrets key) and
+    # shared AI runtimes. The disposable apps make their own inside the fixture.
     $env:TUVIMA_DATA_DIR = $paths.Data; $env:TUVIMA_AI_RUNTIME_DIR = $paths.AiRuntime
-    Remove-Item Env:TUVIMA_SECRETS_KEY, Env:TUVIMA_SECRETS_KEY_FILE -ErrorAction SilentlyContinue
     $env:ASPNETCORE_ENVIRONMENT = 'Development'
     $env:ASPNETCORE_URLS = $result.EngineUrl
     # Windows starts each app's own executable in a hidden window. Elsewhere the window option is an error, and the
