@@ -109,6 +109,8 @@ public enum SavedLogic {
             guard let showID, !showID.isEmpty else { return nil }
             return SavedKey(.tvShow, showID)
         }
+        // A Series or a season holds titles; My List saves neither from here, whatever media word its name carries.
+        if type.contains("series") || type.contains("season") { return nil }
         if type.contains("audiobook") { return SavedKey(.audiobook, id) }
         if type.contains("comic") { return SavedKey(.comic, id) }
         if type.contains("book") { return SavedKey(.book, id) }

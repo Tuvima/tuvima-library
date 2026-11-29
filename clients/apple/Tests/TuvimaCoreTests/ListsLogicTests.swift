@@ -126,3 +126,11 @@ final class ListsLogicTests: XCTestCase {
         XCTAssertEqual(SearchLogic.noResults(" dune "), "No results for “dune”.")
     }
 }
+
+final class SavedSeriesKeyTests: XCTestCase {
+    func testASeriesOrSeasonPageIsNeverSavedAsAMediaKind() {
+        for type in ["bookseries", "comicseries", "movieseries", "tvseason"] {
+            XCTAssertNil(SavedLogic.key(entityType: type, id: UUID().uuidString), type)
+        }
+    }
+}

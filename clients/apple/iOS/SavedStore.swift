@@ -13,7 +13,8 @@ final class SavedStore: ObservableObject {
 
     private var api: TuvimaAPIClient?
     private var loading = false
-    private var generation = 0
+    /// Goes up when the person changes, so work started for the last one is dropped.
+    private(set) var generation = 0
     /// The last request queued for each title, so a quick second press waits for the first.
     private var queued: [SavedKey: Task<Void, Never>] = [:]
 
@@ -76,7 +77,8 @@ final class SavedStore: ObservableObject {
     }
 
     /// A remove or restore made by the My List page, so every tick agrees and lists read again.
-    func applied(removed: [SavedItem] = [], restored: [SavedItem] = []) {
+    func applied(removed: [SavedItem] = [], restored: [SavedItem] = [], startedAs: Int) {
+        guard startedAs == generation else { return }
         if var now = titles {
             for item in removed { now = now.removing(item.key) }
             for item in restored { now = now.adding(item.key) }
