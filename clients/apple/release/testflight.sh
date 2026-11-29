@@ -19,7 +19,8 @@ esac
 
 apple="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$apple"
-out="$apple/DerivedData/release"
+# Under build/: ignored by Git and by the checks that read source files.
+out="$apple/build/release"
 archive="$out/Library.xcarchive"
 
 need() {
@@ -44,7 +45,7 @@ entitlements="release/Distribution.entitlements"
 if [ "${TUVIMA_CARPLAY:-0}" = "1" ]; then entitlements="iOS/Tuvima.entitlements"; fi
 
 args=(-project TuvimaApple.xcodeproj -scheme Tuvima -configuration Release
-      -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$out/build"
+      -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$out/derived"
       "TUVIMA_ENTITLEMENTS=$entitlements" "CURRENT_PROJECT_VERSION=${TUVIMA_BUILD_NUMBER:-1}")
 
 if [ "$mode" = "--check" ]; then

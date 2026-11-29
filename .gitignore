@@ -186,3 +186,4 @@ config/stashbox_servers.json.tmp
 
 # Apple signing keys never belong in the repository
 *.p8
+clients/apple/build/
