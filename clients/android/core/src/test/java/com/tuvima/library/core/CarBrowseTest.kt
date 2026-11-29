@@ -72,23 +72,29 @@ class CarBrowseTest {
     fun theCarListEntriesAreTheContractRowsInTheContractOrder() {
         val rows = table("car-list")
 
-        assertEquals(rows.map { it[1] }, CarEntry.entries.map { it.contractName })
+        assertEquals(rows.map { it[1] }, CarEntry.entries.map { it.title })
         assertEquals((1..rows.size).map { it.toString() }, rows.map { it[0] })
     }
 
     @Test
-    fun theRootKeepsFourTabsWithPlaylistsOnTopAndRecentlyPlayedMovedInsideListen() {
+    fun theRootIsTheFourTabsContinueMusicAudiobooksAndPlaylists() {
         val root = CarList.rootEntries()
 
         assertTrue(CarList.PLAYLISTS_AVAILABLE)
-        assertEquals(listOf("Continue", "The Listen shelves", "Audiobooks", "Playlists"), root.map { it.contractName })
-        assertTrue(root.size <= CarList.ROOT_TAB_LIMIT)
+        assertEquals(listOf("Continue", "Music", "Audiobooks", "Playlists"), root.map { it.title })
+        assertEquals(CarList.ROOT_TAB_LIMIT, root.size)
         assertEquals(CarEntry.entries.toList(), root)
         // Turning the flag off is still the only way the Playlists tab can go, and the others keep their order.
         assertEquals(
-            listOf("Continue", "The Listen shelves", "Audiobooks"),
-            CarList.rootEntries(playlistsAvailable = false).map { it.contractName },
+            listOf("Continue", "Music", "Audiobooks"),
+            CarList.rootEntries(playlistsAvailable = false).map { it.title },
         )
+    }
+
+    @Test
+    fun musicHoldsRecentlyPlayedFirstThenArtistsAlbumsAndSongs() {
+        assertEquals(listOf("Recently played", "Artists", "Albums", "Songs"), CarMusicFolder.entries.map { it.title })
+        assertTrue(contract.joinToString(" ").contains("Recently played first, then Artists, Albums, Songs"))
     }
 
     // ---- Playlists in the car ----
@@ -180,14 +186,21 @@ class CarBrowseTest {
     @Test
     fun theCarEntriesUseTheDashboardsWordsAndNeverTheCompanyName() {
         CarEntry.entries.forEach { assertFalse(it.title, it.title.lowercase().contains("tuvima")) }
-        assertEquals("Listen", CarEntry.ListenShelves.title)
+        assertEquals("Music", CarEntry.Music.title)
     }
 
     @Test
     fun nodeIdsReadBackToTheSamePlaceAndStrangeIdsAreRefused() {
         assertEquals(CarNode.Root, CarList.parse(CarList.ROOT_ID))
         CarEntry.entries.forEach { assertEquals(CarNode.Entry(it), CarList.parse(it.nodeId)) }
-        assertEquals(CarNode.ListenShelf("new-tracks-added"), CarList.parse(CarList.shelfId("new-tracks-added")))
+        CarMusicFolder.entries.forEach { assertEquals(CarNode.Music(it), CarList.parse(it.nodeId)) }
+        assertEquals(CarNode.Artist("AC:DC | Live"), CarList.parse(CarList.artistId("AC:DC | Live")))
+        assertEquals(
+            CarNode.Play("file-1", "car:artist:AC:DC | Live"),
+            CarList.parse(CarList.playId("file-1", CarList.artistId("AC:DC | Live"))),
+        )
+        assertNull(CarList.parse("car:artist:"))
+        assertNull(CarList.parse("car:music:videos"))
         assertEquals(CarNode.Album("musicalbum", "6f0c"), CarList.parse(CarList.albumId("musicalbum", "6f0c")))
         assertEquals(CarNode.Hit(audiobook = true, entityType = "work", id = "9a"), CarList.parse(CarList.hitId(true, "work", "9a")))
         assertEquals(CarNode.Hit(audiobook = false, entityType = "album", id = "9a"), CarList.parse(CarList.hitId(false, "album", "9a")))
@@ -214,11 +227,18 @@ class CarBrowseTest {
     }
 
     @Test
-    fun theListenEntryReadsTheMusicHomeThroughAnExistingRoute() {
+    fun theMusicListsReadExistingRoutes() {
         assertEquals(
             "/api/v1/display/browse?lane=listen&mediaType=Music&grouping=home&includeCatalog=false",
             ClientRoutes.listenHome(),
         )
+        assertEquals(
+            "/api/v1/display/shelves/artists?lane=listen&mediaType=Music&grouping=home&limit=50",
+            ClientRoutes.listenShelf(ListenLogic.SHELF_ARTISTS, limit = CarList.NODE_LIMIT),
+        )
+        assertEquals(CarList.NODE_LIMIT, CarList.songsQuery().limit)
+        assertEquals(listOf("Maya Ellis"), CarList.songsQuery("Maya Ellis").creators)
+        assertTrue(ClientRoutes.browse(CarList.songsQuery()).startsWith("/api/v1/display/browse?lane=listen&mediaType=Music"))
     }
 
     // ---- what the car lists ----
@@ -275,22 +295,28 @@ class CarBrowseTest {
     }
 
     @Test
-    fun theListenEntryShowsTheEnginesShelvesWithRecentlyPlayedFirstAndWithoutTheOnesThatHaveNoCarList() {
+    fun recentlyPlayedIsTheEnginesOwnShelfAndEmptyWhenThereIsNone() {
         fun shelf(key: String, vararg items: DisplayCard) = DisplayShelf(key, "Title $key", null, items.toList(), null)
         val page = DisplayPage(
             "home", "Music", null,
-            listOf(
-                shelf("favorite-songs", song("S")),
-                shelf("new-tracks-added", song("T")),
-                shelf("albums", album("B", "al2")),
-                shelf("recently-played", album("A", "al1")),
-                shelf("artists", card("An Artist", "Music", "artist")),
-                shelf("empty"),
-                shelf("videos", card("A Film", "Movie", "work", "m1")),
-            ),
+            listOf(shelf("favorite-songs", song("S")), shelf("recently-played", album("A", "al1"), card("A Film", "Movie", "work", "m1"))),
         )
 
-        assertEquals(listOf("recently-played", "favorite-songs", "new-tracks-added", "albums"), CarList.listenShelves(page).map { it.key })
+        assertEquals(listOf("A"), CarList.recentlyPlayed(page).map { it.title })
+        assertTrue(CarList.recentlyPlayed(DisplayPage("home", "Music", null, listOf(shelf("albums", album("B", "al2"))))).isEmpty())
+    }
+
+    @Test
+    fun anArtistOpensOnlyThatArtistsSongsAndIsListedOnce() {
+        val artist = card("Maya Ellis", "Music", "artist", subtitle = "12 tracks")
+        val rows = CarCards.artists(listOf(artist, artist, song("A song")))
+
+        assertEquals(listOf("Maya Ellis"), rows.map { it.title })
+        assertEquals(CarCardKind.Artist, rows.single().kind)
+        assertEquals("12 tracks", rows.single().line)
+        assertNull(CarPlayPlan.forPress(rows, "", null))
+        val other = card("Other", "Music", "work", "o1", subtitle = "Maya", artist = "Maya")
+        assertEquals(listOf("Mine"), CarCards.artistSongs(listOf(song("Mine"), other), "Maya Ellis").map { it.title })
     }
 
     @Test
