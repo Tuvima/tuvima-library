@@ -4,20 +4,15 @@ import TuvimaCore
 /// Home: Continue first, then the Home shelves in the order the server gives them.
 struct HomeView: View {
     @EnvironmentObject private var environment: AppEnvironment
-    @Binding var path: NavigationPath
     @State private var state: LoadState<[DisplayShelf]> = .loading
 
     var body: some View {
-        NavigationStack(path: $path) {
-            content
-                .navigationTitle("Home")
-                .appDestinations()
-        }
-        .miniPlayerInset()
-        .task {
-            if case .loaded = state { return }
-            await load()
-        }
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task {
+                if case .loaded = state { return }
+                await load()
+            }
     }
 
     @ViewBuilder

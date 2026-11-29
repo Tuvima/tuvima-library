@@ -1,47 +1,20 @@
 import SwiftUI
 import TuvimaCore
 
-/// Libraries: Watch, Read, Listen, View (photos) and Collections, switched with chips at the top.
-struct LibrariesView: View {
-    enum LibrarySection: String, CaseIterable, Identifiable {
-        case watch = "Watch"
-        case read = "Read"
-        case listen = "Listen"
-        case view = "View"
-        case collections = "Collections"
-
-        var id: String { rawValue }
-    }
-
-    @State private var section: LibrarySection = .watch
+/// One section's page, under the shell's top bar and chips.
+struct SectionView: View {
+    let section: ShellSection
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(LibrarySection.allCases) { item in
-                            Button(item.rawValue) { section = item }
-                                .buttonStyle(.bordered)
-                                .tint(section == item ? Color.accentColor : Color.secondary)
-                        }
-                    }
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
-                }
-                switch section {
-                case .watch: LaneBrowseView(lane: "watch").id("watch")
-                case .read: LaneBrowseView(lane: "read").id("read")
-                case .listen: LaneBrowseView(lane: "listen").id("listen")
-                case .view: ViewGridView()
-                case .collections: CollectionsView()
-                }
+        Group {
+            switch section {
+            case .watch, .read, .listen: LaneBrowseView(lane: section.rawValue)
+            case .view: ViewGridView()
+            case .collections: CollectionsView()
             }
-            .navigationTitle("Libraries")
-            .navigationBarTitleDisplayMode(.inline)
-            .appDestinations()
         }
-        .miniPlayerInset()
+        .id(section)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -197,6 +170,26 @@ struct LaneTabGrid: View {
         tab.grouping == "timeline" ? timelineSortOptions : gridSortOptions
     }
 
+    /// The root pages have no system navigation bar, so Sort and filter sits above the grid.
+    private var optionsRow: some View {
+        HStack {
+            Spacer()
+            Button {
+                showingOptions = true
+            } label: {
+                Label("Sort and filter", systemImage: model.query.hasFilters
+                    ? "line.3.horizontal.decrease.circle.fill"
+                    : "line.3.horizontal.decrease.circle")
+                    .font(.subheadline)
+                    .frame(minHeight: TuvimaTokens.tapTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(TuvimaTokens.textSecondaryColor)
+        }
+        .padding(.horizontal)
+    }
+
     var body: some View {
         Group {
             if let message = model.errorMessage, model.cards.isEmpty {
@@ -223,17 +216,7 @@ struct LaneTabGrid: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingOptions = true
-                } label: {
-                    Label("Sort and filter", systemImage: model.query.hasFilters
-                        ? "line.3.horizontal.decrease.circle.fill"
-                        : "line.3.horizontal.decrease.circle")
-                }
-            }
-        }
+        .safeAreaInset(edge: .top, spacing: 0) { optionsRow }
         .sheet(isPresented: $showingOptions) {
             BrowseOptionsSheet(
                 current: model.query,
