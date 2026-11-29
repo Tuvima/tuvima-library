@@ -7,7 +7,11 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    # Signing stays empty here: release/testflight.sh passes the team and key at build time, so nothing secret or
+    # personal is in the repository.
     DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   # Shared by the iPhone and iPad app and the Apple TV app, so it and its tests build for both.
   TuvimaCore:
@@ -24,14 +28,23 @@ targets:
     sources: [iOS]
     dependencies:
       - target: TuvimaCore
-    entitlements:
-      path: iOS/Tuvima.entitlements
-      properties:
-        com.apple.developer.carplay-audio: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tuvima.library.Tuvima
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # The simulator uses the CarPlay entitlement as written. A distribution build can only sign it once Apple has
+        # granted it, so release/testflight.sh swaps in the file without it until then.
+        TUVIMA_ENTITLEMENTS: iOS/Tuvima.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(TUVIMA_ENTITLEMENTS)
     info:
       path: iOS/Info.plist
       properties:
         CFBundleDisplayName: Library
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The app uses only the system's own encryption (HTTPS).
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UIBackgroundModes: [audio, fetch]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -75,6 +88,9 @@ targets:
       path: tvOS/Info.plist
       properties:
         CFBundleDisplayName: Library
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         NSLocalNetworkUsageDescription: Library connects to your server on your home network.
