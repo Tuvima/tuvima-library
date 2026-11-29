@@ -25,8 +25,8 @@ struct SearchView: View {
         // Searches shortly after typing stops, once there are two characters, as the Android app does.
         .task(id: query) {
             let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty { state = nil }
-            guard text.count >= 2 else { return }
+            if text.count < SearchLogic.minQueryLength { state = nil }
+            guard text.count >= SearchLogic.minQueryLength else { return }
             try? await Task.sleep(for: .milliseconds(350))
             if !Task.isCancelled { await search() }
         }
@@ -37,7 +37,7 @@ struct SearchView: View {
         HStack(spacing: TuvimaTokens.space2) {
             HStack(spacing: TuvimaTokens.space2) {
                 Image(systemName: "magnifyingglass").foregroundStyle(TuvimaTokens.textMuted)
-                TextField("Search your library", text: $query)
+                TextField(SearchLogic.placeholder, text: $query)
                     .focused($typing)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
@@ -50,14 +50,14 @@ struct SearchView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
+                    .accessibilityLabel(SearchLogic.clear)
                 }
             }
             .padding(.leading, TuvimaTokens.space3)
             .frame(minHeight: TuvimaTokens.controlHeight)
             .background(TuvimaTokens.bgSurface, in: RoundedRectangle(cornerRadius: TuvimaTokens.controlRadius))
             if let onCancel {
-                Button("Cancel", action: onCancel)
+                Button(SearchLogic.cancel, action: onCancel)
                     .frame(minHeight: TuvimaTokens.tapTarget)
             }
         }
@@ -70,25 +70,20 @@ struct SearchView: View {
     private var content: some View {
         switch state {
         case .none:
-            ContentUnavailableView(
-                "Search your library",
-                systemImage: "magnifyingglass",
-                description: Text("Find movies, shows, books, music and more.")
-            )
+            MessageBlock(message: SearchLogic.hint)
         case .some(.loading):
             ProgressView("Searching…")
         case .some(.failed(let message)):
-            LoadFailedView(message: message) { Task { await search() } }
+            MessageBlock(message: message) { Task { await search() } }
         case .some(.loaded(let response)):
-            if response.sections.allSatisfy({ $0.results.isEmpty }) {
-                ContentUnavailableView.search(text: response.query)
+            let groups = SearchLogic.groups(response)
+            if groups.isEmpty {
+                MessageBlock(message: SearchLogic.noResults(response.query))
             } else {
                 List {
-                    ForEach(response.sections) { section in
-                        if !section.results.isEmpty {
-                            Section(section.title) {
-                                ForEach(section.results) { result in row(result) }
-                            }
+                    ForEach(groups) { group in
+                        Section(group.title) {
+                            ForEach(group.results) { result in row(result) }
                         }
                     }
                 }
@@ -100,13 +95,22 @@ struct SearchView: View {
 
     @ViewBuilder
     private func row(_ result: SearchResult) -> some View {
-        let label = VStack(alignment: .leading) {
-            Text(result.title)
-            if let subtitle = result.subtitle {
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+        let line = SearchLogic.line(result)
+        let label = HStack(spacing: TuvimaTokens.space3) {
+            ArtworkImage(path: result.artworkUrl)
+                .frame(width: 44, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: TuvimaTokens.radiusSm))
+            VStack(alignment: .leading) {
+                Text(result.title).lineLimit(1)
+                if !line.isEmpty {
+                    Text(line).font(.caption).foregroundStyle(TuvimaTokens.textMuted).lineLimit(1)
+                }
             }
         }
-        if let target = result.detailTarget {
+        // A playlist has its own page; the details page does not open one.
+        if let playlist = SearchLogic.playlistID(result) {
+            NavigationLink(value: PlaylistRoute(id: playlist, name: result.title)) { label }
+        } else if let target = result.detailTarget {
             NavigationLink(value: DetailRoute(entityType: target.entityType, id: target.id)) { label }
         } else {
             label
@@ -114,17 +118,16 @@ struct SearchView: View {
     }
 
     private func search() async {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let api = environment.api else { return }
+        guard let text = SearchLogic.queryToSend(query), let api = environment.api else { return }
         if case .loaded = state {} else { state = .loading }
         do {
-            let response = try await api.search(query: text)
+            let response = try await api.searchLibrary(text)
             // A newer query has been typed meanwhile: its own search answers.
-            guard text == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+            guard text == SearchLogic.queryToSend(query) else { return }
             state = .loaded(response)
         } catch {
             if isCancellation(error) { return }
-            state = .failed(error.localizedDescription)
+            state = .failed(listErrorMessage(error))
         }
     }
 }
