@@ -29,6 +29,11 @@ final class ServerFinder: ObservableObject {
         }
         self.browser = browser
         browser.start(queue: .main)
+        armTimer()
+    }
+
+    private func armTimer() {
+        timer?.cancel()
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(ServerDiscoveryRules.searchSeconds))
             if !Task.isCancelled { self?.apply(.timedOut) }
@@ -58,7 +63,10 @@ final class ServerFinder: ObservableObject {
     private func browserChanged(_ state: NWBrowser.State) {
         switch state {
         case .ready:
+            // Allowed after a refusal: the search gets its full time again, so it can end in "nothing found".
+            let wasRefused = self.state == .refused
             apply(.ready)
+            if wasRefused { armTimer() }
         case .waiting(let error):
             if isRefusal(error) { apply(.refused) }
         case .failed(let error):
