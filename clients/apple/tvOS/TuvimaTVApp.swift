@@ -26,7 +26,7 @@ struct TVRootView: View {
             TuvimaTokens.bgRoot.ignoresSafeArea()
             switch model.phase {
             case .server: TVServerScreen()
-            case .loading(let message): TVLoadingScreen(message: message)
+            case .loading(let message): TVLoadingScreen(message: message) { model.chooseAddress() }
             case .pairing(let session): TVPairingScreen(session: session)
             case .ready:
                 // The pages stay (so the person comes back where they were) but can take nothing from the remote while
