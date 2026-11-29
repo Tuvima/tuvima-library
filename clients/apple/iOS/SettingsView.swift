@@ -63,8 +63,8 @@ struct SettingsView: View {
     @State private var confirmingSignOut = false
     /// A Kids profile sees only the people on this device and Sign out.
     var limited = false
-    /// True when the menu's Sign out row opened the page: ask straight away.
-    var asksToSignOut = false
+    /// Set when the menu's Sign out row was pressed: ask, then clear it.
+    @Binding var signOutAsked: Bool
 
     private let qualityChoices: [(key: String, label: String)] = [
         ("mobile-standard", "Standard (720p)"),
@@ -75,6 +75,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             PageHeading(limited ? "Profile" : "Settings")
             Form {
+                profileSection
               if !limited {
                 Section("Server") {
                     LabeledContent("Address", value: environment.serverAddress)
@@ -83,7 +84,6 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
               }
-                profileSection
               if !limited {
                 Section {
                     LabeledContent("Photos and videos", value: photoAccess ? "Allowed" : "Not allowed")
@@ -116,8 +116,12 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
         }
+        .onChange(of: signOutAsked, initial: true) { _, asked in
+            guard asked else { return }
+            signOutAsked = false
+            confirmingSignOut = true
+        }
         .task {
-            if asksToSignOut { confirmingSignOut = true }
             await model.load(api: environment.api)
             if let api = environment.api { photoAccess = await api.hasPhotoAccess }
         }
