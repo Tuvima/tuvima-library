@@ -23,7 +23,7 @@ public sealed class IngestionQueueProgressRepository : IIngestionQueueProgressRe
         + $"'{nameof(IdentityJobState.Hydrating)}', '{nameof(IdentityJobState.UniverseEnriching)}'";
 
     // The intake statuses that are still in the queue (the same rule as IngestionFileStepMapper.IsOperationOpen). A row
-    // waiting to retry is still in the queue only while its retry is due in the future or was due within the grace period.
+    // waiting to retry stays in the queue however overdue its retry is: it shows as waiting, never as failed.
     private const string OpenOperationStatuses = "'pending', 'queued', 'leased', 'running', 'paused'";
 
     // A file in a Vault library is never counted or listed in the queue (Videos spec D17, D32).
@@ -44,7 +44,6 @@ public sealed class IngestionQueueProgressRepository : IIngestionQueueProgressRe
             FROM media_operations
             WHERE operation_type = 'ingestion.file'
               AND status IN ('retry_waiting', 'failed_retryable')
-              AND next_retry_at >= @retryCutoff
             UNION
             SELECT id
             FROM media_operations
@@ -136,7 +135,6 @@ public sealed class IngestionQueueProgressRepository : IIngestionQueueProgressRe
         var rows = conn.Query<Row>(Sql, new
         {
             since = since?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-            retryCutoff = (now - IngestionFileStepMapper.RetryGrace).ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
             joinedOperationIds = joinedOperationIds.Select(GuidSql.ToBlob).ToArray(),
         });
         IReadOnlyList<IngestionQueueFileRow> mapped = rows.Select(ToFileRow).ToList();
