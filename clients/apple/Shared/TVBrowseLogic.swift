@@ -197,9 +197,7 @@ public enum TVPlayback {
     /// Whether a request for a picture, a stream or a subtitle file stays on the person's own server, so the device's
     /// sign-in may go with it.
     public static func isOwnServer(_ url: URL, origin: URL) -> Bool {
-        func port(_ value: URL) -> Int { value.port ?? (value.scheme?.lowercased() == "http" ? 80 : 443) }
-        return url.scheme?.lowercased() == origin.scheme?.lowercased()
-            && url.host?.lowercased() == origin.host?.lowercased() && port(url) == port(origin)
+        TuvimaAPIClient.isOwnServer(url, origin: origin)
     }
 
     /// Repeat plays the one song again when it ends; there is no queue on a television.

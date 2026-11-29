@@ -206,6 +206,19 @@ final class OfflineDownloadManager: NSObject, ObservableObject, URLSessionDownlo
 
     // MARK: URLSessionDownloadDelegate
 
+    /// A download that is redirected off the server it was asked from goes on without the sign-in. iOS asks this only
+    /// while the app is running; a transfer it follows by itself in the background is the server's own redirect.
+    nonisolated func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        var next = request
+        if let from = task.originalRequest?.url, let to = next.url, !TuvimaAPIClient.isOwnServer(to, origin: from) {
+            next.setValue(nil, forHTTPHeaderField: "Authorization")
+        }
+        completionHandler(next)
+    }
+
     func urlSession(
         _ session: URLSession,
         downloadTask: URLSessionDownloadTask,
