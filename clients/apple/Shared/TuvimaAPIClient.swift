@@ -2,7 +2,7 @@ import Foundation
 import Network
 
 public actor TuvimaAPIClient {
-    public let origin: URL
+    public nonisolated let origin: URL
     private let clientID: String
     private let clientName: String
     private let clientVersion: String
@@ -620,7 +620,7 @@ public actor TuvimaAPIClient {
         return resolved
     }
 
-    private static func isLocalHost(_ host: String) -> Bool {
+    static func isLocalHost(_ host: String) -> Bool {
         if host == "localhost" || host.hasSuffix(".local") || host.hasPrefix("10.") || host.hasPrefix("192.168.") {
             return true
         }
