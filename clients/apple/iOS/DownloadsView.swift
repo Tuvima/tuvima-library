@@ -21,7 +21,8 @@ private struct DownloadsList: View {
     @State private var viewer: ViewerSelection?
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            PageHeading("Downloads")
             Group {
                 if manager.records.isEmpty {
                     ContentUnavailableView(
@@ -33,9 +34,8 @@ private struct DownloadsList: View {
                     list
                 }
             }
-            .navigationTitle("Downloads")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .miniPlayerInset()
         .fullScreenCover(item: $viewer) { selection in
             PhotoViewer(items: selection.items, startIndex: selection.index)
         }

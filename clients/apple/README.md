@@ -17,15 +17,30 @@ away, when the app is turned back to portrait.
 
 ## Screens
 
-The iPhone app is a tab bar over API v1 only (no Engine port, no service key):
+The app is laid out as the Dashboard and the Android phone app are on a phone (spec `ios-apps`, WP-A2; mock-up
+`engineering/design/mockups/ios-differences.html`), over API v1 only (no Engine port, no service key). It is dark only.
+It pairs as the `tuvima-mobile` client, the id every Engine registers for phones.
 
-| Tab | What it does |
+- **Top bar:** the menu button, "Library", then Downloads, My List and the profile, as bare icons.
+- **Chips:** Home, Watch, Read, Listen, View (a Kids profile: Home, Watch, Listen, Read). Collections is in the menu.
+- **Dock:** a floating Home, Search, My List; the lit tab is gold. Search covers the screen, with Cancel.
+- **Menu:** Home, My List, Recently added, the sections, then Settings, Switch profile and Sign out (a Kids profile has
+  no Settings or Recently added). Until the profile is known to be an adult the app shows the Kids shell.
+- **iPad:** in a wide window a sidebar replaces the top bar, chips and dock, with the same names and order, plus
+  Downloads, Recently added and the profile rows. A narrow window uses the phone layout.
+
+The words and rules are in `Shared/ShellLogic.swift`; the views are `iOS/Shell*.swift`.
+
+| Page | What it does |
 | --- | --- |
 | Home | Continue first, then the `/display/home` shelves in the order the server gives them. |
-| Libraries | Chips for Watch, Read, Listen, View and Collections. Watch, Read and Listen page `/display/browse?lane=` with the Dashboard's sort and filter in a sheet. View is the person's own photos and videos (month-grouped timeline, galleries, pinch-to-zoom viewer). Collections is the catalogue, one collection's items and a Universe. A Universe opens with its name, a totals line ("3 Series · 14 Works · 2 formats") and its description, then each Series or show in the Engine's order (a heading with its kind and item count, the numbered run, and an "Also in this world" row beneath it; a Series with no numbered run shows only the Also row, never "0 items"), then a read-only Cast (name and "as …" characters) and Adaptations ("Title — Based on Source"), each hidden when empty. The rules are in `Shared/AppLogic.swift`. |
-| Search | `/display/search`, each result opens its details. |
+| Watch, Read, Listen | Page `/display/browse?lane=` with the Dashboard's sort and filter in a sheet. |
+| View | The person's own photos and videos (month-grouped timeline, galleries, pinch-to-zoom viewer). |
+| Collections | The catalogue, one collection's items and a Universe. A Universe opens with its name, a totals line ("3 Series · 14 Works · 2 formats") and its description, then each Series or show in the Engine's order (a heading with its kind and item count, the numbered run, and an "Also in this world" row beneath it; a Series with no numbered run shows only the Also row, never "0 items"), then a read-only Cast (name and "as …" characters) and Adaptations ("Title — Based on Source"), each hidden when empty. The rules are in `Shared/AppLogic.swift`. |
+| Search | `/display/search` as you type (from two characters), each result opens its details. |
 | Downloads | The offline library: artwork, title, size, quality and expiry for each download, Play from the device's own file (no connection needed), Pause and Resume, Delete, and "Download next episodes" for a show. Quality (Small, Standard, Audio) is picked each time a download is started from a poster or a details page. |
-| Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, default download quality and sign out (removes the device on the server). |
+| Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, default download quality and sign out (removes the device on the server). People are listed first. A Kids profile sees only the people and Sign out (also what an adult sees until the profile list can be read). |
+| My List, Recently added | Not built yet (WP-A4). |
 
 ### Offline downloads
 

@@ -22,9 +22,13 @@ public actor TuvimaAPIClient {
     /// its offline data and returns to pairing.
     private let onSessionRevoked: (@Sendable () -> Void)?
 
+    /// The app id every Engine registers for phones and tablets (the Android phone app uses it too). The Engine refuses
+    /// to pair an id it does not know.
+    public static let phoneClientID = "tuvima-mobile"
+
     public init(
         serverAddress: String,
-        clientID: String = "tuvima-ios",
+        clientID: String = TuvimaAPIClient.phoneClientID,
         clientName: String = "Library for iOS",
         clientVersion: String,
         deviceName: String,

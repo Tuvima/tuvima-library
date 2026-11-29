@@ -1,7 +1,7 @@
 import SwiftUI
 import TuvimaCore
 
-/// The first screen: connect to a server and pair, then hand over to the tabs.
+/// The first screen: connect to a server and pair, then hand over to the app shell.
 struct ContentView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @StateObject private var model = ConnectionModel()
@@ -16,7 +16,7 @@ struct ContentView: View {
             case .pairing(let pairing):
                 PairingView(pairing: pairing) { model.cancelPairing() }
             case .ready:
-                MainTabView()
+                ShellView()
             case .error(let message):
                 ContentUnavailableView(
                     "Library needs attention",

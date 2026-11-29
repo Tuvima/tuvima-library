@@ -112,13 +112,15 @@ private struct DownloadControlBody: View {
 /// Shows the manager's one-off messages (the storage limit, already downloaded, next episodes) as an alert.
 struct DownloadNoticeModifier: ViewModifier {
     @ObservedObject var manager: OfflineDownloadManager
+    /// False while another screen covers this one and shows the notice itself.
+    var isActive = true
 
     func body(content: Content) -> some View {
         content.alert(
             "Downloads",
             isPresented: Binding(
-                get: { manager.notice != nil },
-                set: { shown in if !shown { manager.dismissNotice() } }
+                get: { isActive && manager.notice != nil },
+                set: { shown in if !shown && isActive { manager.dismissNotice() } }
             )
         ) {
             Button("OK", role: .cancel) {}
