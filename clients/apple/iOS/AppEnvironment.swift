@@ -17,6 +17,7 @@ final class AppEnvironment: ObservableObject {
     @Published private(set) var sessionRevision = 0
     let playback = PlaybackCoordinator()
     let downloads = OfflineDownloadManager()
+    let saved = SavedStore()
 
     private init() {
         playback.attachOffline(downloads)
@@ -42,6 +43,7 @@ final class AppEnvironment: ObservableObject {
         api = value
         playback.attach(value)
         downloads.attach(value)
+        saved.attach(value)
         return value
     }
 
@@ -50,6 +52,7 @@ final class AppEnvironment: ObservableObject {
         let current = api
         Task { await current?.signOut() }
         downloads.clearAll()
+        saved.reset()
         api = nil
         UserDefaults.standard.removeObject(forKey: "tuvima.server")
     }
@@ -64,6 +67,7 @@ final class AppEnvironment: ObservableObject {
             await current.signOut()
         }
         downloads.clearAll()
+        saved.reset()
         api = nil
         UserDefaults.standard.removeObject(forKey: "tuvima.server")
     }
@@ -74,6 +78,7 @@ final class AppEnvironment: ObservableObject {
         guard api != nil else { return }
         playback.pause()
         downloads.clearAll()
+        saved.reset()
         api = nil
         UserDefaults.standard.removeObject(forKey: "tuvima.server")
     }
@@ -82,6 +87,7 @@ final class AppEnvironment: ObservableObject {
     func profileSwitched() {
         playback.pause()
         downloads.profileChanged()
+        saved.reset()
         sessionRevision += 1
     }
 

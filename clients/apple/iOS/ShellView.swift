@@ -92,9 +92,9 @@ struct ShellView: View {
         case .home, .search:
             HomeView()
         case .myList:
-            ComingPage(title: "My List", systemImage: "bookmark")
+            MyListView()
         case .recentlyAdded:
-            ComingPage(title: "Recently added", systemImage: "clock")
+            RecentlyAddedView()
         case .downloads:
             DownloadsView()
         case .section(let section):
@@ -108,23 +108,5 @@ struct ShellView: View {
     private func openPendingDetail() {
         guard let link = environment.consumePendingDetail() else { return }
         model.openLink(DetailRoute(entityType: link.entityType, id: link.id))
-    }
-}
-
-/// A page the shell lists whose screen has not been built yet.
-private struct ComingPage: View {
-    let title: String
-    let systemImage: String
-
-    var body: some View {
-        VStack(spacing: 0) {
-            PageHeading(title)
-            ContentUnavailableView(
-                "Not here yet",
-                systemImage: systemImage,
-                description: Text("\(title) arrives in the next update of this app. It is on your Dashboard now.")
-            )
-            .frame(maxHeight: .infinity)
-        }
     }
 }
