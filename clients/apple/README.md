@@ -106,7 +106,8 @@ the tabs; a list that cannot be read shows **Try again**, and a title that canno
 Repeat, with artist and album as two lines. Audiobooks: the chapter on the second line, Back and Forward by the
 profile's skip seconds (the previous and next track commands are off while the car is connected, so the transport
 shows the skips), Previous and Next chapter as card buttons when the book has chapters, Speed, and Up Next when
-something follows. A locked Vault item shows nothing. There is no video.
+something follows. A locked Vault item shows nothing. There is no video. Turning those commands off means a steering wheel or
+headset Next no longer jumps a chapter while the car is connected; check on a real car what it does instead.
 
 Not possible today: an in-car **search**. CarPlay's search template is for navigation apps and ends an audio app that
 uses it (so does the information template). An audio app searches by Siri ("assistant" row in a list), which needs the
