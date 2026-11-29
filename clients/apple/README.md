@@ -77,17 +77,11 @@ The shared code for the "Find another" lyrics and subtitle window (spec `find-an
 `tests/fixtures/native-client-v1`, and a test that the Listen root loads and the queue follows a profile
 switch), and `OfflineLogicTests.swift` (the offline rules above and the device-downloads and next-episodes fixtures) and
 `PhotoOfflineLogicTests.swift` (kept photos: the storage limit, the purge rule, kinds and reports) and
-`FindAnotherTests.swift` (Find another: wire models, routes, the one-second reading rule and row wording). No test target is declared in `project.yml` yet, so CI does not run them. To enable them, add
-this target and list it under the scheme's `test.targets`, then run
-`xcodebuild test -project TuvimaApple.xcodeproj -scheme Tuvima -destination 'platform=iOS Simulator,name=iPhone 16'`:
+`FindAnotherTests.swift` (Find another: wire models, routes, the one-second reading rule and row wording). The `TuvimaCoreTests`
+target in `project.yml` runs them on a Mac (CI does not run them yet). After `xcodegen generate`:
 
-```yaml
-  TuvimaCoreTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources: [Tests]
-    dependencies:
-      - target: TuvimaCore
+```bash
+xcodebuild test -project TuvimaApple.xcodeproj -scheme Tuvima -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' CODE_SIGNING_ALLOWED=NO
 ```
 
 ## Player
