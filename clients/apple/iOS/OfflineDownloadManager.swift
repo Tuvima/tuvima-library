@@ -760,11 +760,9 @@ extension OfflineDownloadManager {
             let tasks = await session.allTasks
             for task in tasks where DownloadTaskInfo(description: task.taskDescription)?.asset == assetID {
                 if let download = task as? URLSessionDownloadTask {
-                    download.cancel(byProducingResumeData: { data in
-                        guard let data,
-                              let url = try? OfflineFiles.file(profile: profile, name: OfflineFiles.resumeName(assetID)) else { return }
-                        try? data.write(to: url, options: .atomic)
-                    })
+                    guard let data = await download.cancelByProducingResumeData(),
+                          let url = try? OfflineFiles.file(profile: profile, name: OfflineFiles.resumeName(assetID)) else { continue }
+                    try? data.write(to: url, options: .atomic)
                 } else {
                     task.cancel()
                 }

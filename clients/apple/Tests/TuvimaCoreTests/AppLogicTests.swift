@@ -177,7 +177,7 @@ final class AppLogicTests: XCTestCase {
         let catalog = try decode(PagedList<CollectionEntry>.self, fixture: "collections")
         XCTAssertEqual(catalog.items.count, 2)
         XCTAssertEqual(catalog.items[0].name, "Adult Universe")
-        XCTAssertEqual(catalog.items[0].kindLabel, "Collection")
+        XCTAssertEqual(catalog.items[0].kindLabel, "Universe")
         XCTAssertEqual(catalog.items[0].coverPaths.count, 2)
         XCTAssertEqual(catalog.totalCount, 3)
         XCTAssertTrue(catalog.canLoadMore)

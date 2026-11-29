@@ -14,13 +14,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let loading = CPListTemplate(title: "Library", sections: [
             CPListSection(items: [CPListItem(text: "Loading Listen…", detailText: nil)])
         ])
-        interfaceController.setRootTemplate(loading, animated: false)
+        interfaceController.setRootTemplate(loading, animated: false, completion: nil)
         Task { await loadRoot() }
     }
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
-        didDisconnect interfaceController: CPInterfaceController
+        didDisconnectInterfaceController interfaceController: CPInterfaceController
     ) {
         self.interfaceController = nil
     }
@@ -83,7 +83,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 item.handler = { _, completion in
                     Task { @MainActor in
                         AppEnvironment.shared.playback.play(assetID: entry.asset, title: entry.title)
-                        self.interfaceController?.pushTemplate(CPNowPlayingTemplate.shared, animated: true)
+                        self.interfaceController?.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
                         completion()
                     }
                 }
