@@ -221,7 +221,28 @@ public enum FindAnotherWording {
     public static let hearingImpaired = "Hearing impaired"
     public static let bestMatchChip = "Best match"
     public static let inUseChip = "In use"
-    public static let couldNotUseText = "Could not use this one"
+    public static let couldNotUseText = "Could not download this one"
+
+    // MARK: The phone sheet
+
+    public static let useThis = "Use this"
+    public static let cancel = "Cancel"
+    public static let notReadYet = "Select this result to read its first lines."
+    public static let updating = "Updating…"
+    public static let backToList = "Back to the list"
+    /// The row in the video's Audio & subtitles panel.
+    public static let findSubtitlesEntry = "Find subtitles…"
+    /// The Lyrics panel's button when there are no lyrics, and its footer button when there are.
+    public static let findLyricsEntry = "Find lyrics"
+    public static let findAnotherEntry = "Find another"
+
+    public static func sheetTitle(_ kind: TextTrackKind) -> String {
+        kind == .lyrics ? "Find lyrics" : "Find subtitles"
+    }
+
+    public static func loadingText(_ kind: TextTrackKind) -> String {
+        kind == .lyrics ? "Looking for lyrics…" : "Looking for subtitles…"
+    }
 
     // MARK: Rows
 
