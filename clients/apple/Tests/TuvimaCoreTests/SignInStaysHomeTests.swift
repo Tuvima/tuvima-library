@@ -16,7 +16,7 @@ final class SignInStaysHomeTests: XCTestCase {
         super.tearDown()
     }
 
-    private func pairedClient() throws -> TuvimaAPIClient {
+    private func pairedClient(protocols: [URLProtocol.Type] = [StubURLProtocol.self]) throws -> TuvimaAPIClient {
         let store = MemoryTokenStore()
         try store.save(
             ClientToken(
@@ -26,7 +26,7 @@ final class SignInStaysHomeTests: XCTestCase {
             for: origin
         )
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [StubURLProtocol.self]
+        configuration.protocolClasses = protocols
         return try TuvimaAPIClient(
             serverAddress: origin.absoluteString, clientVersion: "test", deviceName: "Test phone", store: store,
             session: URLSession(configuration: configuration)
@@ -59,6 +59,15 @@ final class SignInStaysHomeTests: XCTestCase {
         XCTAssertNil(other.value(forHTTPHeaderField: "Authorization"))
     }
 
+    func testARedirectOffTheServerIsFollowedWithoutTheSignIn() async throws {
+        let api = try pairedClient(protocols: [RedirectingStub.self])
+        RedirectingStub.seen = []
+        _ = try await api.fetchData(path: "/api/v1/stream/a/cover")
+        XCTAssertEqual(RedirectingStub.seen.map { $0.url?.host }, ["localhost", "images.example.com"])
+        XCTAssertEqual(RedirectingStub.seen.first?.value(forHTTPHeaderField: "Authorization"), "Bearer secret")
+        XCTAssertNil(RedirectingStub.seen.last?.value(forHTTPHeaderField: "Authorization"))
+    }
+
     func testOnlyRealHomeNetworkAddressesMaySkipEncryption() {
         for host in ["localhost", "library.local", "Library.LOCAL", "10.0.0.5", "192.168.1.20", "172.16.0.1", "172.31.255.254"] {
             XCTAssertTrue(TuvimaAPIClient.isLocalHost(host), host)
@@ -77,5 +86,31 @@ final class SignInStaysHomeTests: XCTestCase {
                 serverAddress: "http://192.168.evil.net", clientVersion: "1", deviceName: "x", store: MemoryTokenStore()
             )
         )
+    }
+}
+
+/// A server that answers the first read with a redirect to another host, still carrying the headers it was given.
+private final class RedirectingStub: URLProtocol {
+    nonisolated(unsafe) static var seen: [URLRequest] = []
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        Self.seen.append(request)
+        guard let url = request.url else { return }
+        if url.host == "localhost" {
+            var next = request
+            next.url = URL(string: "https://images.example.com/still.jpg")
+            let answer = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: answer)
+            client?.urlProtocolDidFinishLoading(self)
+        } else {
+            let answer = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: answer, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data("x".utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
     }
 }
