@@ -34,11 +34,12 @@ if [ "$mode" != "--check" ]; then
     need "$name"
   done
   [ -f "$TUVIMA_ASC_KEY_FILE" ] || { echo "No key file at TUVIMA_ASC_KEY_FILE." >&2; exit 2; }
+  [[ "$TUVIMA_APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "TUVIMA_APPLE_TEAM_ID is 10 letters and digits." >&2; exit 2; }
   case "$TUVIMA_BUILD_NUMBER" in ''|*[!0-9]*) echo "TUVIMA_BUILD_NUMBER must be a number." >&2; exit 2 ;; esac
 fi
 
 xcodegen generate >/dev/null
-rm -rf "$archive"
+rm -rf "$archive" "$out/export"
 mkdir -p "$out"
 
 entitlements="release/Distribution.entitlements"

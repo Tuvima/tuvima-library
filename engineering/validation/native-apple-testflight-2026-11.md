@@ -18,11 +18,14 @@ Apps, New App: iOS, name Library, bundle ID `com.tuvima.library.Tuvima` (read th
 
 ## 4. Make the App Store Connect key (once)
 
-Users and Access, Integrations, App Store Connect API: generate a key with the **App Manager** role. Download the `.p8` file (offered once), note the Key ID and Issuer ID. Keep the file outside every repository, for example `~/Secrets/library-apple/`. Never paste it into a chat, an issue or a pull request.
+Users and Access, Integrations, App Store Connect API: generate a key with the **Admin** role (I believe cloud signing for distribution needs it; if App Manager is enough on the page, use that). Download the `.p8` file (offered once), note the Key ID and Issuer ID. Keep the file outside every repository, for example `~/Secrets/library-apple/`. Never paste it into a chat, an issue or a pull request.
 
 Find your Team ID on developer.apple.com under Membership.
 
-## 5. Send a TestFlight build (from the Mac Mini)
+## 5. Send a TestFlight build (from the Mac Mini, after the conversion)
+
+Upload only after the account conversion (D7), or the app record lands under the individual account. Connect your
+iPhone to the Mac once and let Xcode register it: automatic signing needs at least one registered device.
 
 Sign in to Xcode with the Apple ID once (Xcode, Settings, Accounts). Then, from the repository folder:
 

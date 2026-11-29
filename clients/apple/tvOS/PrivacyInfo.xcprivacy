@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- The app sends data only to the server the person connects it to: Tuvima collects nothing and nothing is tracked.
-     It keeps its own settings in UserDefaults (reason CA92.1). -->
+     It keeps its own settings in UserDefaults (reason CA92.1) and times the remote's
+     presses with the system uptime (reason 35F9.1). -->
 <plist version="1.0">
 <dict>
     <key>NSPrivacyTracking</key>
@@ -18,6 +19,14 @@
             <key>NSPrivacyAccessedAPITypeReasons</key>
             <array>
                 <string>CA92.1</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>35F9.1</string>
             </array>
         </dict>
     </array>
