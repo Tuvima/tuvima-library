@@ -110,7 +110,7 @@ public sealed class BaselineWaitTests
         var db = Path.Combine(folder, "t.db");
         try
         {
-            await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db}"))
+            await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False"))
             {
                 connection.Open();
                 using var command = connection.CreateCommand();
@@ -137,7 +137,6 @@ public sealed class BaselineWaitTests
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(folder, recursive: true);
         }
     }
