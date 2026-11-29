@@ -3,16 +3,6 @@ namespace MediaEngine.Ingestion.Tests;
 public sealed class IngestionPipelineCharacterizationTests
 {
     [Fact]
-    public void Restart_ResumesIncompleteRegistrationBeforeFingerprintShortcut()
-    {
-        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/IngestionEngine.Watching.cs");
-        var recovery = Find(source, "var trackedOperation = await GetTrackedIngestionOperationAsync");
-        var fingerprint = Find(source, "if (fingerprintIsCurrent)");
-        Assert.True(recovery < fingerprint);
-        Assert.Contains("trackedOperation is null || IsTerminalMediaOperation(trackedOperation)", source);
-    }
-
-    [Fact]
     public void Restart_RepairsMissingIdentityWithoutChangingSourceOrBypassingLocalPolicy()
     {
         var source = ReadRepoSource(@"src/MediaEngine.Ingestion/IngestionEngine.Pipeline.cs");

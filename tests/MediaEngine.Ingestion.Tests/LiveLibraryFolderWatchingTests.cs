@@ -546,6 +546,36 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
         Assert.Equal("the movie bytes", await File.ReadAllTextAsync(movie));
     }
 
+    [Fact]
+    public async Task A_file_held_for_a_missing_source_is_taken_in_when_the_source_works_with_no_restart()
+    {
+        var h = NewHarness();
+        var watcher = new RecordingFileWatcher();
+        var bookPath = WriteFile(h.AsIsDir, "Dune.epub", "dune book");
+        var gate = new SwitchableGate { Held = true };
+        var options = BuildOptions(h, BooksLibrary(AsIsSource(h.AsIsDir)));
+        var run = await StartAsync(h, watcher, BooksProcessor(bookPath), options, identificationGate: gate);
+        var event1 = new FileEvent { Path = bookPath, EventType = FileEventType.Created, OccurredAt = DateTimeOffset.UtcNow };
+
+        // Offered while no source works: it is set aside and not registered.
+        watcher.RaiseForTest(event1);
+        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        Assert.Null(await h.Assets.FindByPathRootAsync(bookPath));
+
+        // The source works again; the same file (same size and time) is offered again, as the sweep does, and is taken in.
+        gate.Held = false;
+        watcher.RaiseForTest(event1);
+        await WaitUntilAsync(async () => await h.Assets.FindByPathRootAsync(bookPath) is not null);
+        Assert.NotNull(run);
+    }
+
+    private sealed class SwitchableGate : IIdentificationSourceGate
+    {
+        public volatile bool Held;
+
+        public bool IsHeld(string fullPath) => Held;
+    }
+
     private sealed class MovesInProgress(params string[] paths) : IFileMoveInProgress
     {
         private readonly HashSet<string> _paths = new(paths.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
@@ -803,7 +833,8 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
         IExcludedSourceFileFilter? excludedFilter = null,
         IFileMoveInProgress? moveInProgress = null,
         IFileWriteQueue? fileWrites = null,
-        IEnumerable<IMetadataTagger>? taggers = null)
+        IEnumerable<IMetadataTagger>? taggers = null,
+        IIdentificationSourceGate? identificationGate = null)
     {
         var db = h.Db.Connection;
         var publisher = new StubEventPublisher();
@@ -874,7 +905,8 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
             importFiler: h.Filer,
             optionsMonitor: monitor,
             excludedFileFilter: excludedFilter,
-            moveInProgress: moveInProgress);
+            moveInProgress: moveInProgress,
+            identificationGate: identificationGate);
 
         var run = new RunningEngine(engine, debounce, monitor);
         _disposables.Add(run);

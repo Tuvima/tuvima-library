@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Ingestion;
 using Microsoft.Data.Sqlite;
 
 namespace MediaEngine.Api.DevSupport;
@@ -101,6 +103,9 @@ public static class BaselineWait
     public const int ExitTimedOut = 2;
     public const int ExitEngineStopped = 3;
 
+    /// <summary>Ingestion went quiet but some file the run was given has no outcome (no title and no named reason).</summary>
+    public const int ExitFilesUnaccounted = 4;
+
     private static readonly string[] ActiveOperationStatuses =
         ["pending", "queued", "leased", "running", "retry_waiting", "failed_retryable", "interrupted"];
 
@@ -110,7 +115,8 @@ public static class BaselineWait
         var poll = TimeSpan.FromSeconds(ReadNumber(options, "--poll-seconds", 15));
         var pid = (int)ReadNumber(options, "--pid", 0);
         var databasePath = Path.GetFullPath(MediaEngine.Storage.TuvimaDataPathResolver.ResolveDatabasePath(configDirectory, null, null));
-        var tracker = new IngestionSettleTracker(ExpectedAssets(configDirectory));
+        var expectedFiles = ExpectedFiles(configDirectory);
+        var tracker = new IngestionSettleTracker(expectedFiles.Count);
         var clock = Stopwatch.StartNew();
 
         while (clock.Elapsed < budget)
@@ -142,7 +148,9 @@ public static class BaselineWait
                     if (settled)
                     {
                         Console.WriteLine($"Ingestion settled after {clock.Elapsed:hh\\:mm\\:ss}.");
-                        return ExitSettled;
+                        var accounting = BaselineAccounting.Check(databasePath, expectedFiles);
+                        Console.WriteLine(accounting.Summary());
+                        return accounting.IsComplete ? ExitSettled : ExitFilesUnaccounted;
                     }
                 }
             }
@@ -225,13 +233,13 @@ public static class BaselineWait
     }
 
     /// <summary>Catalogue files in the sample folders whose extension some media type claims.</summary>
-    private static int ExpectedAssets(string configDirectory)
+    private static IReadOnlyList<string> ExpectedFiles(string configDirectory)
     {
         var info = BaselineRunInfo.Load(configDirectory);
         var mediaTypes = Path.Combine(configDirectory, "media_types.json");
         if (info is null || !File.Exists(mediaTypes))
         {
-            return 0;
+            return [];
         }
 
         using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(mediaTypes));
@@ -252,7 +260,9 @@ public static class BaselineWait
 
         return info.CatalogueFolders
             .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(info.SampleRoot, folder), "*", SearchOption.AllDirectories))
-            .Count(file => extensions.Contains(Path.GetExtension(file)));
+            .Where(file => extensions.Contains(Path.GetExtension(file)))
+            .Select(Path.GetFullPath)
+            .ToList();
     }
 
     private static bool IsRunning(int pid)
@@ -277,4 +287,99 @@ public static class BaselineWait
             ? value
             : fallback;
     }
+}
+
+/// <summary>
+/// The outcome of checking that every file a baseline run was given ended somewhere: a title, a duplicate, a file left out
+/// on purpose, or a named reason. A file with none of those is listed and fails the run.
+/// </summary>
+public sealed record BaselineAccounting(
+    int Expected,
+    IReadOnlyList<string> Duplicates,
+    IReadOnlyList<string> LeftOut,
+    IReadOnlyList<string> Unaccounted)
+{
+    public bool IsComplete => Unaccounted.Count == 0;
+
+    public string Summary()
+    {
+        var lines = new List<string>
+        {
+            string.Create(CultureInfo.InvariantCulture,
+                $"Accounted for {Expected - Unaccounted.Count} of {Expected} files ({Duplicates.Count} recorded as duplicates, {LeftOut.Count} left out on purpose)."),
+        };
+        lines.AddRange(Duplicates.Select(file => $"  duplicate: {file}"));
+        if (Unaccounted.Count > 0)
+        {
+            lines.Add($"{Unaccounted.Count} file(s) have no outcome:");
+            lines.AddRange(Unaccounted.Select(file => $"  NO OUTCOME: {file}"));
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>Looks each expected file up in the run's intake operations (read-only).</summary>
+    public static BaselineAccounting Check(string databasePath, IReadOnlyList<string> expectedFiles)
+    {
+        var outcomes = new Dictionary<string, (string Status, string? Summary)[]>(StringComparer.OrdinalIgnoreCase);
+        using (var connection = BaselineWait.OpenReadOnly(databasePath))
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText =
+                "SELECT source_path, status, result_summary FROM media_operations WHERE operation_type = 'ingestion.file' AND source_path IS NOT NULL";
+            using var reader = command.ExecuteReader();
+            var rows = new Dictionary<string, List<(string, string?)>>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+            {
+                var path = Path.GetFullPath(reader.GetString(0));
+                if (!rows.TryGetValue(path, out var list))
+                {
+                    rows[path] = list = [];
+                }
+
+                list.Add((reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
+            }
+
+            foreach (var (path, list) in rows)
+            {
+                outcomes[path] = [.. list];
+            }
+        }
+
+        var duplicates = new List<string>();
+        var leftOut = new List<string>();
+        var unaccounted = new List<string>();
+        foreach (var file in expectedFiles)
+        {
+            if (!outcomes.TryGetValue(file, out var attempts))
+            {
+                unaccounted.Add(file);
+                continue;
+            }
+
+            if (attempts.Any(a => IsDuplicate(a.Summary) && a.Status == MediaOperationStatus.Succeeded))
+            {
+                duplicates.Add(file);
+            }
+            else if (attempts.Any(a => a.Status is MediaOperationStatus.Succeeded))
+            {
+                // A title (or at least a registered asset) exists for it.
+            }
+            else if (attempts.Any(a => a.Status is MediaOperationStatus.Skipped or MediaOperationStatus.NotApplicable
+                         or MediaOperationStatus.NoResult or MediaOperationStatus.MissingConfirmed or MediaOperationStatus.Blocked))
+            {
+                leftOut.Add(file);
+            }
+            else
+            {
+                unaccounted.Add(file);
+            }
+        }
+
+        return new BaselineAccounting(expectedFiles.Count, duplicates, leftOut, unaccounted);
+    }
+
+    private static bool IsDuplicate(string? summary) =>
+        string.Equals(summary, IngestionResultSummaries.Duplicate, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(summary, IngestionResultSummaries.DuplicateRace, StringComparison.OrdinalIgnoreCase);
 }

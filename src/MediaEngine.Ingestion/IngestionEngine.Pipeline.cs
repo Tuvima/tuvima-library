@@ -312,19 +312,19 @@ public sealed partial class IngestionEngine
             contentHash: hash.Hex,
             quiet: context.IsVault).ConfigureAwait(false);
 
-        // Step 5: duplicate check.
-        // If the file is already ingested but still sitting in the Watch Folder
-        // (e.g. it scored below the confidence gate on first pass, or LibraryRoot
-        // was not configured at that time), attempt to organize it now — metadata
-        // may have been enriched by external providers since the initial scan.
-        // Hash lock scope: covers duplicate check, DB insert, and organization.
-        // Prevents race conditions when identical files arrive simultaneously.
-        // Defense-in-depth: DB uses INSERT OR IGNORE on content_hash UNIQUE constraint.
+        // Step 5: duplicate check. A file already ingested but still in the Watch Folder is organized now, as providers may have
+        // enriched it since. The hash lock covers the check, DB insert and organization so identical files arriving together
+        // cannot race (the DB also uses INSERT OR IGNORE on content_hash as defense in depth).
         var hashLock = context.HashLock = _concurrencyGuard.GetHashLock(hash.Hex);
         await hashLock.WaitAsync(ct).ConfigureAwait(false);
-        var duplicate = await _duplicateResolver.ResolveAsync(candidate, hash.Hex, ct)
-            .ConfigureAwait(false);
+        var duplicate = await ResolveDuplicateAsync(candidate, hash.Hex, ct).ConfigureAwait(false);
         var existing = duplicate.ExistingAsset;
+        if (existing is not null && await WaitForUnreachableOriginalAsync(duplicate, candidate, durableOperation, ct).ConfigureAwait(false))
+        {
+            context.Complete();
+            return;
+        }
+
         if (existing is not null)
         {
             // If the original file no longer exists, clean up the orphaned record
