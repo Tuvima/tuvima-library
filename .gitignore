@@ -137,6 +137,8 @@ clients/android/local.properties
 *.p12
 clients/android/**/build/
 clients/apple/*.xcodeproj/
+# Written by xcodegen from project.yml
+clients/apple/iOS/Info.plist
 clients/apple/DerivedData/
 clients/roku/out/
 

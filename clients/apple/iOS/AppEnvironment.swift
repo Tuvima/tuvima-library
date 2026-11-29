@@ -21,7 +21,7 @@ final class AppEnvironment: ObservableObject {
     private init() {
         playback.attachOffline(downloads)
         if let address = UserDefaults.standard.string(forKey: "tuvima.server") {
-            try? connect(address)
+            _ = try? connect(address)
         }
     }
 

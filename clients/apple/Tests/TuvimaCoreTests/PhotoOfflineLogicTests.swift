@@ -319,7 +319,7 @@ final class PhotoOfflineLogicTests: XCTestCase {
         // Only photos, each as a photo delete under its item id; a variant purge owes nothing (the Engine removed it).
         XCTAssertEqual(reports.map { $0.assetId }, [photoA, photoB])
         XCTAssertTrue(reports.allSatisfy { $0.kind == .delete && $0.item == .photo && $0.variantId == $0.assetId })
-        XCTAssertTrue(OfflineLogic.purgeDeleteReports([], now: now).isEmpty())
+        XCTAssertTrue(OfflineLogic.purgeDeleteReports([], now: now).isEmpty)
 
         // Queued next to a store report of the same photo it replaces it, and a 404 on the delete is already done.
         let store = PendingReport(kind: .store, assetId: photoA, variantId: photoA, storedBytes: 10, storedAt: now, itemKind: .photo)
