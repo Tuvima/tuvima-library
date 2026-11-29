@@ -384,7 +384,7 @@ public sealed class IngestionQueueProgressCalculatorTests
     }
 
     [Fact]
-    public void RetryWaitingWithAFutureDueTime_StaysOpen_AndOneTenMinutesStaleIsDoneAndFailed()
+    public void RetryWaitingWithAFutureDueTime_StaysOpen_AndAnOverdueOneShowsAsWaitingNotFailed()
     {
         var retrying = Op("a", MediaOperationStage.Failed, MediaOperationStatus.RetryWaiting, Base, nextRetryAt: Base.AddMinutes(1));
         var first = IngestionQueueProgressCalculator.Calculate([retrying], null, Base);
@@ -392,8 +392,9 @@ public sealed class IngestionQueueProgressCalculatorTests
         var stale = IngestionQueueProgressCalculator.Calculate([retrying], stillWaiting.State, Base.AddMinutes(11));
 
         Assert.Equal(IngestionQueueRunState.Working, stillWaiting.Snapshot.State);
-        Assert.Equal(IngestionQueueRunState.Idle, stale.Snapshot.State);
-        Assert.Equal(1, stale.Snapshot.Outcomes.Failed);
+        Assert.Equal(IngestionQueueRunState.Waiting, stale.Snapshot.State);
+        Assert.Equal(0, stale.Snapshot.Outcomes.Failed);
+        Assert.Equal(1, stale.Snapshot.FilesWaiting);
     }
 
     [Fact]
