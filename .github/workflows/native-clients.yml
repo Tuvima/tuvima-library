@@ -133,3 +133,10 @@ jobs:
           if [ -z "$device" ]; then echo "No iPhone simulator is installed on this runner."; exit 1; fi
           xcodebuild -project TuvimaApple.xcodeproj -scheme Tuvima \
             -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO test
+      # The Apple TV app. A build for any tvOS Simulator needs no installed simulator device; the shared rules' tests
+      # ran above on iOS.
+      - name: Build the Apple TV app
+        working-directory: clients/apple
+        run: >-
+          xcodebuild -project TuvimaApple.xcodeproj -scheme TuvimaTV
+          -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO build
