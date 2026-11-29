@@ -45,6 +45,10 @@ final class PlaybackCoordinator: ObservableObject {
     /// False while the player does not yet know whether the item is a song, a book or a video.
     @Published private(set) var kindIsKnown = true
     @Published var screen: PlayerScreen?
+    /// True while a car screen is connected: the card and the commands then also serve CarPlay.
+    var inCar = false {
+        didSet { if inCar != oldValue { updateNowPlaying() } }
+    }
 
     // MARK: About the item in play
 

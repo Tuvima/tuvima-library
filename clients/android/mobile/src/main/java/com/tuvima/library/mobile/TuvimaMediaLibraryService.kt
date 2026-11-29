@@ -39,6 +39,7 @@ import com.tuvima.library.core.CarCards
 import com.tuvima.library.core.CarEntry
 import com.tuvima.library.core.CarList
 import com.tuvima.library.core.CarListings
+import com.tuvima.library.core.CarMusicFolder
 import com.tuvima.library.core.CarNode
 import com.tuvima.library.core.CarNowPlaying
 import com.tuvima.library.core.CarPlan
@@ -750,13 +751,14 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
 
     private fun carFolder(id: String, title: String, line: String? = null): MediaItem = remember(folder(id, title, line))
 
-    /** One row of a list: an album or playlist opens its songs; a song or audiobook plays (its id says which list it was shown in). */
+    /** One row of a list: an album, artist or playlist opens its songs; a song or audiobook plays (its id says which list it was shown in). */
     private fun carRow(card: CarCard, listId: String): MediaItem? {
         if (card.kind == CarCardKind.Album) {
             val type = card.detailType ?: return null
             val id = card.detailId ?: return null
             return carFolder(CarList.albumId(type, id), card.title, card.line)
         }
+        if (card.kind == CarCardKind.Artist) return carFolder(CarList.artistId(card.title), card.title, card.line)
         if (card.kind == CarCardKind.Playlist) {
             val id = card.detailId ?: return null
             return carFolder(CarList.playlistId(id), card.title, card.line)
@@ -799,22 +801,26 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             is CarNode.Entry -> when (node.entry) {
                 CarEntry.Continue ->
                     carListing(parentId, node.entry.title, CarCards.items(api.continuePage(ListenLogic.LANE).shelves.flatMap { it.items }))
-                CarEntry.ListenShelves -> CarList.listenShelves(api.listenHome()).map { shelf ->
-                    val shelfId = CarList.shelfId(shelf.key)
-                    carLists[shelfId] = CarListing(shelf.title, CarCards.items(shelf.items))
-                    carFolder(shelfId, shelf.title)
-                }
+                CarEntry.Music -> CarMusicFolder.entries.map { carFolder(it.nodeId, it.title) }
                 CarEntry.Audiobooks ->
                     carListing(parentId, node.entry.title, CarCards.items(api.browsePage(CarList.audiobooksQuery()).cards))
                 // The profile's own playlists (read only), pinned first, at most 50; each opens as a list of its songs.
                 CarEntry.Playlists ->
                     CarCards.playlists(api.playlistsPage(limit = CarList.NODE_LIMIT).items).mapNotNull { carRow(it, parentId) }
             }
-            is CarNode.ListenShelf -> {
-                // A shelf is normally read when the Listen entry was opened; reading it again covers a car that asks for a shelf directly.
-                if (carLists[parentId] == null) carChildren(CarEntry.ListenShelves.nodeId, refresh = true)
-                carLists[parentId]?.cards?.mapNotNull { carRow(it, parentId) }.orEmpty()
+            is CarNode.Music -> {
+                val cards = when (node.folder) {
+                    CarMusicFolder.RecentlyPlayed -> CarList.recentlyPlayed(api.listenHome())
+                    CarMusicFolder.Artists ->
+                        CarCards.artists(api.listenShelfPage(ListenLogic.SHELF_ARTISTS, limit = CarList.NODE_LIMIT).shelf.items)
+                    CarMusicFolder.Albums ->
+                        CarCards.items(api.listenShelfPage(ListenLogic.SHELF_ALBUMS, limit = CarList.NODE_LIMIT).shelf.items)
+                    CarMusicFolder.Songs -> CarCards.items(api.browsePage(CarList.songsQuery()).cards)
+                }
+                carListing(parentId, node.folder.title, cards)
             }
+            is CarNode.Artist ->
+                carListing(parentId, node.name, CarCards.artistSongs(api.browsePage(CarList.songsQuery(node.name)).cards, node.name))
             is CarNode.Playlist -> {
                 val songs = api.playlistSongsPage(node.id, null, CarList.NODE_LIMIT).items
                 val name = carIndex[parentId]?.mediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() } ?: "Playlist"

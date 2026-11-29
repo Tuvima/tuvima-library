@@ -111,6 +111,27 @@ extension PlaybackCoordinator {
             playback.seek(to: event.positionTime)
             return true
         }
+        // Siri and the car ask for Shuffle, Repeat and a speed by value; these are on only while a car is connected.
+        handle(center.changeShuffleModeCommand) { playback, event in
+            guard let event = event as? MPChangeShuffleModeCommandEvent else { return false }
+            playback.setShuffle(event.shuffleType != .off)
+            return true
+        }
+        handle(center.changeRepeatModeCommand) { playback, event in
+            guard let event = event as? MPChangeRepeatModeCommandEvent else { return false }
+            switch event.repeatType {
+            case .one: playback.setRepeat(.one)
+            case .all: playback.setRepeat(.all)
+            default: playback.setRepeat(.off)
+            }
+            return true
+        }
+        handle(center.changePlaybackRateCommand) { playback, event in
+            guard let event = event as? MPChangePlaybackRateCommandEvent else { return false }
+            playback.setSpeed(Double(event.playbackRate))
+            return true
+        }
+        center.changePlaybackRateCommand.supportedPlaybackRates = PlaybackSpeed.presets.map { NSNumber(value: $0) }
         applyCommands(card: .hidden, canPrevious: false, canNext: false)
     }
 
@@ -137,13 +158,24 @@ extension PlaybackCoordinator {
         center.playCommand.isEnabled = on(.play)
         center.pauseCommand.isEnabled = on(.pause)
         center.togglePlayPauseCommand.isEnabled = on(.play)
-        center.previousTrackCommand.isEnabled = on(.previoustrack)
-        center.nextTrackCommand.isEnabled = on(.nexttrack)
+        let tracks = CarNowPlaying.allowsTrackCommands(kind: current?.kind, inCar: inCar)
+        center.previousTrackCommand.isEnabled = tracks && on(.previoustrack)
+        center.nextTrackCommand.isEnabled = tracks && on(.nexttrack)
         center.skipBackwardCommand.preferredIntervals = [NSNumber(value: skip.back)]
         center.skipForwardCommand.preferredIntervals = [NSNumber(value: skip.forward)]
         center.skipBackwardCommand.isEnabled = on(.seekbackward)
         center.skipForwardCommand.isEnabled = on(.seekforward)
         center.changePlaybackPositionCommand.isEnabled = on(.seekto)
+        let carMusic = inCar && card.visible && current?.kind == .music
+        center.changeShuffleModeCommand.isEnabled = carMusic
+        center.changeShuffleModeCommand.currentShuffleType = playQueue.isShuffled ? .items : .off
+        center.changeRepeatModeCommand.isEnabled = carMusic
+        center.changeRepeatModeCommand.currentRepeatType = switch repeatChoice {
+        case .off: .off
+        case .all: .all
+        case .one: .one
+        }
+        center.changePlaybackRateCommand.isEnabled = inCar && card.visible && current?.kind == .audiobook
     }
 
     // MARK: The card
@@ -181,7 +213,14 @@ extension PlaybackCoordinator {
             MPNowPlayingInfoPropertyMediaType: current.kind.isVideo
                 ? MPNowPlayingInfoMediaType.video.rawValue : MPNowPlayingInfoMediaType.audio.rawValue,
         ]
-        if let line = card.line2 { info[MPMediaItemPropertyArtist] = line }
+        if inCar {
+            // The car draws the artist and the album as two lines of a song.
+            let lines = CarNowPlaying.lines(current, line2: card.line2)
+            if let artist = lines.artist { info[MPMediaItemPropertyArtist] = artist }
+            if let album = lines.album { info[MPMediaItemPropertyAlbumTitle] = album }
+        } else if let line = card.line2 {
+            info[MPMediaItemPropertyArtist] = line
+        }
         if let duration = clock.duration, duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
         if let held = nowPlayingArtwork, held.asset == current.assetID {
             info[MPMediaItemPropertyArtwork] = Self.artwork(held.image)

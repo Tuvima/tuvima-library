@@ -93,6 +93,27 @@ The shared code for the "Find another" lyrics and subtitle window (spec `find-an
   `FindAnotherWording` (the row checks, preview lines and plain sentences for each status, the Engine's own message
   first when it sent one).
 
+## CarPlay
+
+Spec `ios-apps` D5 (WP-A6). The rules are in `Shared/CarLogic.swift` (tests in `CarLogicTests.swift`), drawn by
+`iOS/CarPlaySceneDelegate.swift`. Four tabs, the same as Android Auto: **Continue**, **Music** (Recently played,
+Artists, Albums, Songs), **Audiobooks** and **Playlists**. Every list row has a small cover (the four rows inside Music
+have a symbol). Lists are audio only, at most 50 rows or the car's own limit, and the stack stays within five
+templates. A song plays its list from there; an audiobook plays alone. Pairing, signing out and a profile switch reload
+the tabs; a list that cannot be read shows **Try again**, and a title that cannot play says why in an alert.
+
+**Now playing** is the system's screen, fed like the lock screen. Music: Previous, Play, Next, Up Next, Shuffle and
+Repeat, with artist and album as two lines. Audiobooks: the chapter on the second line, Back and Forward by the
+profile's skip seconds (the previous and next track commands are off while the car is connected, so the transport
+shows the skips), Previous and Next chapter as card buttons when the book has chapters, Speed, and Up Next when
+something follows. A locked Vault item shows nothing. There is no video.
+
+Not possible today: an in-car **search**. CarPlay's search template is for navigation apps and ends an audio app that
+uses it (so does the information template). An audio app searches by Siri ("assistant" row in a list), which needs the
+Siri capability and a SiriKit media intents extension; neither is set up, so there is no search button or voice
+request. Offline, downloaded titles are not listed in the car. Signed builds need Apple's CarPlay Audio entitlement
+(not requested yet); the Simulator's CarPlay screen (I/O, External Displays) needs a signed-to-run-locally build.
+
 ## Tests
 
 `Tests/TuvimaCoreTests` holds XCTest sources (route building, wire-fixture decoding against
@@ -144,10 +165,5 @@ brought to the contract: the five transport buttons in order with Previous and
 Next dimmed in place, skips of 10 seconds back and 30 forward by default, the
 tool row (Episodes, Audio & subtitles, Bookmarks, Playback settings) with side
 panels on the right, Everyone | Mine bookmarks, paused details, the end card and
-the Autoplay switch. Gaps for **CarPlay**: it lists Listen and opens the system
-Now playing template; it should list Continue, the Listen shelves (Recently played is
-their first shelf), Audiobooks and Playlists, and the card should carry the contract's
-lock-screen fields and actions (music: Previous, Play, Next, Shuffle and Repeat;
-audiobooks: back 10, forward 30, Previous and Next chapter, Speed presets). The
-television side panels and the car list are a first definition, to be settled in
-their own threads (Unified player v2, D29 and section 9).
+the Autoplay switch. The television side panels are a first definition, to be settled in their own thread
+(Unified player v2, D29 and section 9).

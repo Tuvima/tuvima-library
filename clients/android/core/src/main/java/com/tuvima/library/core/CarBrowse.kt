@@ -7,15 +7,20 @@ package com.tuvima.library.core
 // phone already makes, and the Engine alone decides what the signed-in profile may see (a Kids profile gets the Kids list), so no rule here
 // filters by profile. Driving safety: only songs and audiobooks ever appear (no video, no pictures to browse), and each list is short.
 
-/**
- * One entry of the car list. The declaration order IS the contract's order. [contractName] is the contract table's word for the row;
- * [title] is what the car shows ("The Listen shelves" is the Dashboard's Listen page, which the car shows as "Listen").
- */
-enum class CarEntry(val contractName: String, val title: String, val nodeId: String) {
-    Continue("Continue", "Continue", "car:continue"),
-    ListenShelves("The Listen shelves", "Listen", "car:listen"),
-    Audiobooks("Audiobooks", "Audiobooks", "car:audiobooks"),
-    Playlists("Playlists", "Playlists", "car:playlists"),
+/** One entry of the car list, the same four as CarPlay's tabs. The declaration order IS the contract's order; [title] is the contract table's word for the row. */
+enum class CarEntry(val title: String, val nodeId: String) {
+    Continue("Continue", "car:continue"),
+    Music("Music", "car:music"),
+    Audiobooks("Audiobooks", "car:audiobooks"),
+    Playlists("Playlists", "car:playlists"),
+}
+
+/** What the Music entry holds, in the contract's order. */
+enum class CarMusicFolder(val title: String, val nodeId: String) {
+    RecentlyPlayed("Recently played", "car:music:recent"),
+    Artists("Artists", "car:music:artists"),
+    Albums("Albums", "car:music:albums"),
+    Songs("Songs", "car:music:songs"),
 }
 
 /** A place in the car's browse tree, read back from the id the media service gave it. */
@@ -23,8 +28,11 @@ sealed interface CarNode {
     data object Root : CarNode
     data class Entry(val entry: CarEntry) : CarNode
 
-    /** One shelf of the Listen page (the Engine's own shelf key). */
-    data class ListenShelf(val key: String) : CarNode
+    /** One of the lists inside Music. */
+    data class Music(val folder: CarMusicFolder) : CarNode
+
+    /** One artist of the Artists list, by name; that artist's songs are the list. */
+    data class Artist(val name: String) : CarNode
 
     /** An album, opened by the Details page's own (type, id) pair; its songs are the list. */
     data class Album(val entityType: String, val id: String) : CarNode
@@ -42,11 +50,7 @@ sealed interface CarNode {
 object CarList {
     const val ROOT_ID = "tuvima-root"
 
-    /**
-     * Android Auto shows the root's entries as tabs and has room for four. The contract's list has five once Playlists is in it, so Recently
-     * played, the one that is not a tab of its own, is the first shelf inside Listen instead ([rootEntries], [listenShelves]); the root keeps
-     * four entries. The car also sends the page size it wants for the root, and the service slices the root by it ([slice]).
-     */
+    /** Android Auto shows the root's entries as tabs and has room for four, which is the whole of the contract's list ([rootEntries]). */
     const val ROOT_TAB_LIMIT = 4
 
     /** A list in the car stays short: the first 50 are read, and the car pages through them by the size it asks for. */
@@ -58,27 +62,22 @@ object CarList {
      */
     const val PLAYLISTS_AVAILABLE = true
 
-    /** The Engine's own shelf keys that the Listen entry leaves out: artists have no car list. Recently played is kept, as the first shelf. */
-    private val LISTEN_SHELVES_LEFT_OUT = setOf("artists")
-
+    /** The Engine's shelf of the Music home that holds what was played last. */
     const val RECENTLY_PLAYED_SHELF = "recently-played"
 
     private const val SEP = ":"
     private const val PLAY_LIST_MARK = "|"
     private const val PLAY = "car:play"
-    private const val SHELF = "car:listen"
+    private const val ARTIST = "car:artist"
     private const val ALBUM = "car:album"
     private const val PLAYLIST = "car:playlist"
     private const val HIT = "car:hit"
 
-    /**
-     * The root's tabs in the contract's order, at most [ROOT_TAB_LIMIT]. Recently played is not a tab but the first shelf of Listen (the
-     * contract says so), so the four tabs are Continue, Listen, Audiobooks and Playlists.
-     */
+    /** The root's tabs in the contract's order, at most [ROOT_TAB_LIMIT]: Continue, Music, Audiobooks and Playlists. */
     fun rootEntries(playlistsAvailable: Boolean = PLAYLISTS_AVAILABLE): List<CarEntry> =
         CarEntry.entries.filter { playlistsAvailable || it != CarEntry.Playlists }
 
-    fun shelfId(key: String): String = "$SHELF$SEP$key"
+    fun artistId(name: String): String = "$ARTIST$SEP$name"
 
     fun albumId(entityType: String, id: String): String = "$ALBUM$SEP$entityType$SEP$id"
 
@@ -94,10 +93,11 @@ object CarList {
         if (id.isNullOrBlank()) return null
         if (id == ROOT_ID) return CarNode.Root
         CarEntry.entries.firstOrNull { it.nodeId == id }?.let { return CarNode.Entry(it) }
+        CarMusicFolder.entries.firstOrNull { it.nodeId == id }?.let { return CarNode.Music(it) }
         val parts = id.split(SEP, limit = 4)
         return when (parts.firstOrNull()) {
             "car" -> when (parts.getOrNull(1)) {
-                "listen" -> parts.getOrNull(2)?.takeIf(String::isNotBlank)?.let { CarNode.ListenShelf(id.removePrefix("$SHELF$SEP")) }
+                "artist" -> id.removePrefix("$ARTIST$SEP").takeIf { it.isNotBlank() && it != id }?.let { CarNode.Artist(it) }
                 "play" -> id.removePrefix("$PLAY$SEP").takeIf { it.isNotBlank() && it != id }?.let { rest ->
                     val asset = rest.substringBefore(PLAY_LIST_MARK).takeIf(String::isNotBlank)
                     val list = rest.substringAfter(PLAY_LIST_MARK, "").takeIf(String::isNotBlank)
@@ -131,15 +131,13 @@ object CarList {
         limit = NODE_LIMIT,
     )
 
-    /**
-     * The shelves the Listen entry shows, each as a folder of its own, with the Engine's own titles; Recently played comes first. Shelves
-     * with nothing playable are left out.
-     */
-    fun listenShelves(page: DisplayPage): List<DisplayShelf> =
-        page.shelves
-            .filter { it.key !in LISTEN_SHELVES_LEFT_OUT && it.title.isNotBlank() && CarCards.items(it.items).isNotEmpty() }
-            .sortedBy { if (it.key == RECENTLY_PLAYED_SHELF) 0 else 1 }
-            .take(NODE_LIMIT)
+    /** The Songs list's read: every song by title, or only one artist's. */
+    fun songsQuery(artist: String? = null): BrowseQuery =
+        ListenLogic.songsQuery(null, SongSort.Title, artist, 0).copy(limit = NODE_LIMIT)
+
+    /** What was played last, from the Music home's own shelf; empty when the Engine has no such shelf. */
+    fun recentlyPlayed(page: DisplayPage): List<CarCard> =
+        CarCards.items(page.shelves.firstOrNull { it.key == RECENTLY_PLAYED_SHELF }?.items.orEmpty())
 
     /** The part of a list the car asked for. A page or size that makes no sense gives the first [NODE_LIMIT]. */
     fun <T> slice(items: List<T>, page: Int, pageSize: Int): List<T> {
@@ -149,11 +147,11 @@ object CarList {
     }
 }
 
-enum class CarCardKind { Song, Album, Audiobook, Playlist }
+enum class CarCardKind { Song, Album, Artist, Audiobook, Playlist }
 
 /**
  * One row of a car list. A song or audiobook has [assetId] (the file that plays); an album has [detailType] and [detailId] (the Details page
- * that lists its songs); a playlist has its id in [detailId] (its songs are read from the playlist route).
+ * that lists its songs); a playlist has its id in [detailId] (its songs are read from the playlist route); an artist is known by [title].
  */
 data class CarCard(
     val kind: CarCardKind,
@@ -219,6 +217,19 @@ object CarCards {
             .take(CarList.NODE_LIMIT)
     }
 
+    /** The artists of the Artists shelf as folders, each name once, at most [CarList.NODE_LIMIT]. */
+    fun artists(cards: List<DisplayCard>): List<CarCard> {
+        val seen = HashSet<String>()
+        return cards
+            .filter { it.groupingType == "artist" && it.title.isNotBlank() && seen.add(it.title.trim().lowercase()) }
+            .take(CarList.NODE_LIMIT)
+            .map { CarCard(CarCardKind.Artist, it.title.trim(), it.subtitle?.trim()?.takeIf(String::isNotEmpty)) }
+    }
+
+    /** One artist's songs: the Engine's creator filter also matches part of a shared name, so each card is checked again. */
+    fun artistSongs(cards: List<DisplayCard>, artist: String): List<CarCard> =
+        items(cards.filter { ListenLogic.isByArtist(it, artist) }).filter { it.kind == CarCardKind.Song }
+
     /**
      * The profile's playlists as folders, in the order the Engine gave (pinned first, then the profile's own order), at most [CarList.NODE_LIMIT].
      * An empty playlist is left out: a folder with nothing to play is no use on the road.
@@ -255,6 +266,7 @@ object CarCards {
     private fun keyOf(card: CarCard): String = when (card.kind) {
         CarCardKind.Album -> "album:${card.detailType}:${card.detailId}"
         CarCardKind.Playlist -> "playlist:${card.detailId}"
+        CarCardKind.Artist -> "artist:${card.title}"
         else -> "file:${card.assetId}"
     }
 }
@@ -282,7 +294,7 @@ object CarPlayPlan {
                 val start = tracks.indexOfFirst { it.assetId == assetId }.takeIf { it >= 0 } ?: return null
                 CarPlan.Songs(PlayQueue.normalise(PlayQueueRequest(tracks, start, shuffle = false, sourceName = clean(source))))
             }
-            CarCardKind.Album, CarCardKind.Playlist -> null
+            CarCardKind.Album, CarCardKind.Artist, CarCardKind.Playlist -> null
         }
     }
 

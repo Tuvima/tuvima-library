@@ -478,13 +478,13 @@ assistant. Nothing visual and no video appears.
 | Order | Entry |
 | --- | --- |
 | 1 | Continue |
-| 2 | The Listen shelves |
+| 2 | Music |
 | 3 | Audiobooks |
 | 4 | Playlists |
 
-Recently played is not a fifth entry: the car's top level holds four tabs, so
-**Recently played is the first shelf inside The Listen shelves**, followed by the
-Engine's other shelves.
+The car's top level holds four tabs, the same on CarPlay and Android Auto. There
+is no Listen tab, because everything in the car is listening. **Music holds
+Recently played first, then Artists, Albums, Songs.**
 
 **The Now playing card** carries the fields of the lock screen above. Its
 buttons:
