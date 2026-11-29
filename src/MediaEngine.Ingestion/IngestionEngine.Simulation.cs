@@ -373,9 +373,9 @@ public sealed partial class IngestionEngine
             "Cleaning staged asset {Id} — file missing at {Path}",
             staged.Id, staged.FilePathRoot);
 
-        // 1. Clean filesystem artifacts from the edition folder.
+        // 1. Clean filesystem artifacts from the edition folder, never in a folder Library is not allowed to change.
         var editionFolder = Path.GetDirectoryName(staged.FilePathRoot);
-        if (!string.IsNullOrEmpty(editionFolder) && Directory.Exists(editionFolder))
+        if (!string.IsNullOrEmpty(editionFolder) && Directory.Exists(editionFolder) && MayTidyFolder(editionFolder))
         {
             SafeDeleteFile(Path.Combine(editionFolder, "cover.jpg"));
             TryDeleteEmptyDirectory(editionFolder);
@@ -393,6 +393,87 @@ public sealed partial class IngestionEngine
             EntityId = staged.Id,
             EntityType = "MediaAsset",
             Detail = $"Staged asset cleaned: {Path.GetFileName(staged.FilePathRoot)} (file missing)",
+        }, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// False for a folder inside a library source that Library may not change (a read-only folder): a cover or leftover
+    /// folder there is never removed (spec D5). A folder outside every library is tidied as before.
+    /// </summary>
+    private bool MayTidyFolder(string folder)
+    {
+        var resolved = _libraryFolderResolver?.ResolveSourceForPath(folder);
+        if (resolved is null)
+        {
+            return true;
+        }
+
+        return _sourceMutationPolicyGate?.Evaluate(new SourceMutationRequest
+        {
+            Source = FileSourceMutationPolicyFactory.Create(resolved.Library, resolved.Source, allowDelete: true),
+            Mutation = SourceMutationKind.Delete,
+            Path = Path.Combine(folder, "cover.jpg"),
+        }).Allowed ?? false;
+    }
+
+    /// <summary>
+    /// Asks the duplicate rule about a hashed file. When the record it matches lost its file from a reachable place, the record
+    /// follows the file to its new place first (spec D3) and the file is then treated as the Library's own file seen again.
+    /// </summary>
+    private async Task<DuplicateResolution> ResolveDuplicateAsync(IngestionCandidate candidate, string hash, CancellationToken ct)
+    {
+        var duplicate = await _duplicateResolver.ResolveAsync(candidate, hash, ct).ConfigureAwait(false);
+        if (duplicate is { Kind: DuplicateResolutionKind.MovedExisting, ExistingAsset: { } moved })
+        {
+            await FollowMovedFileAsync(moved, candidate, ct).ConfigureAwait(false);
+        }
+
+        return duplicate;
+    }
+
+    /// <summary>
+    /// The record's file is not where it was and its drive or folder cannot be reached (or a move is under way), so nothing is
+    /// known: the record stays exactly as it is and this arrival waits to be looked at again (spec D4). True when it waits.
+    /// </summary>
+    private async Task<bool> WaitForUnreachableOriginalAsync(
+        DuplicateResolution duplicate, IngestionCandidate candidate, MediaOperation? operation, CancellationToken ct)
+    {
+        if (duplicate.Kind != DuplicateResolutionKind.ExistingUnreachable || duplicate.ExistingAsset is not { } existing)
+        {
+            return false;
+        }
+
+        _logger.LogWarning(
+            "Intake of {Path} is waiting: it looks like {ExistingPath}, which cannot be checked right now ({Reason})",
+            candidate.Path, existing.FilePathRoot, duplicate.Reason);
+        await MarkInterruptedOperationAsync(operation, "Waiting for the drive that holds the original to come back.", ct).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// The file a record points at was found in another place: the record is pointed at it, and at the library that place
+    /// belongs to. Its match, edits, locks, artwork and history stay as they are (spec D3).
+    /// </summary>
+    private async Task FollowMovedFileAsync(MediaAsset existing, IngestionCandidate candidate, CancellationToken ct)
+    {
+        var previous = existing.FilePathRoot;
+        await _assetRepo.UpdateFilePathAsync(existing.Id, candidate.Path, ct).ConfigureAwait(false);
+        existing.FilePathRoot = candidate.Path;
+        if (_libraryFolderResolver?.ResolveSourceForPath(candidate.Path) is { } resolved
+            && !string.Equals(existing.LibraryId, resolved.Library.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            await _assetRepo.SetLibraryIdAsync(existing.Id, resolved.Library.Id, ct).ConfigureAwait(false);
+        }
+
+        _logger.LogInformation(
+            "Asset {Id} follows its file to {NewPath} (it was at {OldPath}); its match and edits are kept",
+            existing.Id, candidate.Path, previous);
+        await SafeActivityLogAsync(new Domain.Entities.SystemActivityEntry
+        {
+            ActionType = Domain.Constants.SystemActionType.PathUpdated,
+            EntityId = existing.Id,
+            EntityType = "MediaAsset",
+            Detail = $"File moved: {Path.GetFileName(previous)} is now at {candidate.Path}",
         }, ct).ConfigureAwait(false);
     }
 

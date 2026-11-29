@@ -7,9 +7,13 @@ namespace MediaEngine.Ingestion.Services;
 public sealed class DuplicateResolver : IDuplicateResolver
 {
     private readonly IMediaAssetRepository _assetRepo;
+    private readonly AssetMissingFileGuard? _guard;
 
-    public DuplicateResolver(IMediaAssetRepository assetRepo)
-        => _assetRepo = assetRepo;
+    public DuplicateResolver(IMediaAssetRepository assetRepo, AssetMissingFileGuard? guard = null)
+    {
+        _assetRepo = assetRepo;
+        _guard = guard;
+    }
 
     public async Task<DuplicateResolution> ResolveAsync(
         IngestionCandidate candidate,
@@ -36,7 +40,17 @@ public sealed class DuplicateResolver : IDuplicateResolver
 
         if (!File.Exists(existing.FilePathRoot))
         {
-            return new DuplicateResolution(DuplicateResolutionKind.OrphanedExisting, existing);
+            // The record's file is not where it was and the same bytes have turned up here. Only a record whose place can be
+            // reached and is really empty is pointed at the new place; otherwise nothing about the record changes (D3, D4).
+            if (_guard is null)
+            {
+                return new DuplicateResolution(DuplicateResolutionKind.OrphanedExisting, existing);
+            }
+
+            var (state, reason) = await _guard.JudgeAsync(existing, ct).ConfigureAwait(false);
+            return state == AssetFileState.Unknown
+                ? new DuplicateResolution(DuplicateResolutionKind.ExistingUnreachable, existing, reason)
+                : new DuplicateResolution(DuplicateResolutionKind.MovedExisting, existing);
         }
 
         var samePath = string.Equals(

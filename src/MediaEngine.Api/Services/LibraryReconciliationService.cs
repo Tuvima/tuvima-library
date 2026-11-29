@@ -56,6 +56,7 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     private readonly MediaEngine.Ingestion.Services.ImportFilingJournal? _importJournal;
     private readonly ScheduledTaskRunner _runner;
     private readonly IFileMoveInProgress? _moveInProgress;
+    private readonly MediaEngine.Ingestion.Services.AssetMissingFileGuard _missingFileGuard;
     private readonly ILogger<LibraryReconciliationService> _logger;
 
     /// <summary>Tuvima's own working folder under the library root (staging, caches, images, database).</summary>
@@ -84,6 +85,8 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
         IFileMoveInProgress? moveInProgress = null)
     {
         _moveInProgress = moveInProgress;
+        _missingFileGuard = new MediaEngine.Ingestion.Services.AssetMissingFileGuard(
+            libraryFolderResolver, importFolders, importJournal, moveInProgress);
         _runner = runner;
         _importFolders = importFolders;
         _importJournal = importJournal;
@@ -198,35 +201,13 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
                 continue;
             }
 
-            // A file Library is moving right now is not missing: the move lane owns it until the move is checked or undone.
-            if (await HasMoveInProgressAsync(asset.Id, ct).ConfigureAwait(false))
-            {
-                _logger.LogInformation(
-                    "Reconciliation skipped asset {Id}: its file is being moved and the move brings its record up to date",
-                    asset.Id);
-                continue;
-            }
-
-            // A file in the Import folder is only missing for real when the folder itself is reachable and no filing of it is
-            // part-way through; an offline drive or a move in flight must not cost the file its identity and history.
-            if (_importFolders?.GetImportPath() is { } importPath
-                && _importFolders.IsInImportFolder(asset.FilePathRoot)
-                && (!Directory.Exists(importPath) || _importJournal?.IsInProgress(asset.Id) == true))
+            // One shared rule (also used by intake): a file is only missing for real when its folder and drive can be reached
+            // and no move or filing of it is under way. Otherwise the record keeps its identity and history.
+            var (fileState, deferReason) = await _missingFileGuard.JudgeAsync(asset, ct).ConfigureAwait(false);
+            if (fileState != MediaEngine.Ingestion.Services.AssetFileState.Gone)
             {
                 _logger.LogWarning(
-                    "Reconciliation deferred missing-file cleanup for asset {Id}; the Import folder is unavailable or the file is being filed",
-                    asset.Id);
-                continue;
-            }
-
-            var configuredSource = _libraryFolderResolver.ResolveSourceForPath(asset.FilePathRoot);
-            if (configuredSource is not null && !IsConfiguredSourceAvailable(configuredSource.Source.Path))
-            {
-                _logger.LogWarning(
-                    "Reconciliation deferred missing-file cleanup for asset {Id}; source {SourceId} is unavailable at {SourcePath}",
-                    asset.Id,
-                    configuredSource.Source.Id,
-                    configuredSource.Source.Path);
+                    "Reconciliation deferred missing-file cleanup for asset {Id}: {Reason}", asset.Id, deferReason);
                 continue;
             }
 
@@ -476,22 +457,8 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     private async Task<bool> HasMoveInProgressAsync(Guid assetId, CancellationToken ct) =>
         _moveInProgress is not null && await _moveInProgress.HasMoveForAssetAsync(assetId, ct).ConfigureAwait(false);
 
-    internal static bool IsConfiguredSourceAvailable(string sourcePath)
-    {
-        if (string.IsNullOrWhiteSpace(sourcePath))
-        {
-            return false;
-        }
-
-        try
-        {
-            return Directory.Exists(Path.GetFullPath(sourcePath));
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
-        {
-            return false;
-        }
-    }
+    internal static bool IsConfiguredSourceAvailable(string sourcePath) =>
+        MediaEngine.Ingestion.Services.AssetMissingFileGuard.IsSourceAvailable(sourcePath);
 
     // ── Pass 1: Empty Folder Pruning ────────────────────────────────────────
 

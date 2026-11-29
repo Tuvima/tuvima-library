@@ -125,7 +125,14 @@ public static class MediaEngineIngestionServiceCollectionExtensions
             Path.Combine(sp.GetService<AssetPathService>()?.DerivedRoot ?? Path.Combine(Path.GetTempPath(), "tuvima"), "video-frames"),
             sp.GetService<Microsoft.Extensions.Logging.ILogger<VideoStillFrameService>>()));
         services.TryAddSingleton<IMediaTypeResolver, MediaTypeResolver>();
-        services.TryAddSingleton<IDuplicateResolver, DuplicateResolver>();
+        services.TryAddSingleton(sp => new AssetMissingFileGuard(
+            sp.GetService<ILibraryFolderResolver>(),
+            sp.GetService<IImportFolderService>(),
+            sp.GetService<ImportFilingJournal>(),
+            sp.GetService<IFileMoveInProgress>()));
+        services.TryAddSingleton<IDuplicateResolver>(sp => new DuplicateResolver(
+            sp.GetRequiredService<IMediaAssetRepository>(),
+            sp.GetService<AssetMissingFileGuard>()));
         services.TryAddSingleton<IIngestionLogScribe, IngestionLogScribe>();
         services.TryAddSingleton(sp => new HashDedupeStageDependencies(
             sp.GetService<IFileHashCacheRepository>()));
