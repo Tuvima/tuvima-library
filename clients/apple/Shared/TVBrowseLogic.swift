@@ -17,6 +17,8 @@ public enum TVWords {
     public static let loadingLibrary = "Loading your library…"
     public static let errorTitle = "Library needs attention"
     public static let connectAgain = "Connect again"
+    public static let tryAgain = "Try again"
+    public static let anotherAddress = "Use another address"
     public static let somethingWrong = "Something went wrong."
     public static let search = "Search"
     public static let collections = "Collections"

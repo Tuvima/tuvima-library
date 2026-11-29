@@ -169,6 +169,15 @@ final class TVAppModel: ObservableObject {
         phase = .server
     }
 
+    /// "Use another address": stops trying this one and goes back to the address screen, keeping any sign-in.
+    func chooseAddress() {
+        probe.cancel()
+        task?.cancel()
+        api = nil
+        localNetworkRefused = false
+        phase = .server
+    }
+
     private func sessionRevoked() {
         guard api != nil else { return }
         if let address = savedServer { connect(address) } else { connectAgain() }

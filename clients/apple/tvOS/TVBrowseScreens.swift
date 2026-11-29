@@ -33,19 +33,24 @@ struct TVLoaded<Value, Content: View>: View {
 
     @State private var value: Value?
     @State private var problem: String?
+    @State private var attempt = 0
 
     var body: some View {
         Group {
             if let value {
                 content(value)
             } else if let problem {
-                TVErrorScreen(message: problem)
+                // A page that did not load is tried again; it never costs the pairing.
+                TVErrorScreen(message: problem) {
+                    self.problem = nil
+                    attempt += 1
+                }
             } else {
                 TVLoadingScreen(message: message)
             }
         }
         .background(TuvimaTokens.bgRoot.ignoresSafeArea())
-        .task {
+        .task(id: attempt) {
             guard value == nil, problem == nil, let api = model.api else { return }
             do {
                 value = try await load(api)
@@ -545,6 +550,8 @@ struct TVPhotoScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityLabel(item.displayTitle)
             HStack(spacing: 24) {
+                // With one picture both buttons are off: something still has to hold focus, so Back reaches the page.
+                if items.count <= 1 { Color.clear.frame(width: 1, height: 1).focusable() }
                 Button(TVWords.previous) { index -= 1 }.disabled(index <= 0)
                 Button(TVWords.next) { index += 1 }.disabled(index >= items.count - 1)
                 Text([item.displayTitle, item.capturedAt.map { String($0.prefix(10)) }, item.locationName]

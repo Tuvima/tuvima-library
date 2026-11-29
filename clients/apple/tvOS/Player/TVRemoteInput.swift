@@ -15,6 +15,7 @@ struct TVRemoteInput: UIViewRepresentable {
     func updateUIView(_ view: TVRemoteView, context: Context) {
         view.press = press
         view.speak(spoken)
+        view.takeFocus()
     }
 }
 
@@ -45,8 +46,20 @@ final class TVRemoteView: UIView {
         if window == nil {
             stopHolding()
         } else {
-            setNeedsFocusUpdate()
-            updateFocusIfNeeded()
+            takeFocus()
+        }
+    }
+
+    /// Brings the remote to the player. A view that does not hold focus cannot ask for it itself, so the request goes
+    /// through the window's root, where this is the only thing that can take focus (the pages underneath are disabled).
+    /// While the rename box is up the request is ignored.
+    func takeFocus() {
+        // A turn later, once the pages underneath have given focus up.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.isFocused, let root = self.window?.rootViewController,
+                  root.presentedViewController == nil, let system = UIFocusSystem.focusSystem(for: self) else { return }
+            system.requestFocusUpdate(to: root)
+            system.updateFocusIfNeeded()
         }
     }
 

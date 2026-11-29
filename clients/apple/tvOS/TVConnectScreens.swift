@@ -71,17 +71,21 @@ struct TVServerScreen: View {
 
 struct TVLoadingScreen: View {
     let message: String
+    /// Set while connecting: a way out from an address that never answers.
+    var chooseAddress: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 32) {
             ProgressView()
             Text(message)
+            if let chooseAddress { Button(TVWords.anotherAddress, action: chooseAddress) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 struct TVPairingScreen: View {
+    @EnvironmentObject private var model: TVAppModel
     let session: PairingSession
 
     var body: some View {
@@ -91,6 +95,7 @@ struct TVPairingScreen: View {
             Text(session.verificationURI).font(.title2).foregroundStyle(TuvimaTokens.accentPrimaryHover)
             Text(session.userCode).font(.system(size: 112, weight: .bold, design: .monospaced))
             Text(TVWords.pairWaiting)
+            Button(TVWords.anotherAddress) { model.chooseAddress() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(96)
@@ -101,12 +106,18 @@ struct TVPairingScreen: View {
 struct TVErrorScreen: View {
     @EnvironmentObject private var model: TVAppModel
     let message: String
+    /// Set for a page that did not load: Try again instead of connecting again.
+    var retry: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
             Text(TVWords.errorTitle).font(.system(size: 56, weight: .bold))
             Text(message)
-            Button(TVWords.connectAgain) { model.connectAgain() }
+            if let retry {
+                Button(TVWords.tryAgain, action: retry)
+            } else {
+                Button(TVWords.connectAgain) { model.connectAgain() }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(96)
