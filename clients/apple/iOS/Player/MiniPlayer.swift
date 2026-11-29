@@ -4,7 +4,10 @@ import TuvimaCore
 /// Keeps the now-playing bar at the bottom of a page while something is playing.
 struct MiniPlayerInset: ViewModifier {
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom) { MiniPlayerBar() }
+        content
+            .safeAreaInset(edge: .bottom) { MiniPlayerBar() }
+            // Pushed pages sit on the app's own background, as the shell's pages do.
+            .background(TuvimaTokens.bgRoot.ignoresSafeArea())
     }
 }
 
