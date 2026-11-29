@@ -231,8 +231,11 @@ public func detailEntityType(forMediaType mediaType: String) -> String {
 
 /// Where a card opens: the details route of its own action, else its collection, else its work.
 public func cardDetailTarget(_ card: DisplayCard) -> (entityType: String, id: UUID) {
+    // Only a details route names a page. A play route ("/watch/player/{file}") names a file, which has none.
     for action in card.actions {
-        if let target = detailTargetFromRoute(action.webUrl) { return target }
+        if let route = action.webUrl, route.contains("/details/"), let target = detailTargetFromRoute(route) {
+            return target
+        }
     }
     if let collectionID = card.collectionId { return ("collection", collectionID) }
     return (detailEntityType(forMediaType: card.mediaType), card.workId ?? card.id)
