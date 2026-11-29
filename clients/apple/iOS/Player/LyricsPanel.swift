@@ -15,12 +15,27 @@ struct LyricsPanel: View {
     @State private var phase = Phase.loading
     @State private var following = true
     @State private var attempt = 0
+    @State private var canFind = false
+    @State private var finding: FindAnotherRequest?
+    /// The lyrics are being read again after Use this.
+    @State private var updating = false
 
     var body: some View {
         Group {
             switch phase {
-            case .loading: message(Lyrics.looking)
-            case .none: message(Lyrics.none)
+            case .loading: message(updating ? FindAnotherWording.updating : Lyrics.looking)
+            case .none:
+                VStack(spacing: TuvimaTokens.space3) {
+                    Text(Lyrics.none)
+                        .foregroundStyle(TuvimaTokens.textSecondaryColor)
+                        .multilineTextAlignment(.center)
+                    if canFind {
+                        Button(FindAnotherWording.findLyricsEntry) { openFind() }
+                            .buttonStyle(.bordered)
+                            .frame(minHeight: TuvimaTokens.tapTarget)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed:
                 VStack(spacing: TuvimaTokens.space3) {
                     Text(Lyrics.notLoaded)
@@ -32,6 +47,20 @@ struct LyricsPanel: View {
         }
         .navigationTitle(Lyrics.heading)
         .task(id: "\(playback.current?.assetID.uuidString ?? "")-\(attempt)") { await load() }
+        // Asked from settings alone: with no lyrics source switched on, or for a download, the buttons stay hidden.
+        .task(id: "\(playback.current?.assetID.uuidString ?? "")-\(playback.isDownload)") {
+            canFind = false
+            let answer = await playback.canFindAnother(.lyrics)
+            if !Task.isCancelled { canFind = answer }
+        }
+        // A window belongs to the song it was opened for.
+        .onChange(of: playback.current?.assetID) { _, _ in
+            finding = nil
+            updating = false
+        }
+        .sheet(item: $finding) { request in
+            FindAnotherSheetView(itemName: request.itemName, model: request.model)
+        }
     }
 
     private func message(_ words: String) -> some View {
@@ -93,15 +122,39 @@ struct LyricsPanel: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Text(lyrics.footer(source: source))
-                .font(.footnote)
-                .foregroundStyle(TuvimaTokens.textSecondaryColor)
-                .frame(maxWidth: .infinity, minHeight: TuvimaTokens.tapTarget)
-                .background(.bar)
+            HStack(spacing: TuvimaTokens.space3) {
+                Text(lyrics.footer(source: source))
+                    .font(.footnote)
+                    .foregroundStyle(TuvimaTokens.textSecondaryColor)
+                    .frame(maxWidth: .infinity)
+                if canFind {
+                    Button(FindAnotherWording.findAnotherEntry) { openFind() }
+                        .font(.footnote.weight(.semibold))
+                        .frame(minHeight: TuvimaTokens.tapTarget)
+                }
+            }
+            .padding(.horizontal, TuvimaTokens.space4)
+            .frame(maxWidth: .infinity, minHeight: TuvimaTokens.tapTarget)
+            .background(.bar)
         }
     }
 
+    /// Lyrics play on behind the sheet; after Use this the panel reads them again at the song's own position.
+    private func openFind() {
+        guard let api = playback.api, let asset = playback.current?.assetID else { return }
+        let model = FindAnotherModel(
+            service: FindAnotherEngine(api: api, assetID: asset, kind: .lyrics),
+            kind: .lyrics,
+            onApplied: { _, _ in
+                updating = true
+                attempt += 1
+            }
+        )
+        finding = FindAnotherRequest(assetID: asset, itemName: nil, model: model)
+    }
+
     private func load() async {
+        defer { if !Task.isCancelled { updating = false } }
         phase = .loading
         following = true
         guard let asset = playback.current?.assetID, let api = playback.api else {

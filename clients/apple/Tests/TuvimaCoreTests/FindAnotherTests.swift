@@ -479,7 +479,7 @@ final class FindAnotherTests: XCTestCase {
         )
         XCTAssertEqual(
             FindAnotherWording.choiceProblemSentence(TextTrackChoiceResponse(assetId: asset, status: "Failed")),
-            "Could not use this one"
+            "Could not download this one"
         )
     }
 }

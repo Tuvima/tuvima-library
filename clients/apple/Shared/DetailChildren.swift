@@ -247,7 +247,7 @@ public enum DetailPlayTarget: Equatable, Sendable {
 
 // MARK: The "..." menu
 
-public enum DetailMenuAction: Hashable, Sendable { case toggleMyList, download, downloadNextEpisodes, downloadAll }
+public enum DetailMenuAction: Hashable, Sendable { case toggleMyList, download, downloadNextEpisodes, downloadAll, editInBrowser }
 
 public struct DetailMenuItem: Identifiable, Equatable, Sendable {
     public var id: DetailMenuAction { action }
@@ -259,8 +259,8 @@ public struct DetailMenuItem: Identifiable, Equatable, Sendable {
 public enum DetailMenuLogic {
     public static let downloadAllLabel = "Download all…"
 
-    /// My List, Download, Download next episodes, Download all, in that order, each only where it applies. (Edit in
-    /// browser is added by its own work packet.)
+    /// My List, Download, Download next episodes, Download all, Edit in browser, in that order, each only where it
+    /// applies. `canEdit` means not a Kids profile and the title has a Dashboard page (see `EditInBrowser`).
     public static func items(
         canSave: Bool,
         isSaved: Bool,
@@ -268,7 +268,8 @@ public enum DetailMenuLogic {
         downloadLabel: String,
         downloadEnabled: Bool,
         canDownloadNextEpisodes: Bool,
-        canDownloadAll: Bool
+        canDownloadAll: Bool,
+        canEdit: Bool = false
     ) -> [DetailMenuItem] {
         var items: [DetailMenuItem] = []
         if canSave {
@@ -279,6 +280,7 @@ public enum DetailMenuLogic {
             items.append(DetailMenuItem(action: .downloadNextEpisodes, label: "Download next episodes", enabled: true))
         }
         if canDownloadAll { items.append(DetailMenuItem(action: .downloadAll, label: downloadAllLabel, enabled: true)) }
+        if canEdit { items.append(DetailMenuItem(action: .editInBrowser, label: EditInBrowser.label, enabled: true)) }
         return items
     }
 }

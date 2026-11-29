@@ -39,6 +39,7 @@ struct ShellView: View {
                 .modifier(DownloadNoticeModifier(manager: environment.downloads))
         }
         .environmentObject(model)
+        .environment(\.treatAsKids, model.isKids)
         .task {
             openPendingDetail()
             // The person is paired by now: load their downloads and bring the Engine's list up to date.
