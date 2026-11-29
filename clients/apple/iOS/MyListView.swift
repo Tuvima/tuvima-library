@@ -128,9 +128,13 @@ final class MyListModel: ObservableObject {
     func remove(_ keys: [SavedKey]) {
         guard let api, !keys.isEmpty else { return }
         changeFailed = false
+        let mine = store?.generation
         Task {
+            // Never send one person's titles with another's sign-in.
+            guard let mine, mine == store?.generation else { return }
             do {
-                offerUndo(try await api.removeSavedItems(keys))
+                // The Engine takes at most 500 at once.
+                offerUndo(try await api.removeSavedItems(Array(keys.prefix(500))), startedAs: mine)
             } catch {
                 changeFailed = true
             }
@@ -152,6 +156,7 @@ final class MyListModel: ObservableObject {
     func removeFinished() {
         guard let api else { return }
         changeFailed = false
+        let mine = store?.generation
         Task {
             do {
                 let finished = Array(try await api.finishedSavedItems().prefix(500))
@@ -159,7 +164,8 @@ final class MyListModel: ObservableObject {
                     reload(silently: true)
                     return
                 }
-                offerUndo(try await api.removeSavedItems(finished.map(\.key)))
+                guard let mine, mine == store?.generation else { return }
+                offerUndo(try await api.removeSavedItems(finished.map(\.key)), startedAs: mine)
             } catch {
                 changeFailed = true
             }
@@ -170,9 +176,11 @@ final class MyListModel: ObservableObject {
         guard let api, let offer = undo else { return }
         undo = nil
         changeFailed = false
+        let mine = store?.generation
         Task {
+            guard let mine, mine == store?.generation else { return }
             do {
-                store?.applied(restored: try await api.restoreSavedItems(offer.removed))
+                store?.applied(restored: try await api.restoreSavedItems(offer.removed), startedAs: mine)
             } catch {
                 changeFailed = true
             }
@@ -185,9 +193,10 @@ final class MyListModel: ObservableObject {
         selection = selection.started()
     }
 
-    private func offerUndo(_ removed: [SavedItem]) {
+    private func offerUndo(_ removed: [SavedItem], startedAs: Int) {
+        guard startedAs == store?.generation else { return }
         // The change bumps the saved version, which reads the grid again.
-        store?.applied(removed: removed)
+        store?.applied(removed: removed, startedAs: startedAs)
         guard !removed.isEmpty else { return }
         undo = (MyListLogic.removedText(removed.count), removed)
         undoTimer?.cancel()
