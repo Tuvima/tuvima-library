@@ -12,7 +12,10 @@ public sealed record ImportFilingIntent(
     string DestinationPath,
     string ContentHash,
     string? LibraryId,
-    DateTimeOffset StartedAt);
+    DateTimeOffset StartedAt,
+    string? DestinationRoot = null,
+    string? LandedPath = null,
+    bool VerifiedInFull = false);
 
 /// <summary>
 /// A small durable record of each filing in progress, kept in the Import folder's own working folder (<c>.data/filing</c>).
@@ -58,6 +61,37 @@ public sealed class ImportFilingJournal
         {
             _logger.LogWarning(ex, "Could not record the filing of asset {Id}; it stays in the Import folder", intent.AssetId);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Adds where the file actually landed (it may have a numbered name) and whether the copy was checked byte for byte, so a
+    /// restart can find it without guessing. Best effort: a note that cannot be updated keeps what it already says.
+    /// </summary>
+    public void MarkLanded(Guid assetId, string landedPath, bool verifiedInFull)
+    {
+        if (FolderPath() is not { } folder)
+        {
+            return;
+        }
+
+        try
+        {
+            var path = FilePath(folder, assetId);
+            if (!File.Exists(path)
+                || JsonSerializer.Deserialize<ImportFilingIntent>(File.ReadAllText(path)) is not { } intent)
+            {
+                return;
+            }
+
+            var updated = intent with { LandedPath = landedPath, VerifiedInFull = verifiedInFull };
+            using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+            JsonSerializer.Serialize(stream, updated);
+            stream.Flush(flushToDisk: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _logger.LogDebug(ex, "Could not record where asset {Id} landed", assetId);
         }
     }
 
