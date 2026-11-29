@@ -19,10 +19,17 @@ public enum DuplicateResolutionKind
 {
     NewAsset,
     OrphanedExisting,
+
+    /// <summary>The record's file is gone from a reachable place and the same file is here: the record follows it.</summary>
+    MovedExisting,
+
+    /// <summary>The record's file is not where it was but its drive or folder cannot be reached (or a move is under way): nothing changes.</summary>
+    ExistingUnreachable,
     SamePathRedetected,
     DuplicateDifferentPath,
 }
 
 public sealed record DuplicateResolution(
     DuplicateResolutionKind Kind,
-    MediaAsset? ExistingAsset);
+    MediaAsset? ExistingAsset,
+    string? Reason = null);

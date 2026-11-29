@@ -118,17 +118,21 @@ public sealed class IngestionFileStepMapperTests
     [Theory]
     [InlineData(MediaOperationStatus.RetryWaiting)]
     [InlineData(MediaOperationStatus.FailedRetryable)]
-    public void RetryTenMinutesStaleOrWithNoDueTime_IsDoneAndFailed(string status)
+    public void RetryOverdueOrWithNoDueTime_ShowsAsWaitingNotFailed(string status)
     {
-        var stale = IngestionFileStepMapper.Map(
-            Row(stage: MediaOperationStage.Failed, status: status, nextRetryAt: Now.AddMinutes(-10)), Now);
+        var overdue = IngestionFileStepMapper.Map(
+            Row(stage: MediaOperationStage.Failed, status: status, nextRetryAt: Now.AddMinutes(-6)), Now);
+        var longOverdue = IngestionFileStepMapper.Map(
+            Row(stage: MediaOperationStage.Failed, status: status, nextRetryAt: Now.AddHours(-5)), Now);
         var undated = IngestionFileStepMapper.Map(
             Row(stage: MediaOperationStage.Failed, status: status), Now);
 
-        Assert.True(stale.IsDone);
-        Assert.Equal(IngestionFileOutcome.Failed, stale.Outcome);
-        Assert.True(undated.IsDone);
-        Assert.Equal(IngestionFileOutcome.Failed, undated.Outcome);
+        foreach (var progress in new[] { overdue, longOverdue, undated })
+        {
+            Assert.False(progress.IsDone);
+            Assert.Equal(IngestionFileOutcome.None, progress.Outcome);
+            Assert.Equal(IngestionFileStepMapper.UnclaimedWaitId, progress.WaitingForToolId);
+        }
     }
 
     [Theory]

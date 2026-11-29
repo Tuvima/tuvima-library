@@ -204,7 +204,7 @@ public sealed class IngestionQueueProgressRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task RowsThatStoppedWithoutFinishing_AreOnlyReturnedWhileTheirPeriodCoversThem()
+    public async Task RetriesStayListedHoweverOverdue_AndOnlyGivenUpRowsFallOutOfTheOpenList()
     {
         var future = await AddOperationAsync("/watch/r1.mkv", MediaOperationStage.Failed, MediaOperationStatus.RetryWaiting, Now.AddDays(-2), Now.AddMinutes(1));
         var justPast = await AddOperationAsync("/watch/r2.mkv", MediaOperationStage.Failed, MediaOperationStatus.FailedRetryable, Now.AddDays(-2), Now.AddMinutes(-3));
@@ -217,7 +217,7 @@ public sealed class IngestionQueueProgressRepositoryTests : IDisposable
         var open = (await ReadRowsAsync(null)).Select(row => row.OperationId).Order().ToList();
         var inPeriod = (await ReadRowsAsync(Now.AddDays(-3))).Select(row => row.OperationId).ToHashSet();
 
-        Assert.Equal(new[] { future.Id, justPast.Id, paused.Id }.Order(), open);
+        Assert.Equal(new[] { future.Id, justPast.Id, stale.Id, undated.Id, paused.Id }.Order(), open);
         Assert.Equal(7, inPeriod.Count);
         Assert.Contains(stale.Id, inPeriod);
         Assert.Contains(undated.Id, inPeriod);
@@ -277,7 +277,6 @@ public sealed class IngestionQueueProgressRepositoryTests : IDisposable
                 new
                 {
                     since = Now.AddHours(-1).ToString("O"),
-                    retryCutoff = Now.AddMinutes(-5).ToString("O"),
                     joinedOperationIds = new[] { GuidSql.ToBlob(Guid.NewGuid()) },
                 }))
             .Select(row => (string)((IDictionary<string, object>)row)["detail"])
