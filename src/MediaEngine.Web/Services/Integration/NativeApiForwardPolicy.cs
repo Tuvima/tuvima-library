@@ -69,6 +69,8 @@ public static class NativeApiForwardPolicy
         // artwork management and is never forwarded; only the one profile-checked effective-cover route is.
         Of(Read, "display/(?:home|browse|continue|recent|search|contributor-shelves)"),
         Of(Read, "display/shelves/[^/]+"),
+        // The My List page of the phone apps: this one grid, read only, for the profile the token names. No other grid is passed.
+        Of(["GET"], "display/grids/personal/my-list"),
         Of(Read, $"display/groups/{Guid}"),
         Of(Read, $"display/artwork/media-assets/{Guid}/effective-cover"),
 
