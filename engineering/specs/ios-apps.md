@@ -45,7 +45,7 @@ Depends on: PR 1427 (merged: builds, tests run, local network text).
 - **WP-A4. Lists and gaps.** Playlists (tab and page, Save queue), My List, Places, Recently Added, Home hero card; the audit table lists anything else missing. Depends on A2. Size: Complex (two sittings).
 - **WP-A5. Find another and Edit in browser, first connect.** Find another sheet (groundwork exists in `FindAnother*.swift`), "Edit in browser" opening Safari signed in, the first-connect screen with "Find my server" and the refusal message (D6). Depends on A2. Size: Standard.
 - **WP-A6. CarPlay.** Four icon tabs and the Now playing buttons of D5, Android Auto matched. Needs Apple's CarPlay Audio entitlement for signed builds; simulator works without it. Depends on A3, D7. Size: Standard.
-- **WP-A7. Apple TV (tvOS) app.** New target following the TV player contract and the approved TV panel mock-ups. Depends on A3. Size: Complex. Order relative to phone is open question 2.
+- **WP-A7. Apple TV (tvOS) app.** New target following the TV player contract and the approved TV panel mock-ups. Depends on A3. Size: Complex. Built after the phone app (D10).
 - **WP-A8. Signing, TestFlight and App Store.** Distribution signing with an App Store Connect key, TestFlight build for Shy, store listing at $4.99 ("needs a Library server" in plain words), privacy answers, a demo server for Apple's reviewers (already agreed). Depends on D7 and A2 to A5. Size: Standard. Done when: a TestFlight build installs on Shy's iPhone and iPad.
 
 Order: A1, then A2, then A3 beside A4, then A5, A6, A8, with A7 after the phone app (D10).
