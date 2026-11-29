@@ -26,45 +26,9 @@ namespace MediaEngine.Ingestion;
 
 public sealed partial class IngestionEngine
 {
-    private async Task<MediaOperation?> GetTrackedIngestionOperationAsync(string path, CancellationToken ct)
-    {
-        if (_operationRepository is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            var keyMatch = await _operationRepository
-                .GetByIdempotencyKeyAsync(BuildIngestionOperationKey(path), ct)
-                .ConfigureAwait(false);
-
-            if (keyMatch is not null && !IsTerminalMediaOperation(keyMatch))
-            {
-                return keyMatch;
-            }
-
-            var activePathMatch = await _operationRepository
-                .GetActiveBySourcePathAsync(Path.GetFullPath(path), ct)
-                .ConfigureAwait(false);
-
-            if (activePathMatch is not null)
-            {
-                return activePathMatch;
-            }
-
-            var latestPathMatch = await _operationRepository
-                .GetLatestBySourcePathAsync(Path.GetFullPath(path), ct)
-                .ConfigureAwait(false);
-
-            return latestPathMatch ?? keyMatch;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogDebug(ex, "Durable ingestion operation lookup failed for {Path}", path);
-            return null;
-        }
-    }
+    /// <summary>The one intake decision every way in shares (start-up scan, live events, sweep, Scan now); see <see cref="IntakeDecider"/>.</summary>
+    private Task<IntakeDecision> DecideIntakeAsync(string path, CancellationToken ct) =>
+        new IntakeDecider(_operationRepository, _assetRepo, _hashStageDependencies.FileHashCache, _logger).DecideAsync(path, ct);
 
     private async Task RequeueTrackedIngestionOperationAsync(MediaOperation operation, CancellationToken ct)
     {
@@ -83,16 +47,7 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private static bool IsTerminalMediaOperation(MediaOperation operation) =>
-        operation.Status is MediaOperationStatus.Succeeded
-            or MediaOperationStatus.NoResult
-            or MediaOperationStatus.MissingConfirmed
-            or MediaOperationStatus.NotApplicable
-            or MediaOperationStatus.Blocked
-            or MediaOperationStatus.FailedTerminal
-            or MediaOperationStatus.DeadLettered
-            or MediaOperationStatus.Cancelled
-            or MediaOperationStatus.Skipped;
+    private static bool IsTerminalMediaOperation(MediaOperation operation) => IntakeDecider.IsTerminal(operation);
 
     private async Task<MediaOperation?> EnsureIngestionOperationAsync(
         FileEvent evt,
@@ -544,21 +499,7 @@ public sealed partial class IngestionEngine
         _shutdownCts.Dispose();
     }
 
-    private static string BuildIngestionOperationKey(string path)
-    {
-        var normalized = Path.GetFullPath(path).Replace('\\', '/').Trim().ToLowerInvariant();
-        try
-        {
-            var info = new FileInfo(path);
-            var length = info.Exists ? info.Length : 0;
-            var lastWrite = info.Exists ? info.LastWriteTimeUtc.Ticks : 0;
-            return $"ingestion:file:{normalized}:{length}:{lastWrite}";
-        }
-        catch
-        {
-            return $"ingestion:file:{normalized}:0:0";
-        }
-    }
+    private static string BuildIngestionOperationKey(string path) => IntakeDecider.BuildKey(path);
     /// <summary>
     /// Records a terminal failure when an unexpected exception escapes the per-file pipeline.
     /// </summary>

@@ -447,6 +447,7 @@ public sealed partial class IngestionEngine
             "Intake of {Path} is waiting: it looks like {ExistingPath}, which cannot be checked right now ({Reason})",
             candidate.Path, existing.FilePathRoot, duplicate.Reason);
         await MarkInterruptedOperationAsync(operation, "Waiting for the drive that holds the original to come back.", ct).ConfigureAwait(false);
+        SetAsidePath(candidate.Path);
         return true;
     }
 

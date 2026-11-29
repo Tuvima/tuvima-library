@@ -11,11 +11,7 @@ public sealed class IngestionLifecycleGuardrailTests
 
         Assert.Contains("GetByIdempotencyKeyAsync", contract, StringComparison.Ordinal);
         Assert.Contains("GetActiveBySourcePathAsync", contract, StringComparison.Ordinal);
-        Assert.Contains("GetLatestBySourcePathAsync", contract, StringComparison.Ordinal);
-        Assert.Contains("GetTrackedIngestionOperationAsync", source, StringComparison.Ordinal);
-        Assert.Contains("BuildIngestionOperationKey(path)", source, StringComparison.Ordinal);
-        Assert.Contains("GetActiveBySourcePathAsync(Path.GetFullPath(path), ct)", source, StringComparison.Ordinal);
-        Assert.Contains("GetLatestBySourcePathAsync(Path.GetFullPath(path), ct)", source, StringComparison.Ordinal);
+        Assert.Contains("DecideIntakeAsync", source, StringComparison.Ordinal);
         Assert.Contains("RequeueTrackedIngestionOperationAsync", source, StringComparison.Ordinal);
         Assert.Contains("if (Directory.Exists(normalizedPath))", source, StringComparison.Ordinal);
         Assert.Contains("string.IsNullOrWhiteSpace(extension)", source, StringComparison.Ordinal);
