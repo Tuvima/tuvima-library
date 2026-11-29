@@ -29,18 +29,25 @@ It pairs as the `tuvima-mobile` client, the id every Engine registers for phones
 - **iPad:** in a wide window a sidebar replaces the top bar, chips and dock, with the same names and order, plus
   Downloads, Recently added and the profile rows. A narrow window uses the phone layout.
 
-The words and rules are in `Shared/ShellLogic.swift`; the views are `iOS/Shell*.swift`.
+The words and rules are in `Shared/ShellLogic.swift`; the views are `iOS/Shell*.swift`. The list pages' words and rules
+(the Android phone app's) are in `Shared/SavedLogic.swift`, `ListenLogic.swift`, `PlaylistsLogic.swift` and
+`DetailChildren.swift`, their calls in `Shared/TuvimaAPIClient+Lists.swift`. There is no "Save queue as playlist": the
+Engine's route for making a playlist is not under `/api/v1`, so no paired app can call it.
 
 | Page | What it does |
 | --- | --- |
-| Home | Continue first, then the `/display/home` shelves in the order the server gives them. |
-| Watch, Read, Listen | Page `/display/browse?lane=` with the Dashboard's sort and filter in a sheet. |
-| View | The person's own photos and videos (month-grouped timeline, galleries, pinch-to-zoom viewer). |
+| Home | The hero card (the featured titles of `/display/home`: swipe or press the dots; one button that is Play, Resume, Details or Open music, and the My List plus), Continue, a My List row (20 titles; its title opens My List), then the `/display/home` shelves in the order the server gives them. |
+| Watch, Read | Page `/display/browse?lane=` with the Dashboard's sort and filter in a sheet. |
+| Listen | Songs (search, A-Z, Newest or Artist, Play, Shuffle, a Favorite heart per song), Albums, Artists (opens that artist's songs), Audiobooks, Playlists and Favorites. |
+| Playlists | The profile's own playlists as tiles (Pinned, Smart playlist, count and length). A playlist page has Play, Shuffle, Download all and its songs; offline only the downloaded songs play. Playlists are made and changed on the Dashboard. |
+| View | The person's own photos and videos (month-grouped timeline, galleries, People, Places, pinch-to-zoom viewer). |
 | Collections | The catalogue, one collection's items and a Universe. A Universe opens with its name, a totals line ("3 Series · 14 Works · 2 formats") and its description, then each Series or show in the Engine's order (a heading with its kind and item count, the numbered run, and an "Also in this world" row beneath it; a Series with no numbered run shows only the Also row, never "0 items"), then a read-only Cast (name and "as …" characters) and Adaptations ("Title — Based on Source"), each hidden when empty. The rules are in `Shared/AppLogic.swift`. |
-| Search | `/display/search` as you type (from two characters), each result opens its details. |
+| My List | The saved titles as a poster grid (`/display/grids/personal/my-list`): Continue, kind chips, sort, Select, Remove finished, and Undo for about ten seconds after a removal. A plus or tick sits on every poster, the hero card and Details for a title My List can hold; a press shows at once and is put back if the server refuses. |
+| Recently added | The newest titles (`/display/recent`) with Watch, Read and Listen filters (not for a Kids profile). |
+| Details | Poster, facts, synopsis, cast and editions; Play or Resume (an album plays its songs, with Shuffle), Download, Download next episodes, Download all, and the My List plus with a "..." menu. |
+| Search | `/display/search` as you type (from two characters): the top result first, then a heading per kind, each title once; a playlist of your own opens its page. |
 | Downloads | The offline library: artwork, title, size, quality and expiry for each download, Play from the device's own file (no connection needed), Pause and Resume, Delete, and "Download next episodes" for a show. Quality (Small, Standard, Audio) is picked each time a download is started from a poster or a details page. |
 | Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, default download quality and sign out (removes the device on the server). People are listed first. A Kids profile sees only the people and Sign out (also what an adult sees until the profile list can be read). |
-| My List, Recently added | Not built yet (WP-A4). |
 
 ### Offline downloads
 
@@ -92,7 +99,8 @@ The shared code for the "Find another" lyrics and subtitle window (spec `find-an
 `tests/fixtures/native-client-v1`, and a test that the Listen root loads and the queue follows a profile
 switch), and `OfflineLogicTests.swift` (the offline rules above and the device-downloads and next-episodes fixtures) and
 `PhotoOfflineLogicTests.swift` (kept photos: the storage limit, the purge rule, kinds and reports) and
-`FindAnotherTests.swift` (Find another: wire models, routes, the one-second reading rule and row wording). The `TuvimaCoreTests`
+`FindAnotherTests.swift` (Find another: wire models, routes, the one-second reading rule and row wording) and
+`ListsFixtureTests.swift` and `ListsLogicTests.swift` (the list pages' wire shapes, routes, rules and words). The `TuvimaCoreTests`
 target in `project.yml` runs them on a Mac and CI runs them on every change that touches the apps
 (`.github/workflows/native-clients.yml`, job **iOS and CarPlay**). After `xcodegen generate`:
 
