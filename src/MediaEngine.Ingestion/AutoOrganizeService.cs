@@ -512,12 +512,14 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         // the move and the update is finished on the next start (see ImportFolderFiler.RecoverInterruptedFilingsAsync).
         if (_importJournal is not null
             && !_importJournal.TryBegin(new ImportFilingIntent(
-                assetId, sourcePath, destPath, asset.ContentHash, destination.Library!.Id, DateTimeOffset.UtcNow)))
+                assetId, sourcePath, destPath, asset.ContentHash, destination.Library!.Id, DateTimeOffset.UtcNow,
+                DestinationRoot: destination.Source!.Path)))
         {
             return KeptInPlace(asset, "Another pass is already filing it.");
         }
 
-        var finalPath = await _importMover!.MoveAsync(sourcePath, destPath, asset.ContentHash, adoptIdenticalCopy: true, ct: ct).ConfigureAwait(false);
+        var finalPath = await _importMover!.MoveAsync(sourcePath, destPath, asset.ContentHash, adoptIdenticalCopy: true, ct: ct,
+            onVerifiedCopy: landed => _importJournal?.MarkLanded(assetId, landed, verifiedInFull: true)).ConfigureAwait(false);
         if (finalPath is null)
         {
             _importJournal?.Complete(assetId);

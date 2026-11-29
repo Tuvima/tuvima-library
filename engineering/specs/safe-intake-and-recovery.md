@@ -1,6 +1,6 @@
 # Spec: Safe intake and recovery
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-11-29 · **Related docs:** [Product overview](../product/overview.md) · [Look up people as a group](look-up-people-as-a-group.md) · outside review of ingestion at main `abd2918b8` (checked against main `29fb42e`, 2026-11-29)
+> **Status:** In progress · **Version:** 1 · **Last updated:** 2026-11-29 · **Related docs:** [Product overview](../product/overview.md) · [Look up people as a group](look-up-people-as-a-group.md) · outside review of ingestion at main `abd2918b8` (checked against main `29fb42e`, 2026-11-29)
 
 ## 1. Goal
 

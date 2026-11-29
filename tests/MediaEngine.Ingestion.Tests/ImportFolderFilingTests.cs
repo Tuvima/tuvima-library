@@ -378,6 +378,94 @@ public sealed class ImportFolderFilingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_different_file_now_at_the_original_place_survives_a_restart()
+    {
+        var source = _h.WriteImportFile(Path.Combine("Movies", "Dune.mkv"), "dune bytes");
+        var assetId = await _h.RegisterAsync(source, MediaType.Movies, "Dune", "2021");
+        var asset = (await _h.Assets.FindByIdAsync(assetId))!;
+        var destination = Path.Combine(_h.MoviesDir, "Dune (2021)", "Dune (2021).mkv");
+        Assert.True(_h.Journal.TryBegin(new ImportFilingIntent(
+            assetId, source, destination, asset.ContentHash, ImportFolderHarness.MoviesLibraryId, DateTimeOffset.UtcNow,
+            DestinationRoot: _h.MoviesDir)));
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        File.Copy(source, destination);
+
+        // The original was removed after the copy, then someone dropped a different file under the same name.
+        File.WriteAllText(source, "a completely different film");
+
+        var finished = await _h.Filer.RecoverInterruptedFilingsAsync();
+
+        Assert.Equal(1, finished);
+        Assert.True(File.Exists(source));
+        Assert.Equal("a completely different film", File.ReadAllText(source));
+        Assert.Equal(destination, (await _h.Assets.FindByIdAsync(assetId))!.FilePathRoot);
+        Assert.False(_h.Journal.IsInProgress(assetId));
+    }
+
+    [Fact]
+    public async Task A_restart_with_the_destination_offline_keeps_the_note_and_the_original()
+    {
+        var source = _h.WriteImportFile(Path.Combine("Movies", "Dune.mkv"), "dune bytes");
+        var assetId = await _h.RegisterAsync(source, MediaType.Movies, "Dune", "2021");
+        var asset = (await _h.Assets.FindByIdAsync(assetId))!;
+        var offlineRoot = Path.Combine(Path.GetTempPath(), "tuvima-offline-" + Guid.NewGuid().ToString("N"));
+        Assert.True(_h.Journal.TryBegin(new ImportFilingIntent(
+            assetId, source, Path.Combine(offlineRoot, "Dune (2021)", "Dune (2021).mkv"), asset.ContentHash,
+            ImportFolderHarness.MoviesLibraryId, DateTimeOffset.UtcNow, DestinationRoot: offlineRoot)));
+
+        var finished = await _h.Filer.RecoverInterruptedFilingsAsync();
+
+        Assert.Equal(0, finished);
+        Assert.True(_h.Journal.IsInProgress(assetId));
+        Assert.True(File.Exists(source));
+        Assert.Equal(source, (await _h.Assets.FindByIdAsync(assetId))!.FilePathRoot);
+    }
+
+    [Fact]
+    public async Task A_second_restart_after_recovery_does_nothing_more()
+    {
+        var source = _h.WriteImportFile(Path.Combine("Movies", "Dune.mkv"), "dune bytes");
+        var assetId = await _h.RegisterAsync(source, MediaType.Movies, "Dune", "2021");
+        var asset = (await _h.Assets.FindByIdAsync(assetId))!;
+        var destination = Path.Combine(_h.MoviesDir, "Dune (2021)", "Dune (2021).mkv");
+        Assert.True(_h.Journal.TryBegin(new ImportFilingIntent(
+            assetId, source, destination, asset.ContentHash, ImportFolderHarness.MoviesLibraryId, DateTimeOffset.UtcNow,
+            DestinationRoot: _h.MoviesDir)));
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        File.Copy(source, destination);
+
+        Assert.Equal(1, await _h.Filer.RecoverInterruptedFilingsAsync());
+        Assert.Equal(0, await _h.Filer.RecoverInterruptedFilingsAsync());
+
+        Assert.Single(_h.FilesUnder(_h.MoviesDir));
+        Assert.False(File.Exists(source));
+    }
+
+    [Fact]
+    public async Task A_numbered_copy_recorded_in_the_note_is_adopted_only_when_the_original_matches_it_in_full()
+    {
+        var source = _h.WriteImportFile(Path.Combine("Movies", "Dune.mkv"), "dune bytes");
+        var assetId = await _h.RegisterAsync(source, MediaType.Movies, "Dune", "2021");
+        var asset = (await _h.Assets.FindByIdAsync(assetId))!;
+        var folder = Path.Combine(_h.MoviesDir, "Dune (2021)");
+        Directory.CreateDirectory(folder);
+        var standard = Path.Combine(folder, "Dune (2021).mkv");
+        File.WriteAllText(standard, "another film under the standard name");
+        var numbered = Path.Combine(folder, "Dune (2021) (2).mkv");
+        File.Copy(source, numbered);
+        Assert.True(_h.Journal.TryBegin(new ImportFilingIntent(
+            assetId, source, standard, asset.ContentHash, ImportFolderHarness.MoviesLibraryId, DateTimeOffset.UtcNow,
+            DestinationRoot: _h.MoviesDir)));
+        _h.Journal.MarkLanded(assetId, numbered, verifiedInFull: true);
+
+        Assert.Equal(1, await _h.Filer.RecoverInterruptedFilingsAsync());
+
+        Assert.Equal(numbered, (await _h.Assets.FindByIdAsync(assetId))!.FilePathRoot);
+        Assert.False(File.Exists(source));
+        Assert.Equal("another film under the standard name", File.ReadAllText(standard));
+    }
+
+    [Fact]
     public async Task A_filing_that_never_moved_the_file_leaves_the_asset_where_it_was()
     {
         var source = _h.WriteImportFile(Path.Combine("Movies", "Dune.mkv"), "dune bytes");
