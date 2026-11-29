@@ -51,23 +51,25 @@ foreach ($requiredText in @(
 $carPlay = Get-Content -LiteralPath (Join-Path $clientRoot 'apple/iOS/CarPlaySceneDelegate.swift') -Raw
 $androidAuto = Get-Content -LiteralPath (Join-Path $clientRoot 'android/mobile/src/main/java/com/tuvima/library/mobile/TuvimaMediaLibraryService.kt') -Raw
 $androidCar = Get-Content -LiteralPath (Join-Path $clientRoot 'android/core/src/main/java/com/tuvima/library/core/CarBrowse.kt') -Raw
+$carPlayRules = Get-Content -LiteralPath (Join-Path $clientRoot 'apple/Shared/CarLogic.swift') -Raw
 foreach ($forbiddenAutomotive in @('lane: "watch"', 'lane: "read"', 'lane = "watch"', 'lane = "read"', 'admin', 'settings')) {
     if ($carPlay.Contains($forbiddenAutomotive, [StringComparison]::OrdinalIgnoreCase) -or
+        $carPlayRules.Contains($forbiddenAutomotive, [StringComparison]::OrdinalIgnoreCase) -or
         $androidAuto.Contains($forbiddenAutomotive, [StringComparison]::OrdinalIgnoreCase) -or
         $androidCar.Contains($forbiddenAutomotive, [StringComparison]::OrdinalIgnoreCase)) {
         throw "Automotive client contains out-of-scope surface '$forbiddenAutomotive'."
     }
 }
 
-if (-not $carPlay.Contains('lane: "listen"', [StringComparison]::Ordinal) -or
+if (-not $carPlayRules.Contains('lane: "listen"', [StringComparison]::Ordinal) -or
     -not $androidAuto.Contains('ListenLogic.LANE', [StringComparison]::Ordinal) -or
     -not $androidCar.Contains('lane = ListenLogic.LANE', [StringComparison]::Ordinal)) {
     throw 'Automotive clients must expose only the Listen lane.'
 }
 
-# CarPlay still lists the profile Listen queue. Android Auto follows the contract's car list (clients/contracts/v1/player-controls.md, "Cars"):
-# the service builds its root from CarList.rootEntries() and CarBrowse.kt names every entry of the contract's list.
-if (-not $carPlay.Contains('("Queue", "Queue")', [StringComparison]::Ordinal) -or
+# Both cars follow the contract's car list (clients/contracts/v1/player-controls.md, "Cars"): CarPlay builds its tabs from CarTab, and the
+# Android Auto service builds its root from CarList.rootEntries(). CarLogic.swift and CarBrowse.kt name every entry and what Music holds.
+if (-not $carPlay.Contains('CarTab.allCases', [StringComparison]::Ordinal) -or
     -not $androidAuto.Contains('CarList.rootEntries()', [StringComparison]::Ordinal)) {
     throw 'Automotive clients must expose the contract car list.'
 }
@@ -75,8 +77,8 @@ if (-not $carPlay.Contains('("Queue", "Queue")', [StringComparison]::Ordinal) -o
 # Playlists is in the contract's list and the phone reads the profile's playlists (GET /api/v1/collections/playlists, WP19), so Android Auto must
 # carry the entry: the flag is on, the root list still filters on it, and the service lists the playlists and opens one as a list of its songs.
 # The service takes the root as it comes, with no list of its own.
-# The root keeps Auto's four tabs: the contract puts Recently played inside Listen as its first shelf, so the Listen shelves sort it first.
-foreach ($playlistRule in @('const val PLAYLISTS_AVAILABLE = true', 'playlistsAvailable || it != CarEntry.Playlists', 'sortedBy { if (it.key == RECENTLY_PLAYED_SHELF) 0 else 1 }', 'class Playlist(val id: String)')) {
+# Recently played is not a tab: it is the first list inside Music.
+foreach ($playlistRule in @('const val PLAYLISTS_AVAILABLE = true', 'playlistsAvailable || it != CarEntry.Playlists', 'RecentlyPlayed("Recently played", "car:music:recent")', 'class Playlist(val id: String)')) {
     if (-not $androidCar.Contains($playlistRule, [StringComparison]::Ordinal)) {
         throw "Android Auto car list must carry the Playlists entry ($playlistRule)."
     }
@@ -93,9 +95,10 @@ if ($androidAuto.Contains('rootEntries(playlistsAvailable', [StringComparison]::
     throw 'Android Auto service must not decide on its own whether the Playlists entry is in the root.'
 }
 
-foreach ($carEntry in @('"Continue"', '"The Listen shelves"', '"Audiobooks"', '"Playlists"')) {
-    if (-not $androidCar.Contains($carEntry, [StringComparison]::Ordinal)) {
-        throw "Android Auto car list is missing the contract entry $carEntry."
+foreach ($carEntry in @('"Continue"', '"Music"', '"Audiobooks"', '"Playlists"', '"Recently played"', '"Artists"', '"Albums"', '"Songs"')) {
+    if (-not $androidCar.Contains($carEntry, [StringComparison]::Ordinal) -or
+        -not $carPlayRules.Contains($carEntry, [StringComparison]::Ordinal)) {
+        throw "Both car lists must carry the contract entry $carEntry."
     }
 }
 
