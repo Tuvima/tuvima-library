@@ -65,39 +65,50 @@ struct GalleryRoute: Hashable {
 extension View {
     /// Registers every screen a card, collection or gallery can open, once per navigation stack.
     func appDestinations() -> some View {
-        navigationDestination(for: DetailRoute.self) { route in DetailView(route: route) }
-            .navigationDestination(for: CollectionRoute.self) { route in CollectionDetailView(route: route) }
-            .navigationDestination(for: UniverseRoute.self) { route in UniverseView(route: route) }
-            .navigationDestination(for: GalleryRoute.self) { route in GalleryItemsView(route: route) }
+        navigationDestination(for: DetailRoute.self) { route in DetailView(route: route).miniPlayerInset() }
+            .navigationDestination(for: CollectionRoute.self) { route in
+                CollectionDetailView(route: route).miniPlayerInset()
+            }
+            .navigationDestination(for: UniverseRoute.self) { route in UniverseView(route: route).miniPlayerInset() }
+            .navigationDestination(for: GalleryRoute.self) { route in
+                GalleryItemsView(route: route).miniPlayerInset()
+            }
     }
 
-    /// Keeps the now-playing bar above the tab bar while something is playing.
+    /// Keeps the now-playing bar at the bottom of a pushed page while something is playing.
     func miniPlayerInset() -> some View { modifier(MiniPlayerInset()) }
 }
 
 // MARK: Now playing
 
 struct MiniPlayerInset: ViewModifier {
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom) { MiniPlayerBar() }
+    }
+}
+
+/// The now-playing bar. It draws nothing while nothing is playing.
+struct MiniPlayerBar: View {
     @EnvironmentObject private var playback: PlaybackCoordinator
 
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom) {
-            if let title = playback.title {
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(title).lineLimit(1)
-                        if let error = playback.error {
-                            Text(error).font(.caption).foregroundStyle(.red).lineLimit(1)
-                        }
-                    }
-                    Spacer()
-                    Button(playback.isPlaying ? "Pause" : "Play") {
-                        playback.isPlaying ? playback.pause() : playback.resume()
+    var body: some View {
+        if let title = playback.title {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(title).lineLimit(1)
+                    if let error = playback.error {
+                        Text(error).font(.caption).foregroundStyle(.red).lineLimit(1)
                     }
                 }
-                .padding()
-                .background(.ultraThinMaterial)
+                Spacer()
+                Button(playback.isPlaying ? "Pause" : "Play") {
+                    playback.isPlaying ? playback.pause() : playback.resume()
+                }
+                .frame(minHeight: TuvimaTokens.tapTarget)
             }
+            .padding(.horizontal)
+            .padding(.vertical, TuvimaTokens.space2)
+            .background(.ultraThinMaterial)
         }
     }
 }
