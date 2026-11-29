@@ -48,39 +48,6 @@ public sealed partial class IngestionEngine
             return;
         }
 
-        // Fetch all known file paths from the database in a single query.
-        // Files whose path is already tracked are skipped without being
-        // enqueued, preventing a spurious re-run on restart
-        // for files that were processed in a previous session.
-        // Note: files that moved after processing (e.g. watch folder -> staging)
-        // will not be caught by this path check, but the hash-based duplicate
-        // check inside ProcessCandidateAsync (step 5) serves as the safety net.
-        // Normalize all stored paths to full, canonical forms so the comparison
-        // below is robust against relative paths or casing differences (Windows).
-        HashSet<string> knownPaths;
-        try
-        {
-            var rawPaths = await _assetRepo.GetAllFilePathsAsync(ct).ConfigureAwait(false);
-            knownPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var p in rawPaths)
-            {
-                try
-                {
-                    knownPaths.Add(Path.GetFullPath(p));
-                }
-                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
-                {
-                    // Best effort: a malformed stored path should not block startup scanning.
-                    _logger.LogDebug(ex, "Skipping malformed stored file path during initial scan");
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not load known file paths from database - skipping pre-filter");
-            knownPaths = [];
-        }
-
         var movingPaths = await LoadMovePathsAsync(ct).ConfigureAwait(false);
         var newEvents = new List<FileEvent>();
         var resumedEvents = new List<FileEvent>();
@@ -142,59 +109,24 @@ public sealed partial class IngestionEngine
                         continue;
                     }
 
-                    // Skip a tracked path only when its persistent size/mtime fingerprint
-                    // still maps to a cached content hash. A changed file may have been
-                    // edited while the Engine was stopped and must reach the same-path
-                    // refresh path so embedded/local metadata is read again.
-                    var trackedOperation = await GetTrackedIngestionOperationAsync(normalizedPath, ct).ConfigureAwait(false);
-                    if (knownPaths.Contains(normalizedPath)
-                        && (trackedOperation is null || IsTerminalMediaOperation(trackedOperation)))
+                    // One shared decision (see IntakeDecider): this version of the file is done or is Library's own write-back (skip),
+                    // earlier work on it was left unfinished (resume), or it is new or changed since it was last read (take).
+                    var decision = await DecideIntakeAsync(normalizedPath, ct).ConfigureAwait(false);
+                    if (decision.Action == IntakeAction.Skip)
                     {
-                        var fingerprintIsCurrent = false;
-                        if (_hashStageDependencies.FileHashCache is not null)
-                        {
-                            try
-                            {
-                                var info = new FileInfo(normalizedPath);
-                                var cachedHash = await _hashStageDependencies.FileHashCache.TryGetAsync(
-                                    normalizedPath,
-                                    info.Length,
-                                    new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero),
-                                    ct).ConfigureAwait(false);
-                                fingerprintIsCurrent = !string.IsNullOrWhiteSpace(cachedHash);
-                            }
-                            catch (Exception ex) when (ex is not OperationCanceledException)
-                            {
-                                _logger.LogDebug(ex,
-                                    "Could not verify the persistent fingerprint for tracked path {Path}; queuing a safe recheck",
-                                    normalizedPath);
-                            }
-                        }
-
-                        if (fingerprintIsCurrent)
-                        {
-                            skipped++;
-                            continue;
-                        }
+                        skipped++;
+                        continue;
                     }
 
-                    if (trackedOperation is not null)
+                    if (decision.Action == IntakeAction.Resume && decision.Operation is { } trackedOperation)
                     {
-                        if (IsTerminalMediaOperation(trackedOperation))
-                        {
-                            skipped++;
-                            continue;
-                        }
-
-                        var trackedEvent = new FileEvent
+                        await RequeueTrackedIngestionOperationAsync(trackedOperation, ct).ConfigureAwait(false);
+                        resumedEvents.Add(new FileEvent
                         {
                             Path = normalizedPath,
                             EventType = FileEventType.Created,
                             OccurredAt = DateTimeOffset.UtcNow,
-                        };
-
-                        await RequeueTrackedIngestionOperationAsync(trackedOperation, ct).ConfigureAwait(false);
-                        resumedEvents.Add(trackedEvent);
+                        });
                         resumed++;
                         continue;
                     }
@@ -657,6 +589,27 @@ public sealed partial class IngestionEngine
         }
     }
 
+    /// <summary>
+    /// A file set aside for now (no source can identify it yet, or it could not be read for a moment) must be offered again
+    /// later, so the remembered "already offered at this size and time" mark goes too (spec D7).
+    /// </summary>
+    private void SetAsidePath(string path)
+    {
+        ReleaseActivePath(path);
+        try
+        {
+            var normalizedPath = Path.GetFullPath(path);
+            lock (_fswBufferLock)
+            {
+                _queuedFingerprints.Remove(normalizedPath);
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            _logger.LogDebug(ex, "Could not forget the offered mark for {Path}", path);
+        }
+    }
+
     private void ReleaseActivePath(string path)
     {
         try
@@ -777,7 +730,7 @@ public sealed partial class IngestionEngine
             if (evt.EventType != FileEventType.Deleted
                 && !File.Exists(normalizedPath))
             {
-                ReleaseActivePath(evt.Path);
+                SetAsidePath(evt.Path);
                 continue;
             }
 
@@ -792,24 +745,24 @@ public sealed partial class IngestionEngine
             // A file added while no source can identify it is left until a later sweep finds a source working.
             if (evt.EventType != FileEventType.Deleted && _identificationGate?.IsHeld(normalizedPath) == true)
             {
+                SetAsidePath(evt.Path);
+                continue;
+            }
+
+            var decision = await DecideIntakeAsync(evt.Path, ct).ConfigureAwait(false);
+            if (decision.Action == IntakeAction.Skip)
+            {
                 ReleaseActivePath(evt.Path);
                 continue;
             }
 
-            var trackedOperation = await GetTrackedIngestionOperationAsync(evt.Path, ct).ConfigureAwait(false);
-            if (trackedOperation is null)
+            if (decision.Action == IntakeAction.Take || decision.Operation is null)
             {
                 newEvents.Add(evt);
                 continue;
             }
 
-            if (IsTerminalMediaOperation(trackedOperation))
-            {
-                ReleaseActivePath(evt.Path);
-                continue;
-            }
-
-            await RequeueTrackedIngestionOperationAsync(trackedOperation, ct).ConfigureAwait(false);
+            await RequeueTrackedIngestionOperationAsync(decision.Operation, ct).ConfigureAwait(false);
             resumedEvents.Add(evt);
         }
 
