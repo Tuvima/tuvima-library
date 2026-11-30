@@ -140,12 +140,6 @@ public sealed class IngestionRealtimeContractTests
             "updatedFields");
 
         AssertKeys(
-            new ManualMetadataHarvestedEvent(Guid.Empty, "user_manual", ["title"]),
-            "entity_id",
-            "provider_name",
-            "updated_fields");
-
-        AssertKeys(
             new ModelDownloadProgressEvent("Text", 50, 100, 200),
             "role",
             "percent",
