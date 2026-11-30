@@ -3,8 +3,8 @@ using MediaEngine.Web.Components.Shared;
 namespace MediaEngine.Web.Components.Settings;
 
 /// <summary>
-/// The plain words and icons for a library addition's media type, shared by the Activity log, the Now panel's facet
-/// symbols and the Library activity list (the same wording everywhere).
+/// The plain words and icons for a library addition's media type, shared by the Activity log
+/// and the Library activity list (the same wording everywhere).
 /// </summary>
 public static class IngestionMediaLabels
 {
