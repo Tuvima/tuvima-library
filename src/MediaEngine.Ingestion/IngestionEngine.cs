@@ -85,7 +85,7 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
     // (never mutated) when the libraries configuration is saved; every other setting stays as read at startup.
     // See IngestionEngine.WatchedFolders.cs.
     private volatile IngestionOptions _folderOptions;
-    private readonly IOptionsMonitor<IngestionOptions>? _optionsMonitor;
+    private readonly IOptionsMonitor<IngestionOptions> _optionsMonitor;
     private readonly ILogger<IngestionEngine> _logger;
     private readonly OnboardingActivationGate _onboardingGate;
 
@@ -229,7 +229,7 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
         UnmatchedFileMarker unmatchedMarker,
         IItemExtrasScanner extrasScanner,
         IIdentificationSourceGate identificationGate,
-        IOptionsMonitor<IngestionOptions>? optionsMonitor = null)
+        IOptionsMonitor<IngestionOptions> optionsMonitor)
     {
         _identificationGate = identificationGate;
         _extrasScanner = extrasScanner;

@@ -40,6 +40,19 @@ public sealed class RequiredHelperStartupTests
     }
 
     [Fact]
+    public void MissingOptionsMonitor_FailsEngineStartUpNamingTheIngestionEngine()
+    {
+        var services = EngineCompositionValidationTests.BuildFullComposition();
+        services.RemoveAll(typeof(Microsoft.Extensions.Options.IOptionsMonitor<>));
+
+        var failure = Assert.ThrowsAny<Exception>(() => services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }).Dispose());
+
+        Assert.Contains("IOptionsMonitor", failure.ToString(), StringComparison.Ordinal);
+        Assert.Contains(nameof(IngestionEngine), failure.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SignalREventPublisher_WithoutAnActivityRunRecorder_RefusesToBeBuiltInsteadOfSkippingTheRuns()
     {
         await using var sender = NewIdleSender();
