@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1555; api=0; web-client=56
+# scopes: contracts=1554; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -7654,18 +7654,6 @@
   Message: System.String | json=message | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"wikidata_qid":"sample","claims_added":7,"stage1_claims":7,"stage2_claims":7,"needs_review":true,"review_item_id":"11111111-2222-3333-4444-555555555555","success":true,"message":"sample"}
 
-[contracts] MediaEngine.Contracts.Metadata.LabelResolveEntry
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Label: System.String | json=label | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Description: System.String | json=description | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EntityType: System.String | json=entity_type | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"label":"sample","description":"sample","entity_type":"sample"}
-
-[contracts] MediaEngine.Contracts.Metadata.LabelResolveRequest
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Qids: System.Collections.Generic.IReadOnlyList<System.String> | json=qids | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"qids":[]}
-
 [contracts] MediaEngine.Contracts.Metadata.LockClaimRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   EntityId: System.Guid | json=entity_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -13339,6 +13327,11 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   ApiKey: System.String | json=apiKey | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"apiKey":"sample"}
+
+[contracts] MediaEngine.Contracts.Settings.StashBoxOrderRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ServerIds: System.Collections.Generic.List<System.String> | json=serverIds | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"serverIds":[]}
 
 [contracts] MediaEngine.Contracts.Settings.StashBoxServerDto
   kind=class | converter=default | number-handling=default | unmapped=default

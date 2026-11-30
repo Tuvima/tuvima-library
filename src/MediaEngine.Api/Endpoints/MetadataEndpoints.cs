@@ -36,8 +36,6 @@ using ClaimDto = MediaEngine.Contracts.Metadata.ClaimDto;
 using ConflictDto = MediaEngine.Contracts.Metadata.ConflictDto;
 using EditorLaunchContext = MediaEngine.Domain.Models.MetadataEditorLaunchContext;
 using HydrateResponse = MediaEngine.Contracts.Metadata.HydrateResponse;
-using LabelResolveEntry = MediaEngine.Contracts.Metadata.LabelResolveEntry;
-using LabelResolveRequest = MediaEngine.Contracts.Metadata.LabelResolveRequest;
 using LockClaimRequest = MediaEngine.Contracts.Metadata.LockClaimRequest;
 using LockClaimResponse = MediaEngine.Contracts.Metadata.LockClaimResponse;
 using MetadataOverrideRequest = MediaEngine.Contracts.Metadata.MetadataOverrideRequest;
@@ -1926,7 +1924,6 @@ public static partial class MetadataEndpoints
         .RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite)
         .RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataWrite);
 
-        // -- POST /metadata/labels/resolve ---------------------------------
         // -- GET /metadata/{qid}/aliases ---------------------------------------
         //
         // Returns the Wikidata label and all aliases for a given QID.

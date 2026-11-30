@@ -160,62 +160,6 @@ public sealed class QidLabelRepository : IQidLabelRepository
     }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<QidLabel>> GetLabelDetailsAsync(
-        IEnumerable<string> qids,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        var qidList = qids.ToList();
-        if (qidList.Count == 0)
-        {
-            return Task.FromResult<IReadOnlyList<QidLabel>>([]);
-        }
-
-        using var conn = _db.CreateConnection();
-        var results = new List<QidLabel>();
-
-        foreach (var chunk in Chunk(qidList, 500))
-        {
-            ct.ThrowIfCancellationRequested();
-
-            var placeholders = new string[chunk.Count];
-            var parameters = new DynamicParameters();
-            for (int i = 0; i < chunk.Count; i++)
-            {
-                placeholders[i] = $"@q{i}";
-                parameters.Add($"q{i}", chunk[i]);
-            }
-
-            var sql = $"""
-                SELECT qid         AS Qid,
-                       label       AS Label,
-                       description AS Description,
-                       entity_type AS EntityType,
-                       fetched_at  AS FetchedAt,
-                       updated_at  AS UpdatedAt
-                FROM qid_labels
-                WHERE qid IN ({string.Join(',', placeholders)});
-                """;
-
-            foreach (var row in conn.Query<QidLabelRow>(sql, parameters))
-            {
-                results.Add(new QidLabel
-                {
-                    Qid = row.Qid,
-                    Label = row.Label,
-                    Description = row.Description,
-                    EntityType = row.EntityType,
-                    FetchedAt = DateTimeOffset.Parse(row.FetchedAt),
-                    UpdatedAt = DateTimeOffset.Parse(row.UpdatedAt),
-                });
-            }
-        }
-
-        return Task.FromResult<IReadOnlyList<QidLabel>>(results);
-    }
-
-    /// <inheritdoc/>
     public Task<IReadOnlyList<QidLabel>> GetAllAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

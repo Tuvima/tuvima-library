@@ -1392,7 +1392,6 @@ public static class CollectionEndpoints
         .Produces<List<CollectionManagementCatalogDto>>(StatusCodes.Status200OK)
         .RequireClientScope(ClientApiScopes.LibraryRead);
 
-        // GET /collections/managed/counts — type → count for stats bar.
         // GET /collections/{id}/items?limit=20 — curated item preview.
         group.MapGet("/media-lookup", async (
             string? q,
@@ -1870,7 +1869,6 @@ public static class CollectionEndpoints
 
         // ── Parameterized Collection endpoints ─────────────────────────────────────────
 
-        // GET /collections/resolve/{id}?limit= — evaluate collection rules, return items
         // POST /collections/preview — evaluate rules without saving
         group.MapPost("/preview", async (
             CollectionPreviewRequest body,
