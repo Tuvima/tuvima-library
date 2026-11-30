@@ -4,11 +4,6 @@ using MediaEngine.Contracts.Review;
 
 namespace MediaEngine.Application.Services;
 
-public interface IOrphanImageReferenceReadService
-{
-    Task<OrphanImageReferenceSet> GetKnownReferencesAsync(CancellationToken ct);
-}
-
 public interface IReviewQueueReadService
 {
     Task<IReadOnlyList<ReviewItemDto>> GetPendingAsync(int limit, CancellationToken ct = default);

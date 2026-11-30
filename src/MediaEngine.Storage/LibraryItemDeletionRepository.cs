@@ -585,7 +585,6 @@ public sealed partial class LibraryItemDeletionRepository(
         "DELETE FROM entity_capability_states WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM entity_field_changes WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM entity_events WHERE entity_id IN (SELECT id FROM deletion_ids);",
-        "DELETE FROM pending_person_signals WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM search_results_cache WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM transaction_log WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM media_operation_events WHERE entity_id IN (SELECT id FROM deletion_ids);",
@@ -603,8 +602,6 @@ public sealed partial class LibraryItemDeletionRepository(
         "DELETE FROM personal_status_commands WHERE target_id IN (SELECT id FROM deletion_ids);",
         // The title's own History (D9); the single kept entry is written after this.
         "DELETE FROM system_activity WHERE entity_id IN (SELECT id FROM deletion_ids);",
-        // Declared without ON DELETE, so it would block the asset delete.
-        "DELETE FROM audio_fingerprints WHERE asset_id IN (SELECT id FROM deletion_assets);",
         // Media editor receipts for moves and artwork choices that involve a deleted title or file. A commit's items go with it.
         "DELETE FROM media_editor_commits WHERE asset_id IN (SELECT id FROM deletion_assets) OR source_work_id IN (SELECT id FROM deletion_works) OR target_work_id IN (SELECT id FROM deletion_works);",
         """
