@@ -85,6 +85,7 @@ internal static class IngestionEngineFactory
         IIdentificationSourceGate? identificationGate = null)
     {
         var emptyStore = EmptyDataStore.Connection;
+        var monitor = optionsMonitor ?? new OptionsMonitorStub<IngestionOptions>(options.Value);
         var tempCache = Path.Combine(Path.GetTempPath(), "tuvima-ingestion-tests-frames");
         return new IngestionEngine(
             watcher,
@@ -124,7 +125,7 @@ internal static class IngestionEngineFactory
             vaultHook,
             operationTracker ?? new NotRecordingOperationTracker(),
             operationRepository ?? EmptyRepositories.Operations(),
-            libraryFolderResolver ?? new LibraryFolderResolver(new OptionsMonitorStub<IngestionOptions>(options.Value)),
+            libraryFolderResolver ?? new LibraryFolderResolver(monitor),
             sourceMutationPolicyGate ?? new SourceMutationPolicyGate(),
             onboardingGate ?? FinishedSetup.Gate(),
             playbackInspection ?? new PlaybackInspectionWriter(
@@ -145,7 +146,7 @@ internal static class IngestionEngineFactory
             unmatchedMarker ?? new UnmatchedFileMarker(new UnmatchedAssetRepository(emptyStore), new StubConfigurationLoader(), NullLogger<UnmatchedFileMarker>.Instance),
             extrasScanner ?? new NoExtras(),
             identificationGate ?? new NothingHeldBack(),
-            optionsMonitor);
+            monitor);
     }
 
     /// <summary>No file is held waiting for a media tool, and none is recorded as held.</summary>

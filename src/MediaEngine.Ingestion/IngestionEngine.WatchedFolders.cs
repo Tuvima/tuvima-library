@@ -29,7 +29,7 @@ public sealed partial class IngestionEngine
 
     private void SubscribeToFolderChanges()
     {
-        if (_optionsMonitor is null || IsStopping)
+        if (IsStopping)
         {
             return;
         }

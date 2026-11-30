@@ -363,7 +363,7 @@ public sealed partial class IngestionEngine
                     var retryImportCopyLater = false;
                     try
                     {
-                        if (_importFolders.IsInImportFolder(candidate.Path) == true)
+                        if (_importFolders.IsInImportFolder(candidate.Path))
                         {
                             // The Import folder follows the same global duplicate rule, and only its own copy is ever removed.
                             retryImportCopyLater = !await HandleImportDuplicateAsync(candidate, existing, hash.Hex, ct)
@@ -688,7 +688,7 @@ public sealed partial class IngestionEngine
         var resolvedMediaType = context.ResolvedMediaType = mediaTypeResolution.MediaType;
 
         // A file dropped at the root of the Import folder is attributed to its type's library once the type is known.
-        if (_importFolders.IsInImportFolder(candidate.Path) == true
+        if (_importFolders.IsInImportFolder(candidate.Path)
             && (context.Library is null || !context.Library.MediaTypes.Contains(resolvedMediaType)))
         {
             context.Library = resolvedMediaType == MediaType.Unknown
