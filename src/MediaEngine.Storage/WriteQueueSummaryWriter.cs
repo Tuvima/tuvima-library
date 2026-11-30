@@ -32,7 +32,15 @@ public sealed class WriteQueueSummaryWriter
     }
 
     /// <summary>Logs the summary of the window that just ended; logs nothing when no write happened.</summary>
-    public void WriteIfAny()
+    public void WriteIfAny() => Write(_window);
+
+    /// <summary>
+    /// Logs what was recorded since the last summary, for a window that did not run its full length
+    /// (the Engine is stopping); the header says "since the last summary". Logs nothing when no write happened.
+    /// </summary>
+    public void WriteFinalIfAny() => Write(null);
+
+    private void Write(TimeSpan? window)
     {
         var callers = _measurements.TakeSummary();
         if (callers.Count == 0)
@@ -40,15 +48,15 @@ public sealed class WriteQueueSummaryWriter
             return;
         }
 
-        var text = Format(callers, _window);
+        var text = Format(callers, window);
         _logger.LogInformation("{WriteQueueSummary}", text);
     }
 
-    internal static string Format(IReadOnlyList<WriteQueueCallerSummary> callers, TimeSpan window)
+    internal static string Format(IReadOnlyList<WriteQueueCallerSummary> callers, TimeSpan? window)
     {
         var inv = CultureInfo.InvariantCulture;
         var text = new StringBuilder();
-        text.Append(inv, $"Write queue, last {window.TotalMinutes:0.#} min: ")
+        text.Append(inv, $"Write queue, {(window is { } w ? $"last {w.TotalMinutes:0.#} min" : "since the last summary")}: ")
             .Append(inv, $"{callers.Sum(c => c.Count)} writes from {callers.Count} callers; ")
             .Append(inv, $"longest wait {Ms(callers.Max(c => c.MaxWait))}; ")
             .Append(inv, $"waits over 1 s: {callers.Sum(c => c.WaitsOverOneSecond)}; ")
