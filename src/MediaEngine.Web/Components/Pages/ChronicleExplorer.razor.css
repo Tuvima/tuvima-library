@@ -62,14 +62,6 @@
     padding: 12px 24px;
 }
 
-.chronicle-explorer-title {
-    font-family: var(--font-ui);
-}
-
-.chronicle-explorer-controls {
-    flex-wrap: wrap;
-}
-
 .chronicle-explorer-layout {
     max-width: 160px;
 }
@@ -78,18 +70,6 @@
     max-width: 300px;
     min-width: 200px;
     flex: 1;
-}
-
-.chronicle-explorer-empty {
-    min-height: 360px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    text-align: center;
-    background: var(--tl-bg-surface);
-    border: 1px solid var(--tl-border-default);
 }
 
 .chronicle-explorer-graph {
@@ -107,18 +87,11 @@
     margin-bottom: 8px;
 }
 
-/* Phones: the graph is a shorter, full-width canvas so the page keeps room to scroll past it, and the node list
-   below it is a normal-height block instead of a 600px scroller. Desktop and tablet sizes are untouched. */
+/* Phones: the graph is a shorter, full-width canvas so the page keeps room to scroll past it. Desktop and tablet sizes are untouched. */
 :root[data-form-factor="phone"] .chronicle-explorer-graph {
     width: 100%;
     height: min(70vh, 600px);
     height: min(70dvh, 600px);
-}
-
-:root[data-form-factor="phone"] .chronicle-explorer-panel {
-    height: auto;
-    max-height: min(60vh, 480px);
-    max-height: min(60dvh, 480px);
 }
 
 /* The accessible node list: label with type and relationship count under it, one real button per row. */
@@ -158,21 +131,6 @@
     }
 }
 
-.chronicle-explorer-panel {
-    height: 600px;
-    overflow-y: auto;
-    background: var(--tl-bg-surface);
-}
-
-.chronicle-explorer-full-panel {
-    background: var(--tl-bg-surface);
-    min-height: 500px;
-}
-
-
-.chronicle-explorer-qid {
-    color: var(--tl-text-muted);
-}
 
 .chronicle-source-table .app-table {
     width: 100%;
