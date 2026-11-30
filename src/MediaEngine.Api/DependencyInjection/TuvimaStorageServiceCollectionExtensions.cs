@@ -230,6 +230,8 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IBridgeIdRepository, BridgeIdRepository>();
         services.AddSingleton<IEntityTimelineRepository, EntityTimelineRepository>();
         services.AddSingleton<IReviewQueueRepository, ReviewQueueRepository>();
+        // Wakes the background workers when work arrives, so they do not look on a short timer (health pass WP21).
+        services.AddSingleton<WorkSignal>();
         services.AddSingleton<IMediaOperationRepository, MediaOperationRepository>();
         services.TryAddSingleton<IMediaInspectionHoldRepository, MediaInspectionHoldRepository>();
         services.AddSingleton<IScheduledTaskRunRepository, ScheduledTaskRunRepository>();

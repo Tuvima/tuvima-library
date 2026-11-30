@@ -19,6 +19,7 @@ namespace MediaEngine.Api.Tests;
 public sealed class ApplicationEventDispatcherTests : IDisposable
 {
     private readonly string _databasePath;
+    private readonly WorkSignal _signals = new();
     private readonly DatabaseConnection _database;
     private readonly ApplicationRepository _applications;
     private readonly ClientAuthorizationRepository _clients;
@@ -32,7 +33,7 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
     {
         DapperConfiguration.Configure();
         _databasePath = Path.Combine(Path.GetTempPath(), $"tuvima_application_event_dispatch_{Guid.NewGuid():N}.db");
-        _database = new DatabaseConnection(_databasePath);
+        _database = new DatabaseConnection(_databasePath) { Signals = _signals };
         _database.InitializeSchema();
         _database.RunStartupChecks();
         _applications = new ApplicationRepository(_database);
@@ -178,7 +179,7 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
         var repository = new MemoryRepository([]) { BoundsFailuresRemaining = 1 };
         var dispatcher = await CreateDispatcherAsync(repository);
         var worker = new ApplicationEventDispatchWorker(
-            repository, dispatcher, NullLogger<ApplicationEventDispatchWorker>.Instance);
+            repository, dispatcher, new WorkSignal(), NullLogger<ApplicationEventDispatchWorker>.Instance);
 
         await worker.StartAsync(default);
         await WaitUntilAsync(() => repository.BoundsCalls >= 2, TimeSpan.FromSeconds(20));
@@ -186,6 +187,161 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
 
         Assert.True(repository.BoundsCalls >= 2);
     }
+
+    // ----- signals instead of a fast timer, and a place kept in the data store (health pass WP21) --------------------------------
+
+    [Fact]
+    public async Task Forwarder_HandsAnEventOnPromptly_WhenItIsRecorded_EvenWithAThirtySecondSafetyTimer()
+    {
+        var repository = new ApplicationEventRepository(_database);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        await dispatcher.SubscribeAsync(Subscriber("connection", "ingestion.started"), null, default);
+        var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30));
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.GetForwardedSequenceAsync().Result is not null, TimeSpan.FromSeconds(5));
+
+        var recorded = await repository.AppendAsync(Event(0, "ingestion.started"));
+
+        var sent = await Client("connection").WaitForAsync(ApplicationEventClientMethods.Event, 1);
+        Assert.Equal(recorded.EventId, Assert.IsType<ApplicationEventEnvelope>(sent[0].Arguments[0]).EventId);
+        await worker.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task Forwarder_GivenNoSignal_StillHandsAnEventOnWhenTheSafetyTimerRunsOut()
+    {
+        var repository = new ApplicationEventRepository(_database);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        await dispatcher.SubscribeAsync(Subscriber("connection", "ingestion.started"), null, default);
+        var worker = Forwarder(repository, dispatcher, new WorkSignal(), TimeSpan.FromMilliseconds(200));
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.GetForwardedSequenceAsync().Result is not null, TimeSpan.FromSeconds(5));
+
+        var recorded = await repository.AppendAsync(Event(0, "ingestion.started"));
+
+        var sent = await Client("connection").WaitForAsync(ApplicationEventClientMethods.Event, 1);
+        Assert.Equal(recorded.EventId, Assert.IsType<ApplicationEventEnvelope>(sent[0].Arguments[0]).EventId);
+        await worker.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task Forwarder_WhenIdle_ReadsNothing_BetweenSafetyTicks_AndReadsAgainWhenAnEventArrives()
+    {
+        var repository = new MemoryRepository([]);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30));
+
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.ReadCalls >= 1, TimeSpan.FromSeconds(5));
+        var settled = repository.ReadCalls;
+        await Task.Delay(1500);
+
+        Assert.Equal(settled, repository.ReadCalls);
+        _signals.Raise(WorkSignalKeys.ApplicationEvents);
+        await WaitUntilAsync(() => repository.ReadCalls > settled, TimeSpan.FromSeconds(5));
+        await worker.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task AnEventRecordedWhileTheForwarderWasStopped_IsHandedOnAfterItStartsAgain()
+    {
+        var repository = new ApplicationEventRepository(_database);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        await repository.AppendAsync(Event(0, "ingestion.started"));
+        await dispatcher.SubscribeAsync(Subscriber("connection", "ingestion.started"), null, default);
+        var first = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30));
+        await first.StartAsync(default);
+        await WaitUntilAsync(() => repository.GetForwardedSequenceAsync().Result is not null, TimeSpan.FromSeconds(5));
+        var before = await repository.AppendAsync(Event(0, "ingestion.started"));
+        await Client("connection").WaitForAsync(ApplicationEventClientMethods.Event, 1);
+        await first.StopAsync(default);
+
+        var whileStopped = await repository.AppendAsync(Event(0, "ingestion.started"));
+        var second = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30));
+        await second.StartAsync(default);
+
+        var sent = await Client("connection").WaitForAsync(ApplicationEventClientMethods.Event, 2);
+        Assert.Equal(
+            [before.EventId, whileStopped.EventId],
+            sent.Select(message => Assert.IsType<ApplicationEventEnvelope>(message.Arguments[0]).EventId));
+        await second.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task AStreamOfSingleEvents_SavesThePlaceAtMostEveryFewSeconds_NotOncePerEvent_AndOnceMoreAtStop()
+    {
+        var repository = new MemoryRepository([]);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30), saveEvery: TimeSpan.FromMinutes(5));
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.ReadCalls >= 1, TimeSpan.FromSeconds(5));
+        var savesAtStart = repository.SaveCalls;
+
+        for (var sequence = 1; sequence <= 6; sequence++)
+        {
+            var reads = repository.ReadCalls;
+            await repository.AppendAsync(Event(sequence, "ingestion.started"));
+            _signals.Raise(WorkSignalKeys.ApplicationEvents);
+            await WaitUntilAsync(() => repository.ReadCalls > reads, TimeSpan.FromSeconds(5));
+        }
+
+        Assert.True(repository.SaveCalls <= savesAtStart + 1, $"The place was saved {repository.SaveCalls - savesAtStart} times for 6 events.");
+        await worker.StopAsync(default);
+
+        Assert.Equal(6, repository.ForwardedSequence);
+    }
+
+    [Fact]
+    public async Task ThePlace_IsSavedAtStop_SoAnEventHandedOnJustBeforeAStopIsNotHandedOnAgain()
+    {
+        var repository = new MemoryRepository([]);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30), saveEvery: TimeSpan.FromMinutes(5));
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.ReadCalls >= 1, TimeSpan.FromSeconds(5));
+
+        await repository.AppendAsync(Event(1, "ingestion.started"));
+        _signals.Raise(WorkSignalKeys.ApplicationEvents);
+        await WaitUntilAsync(() => repository.ReadCalls >= 2, TimeSpan.FromSeconds(5));
+        await worker.StopAsync(default);
+
+        Assert.Equal(1, repository.ForwardedSequence);
+    }
+
+    [Fact]
+    public async Task TheFirstEverStart_BeginsAtTheNewestEvent_AndRecordsThatPlace()
+    {
+        var repository = new MemoryRepository([Event(1, "ingestion.started"), Event(2, "ingestion.started")]);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30));
+
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.ForwardedSequence is not null, TimeSpan.FromSeconds(5));
+        await worker.StopAsync(default);
+
+        Assert.Equal(2, repository.ForwardedSequence);
+    }
+
+    [Fact]
+    public async Task APlaceBeyondTheNewestEvent_BecauseTheEventListWasEmptied_StartsAtTheNewestEventAgain()
+    {
+        var repository = new MemoryRepository([Event(1, "ingestion.started")]) { ForwardedSequence = 500 };
+        var dispatcher = await CreateDispatcherAsync(repository);
+        var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30));
+
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.ForwardedSequence == 1, TimeSpan.FromSeconds(5));
+        await worker.StopAsync(default);
+    }
+
+    private static ApplicationEventDispatchWorker Forwarder(
+        IApplicationEventRepository repository, ApplicationEventDispatcher dispatcher, WorkSignal signals, TimeSpan safetyNet,
+        TimeSpan? saveEvery = null) =>
+        new(repository, dispatcher, signals, NullLogger<ApplicationEventDispatchWorker>.Instance)
+        {
+            SafetyNet = safetyNet,
+            SaveEvery = saveEvery ?? TimeSpan.FromSeconds(5),
+        };
 
     private async Task<ApplicationEventDispatcher> CreateDispatcherAsync(IApplicationEventRepository repository)
     {
@@ -273,6 +429,7 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
         public List<StoredApplicationEvent> Values { get; } = values.OrderBy(value => value.Sequence).ToList();
         public int BoundsFailuresRemaining { get; set; }
         public int BoundsCalls { get; private set; }
+        public int ReadCalls { get; private set; }
 
         public Task<StoredApplicationEvent> AppendAsync(StoredApplicationEvent value, CancellationToken ct = default)
         {
@@ -280,8 +437,11 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
             return Task.FromResult(value);
         }
 
-        public Task<IReadOnlyList<StoredApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<StoredApplicationEvent>>(Values.Where(value => value.Sequence > sequence).Take(limit).ToArray());
+        public Task<IReadOnlyList<StoredApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken ct = default)
+        {
+            ReadCalls++;
+            return Task.FromResult<IReadOnlyList<StoredApplicationEvent>>(Values.Where(value => value.Sequence > sequence).Take(limit).ToArray());
+        }
 
         public Task<long?> FindSequenceAsync(Guid eventId, CancellationToken ct = default) =>
             Task.FromResult<long?>(Values.SingleOrDefault(value => value.EventId == eventId)?.Sequence);
@@ -300,6 +460,18 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
         }
 
         public Task<int> PruneAsync(DateTimeOffset olderThan, int retainNewest, CancellationToken ct = default) => Task.FromResult(0);
+
+        public long? ForwardedSequence { get; set; }
+        public int SaveCalls { get; private set; }
+
+        public Task<long?> GetForwardedSequenceAsync(CancellationToken ct = default) => Task.FromResult(ForwardedSequence);
+
+        public Task SaveForwardedSequenceAsync(long sequence, CancellationToken ct = default)
+        {
+            SaveCalls++;
+            ForwardedSequence = sequence;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeHubContext : IHubContext<ApplicationEventsHub>

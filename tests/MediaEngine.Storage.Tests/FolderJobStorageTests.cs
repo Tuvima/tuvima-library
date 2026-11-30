@@ -21,7 +21,7 @@ public sealed class FolderJobStorageTests : IDisposable
         _db = new DatabaseConnection(_dbPath);
         _db.InitializeSchema();
         _db.RunStartupChecks();
-        _operations = new MediaOperationRepository(_db);
+        _operations = new MediaOperationRepository(_db, new WorkSignal());
         _ledger = new FolderOrganiseLogRepository(_db);
     }
 

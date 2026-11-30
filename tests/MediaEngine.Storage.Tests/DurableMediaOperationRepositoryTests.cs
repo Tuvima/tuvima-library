@@ -27,7 +27,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task EnsureAsync_IsIdempotentByIdempotencyKey()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var key = $"ingestion:file:C:/watch/movie.mkv:{Guid.NewGuid():N}";
 
         var first = await repo.EnsureAsync(NewOperation(key, sourcePath: "C:/watch/movie.mkv"));
@@ -41,7 +41,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task EnsureAsync_KeepsWhoAskedForTheWork_SoItIsJudgedByThemWhenItRunsLater()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var asked = await repo.EnsureAsync(NewOperation($"manual:{Guid.NewGuid():N}"));
         var key = $"manual-text-track:{Guid.NewGuid():N}";
 
@@ -63,7 +63,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task GetByIdempotencyKeyAsync_ReturnsTrackedOperation()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var key = $"ingestion:file:C:/watch/restart.epub:{Guid.NewGuid():N}";
         var created = await repo.EnsureAsync(NewOperation(
             key,
@@ -80,7 +80,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task GetActiveBySourcePathAsync_ReturnsInFlightOperationAcrossFingerprintChanges()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var sourcePath = Path.GetFullPath("C:/watch/restart.epub");
         var active = await repo.EnsureAsync(NewOperation(
             $"ingestion:file:{sourcePath}:100:1",
@@ -100,7 +100,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task GetActiveBySourcePathAsync_IgnoresOnlyTerminalOperations()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var sourcePath = Path.GetFullPath("C:/watch/completed.epub");
         await repo.EnsureAsync(NewOperation(
             $"ingestion:file:{sourcePath}:100:1",
@@ -123,7 +123,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [InlineData(MediaOperationStatus.Paused)]
     public async Task GetNewestUnfinishedByEntityAsync_ReturnsAnOperationThatIsNotInATerminalStatus(string status)
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var entityId = Guid.NewGuid();
         var saved = await repo.EnsureAsync(NewTextTrackLookup(entityId, status));
 
@@ -141,7 +141,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [InlineData(MediaOperationStatus.Cancelled)]
     public async Task GetNewestUnfinishedByEntityAsync_IgnoresAnOperationInATerminalStatus(string status)
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var entityId = Guid.NewGuid();
         await repo.EnsureAsync(NewTextTrackLookup(entityId, status));
 
@@ -153,7 +153,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task GetLatestBySourcePathAsync_ReturnsTerminalOperationForTrackedPath()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var sourcePath = Path.GetFullPath("C:/watch/completed.epub");
         var terminal = await repo.EnsureAsync(NewOperation(
             $"ingestion:file:{sourcePath}:100:1",
@@ -170,7 +170,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task LeaseNextAsync_LeasesQueuedRowsAndIgnoresActiveLease()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         await repo.EnsureAsync(NewOperation($"ingestion:file:{Guid.NewGuid():N}"));
 
         var leased = await repo.LeaseNextAsync(
@@ -194,7 +194,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task EnsureAsync_StoresOperationIdsAsGuidBlobs()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var entityId = Guid.NewGuid();
         var operation = await repo.EnsureAsync(NewOperation(
             $"ingestion:file:{Guid.NewGuid():N}",
@@ -218,7 +218,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task TerminalMarkers_SetExpectedStatusAndCompletion()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation($"identity:{Guid.NewGuid():N}"));
 
         await repo.MarkSucceededAsync(operation.Id, "completed");
@@ -233,7 +233,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task ReclaimStuckAsync_MarksExpiredRunningWorkInterrupted()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation(
             $"plugin:{Guid.NewGuid():N}",
             status: MediaOperationStatus.Running,
@@ -251,7 +251,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task ReclaimLapsedLeasesAsync_HandsBackATaskWhoseLeaseLapsedAndWorkerWentQuiet_SoItCanBeLeasedAgain()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
         await repo.LeaseNextAsync("dead-worker", [], 1, TimeSpan.FromMinutes(2));
         BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1), heartbeatAt: DateTimeOffset.UtcNow.AddMinutes(-5));
@@ -269,7 +269,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task ReclaimLapsedLeasesAsync_LeavesATaskAlone_WhileItsLeaseIsValid()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
         await repo.LeaseNextAsync("busy-worker", [], 1, TimeSpan.FromMinutes(30));
         BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(20), heartbeatAt: DateTimeOffset.UtcNow.AddMinutes(-10));
@@ -283,7 +283,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task ReclaimLapsedLeasesAsync_LeavesATaskAlone_WhenItsLeaseLapsedButItsWorkerStillReports()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
         await repo.LeaseNextAsync("busy-worker", [], 1, TimeSpan.FromMinutes(2));
         BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1), heartbeatAt: DateTimeOffset.UtcNow.AddSeconds(-20));
@@ -299,7 +299,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task ReclaimLapsedLeasesAsync_DoesNotTouchRunningWorkThatHoldsNoWorkerLease()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation(
             $"ingestion:{Guid.NewGuid():N}",
             status: MediaOperationStatus.Running,
@@ -314,7 +314,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task RenewLeasesAsync_KeepsTheClaimOfTheOwnerAlive_SoTheRescueLeavesIt()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
         await repo.LeaseNextAsync("batch-worker", [], 1, TimeSpan.FromMinutes(2));
         BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1), heartbeatAt: DateTimeOffset.UtcNow.AddMinutes(-5));
@@ -332,7 +332,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task RenewLeasesAsync_DoesNotTouchWorkAnotherWorkerHoldsOrThatIsNoLongerClaimed()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var someoneElses = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
         var paused = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
         await repo.LeaseNextAsync("other-worker", [], 2, TimeSpan.FromMinutes(2));
@@ -348,7 +348,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task ReclaimLapsedLeasesAsync_DoesNotReopenFinishedWork()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
         await repo.LeaseNextAsync("worker", [], 1, TimeSpan.FromMinutes(2));
         await repo.MarkSucceededAsync(operation.Id);
@@ -362,7 +362,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task UpdateStageAsync_RevivesInterruptedOperationAsRunning()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation(
             $"identity:wikidata:{Guid.NewGuid():N}",
             status: MediaOperationStatus.Interrupted));
@@ -380,7 +380,7 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     [Fact]
     public async Task MarkFailedRetryableAsync_IncrementsAttemptCount()
     {
-        var repo = new MediaOperationRepository(_db);
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
         var operation = await repo.EnsureAsync(NewOperation($"ingestion:file:{Guid.NewGuid():N}"));
         var nextRetryAt = DateTimeOffset.UtcNow.AddMinutes(5);
 

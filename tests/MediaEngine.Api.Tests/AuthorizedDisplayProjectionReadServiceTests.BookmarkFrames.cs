@@ -33,7 +33,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     private BookmarkFrameCache FrameCache() => new(new AssetPathService(Path.Combine(_bookmarkFrameFolder, "library"), dataRoot: Path.Combine(_bookmarkFrameFolder, "data")));
 
     private BookmarkFrameService FrameService() => new(
-        new MediaOperationRepository(_database), new MediaAssetRepository(_database), new MediaTypeExtensionCatalog(),
+        new MediaOperationRepository(_database, new WorkSignal()), new MediaAssetRepository(_database), new MediaTypeExtensionCatalog(),
         new AudiobookBookmarkRepository(_database), new VaultLibraryRepository(_database), FrameCache(), NullLogger<BookmarkFrameService>.Instance);
 
     private (PlayerService Player, PlayerCatalogueScope Scope) FramePlayer(Guid account, Guid? session)
@@ -178,7 +178,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var shape = await SeedVaultAsync(administrator: false, hasAStaleHiddenRowOnTheVaultLibrary: false);
         MakeVideo(shape.Normal.AssetId);
         var (player, _) = FramePlayer(shape.Account, NewVaultSession(shape.Account));
-        var operations = new MediaOperationRepository(_database);
+        var operations = new MediaOperationRepository(_database, new WorkSignal());
 
         var video = await player.CreateAudiobookBookmarkAsync(null, shape.Normal.WorkId, BookmarkAt(shape.Normal.AssetId, 750));
         var audioShape = await SeedVaultAsync(administrator: false, hasAStaleHiddenRowOnTheVaultLibrary: false);

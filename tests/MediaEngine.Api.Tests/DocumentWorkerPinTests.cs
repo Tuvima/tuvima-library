@@ -15,6 +15,7 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class DocumentTextReadWorkerPinTests : IDisposable
 {
+    private readonly WorkSignal _signals = new();
     private readonly ViewLibraryServiceTests.ViewFixture _fixture = new(contentKind: ViewContentKinds.Documents);
     private readonly RecordingOperationRepository _operations;
     private readonly DocumentTextReadOperationWorker _worker;
@@ -22,7 +23,7 @@ public sealed class DocumentTextReadWorkerPinTests : IDisposable
     public DocumentTextReadWorkerPinTests()
     {
         _operations = new RecordingOperationRepository(_fixture.Operations);
-        _worker = new DocumentTextReadOperationWorker(_operations, _fixture.TextReader, NullLogger<DocumentTextReadOperationWorker>.Instance);
+        _worker = new DocumentTextReadOperationWorker(_operations, _signals, _fixture.TextReader, NullLogger<DocumentTextReadOperationWorker>.Instance);
     }
 
     public void Dispose() => _fixture.Dispose();
@@ -110,23 +111,23 @@ public sealed class DocumentTextReadWorkerPinTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTheListIsEmpty_TheLoopLooksAgainAfterTwoSeconds_AndAfterAnErrorAfterFive()
+    public async Task WhenTheListIsEmpty_TheLoopWaitsForWork_AndAfterAnErrorLooksAgainAfterFive()
     {
         _operations.FailNextLeases(1);
 
         await _worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 3, TimeSpan.FromSeconds(20)));
+        await WorkerPin.AssertWaitsForWorkAsync(_operations, _signals, MediaOperationType.ViewDocumentTextRead, looks: 2);
         await _worker.StopAsync(CancellationToken.None);
 
         var leases = _operations.LeaseSnapshot();
         Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(4.8), TimeSpan.FromSeconds(8));
-        Assert.InRange(leases[2].At - leases[1].At, TimeSpan.FromSeconds(1.8), TimeSpan.FromSeconds(4));
     }
 }
 
 /// <summary>Pins how the auto-filing worker uses the shared task list (health pass WP17: written before the move to the shared base).</summary>
 public sealed class DocumentApplyRulesWorkerPinTests : IDisposable
 {
+    private readonly WorkSignal _signals = new();
     private readonly ViewLibraryServiceTests.ViewFixture _fixture = new(contentKind: ViewContentKinds.Documents, withFiling: true);
     private readonly RecordingOperationRepository _operations;
     private readonly DocumentApplyRulesOperationWorker _worker;
@@ -135,7 +136,7 @@ public sealed class DocumentApplyRulesWorkerPinTests : IDisposable
     {
         _operations = new RecordingOperationRepository(_fixture.Operations);
         _worker = new DocumentApplyRulesOperationWorker(
-            _operations, new DocumentFilingService(_fixture.FilingRepository!, NullLogger<DocumentFilingService>.Instance),
+            _operations, _signals, new DocumentFilingService(_fixture.FilingRepository!, NullLogger<DocumentFilingService>.Instance),
             NullLogger<DocumentApplyRulesOperationWorker>.Instance);
     }
 
@@ -189,7 +190,7 @@ public sealed class DocumentApplyRulesWorkerPinTests : IDisposable
         // A data store whose structure was never built, so every read of it fails.
         using var brokenData = new DatabaseConnection(path);
         var worker = new DocumentApplyRulesOperationWorker(
-            _operations, new DocumentFilingService(new DocumentFilingRepository(brokenData), NullLogger<DocumentFilingService>.Instance),
+            _operations, _signals, new DocumentFilingService(new DocumentFilingRepository(brokenData), NullLogger<DocumentFilingService>.Instance),
             NullLogger<DocumentApplyRulesOperationWorker>.Instance);
         var broken = await WorkerPin.QueueAsync(_operations, MediaOperationType.ViewDocumentApplyRules, Guid.NewGuid(), MediaOperationKind.ViewDocument);
         var targetless = await WorkerPin.QueueAsync(_operations, MediaOperationType.ViewDocumentApplyRules, null, MediaOperationKind.ViewDocument);
@@ -216,17 +217,16 @@ public sealed class DocumentApplyRulesWorkerPinTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTheListIsEmpty_TheLoopLooksAgainAfterTwoSeconds_AndAfterAnErrorAfterFive()
+    public async Task WhenTheListIsEmpty_TheLoopWaitsForWork_AndAfterAnErrorLooksAgainAfterFive()
     {
         _operations.FailNextLeases(1);
 
         await _worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 3, TimeSpan.FromSeconds(20)));
+        await WorkerPin.AssertWaitsForWorkAsync(_operations, _signals, MediaOperationType.ViewDocumentApplyRules, looks: 2);
         await _worker.StopAsync(CancellationToken.None);
 
         var leases = _operations.LeaseSnapshot();
         Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(4.8), TimeSpan.FromSeconds(8));
-        Assert.InRange(leases[2].At - leases[1].At, TimeSpan.FromSeconds(1.8), TimeSpan.FromSeconds(4));
     }
 }
 
@@ -250,6 +250,7 @@ public sealed class DocumentOcrWorkerPinTests : IDisposable
 
     private DocumentOcrOperationWorker Worker(DocumentOcrWorkerTiming? timing = null) => new(
         _operations,
+        new WorkSignal(),
         new DocumentOcrService(_fixture.Repository, _fixture.Configuration, _ocr, OcrEngineRoom.For(_ocr, _fixture.Configuration), NullLogger<DocumentOcrService>.Instance),
         _fixture.OcrQueue!,
         new ManualPlaybackProbe(),
@@ -258,12 +259,12 @@ public sealed class DocumentOcrWorkerPinTests : IDisposable
         timing ?? Fast);
 
     [Fact]
-    public void TheWaitsOfTheLoop_AreFifteenSecondsForPlayback_FiveWhenIdle_ThirtyWhenUnavailable_AndThreeBetweenFilesOnLowEffort()
+    public void TheWaitsOfTheLoop_AreFifteenSecondsForPlayback_ThirtyWhenIdle_ThirtyWhenUnavailable_AndThreeBetweenFilesOnLowEffort()
     {
         var timing = DocumentOcrWorkerTiming.Default;
 
         Assert.Equal(TimeSpan.FromSeconds(15), timing.PlaybackPollInterval);
-        Assert.Equal(TimeSpan.FromSeconds(5), timing.IdleDelay);
+        Assert.Equal(TimeSpan.FromSeconds(30), timing.IdleDelay);
         Assert.Equal(TimeSpan.FromSeconds(30), timing.UnavailableDelay);
         Assert.Equal(TimeSpan.FromSeconds(3), timing.LowEffortPause);
     }

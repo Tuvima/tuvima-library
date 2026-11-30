@@ -1,10 +1,14 @@
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Services.LocalAssets.Ocr;
 
-/// <summary>Waiting times for the text recognition worker. Shortened in tests.</summary>
+/// <summary>
+/// Waiting times for the text recognition worker. Shortened in tests. <c>IdleDelay</c> is the safety timer of an idle worker: a queued
+/// file wakes it at once, so it only looks again by itself that often.
+/// </summary>
 public sealed record DocumentOcrWorkerTiming(
     TimeSpan PlaybackPollInterval,
     TimeSpan IdleDelay,
@@ -12,7 +16,7 @@ public sealed record DocumentOcrWorkerTiming(
     TimeSpan LowEffortPause)
 {
     public static DocumentOcrWorkerTiming Default { get; } = new(
-        TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(3));
+        TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(3));
 }
 
 /// <summary>
@@ -21,20 +25,25 @@ public sealed record DocumentOcrWorkerTiming(
 /// </summary>
 public sealed class DocumentOcrOperationWorker(
     IMediaOperationRepository operations,
+    WorkSignal signals,
     DocumentOcrService reader,
     DocumentOcrQueue queue,
     IPlaybackActivityProbe playback,
     IConfigurationLoader configuration,
     ILogger<DocumentOcrOperationWorker> logger,
-    DocumentOcrWorkerTiming? timing = null) : MediaOperationWorker(operations, logger)
+    DocumentOcrWorkerTiming? timing = null) : MediaOperationWorker(operations, signals, logger)
 {
-    private static readonly string[] OperationTypes = [MediaOperationType.ViewDocumentOcr];
+    private static readonly string[] OcrTypes = [MediaOperationType.ViewDocumentOcr];
     private static readonly TimeSpan FailedFileRetryWait = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan UnavailableRetryWait = TimeSpan.FromMinutes(5);
 
     private readonly DocumentOcrWorkerTiming _timing = timing ?? DocumentOcrWorkerTiming.Default;
 
     protected override TimeSpan FailureWait => TimeSpan.FromSeconds(5);
+
+    protected override IReadOnlyList<string> OperationTypes => OcrTypes;
+
+    protected override TimeSpan SafetyNet => _timing.IdleDelay;
 
     protected override Task StartingAsync(CancellationToken ct)
     {
@@ -47,7 +56,7 @@ public sealed class DocumentOcrOperationWorker(
         {
             WorkerStep.Worked => TimeSpan.Zero,
             WorkerStep.Unavailable => _timing.UnavailableDelay,
-            _ => _timing.IdleDelay,
+            _ => UntilWork,
         };
 
     protected override void LogPollFailure(Exception exception) =>
@@ -78,7 +87,7 @@ public sealed class DocumentOcrOperationWorker(
         var leased = await ClaimAsync(
             new OperationClaim(
                 OperationClaim.OwnerFor("document-ocr"),
-                OperationTypes,
+                OcrTypes,
                 BatchSize: 1,
                 Lease: TimeSpan.FromSeconds(Math.Max(60, settings.PerFileTimeoutSeconds) + 120)),
             ct).ConfigureAwait(false);

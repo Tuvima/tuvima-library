@@ -2,6 +2,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Jobs;
 using MediaEngine.Processors;
+using MediaEngine.Storage;
 using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Api.Services.Playback;
@@ -14,15 +15,15 @@ namespace MediaEngine.Api.Services.Playback;
 /// </summary>
 public sealed class BookmarkFrameOperationWorker(
     IMediaOperationRepository operations,
+    WorkSignal signals,
     AudiobookBookmarkRepository bookmarks,
     IMediaAssetRepository assets,
     VideoFrameExtractor extractor,
     BookmarkFrameCache cache,
-    ILogger<BookmarkFrameOperationWorker> logger) : MediaOperationWorker(operations, logger)
+    ILogger<BookmarkFrameOperationWorker> logger) : MediaOperationWorker(operations, signals, logger)
 {
     private static readonly OperationClaim Claim = new(
         OperationClaim.OwnerFor("bookmark-frames"), [MediaOperationType.PlaybackBookmarkFrame], BatchSize: 1, Lease: TimeSpan.FromMinutes(10));
-    private static readonly TimeSpan IdleWait = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan MissingFfmpegWait = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan FailedFrameRetryWait = TimeSpan.FromMinutes(10);
     private const int GiveUpAfterAttempts = 3;
@@ -32,6 +33,8 @@ public sealed class BookmarkFrameOperationWorker(
     private bool _loggedFfmpegMissing;
 
     protected override TimeSpan FailureWait => TimeSpan.FromSeconds(30);
+
+    protected override IReadOnlyList<string> OperationTypes => Claim.Types;
 
     protected override Task<TimeSpan> PollAsync(CancellationToken ct) => RunOnceAsync(ct);
 
@@ -44,7 +47,7 @@ public sealed class BookmarkFrameOperationWorker(
         var leased = await ClaimAsync(Claim, ct).ConfigureAwait(false);
         if (leased.Count == 0)
         {
-            return IdleWait;
+            return UntilWork;
         }
 
         return await ProcessAsync(leased[0], ct).ConfigureAwait(false);

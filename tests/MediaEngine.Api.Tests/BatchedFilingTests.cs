@@ -273,7 +273,7 @@ public sealed class BatchedFilingTests : IDisposable
             Files.CreateMover(Files.Organizer),
             Files.Configuration,
             clock,
-            NullLogger<FileWriteScheduler>.Instance);
+            new WorkSignal(), NullLogger<FileWriteScheduler>.Instance);
         await scheduler.AnchorScheduleAsync(CancellationToken.None);
 
         var schedule = await scheduler.GetScheduleAsync();

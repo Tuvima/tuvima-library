@@ -26,7 +26,7 @@ public sealed class TextTrackRefreshOperationWorkerTests : IDisposable
     public TextTrackRefreshOperationWorkerTests()
     {
         var files = _world.Files!;
-        _operations = new MediaOperationRepository(files.Database);
+        _operations = new MediaOperationRepository(files.Database, new WorkSignal());
         var enrichment = new TextTrackEnrichmentWorker(
             new MediaAssetRepository(files.Database),
             new WorkRepository(files.Database),
@@ -36,7 +36,7 @@ public sealed class TextTrackRefreshOperationWorkerTests : IDisposable
             [_source],
             new AssetPathService(Path.Combine(files.Managed, ".library")),
             NullLogger<TextTrackEnrichmentWorker>.Instance);
-        _worker = new TextTrackRefreshOperationWorker(_operations, enrichment, NullLogger<TextTrackRefreshOperationWorker>.Instance);
+        _worker = new TextTrackRefreshOperationWorker(_operations, new WorkSignal(), enrichment, NullLogger<TextTrackRefreshOperationWorker>.Instance);
         var album = _world.AddParent("Music", "The Best Of");
         var path = MoveFileWorld.WriteFile(files.Managed, "inbox/001 Song.flac", "audio");
         _assetId = _world.AddChild(album, "Music", "Song", 1, filePath: path).Item3!.Value;

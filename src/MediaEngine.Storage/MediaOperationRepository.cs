@@ -29,8 +29,18 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
     ];
 
     private readonly IDatabaseConnection _db;
+    private readonly WorkSignal _signals;
 
-    public MediaOperationRepository(IDatabaseConnection db) => _db = db;
+    /// <param name="db">The data store.</param>
+    /// <param name="signals">
+    /// Told when a task becomes claimable (or when a retry is due), so the workers over the shared task list wake then and not on a
+    /// short timer.
+    /// </param>
+    public MediaOperationRepository(IDatabaseConnection db, WorkSignal signals)
+    {
+        _db = db;
+        _signals = signals;
+    }
 
     public Task<MediaOperation> EnsureAsync(MediaOperation operation, CancellationToken ct = default)
     {
@@ -47,7 +57,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
         var positionKey = operation.PositionKey == 0 ? now.ToUnixTimeMilliseconds() : operation.PositionKey;
 
         using var conn = _db.CreateConnection();
-        conn.Execute("""
+        var inserted = conn.Execute("""
             INSERT OR IGNORE INTO media_operations
                 (id, operation_type, operation_kind, entity_id, entity_kind,
                  source_path, content_hash, capability_id, capability_version, sub_key,
@@ -66,6 +76,10 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
                  @StartedAt, @UpdatedAt, @CompletedAt, @IdempotencyKey);
             """,
             ToParams(operation, id, createdAt, updatedAt, positionKey));
+        if (inserted > 0)
+        {
+            _signals.Raise(operation.OperationType);
+        }
 
         var row = conn.QueryFirst<MediaOperationRow>(
             SelectSql + " WHERE idempotency_key = @idempotencyKey LIMIT 1;",
@@ -340,6 +354,12 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
                 category = category.ToString(),
                 now = DateTimeOffset.UtcNow.ToString("O"),
             });
+        // Not claimable until the time it was set aside for: the workers wake then.
+        if (conn.ExecuteScalar<string>("SELECT operation_type FROM media_operations WHERE id = @id;", new { id }) is { } type)
+        {
+            _signals.WakeAt(type, nextRetryAt);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -386,9 +406,20 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
         => MarkTerminalAsync(id, MediaOperationStatus.Cancelled, null, reason, reason, null, ct);
 
     public Task MarkInterruptedAsync(Guid id, string? reason = null, CancellationToken ct = default)
-        => MarkTerminalAsync(id, MediaOperationStatus.Interrupted, null, reason, reason, null, ct);
+    {
+        var marked = MarkTerminalAsync(id, MediaOperationStatus.Interrupted, null, reason, reason, null, ct);
+        _signals.RaiseAll();
+        return marked;
+    }
 
     public Task RequeueAsync(Guid id, CancellationToken ct = default)
+    {
+        var requeued = RequeueCoreAsync(id, ct);
+        _signals.RaiseAll();
+        return requeued;
+    }
+
+    private Task RequeueCoreAsync(Guid id, CancellationToken ct)
         => Execute("""
             UPDATE media_operations
             SET status = 'queued',
@@ -470,6 +501,11 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
             WHERE id = @id
               AND status IN ('leased','running');
             """, new { id, reason, now = DateTimeOffset.UtcNow.ToString("O") });
+        if (changed > 0)
+        {
+            _signals.RaiseAll();
+        }
+
         return Task.FromResult(changed > 0);
     }
 
@@ -488,6 +524,11 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
             WHERE id = @id
               AND status = 'paused';
             """, new { id, now = DateTimeOffset.UtcNow.ToString("O") });
+        if (changed > 0)
+        {
+            _signals.RaiseAll();
+        }
+
         return Task.FromResult(changed > 0);
     }
 
@@ -513,6 +554,11 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
               );
             """,
             new { now = now.ToString("O"), cutoff = cutoff.ToString("O") });
+        if (reclaimed > 0)
+        {
+            _signals.RaiseAll();
+        }
+
         return Task.FromResult(reclaimed);
     }
 
@@ -538,6 +584,11 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
               AND (heartbeat_at IS NULL OR heartbeat_at <= @cutoff);
             """,
             new { now = now.ToString("O"), cutoff = cutoff.ToString("O") });
+        if (reclaimed > 0)
+        {
+            _signals.RaiseAll();
+        }
+
         return Task.FromResult(reclaimed);
     }
 
