@@ -316,8 +316,6 @@ public sealed class PersonReferenceExtractorTests
         Assert.Equal(credit, refs[0].Name);
     }
 
-    // ── FromCanonicals ──────────────────────────────────────────────────────
-
     [Fact]
     public void FromCanonicalArrays_AuthorWithQid_Extracted()
     {
