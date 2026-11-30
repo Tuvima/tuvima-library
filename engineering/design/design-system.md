@@ -409,7 +409,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppRowButton` - a button with no look of its own whose whole face is the caller's markup (a dropdown trigger, one row of a picker); use it instead of a raw button, and `AppButton` when the control is a plain labelled action.
 - `AppNativeButton` - the bare button escape hatch for controls that need their own class and markup (tiles, transport controls); prefer `AppRowButton` or `AppButton` first.
 - `AppCopyButton` - a button that copies a text and says "Copied" on its own face for a moment; use it rather than a button plus a notice.
-- `AppActionBar` - the row that holds a footer or toolbar's buttons in the fixed order, aligned left, centre or right.
+- `AppActionBar` - the row that holds a footer or toolbar's buttons, aligned left, centre or right.
 - `AppLink` - a text link; use it for navigation inside a sentence, never as a button.
 - `MediaRateControl` - the Like and Dislike control for a title or song; use it rather than building a rating from two icon buttons.
 
@@ -424,14 +424,14 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppIntSelect` - a dropdown whose value is a whole number; a leftover that `AppSelect` replaces.
 - `AppAutocomplete` - a field that searches as you type and picks one suggestion from a list fetched on demand.
 - `AppComboField` - a field that suggests from a fixed list but accepts any text you type; pick it over `AppAutocomplete` when free text is valid.
-- `AppSearchField` - the search box with a search glyph and a clear control; use it for a list's search, `AppTextField` for ordinary text.
+- `AppSearchField` - a text field with a search glyph in front (no clear control; `AppSearchFilterRow` has one); use it for a list's search, `AppTextField` for ordinary text.
 - `AppTagInput` - adds one tag at a time with suggestions; for a list of words that become chips.
-- `AppNativeInput` - the bare input the other fields are built on; use it only where a field has no label or frame of its own.
-- `AppNativeSelect` - the bare select the other dropdowns are built on; use it only where a framed `AppSelect` does not fit.
+- `AppNativeInput` - the bare input used by `AppTagInput` and `AppDiscoveryFilterBar`; `AppTextField` and `AppNumericField` draw their own; use it only where a field has no label or frame of its own.
+- `AppNativeSelect` - a thin wrapper that draws `AppSelect` in its native form; use it only where the framed `AppSelect` does not fit.
 - `AppFileUpload` - the choose-a-file control with a selected-file readout; use it for every upload.
 - `AppRangeSlider` - the slider with a track, ticks and an optional value readout; use it for a bounded number on a scale.
 - `AppSlider` - an older labelled slider with bounds and marks; a near-copy of `AppRangeSlider`.
-- `AppFormRow` - lays a row of fields and one button out on one line with a shared message line under it; use it for a search form.
+- `AppFormRow` - the general aligned row of fields (and a button) with a shared message line under it, with Columns, Wrap and StackBelow options; use it for any ordinary form row, including a search form.
 - `PinPad` - the number pad for a PIN, with dots that fill and a shake when wrong; used wherever a PIN is typed.
 
 ### Choices

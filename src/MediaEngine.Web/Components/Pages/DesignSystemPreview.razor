@@ -840,7 +840,7 @@
         <AppCard Title="Catalog: dialogs and overlays" Description="The picker window, a drawer and the pop-out surface, opened from here; hosts and service-opened dialogs are named in the last card." data-testid="design-system-catalog-dialogs">
             <div class="design-system-preview__row">
                 <AppButton Label="Open the pick-a-result window" OnClick="@(() => _pickOpen = true)" />
-                <AppButton Label="Open the sheet-style drawer" OnClick="@(() => _drawerOpen = true)" />
+                <AppButton Label="Open the drawer" OnClick="@(() => _drawerOpen = true)" />
             </div>
             <AppPickResultDialog Visible="@_pickOpen" Title="Pick a result" SearchText="Dune" Results="@PickResults" CoverShape="AppPickCoverShape.Portrait"
                                  OnSearch="@((string _) => Task.CompletedTask)" OnUse="@((AppPickResult _) => { _pickOpen = false; return Task.CompletedTask; })"
