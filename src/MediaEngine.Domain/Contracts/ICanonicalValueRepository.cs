@@ -79,20 +79,6 @@ public interface ICanonicalValueRepository
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns all canonical values where the key matches and the value
-    /// starts with the given prefix. Empty prefix returns every value for the
-    /// key. Used to find NF placeholder QIDs for incrementing the counter and
-    /// to scan all values for aggregate profile signals.
-    /// </summary>
-    /// <param name="key">The canonical value key (e.g. "wikidata_qid").</param>
-    /// <param name="prefix">The value prefix to match (e.g. "NF"), or empty for all values.</param>
-    /// <param name="ct">Cancellation token.</param>
-    Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(
-        string key,
-        string prefix,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Returns entity IDs that have at least one canonical value matching
     /// <paramref name="hasField"/> but do NOT yet have a canonical value
     /// matching <paramref name="missingField"/>.

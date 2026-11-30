@@ -36,16 +36,6 @@ public sealed class VideoFrameExtractorTests : IDisposable
     public void AFrameSitsAtItsSheetColumnAndRow(int frame, int sheet, int column, int row) =>
         Assert.Equal((sheet, column, row), ScrubSpriteLayout.Locate(frame, 10, 10));
 
-    [Theory]
-    [InlineData(0, 0)]
-    [InlineData(9.9, 0)]
-    [InlineData(10, 1)]
-    [InlineData(125, 11)]
-    [InlineData(99999, 11)]
-    [InlineData(-5, 0)]
-    public void AMomentShowsTheFrameAtOrBeforeItAndNeverPastTheLastOne(double seconds, int frame) =>
-        Assert.Equal(frame, ScrubSpriteLayout.FrameIndexAt(seconds, 10, 12));
-
     [Fact]
     public async Task WithoutFfmpeg_NothingIsExtractedAndTheReasonIsPlain()
     {

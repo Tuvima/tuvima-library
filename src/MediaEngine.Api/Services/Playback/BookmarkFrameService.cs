@@ -181,15 +181,6 @@ public sealed class BookmarkFrameService(
     /// <summary>Removes a bookmark's frame (it goes with the bookmark).</summary>
     public void RemoveFrame(Guid assetId, Guid bookmarkId) => cache.Delete(assetId, bookmarkId);
 
-    /// <summary>Removes the frames of bookmarks that an import or a promote just replaced, all on one file.</summary>
-    public void RemoveFrames(Guid assetId, IEnumerable<Guid> bookmarkIds)
-    {
-        foreach (var id in bookmarkIds)
-        {
-            cache.Delete(assetId, id);
-        }
-    }
-
     /// <summary>
     /// Removes the frames whose bookmark no longer exists, however it went (removed with its profile, or any path that does not remove
     /// its own frames), and temporary files a crash left behind. Runs in the background pass, never inside a request. Returns how many

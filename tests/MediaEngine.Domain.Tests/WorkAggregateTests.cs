@@ -17,37 +17,6 @@ public sealed class WorkAggregateTests
     }
 
     [Fact]
-    public void SetExternalIdentifier_PreservesCaseInsensitiveKeyBehavior()
-    {
-        var work = new Work();
-
-        work.SetExternalIdentifier("ISBN_13", "9780000000001");
-        work.SetExternalIdentifier("isbn_13", "9780000000002");
-
-        Assert.Single(work.ExternalIdentifiers);
-        Assert.Equal("9780000000002", work.ExternalIdentifiers["ISBN_13"]);
-        Assert.Equal("9780000000002", work.ExternalIdentifiers["isbn_13"]);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData(" ")]
-    public void SetExternalIdentifier_RejectsEmptyKey(string key)
-    {
-        var work = new Work();
-
-        Assert.Throws<ArgumentException>(() => work.SetExternalIdentifier(key, "value"));
-    }
-
-    [Fact]
-    public void SetExternalIdentifier_RejectsNullValue()
-    {
-        var work = new Work();
-
-        Assert.Throws<ArgumentNullException>(() => work.SetExternalIdentifier("isbn_13", null!));
-    }
-
-    [Fact]
     public void AddEdition_AddsEditionAndIgnoresDuplicateId()
     {
         var editionId = Guid.NewGuid();

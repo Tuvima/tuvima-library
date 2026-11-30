@@ -10,31 +10,6 @@ namespace MediaEngine.Domain.Services;
 public static class MediaMimeTypes
 {
     /// <summary>
-    /// Resolves the MIME content-type for an image given its file name, path,
-    /// or bare extension (with or without a leading dot). Unrecognized or
-    /// missing extensions resolve to <c>application/octet-stream</c> — callers
-    /// migrating from a call site that defaulted to <c>image/jpeg</c> should
-    /// apply that fallback explicitly if they need to preserve it.
-    /// </summary>
-    public static string GetImageMimeType(string fileNameOrExtension)
-    {
-        ArgumentNullException.ThrowIfNull(fileNameOrExtension);
-
-        return NormalizeExtension(fileNameOrExtension) switch
-        {
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            ".bmp" => "image/bmp",
-            ".svg" => "image/svg+xml",
-            ".avif" => "image/avif",
-            ".ico" => "image/x-icon",
-            _ => "application/octet-stream",
-        };
-    }
-
-    /// <summary>
     /// Infers a lowercase file extension (including the leading dot) from either
     /// an image MIME content-type (e.g. <c>"image/png"</c>) or a URL/file path
     /// (e.g. <c>"https://example.com/cover.jpg?size=l"</c>). A value is treated

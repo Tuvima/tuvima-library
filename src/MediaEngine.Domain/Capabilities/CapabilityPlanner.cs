@@ -68,9 +68,6 @@ public sealed class CapabilityPlanner
         }
     }
 
-    public Task MarkVersionChangedAsync(string capabilityId, string newVersion, CancellationToken ct = default)
-        => _states.InvalidateForCapabilityVersionAsync(capabilityId, newVersion, ct);
-
     private static bool IsApplicable(CapabilityDefinition definition, string entityKind, string? mediaType)
     {
         var entityMatches = definition.EntityKinds.Count == 0 || definition.EntityKinds.Contains(entityKind);

@@ -571,46 +571,6 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal("New", values[0].Value);
     }
 
-    [Fact]
-    public async Task CanonicalValue_FindByKeyAndPrefix_EmptyPrefixReturnsAllValuesForKey()
-    {
-        var repo = new CanonicalValueRepository(_db);
-        var first = Guid.NewGuid();
-        var second = Guid.NewGuid();
-        var otherKey = Guid.NewGuid();
-
-        await repo.UpsertBatchAsync([
-            new CanonicalValue
-            {
-                EntityId = first,
-            Key = "title",
-            Value = "Dune",
-                LastScoredAt = DateTimeOffset.UtcNow,
-            },
-            new CanonicalValue
-            {
-                EntityId = second,
-            Key = "title",
-            Value = "Foundation",
-                LastScoredAt = DateTimeOffset.UtcNow,
-            },
-            new CanonicalValue
-            {
-                EntityId = otherKey,
-                Key = "media_type",
-                Value = "Book",
-                LastScoredAt = DateTimeOffset.UtcNow,
-            },
-        ]);
-
-        var values = await repo.FindByKeyAndPrefixAsync("title", "");
-
-        Assert.Equal(2, values.Count);
-        Assert.Contains(values, item => item.EntityId == first && item.Value == "Dune");
-        Assert.Contains(values, item => item.EntityId == second && item.Value == "Foundation");
-        Assert.DoesNotContain(values, item => item.EntityId == otherKey);
-    }
-
     // ════════════════════════════════════════════════════════════════════════
     //  ReviewQueueRepository
     // ════════════════════════════════════════════════════════════════════════

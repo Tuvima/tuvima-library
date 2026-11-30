@@ -2031,9 +2031,6 @@ public sealed class DurablePipelineTests : IDisposable
         public Task<IReadOnlyList<RetailMatchCandidate>> GetByJobAsync(Guid jobId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RetailMatchCandidate>>(Candidates.Where(c => c.JobId == jobId).ToList());
 
-        public Task<RetailMatchCandidate?> GetSelectedAsync(Guid jobId, CancellationToken ct = default)
-            => Task.FromResult(Candidates.FirstOrDefault(c => c.JobId == jobId && c.Outcome == "AutoAccepted"));
-
         public Task<RetailMatchCandidate?> GetByIdAsync(Guid candidateId, CancellationToken ct = default)
             => Task.FromResult(Candidates.FirstOrDefault(c => c.Id == candidateId));
     }
@@ -2052,9 +2049,6 @@ public sealed class DurablePipelineTests : IDisposable
 
         public Task<IReadOnlyList<WikidataBridgeCandidate>> GetByJobAsync(Guid jobId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<WikidataBridgeCandidate>>(Candidates.Where(c => c.JobId == jobId).ToList());
-
-        public Task<WikidataBridgeCandidate?> GetSelectedAsync(Guid jobId, CancellationToken ct = default)
-            => Task.FromResult(Candidates.FirstOrDefault(c => c.JobId == jobId && c.Outcome == "AutoAccepted"));
 
         public Task<WikidataBridgeCandidate?> GetByIdAsync(Guid candidateId, CancellationToken ct = default)
             => Task.FromResult(Candidates.FirstOrDefault(c => c.Id == candidateId));
@@ -2192,9 +2186,6 @@ public sealed class DurablePipelineTests : IDisposable
 
             return Task.CompletedTask;
         }
-
-        public Task RunUniversePassAsync(Guid entityId, string qid, CancellationToken ct = default)
-            => Task.CompletedTask;
 
         public Task RunWorkScopedPassAsync(Guid entityId, string qid, CancellationToken ct = default)
             => Task.CompletedTask;
@@ -2357,9 +2348,6 @@ public sealed class DurablePipelineTests : IDisposable
         public Task<IReadOnlyList<Guid>> FindByValueAsync(string key, string value, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);
 
-        public Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(string key, string prefix, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<CanonicalValue>>([]);
-
         public Task<IReadOnlyList<Guid>> GetEntitiesNeedingEnrichmentAsync(string hasField, string missingField, int limit, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);
     }
@@ -2378,10 +2366,6 @@ public sealed class DurablePipelineTests : IDisposable
                 ScoredAt = DateTimeOffset.UtcNow,
                 FieldScores = [],
             });
-
-        public Task<IReadOnlyList<ScoringResult>> ScoreBatchAsync(IEnumerable<ScoringContext> contexts, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<ScoringResult>>(
-                contexts.Select(c => ScoreEntityAsync(c, ct).GetAwaiter().GetResult()).ToList());
     }
 
     private sealed class NoOpBridgeIdRepository : IBridgeIdRepository
@@ -2415,7 +2399,6 @@ public sealed class DurablePipelineTests : IDisposable
         public Task<Guid?> FindChildByOrdinalAsync(Guid parentWorkId, int ordinal, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
         public Task<Guid?> FindChildByOrdinalSortAsync(Guid parentWorkId, double ordinalSort, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
         public Task<Guid?> FindChildByTitleAsync(Guid parentWorkId, string title, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
-        public Task<Guid?> FindByExternalIdentifierAsync(string scheme, string value, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
         public Task<Guid> InsertParentAsync(MediaType mediaType, string parentKey, Guid? grandparentWorkId, int? ordinal, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid());
         public Task<Guid> InsertChildAsync(MediaType mediaType, Guid parentWorkId, int? ordinal, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid());
         public Task<Guid> GetOrCreateChildAsync(MediaType mediaType, Guid parentWorkId, int? ordinal, double? ordinalSort = null, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid());
@@ -2501,13 +2484,8 @@ public sealed class DurablePipelineTests : IDisposable
         public Task InsertEventsAsync(IReadOnlyList<EntityEvent> events, CancellationToken ct = default) => Task.CompletedTask;
         public Task InsertFieldChangesAsync(IReadOnlyList<EntityFieldChange> changes, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<EntityEvent>> GetEventsByEntityAsync(Guid entityId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<EntityEvent>>([]);
-        public Task<EntityEvent?> GetLatestEventAsync(Guid entityId, int stage, CancellationToken ct = default) => Task.FromResult<EntityEvent?>(null);
         public Task<IReadOnlyList<EntityEvent>> GetCurrentPipelineStateAsync(Guid entityId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<EntityEvent>>([]);
-        public Task<EntityEvent?> GetEventByIdAsync(Guid eventId, CancellationToken ct = default) => Task.FromResult<EntityEvent?>(null);
         public Task<IReadOnlyList<EntityFieldChange>> GetFieldChangesByEventAsync(Guid eventId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<EntityFieldChange>>([]);
-        public Task<IReadOnlyList<EntityFieldChange>> GetFieldHistoryAsync(Guid entityId, string field, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<EntityFieldChange>>([]);
-        public Task<IReadOnlyList<EntityFieldChange>> GetFieldHistoryAsync(Guid entityId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<EntityFieldChange>>([]);
-        public Task<IReadOnlyList<EntityFieldChange>> GetFileOriginalsForEventAsync(Guid eventId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<EntityFieldChange>>([]);
         public Task<IReadOnlyDictionary<Guid, EntityEvent>> GetLatestStage2EventsAsync(IReadOnlyList<Guid> entityIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<Guid, EntityEvent>>(new Dictionary<Guid, EntityEvent>());
         public Task<int> CullOldEventsAsync(TimeSpan retention, CancellationToken ct = default) => Task.FromResult(0);
         public Task DeleteByEntityAsync(Guid entityId, CancellationToken ct = default) => Task.CompletedTask;
@@ -2534,12 +2512,10 @@ public sealed class DurablePipelineTests : IDisposable
     {
         public Task<IReadOnlyList<Collection>> GetAllAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Collection>>([]);
         public Task<Collection?> FindByDisplayNameAsync(string displayName, CancellationToken ct = default) => Task.FromResult<Collection?>(null);
-        public Task<Collection?> FindByRelationshipQidAsync(string relType, string qid, CancellationToken ct = default) => Task.FromResult<Collection?>(null);
         public Task<Guid> UpsertAsync(Collection collection, CancellationToken ct = default) => Task.FromResult(collection.Id);
         public Task InsertRelationshipsAsync(IReadOnlyList<CollectionRelationship> relationships, CancellationToken ct = default) => Task.CompletedTask;
         public Task<Guid?> GetWorkIdByMediaAssetAsync(Guid mediaAssetId, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
         public Task<IReadOnlyList<Guid>> GetWorkLineageIdsByMediaAssetAsync(Guid mediaAssetId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Guid>>([]);
-        public Task<string?> FindCollectionNameByWorkIdAsync(Guid workId, CancellationToken ct = default) => Task.FromResult<string?>(null);
         public Task AssignWorkToCollectionAsync(Guid workId, Guid collectionId, CancellationToken ct = default) => Task.CompletedTask;
         public Task MergeCollectionsAsync(Guid keepCollectionId, Guid mergeCollectionId, CancellationToken ct = default) => Task.CompletedTask;
         public Task SetUniverseMismatchAsync(Guid workId, CancellationToken ct = default) => Task.CompletedTask;
@@ -2560,14 +2536,11 @@ public sealed class DurablePipelineTests : IDisposable
         public Task<Collection?> GetByIdAsync(Guid collectionId, CancellationToken ct = default) => Task.FromResult<Collection?>(null);
         public Task<IReadOnlyList<Collection>> GetByIdsAsync(IEnumerable<Guid> collectionIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Collection>>([]);
         public Task<Collection?> FindByQidAsync(string qid, CancellationToken ct = default) => Task.FromResult<Collection?>(null);
-        public Task<Edition?> FindEditionByQidAsync(string wikidataQid, CancellationToken ct = default) => Task.FromResult<Edition?>(null);
         public Task<Edition> CreateEditionAsync(Guid workId, string? formatLabel, string? wikidataQid, CancellationToken ct = default) => Task.FromResult(new Edition { Id = Guid.NewGuid(), WorkId = workId });
         public Task UpdateMatchLevelAsync(Guid workId, string matchLevel, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<Collection>> GetByTypeAsync(string collectionType, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Collection>>([]);
         public Task<IReadOnlyList<Collection>> GetManagedCollectionsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Collection>>([]);
-        public Task<Dictionary<string, int>> GetCountsByTypeAsync(CancellationToken ct = default) => Task.FromResult(new Dictionary<string, int>());
         public Task<IReadOnlyList<CollectionItem>> GetCollectionItemsAsync(Guid collectionId, int limit = 20, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<CollectionItem>>([]);
-        public Task<int> GetCollectionItemCountAsync(Guid collectionId, CancellationToken ct = default) => Task.FromResult(0);
         public Task<Dictionary<Guid, int>> GetCollectionItemCountsAsync(IEnumerable<Guid> collectionIds, CancellationToken ct = default) => Task.FromResult(new Dictionary<Guid, int>());
         public Task UpdateCollectionArtworkAsync(Guid collectionId, string slot, string? localPath, string? mimeType, CancellationToken ct = default) => Task.CompletedTask;
         public Task UpdateCollectionEnabledAsync(Guid collectionId, bool enabled, CancellationToken ct = default) => Task.CompletedTask;
@@ -2579,7 +2552,6 @@ public sealed class DurablePipelineTests : IDisposable
         public Task<IReadOnlyList<RemovedCollection>> DeleteEmptyCuratedCollectionsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<RemovedCollection>>([]);
         public Task<IReadOnlyList<Collection>> GetContentGroupsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Collection>>([]);
         public Task<Collection?> GetCollectionWithWorksAsync(Guid collectionId, CancellationToken ct = default) => Task.FromResult<Collection?>(null);
-        public Task<IReadOnlyList<Collection>> GetCollectionsWithWorksAsync(IEnumerable<Guid> collectionIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Collection>>([]);
         public Task<Guid?> GetCollectionIdByWorkIdAsync(Guid workId, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
         public Task<Collection?> FindByRuleHashAsync(string ruleHash, CancellationToken ct = default) => Task.FromResult<Collection?>(null);
         public Task<Collection?> FindSeriesShelfAsync(string qid, string mediaType, CancellationToken ct = default) => Task.FromResult<Collection?>(null);
@@ -2587,7 +2559,6 @@ public sealed class DurablePipelineTests : IDisposable
         public Task ClearWorkCollectionAsync(Guid workId, CancellationToken ct = default) => Task.CompletedTask;
         public Task<int> CountCollectionBackfillCandidatesAsync(CancellationToken ct = default) => Task.FromResult(0);
         public Task<IReadOnlyList<CollectionBackfillCandidate>> GetCollectionBackfillCandidatesAsync(int limit, Guid? afterWorkId = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<CollectionBackfillCandidate>>([]);
-        public Task<IReadOnlyList<Collection>> GetAllCollectionsForLocationAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Collection>>([]);
     }
 
     /// <summary>

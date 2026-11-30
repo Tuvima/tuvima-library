@@ -69,20 +69,6 @@ public interface IProviderResponseCacheRepository
     Task RefreshExpiryAsync(string cacheKey, int ttlHours, CancellationToken ct = default);
 
     /// <summary>
-    /// Deletes all expired entries.
-    /// Returns the number of entries removed.
-    /// </summary>
-    /// <param name="ct">Cancellation token.</param>
-    Task<int> PurgeExpiredAsync(CancellationToken ct = default);
-
-    /// <summary>
-    /// Deletes all entries (full cache clear).
-    /// Returns the number of entries removed.
-    /// </summary>
-    /// <param name="ct">Cancellation token.</param>
-    Task<int> ClearAllAsync(CancellationToken ct = default);
-
-    /// <summary>
     /// Returns total number of cached entries and number of non-expired entries.
     /// </summary>
     /// <param name="ct">Cancellation token.</param>

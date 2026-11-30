@@ -29,7 +29,4 @@ public interface IMediaAssetCoverageRepository
     /// </summary>
     Task<IReadOnlyList<int>> ListCoveredEpisodeNumbersAsync(Guid assetId, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<int>>([]);
-
-    /// <summary>Removes all coverage for one file.</summary>
-    Task DeleteForAssetAsync(Guid assetId, CancellationToken ct = default);
 }

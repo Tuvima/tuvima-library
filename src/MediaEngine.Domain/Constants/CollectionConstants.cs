@@ -16,19 +16,3 @@ public static class CollectionTypeNames
     public const string Set = "Set";
 }
 
-public static class CollectionResolutionNames
-{
-    public const string Query = "query";
-    public const string Materialized = "materialized";
-}
-
-public static class CollectionScopeNames
-{
-    public const string Library = "library";
-    public const string User = "user";
-}
-
-public static class CollectionUniverseStatusNames
-{
-    public const string Unknown = "Unknown";
-}

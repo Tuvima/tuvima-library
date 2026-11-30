@@ -29,13 +29,6 @@ public interface ICollectionRepository
     Task<Collection?> FindByDisplayNameAsync(string displayName, CancellationToken ct = default);
 
     /// <summary>
-    /// Finds a collection that has a <see cref="CollectionRelationship"/> matching the given
-    /// relationship type and Wikidata QID. Returns the Collection with relationships loaded,
-    /// or null if no match exists.
-    /// </summary>
-    Task<Collection?> FindByRelationshipQidAsync(string relType, string qid, CancellationToken ct = default);
-
-    /// <summary>
     /// Inserts a new Collection (identified by <see cref="Collection.Id"/>) if it does not
     /// yet exist, or updates <see cref="Collection.DisplayName"/> on an existing one.
     /// Returns the collection's <see cref="Collection.Id"/>.
@@ -93,13 +86,6 @@ public interface ICollectionRepository
     /// when the asset is not found.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetWorkLineageIdsByMediaAssetAsync(Guid mediaAssetId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns the <see cref="Collection.DisplayName"/> of the Collection that owns the given
-    /// Work, using a single SQL JOIN across works → collections. Returns null when the
-    /// Work has no Collection assignment or when the Collection has no display name.
-    /// </summary>
-    Task<string?> FindCollectionNameByWorkIdAsync(Guid workId, CancellationToken ct = default);
 
     /// <summary>
     /// Updates a Work's <c>collection_id</c> to assign it to a Collection.
@@ -251,9 +237,6 @@ public interface ICollectionRepository
     /// </summary>
     Task<Collection?> FindNameOnlySeriesShelfAsync(string displayName, string mediaType, CancellationToken ct = default);
 
-    /// <summary>Finds an Edition by its Wikidata QID. Returns null when no match exists.</summary>
-    Task<Edition?> FindEditionByQidAsync(string wikidataQid, CancellationToken ct = default);
-
     /// <summary>Creates a new Edition under the given Work and returns the persisted entity.</summary>
     Task<Edition> CreateEditionAsync(Guid workId, string? formatLabel, string? wikidataQid, CancellationToken ct = default);
 
@@ -268,14 +251,8 @@ public interface ICollectionRepository
     /// <summary>Returns all non-Universe collections for managed collection surfaces.</summary>
     Task<IReadOnlyList<Collection>> GetManagedCollectionsAsync(CancellationToken ct = default);
 
-    /// <summary>Returns count of collections grouped by CollectionType for stats bar.</summary>
-    Task<Dictionary<string, int>> GetCountsByTypeAsync(CancellationToken ct = default);
-
     /// <summary>Returns curated items for a collection (System Lists, Playlists, Mixes).</summary>
     Task<IReadOnlyList<CollectionItem>> GetCollectionItemsAsync(Guid collectionId, int limit = 20, CancellationToken ct = default);
-
-    /// <summary>Returns total curated item count for a collection.</summary>
-    Task<int> GetCollectionItemCountAsync(Guid collectionId, CancellationToken ct = default);
 
     /// <summary>Returns curated item counts for multiple collections in one read.</summary>
     Task<Dictionary<Guid, int>> GetCollectionItemCountsAsync(
@@ -317,14 +294,6 @@ public interface ICollectionRepository
     Task<Collection?> GetCollectionWithWorksAsync(Guid collectionId, CancellationToken ct = default);
 
     /// <summary>
-    /// Returns the requested collections with their child Works and each Work's CanonicalValues loaded.
-    /// Missing IDs are omitted and results retain the first-occurrence order of the requested IDs.
-    /// </summary>
-    Task<IReadOnlyList<Collection>> GetCollectionsWithWorksAsync(
-        IEnumerable<Guid> collectionIds,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Returns the collection_id for a given work ID.
     /// Returns null when the work has no collection assignment or does not exist.
     /// Used by the Universe Enrichment service for collection-level group refresh.
@@ -348,7 +317,4 @@ public interface ICollectionRepository
         int limit,
         Guid? afterWorkId = null,
         CancellationToken ct = default);
-
-    /// <summary>Returns all enabled collections for placement resolution.</summary>
-    Task<IReadOnlyList<Collection>> GetAllCollectionsForLocationAsync(CancellationToken ct = default);
 }

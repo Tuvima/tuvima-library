@@ -316,8 +316,6 @@ public sealed class PersonReferenceExtractorTests
         Assert.Equal(credit, refs[0].Name);
     }
 
-    // ── FromCanonicals ──────────────────────────────────────────────────────
-
     [Fact]
     public void FromCanonicalArrays_AuthorWithQid_Extracted()
     {
@@ -425,20 +423,6 @@ public sealed class PersonReferenceExtractorTests
         Assert.Contains(refs, r => r.WikidataQid == "Q6142591");
         Assert.DoesNotContain(refs, r => r.WikidataQid == "Q123456");
         Assert.DoesNotContain(refs, r => r.WikidataQid == "Q789012");
-    }
-
-    [Fact]
-    public void FromCanonicals_MultiValuedScalarCompatibilityReader_Removed()
-    {
-        var canonicals = new List<CanonicalValue>
-        {
-            new() { EntityId = TestEntity, Key = MetadataFieldConstants.Author, Value = "Neil Gaiman; Terry Pratchett" },
-            new() { EntityId = TestEntity, Key = "author_qid", Value = "Q210112::Neil Gaiman; Q46248::Terry Pratchett" },
-        };
-
-        var refs = PersonReferenceExtractor.FromCanonicals(canonicals);
-
-        Assert.Empty(refs);
     }
 
     [Fact]

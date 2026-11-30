@@ -135,8 +135,6 @@ internal sealed class S3BackupDestination(ConfiguredDestination settings, string
         }
     }
 
-    public Task<long?> FreeSpaceAsync(CancellationToken ct) => Task.FromResult<long?>(null);
-
     private static readonly string EmptyHash = Convert.ToHexStringLower(SHA256.HashData([]));
 
     /// <summary>The folder inside the bucket, ending in a slash, or empty.</summary>

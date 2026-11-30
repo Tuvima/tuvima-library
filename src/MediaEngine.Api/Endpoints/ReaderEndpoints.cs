@@ -456,17 +456,5 @@ public static class ReaderEndpoints
         AvgWordsPerMinute = statistics.AvgWordsPerMinute,
         LastSessionAt = statistics.LastSessionAt,
     };
-
-    private static AlignmentJobDto MapAlignmentJob(AlignmentJob job) => new()
-    {
-        Id = job.Id,
-        EbookAssetId = job.EbookAssetId,
-        AudiobookAssetId = job.AudiobookAssetId,
-        Status = job.Status,
-        AlignmentData = job.AlignmentData,
-        ErrorMessage = job.ErrorMessage,
-        CreatedAt = job.CreatedAt,
-        CompletedAt = job.CompletedAt,
-    };
 }
 

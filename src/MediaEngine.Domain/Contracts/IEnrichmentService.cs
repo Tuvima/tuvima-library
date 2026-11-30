@@ -19,13 +19,6 @@ public interface IEnrichmentService
     Task RunQuickPassAsync(Guid entityId, string qid, CancellationToken ct = default);
 
     /// <summary>
-    /// Universe pass: deep enrichment in background.
-    /// Runs work-scoped relationships, child entity discovery, fictional entity
-    /// enrichment, image enrichment, description enrichment, and write-back.
-    /// </summary>
-    Task RunUniversePassAsync(Guid entityId, string qid, CancellationToken ct = default);
-
-    /// <summary>
     /// Stage 3 work-scoped pass that does not require a broader universe path.
     /// Runs relationship enrichment tied directly to the resolved work.
     /// </summary>

@@ -38,21 +38,6 @@ public sealed class CollectionAggregateTests
     }
 
     [Fact]
-    public void AddWorks_AddsMultipleWorks()
-    {
-        var collection = new Collection();
-        var works = new[]
-        {
-            new Work { Id = Guid.NewGuid(), MediaType = MediaType.Books },
-            new Work { Id = Guid.NewGuid(), MediaType = MediaType.Movies },
-        };
-
-        collection.AddWorks(works);
-
-        Assert.Equal(2, collection.Works.Count);
-    }
-
-    [Fact]
     public void AddRelationship_AddsRelationshipAndIgnoresDuplicateId()
     {
         var relationshipId = Guid.NewGuid();

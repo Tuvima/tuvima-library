@@ -677,7 +677,6 @@ public sealed class ToolRequirementsServiceTests
         public IReadOnlyList<AiModelStatus> Statuses { get; set; } = [];
         public IReadOnlyList<AiModelStatus> GetAllStatuses() => Statuses;
         public AiModelStatus GetStatus(AiModelRole role) => Statuses.First(status => status.Role == role);
-        public bool AreAllModelsReady() => Statuses.All(status => status.State == AiModelState.Ready);
         public Task StartDownloadAsync(AiModelRole role, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ModelDownloadResult> WaitForCompletionAsync(AiModelRole role, CancellationToken ct = default) => throw new NotSupportedException();
         public Task CancelDownloadAsync(AiModelRole role, CancellationToken ct = default) => throw new NotSupportedException();

@@ -5,24 +5,6 @@ namespace MediaEngine.Domain.Tests;
 public sealed class MediaMimeTypesTests
 {
     [Theory]
-    [InlineData("cover.jpg", "image/jpeg")]
-    [InlineData("cover.jpeg", "image/jpeg")]
-    [InlineData("COVER.PNG", "image/png")]
-    [InlineData("cover.webp", "image/webp")]
-    [InlineData("cover.gif", "image/gif")]
-    [InlineData("cover.bmp", "image/bmp")]
-    [InlineData("cover.svg", "image/svg+xml")]
-    [InlineData("cover.avif", "image/avif")]
-    [InlineData("cover.ico", "image/x-icon")]
-    [InlineData(".png", "image/png")]
-    [InlineData("no-extension", "application/octet-stream")]
-    [InlineData("cover.tiff", "application/octet-stream")]
-    public void GetImageMimeType_MapsExtensionToMimeType(string input, string expected)
-    {
-        Assert.Equal(expected, MediaMimeTypes.GetImageMimeType(input));
-    }
-
-    [Theory]
     [InlineData("image/png", ".png")]
     [InlineData("image/gif", ".gif")]
     [InlineData("image/webp", ".webp")]

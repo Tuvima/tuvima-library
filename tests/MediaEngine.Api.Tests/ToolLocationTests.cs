@@ -399,7 +399,6 @@ public sealed class ToolLocationTests : IDisposable
     {
         public IReadOnlyList<AiModelStatus> GetAllStatuses() => [];
         public AiModelStatus GetStatus(AiModelRole role) => throw new NotSupportedException();
-        public bool AreAllModelsReady() => true;
         public Task StartDownloadAsync(AiModelRole role, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ModelDownloadResult> WaitForCompletionAsync(AiModelRole role, CancellationToken ct = default) => throw new NotSupportedException();
         public Task CancelDownloadAsync(AiModelRole role, CancellationToken ct = default) => throw new NotSupportedException();

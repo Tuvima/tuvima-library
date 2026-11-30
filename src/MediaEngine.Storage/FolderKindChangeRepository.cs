@@ -544,9 +544,4 @@ public sealed class FolderKindChangeRepository(
         public Guid EntityId { get; set; }
         public string Key { get; set; } = string.Empty;
     }
-
-    private sealed class ParentRow
-    {
-        public Guid? ParentWorkId { get; set; }
-    }
 }

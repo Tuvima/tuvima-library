@@ -10,8 +10,6 @@ public interface IEnrichmentConcurrencyLimiter
     Task RunAsync(EnrichmentWorkKind kind, Func<CancellationToken, Task> operation, CancellationToken ct = default);
 
     Task<T> RunAsync<T>(EnrichmentWorkKind kind, Func<CancellationToken, Task<T>> operation, CancellationToken ct = default);
-
-    int GetAvailableSlots(EnrichmentWorkKind kind);
 }
 
 /// <summary>
@@ -28,6 +26,4 @@ public sealed class NoopEnrichmentConcurrencyLimiter : IEnrichmentConcurrencyLim
 
     public Task<T> RunAsync<T>(EnrichmentWorkKind kind, Func<CancellationToken, Task<T>> operation, CancellationToken ct = default)
         => operation(ct);
-
-    public int GetAvailableSlots(EnrichmentWorkKind kind) => int.MaxValue;
 }

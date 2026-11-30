@@ -18,13 +18,3 @@ public interface IFaceEngine
     Task<IReadOnlyList<ViewDetectedFace>> AnalyseAsync(string imagePath, CancellationToken ct);
 }
 
-/// <summary>Stands in until the face runtime is in place: nothing is looked at, and People says it is getting the face tools.</summary>
-public sealed class UnavailableFaceEngine : IFaceEngine
-{
-    public string ModelId => "none";
-
-    public bool IsAvailable => false;
-
-    public Task<IReadOnlyList<ViewDetectedFace>> AnalyseAsync(string imagePath, CancellationToken ct) =>
-        throw new InvalidOperationException("The face tools are not in place yet.");
-}

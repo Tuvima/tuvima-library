@@ -209,14 +209,6 @@ public sealed class Work
     /// </summary>
     public IReadOnlyList<CanonicalValue> CanonicalValues => _canonicalValuesView;
 
-    public void SetExternalIdentifier(string key, string value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        ArgumentNullException.ThrowIfNull(value);
-
-        _externalIdentifiers[key] = value;
-    }
-
     public void LinkToWikidata(
         string qid,
         WorkMatchLevel matchLevel,
@@ -245,36 +237,6 @@ public sealed class Work
         WikidataCheckedAt = checkedAt ?? DateTimeOffset.UtcNow;
         UniverseMismatch = false;
         UniverseMismatchAt = null;
-    }
-
-    public void RecordWikidataState(
-        string? qid,
-        WikidataLinkStatus status,
-        WorkMatchLevel matchLevel,
-        DateTimeOffset? checkedAt,
-        bool universeMismatch = false,
-        DateTimeOffset? universeMismatchAt = null)
-    {
-        if (!string.IsNullOrWhiteSpace(qid))
-        {
-            LinkToWikidata(qid, matchLevel, status, checkedAt);
-            return;
-        }
-
-        if (status is WikidataLinkStatus.Confirmed
-            or WikidataLinkStatus.AutoAligned
-            or WikidataLinkStatus.UserConfirmed
-            or WikidataLinkStatus.UserReplaced)
-        {
-            throw new ArgumentOutOfRangeException(nameof(status), status, "A linked status requires a Wikidata identifier.");
-        }
-
-        WikidataQid = null;
-        WikidataStatus = status;
-        MatchLevel = matchLevel;
-        WikidataCheckedAt = checkedAt;
-        UniverseMismatch = universeMismatch;
-        UniverseMismatchAt = universeMismatch ? universeMismatchAt ?? checkedAt ?? DateTimeOffset.UtcNow : null;
     }
 
     /// <summary>
@@ -322,16 +284,6 @@ public sealed class Work
         _editions.Add(edition);
     }
 
-    public void AddEditions(IEnumerable<Edition> editions)
-    {
-        ArgumentNullException.ThrowIfNull(editions);
-
-        foreach (var edition in editions)
-        {
-            AddEdition(edition);
-        }
-    }
-
     public void AddMetadataClaim(MetadataClaim claim)
     {
         ArgumentNullException.ThrowIfNull(claim);
@@ -339,30 +291,10 @@ public sealed class Work
         _metadataClaims.Add(claim);
     }
 
-    public void AddMetadataClaims(IEnumerable<MetadataClaim> claims)
-    {
-        ArgumentNullException.ThrowIfNull(claims);
-
-        foreach (var claim in claims)
-        {
-            AddMetadataClaim(claim);
-        }
-    }
-
     public void AddCanonicalValue(CanonicalValue value)
     {
         ArgumentNullException.ThrowIfNull(value);
 
         _canonicalValues.Add(value);
-    }
-
-    public void AddCanonicalValues(IEnumerable<CanonicalValue> values)
-    {
-        ArgumentNullException.ThrowIfNull(values);
-
-        foreach (var value in values)
-        {
-            AddCanonicalValue(value);
-        }
     }
 }

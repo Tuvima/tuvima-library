@@ -123,7 +123,6 @@ public sealed class AccessContractTests
             typeof(UserSummaryResponse), typeof(AccountProfileGrantDto), typeof(ProfileAdminProtectionResponse),
             typeof(AccountSelfServiceResponse), typeof(ApplicationResponse),
             typeof(ApplicationCredentialResponse), typeof(ApplicationPermissionDefinitionDto),
-            typeof(AuthorizationAuditEntryResponse),
         };
 
         foreach (var type in responseTypes)

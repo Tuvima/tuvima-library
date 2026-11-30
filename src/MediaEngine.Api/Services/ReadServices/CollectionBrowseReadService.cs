@@ -516,9 +516,6 @@ public sealed class CollectionBrowseReadService(
         Guid? viewerProfileId = null) =>
         _ruleEvaluator.Evaluate(definition, sortField, sortDirection, limit, query, secondarySortField, secondarySortDirection, viewerProfileId);
 
-    public int CountRuleMatches(CollectionRuleDefinition definition, string? query = null, Guid? viewerProfileId = null) =>
-        _ruleEvaluator.Count(definition, query, viewerProfileId);
-
     public Task<IReadOnlyList<string>> GetFieldValuesAsync(
         string field,
         string? query,

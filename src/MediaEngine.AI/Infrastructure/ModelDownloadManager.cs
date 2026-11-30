@@ -172,8 +172,6 @@ public sealed class ModelDownloadManager : IModelDownloadManager, IAsyncDisposab
         .Select(GetStatus)
         .ToList();
 
-    public bool AreAllModelsReady() => _inventory.AreAllReady();
-
     public async Task DeleteModelAsync(AiModelRole role, CancellationToken ct = default)
     {
         ThrowIfDisposed();

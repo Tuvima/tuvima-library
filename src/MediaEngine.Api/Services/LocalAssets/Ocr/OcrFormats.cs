@@ -13,7 +13,4 @@ public static class OcrFormats
     public static bool IsImage(string extension) => ImageExtensions.Contains(extension);
 
     public static bool IsPdf(string extension) => string.Equals(extension, ".pdf", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>True for files the OCR job can read at all (scanned PDFs and photos of paper).</summary>
-    public static bool IsCandidate(string extension) => IsPdf(extension) || IsImage(extension);
 }

@@ -32,12 +32,6 @@ public interface ILibraryItemRepository
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns counts for the four calculated lifecycle states (Identified, InReview, Provisional, Rejected)
-    /// plus a per-trigger breakdown within InReview.
-    /// </summary>
-    Task<LibraryItemLifecycleCounts> GetFourStateCountsAsync(CancellationToken ct = default);
-
-    /// <summary>
     /// Returns a dictionary of media type counts for owned media assets.
     /// </summary>
     Task<Dictionary<string, int>> GetOwnedMediaTypeCountsAsync(CancellationToken ct = default);

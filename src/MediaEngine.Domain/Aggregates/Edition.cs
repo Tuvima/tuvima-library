@@ -114,16 +114,6 @@ public sealed class Edition
         _mediaAssets.Add(asset);
     }
 
-    public void AddMediaAssets(IEnumerable<MediaAsset> assets)
-    {
-        ArgumentNullException.ThrowIfNull(assets);
-
-        foreach (var asset in assets)
-        {
-            AddMediaAsset(asset);
-        }
-    }
-
     public void AddMetadataClaim(MetadataClaim claim)
     {
         ArgumentNullException.ThrowIfNull(claim);
@@ -131,30 +121,10 @@ public sealed class Edition
         _metadataClaims.Add(claim);
     }
 
-    public void AddMetadataClaims(IEnumerable<MetadataClaim> claims)
-    {
-        ArgumentNullException.ThrowIfNull(claims);
-
-        foreach (var claim in claims)
-        {
-            AddMetadataClaim(claim);
-        }
-    }
-
     public void AddCanonicalValue(CanonicalValue value)
     {
         ArgumentNullException.ThrowIfNull(value);
 
         _canonicalValues.Add(value);
-    }
-
-    public void AddCanonicalValues(IEnumerable<CanonicalValue> values)
-    {
-        ArgumentNullException.ThrowIfNull(values);
-
-        foreach (var value in values)
-        {
-            AddCanonicalValue(value);
-        }
     }
 }

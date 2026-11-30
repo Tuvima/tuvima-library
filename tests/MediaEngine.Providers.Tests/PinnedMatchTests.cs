@@ -172,8 +172,6 @@ public sealed class PinnedMatchTests : IDisposable
             Kinds.Add(kind);
             return Task.FromResult(default(T)!);
         }
-
-        public int GetAvailableSlots(EnrichmentWorkKind kind) => int.MaxValue;
     }
 
     private async Task<Guid> QueueAsync(Guid entityId)

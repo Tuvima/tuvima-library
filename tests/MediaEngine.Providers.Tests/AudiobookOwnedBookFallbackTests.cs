@@ -775,18 +775,5 @@ public sealed class AudiobookOwnedBookFallbackTests : IDisposable
                 ScoredAt = DateTimeOffset.UtcNow,
                 FieldScores = [],
             });
-
-        public async Task<IReadOnlyList<ScoringResult>> ScoreBatchAsync(
-            IEnumerable<ScoringContext> contexts,
-            CancellationToken ct = default)
-        {
-            var results = new List<ScoringResult>();
-            foreach (var context in contexts)
-            {
-                results.Add(await ScoreEntityAsync(context, ct));
-            }
-
-            return results;
-        }
     }
 }

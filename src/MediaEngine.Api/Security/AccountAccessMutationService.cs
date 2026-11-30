@@ -25,8 +25,7 @@ public sealed class AccountAccessMutationService(
     TimeProvider clock,
     IUsableAdministratorService usableAdministrators,
     AuthenticationPolicyMutationGate mutationGate,
-    ILogger<AccountAccessMutationService>? logger = null,
-    IHouseholdRepository? households = null) : IAccountAccessMutationService
+    ILogger<AccountAccessMutationService>? logger = null) : IAccountAccessMutationService
 {
     /// <summary>What a person is told when a change would leave nobody able to sign in as a server administrator.</summary>
     public const string LastAdministratorMessage =
@@ -831,20 +830,6 @@ public sealed class AccountAccessMutationService(
         }
 
         return await RequireHouseholdWriteAsync(actor, profile?.HouseholdId, ct).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// True only for the passwordless first administrator of a Library that has no server administrator yet and at most one
-    /// household (D17). Every later server administrator needs an email and a password or passkey.
-    /// </summary>
-    private async Task<bool> IsPasswordlessFirstAdministratorAsync(CancellationToken ct)
-    {
-        if ((await profiles.GetAllAsync(ct).ConfigureAwait(false)).Any(profile => profile.IsServerAdministrator))
-        {
-            return false;
-        }
-
-        return households is null || (await households.ListSummariesAsync(ct).ConfigureAwait(false)).Count <= 1;
     }
 
     /// <summary>

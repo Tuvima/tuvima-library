@@ -23,14 +23,6 @@ public interface IUserStateStore
     Task SaveAsync(UserState state, CancellationToken ct = default);
 
     /// <summary>
-    /// Finds all UserState records whose underlying asset matches
-    /// <paramref name="contentHash"/>.
-    /// Used to re-link states after a file has been moved (Hash Dominance invariant).
-    /// </summary>
-    Task<IReadOnlyList<UserState>> FindByContentHashAsync(
-        string contentHash, CancellationToken ct = default);
-
-    /// <summary>
     /// Returns all states for a given user, ordered by most recently accessed.
     /// </summary>
     Task<IReadOnlyList<UserState>> GetRecentAsync(

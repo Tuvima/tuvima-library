@@ -72,9 +72,6 @@ public sealed class CatalogUpsertServiceTests
         public Task<Guid?> FindChildByTitleAsync(Guid parentWorkId, string title, CancellationToken ct = default)
             => Task.FromResult<Guid?>(null);
 
-        public Task<Guid?> FindByExternalIdentifierAsync(string scheme, string value, CancellationToken ct = default)
-            => Task.FromResult<Guid?>(null);
-
         public Task<Guid> InsertParentAsync(MediaType mediaType, string parentKey, Guid? grandparentWorkId, int? ordinal, CancellationToken ct = default)
             => Task.FromResult(Guid.NewGuid());
 
@@ -162,9 +159,6 @@ public sealed class CatalogUpsertServiceTests
 
         public Task<IReadOnlyList<Guid>> FindByValueAsync(string key, string value, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);
-
-        public Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(string key, string prefix, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<CanonicalValue>>([]);
 
         public Task<IReadOnlyList<Guid>> GetEntitiesNeedingEnrichmentAsync(string hasField, string missingField, int limit, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);

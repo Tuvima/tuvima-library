@@ -835,35 +835,6 @@ public sealed class SearchService : ISearchService
         return hints;
     }
 
-    private static double ComputeRetailSearchStructuralBonus(
-        MediaType mediaType,
-        IReadOnlyDictionary<string, string> fileHints,
-        CandidateExtendedMetadata candidate)
-    {
-        if (mediaType != MediaType.Comics)
-        {
-            return 0.0;
-        }
-
-        var fileSeries = fileHints.GetValueOrDefault(MetadataFieldConstants.Series);
-        var fileIssue = fileHints.GetValueOrDefault("issue_number")
-            ?? fileHints.GetValueOrDefault(MetadataFieldConstants.SeriesPosition)
-            ?? fileHints.GetValueOrDefault("issue");
-
-        if (string.IsNullOrWhiteSpace(fileSeries)
-            || string.IsNullOrWhiteSpace(fileIssue)
-            || string.IsNullOrWhiteSpace(candidate.Series)
-            || string.IsNullOrWhiteSpace(candidate.IssueNumber))
-        {
-            return 0.0;
-        }
-
-        return AreEquivalentSearchText(fileSeries, candidate.Series)
-            && RetailHints.AreEquivalentOrdinals(fileIssue, candidate.IssueNumber)
-            ? 0.35
-            : 0.0;
-    }
-
     private static bool AreEquivalentSearchText(string left, string right)
         => string.Equals(
             RetailTextSimilarity.NormalizeComparableText(left),

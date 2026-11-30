@@ -271,32 +271,6 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
         }
     }
 
-    /// <summary>
-    /// True when exactly one namesake's Wikidata description shares a meaningful word with the work's text (for example "basketball")
-    /// and that namesake is not the person the search chose. No fit, a fit with the chosen person, or a fit with several, is false.
-    /// </summary>
-    internal static bool ContextFavoursAnotherNamesake(
-        IReadOnlyList<ReconciliationResult> namesakes, string chosenQid, string? contextText)
-    {
-        if (namesakes.Count < 2)
-        {
-            return false;
-        }
-
-        var contextWords = SignificantWords(contextText);
-        if (contextWords.Count == 0)
-        {
-            return false;
-        }
-
-        var fits = namesakes
-            .Where(candidate => SignificantWords(candidate.Description).Any(word =>
-                contextWords.Any(other => word.StartsWith(other, StringComparison.OrdinalIgnoreCase)
-                    || other.StartsWith(word, StringComparison.OrdinalIgnoreCase))))
-            .ToList();
-        return fits.Count == 1 && !string.Equals(fits[0].Id, chosenQid, StringComparison.OrdinalIgnoreCase);
-    }
-
     internal enum NamesakeOutcome { Keep, Switch, Unmatched }
 
     internal readonly record struct NamesakeChoice(NamesakeOutcome Outcome, ReconciliationResult? Person);
@@ -437,102 +411,6 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
     /// <summary>True for stand-in names that tags use when no real person is credited.</summary>
     internal static bool IsPlaceholderName(string? name) =>
         !string.IsNullOrWhiteSpace(name) && PlaceholderNames.Contains(name.Trim());
-
-    public async Task<IReadOnlyDictionary<string, PersonSearchResult?>> SearchPersonsBatchAsync(
-        IReadOnlyList<(string Name, string Role, string? WorkTitle)> requests,
-        CancellationToken ct = default)
-    {
-        var results = new Dictionary<string, PersonSearchResult?>(StringComparer.OrdinalIgnoreCase);
-        if (_reconciler is null || requests.Count == 0)
-        {
-            return results;
-        }
-
-        // Deduplicate by name (case-insensitive), keeping the first occurrence's
-        // Role and WorkTitle. Mirrors the legacy implementation's contract.
-        var seen = new Dictionary<string, (string Name, string Role, string? WorkTitle)>(
-            StringComparer.OrdinalIgnoreCase);
-        foreach (var req in requests)
-        {
-            if (IsPlaceholderName(req.Name))
-            {
-                results[req.Name] = null;
-                continue;
-            }
-
-            if (!string.IsNullOrWhiteSpace(req.Name) && !seen.ContainsKey(req.Name))
-            {
-                seen[req.Name] = req;
-            }
-        }
-
-        if (seen.Count == 0)
-        {
-            return results;
-        }
-
-        // The Wikidata client deduplicates and bounds provider concurrency internally.
-        // We still deduplicate here so the result map preserves this service's
-        // name-keyed contract for downstream callers.
-        var language = _configLoader.LoadCore().Language?.Metadata ?? "en";
-        var uniqueRequests = seen.Values.ToList();
-        IReadOnlyList<TwPersonSearchResult> batchResults;
-        try
-        {
-            batchResults = await RetryTransientAsync(() => _reconciler.Persons.SearchBatchAsync(
-                uniqueRequests.Select(req => new TwPersonSearchRequest
-                {
-                    Name = req.Name,
-                    Role = MapRole(req.Role),
-                    TitleHint = req.WorkTitle,
-                    Language = language,
-                    AcceptThreshold = AutoAcceptThreshold,
-                }).ToList(),
-                ct), ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Person reconciliation batch search failed for {Count} person(s)", seen.Count);
-            return results;
-        }
-
-        var evidenceLabels = await ResolveEvidenceLabelsAsync(batchResults, ct).ConfigureAwait(false);
-        for (var i = 0; i < uniqueRequests.Count; i++)
-        {
-            var (personName, role, _) = uniqueRequests[i];
-            var libResult = batchResults[i];
-            if (!libResult.Found || string.IsNullOrWhiteSpace(libResult.Qid))
-            {
-                _logger.LogDebug(
-                    "Person reconciliation auto-skipped: '{Name}' ({Role}) - best score {Score:F2} below threshold {Threshold:F2}",
-                    personName, role, libResult.Score, AutoAcceptThreshold);
-                results[personName.ToLowerInvariant()] = null;
-                continue;
-            }
-
-            if (!HasCorroboratingIdentityEvidence(libResult, role, uniqueRequests[i].WorkTitle, evidenceLabels))
-            {
-                _logger.LogWarning(
-                    "Person reconciliation rejected an exact-name result without compatible role/work evidence: '{Name}' ({Role}) -> {Qid}",
-                    personName, role, libResult.Qid);
-                results[personName.ToLowerInvariant()] = null;
-                continue;
-            }
-
-            var canonicalName = libResult.CanonicalName ?? personName;
-            _logger.LogInformation(
-                "Person reconciliation auto-accepted: '{Name}' ({Role}) -> {QID} '{WikiName}' (score={Score:F2})",
-                personName, role, libResult.Qid, canonicalName, libResult.Score);
-
-            results[personName.ToLowerInvariant()] = new PersonSearchResult(
-                libResult.Qid!,
-                canonicalName,
-                libResult.Score);
-        }
-
-        return results;
-    }
 
     private const int SearchAttempts = 3;
 

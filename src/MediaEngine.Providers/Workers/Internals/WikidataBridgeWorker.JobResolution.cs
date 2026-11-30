@@ -714,21 +714,6 @@ public sealed partial class WikidataBridgeWorker
         return values;
     }
 
-    private static string? BuildComicTitleHint(string seriesHint, string? titleHint)
-    {
-        if (string.IsNullOrWhiteSpace(titleHint))
-        {
-            return seriesHint;
-        }
-
-        if (TitleAlreadyIncludesSeries(titleHint, seriesHint))
-        {
-            return titleHint;
-        }
-
-        return $"{seriesHint} {titleHint}".Trim();
-    }
-
     private static bool TitleAlreadyIncludesSeries(string title, string series)
     {
         var normalizedTitle = RetailTextSimilarity.NormalizeComparableText(title);

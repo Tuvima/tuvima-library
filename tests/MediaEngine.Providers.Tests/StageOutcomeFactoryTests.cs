@@ -416,15 +416,6 @@ public sealed class StageOutcomeFactoryTests
                     .Distinct()
                     .ToList());
 
-        public Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(
-            string key,
-            string prefix,
-            CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<CanonicalValue>>(
-                Values.Where(v => string.Equals(v.Key, key, StringComparison.OrdinalIgnoreCase)
-                               && v.Value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    .ToList());
-
         public Task<IReadOnlyList<Guid>> GetEntitiesNeedingEnrichmentAsync(
             string hasField,
             string missingField,

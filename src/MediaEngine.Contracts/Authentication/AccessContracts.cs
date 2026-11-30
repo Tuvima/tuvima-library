@@ -142,16 +142,6 @@ public sealed record AccountExternalProviderResponse(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("display_name")] string DisplayName);
 
-public sealed record AuthorizationAuditEntryResponse(
-    [property: JsonPropertyName("event_type")] string EventType,
-    [property: JsonPropertyName("occurred_at")] DateTimeOffset OccurredAt,
-    [property: JsonPropertyName("actor_account_id")] Guid? ActorAccountId,
-    [property: JsonPropertyName("actor_profile_id")] Guid? ActorProfileId,
-    [property: JsonPropertyName("actor_application_id")] Guid? ActorApplicationId,
-    [property: JsonPropertyName("subject_type")] string SubjectType,
-    [property: JsonPropertyName("subject_id")] string SubjectId,
-    [property: JsonPropertyName("changes")] IReadOnlyDictionary<string, string?> Changes);
-
 /// <summary>
 /// One person's signed-in sessions as the Devices page shows them to an administrator. <c>account_label</c> is the email,
 /// or the person's name when the sign-in has no email; <c>profile_display_name</c> is the person the user opens.

@@ -90,9 +90,6 @@ public sealed class DocumentOcrQueue(
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> _photoScans = new();
 
-    /// <summary>True while the words in this library's photos are still being queued.</summary>
-    public bool IsPhotoScanRunning(Guid libraryId) => _photoScans.ContainsKey(libraryId);
-
     /// <summary>
     /// Queues every photo of one person's own library whose words have not been read yet (spec view-people-search WP5), a page at a time.
     /// Only that one library is ever read, never the Vault and never a shared or another person's library. Returns false when text recognition

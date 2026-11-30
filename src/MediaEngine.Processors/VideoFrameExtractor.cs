@@ -47,17 +47,6 @@ public static class ScrubSpriteLayout
 
     public static string SheetFileName(int sheetIndex) => $"sheet-{sheetIndex:000}.jpg";
 
-    /// <summary>Which frame shows a given moment: the last one at or before it, held within the frames that exist.</summary>
-    public static int FrameIndexAt(double seconds, double intervalSeconds, int frameCount)
-    {
-        if (frameCount <= 0 || intervalSeconds <= 0 || !double.IsFinite(seconds))
-        {
-            return 0;
-        }
-
-        return Math.Clamp((int)Math.Floor(Math.Max(0, seconds) / intervalSeconds), 0, frameCount - 1);
-    }
-
     /// <summary>Where a frame sits: its sheet, then its column and row inside that sheet.</summary>
     public static (int Sheet, int Column, int Row) Locate(int frameIndex, int columns, int rows)
     {

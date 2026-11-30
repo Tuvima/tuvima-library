@@ -448,22 +448,6 @@ public sealed partial class WikidataBridgeWorker
             : lineage.TargetForSelfScope;
     }
 
-    private async Task RunPostIdentityPersonPassAsync(Guid entityId, string qid, CancellationToken ct)
-    {
-        try
-        {
-            await _personEnrichment.EnrichFromClaimsAsync(entityId, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogWarning(ex,
-                "Post-identity person enrichment failed for entity {EntityId} ({Qid})",
-                entityId,
-                qid);
-        }
-    }
-
     // -------------------------------------------------------------------------
     // Working DTOs (private to this file)
     // -------------------------------------------------------------------------

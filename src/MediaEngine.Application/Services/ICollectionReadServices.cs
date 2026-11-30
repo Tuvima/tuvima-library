@@ -29,7 +29,6 @@ public interface ICollectionBrowseReadService
         string? secondarySortField = null,
         string? secondarySortDirection = null,
         Guid? viewerProfileId = null);
-    int CountRuleMatches(CollectionRuleDefinition definition, string? query = null, Guid? viewerProfileId = null);
     Task<IReadOnlyList<string>> GetFieldValuesAsync(string field, string? query, int limit, CancellationToken ct);
     /// <summary>The same distinct values, limited to those used by titles of the given media types (null or empty means every type).</summary>
     Task<IReadOnlyList<string>> GetFieldValuesAsync(string field, string? query, int limit, IReadOnlyList<string>? mediaTypes, CancellationToken ct)

@@ -44,8 +44,6 @@ public interface IVaultNameRepository
 
     Task<IReadOnlyList<VaultPerformer>> GetPerformersAsync(string? libraryId, CancellationToken ct = default);
 
-    Task<IReadOnlyList<VaultStudio>> GetStudiosAsync(string? libraryId, CancellationToken ct = default);
-
     Task<IReadOnlyList<VaultTag>> GetTagsAsync(string? libraryId, CancellationToken ct = default);
 
     Task<IReadOnlyList<VaultPerformer>> GetPerformersOfAsync(Guid assetId, CancellationToken ct = default);
@@ -56,10 +54,6 @@ public interface IVaultNameRepository
 
     /// <summary>The scene (media asset) ids that refer to a performer, studio or tag, so a tile can open to the owned scenes.</summary>
     Task<IReadOnlyList<Guid>> GetAssetIdsOfPerformerAsync(Guid performerId, CancellationToken ct = default);
-
-    Task<IReadOnlyList<Guid>> GetAssetIdsOfStudioAsync(Guid studioId, CancellationToken ct = default);
-
-    Task<IReadOnlyList<Guid>> GetAssetIdsOfTagAsync(Guid tagId, CancellationToken ct = default);
 }
 
 /// <summary>What a Vault artwork file belongs to.</summary>

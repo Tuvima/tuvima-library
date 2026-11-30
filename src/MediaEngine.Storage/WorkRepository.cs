@@ -258,37 +258,6 @@ public sealed class WorkRepository : IWorkRepository
         return Task.FromResult<IReadOnlyList<ChildWorkReference>>(children);
     }
 
-    /// <inheritdoc/>
-    public Task<Guid?> FindByExternalIdentifierAsync(
-        string scheme,
-        string value,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(scheme) || string.IsNullOrWhiteSpace(value))
-        {
-            return Task.FromResult<Guid?>(null);
-        }
-
-        using var conn = _db.CreateConnection();
-
-        // SQLite's json_extract is the cleanest way to read a single key from
-        // the JSON blob. The schemes we use are well-known constants
-        // (BridgeIdKeys.*) so the path is always "$.{scheme}".
-        const string sql = """
-            SELECT id
-            FROM   works
-            WHERE  external_identifiers IS NOT NULL
-              AND  json_extract(external_identifiers, '$.' || @scheme) = @value
-            LIMIT  1;
-            """;
-
-        var id = conn.QueryFirstOrDefault<Guid?>(
-            sql, new { scheme, value });
-
-        return Task.FromResult(id);
-    }
-
     // ── Inserts ────────────────────────────────────────────────────────────────
 
     /// <inheritdoc/>

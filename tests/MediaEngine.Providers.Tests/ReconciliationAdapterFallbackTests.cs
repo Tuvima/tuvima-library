@@ -622,8 +622,6 @@ public sealed class ReconciliationAdapterFallbackTests
     {
         public double ComputeTokenSetRatio(string a, string b) => 0.0;
 
-        public double ComputePartialRatio(string a, string b) => 0.0;
-
         public FieldMatchResult ScoreCandidate(LocalMetadata local, CandidateMetadata candidate) => new();
     }
 }

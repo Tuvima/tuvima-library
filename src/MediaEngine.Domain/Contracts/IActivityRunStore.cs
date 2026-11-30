@@ -155,9 +155,6 @@ public interface IActivityRunStore
     /// The Works added by a later (not first) run that ended, or is still open, within the New window (D14).
     /// </summary>
     Task<IReadOnlySet<Guid>> GetNewWorkIdsAsync(IReadOnlyCollection<Guid> workIds, DateTimeOffset newSince, CancellationToken ct = default);
-
-    /// <summary>The Works added by a later run within the New window, newest first, up to <paramref name="limit"/>.</summary>
-    Task<IReadOnlySet<Guid>> ListNewWorkIdsAsync(DateTimeOffset newSince, int limit, CancellationToken ct = default);
 }
 
 /// <summary>One run in which a searched title (a show, album or single title) was added, with how much.</summary>

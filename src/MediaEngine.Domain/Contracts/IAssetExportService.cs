@@ -25,9 +25,4 @@ public interface IAssetExportService
         string entityType,
         string assetType,
         CancellationToken ct = default);
-
-    /// <summary>
-    /// Reconcile every tracked artwork slot. Used at startup after legacy migration.
-    /// </summary>
-    Task ReconcileAllArtworkAsync(CancellationToken ct = default);
 }

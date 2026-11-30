@@ -62,14 +62,6 @@ public sealed class VideoFolderWordingTests
     }
 
     [Theory]
-    [InlineData("Week 1", 12, "Week 1 · 12 videos")]
-    [InlineData("Week 2", 1, "Week 2 · 1 video")]
-    [InlineData("Parent / Child", 3, "Parent / Child · 3 videos")]
-    [InlineData("Empty", 0, "Empty")]
-    public void ASectionOption_NamesTheFolderAndItsVideoCount(string title, int count, string expected)
-        => Assert.Equal(expected, VideoFolderWording.SectionOptionLabel(title, count));
-
-    [Theory]
     [InlineData("Videos", true)]
     [InlineData("Video", true)]
     [InlineData("TV", false)]

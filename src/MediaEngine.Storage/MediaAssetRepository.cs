@@ -828,42 +828,4 @@ public sealed class MediaAssetRepository : IMediaAssetRepository
             """,
             new { libraryId, id },
             tx);
-
-    /// <inheritdoc/>
-    public Task MarkOrphanedAsync(Guid id, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        conn.Execute("""
-            UPDATE media_assets
-            SET    is_orphaned = 1,
-                   orphaned_at = @now
-            WHERE  id          = @id;
-            """,
-            new
-            {
-                now = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                id,
-            });
-
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc/>
-    public Task ClearOrphanedAsync(Guid id, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        conn.Execute("""
-            UPDATE media_assets
-            SET    is_orphaned = 0,
-                   orphaned_at = NULL
-            WHERE  id          = @id;
-            """,
-            new { id });
-
-        return Task.CompletedTask;
-    }
 }

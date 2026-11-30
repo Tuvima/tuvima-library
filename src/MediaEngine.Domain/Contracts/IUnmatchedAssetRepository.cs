@@ -21,12 +21,6 @@ public interface IUnmatchedAssetRepository
     Task<IReadOnlyList<UnmatchedAsset>> ListByAssetsAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken ct = default);
 
     /// <summary>
-    /// Every Unmatched file that is not kept, for the given works (all of a work's files, in whichever library each now is). Files that are
-    /// gone or orphaned are left out. Reads only the works asked for.
-    /// </summary>
-    Task<IReadOnlyList<UnmatchedWorkFile>> ListOpenByWorksAsync(IReadOnlyCollection<Guid> workIds, CancellationToken ct = default);
-
-    /// <summary>
     /// For each (work, library) among the given works that has at least one Unmatched file (kept ones included), whether every file the work
     /// has there is Unmatched and whether those Unmatched files are all kept. Files that are gone or orphaned are left out. Reads only the
     /// works asked for; a work with no Unmatched file is absent.

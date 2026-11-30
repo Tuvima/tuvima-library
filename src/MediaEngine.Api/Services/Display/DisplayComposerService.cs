@@ -563,9 +563,6 @@ public sealed partial class DisplayComposerService
             Catalog: includeCatalog ? cards : []);
     }
 
-    public Task<DisplayPageDto> BuildSearchAsync(string? query, int limit, bool includeCatalog = true, CancellationToken ct = default) =>
-        BuildBrowseAsync(null, null, "all", query, 0, limit <= 0 ? 48 : limit, includeCatalog, null, ct);
-
     public async Task<DisplayShelfPageDto?> BuildShelfPageAsync(
         string shelfKey,
         string? lane,

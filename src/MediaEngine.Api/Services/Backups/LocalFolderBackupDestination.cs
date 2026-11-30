@@ -57,19 +57,6 @@ internal sealed class LocalFolderBackupDestination(DatabaseBackupService backups
         return Task.CompletedTask;
     }
 
-    public Task<long?> FreeSpaceAsync(CancellationToken ct)
-    {
-        try
-        {
-            var root = Path.GetPathRoot(Path.GetFullPath(backups.BackupDirectory));
-            return Task.FromResult<long?>(string.IsNullOrEmpty(root) ? null : new DriveInfo(root).AvailableFreeSpace);
-        }
-        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
-        {
-            return Task.FromResult<long?>(null);
-        }
-    }
-
     private string PathFor(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || !string.Equals(name, Path.GetFileName(name), StringComparison.Ordinal))

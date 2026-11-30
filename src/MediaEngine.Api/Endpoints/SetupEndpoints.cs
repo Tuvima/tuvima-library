@@ -577,9 +577,6 @@ public static class SetupEndpoints
             .ConfigureAwait(false)).IsAllowed;
     }
 
-    /// <summary>Reduces free text to one DNS label: lower-case letters, digits and single hyphens, at most 63 characters.</summary>
-    internal static string ToDnsLabel(string? value) => NetworkNameRules.ToLabel(value);
-
     private static SetupReadinessDto BuildReadiness(OnboardingWorkflowRecord workflow)
     {
         var required = new HashSet<string>(["welcome", "profile", "tools"], StringComparer.Ordinal);

@@ -259,7 +259,5 @@ public sealed class BackupDestinationTests : IDisposable
             _files.Remove(name);
             return Task.CompletedTask;
         }
-
-        public Task<long?> FreeSpaceAsync(CancellationToken ct) => Task.FromResult<long?>(null);
     }
 }

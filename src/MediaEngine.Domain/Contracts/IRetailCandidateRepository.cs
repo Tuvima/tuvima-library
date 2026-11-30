@@ -17,9 +17,6 @@ public interface IRetailCandidateRepository
     /// <summary>Returns all candidates for a given job, ordered by score descending.</summary>
     Task<IReadOnlyList<RetailMatchCandidate>> GetByJobAsync(Guid jobId, CancellationToken ct = default);
 
-    /// <summary>Returns the accepted candidate for a job (outcome = "AutoAccepted" or "Ambiguous").</summary>
-    Task<RetailMatchCandidate?> GetSelectedAsync(Guid jobId, CancellationToken ct = default);
-
     /// <summary>Returns a single candidate by its primary key.</summary>
     Task<RetailMatchCandidate?> GetByIdAsync(Guid candidateId, CancellationToken ct = default);
 }

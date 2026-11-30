@@ -64,10 +64,6 @@ public sealed class WriteBackService : IWriteBackOutcomeService
         _logger = logger;
     }
 
-    /// <inheritdoc/>
-    public async Task WriteMetadataAsync(Guid assetId, string trigger, CancellationToken ct = default) =>
-        _ = await WriteMetadataWithOutcomeAsync(assetId, trigger, ct);
-
     public Task<WriteBackOutcome> WriteMetadataWithOutcomeAsync(Guid assetId, string trigger,
         CancellationToken ct = default) =>
         _concurrency.RunAsync(

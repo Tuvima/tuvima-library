@@ -135,15 +135,6 @@ public sealed class VaultNameRepository(IDatabaseConnection database) : IVaultNa
         return Task.FromResult<IReadOnlyList<VaultPerformer>>(rows.Select(MapPerformer).ToList());
     }
 
-    public Task<IReadOnlyList<VaultStudio>> GetStudiosAsync(string? libraryId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var connection = database.CreateConnection();
-        var rows = connection.Query<StudioRow>(
-            StudioSelect + " WHERE (@libraryId IS NULL OR library_id = @libraryId) ORDER BY name;", new { libraryId });
-        return Task.FromResult<IReadOnlyList<VaultStudio>>(rows.Select(MapStudio).ToList());
-    }
-
     public Task<IReadOnlyList<VaultTag>> GetTagsAsync(string? libraryId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -185,12 +176,6 @@ public sealed class VaultNameRepository(IDatabaseConnection database) : IVaultNa
 
     public Task<IReadOnlyList<Guid>> GetAssetIdsOfPerformerAsync(Guid performerId, CancellationToken ct = default) =>
         AssetIds("SELECT asset_id FROM vault_asset_performers WHERE performer_id = @id ORDER BY asset_id;", performerId, ct);
-
-    public Task<IReadOnlyList<Guid>> GetAssetIdsOfStudioAsync(Guid studioId, CancellationToken ct = default) =>
-        AssetIds("SELECT asset_id FROM vault_asset_studios WHERE studio_id = @id ORDER BY asset_id;", studioId, ct);
-
-    public Task<IReadOnlyList<Guid>> GetAssetIdsOfTagAsync(Guid tagId, CancellationToken ct = default) =>
-        AssetIds("SELECT asset_id FROM vault_asset_tags WHERE tag_id = @id ORDER BY asset_id;", tagId, ct);
 
     private Task<IReadOnlyList<Guid>> AssetIds(string sql, Guid id, CancellationToken ct)
     {

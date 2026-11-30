@@ -32,27 +32,6 @@ public sealed class AssetExportService : IAssetExportService
         _logger = logger;
     }
 
-    public async Task ReconcileAllArtworkAsync(CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        var rows = conn.Query<(string EntityId, string EntityType, string AssetType)>($"""
-            SELECT DISTINCT {GuidSql.EntityIdProjection} AS EntityId,
-                            entity_type AS EntityType,
-                            asset_type AS AssetType
-            FROM entity_assets
-            WHERE asset_class = 'Artwork'
-            ORDER BY entity_type, entity_id, asset_type;
-            """).ToList();
-
-        foreach (var row in rows)
-        {
-            ct.ThrowIfCancellationRequested();
-            await ReconcileArtworkAsync(row.EntityId, row.EntityType, row.AssetType, ct);
-        }
-    }
-
     public async Task ReconcileArtworkAsync(
         string entityId,
         string entityType,
