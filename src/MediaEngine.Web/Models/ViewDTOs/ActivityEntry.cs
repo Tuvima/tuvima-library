@@ -20,6 +20,5 @@ public enum ActivityKind
     PersonEnriched,
     IngestionProgress,
     ServerStatus,
-    WatchFolderChanged,
     Error,
 }

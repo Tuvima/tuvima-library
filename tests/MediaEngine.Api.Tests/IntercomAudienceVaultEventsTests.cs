@@ -85,7 +85,6 @@ public sealed class IntercomAudienceVaultEventsTests : IDisposable
         var work = new Guid("aaaaaaaa-0000-0000-0000-000000000002");
         var now = DateTimeOffset.UtcNow;
         yield return Case(SignalREvents.IngestionStarted, new IngestionStartedEvent(VaultFile, now));
-        yield return Case(SignalREvents.IngestionHashed, new IngestionHashedEvent(VaultFile, "hash", 10, TimeSpan.Zero));
         yield return Case(SignalREvents.IngestionCompleted, new IngestionCompletedEvent(VaultFile, "Videos", now));
         yield return Case(SignalREvents.IngestionCompleted, new AutoOrganizedIngestionCompletedEvent(VaultFile, "Videos", now));
         yield return Case(SignalREvents.IngestionFailed, new IngestionFailedEvent(VaultFile, "Unreadable", now));
@@ -97,14 +96,11 @@ public sealed class IntercomAudienceVaultEventsTests : IDisposable
         yield return Case(SignalREvents.MetadataHarvested, new RetailMetadataHarvestedEvent(asset, "scope", "group", "stash", "id", ["title"]));
         yield return Case(SignalREvents.MetadataHarvested, new WikidataMetadataHarvestedEvent(asset, "scope", "group", "wikidata", ["title"]));
         yield return Case(SignalREvents.MetadataHarvested, new ReclassifiedMetadataHarvestedEvent(asset, "Videos"));
-        yield return Case(SignalREvents.HydrationStageCompleted, new HydrationStageCompletedEvent(asset, 1, 3, "stash"));
         yield return Case(SignalREvents.ReviewItemCreated, new ReviewItemCreatedEvent(Guid.NewGuid(), work, "LowConfidence", "Secret"));
         yield return Case(SignalREvents.ReviewItemResolved, new ReviewItemResolvedEvent(Guid.NewGuid(), work, "Resolved"));
         yield return Case(SignalREvents.ReviewItemResolved, new ReviewItemResolvedSupplementaryEvent(Guid.NewGuid(), asset, "Resolved"));
         yield return Case(SignalREvents.ReviewItemResolved, new EntityReviewResolvedEvent(work, "Resolved"));
         yield return Case(SignalREvents.FolderHealthChanged, new FolderHealthChangedEvent(VaultFolder, true, true, true, now));
-        yield return Case(SignalREvents.WatchFolderActive, new WatchFolderActiveEvent(VaultFolder + "/new", now));
-        yield return Case(SignalREvents.InitialSweepStarted, new InitialSweepStartedEvent([OrdinaryFile, VaultFolder], now));
         yield return Case(SignalREvents.LibraryItemsRemoved, new LibraryItemsRemovedEvent([work], [asset]));
     }
 
@@ -351,7 +347,6 @@ public sealed class IntercomAudienceVaultEventsTests : IDisposable
         RetailMetadataHarvestedEvent value => value with { EntityId = _vaultAsset },
         WikidataMetadataHarvestedEvent value => value with { EntityId = _vaultAsset },
         ReclassifiedMetadataHarvestedEvent value => value with { EntityId = _vaultAsset },
-        HydrationStageCompletedEvent value => value with { EntityId = _vaultAsset },
         ReviewItemCreatedEvent value => value with { EntityId = _vaultWork },
         ReviewItemResolvedEvent value => value with { EntityId = _vaultWork },
         ReviewItemResolvedSupplementaryEvent value => value with { EntityId = _vaultAsset },

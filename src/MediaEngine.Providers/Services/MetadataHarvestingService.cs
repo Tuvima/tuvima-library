@@ -510,12 +510,6 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
                 Detail = $"Fictional entity \"{label}\" enriched from Wikidata",
             }, ct).ConfigureAwait(false);
 
-            // Publish SignalR event.
-            await _eventPublisher.PublishAsync(
-                SignalREvents.FictionalEntityEnriched,
-                new FictionalEntityEnrichedEvent(request.EntityId, label, entitySubType, universeQid),
-                ct).ConfigureAwait(false);
-
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
