@@ -115,12 +115,12 @@ public sealed class MovieSeriesRowTests : AsyncBunitContext
 
         var cut = Render<DetailPage>(p => p.Add(page => page.Model, model));
 
-        var row = cut.Find("#detail-primary-module .app-collapsible-row");
+        var row = cut.Find("#detail-primary-module .app-section-row");
         Assert.False(row.ClassList.Contains("is-collapsed"));
-        Assert.Null(row.QuerySelector("button.app-collapsible-row__toggle"));
+        Assert.Null(row.QuerySelector("button.app-section-row__toggle"));
         // No group name or count at the top of the page (issue 1172): the count sits under the list.
-        Assert.Null(row.QuerySelector(".app-collapsible-row__title"));
-        Assert.Null(row.QuerySelector(".app-collapsible-row__summary"));
+        Assert.Null(row.QuerySelector(".app-section-row__title"));
+        Assert.Null(row.QuerySelector(".app-section-row__summary"));
         Assert.Equal("28 Days Later", row.GetAttribute("aria-label"));
         Assert.Contains("owned", cut.Find("#detail-primary-module .tl-detail-owned-line").TextContent);
     }
