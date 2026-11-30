@@ -120,7 +120,7 @@ public sealed partial class IngestionEngine
         if (_options.AutoOrganize && !string.IsNullOrWhiteSpace(_options.LibraryRoot))
         {
             var dryRunTemplate = _options.ResolveTemplate(candidate.DetectedMediaType?.ToString());
-            var dryRunLibrary = _libraryFolderResolver?.ResolveForPath(filePath);
+            var dryRunLibrary = _libraryFolderResolver.ResolveForPath(filePath);
             var relative = LibraryOrganizationPath.Calculate(_organizer, candidate, dryRunLibrary, dryRunTemplate);
             // The template names the path inside the type's own folder, including the filename.
             var destPath = Path.Combine(
@@ -264,7 +264,7 @@ public sealed partial class IngestionEngine
             return;
         }
 
-        var reorgLibrary = _libraryFolderResolver?.ResolveForPath(currentPath);
+        var reorgLibrary = _libraryFolderResolver.ResolveForPath(currentPath);
         bool filesAsOther = string.Equals(
             LibraryOrganizationPath.FilingCategory(reorgLibrary, mediaType),
             LibraryOrganizationPath.UnknownCategory,
@@ -402,18 +402,18 @@ public sealed partial class IngestionEngine
     /// </summary>
     private bool MayTidyFolder(string folder)
     {
-        var resolved = _libraryFolderResolver?.ResolveSourceForPath(folder);
+        var resolved = _libraryFolderResolver.ResolveSourceForPath(folder);
         if (resolved is null)
         {
             return true;
         }
 
-        return _sourceMutationPolicyGate?.Evaluate(new SourceMutationRequest
+        return _sourceMutationPolicyGate.Evaluate(new SourceMutationRequest
         {
             Source = FileSourceMutationPolicyFactory.Create(resolved.Library, resolved.Source, allowDelete: true),
             Mutation = SourceMutationKind.Delete,
             Path = Path.Combine(folder, "cover.jpg"),
-        }).Allowed ?? false;
+        }).Allowed;
     }
 
     /// <summary>
@@ -460,7 +460,7 @@ public sealed partial class IngestionEngine
         var previous = existing.FilePathRoot;
         await _assetRepo.UpdateFilePathAsync(existing.Id, candidate.Path, ct).ConfigureAwait(false);
         existing.FilePathRoot = candidate.Path;
-        if (_libraryFolderResolver?.ResolveSourceForPath(candidate.Path) is { } resolved
+        if (_libraryFolderResolver.ResolveSourceForPath(candidate.Path) is { } resolved
             && !string.Equals(existing.LibraryId, resolved.Library.Id, StringComparison.OrdinalIgnoreCase))
         {
             await _assetRepo.SetLibraryIdAsync(existing.Id, resolved.Library.Id, ct).ConfigureAwait(false);
@@ -838,8 +838,8 @@ public sealed partial class IngestionEngine
         }
 
         var library = candidate.Intake?.HasDestinationHint == true
-            ? _libraryFolderResolver?.ResolveById(candidate.Intake.DestinationLibraryId!)
-            : _libraryFolderResolver?.ResolveForPath(candidate.Path);
+            ? _libraryFolderResolver.ResolveById(candidate.Intake.DestinationLibraryId!)
+            : _libraryFolderResolver.ResolveForPath(candidate.Path);
         return await _vaultHook.IsVaultLibraryAsync(library?.Id, ct).ConfigureAwait(false);
     }
 
@@ -856,7 +856,7 @@ public sealed partial class IngestionEngine
             return true;
         }
 
-        return await _vaultHook.IsVaultLibraryAsync(_libraryFolderResolver?.ResolveForPath(path)?.Id, ct).ConfigureAwait(false);
+        return await _vaultHook.IsVaultLibraryAsync(_libraryFolderResolver.ResolveForPath(path)?.Id, ct).ConfigureAwait(false);
     }
 
     /// <summary>True for an ingestion event that names a file currently being processed from a Vault library.</summary>

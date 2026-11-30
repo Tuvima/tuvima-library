@@ -27,6 +27,7 @@ using MediaEngine.Providers.Workers;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Services;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -1206,7 +1207,7 @@ public sealed class DurablePipelineTests : IDisposable
         var retailScoring = new FixedScoreRetailScoringService(compositeScore: 0.92);
         var configLoader = new MinimalConfigurationLoader();
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateOutcomeFactory(),
@@ -1259,7 +1260,7 @@ public sealed class DurablePipelineTests : IDisposable
         var bridgeIdHelper = new BridgeIdHelper(configLoader);
 
         var workRepoLocal = new WorkRepository(_dbFactory.Connection);
-        var worker = new WikidataBridgeWorker(
+        var worker = PipelineWorkerFactory.WikidataBridge(
             jobRepo,
             wikidataCandidates,
             CreateOutcomeFactory(),
@@ -1840,7 +1841,7 @@ public sealed class DurablePipelineTests : IDisposable
         ILogger<IngestionEngine>? logger = null,
         IMediaEntityChainFactory? chainFactory = null,
         ISourceMutationPolicyGate? mutationGate = null) =>
-        new(
+        IngestionEngineFactory.Create(
             _watcher,
             debounce,
             _hasher,

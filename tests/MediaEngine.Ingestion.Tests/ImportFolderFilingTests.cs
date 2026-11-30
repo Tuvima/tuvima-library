@@ -596,7 +596,7 @@ public sealed class ImportFolderFilingTests : IDisposable
 
         // Filing: the gate is asked about both ends before the mover runs.
         var gate = autoOrganize.IndexOf("if (!CanMoveBetween(sourcePath, destPath, destination))", StringComparison.Ordinal);
-        var move = autoOrganize.IndexOf("_importMover!.MoveAsync(", StringComparison.Ordinal);
+        var move = autoOrganize.IndexOf("_importMover.MoveAsync(", StringComparison.Ordinal);
         Assert.True(gate >= 0 && move > gate);
 
         // Duplicates: only the import copy is deleted, and only after the gate allows it.

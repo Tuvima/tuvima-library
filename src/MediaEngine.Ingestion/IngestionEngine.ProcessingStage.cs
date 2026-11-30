@@ -98,11 +98,6 @@ public sealed partial class IngestionEngine
         bool clearWhenEmpty,
         CancellationToken ct)
     {
-        if (_arrayRepo is null)
-        {
-            return;
-        }
-
         var materialized = claims as IReadOnlyCollection<MetadataClaim> ?? claims.ToList();
         foreach (var key in LocalArrayKeys)
         {
@@ -131,15 +126,15 @@ public sealed partial class IngestionEngine
         try
         {
             var result = await _processors.ProcessAsync(filePath, ct).ConfigureAwait(false);
-            if (ResolveAudiobookHintRoot(_libraryFolderResolver?.ResolveForPath(filePath), filePath) is { } audiobookSource)
+            if (ResolveAudiobookHintRoot(_libraryFolderResolver.ResolveForPath(filePath), filePath) is { } audiobookSource)
             {
                 result = Services.AudiobookFolderHints.Apply(result, audiobookSource);
             }
-            if (ResolveVideosRoot(_libraryFolderResolver?.ResolveForPath(filePath), filePath) is { } videosRoot)
+            if (ResolveVideosRoot(_libraryFolderResolver.ResolveForPath(filePath), filePath) is { } videosRoot)
             {
-                result = _videoReader!.Apply(result, videosRoot);
+                result = _videoReader.Apply(result, videosRoot);
                 // A file read again that has a YouTube ID is looked up on YouTube like a newly added one, under the same gates.
-                result = await MergeYoutubeLookupAsync(result, _libraryFolderResolver?.ResolveForPath(filePath), ct).ConfigureAwait(false);
+                result = await MergeYoutubeLookupAsync(result, _libraryFolderResolver.ResolveForPath(filePath), ct).ConfigureAwait(false);
             }
             if (result.IsCorrupt)
             {
@@ -388,8 +383,7 @@ public sealed partial class IngestionEngine
 
         // Step 6b: a person moved this file from Extras to an episode (Extras spec WP4). Their season and episode win over anything
         // the file name says, so the file is identified as that episode of its show.
-        if (_extrasScanner is not null
-            && !context.IsVault
+        if (!context.IsVault
             && await _extrasScanner.GetEpisodePlacementAsync(candidate.Path, ct).ConfigureAwait(false) is { } placement)
         {
             result = WithPlacement(result, placement);

@@ -117,7 +117,7 @@ public sealed partial class RetailMatchWorker
         // The generic provider waterfall now starts with TVDB's exact aired
         // show/season/episode lookup. Existing TMDB-only installations retain
         // the established grouped TMDB path below.
-        if (_tvdbClient?.IsConfigured("tvdb") == true
+        if (_tvdbClient.IsConfigured("tvdb")
             && ProviderExecutionFilter.IsEnabled("tvdb", GetExecutionSnapshot().Providers))
         {
             foreach (var job in groupJobs)
@@ -484,8 +484,7 @@ public sealed partial class RetailMatchWorker
 
             if (lineage is not null)
             {
-                if (_episodeCredits is not null
-                    && int.TryParse(candidateSeasonNum, out var creditSeason)
+                if (int.TryParse(candidateSeasonNum, out var creditSeason)
                     && int.TryParse(candidateEpisodeNum, out var creditEpisode))
                 {
                     var evidence = await _tmdbClient.FetchEpisodeCreditsAsync(tvId, creditSeason,
@@ -521,11 +520,8 @@ public sealed partial class RetailMatchWorker
                 await _postPipeline.EvaluateAndOrganizeAsync(
                     job.EntityId, job.Id, wikidataQid: null, ct)
                     .ConfigureAwait(false);
-                if (_coverArtWorker is not null)
-                {
-                    await _coverArtWorker.DownloadAndPersistAsync(job.EntityId, wikidataQid: null, ct)
-                        .ConfigureAwait(false);
-                }
+                await _coverArtWorker.DownloadAndPersistAsync(job.EntityId, wikidataQid: null, ct)
+                    .ConfigureAwait(false);
             }
             catch (Exception orgEx) when (orgEx is not OperationCanceledException)
             {
@@ -941,11 +937,6 @@ public sealed partial class RetailMatchWorker
         Guid episodeWorkId,
         CancellationToken ct)
     {
-        if (_entityAssetRepo is null || _assetPaths is null)
-        {
-            return;
-        }
-
         var stillUrl = RetailRequestBuilder.BuildTmdbEpisodeStillUrl(episode["still_path"]?.GetValue<string>());
         if (string.IsNullOrWhiteSpace(stillUrl))
         {
@@ -984,9 +975,7 @@ public sealed partial class RetailMatchWorker
         }
 
         byte[] bytes;
-        var sourceCachedPath = _imageCache is null
-            ? null
-            : await _imageCache.FindBySourceUrlAsync(stillUrl, ct);
+        var sourceCachedPath = await _imageCache.FindBySourceUrlAsync(stillUrl, ct);
         if (!string.IsNullOrWhiteSpace(sourceCachedPath) && File.Exists(sourceCachedPath))
         {
             bytes = await File.ReadAllBytesAsync(sourceCachedPath, ct);
@@ -1054,14 +1043,11 @@ public sealed partial class RetailMatchWorker
             DeleteManagedEpisodeStillFiles(stale);
         }
 
-        if (_assetExportService is not null)
-        {
-            await _assetExportService.ReconcileArtworkAsync(
-                variant.EntityId,
-                variant.EntityType,
-                variant.AssetTypeValue,
-                ct);
-        }
+        await _assetExportService.ReconcileArtworkAsync(
+            variant.EntityId,
+            variant.EntityType,
+            variant.AssetTypeValue,
+            ct);
 
         _logger.LogInformation(
             "TV: downloaded TMDB episode still for Work {EpisodeWorkId} ({Bytes} bytes)",
@@ -1076,12 +1062,6 @@ public sealed partial class RetailMatchWorker
         CancellationToken ct)
     {
         AssetPathService.EnsureDirectory(destinationPath);
-
-        if (_imageCache is null)
-        {
-            await BoundedHttpContent.WriteFileAtomicallyAsync(destinationPath, bytes, ct);
-            return;
-        }
 
         var hash = Hashing.Sha256Hex(bytes);
         var cachedPath = await _imageCache.FindByHashAsync(hash, ct);

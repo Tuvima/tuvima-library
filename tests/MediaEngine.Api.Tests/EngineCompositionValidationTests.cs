@@ -122,7 +122,7 @@ public sealed class EngineCompositionValidationTests
                 && descriptor.ImplementationType == typeof(MediaEngine.Api.Services.Backups.WaitingStateReattachHostedService));
     }
 
-    private static ServiceCollection BuildFullComposition()
+    internal static ServiceCollection BuildFullComposition()
     {
         var repoRoot = FindRepoRoot();
         var configuration = new ConfigurationManager();

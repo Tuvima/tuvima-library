@@ -25,7 +25,7 @@ public sealed class ApplicationEventAcceptanceTests
         var clients = new RecordingHubClients(() => Assert.Single(producer.Values));
         await using var sender = new LiveUpdateSender(new RecordingHub(clients), audiences, new AllowedAudience(),
             NullLogger<LiveUpdateSender>.Instance, new LiveUpdateSenderOptions());
-        var publisher = new SignalREventPublisher(sender, projection, NullLogger<SignalREventPublisher>.Instance);
+        var publisher = new SignalREventPublisher(sender, projection, NullLogger<SignalREventPublisher>.Instance, new RecordingActivityRunRecorder());
 
         await publisher.PublishAsync(SignalREvents.IngestionStarted,
             new IngestionStartedEvent("private-path", DateTimeOffset.UtcNow));

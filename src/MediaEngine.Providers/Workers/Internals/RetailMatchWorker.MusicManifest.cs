@@ -53,8 +53,7 @@ public sealed partial class RetailMatchWorker
         IReadOnlyDictionary<string, string> bridgeIds,
         CancellationToken ct)
     {
-        if (_musicBrainzReleaseClient is null
-            || !bridgeIds.TryGetValue(BridgeIdKeys.MusicBrainzReleaseId, out var trackReleaseId)
+        if (!bridgeIds.TryGetValue(BridgeIdKeys.MusicBrainzReleaseId, out var trackReleaseId)
             || string.IsNullOrWhiteSpace(trackReleaseId))
         {
             return;

@@ -66,9 +66,9 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
         ".log", ".db", ".db-wal", ".db-shm", ".lnk", ".ini", ".cfg",
     };
 
-    private readonly PlaybackInspectionWriter? _playbackInspection;
-    private readonly MediaInspectionReviewRecorder? _inspectionReviews;
-    private readonly ICanonicalValueArrayRepository? _arrayRepo;
+    private readonly PlaybackInspectionWriter _playbackInspection;
+    private readonly MediaInspectionReviewRecorder _inspectionReviews;
+    private readonly ICanonicalValueArrayRepository _arrayRepo;
     private readonly IFileWatcher _watcher;
     private readonly DebounceQueue _debounce;
     private readonly IAssetHasher _hasher;
@@ -85,9 +85,9 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
     // (never mutated) when the libraries configuration is saved; every other setting stays as read at startup.
     // See IngestionEngine.WatchedFolders.cs.
     private volatile IngestionOptions _folderOptions;
-    private readonly IOptionsMonitor<IngestionOptions>? _optionsMonitor;
+    private readonly IOptionsMonitor<IngestionOptions> _optionsMonitor;
     private readonly ILogger<IngestionEngine> _logger;
-    private readonly OnboardingActivationGate? _onboardingGate;
+    private readonly OnboardingActivationGate _onboardingGate;
 
     // Phase 9: claim/canonical persistence + external metadata harvesting.
     private readonly IMetadataClaimRepository _claimRepo;
@@ -96,14 +96,14 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
 
     // Collection ? Work ? Edition scaffold creation.
     private readonly IMediaEntityChainFactory _chainFactory;
-    private readonly IVideoLibraryReader? _videoReader;
-    private readonly VideoStillFrameService? _videoFrames;
-    private readonly IVideoOnlineLookup? _videoLookup;
-    private readonly IProviderAudienceGate? _audienceGate;
-    private readonly UnmatchedFileMarker? _unmatchedMarker;
+    private readonly IVideoLibraryReader _videoReader;
+    private readonly VideoStillFrameService _videoFrames;
+    private readonly IVideoOnlineLookup _videoLookup;
+    private readonly IProviderAudienceGate _audienceGate;
+    private readonly UnmatchedFileMarker _unmatchedMarker;
 
     // The waiting mark of a library move: events on the old or new place of a file being moved belong to the move (batched write-back D11).
-    private readonly IFileMoveInProgress? _moveInProgress;
+    private readonly IFileMoveInProgress _moveInProgress;
     private readonly IVaultIngestionHook _vaultHook;
 
     // Paths of files being processed from a Vault library right now; their ingestion events are never published.
@@ -138,8 +138,8 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
     // Durable identity pipeline — creates identity_jobs rows for the three-stage
     // retail-first identity pipeline (RetailMatchWorker ? WikidataBridgeWorker ? QuickHydrationWorker).
     private readonly IIdentityJobRepository _identityJobRepo;
-    private readonly IMediaOperationTracker? _operationTracker;
-    private readonly IMediaOperationRepository? _operationRepository;
+    private readonly IMediaOperationTracker _operationTracker;
+    private readonly IMediaOperationRepository _operationRepository;
     private readonly IMediaTypeResolver _mediaTypeResolver;
     private readonly IDuplicateResolver _duplicateResolver;
     private readonly IIngestionLogScribe _ingestionLogScribe;
@@ -148,9 +148,9 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
     private readonly OrganizeStageDependencies _organizeStageDependencies;
     private readonly WriteBackStageDependencies _writeBackStageDependencies;
     private readonly IdentityJobStageDependencies _identityStageDependencies;
-    private readonly ILibraryFolderResolver? _libraryFolderResolver;
-    private readonly IImportFolderService? _importFolders;
-    private readonly IImportFolderFiler? _importFiler;
+    private readonly ILibraryFolderResolver _libraryFolderResolver;
+    private readonly IImportFolderService _importFolders;
+    private readonly IImportFolderFiler _importFiler;
     private readonly IReadOnlyList<IIngestionStage> _ingestionStages;
 
     // Centralized concurrency guard (Principle 5: formalized lock hierarchy).
@@ -210,26 +210,26 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
         WriteBackStageDependencies writeBackStageDependencies,
         IdentityJobStageDependencies identityStageDependencies,
         IVaultIngestionHook vaultHook,
-        IMediaOperationTracker? operationTracker = null,
-        IMediaOperationRepository? operationRepository = null,
-        ILibraryFolderResolver? libraryFolderResolver = null,
-        ISourceMutationPolicyGate? sourceMutationPolicyGate = null,
-        OnboardingActivationGate? onboardingGate = null,
-        PlaybackInspectionWriter? playbackInspection = null,
-        ICanonicalValueArrayRepository? arrayRepo = null,
-        IImportFolderService? importFolders = null,
-        IImportFolderFiler? importFiler = null,
-        IOptionsMonitor<IngestionOptions>? optionsMonitor = null,
-        MediaInspectionReviewRecorder? inspectionReviews = null,
-        IExcludedSourceFileFilter? excludedFileFilter = null,
-        IVideoLibraryReader? videoReader = null,
-        VideoStillFrameService? videoFrames = null,
-        IVideoOnlineLookup? videoLookup = null,
-        IProviderAudienceGate? audienceGate = null,
-        IFileMoveInProgress? moveInProgress = null,
-        UnmatchedFileMarker? unmatchedMarker = null,
-        IItemExtrasScanner? extrasScanner = null,
-        IIdentificationSourceGate? identificationGate = null)
+        IMediaOperationTracker operationTracker,
+        IMediaOperationRepository operationRepository,
+        ILibraryFolderResolver libraryFolderResolver,
+        ISourceMutationPolicyGate sourceMutationPolicyGate,
+        OnboardingActivationGate onboardingGate,
+        PlaybackInspectionWriter playbackInspection,
+        ICanonicalValueArrayRepository arrayRepo,
+        IImportFolderService importFolders,
+        IImportFolderFiler importFiler,
+        MediaInspectionReviewRecorder inspectionReviews,
+        IExcludedSourceFileFilter excludedFileFilter,
+        IVideoLibraryReader videoReader,
+        VideoStillFrameService videoFrames,
+        IVideoOnlineLookup videoLookup,
+        IProviderAudienceGate audienceGate,
+        IFileMoveInProgress moveInProgress,
+        UnmatchedFileMarker unmatchedMarker,
+        IItemExtrasScanner extrasScanner,
+        IIdentificationSourceGate identificationGate,
+        IOptionsMonitor<IngestionOptions> optionsMonitor)
     {
         _identificationGate = identificationGate;
         _extrasScanner = extrasScanner;
@@ -306,7 +306,7 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (_onboardingGate is not null && !_onboardingGate.IsComplete)
+        if (!_onboardingGate.IsComplete)
         {
             _logger.LogInformation("Ingestion is waiting for first-run setup to complete");
             await _onboardingGate.WaitAsync(stoppingToken).ConfigureAwait(false);
@@ -350,7 +350,7 @@ public sealed partial class IngestionEngine : BackgroundService, IIngestionEngin
 
         // -- Step 3: Start watching + initial scan ------------------------
         // The import folder, when one is set, gets its per-type folders (never the folder itself, so an offline drive stays offline).
-        _importFolders?.EnsureSubfolders();
+        _importFolders.EnsureSubfolders();
 
         // From here on a saved change to the library folders starts or stops watching straight away.
         SubscribeToFolderChanges();

@@ -46,10 +46,10 @@ public sealed class RetailMatchWriter(
     IEnumerable<IExternalMetadataProvider> externalProviders,
     ILoggerFactory loggerFactory,
     IExternalLookupGuard lookupGuard,
-    EditorProviderNames? providerNames = null) : IRetailMatchWriter
+    EditorProviderNames providerNames) : IRetailMatchWriter
 {
     /// <summary>The lookup from a provider key to its product name; History lines use it so a code name never reaches the History tab.</summary>
-    internal EditorProviderNames? ProviderNames => providerNames;
+    internal EditorProviderNames ProviderNames => providerNames;
 
     internal IMetadataClaimRepository ClaimRepo => claimRepo;
     internal ICanonicalValueRepository CanonicalRepo => canonicalRepo;

@@ -18,10 +18,8 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task<ProcessorResult> MergeYoutubeLookupAsync(ProcessorResult result, LibraryFolderEntry? library, CancellationToken ct)
     {
-        if (_videoLookup is null
-            || _videoReader is null
-            || library?.AsksYoutube != true
-            || (_audienceGate is not null && !await _audienceGate.MayAskAboutLibraryAsync("youtube", library.Id, ct).ConfigureAwait(false))
+        if (library?.AsksYoutube != true
+            || !await _audienceGate.MayAskAboutLibraryAsync("youtube", library.Id, ct).ConfigureAwait(false)
             || result.Claims.FirstOrDefault(claim => claim.Key == MetadataFieldConstants.YoutubeVideoId)?.Value is not { } youtubeId
             || await _videoLookup.LookupAsync(youtubeId, ct).ConfigureAwait(false) is not { } online)
         {
@@ -38,8 +36,7 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task MarkYoutubeFileWithoutIdUnmatchedAsync(IngestionPipelineContext context, CancellationToken ct)
     {
-        if (_unmatchedMarker is null
-            || context.IsVault
+        if (context.IsVault
             || context.ResolvedMediaType != MediaType.Videos
             || context.Library is not { LookupMode: LibraryLookupMode.YouTube, Id: { Length: > 0 } libraryId }
             || context.ProcessorResult is not { } result

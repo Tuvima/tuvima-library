@@ -33,16 +33,18 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
     private readonly IEventPublisher _publisher;
     private readonly IOrganizationGate _gate;
     private readonly IngestionOptions _options;
-    private readonly IEntityAssetRepository? _entityAssetRepo;
-    private readonly IWorkRepository? _workRepo;
-    private readonly IMediaAssetCoverageRepository? _coverageRepo;
-    private readonly AssetPathService? _assetPathService;
-    private readonly ILibraryFolderResolver? _libraryResolver;
+    private readonly IEntityAssetRepository _entityAssetRepo;
+    private readonly IWorkRepository _workRepo;
+    private readonly IMediaAssetCoverageRepository _coverageRepo;
+    private readonly AssetPathService _assetPathService;
+    private readonly ILibraryFolderResolver _libraryResolver;
     private readonly ISourceMutationPolicyGate _sourceMutationGate;
-    private readonly IImportFolderService? _importFolders;
-    private readonly ImportFileMover? _importMover;
-    private readonly ImportFilingJournal? _importJournal;
-    private readonly SidecarMover? _sidecars;
+    private readonly IImportFolderService _importFolders;
+    private readonly ImportFileMover _importMover;
+    private readonly ImportFilingJournal _importJournal;
+    private readonly SidecarMover _sidecars;
+    // The one helper that stays optional by design: with a filing queue, a move waits for the next run (batched filing); without one, the
+    // move happens at once. Callers that must move at once also pass `immediate`. The Engine always registers the queue.
     private readonly IFilingQueue? _filingQueue;
     private readonly IFilingHold _filingHold;
 
@@ -61,21 +63,23 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         IOrganizationGate gate,
         IOptions<IngestionOptions> options,
         ILogger<AutoOrganizeService> logger,
-        IEntityAssetRepository? entityAssetRepo = null,
-        IWorkRepository? workRepo = null,
-        AssetPathService? assetPathService = null,
-        ILibraryFolderResolver? libraryResolver = null,
-        ISourceMutationPolicyGate? sourceMutationGate = null,
-        IMediaAssetCoverageRepository? coverageRepo = null,
-        IImportFolderService? importFolders = null,
-        ImportFileMover? importMover = null,
-        ImportFilingJournal? importJournal = null,
-        SidecarMover? sidecars = null,
-        IFilingQueue? filingQueue = null,
-        IFilingHold? filingHold = null)
+        IEntityAssetRepository entityAssetRepo,
+        IWorkRepository workRepo,
+        AssetPathService assetPathService,
+        ILibraryFolderResolver libraryResolver,
+        ISourceMutationPolicyGate sourceMutationGate,
+        IMediaAssetCoverageRepository coverageRepo,
+        IImportFolderService importFolders,
+        ImportFileMover importMover,
+        ImportFilingJournal importJournal,
+        SidecarMover sidecars,
+        IFilingHold filingHold,
+        IFilingQueue? filingQueue = null)
     {
+        // Every service helper but the filing queue is required (health pass WP5): a missing one fails when the Engine starts
+        // instead of filing quietly skipping import folders, sidecars, the journal or the source gate.
         _filingQueue = filingQueue;
-        _filingHold = filingHold ?? new NoFilingHold();
+        _filingHold = filingHold;
         _sidecars = sidecars;
         _importJournal = importJournal;
         _importFolders = importFolders;
@@ -93,7 +97,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         _workRepo = workRepo;
         _assetPathService = assetPathService;
         _libraryResolver = libraryResolver;
-        _sourceMutationGate = sourceMutationGate ?? new SourceMutationPolicyGate();
+        _sourceMutationGate = sourceMutationGate;
         _logger = logger;
     }
 
@@ -116,7 +120,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         }
 
         // A file in the Import folder is filed into its type's one managed folder, or left exactly where it is.
-        if (_importFolders is not null && _importMover is not null && _importFolders.IsInImportFolder(asset.FilePathRoot))
+        if (_importFolders.IsInImportFolder(asset.FilePathRoot))
         {
             await _importFilingGate.WaitAsync(ct).ConfigureAwait(false);
             try
@@ -142,9 +146,9 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         // Side-by-side-with-Plex plan §C/§I. When the file belongs to a
         // library marked ReadOnly (the user's "Plex owns this tree" opt-out),
         // we never move, rename, or tag it — we index in place and return.
-        var owningLibrary = _libraryResolver?.ResolveForPath(asset.FilePathRoot)
+        var owningLibrary = _libraryResolver.ResolveForPath(asset.FilePathRoot)
             ?? (asset.LibraryId is { Length: > 0 }
-                ? _libraryResolver?.ResolveById(asset.LibraryId)
+                ? _libraryResolver.ResolveById(asset.LibraryId)
                 : null);
         var libraryRoot = !string.IsNullOrWhiteSpace(owningLibrary?.LibraryRoot)
             ? owningLibrary.LibraryRoot
@@ -193,7 +197,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         // never moved into the New media folder or into any other folder, so a managed folder that is not marked New
         // media keeps its files (it just receives nothing new), and an as-is folder is left exactly as it is. Only a file
         // still waiting in staging is promoted into the New media folder.
-        var owningSource = isInStaging ? null : _libraryResolver?.ResolveSourceForPath(asset.FilePathRoot);
+        var owningSource = isInStaging ? null : _libraryResolver.ResolveSourceForPath(asset.FilePathRoot);
         if (owningSource is not null)
         {
             if (!owningSource.Source.AllowsFileMutation)
@@ -459,7 +463,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         await ApplyRecordedEpisodeRangeAsync(assetId, metadata, mediaType, ct).ConfigureAwait(false);
 
         var fileSize = new FileInfo(asset.FilePathRoot).Length;
-        var destination = _importFolders!.ResolveDestination(mediaType, fileSize);
+        var destination = _importFolders.ResolveDestination(mediaType, fileSize);
         if (!destination.IsReady)
         {
             _logger.LogDebug(
@@ -510,19 +514,18 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
 
         // The intent is written first and removed only once the data store points at the new location, so a crash between
         // the move and the update is finished on the next start (see ImportFolderFiler.RecoverInterruptedFilingsAsync).
-        if (_importJournal is not null
-            && !_importJournal.TryBegin(new ImportFilingIntent(
+        if (!_importJournal.TryBegin(new ImportFilingIntent(
                 assetId, sourcePath, destPath, asset.ContentHash, destination.Library!.Id, DateTimeOffset.UtcNow,
                 DestinationRoot: destination.Source!.Path)))
         {
             return KeptInPlace(asset, "Another pass is already filing it.");
         }
 
-        var finalPath = await _importMover!.MoveAsync(sourcePath, destPath, asset.ContentHash, adoptIdenticalCopy: true, ct: ct,
-            onVerifiedCopy: landed => _importJournal?.MarkLanded(assetId, landed, verifiedInFull: true)).ConfigureAwait(false);
+        var finalPath = await _importMover.MoveAsync(sourcePath, destPath, asset.ContentHash, adoptIdenticalCopy: true, ct: ct,
+            onVerifiedCopy: landed => _importJournal.MarkLanded(assetId, landed, verifiedInFull: true)).ConfigureAwait(false);
         if (finalPath is null)
         {
-            _importJournal?.Complete(assetId);
+            _importJournal.Complete(assetId);
             _logger.LogWarning("Import filing did not move {Id}; it stays in the Import folder: {Source}", assetId, sourcePath);
             return new AssetRefileOutcome(
                 AssetRefileOutcomeKind.Failed, AssetRefileDisposition.Moves, sourcePath,
@@ -535,7 +538,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
             await _assetRepo.SetLibraryIdAsync(assetId, destination.Library.Id, ct).ConfigureAwait(false);
         }
 
-        _importJournal?.Complete(assetId);
+        _importJournal.Complete(assetId);
 
         await MarkPresentedAsync(assetId, ct).ConfigureAwait(false);
 
@@ -634,11 +637,6 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         }
 
         metadata.Remove(MetadataFieldConstants.EpisodeEnd);
-        if (_coverageRepo is null)
-        {
-            return;
-        }
-
         var numbers = await _coverageRepo.ListCoveredEpisodeNumbersAsync(assetId, ct).ConfigureAwait(false);
         if (!EpisodeRangeParser.TryGetUnbrokenRun(numbers, out var first, out var last))
         {
@@ -671,7 +669,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
             DetectedMediaType = mediaType,
         };
         var checkTemplate = _options.ResolveTemplate(mediaType?.ToString());
-        var checkLibrary = library ?? _libraryResolver?.ResolveById(asset.LibraryId ?? "");
+        var checkLibrary = library ?? _libraryResolver.ResolveById(asset.LibraryId ?? "");
         var checkRelative = LibraryOrganizationPath.Calculate(_organizer, checkSynth, checkLibrary, checkTemplate);
         var newDest = Path.GetFullPath(Path.Combine(typeFolder, checkRelative));
 
@@ -743,7 +741,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         if (_filingQueue is not null)
         {
             // Library's own filing waits for the next run with the tags; the file stays where it is, playable (Library setup D62, D63).
-            var resolved = _libraryResolver?.ResolveSourceForPath(oldPath);
+            var resolved = _libraryResolver.ResolveSourceForPath(oldPath);
             await QueueFilingAsync(
                 assetId, oldPath, resolved?.Library.Id ?? library?.Id ?? asset.LibraryId ?? string.Empty, resolved?.Source.Id ?? string.Empty, ct)
                 .ConfigureAwait(false);
@@ -838,7 +836,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         var keptBehind = MoveSidecarFiles(oldPath, relocatedPath);
         await LogKeptBehindAsync(assetId, mediaType, keptBehind, ct).ConfigureAwait(false);
 
-        var sourceRoot = _libraryResolver?.ResolveSourceForPath(oldPath)?.Source.Path;
+        var sourceRoot = _libraryResolver.ResolveSourceForPath(oldPath)?.Source.Path;
         CleanEmptyParents(oldFolder, sourceRoot ?? oldFolder);
 
         _logger.LogInformation(
@@ -883,8 +881,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
     /// </summary>
     private IReadOnlyList<SidecarMoveResult> MoveSidecarFiles(string oldMediaPath, string newMediaPath, ImportDestination? importDestination = null)
     {
-        if (_sidecars is null
-            || string.IsNullOrWhiteSpace(oldMediaPath)
+        if (string.IsNullOrWhiteSpace(oldMediaPath)
             || string.IsNullOrWhiteSpace(newMediaPath)
             || string.Equals(oldMediaPath, newMediaPath, StringComparison.OrdinalIgnoreCase))
         {
@@ -1057,7 +1054,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
 
         // A move inside one managed folder only needs that folder to allow moving and renaming. Receiving a file from
         // somewhere else is what "destination" permission is for.
-        var sameSource = _libraryResolver?.ResolveSourceForPath(sourcePath) is { } from
+        var sameSource = _libraryResolver.ResolveSourceForPath(sourcePath) is { } from
             && _libraryResolver.ResolveSourceForPath(destinationPath) is { } to
             && string.Equals(from.Source.Id, to.Source.Id, StringComparison.OrdinalIgnoreCase);
 
@@ -1072,7 +1069,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
     private bool CanFileFromImport(string sourcePath, string destinationPath, ImportDestination destination)
     {
         var allowed = ImportFolderGate.CanFile(
-            _sourceMutationGate, _importFolders!, sourcePath, destinationPath, destination, out var reason);
+            _sourceMutationGate, _importFolders, sourcePath, destinationPath, destination, out var reason);
         if (!allowed)
         {
             _logger.LogDebug(
@@ -1087,7 +1084,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
         SourceMutationKind mutation,
         bool allowDelete = false)
     {
-        if (_importFolders?.IsInImportFolder(path) == true)
+        if (_importFolders.IsInImportFolder(path))
         {
             // The import folder is not a library source; it has its own policy.
             var importPolicy = _importFolders.CreateImportPolicy(allowDelete);
@@ -1100,7 +1097,7 @@ public sealed partial class AutoOrganizeService : IAutoOrganizeService
                 }).Allowed;
         }
 
-        var resolved = _libraryResolver?.ResolveSourceForPath(path);
+        var resolved = _libraryResolver.ResolveSourceForPath(path);
         FileSourceMutationPolicy? policy = resolved is not null
             ? FileSourceMutationPolicyFactory.Create(
                 resolved.Library,

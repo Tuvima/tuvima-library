@@ -27,9 +27,9 @@ namespace MediaEngine.Ingestion;
 public sealed partial class IngestionEngine
 {
     // What the folder scans and the watcher leave alone: deleted-and-excluded files, files held for a source, and the source folders' write rules.
-    private readonly IExcludedSourceFileFilter? _excludedFileFilter;
-    private readonly IIdentificationSourceGate? _identificationGate;
-    private readonly ISourceMutationPolicyGate? _sourceMutationPolicyGate;
+    private readonly IExcludedSourceFileFilter _excludedFileFilter;
+    private readonly IIdentificationSourceGate _identificationGate;
+    private readonly ISourceMutationPolicyGate _sourceMutationPolicyGate;
 
     private async Task ScanExistingFilesAsync(IReadOnlyList<IngestionScanTarget> targets, CancellationToken ct = default)
     {
@@ -84,7 +84,7 @@ public sealed partial class IngestionEngine
                     }
 
                     // A Movies, TV or Comics file waits until a source that can identify it works (Plugins screens v4 D38).
-                    if (_identificationGate?.IsHeld(filePath) == true)
+                    if (_identificationGate.IsHeld(filePath))
                     {
                         heldForSource++;
                         continue;
@@ -217,7 +217,7 @@ public sealed partial class IngestionEngine
     /// personal photo and video filer and never enter the catalogue pipeline.
     /// </summary>
     private bool ShouldIgnoreScanFile(string filePath) =>
-        IsIgnoredScanFile(filePath) || _importFolders?.IsViewSectionPath(filePath) == true;
+        IsIgnoredScanFile(filePath) || _importFolders.IsViewSectionPath(filePath);
 
     internal static bool IsIgnoredScanFile(string filePath)
     {
@@ -353,7 +353,7 @@ public sealed partial class IngestionEngine
                         }
 
                         // Held files are looked at again on the next sweep, so they are added by themselves once a source works.
-                        if (_identificationGate?.IsHeld(filePath) == true)
+                        if (_identificationGate.IsHeld(filePath))
                         {
                             ignored++;
                             continue;
@@ -517,7 +517,7 @@ public sealed partial class IngestionEngine
             // A picture or a text file is never ingested, but one that appears in or leaves a title's folder changes its Extras.
             if (!string.IsNullOrWhiteSpace(extension))
             {
-                _extrasScanner?.NoteFile(evt.Path);
+                _extrasScanner.NoteFile(evt.Path);
             }
 
             return false;
@@ -743,7 +743,7 @@ public sealed partial class IngestionEngine
             }
 
             // A file added while no source can identify it is left until a later sweep finds a source working.
-            if (evt.EventType != FileEventType.Deleted && _identificationGate?.IsHeld(normalizedPath) == true)
+            if (evt.EventType != FileEventType.Deleted && _identificationGate.IsHeld(normalizedPath))
             {
                 SetAsidePath(evt.Path);
                 continue;

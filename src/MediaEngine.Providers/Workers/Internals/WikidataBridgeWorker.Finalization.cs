@@ -294,14 +294,11 @@ public sealed partial class WikidataBridgeWorker
             ctx.Step = "hydrating the Series manifest";
             await TryHydrateSeriesManifestAsync(job, ctx, lineage, ctx.ResolvedQid, fullClaims, ct);
 
-            if (_collectionFinalization is not null)
-            {
-                ctx.Step = "finalizing collections";
-                await _collectionFinalization.FinalizeAsync(
-                    job.EntityId,
-                    CollectionFinalizationReason.QidResolved,
-                    ct).ConfigureAwait(false);
-            }
+            ctx.Step = "finalizing collections";
+            await _collectionFinalization.FinalizeAsync(
+                job.EntityId,
+                CollectionFinalizationReason.QidResolved,
+                ct).ConfigureAwait(false);
 
             await _postPipeline.EvaluateAndOrganizeAsync(
                 job.EntityId, job.Id, ctx.ResolvedQid, ct);
@@ -591,8 +588,7 @@ public sealed partial class WikidataBridgeWorker
 
     private async Task TryMergeReadWorkIdentitiesAsync(MediaType mediaType, CancellationToken ct)
     {
-        if (_workIdentityReconciliation is null
-            || mediaType is not (MediaType.Books or MediaType.Audiobooks))
+        if (mediaType is not (MediaType.Books or MediaType.Audiobooks))
         {
             return;
         }
@@ -631,7 +627,7 @@ public sealed partial class WikidataBridgeWorker
         IReadOnlyList<ProviderClaim> fullClaims,
         CancellationToken ct)
     {
-        if (_seriesManifestHydration is null || string.IsNullOrWhiteSpace(resolvedQid))
+        if (string.IsNullOrWhiteSpace(resolvedQid))
         {
             return;
         }
