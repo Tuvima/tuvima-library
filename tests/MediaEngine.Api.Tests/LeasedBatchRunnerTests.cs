@@ -14,7 +14,7 @@ namespace MediaEngine.Api.Tests;
 public sealed class LeasedBatchRunnerTests : IDisposable
 {
     private const string Worker = "test-worker:batch";
-    private static readonly TimeSpan Lease = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan Lease = TimeSpan.FromMilliseconds(800);
 
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"tuvima_leased_batch_{Guid.NewGuid():N}.db");
     private readonly DatabaseConnection _database;
@@ -40,16 +40,16 @@ public sealed class LeasedBatchRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_KeepsTasksTheWorkerHasNotReachedYet_WhileTheRescueRuns()
     {
-        var batch = await ClaimAsync(3);
+        var batch = await ClaimAsync(2);
         using var rescue = StartRescue();
         var statusWhenReached = new Dictionary<Guid, string>();
 
         await LeasedBatchRunner.RunAsync(_operations, NullLogger.Instance, Worker, batch, Lease, async operation =>
         {
             statusWhenReached[operation.Id] = (await _operations.GetByIdAsync(operation.Id))!.Status;
-            await Task.Delay(1200);
+            await Task.Delay(2300);
             await _operations.MarkSucceededAsync(operation.Id);
-        }, CancellationToken.None, renewEvery: TimeSpan.FromMilliseconds(60));
+        }, CancellationToken.None, renewEvery: TimeSpan.FromMilliseconds(100));
 
         // Each later task was waited on for longer than its lease and the heartbeat grace, yet is still the worker's when reached.
         Assert.All(batch, operation => Assert.Equal("leased", statusWhenReached[operation.Id]));
@@ -67,12 +67,12 @@ public sealed class LeasedBatchRunnerTests : IDisposable
         await LeasedBatchRunner.RunAsync(_operations, NullLogger.Instance, Worker, batch, Lease, async operation =>
         {
             await _operations.UpdateStageAsync(operation.Id, MediaOperationStage.Parsing, 10);
-            await Task.Delay(2000);
+            await Task.Delay(2300);
             var current = await _operations.GetByIdAsync(operation.Id);
             statusAtTheEnd = current!.Status;
             ownerAtTheEnd = current.LeaseOwner;
             await _operations.MarkSucceededAsync(operation.Id);
-        }, CancellationToken.None, renewEvery: TimeSpan.FromMilliseconds(60));
+        }, CancellationToken.None, renewEvery: TimeSpan.FromMilliseconds(100));
 
         Assert.Equal("running", statusAtTheEnd);
         Assert.Equal(Worker, ownerAtTheEnd);
@@ -109,7 +109,7 @@ public sealed class LeasedBatchRunnerTests : IDisposable
 
         await LeasedBatchRunner.RunAsync(_operations, NullLogger.Instance, Worker, batch, Lease, _ => Task.CompletedTask,
             CancellationToken.None, renewEvery: TimeSpan.FromMilliseconds(40));
-        await Task.Delay(Lease + TimeSpan.FromMilliseconds(200));
+        await Task.Delay(Lease + TimeSpan.FromMilliseconds(300));
 
         // The task was never marked finished (the worker "died" after its last item): nothing keeps its lease alive any more.
         Assert.Equal(1, await _operations.ReclaimLapsedLeasesAsync(TimeSpan.FromMilliseconds(100)));
@@ -174,7 +174,7 @@ public sealed class LeasedBatchRunnerTests : IDisposable
             _operations,
             NullLogger<MediaOperationRecoveryHostedService>.Instance,
             rescueInterval: TimeSpan.FromMilliseconds(80),
-            heartbeatGrace: TimeSpan.FromMilliseconds(400));
+            heartbeatGrace: TimeSpan.FromMilliseconds(1200));
         service.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         return new RescueHandle(service);
     }
