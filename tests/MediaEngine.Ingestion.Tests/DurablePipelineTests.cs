@@ -47,7 +47,7 @@ namespace MediaEngine.Ingestion.Tests;
 ///
 /// No live API calls are made. All external I/O is stubbed.
 /// </summary>
-public sealed class DurablePipelineTests : IDisposable
+public sealed partial class DurablePipelineTests : IDisposable
 {
     // ── Shared temp directory (cleaned up in Dispose) ─────────────────────
 
@@ -1840,9 +1840,10 @@ public sealed class DurablePipelineTests : IDisposable
         IngestionOptions options,
         ILogger<IngestionEngine>? logger = null,
         IMediaEntityChainFactory? chainFactory = null,
-        ISourceMutationPolicyGate? mutationGate = null) =>
+        ISourceMutationPolicyGate? mutationGate = null,
+        IFileWatcher? watcher = null) =>
         IngestionEngineFactory.Create(
-            _watcher,
+            watcher ?? _watcher,
             debounce,
             _hasher,
             _processors,
