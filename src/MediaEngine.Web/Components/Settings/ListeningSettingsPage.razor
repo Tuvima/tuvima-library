@@ -180,16 +180,17 @@ else if (_settings is not null)
         IReadOnlyList<int> options,
         Func<int, Task> changed) => @<AppSettingRow StackOnPhone="true" Label="@title" Helper="@description">
         <Control>
-        <AppIntSelect Value="@value"
-                      ValueChanged="@changed"
-                      Size="AppControlSize.Compact"
-                      Class="listening-preference-row__select"
-                      aria-label="@title">
+        <AppTypedSelect TValue="int"
+                        Value="@value"
+                        ValueChanged="@changed"
+                        PopoverClass="app-select__popover"
+                        Class="app-control app-select app-control--compact listening-preference-row__select"
+                        aria-label="@title">
             @foreach (var option in options)
             {
                 <AppSelectItem T="int" Value="@option">@($"{option} seconds")</AppSelectItem>
             }
-        </AppIntSelect>
+        </AppTypedSelect>
         </Control>
     </AppSettingRow>;
 

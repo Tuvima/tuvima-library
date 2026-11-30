@@ -420,7 +420,6 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppSelect` - the dropdown for a short list of text options; the default choice list (a long, searchable list is `AppAutocomplete`).
 - `AppSelectItem` - one option inside an `AppSelect` or `AppTypedSelect` when an option needs its own markup.
 - `AppTypedSelect` - a dropdown over typed values (enums, ids) with an optional leading mark; use it when the options are not plain strings.
-- `AppIntSelect` - a dropdown whose value is a whole number; a leftover that `AppSelect` replaces.
 - `AppAutocomplete` - a field that searches as you type and picks one suggestion from a list fetched on demand.
 - `AppComboField` - a field that suggests from a fixed list but accepts any text you type; pick it over `AppAutocomplete` when free text is valid.
 - `AppSearchField` - a text field with a search glyph in front (no clear control; `AppFilterRow` with its search has one); use it for a list's search, `AppTextField` for ordinary text.
