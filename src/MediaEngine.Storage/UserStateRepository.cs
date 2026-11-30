@@ -106,37 +106,6 @@ public sealed class UserStateRepository : IUserStateStore
         }, ct);
     }
 
-    /// <inheritdoc/>
-    public Task<IReadOnlyList<UserState>> GetRecentAsync(
-        Guid userId, int limit = 50, CancellationToken ct = default) => GetRecentAuthorizedAsync(userId, null, limit, ct);
-
-    public Task<IReadOnlyList<UserState>> GetRecentAuthorizedAsync(
-        Guid userId, IReadOnlySet<Guid>? authorizedAssetIds, int limit = 50, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        // Without an authorized asset list nothing says whether Vault mode is on, so the Vault is absent (Videos spec D33).
-        var rows = conn.Query<UserStateRow>($"""
-            SELECT user_id AS UserId, asset_id AS AssetId, content_hash AS ContentHash,
-                   progress_pct AS ProgressPct, last_accessed AS LastAccessed,
-                   extended_properties AS ExtendedProperties, revision AS Revision
-            FROM   user_states
-            WHERE  user_id = @userId
-              AND (@unrestricted=1 AND {VaultSql.NotVaultAsset("asset_id")} OR asset_id IN @allowedAssets)
-            ORDER BY last_accessed DESC
-            LIMIT @limit
-            """, new
-        {
-            userId,
-            limit,
-            unrestricted = authorizedAssetIds is null ? 1 : 0,
-            allowedAssets = (authorizedAssetIds ?? new HashSet<Guid>()).Select(GuidSql.ToBlob).ToArray()
-        }).AsList();
-
-        return Task.FromResult<IReadOnlyList<UserState>>(rows.Select(MapRow).ToList());
-    }
-
     // ── Private helpers ──────────────────────────────────────────────────────
 
     private sealed class UserStateRow

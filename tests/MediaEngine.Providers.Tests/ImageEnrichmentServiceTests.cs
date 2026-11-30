@@ -1792,17 +1792,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
 
     private sealed class StubProviderConfigurationRepository : IProviderConfigurationRepository
     {
-        public Task<IReadOnlyList<MediaEngine.Domain.Entities.ProviderConfiguration>> GetAllMaskedAsync(string providerId, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<MediaEngine.Domain.Entities.ProviderConfiguration>>([]);
-
         public Task<string?> GetDecryptedValueAsync(string providerId, string key, CancellationToken ct = default)
             => Task.FromResult<string?>(null);
-
-        public Task UpsertAsync(string providerId, string key, string plaintextValue, bool isSecret, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task DeleteAsync(string providerId, string key, CancellationToken ct = default)
-            => Task.CompletedTask;
     }
 
     private sealed class StubCharacterPortraitRepository : ICharacterPortraitRepository

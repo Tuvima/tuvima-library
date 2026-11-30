@@ -49,7 +49,6 @@ using ProviderStatusResponse = MediaEngine.Contracts.Settings.ProviderStatusDto;
 using ProviderTestResponse = MediaEngine.Contracts.Settings.ProviderTestResultDto;
 using ServerGeneralRequest = MediaEngine.Contracts.Settings.ServerGeneralSettingsDto;
 using ServerGeneralResponse = MediaEngine.Contracts.Settings.ServerGeneralSettingsDto;
-using SettingsCatalogEntryResponse = MediaEngine.Contracts.Settings.SettingsCatalogEntryResponse;
 using SettingsSavedResponse = MediaEngine.Contracts.Settings.SettingsSavedResponse;
 using TestPathRequest = MediaEngine.Contracts.Settings.TestPathRequest;
 using TestPathResponse = MediaEngine.Contracts.Settings.PathTestResultDto;
@@ -1498,68 +1497,6 @@ public static class SettingsEndpoints
         .WithSummary("Saves the Library's friendly name; the network name follows it unless it was set by hand.")
         .Produces<MediaEngine.Contracts.Setup.SetupServerIdentityDto>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
-        .RequireEffectiveAdministrator();
-
-        grp.MapGet("/catalog", () => Results.Ok(new[]
-        {
-            new SettingsCatalogEntryResponse(
-                key: "core",
-                label: "Core runtime",
-                source: "config/core.json",
-                owner: "json",
-                editable: true,
-                role: "Administrator",
-                restart_required: false,
-                deprecated: false),
-            new SettingsCatalogEntryResponse(
-                key: "libraries",
-                label: "Libraries",
-                source: "config/libraries.json",
-                owner: "json",
-                editable: true,
-                role: "Administrator",
-                restart_required: false,
-                deprecated: false),
-            new SettingsCatalogEntryResponse(
-                key: "providers",
-                label: "Providers",
-                source: "config/providers/*.json + config/secrets/*.json",
-                owner: "json",
-                editable: true,
-                role: "Administrator",
-                restart_required: false,
-                deprecated: false),
-            new SettingsCatalogEntryResponse(
-                key: "metadata",
-                label: "Metadata behavior",
-                source: "config/media_types.json, config/scoring.json, config/hydration.json, config/pipelines.json, config/field_priorities.json",
-                owner: "json",
-                editable: true,
-                role: "Administrator",
-                restart_required: false,
-                deprecated: false),
-            new SettingsCatalogEntryResponse(
-                key: "operational-state",
-                label: "Operational state",
-                source: "SQLite: profiles, api_keys, provider_health, review_queue, system_activity, encode_jobs",
-                owner: "sqlite",
-                editable: false,
-                role: "Administrator",
-                restart_required: false,
-                deprecated: false),
-            new SettingsCatalogEntryResponse(
-                key: "ui-palette",
-                label: "UI palette and accent customization",
-                source: "config/ui/palette.json and accent_color fields",
-                owner: "internal",
-                editable: false,
-                role: "None",
-                restart_required: false,
-                deprecated: true),
-        }))
-        .WithName("GetSettingsCatalog")
-        .WithSummary("Returns the canonical settings source-of-truth catalog.")
-        .Produces<SettingsCatalogEntryResponse[]>(StatusCodes.Status200OK)
         .RequireEffectiveAdministrator();
 
         return app;

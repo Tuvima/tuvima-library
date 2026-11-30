@@ -1393,50 +1393,6 @@ public static class CollectionEndpoints
         .RequireClientScope(ClientApiScopes.LibraryRead);
 
         // GET /collections/managed/counts — type → count for stats bar.
-        group.MapPost("/reconcile", async (
-            MediaEngine.Contracts.Collections.CollectionBackfillRequest? body,
-            CollectionBackfillService backfillService,
-            CancellationToken ct) =>
-        {
-            body ??= new MediaEngine.Contracts.Collections.CollectionBackfillRequest();
-            var result = await backfillService.RunAsync(
-                new MediaEngine.Api.Services.CollectionBackfillRequest(body.DryRun, body.BatchSize, body.MaxItems),
-                ct);
-            return Results.Ok(new CollectionBackfillResponse(
-                result.CandidateCount,
-                result.ProcessedCount,
-                result.AssignedCount,
-                result.CreatedCollectionCount,
-                result.AlreadyAssignedCount,
-                result.SkippedCount,
-                result.FailedCount,
-                result.ElapsedMs));
-        })
-        .WithName("ReconcileCollections")
-        .WithSummary("Repairs missing collection shelf assignments for already-ingested media.")
-        .Produces<CollectionBackfillResponse>(StatusCodes.Status200OK)
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.CollectionsWrite);
-
-        group.MapGet("/managed/counts", async (
-            Guid? profileId,
-            IProfileRepository profileRepo,
-            HttpContext httpContext,
-            CollectionCatalogReadService catalogReadService,
-            IDisplayProjectionReadService display,
-            CancellationToken ct) =>
-        {
-            var activeProfile = await ResolveActiveProfileAsync(profileId, profileRepo, httpContext, ct);
-            var allowedWorkIds = await display.LoadVisibleWorkIdsAsync(ct);
-            var counts = (await catalogReadService.GetManagedAsync(activeProfile, ct, allowedWorkIds))
-                .GroupBy(collection => collection.CollectionType)
-                .ToDictionary(grouping => grouping.Key, grouping => grouping.Count());
-            return Results.Ok(counts);
-        })
-        .WithName("GetManagedCollectionCounts")
-        .WithSummary("Returns authored collection count grouped by type for the active profile.")
-        .Produces<Dictionary<string, int>>(StatusCodes.Status200OK)
-        .RequireClientScope(ClientApiScopes.LibraryRead);
-
         // GET /collections/{id}/items?limit=20 — curated item preview.
         group.MapGet("/media-lookup", async (
             string? q,
@@ -1915,83 +1871,6 @@ public static class CollectionEndpoints
         // ── Parameterized Collection endpoints ─────────────────────────────────────────
 
         // GET /collections/resolve/{id}?limit= — evaluate collection rules, return items
-        group.MapGet("/resolve/{id:guid}", async (
-            Guid id,
-            int? limit,
-            ICollectionRepository collectionRepo,
-            ICollectionBrowseReadService browseReadService,
-            ICollectionMediaLookupReadService mediaLookupReadService,
-            IDisplayProjectionReadService display,
-            HttpContext httpContext,
-            CancellationToken ct) =>
-        {
-            var collection = await collectionRepo.GetByIdAsync(id, ct);
-            if (collection is null)
-            {
-                return ApiErrors.NotFound($"Collection '{id}' not found.");
-            }
-
-            var visibleWorkIds = await display.LoadVisibleWorkIdsAsync(ct);
-
-            // For materialized collections, return works directly
-            if (collection.Resolution == CollectionResolution.Materialized)
-            {
-                var collectionWithWorks = await collectionRepo.GetCollectionWithWorksAsync(id, ct);
-                if (collectionWithWorks is null)
-                {
-                    return ApiErrors.NotFound($"Collection '{id}' not found.");
-                }
-
-                var take = limit ?? 0;
-                var authorizedWorks = collectionWithWorks.Works
-                    .Where(work => visibleWorkIds.Contains(work.Id));
-                var works = take > 0 ? authorizedWorks.Take(take).ToList() : authorizedWorks.ToList();
-                var primaryAssetIds = await browseReadService.GetPrimaryAssetIdsAsync(works.Select(w => w.Id), ct);
-                var items = works.Select(w =>
-                {
-                    var dto = w.ToContract();
-                    return new CollectionResolvedItemDto
-                    {
-                        EntityId = w.Id,
-                        Title = GetCanonical(dto, "title") ?? $"Work {w.Id.ToString("N")[..8]}",
-                        Creator = GetCanonical(dto, "author") ?? GetCanonical(dto, "director") ?? GetCanonical(dto, "artist"),
-                        MediaType = w.MediaType.ToString(),
-                        CoverUrl = BuildCoverStreamUrl(w, primaryAssetIds.GetValueOrDefault(w.Id)),
-                        Year = GetCanonical(dto, "year"),
-                    };
-                }).ToList();
-
-                return Results.Ok(items);
-            }
-
-            // For query-resolved collections, evaluate rules
-            var definition = CollectionRuleEvaluator.ParseDefinition(collection.RuleJson);
-            if (definition.AllConditions.Count == 0)
-            {
-                return Results.Ok(new List<CollectionResolvedItemDto>());
-            }
-
-            var entityIds = browseReadService.EvaluateRules(
-                definition,
-                collection.SortField,
-                collection.SortDirection.ToStorageValue(),
-                limit ?? 0,
-                secondarySortField: collection.SecondarySortField,
-                secondarySortDirection: collection.SecondarySortDirection?.ToStorageValue(),
-                viewerProfileId: await ResolveViewerProfileIdAsync(httpContext, ct))
-                .Where(visibleWorkIds.Contains)
-                .ToList();
-
-            var resolved = await mediaLookupReadService.ResolveMetadataAsync(entityIds, ct);
-            return Results.Ok(resolved);
-        })
-        .WithName("ResolveCollection")
-        .WithSummary("Evaluate a collection's rules and return matching items.")
-        .Produces<List<CollectionResolvedItemDto>>(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .RequireClientScope(ClientApiScopes.LibraryRead)
-        .RequireCatalogueEntityAccess(ApplicationPermissionIds.LibraryRead, "Collection", "id");
-
         // POST /collections/preview — evaluate rules without saving
         group.MapPost("/preview", async (
             CollectionPreviewRequest body,

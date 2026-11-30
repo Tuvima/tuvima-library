@@ -13,7 +13,15 @@ public sealed class EngineActionInventoryTests
 {
     // Actions with no first-party caller found (Dashboard, phone and TV apps, plugins, tools, cast receiver).
     // Lower this when one is removed or gets a caller; never raise it to make a new action pass.
-    private const int MaxUnreferencedActions = 54;
+    private const int MaxUnreferencedActions = 46;
+
+    // The health checks are mapped in Program.cs, after MapEngineEndpoints, so the registration-only host the
+    // inventory builds never sees them. They are listed here and in the file so they are not invisible, and
+    // ProgramStillMapsTheHealthChecks keeps this list honest.
+    private static readonly string[] ProgramMappedActions =
+    [
+        "ANY\t/health", "ANY\t/health/live", "ANY\t/health/ready",
+    ];
 
     private static readonly string[] KnownCallers =
     [
@@ -24,6 +32,7 @@ public sealed class EngineActionInventoryTests
     public async Task EveryMappedEngineActionIsListedWithTheCallerThatUsesIt()
     {
         var mapped = await MappedActionsAsync();
+        mapped.UnionWith(ProgramMappedActions);
         var listed = ListedActions();
 
         var missing = mapped.Except(listed.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
@@ -41,8 +50,9 @@ public sealed class EngineActionInventoryTests
     public void EveryListedEngineActionNamesAKnownCaller()
     {
         var problems = new List<string>();
-        foreach (var (action, callers) in ListedActions())
+        foreach (var (action, row) in ListedActions())
         {
+            var callers = row.Callers;
             if (callers.Length == 0 || callers.Any(caller => !KnownCallers.Contains(caller, StringComparer.Ordinal)))
             {
                 problems.Add($"{action}: '{string.Join(',', callers)}'");
@@ -50,6 +60,10 @@ public sealed class EngineActionInventoryTests
             else if (callers.Contains("unreferenced", StringComparer.Ordinal) && callers.Length > 1)
             {
                 problems.Add($"{action}: 'unreferenced' cannot be combined with a caller");
+            }
+            else if (callers.Contains("unreferenced", StringComparer.Ordinal) && string.IsNullOrWhiteSpace(row.Reason))
+            {
+                problems.Add($"{action}: 'unreferenced' needs a reason (the Locked or Built spec, plugin contract or policy test that names it)");
             }
         }
 
@@ -60,7 +74,7 @@ public sealed class EngineActionInventoryTests
     [Fact]
     public void TheActionsNoFirstPartyCallerUsesOnlyShrink()
     {
-        var count = ListedActions().Count(row => row.Value.Contains("unreferenced", StringComparer.Ordinal));
+        var count = ListedActions().Count(row => row.Value.Callers.Contains("unreferenced", StringComparer.Ordinal));
         Assert.True(count <= MaxUnreferencedActions,
             $"{count} Engine actions have no first-party caller, more than the {MaxUnreferencedActions} allowed.");
     }
@@ -77,10 +91,23 @@ public sealed class EngineActionInventoryTests
             .ToHashSet(StringComparer.Ordinal);
     }
 
-    private static Dictionary<string, string[]> ListedActions()
+    [Fact]
+    public void ProgramStillMapsTheHealthChecks()
+    {
+        var program = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "MediaEngine.Api", "Program.cs"));
+        foreach (var action in ProgramMappedActions)
+        {
+            var address = action[(action.IndexOf('\t') + 1)..];
+            Assert.Contains($"app.MapHealthChecks(\"{address}\"", program, StringComparison.Ordinal);
+        }
+    }
+
+    private sealed record ListedRow(string[] Callers, string Reason);
+
+    private static Dictionary<string, ListedRow> ListedActions()
     {
         var path = Path.Combine(FindRepositoryRoot(), "tests", "MediaEngine.Api.Tests", "EngineActionInventory.tsv");
-        var rows = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var rows = new Dictionary<string, ListedRow>(StringComparer.Ordinal);
         foreach (var line in File.ReadAllLines(path))
         {
             if (line.Length == 0 || line[0] == '#')
@@ -89,9 +116,10 @@ public sealed class EngineActionInventoryTests
             }
 
             var parts = line.Split('\t');
-            Assert.True(parts.Length == 3, $"Inventory row needs verb, address and callers: '{line}'");
+            Assert.True(parts.Length is 3 or 4, $"Inventory row needs verb, address, callers and, for unreferenced rows, a reason: '{line}'");
             var key = $"{parts[0]}\t{parts[1]}";
-            Assert.True(rows.TryAdd(key, parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries)), $"Inventory lists '{key}' twice.");
+            var row = new ListedRow(parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries), parts.Length == 4 ? parts[3] : string.Empty);
+            Assert.True(rows.TryAdd(key, row), $"Inventory lists '{key}' twice.");
         }
 
         return rows;

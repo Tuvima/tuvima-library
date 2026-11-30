@@ -187,71 +187,10 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         }
     }
 
-    [Fact]
-    public async Task VaultHandlers_TheScan_AnswersAVaultFolderLikeAFolderThatDoesNotExist_AndNeverRunsTheEngine()
-    {
-        var vaultFolder = Directory.CreateTempSubdirectory("tuvima_scan_vault_").FullName;
-        var ordinaryFolder = Directory.CreateTempSubdirectory("tuvima_scan_ordinary_").FullName;
-        try
-        {
-            var route = IngestionRoute("TriggerScan");
-            var options = new IngestionOptions { WatchDirectories = [vaultFolder, ordinaryFolder] };
-            var gone = Path.Combine(Path.GetTempPath(), "tuvima_scan_gone_" + Guid.NewGuid().ToString("N"));
-
-            var missing = await RunIngestionRouteAsync(route, options, vaultFolder, new { root_path = gone });
-            var vault = await RunIngestionRouteAsync(route, options, vaultFolder, new { root_path = vaultFolder });
-
-            Assert.Equal(StatusCodes.Status400BadRequest, missing.Status);
-            Assert.Equal(missing.Status, vault.Status);
-            Assert.Equal(HidePath(missing.Body, gone), HidePath(vault.Body, vaultFolder));
-            Assert.Equal(0, missing.EngineScans + vault.EngineScans);
-
-            // With no folder given, the first folder that is not the Vault's is the one scanned.
-            var defaulted = await RunIngestionRouteAsync(route, options, vaultFolder);
-            Assert.Equal(StatusCodes.Status200OK, defaulted.Status);
-            Assert.Equal([ordinaryFolder], defaulted.ScannedRoots);
-        }
-        finally
-        {
-            Directory.Delete(vaultFolder, true);
-            Directory.Delete(ordinaryFolder, true);
-        }
-    }
-
-    // The answer is JSON, so a Windows path appears in it with every backslash doubled.
-    private static string HidePath(string body, string path) =>
-        body.Replace(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(path), "PATH").Replace(path, "PATH");
-
     private sealed class LockedCaller : IRequestAuthorityResolver
     {
         public ValueTask<RequestAuthority> ResolveAsync(HttpContext context, CancellationToken ct = default) =>
             ValueTask.FromResult(new RequestAuthority(PrincipalKind.Human, IsAuthenticated: true));
-    }
-
-    [Fact]
-    public async Task VaultHandlers_TheScan_AnswersAFolderThatHoldsTheVaultLikeAFolderThatDoesNotExist_WhileLocked()
-    {
-        var parent = Directory.CreateTempSubdirectory("tuvima_scan_parent_").FullName;
-        var vaultFolder = Directory.CreateDirectory(Path.Combine(parent, "private")).FullName;
-        try
-        {
-            File.WriteAllText(Path.Combine(vaultFolder, "secret-one.mkv"), "x");
-            var route = IngestionRoute("TriggerScan");
-            var options = new IngestionOptions { WatchDirectories = [parent] };
-            var gone = Path.Combine(Path.GetTempPath(), "tuvima_scan_gone_" + Guid.NewGuid().ToString("N"));
-
-            var missing = await RunIngestionRouteAsync(route, options, vaultFolder, new { root_path = gone });
-            var holdsVault = await RunIngestionRouteAsync(route, options, vaultFolder, new { root_path = parent });
-
-            Assert.Equal(StatusCodes.Status400BadRequest, holdsVault.Status);
-            Assert.Equal(missing.Status, holdsVault.Status);
-            Assert.Equal(HidePath(missing.Body, gone), HidePath(holdsVault.Body, parent));
-            Assert.Equal(0, holdsVault.EngineScans);
-        }
-        finally
-        {
-            Directory.Delete(parent, true);
-        }
     }
 
     private static RouteEndpoint IngestionRoute(string name)

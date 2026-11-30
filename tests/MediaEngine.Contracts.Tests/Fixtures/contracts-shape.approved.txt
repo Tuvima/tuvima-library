@@ -1464,21 +1464,6 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionAr
   artwork_url: System.String | nullability=not-null | accessors=get,init
   slot: System.String | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionBackfillRequest
-  DryRun: System.Boolean | nullability=not-null | accessors=get,init
-  BatchSize: System.Int32? | nullability=nullable | accessors=get,init
-  MaxItems: System.Int32? | nullability=nullable | accessors=get,init
-
-MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionBackfillResponse
-  CandidateCount: System.Int32 | nullability=not-null | accessors=get,init
-  ProcessedCount: System.Int32 | nullability=not-null | accessors=get,init
-  AssignedCount: System.Int32 | nullability=not-null | accessors=get,init
-  CreatedCollectionCount: System.Int32 | nullability=not-null | accessors=get,init
-  AlreadyAssignedCount: System.Int32 | nullability=not-null | accessors=get,init
-  SkippedCount: System.Int32 | nullability=not-null | accessors=get,init
-  FailedCount: System.Int32 | nullability=not-null | accessors=get,init
-  ElapsedMs: System.Int64 | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionCatalogClassification
   Family: System.String | nullability=not-null | accessors=get,init
   CollectionType: System.String | nullability=not-null | accessors=get,init
@@ -4487,12 +4472,6 @@ MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.IngestionTypeCou
 
 MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.IngestionWaitingForKeys
 
-MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.PendingOperationDto
-  SourcePath: System.String | nullability=not-null | accessors=get,init
-  DestinationPath: System.String | nullability=not-null | accessors=get,init
-  OperationKind: System.String | nullability=not-null | accessors=get,init
-  Reason: System.String | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.ReconciliationResultResponse
   TotalScanned: System.Int32 | nullability=not-null | accessors=get,set
   MissingCount: System.Int32 | nullability=not-null | accessors=get,set
@@ -4507,13 +4486,6 @@ MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.RescanAcceptedRe
 MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.RescanRequest
   RootPath: System.String | nullability=nullable | accessors=get,init
   IncludeSubdirectories: System.Boolean? | nullability=nullable | accessors=get,init
-
-MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.ScanRequest
-  RootPath: System.String | nullability=nullable | accessors=get,init
-
-MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.ScanResponse
-  Operations: System.Collections.Generic.List<MediaEngine.Contracts.Ingestion.PendingOperationDto> | nullability=not-null | accessors=get,init
-  TotalCount: System.Int32 | nullability=not-null | accessors=get
 
 MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.UploadMediaResponse
   path: System.String | nullability=not-null | accessors=get,init
@@ -6280,18 +6252,6 @@ MediaEngine.Contracts.Maintenance.MediaEngine.Contracts.Maintenance.RetagSweepSt
 
 MediaEngine.Contracts.Maintenance.MediaEngine.Contracts.Maintenance.RetagSweepTriggeredResponse
   Triggered: System.Boolean | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Maintenance.MediaEngine.Contracts.Maintenance.StorageMaintenanceResultDto
-  StartedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
-  CompletedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
-  DryRun: System.Boolean | nullability=not-null | accessors=get,init
-  Steps: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Maintenance.StorageMaintenanceStepResultDto> | nullability=not-null | accessors=get,init
-  TotalAffectedRows: System.Int32 | nullability=not-null | accessors=get
-
-MediaEngine.Contracts.Maintenance.MediaEngine.Contracts.Maintenance.StorageMaintenanceStepResultDto
-  Name: System.String | nullability=not-null | accessors=get,init
-  AffectedRows: System.Int32 | nullability=not-null | accessors=get,init
-  Detail: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Matching.MediaEngine.Contracts.Matching.ItemCanonicalApplyRequestDto
   TargetKind: System.String | nullability=not-null | accessors=get,set
@@ -10784,12 +10744,6 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.LibraryOrganizatio
   WriteTags: System.Boolean | nullability=not-null | accessors=get,set
   WriteNfo: System.Boolean | nullability=not-null | accessors=get,set
 
-MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.LibraryPreferencesDiagnosticsResponse
-  source_path: System.String | nullability=not-null | accessors=get,init
-  sha256: System.String | nullability=not-null | accessors=get,init
-  last_modified_at: System.DateTime | nullability=not-null | accessors=get,init
-  settings: MediaEngine.Contracts.Settings.LibraryPreferencesSettings | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.LibraryPreferencesSettings
   ViewModes: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,set
   LaneGroupDisplay: System.Collections.Generic.Dictionary<System.String, MediaEngine.Contracts.Settings.LibraryLaneGroupDisplaySettings> | nullability=not-null | accessors=get,set
@@ -11386,16 +11340,6 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.ServerStorageLocat
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.SetVaultOnlineLookupRequest
   Enabled: System.Boolean | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.SettingsCatalogEntryResponse
-  key: System.String | nullability=not-null | accessors=get,init
-  label: System.String | nullability=not-null | accessors=get,init
-  source: System.String | nullability=not-null | accessors=get,init
-  owner: System.String | nullability=not-null | accessors=get,init
-  editable: System.Boolean | nullability=not-null | accessors=get,init
-  role: System.String | nullability=not-null | accessors=get,init
-  restart_required: System.Boolean | nullability=not-null | accessors=get,init
-  deprecated: System.Boolean | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.SettingsSavedResponse
   saved: System.Boolean | nullability=not-null | accessors=get,init
 
@@ -11413,9 +11357,6 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.StashBoxFingerprin
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.StashBoxKeyRequest
   ApiKey: System.String | nullability=not-null | accessors=get,set
-
-MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.StashBoxOrderRequest
-  ServerIds: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.StashBoxServerDto
   Id: System.String | nullability=not-null | accessors=get,set

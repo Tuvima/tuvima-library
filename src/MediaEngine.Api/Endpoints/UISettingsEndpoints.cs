@@ -13,7 +13,6 @@ using ContractLibraryPreferences = MediaEngine.Contracts.Settings.LibraryPrefere
 // LibraryPreferencesSettings / MissingItemDisplayPolicy / LibraryLaneGroupDisplaySettings —
 // a wildcard import would make every existing unqualified use of those names in this file
 // ambiguous (CS0104).
-using LibraryPreferencesDiagnosticsResponse = MediaEngine.Contracts.Settings.LibraryPreferencesDiagnosticsResponse;
 using ResolvedUISettingsDto = MediaEngine.Contracts.Settings.ResolvedUISettingsDto;
 using UIProfileSettingsDto = MediaEngine.Contracts.Settings.UIProfileSettingsDto;
 
@@ -130,34 +129,6 @@ public static class UISettingsEndpoints
         .WithSummary("Returns the current per-media library display preferences.")
         .Produces<ContractLibraryPreferences>(StatusCodes.Status200OK)
         .RequireHumanSelfService();
-
-        grp.MapGet("/library-preferences/diagnostics", (IConfigurationLoader configLoader) =>
-        {
-            // The file in effect: this computer's own, or the shipped defaults when it has none (LoadLibraryPreferences).
-            var path = Path.Combine(configLoader.ConfigDirectoryPath, "ui", "library-preferences.json");
-            if (!File.Exists(path))
-            {
-                path = Path.Combine(configLoader.ConfigDirectoryPath, "ui", "library-preferences.defaults.json");
-            }
-
-            if (!File.Exists(path))
-            {
-                return ApiErrors.NotFound("Neither config/ui/library-preferences.json nor its shipped defaults file was found.");
-            }
-
-            var bytes = File.ReadAllBytes(path);
-            return Results.Ok(new LibraryPreferencesDiagnosticsResponse(
-                source_path: path,
-                sha256: Convert.ToHexStringLower(SHA256.HashData(bytes)),
-                last_modified_at: File.GetLastWriteTimeUtc(path),
-                settings: SettingsContractMapper.ToContract(
-                    configLoader.LoadLibraryPreferences()
-                    ?? throw new InvalidOperationException("config/ui/library-preferences.json or its shipped defaults file is required."))));
-        })
-        .WithName("GetLibraryPreferencesDiagnostics")
-        .WithSummary("Returns the tracked source file, content hash, timestamp, and effective per-media library preferences.")
-        .Produces<LibraryPreferencesDiagnosticsResponse>(StatusCodes.Status200OK)
-        .RequireEffectiveAdministrator();
 
         grp.MapPut("/library-preferences", (
             ContractLibraryPreferences settings,

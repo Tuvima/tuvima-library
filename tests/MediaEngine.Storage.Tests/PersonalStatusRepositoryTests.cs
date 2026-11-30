@@ -223,17 +223,6 @@ public sealed class PersonalStatusRepositoryTests : IDisposable
         Assert.Equal(0, (await store.GetAsync(profile, allowed))!.ProgressPct);
     }
 
-    [Fact]
-    public async Task RecentFiltersBeforeLimit()
-    {
-        var (_, allowed) = Add(MediaType.TV);
-        var (_, denied) = Add(MediaType.TV);
-        var store = new UserStateRepository(db);
-        await store.SaveAsync(new UserState { UserId = profile, AssetId = allowed, ProgressPct = 20, LastAccessed = DateTimeOffset.UtcNow.AddMinutes(-1) });
-        await store.SaveAsync(new UserState { UserId = profile, AssetId = denied, ProgressPct = 40, LastAccessed = DateTimeOffset.UtcNow });
-        Assert.Equal(allowed, Assert.Single(await store.GetRecentAuthorizedAsync(profile, new HashSet<Guid> { allowed }, 1)).AssetId);
-        Assert.Empty(await store.GetRecentAuthorizedAsync(profile, new HashSet<Guid>(), 1));
-    }
     [Theory]
     [InlineData(MediaType.Books)]
     [InlineData(MediaType.Comics)]

@@ -21,8 +21,6 @@ namespace MediaEngine.Web.Services.Integration;
 
 public sealed partial class EngineApiClient
 {
-    // -- POST /ingestion/scan --------------------------------------------------
-
     public async Task<WorkDetailViewModel?> GetWorkDetailAsync(Guid workId, CancellationToken ct = default)
     {
         try
@@ -107,15 +105,6 @@ public sealed partial class EngineApiClient
             CanonicalValues = asset.CanonicalValues.Select(MapCanonicalValue).ToList(),
         }).ToList(),
     };
-    public Task<ScanResponse?> TriggerScanAsync(
-        string? rootPath = null,
-        CancellationToken ct = default) =>
-        PostAsync<ScanRequest, ScanResponse>(
-            "POST /ingestion/scan",
-            "/ingestion/scan",
-            new ScanRequest { RootPath = rootPath },
-            ct: ct);
-
     // -- POST /ingestion/reconcile ---------------------------------------------
 
     public async Task<ReconciliationResultResponse?> TriggerReconciliationAsync(

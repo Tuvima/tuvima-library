@@ -13,9 +13,6 @@ namespace MediaEngine.Web.Services.Integration;
 
 public partial interface IEngineApiClient
 {
-    /// <summary>POST /ingestion/scan — dry-run scan of a directory path.</summary>
-    Task<ScanResponse?> TriggerScanAsync(string? rootPath = null, CancellationToken ct = default);
-
     /// <summary>POST /ingestion/reconcile — scan all assets and clean orphans.</summary>
     Task<ReconciliationResultResponse?> TriggerReconciliationAsync(CancellationToken ct = default);
 

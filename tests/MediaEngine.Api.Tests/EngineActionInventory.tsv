@@ -1,9 +1,10 @@
 # Every Engine action the Engine maps, and who calls it (health pass WP9, decision D13).
-# Columns (tab separated): verb, address exactly as mapped, callers (comma separated).
+# Columns (tab separated): verb, address exactly as mapped, callers (comma separated), reason (required for unreferenced rows only).
 # Callers: dashboard (the Dashboard's Engine client, proxies, pages or scripts), apps (phone, TV and Roku apps in clients/),
 # plugin (plugin host or plugin services), tool (a script under tools/ or scripts/), cast (the cast receiver),
 # signalr (a live-message hub), engine-issued (the Engine hands the address out and the caller follows it),
-# unreferenced (no first-party caller found; kept for now, see EngineActionInventoryTests).
+# unreferenced (no first-party caller found; kept only because the reason column names a Locked or Built spec, a plugin contract or a policy test; see EngineActionInventoryTests).
+# ANY /health, /health/live and /health/ready are mapped in Program.cs, outside MapEngineEndpoints, and are listed by hand (see ProgramMappedActions in the test).
 # A new action must be added here with the caller that uses it.
 POST	/access/accounts/{accountId:guid}/temporary-password	dashboard
 POST	/access/accounts/{accountId:guid}/two-step/reset	dashboard
@@ -110,7 +111,7 @@ PUT	/api/v1/companion/session/manual	dashboard
 GET	/api/v1/details/show/{id:guid}/next-episodes	apps
 GET	/api/v1/details/{entityType}/{id:guid}	dashboard,apps
 PUT	/api/v1/details/{entityType}/{id:guid}/sequence-default	dashboard
-GET	/api/v1/devices/	unreferenced
+GET	/api/v1/devices/	unreferenced	NativeApiForwardPolicy and its tests name it; no app calls it, removal candidate
 PUT	/api/v1/devices/current/capabilities	apps
 GET	/api/v1/devices/current/downloads	apps
 POST	/api/v1/devices/current/downloads	apps
@@ -135,7 +136,7 @@ GET	/api/v1/display/browse	dashboard,apps
 GET	/api/v1/display/browse/libraries	dashboard
 GET	/api/v1/display/continue	dashboard,apps
 GET	/api/v1/display/contributor-shelves	dashboard
-GET	/api/v1/display/grid-preferences/	unreferenced
+GET	/api/v1/display/grid-preferences/	unreferenced	health pass spec: known false alarm (read half of the grid-sort pair); only endpoint tests read it, removal candidate
 PUT	/api/v1/display/grid-preferences/{gridKey}	dashboard
 GET	/api/v1/display/grids/{lane}/{shelfKey}	dashboard,apps
 GET	/api/v1/display/groups/{groupId:guid}	apps
@@ -240,10 +241,10 @@ DELETE	/api/v1/vault/images/galleries/{galleryId:guid}	dashboard
 GET	/api/v1/vault/images/galleries/{galleryId:guid}	dashboard
 PUT	/api/v1/vault/images/galleries/{galleryId:guid}	dashboard
 POST	/api/v1/vault/images/galleries/{galleryId:guid}/items	dashboard
-POST	/api/v1/vault/images/galleries/{galleryId:guid}/items/remove	unreferenced
+POST	/api/v1/vault/images/galleries/{galleryId:guid}/items/remove	unreferenced	Videos D44: Vault images reuse View galleries and tags; no Dashboard caller yet, removal candidate
 POST	/api/v1/vault/images/scan	dashboard
 POST	/api/v1/vault/images/search	dashboard
-GET	/api/v1/vault/images/tags	unreferenced
+GET	/api/v1/vault/images/tags	unreferenced	Videos D44: Vault images reuse View galleries and tags; no Dashboard caller yet, removal candidate
 GET	/api/v1/vault/images/trash	dashboard
 POST	/api/v1/vault/images/trash/empty	dashboard
 GET	/api/v1/vault/images/{imageId:guid}	dashboard
@@ -284,7 +285,7 @@ GET	/api/v1/view/timeline	apps
 ANY	/application-events	signalr
 ANY	/application-events/negotiate	signalr
 GET	/approvals/	dashboard
-POST	/approvals/preview	unreferenced
+POST	/approvals/preview	unreferenced	plugin-architecture and developer-tools specs (approval statement); no Dashboard caller, removal candidate
 GET	/assets/{id:guid}/capabilities	dashboard
 POST	/auth/account/secure	dashboard
 GET	/auth/bootstrap/status	dashboard
@@ -352,7 +353,6 @@ GET	/collections/content-groups	dashboard
 GET	/collections/entity-field-values/{field}	dashboard
 GET	/collections/field-values/{field}	dashboard
 GET	/collections/managed	dashboard
-GET	/collections/managed/counts	unreferenced
 GET	/collections/media-lookup	dashboard
 GET	/collections/packs	dashboard
 POST	/collections/packs	dashboard
@@ -361,8 +361,6 @@ GET	/collections/parents	dashboard
 GET	/collections/personal-media/galleries	dashboard
 POST	/collections/preview	dashboard
 POST	/collections/preview-list	dashboard
-POST	/collections/reconcile	unreferenced
-GET	/collections/resolve/{id:guid}	unreferenced
 GET	/collections/search	dashboard
 GET	/collections/system-view-detail	dashboard
 GET	/collections/system-views	dashboard
@@ -398,30 +396,30 @@ PUT	/collections/{id:guid}/placements	dashboard
 GET	/collections/{id:guid}/related	dashboard
 DELETE	/collections/{id:guid}/set	dashboard
 GET	/collections/{id:guid}/summary	dashboard
-GET	/entity-editor/universes/{qid}/artwork	unreferenced
-PUT	/entity-editor/universes/{qid}/artwork	unreferenced
-POST	/entity-editor/universes/{qid}/artwork/{assetType}/upload	unreferenced
-GET	/entity-editor/universes/{qid}/categories	dashboard
-GET	/entity-editor/universes/{qid}/context	unreferenced
-GET	/entity-editor/universes/{qid}/details	unreferenced
-PUT	/entity-editor/universes/{qid}/details	unreferenced
-GET	/entity-editor/universes/{qid}/enrichment	unreferenced
+GET	/entity-editor/universes/{qid}/artwork	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+PUT	/entity-editor/universes/{qid}/artwork	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+POST	/entity-editor/universes/{qid}/artwork/{assetType}/upload	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/categories	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/context	dashboard
+GET	/entity-editor/universes/{qid}/details	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+PUT	/entity-editor/universes/{qid}/details	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/enrichment	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
 GET	/entity-editor/universes/{qid}/entities	dashboard
-GET	/entity-editor/universes/{qid}/entities/{id:guid}/artwork	unreferenced
-PUT	/entity-editor/universes/{qid}/entities/{id:guid}/artwork	unreferenced
-POST	/entity-editor/universes/{qid}/entities/{id:guid}/artwork/{assetType}/upload	unreferenced
-GET	/entity-editor/universes/{qid}/entities/{id:guid}/context	unreferenced
-GET	/entity-editor/universes/{qid}/entities/{id:guid}/details	unreferenced
-PUT	/entity-editor/universes/{qid}/entities/{id:guid}/details	unreferenced
-GET	/entity-editor/universes/{qid}/entities/{id:guid}/enrichment	unreferenced
-GET	/entity-editor/universes/{qid}/entities/{id:guid}/history	unreferenced
-POST	/entity-editor/universes/{qid}/entities/{id:guid}/refresh	unreferenced
-GET	/entity-editor/universes/{qid}/entities/{id:guid}/sources	unreferenced
-GET	/entity-editor/universes/{qid}/entities/{id:guid}/timeline	unreferenced
-GET	/entity-editor/universes/{qid}/history	unreferenced
-POST	/entity-editor/universes/{qid}/refresh	unreferenced
-GET	/entity-editor/universes/{qid}/sources	unreferenced
-GET	/entity-editor/universes/{qid}/timeline	unreferenced
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/artwork	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+PUT	/entity-editor/universes/{qid}/entities/{id:guid}/artwork	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+POST	/entity-editor/universes/{qid}/entities/{id:guid}/artwork/{assetType}/upload	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/context	unreferenced	health pass spec: known false alarm; the Dashboard only asks for a Universe's context, removal candidate
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/details	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+PUT	/entity-editor/universes/{qid}/entities/{id:guid}/details	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/enrichment	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/history	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+POST	/entity-editor/universes/{qid}/entities/{id:guid}/refresh	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/sources	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/timeline	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/history	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+POST	/entity-editor/universes/{qid}/refresh	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/sources	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/entity-editor/universes/{qid}/timeline	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
 POST	/import/apply	dashboard
 POST	/import/recognise	dashboard
 POST	/imports/uploads/	dashboard
@@ -442,8 +440,7 @@ GET	/ingestion/refresh-schedule/	dashboard
 GET	/ingestion/refresh-schedule/{entityType}/{entityId:guid}	dashboard
 POST	/ingestion/refresh-schedule/{entityType}/{entityId:guid}/run-now	dashboard
 POST	/ingestion/rescan	dashboard
-POST	/ingestion/scan	dashboard
-POST	/ingestion/upload	unreferenced
+POST	/ingestion/upload	unreferenced	library-setup-groups D44 (drag and drop adds files); no Dashboard caller found, removal candidate
 GET	/ingestion/watch-folder	dashboard
 ANY	/intercom	signalr
 ANY	/intercom/negotiate	signalr
@@ -462,7 +459,7 @@ GET	/library/editor-subjects/universes/{qid}/things	dashboard
 GET	/library/editor-subjects/{id:guid}	dashboard
 GET	/library/editor-subjects/{id:guid}/history	dashboard
 GET	/library/editor-subjects/{id:guid}/series-titles	dashboard
-POST	/library/enrichment/universe/trigger	unreferenced
+POST	/library/enrichment/universe/trigger	unreferenced	policy test only (CatalogueEndpointPolicyTests), removal candidate
 GET	/library/excluded-files/	dashboard
 POST	/library/excluded-files/{id:guid}/add-back	dashboard
 GET	/library/first-checks/	dashboard
@@ -525,20 +522,18 @@ POST	/maintenance/retag-sweep/apply	dashboard
 POST	/maintenance/retag-sweep/retry/{assetId:guid}	dashboard
 POST	/maintenance/retag-sweep/run-now	dashboard
 GET	/maintenance/retag-sweep/state	dashboard
-POST	/maintenance/storage/run	unreferenced
 POST	/metadata/artwork-writeback/statuses	dashboard
 DELETE	/metadata/artwork/{variantId:guid}	dashboard
 PUT	/metadata/artwork/{variantId:guid}/preferred	dashboard
 GET	/metadata/assets/{assetId:guid}/artwork-writeback	dashboard
 POST	/metadata/assets/{assetId:guid}/artwork-writeback/retry	dashboard
 GET	/metadata/assets/{assetId:guid}/file-write	dashboard
-PUT	/metadata/assets/{assetId:guid}/rendition	unreferenced
+PUT	/metadata/assets/{assetId:guid}/rendition	unreferenced	AssetRenditionEndpointRouteTests names it; no Dashboard caller, removal candidate
 GET	/metadata/canonical/{entityId:guid}	dashboard
 GET	/metadata/claims/{entityId:guid}	dashboard
 GET	/metadata/conflicts	dashboard
 GET	/metadata/editor-config	dashboard
 POST	/metadata/hydrate/{entityId:guid}	dashboard
-POST	/metadata/labels/resolve	unreferenced
 PATCH	/metadata/lock-claim	dashboard
 POST	/metadata/search	dashboard
 POST	/metadata/search-all	dashboard
@@ -575,7 +570,7 @@ GET	/metadata/{entityId:guid}/match-siblings	dashboard
 POST	/metadata/{entityId:guid}/match-verdict	dashboard
 POST	/metadata/{entityId:guid}/membership-preview	dashboard
 GET	/metadata/{entityId:guid}/navigator	dashboard
-PUT	/metadata/{entityId:guid}/override	unreferenced
+PUT	/metadata/{entityId:guid}/override	unreferenced	policy tests only (MetadataResourceAdmissionTests, ManualSaveEndpointPublishTests), removal candidate
 GET	/metadata/{entityId:guid}/owned-children	dashboard
 POST	/metadata/{entityId:guid}/owned-children/history	dashboard
 GET	/metadata/{entityId:guid}/owned-children/selection-snapshot	dashboard
@@ -648,10 +643,10 @@ GET	/persons/presence	dashboard
 GET	/persons/role-counts	dashboard
 GET	/persons/{id:guid}	dashboard,tool
 GET	/persons/{id:guid}/aliases	dashboard
-GET	/persons/{id:guid}/artwork	unreferenced
-POST	/persons/{id:guid}/artwork/{assetType}	unreferenced
-GET	/persons/{id:guid}/editor	unreferenced
-PUT	/persons/{id:guid}/editor	unreferenced
+GET	/persons/{id:guid}/artwork	unreferenced	ViewerAccessGuardrailTests reviews it route by route; no Dashboard caller, removal candidate
+POST	/persons/{id:guid}/artwork/{assetType}	unreferenced	ViewerAccessGuardrailTests reviews it route by route; no Dashboard caller, removal candidate
+GET	/persons/{id:guid}/editor	unreferenced	policy tests only (CatalogueEndpointPolicyTests, NativeApiForwarderTests), removal candidate
+PUT	/persons/{id:guid}/editor	unreferenced	policy tests only (CatalogueEndpointPolicyTests, NativeApiForwarderTests), removal candidate
 GET	/persons/{id:guid}/headshot	dashboard
 GET	/persons/{id:guid}/library-credits	dashboard,tool
 GET	/persons/{id:guid}/works	dashboard
@@ -679,7 +674,7 @@ PUT	/plugins/directory/settings	dashboard
 POST	/plugins/directory/{pluginId}/approval-preview	dashboard
 POST	/plugins/directory/{pluginId}/install	dashboard
 POST	/plugins/jobs/segment-detection/run	dashboard
-GET	/plugins/people-actions	unreferenced
+GET	/plugins/people-actions	unreferenced	plugin-architecture C25/C26 (People-action log); health pass A6 lists it for removal, no Dashboard caller, removal candidate
 POST	/plugins/restore	dashboard
 GET	/plugins/restore-preview	dashboard
 POST	/plugins/upload	dashboard
@@ -687,9 +682,9 @@ DELETE	/plugins/{pluginId}	dashboard
 GET	/plugins/{pluginId}	dashboard
 GET	/plugins/{pluginId}/activity	dashboard
 PUT	/plugins/{pluginId}/activity-cap	dashboard
-POST	/plugins/{pluginId}/ai-steps/{stepKey}/run	unreferenced
+POST	/plugins/{pluginId}/ai-steps/{stepKey}/run	unreferenced	plugin contract: developer-tools spec and PluginEndpointAuthorizationTests
 POST	/plugins/{pluginId}/check-now	dashboard
-GET	/plugins/{pluginId}/connection	unreferenced
+GET	/plugins/{pluginId}/connection	unreferenced	PluginProfileConnectionTests (a credential is never in the status answer); Dashboard has no caller, removal candidate
 DELETE	/plugins/{pluginId}/connection/{name}	dashboard
 PUT	/plugins/{pluginId}/connection/{name}	dashboard
 POST	/plugins/{pluginId}/connection/{name}/sign-in	dashboard
@@ -718,7 +713,7 @@ GET	/plugins/{pluginId}/removal-preview	dashboard
 GET	/plugins/{pluginId}/secrets	dashboard
 DELETE	/plugins/{pluginId}/secrets/{name}	dashboard
 PUT	/plugins/{pluginId}/secrets/{name}	dashboard
-POST	/plugins/{pluginId}/service/lookup	unreferenced
+POST	/plugins/{pluginId}/service/lookup	unreferenced	plugin contract: developer-tools spec and PluginEndpointAuthorizationTests
 PUT	/plugins/{pluginId}/settings	dashboard
 GET	/profiles/	dashboard,apps,tool
 GET	/profiles/{id:guid}	dashboard
@@ -771,7 +766,6 @@ POST	/search/resolve	dashboard
 POST	/search/retail	dashboard
 POST	/search/retail/detail	dashboard
 POST	/search/universe	dashboard
-GET	/settings/catalog	unreferenced
 GET	/settings/hydration	dashboard
 PUT	/settings/hydration	dashboard
 GET	/settings/libraries	dashboard,tool
@@ -781,7 +775,6 @@ POST	/settings/libraries/folders/convert	dashboard
 GET	/settings/libraries/folders/jobs	dashboard
 GET	/settings/libraries/folders/jobs/{operationId:guid}	dashboard
 POST	/settings/libraries/folders/jobs/{operationId:guid}/control	dashboard
-GET	/settings/libraries/folders/jobs/{operationId:guid}/log	unreferenced
 GET	/settings/libraries/folders/jobs/{operationId:guid}/log/export	dashboard
 POST	/settings/libraries/folders/merge	dashboard
 POST	/settings/libraries/folders/merge/preview	dashboard
@@ -843,7 +836,6 @@ PUT	/settings/server-identity	dashboard
 GET	/settings/stashbox/	dashboard
 PUT	/settings/stashbox/fingerprint-permission	dashboard
 POST	/settings/stashbox/servers	dashboard
-PUT	/settings/stashbox/servers/order	unreferenced
 DELETE	/settings/stashbox/servers/{serverId}	dashboard
 DELETE	/settings/stashbox/servers/{serverId}/key	dashboard
 PUT	/settings/stashbox/servers/{serverId}/key	dashboard
@@ -859,7 +851,6 @@ GET	/settings/transcoding	dashboard
 PUT	/settings/transcoding	dashboard
 GET	/settings/ui/library-preferences	dashboard
 PUT	/settings/ui/library-preferences	dashboard
-GET	/settings/ui/library-preferences/diagnostics	unreferenced
 GET	/settings/ui/profile/{profileId}	dashboard
 PUT	/settings/ui/profile/{profileId}	dashboard
 GET	/settings/ui/resolved	dashboard
@@ -944,7 +935,7 @@ GET	/system/readiness	dashboard
 GET	/system/resources	dashboard
 GET	/system/scheduled-tasks	dashboard
 GET	/system/status	dashboard,tool
-POST	/timeline/{entityId:guid}/rematch	unreferenced
+POST	/timeline/{entityId:guid}/rematch	unreferenced	policy test only (CatalogueEndpointPolicyTests), removal candidate
 GET	/universe/{qid}	dashboard,apps
 GET	/universe/{qid}/adaptations	dashboard
 GET	/universe/{qid}/also-appears-in	dashboard
@@ -979,7 +970,7 @@ GET	/view/admin/profiles/{profileId:guid}/sources	dashboard
 POST	/view/admin/profiles/{profileId:guid}/sources	dashboard
 DELETE	/view/admin/profiles/{profileId:guid}/sources/{sourceId:guid}	dashboard
 PUT	/view/admin/profiles/{profileId:guid}/sources/{sourceId:guid}	dashboard
-POST	/view/admin/shared/reconcile	unreferenced
+POST	/view/admin/shared/reconcile	unreferenced	policy test only (ViewDocumentOrganisationEndpointTests), removal candidate
 GET	/view/admin/shared/sources	dashboard
 POST	/view/admin/shared/sources	dashboard
 DELETE	/view/admin/shared/sources/{sourceId:guid}	dashboard
@@ -1041,17 +1032,17 @@ POST	/view/items/edit	dashboard
 GET	/view/items/{id:guid}	dashboard,apps
 POST	/view/items/{id:guid}/archive	dashboard
 GET	/view/items/{id:guid}/content	engine-issued
-PUT	/view/items/{id:guid}/description	unreferenced
+PUT	/view/items/{id:guid}/description	unreferenced	document-privacy policy tests only; Dashboard wrapper has no UI caller, removal candidate
 GET	/view/items/{id:guid}/document-details	dashboard
 PUT	/view/items/{id:guid}/document-details	dashboard
 PUT	/view/items/{id:guid}/favorite	dashboard
 PUT	/view/items/{id:guid}/hidden	dashboard
 POST	/view/items/{id:guid}/inbox/file	dashboard
-PUT	/view/items/{id:guid}/location	unreferenced
-PUT	/view/items/{id:guid}/people	unreferenced
+PUT	/view/items/{id:guid}/location	unreferenced	document-privacy policy tests only; Dashboard wrapper has no UI caller, removal candidate
+PUT	/view/items/{id:guid}/people	unreferenced	document-privacy policy tests only; Dashboard wrapper has no UI caller, removal candidate
 GET	/view/items/{id:guid}/preview	apps
 POST	/view/items/{id:guid}/restore	dashboard
-PUT	/view/items/{id:guid}/tags	unreferenced
+PUT	/view/items/{id:guid}/tags	unreferenced	document-privacy policy tests only; Dashboard wrapper has no UI caller, removal candidate
 GET	/view/items/{id:guid}/text	dashboard
 GET	/view/items/{id:guid}/thumbnail	apps
 POST	/view/items/{id:guid}/trash	dashboard
@@ -1096,3 +1087,6 @@ POST	/view/uploads	dashboard
 GET	/works/{workId:guid}	dashboard
 GET	/works/{workId:guid}/cast	dashboard
 GET	/works/{workId:guid}/editions	dashboard
+ANY	/health	unreferenced	Program.cs rate-limit exempt list names it; administrator health report, no caller found, removal candidate
+ANY	/health/live	dashboard,tool
+ANY	/health/ready	tool
