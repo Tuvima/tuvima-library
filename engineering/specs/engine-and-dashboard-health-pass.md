@@ -551,6 +551,7 @@ Sizes will differ by the time wave 5 starts: WP18 takes query text out, WP19 bri
 ## Work notes (builders append; the Locked body above is not edited)
 
 - **WP11 (2026-11-30):** the real count of shared parts is 159, not 134 (the 134 was counted without the Providers, Shell and Tools subfolders and the non-App parts). WP12 to WP15 targets are re-based on 159. The catalog adds two families to the spec's list: Icons and pictures, and Playback. `AppQuickFilterToggle` lives in `Components/Browse`, not Shared, so the catalog guardrail does not cover it; WP14 folds it into the toggle chip anyway. `MainLayout` is in `src/MediaEngine.Web/Shared/` and `AppPageHeader` in `Shared/Shell/`. 16 parts are only named (not drawn) on the proof page: the hosts, theme provider, folder picker and dialogs that need the Engine.
+- **WP12 (2026-11-30):** AppDrawer kept; Chronicle entity panel and Users panel still open it; deleting it needs those panels to become Windows (visible change, needs Shy).
 
 ## Plain English summary
 
