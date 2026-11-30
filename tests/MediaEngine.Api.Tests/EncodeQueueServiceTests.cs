@@ -136,16 +136,23 @@ public sealed class EncodeQueueServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AConversionBeingWorkedOn_KeepsItsClaim_SoItIsNeitherPutBackNorOfferedTwice()
+    public async Task AConversionBeingWorkedOn_KeepsRenewingItsClaim_SoItIsNeitherPutBackNorOfferedTwice()
     {
         await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
         EncodeQueueService? service = null;
+        var claimRenewed = false;
         IReadOnlyList<RecoveredEncodeJob>? recoveredWhileRunning = null;
         LeasedEncodeJob? offeredWhileRunning = null;
         var ffmpeg = new FakeFfmpeg((output, _) =>
         {
-            // The claim lasts 300 ms and is renewed every 30 ms; wait well past the first lease before looking.
-            Thread.Sleep(900);
+            // No clock is trusted: wait (up to 10 s) until the claim's expiry has moved later, which only a renewal can do.
+            var first = ReadLeaseExpiry();
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (DateTime.UtcNow < deadline && !(claimRenewed = ReadLeaseExpiry() > first))
+            {
+                Thread.Sleep(10);
+            }
+
             recoveredWhileRunning = _state.RecoverAbandonedEncodeJobsAsync(service!.LeaseOwner).GetAwaiter().GetResult();
             offeredWhileRunning = _state.LeaseNextEncodeJobAsync("another-worker").GetAwaiter().GetResult();
             File.WriteAllText(output, "media");
@@ -153,15 +160,49 @@ public sealed class EncodeQueueServiceTests : IDisposable
         });
         service = new EncodeQueueService(_state, new MediaAssetRepository(_database), ffmpeg, _configuration, NullLogger<EncodeQueueService>.Instance)
         {
-            LeaseDuration = TimeSpan.FromMilliseconds(300),
-            LeaseRenewInterval = TimeSpan.FromMilliseconds(30),
+            LeaseDuration = TimeSpan.FromMinutes(5),
+            LeaseRenewInterval = TimeSpan.FromMilliseconds(20),
         };
 
         await service.ProcessNextJobAsync(default);
 
+        Assert.True(claimRenewed);
         Assert.Empty(recoveredWhileRunning!);
         Assert.Null(offeredWhileRunning);
         Assert.Equal(EncodeJobStatuses.Complete, Assert.Single(await _state.ListEncodeJobsAsync()).Status);
+    }
+
+    [Fact]
+    public async Task AConversionHandedToAnotherWorkerWhileItRuns_IsStopped_AndTheNewOwnersJobIsLeftAlone()
+    {
+        await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
+        var ffmpeg = new BlockingFfmpeg();
+        var service = new EncodeQueueService(_state, new MediaAssetRepository(_database), ffmpeg, _configuration, NullLogger<EncodeQueueService>.Instance)
+        {
+            LeaseRenewInterval = TimeSpan.FromMilliseconds(20),
+        };
+
+        var running = service.ProcessNextJobAsync(default);
+        await ffmpeg.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        // Another Engine takes the job over (it recovers and claims it) while this one is still converting.
+        Assert.Single(await _state.RecoverAbandonedEncodeJobsAsync("another-engine"));
+        var takenOver = Assert.IsType<LeasedEncodeJob>(await _state.LeaseNextEncodeJobAsync("another-engine"));
+
+        await running.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(ffmpeg.WasCancelled);
+        var job = Assert.Single(await _state.ListEncodeJobsAsync());
+        Assert.Equal(takenOver.Id, job.Id);
+        Assert.Equal(EncodeJobStatuses.Running, job.Status);
+        using var connection = _database.CreateConnection();
+        Assert.Equal("another-engine", connection.ExecuteScalar<string>("SELECT lease_owner FROM encode_jobs;"));
+        Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM offline_variants;"));
+    }
+
+    private DateTimeOffset ReadLeaseExpiry()
+    {
+        using var connection = _database.CreateConnection();
+        return DateTimeOffset.Parse(connection.ExecuteScalar<string>("SELECT lease_expires_at FROM encode_jobs;")!);
     }
 
     private EncodeQueueService CreateService(FakeFfmpeg ffmpeg) =>
@@ -189,6 +230,35 @@ public sealed class EncodeQueueServiceTests : IDisposable
         _configuration.Dispose();
         _database.Dispose();
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { /* the temp folder is disposable */ }
+    }
+
+    /// <summary>A stand-in for ffmpeg that runs until it is cancelled.</summary>
+    private sealed class BlockingFfmpeg : IFFmpegService
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool WasCancelled { get; private set; }
+        public string? FfmpegPath => "ffmpeg";
+        public string? FfprobePath => "ffprobe";
+        public bool IsAvailable => true;
+        public HardwareCapabilities HardwareCapabilities { get; } = new();
+        public Task<MediaProbeResult?> ProbeAsync(string filePath, CancellationToken ct = default) =>
+            Task.FromResult<MediaProbeResult?>(null);
+
+        public async Task<(int ExitCode, string Output, string Error)> RunAsync(string arguments, CancellationToken ct = default)
+        {
+            Started.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                WasCancelled = true;
+                throw;
+            }
+
+            return (0, "", "");
+        }
     }
 
     /// <summary>A stand-in for ffmpeg: it is handed the output path (the last quoted argument) and decides what happens.</summary>

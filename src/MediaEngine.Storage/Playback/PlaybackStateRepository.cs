@@ -370,7 +370,8 @@ public sealed class PlaybackStateRepository
         Guid jobId,
         Guid? ownerProfileId = null,
         Guid? ownerDeviceId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? leaseOwner = null)
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
@@ -383,6 +384,7 @@ public sealed class PlaybackStateRepository
             WHERE id = @jobId
               AND (@ownerProfileId IS NULL OR owner_profile_id = @ownerProfileId)
               AND (@ownerDeviceId IS NULL OR owner_device_id = @ownerDeviceId)
+              AND (@leaseOwner IS NULL OR lease_owner = @leaseOwner)
               AND status IN ('queued', 'scheduled', 'running');
             """,
             new
@@ -390,6 +392,7 @@ public sealed class PlaybackStateRepository
                 jobId,
                 ownerProfileId,
                 ownerDeviceId,
+                leaseOwner,
                 completedAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
             });
 
@@ -482,6 +485,10 @@ public sealed class PlaybackStateRepository
     /// that has since stopped), or whose lease has lapsed. Each goes back to the queue with its try count raised, or is failed once it has
     /// been tried <see cref="EncodeJobLease.MaxAttempts"/> times. A job <paramref name="currentOwner"/> holds with a live lease is left alone.
     /// </summary>
+    /// <remarks>
+    /// "Claimed by another owner" counts as abandoned straight away (no waiting for the lease to run out) so a restart recovers at once.
+    /// That is safe because the Engine allows one copy per user (the process instance lease): there is one Engine per data store.
+    /// </remarks>
     public Task<IReadOnlyList<RecoveredEncodeJob>> RecoverAbandonedEncodeJobsAsync(string currentOwner, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -539,7 +546,11 @@ public sealed class PlaybackStateRepository
         return Task.FromResult<IReadOnlyList<RecoveredEncodeJob>>(recovered);
     }
 
-    public Task CompleteEncodeJobAsync(
+    /// <summary>
+    /// Records the finished copy. With <paramref name="leaseOwner"/>, only the Engine that still holds the job can complete it; false
+    /// means it no longer does (it was recovered, cancelled or finished) and nothing was written.
+    /// </summary>
+    public async Task<bool> CompleteEncodeJobAsync(
         LeasedEncodeJob job,
         string outputPath,
         string displayName,
@@ -550,22 +561,41 @@ public sealed class PlaybackStateRepository
         int? height,
         int? bitrateKbps,
         DateTimeOffset? expiresAt = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? leaseOwner = null)
     {
         ct.ThrowIfCancellationRequested();
         var info = new FileInfo(outputPath);
         var variantId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 
-        using var conn = _db.CreateConnection();
-        conn.Execute("""
-            INSERT INTO offline_variants
-                (id, asset_id, owner_profile_id, owner_device_id, profile_key, source_hash, display_name, status, output_path, file_size,
-                 container, video_codec, audio_codec, width, height, bitrate_kbps, created_at, expires_at)
-            VALUES
-                (@id, @assetId, @ownerProfileId, @ownerDeviceId, @profileKey, @sourceHash, @displayName, 'ready', @outputPath, @fileSize,
-                 @container, @videoCodec, @audioCodec, @width, @height, @bitrateKbps, @createdAt, @expiresAt);
+        var parameters = new
+        {
+            id = variantId,
+            assetId = job.AssetId,
+            ownerProfileId = job.OwnerProfileId,
+            ownerDeviceId = job.OwnerDeviceId,
+            profileKey = job.ProfileKey,
+            sourceHash = job.SourceHash,
+            displayName,
+            outputPath,
+            fileSize = info.Exists ? info.Length : 0,
+            container,
+            videoCodec,
+            audioCodec,
+            width,
+            height,
+            bitrateKbps,
+            createdAt = now,
+            expiresAt = expiresAt?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+            jobId = job.Id,
+            leaseOwner,
+        };
 
+        // The job row is updated first and only by its holder; a stale worker changes nothing and leaves no variant behind.
+        return await _db.ExecuteWriteAsync((conn, transaction, _) =>
+        {
+            var completed = conn.Execute("""
             UPDATE encode_jobs
             SET status = 'complete',
                 completed_at = @createdAt,
@@ -575,38 +605,33 @@ public sealed class PlaybackStateRepository
                 last_error = NULL,
                 lease_owner = NULL,
                 lease_expires_at = NULL
-            WHERE id = @jobId;
-            """,
-            new
+            WHERE id = @jobId
+              AND (@leaseOwner IS NULL OR lease_owner = @leaseOwner);
+            """, parameters, transaction);
+            if (completed == 0)
             {
-                id = variantId,
-                assetId = job.AssetId,
-                ownerProfileId = job.OwnerProfileId,
-                ownerDeviceId = job.OwnerDeviceId,
-                profileKey = job.ProfileKey,
-                sourceHash = job.SourceHash,
-                displayName,
-                outputPath,
-                fileSize = info.Exists ? info.Length : 0,
-                container,
-                videoCodec,
-                audioCodec,
-                width,
-                height,
-                bitrateKbps,
-                createdAt = now,
-                expiresAt = expiresAt?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-                jobId = job.Id,
-            });
+                return false;
+            }
 
-        return Task.CompletedTask;
+            conn.Execute("""
+            INSERT INTO offline_variants
+                (id, asset_id, owner_profile_id, owner_device_id, profile_key, source_hash, display_name, status, output_path, file_size,
+                 container, video_codec, audio_codec, width, height, bitrate_kbps, created_at, expires_at)
+            VALUES
+                (@id, @assetId, @ownerProfileId, @ownerDeviceId, @profileKey, @sourceHash, @displayName, 'ready', @outputPath, @fileSize,
+                 @container, @videoCodec, @audioCodec, @width, @height, @bitrateKbps, @createdAt, @expiresAt);
+            """, parameters, transaction);
+
+            return true;
+        }, ct).ConfigureAwait(false);
     }
 
-    public Task FailEncodeJobAsync(Guid jobId, string error, CancellationToken ct = default)
+    /// <summary>Marks the job failed. With <paramref name="leaseOwner"/>, only the Engine that still holds it can; false means it no longer does.</summary>
+    public Task<bool> FailEncodeJobAsync(Guid jobId, string error, CancellationToken ct = default, string? leaseOwner = null)
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        conn.Execute("""
+        var affected = conn.Execute("""
             UPDATE encode_jobs
             SET status = 'failed',
                 completed_at = @completedAt,
@@ -614,16 +639,18 @@ public sealed class PlaybackStateRepository
                 retry_count = retry_count + 1,
                 lease_owner = NULL,
                 lease_expires_at = NULL
-            WHERE id = @jobId;
+            WHERE id = @jobId
+              AND (@leaseOwner IS NULL OR lease_owner = @leaseOwner);
             """,
             new
             {
                 jobId,
+                leaseOwner,
                 completedAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 error,
             });
 
-        return Task.CompletedTask;
+        return Task.FromResult(affected > 0);
     }
 
     private static OfflineVariantDto ToDto(OfflineVariantRow row)
