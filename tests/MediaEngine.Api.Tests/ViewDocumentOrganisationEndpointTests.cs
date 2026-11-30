@@ -1050,7 +1050,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         var photo = await AddItem(blocked, '1', LocalAssetMediaKinds.Image, "Holiday");
         var document = await AddItem(alice, 'd', LocalAssetMediaKinds.Document, "Passport");
 
-        // A profile without Documents still edits its photos, and the answer carries no document details.
+        // A profile without Documents still saves edits to its photos, and the photo it reads back carries no document details.
         _actor.Current = blocked.Authority;
         Assert.True((await SaveEdit(new ViewItemsEditRequest([photo], SetDescription: true, Description: "Beach"))).Saved);
         var asset = _assets.Find(photo)!;
@@ -1058,7 +1058,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         Assert.Null(asset.DocumentInfo);
         Assert.True((await SaveEdit(new ViewItemsEditRequest([photo], Location: new UpdateLocalAssetLocationRequest(10, 20)))).Saved);
 
-        // A person with Documents still edits a document and gets its details back.
+        // A person with Documents still saves an edit to a document, and the document keeps its details.
         _actor.Current = alice.Authority;
         Assert.True((await SaveEdit(new ViewItemsEditRequest([document], SetDescription: true, Description: "Scanned"))).Saved);
         Assert.NotNull(_assets.Find(document)!.DocumentInfo);

@@ -6951,14 +6951,6 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MediaEditorWorkVer
   IsTruncated: System.Boolean | nullability=not-null | accessors=get,set
   Editions: System.Collections.Generic.List<MediaEngine.Contracts.Metadata.MediaEditorEditionSelectorDto> | nullability=not-null | accessors=get,set
 
-MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MetadataOverrideRequest
-  Fields: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MetadataOverrideResponse
-  EntityId: System.Guid | nullability=not-null | accessors=get,init
-  FieldsUpdated: System.Int32 | nullability=not-null | accessors=get,init
-  OverriddenAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MetadataSearchRequest
   ProviderName: System.String | nullability=not-null | accessors=get,init
   Query: System.String | nullability=not-null | accessors=get,init
