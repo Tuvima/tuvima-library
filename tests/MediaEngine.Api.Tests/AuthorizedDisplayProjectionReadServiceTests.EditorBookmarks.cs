@@ -157,7 +157,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             EditorOp(EditorBookmarkOpKinds.Add, bookmark.Id), EditorOp(EditorBookmarkOpKinds.ChangeTime, bookmark.Id, seconds: 1800)));
 
         Assert.False(FrameCache().Exists(shape.Normal.AssetId, bookmark.Id));
-        var queued = await new MediaOperationRepository(_database).GetByIdempotencyKeyAsync(BookmarkFrameService.KeyFor(bookmark.Id, 1800));
+        var queued = await new MediaOperationRepository(_database, new WorkSignal()).GetByIdempotencyKeyAsync(BookmarkFrameService.KeyFor(bookmark.Id, 1800));
         Assert.NotNull(queued);
         Assert.Equal(1800, Assert.Single((await kit.Service.ReadAsync(shape.Normal.WorkId)).Everyone).PositionSeconds);
     }
@@ -571,7 +571,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 
         var everyone = (await kit.Service.ReadAsync(shape.Normal.WorkId)).Everyone;
         var frames = FrameService();
-        var queue = new MediaOperationRepository(_database);
+        var queue = new MediaOperationRepository(_database, new WorkSignal());
         var valid = everyone.Single(row => row.Name == "Valid");
         Assert.Equal(picture, frames.ReadFrameBytes(valid.AssetId, valid.Id));
         // A picture the file supplied needs no job to make one.

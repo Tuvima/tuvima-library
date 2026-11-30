@@ -1,5 +1,6 @@
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Services.LocalAssets.Filing;
 
@@ -9,8 +10,9 @@ namespace MediaEngine.Api.Services.LocalAssets.Filing;
 /// </summary>
 public sealed class DocumentApplyRulesOperationWorker(
     IMediaOperationRepository operations,
+    WorkSignal signals,
     DocumentFilingService filing,
-    ILogger<DocumentApplyRulesOperationWorker> logger) : MediaOperationWorker(operations, logger)
+    ILogger<DocumentApplyRulesOperationWorker> logger) : MediaOperationWorker(operations, signals, logger)
 {
     private static readonly OperationClaim Claim = new(
         OperationClaim.OwnerFor("document-rules"), [MediaOperationType.ViewDocumentApplyRules], BatchSize: 8, Lease: TimeSpan.FromMinutes(2));
@@ -18,8 +20,10 @@ public sealed class DocumentApplyRulesOperationWorker(
 
     protected override TimeSpan FailureWait => TimeSpan.FromSeconds(5);
 
+    protected override IReadOnlyList<string> OperationTypes => Claim.Types;
+
     protected override async Task<TimeSpan> PollAsync(CancellationToken ct) =>
-        await RunBatchAsync(ct).ConfigureAwait(false) == 0 ? TimeSpan.FromSeconds(2) : TimeSpan.Zero;
+        await RunBatchAsync(ct).ConfigureAwait(false) == 0 ? UntilWork : TimeSpan.Zero;
 
     protected override void LogPollFailure(Exception exception) =>
         Logger.LogError(exception, "Auto-filing worker failed; queued work will be retried.");

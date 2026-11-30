@@ -140,8 +140,9 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
         string trigger,
         string token,
         DateTimeOffset now,
-        bool requestMove = false) =>
-        connection.Execute(UpsertAssetSql, new
+        bool requestMove = false)
+    {
+        var changed = connection.Execute(UpsertAssetSql, new
         {
             id = Guid.NewGuid(),
             assetId,
@@ -150,6 +151,14 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
             now = Iso(now),
             moveStep = requestMove ? "requested" : null,
         }, transaction) > 0;
+        if (changed)
+        {
+            // The scheduler wakes when the write that holds this commits (a move asked for is done at once).
+            PostCommitWakes.Note(WorkSignalKeys.FileWrites);
+        }
+
+        return changed;
+    }
 
     /// <summary>Puts media assets on the list. Returns how many are now waiting because of this call.</summary>
     public Task<int> EnqueueAssetsAsync(IReadOnlyCollection<Guid> assetIds, string trigger, CancellationToken ct = default) =>
@@ -180,7 +189,7 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
         database.ExecuteWriteAsync((connection, transaction, token) =>
         {
             token.ThrowIfCancellationRequested();
-            return connection.Execute(UpsertFilingSql, new
+            var recorded = connection.Execute(UpsertFilingSql, new
             {
                 id = Guid.NewGuid(),
                 assetId,
@@ -188,6 +197,12 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
                 now = Iso(_clock.GetUtcNow()),
                 moveStep = held ? MoveStepHeld : MoveStepWaiting,
             }, transaction) > 0;
+            if (recorded)
+            {
+                PostCommitWakes.Note(WorkSignalKeys.FileWrites);
+            }
+
+            return recorded;
         }, ct);
 
     /// <summary>
@@ -226,7 +241,7 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
         database.ExecuteWriteAsync((connection, transaction, token) =>
         {
             token.ThrowIfCancellationRequested();
-            return connection.Execute(UpsertViewItemSql, new
+            var recorded = connection.Execute(UpsertViewItemSql, new
             {
                 id = Guid.NewGuid(),
                 localItemId,
@@ -234,6 +249,12 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
                 trigger,
                 now = Iso(_clock.GetUtcNow()),
             }, transaction) > 0;
+            if (recorded)
+            {
+                PostCommitWakes.Note(WorkSignalKeys.FileWrites);
+            }
+
+            return recorded;
         }, ct);
 
     /// <summary>

@@ -22,7 +22,7 @@ public sealed class MediaOperationRecoveryHostedServiceTests : IDisposable
         _database = new DatabaseConnection(_path);
         _database.InitializeSchema();
         _database.RunStartupChecks();
-        _operations = new MediaOperationRepository(_database);
+        _operations = new MediaOperationRepository(_database, new WorkSignal());
     }
 
     public void Dispose()

@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1105 registrations
+# 1106 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -986,6 +986,7 @@ Singleton MediaEngine.Storage.UISettingsCacheRepository -> MediaEngine.Storage.U
 Singleton MediaEngine.Storage.UISettingsCascadeResolver -> MediaEngine.Storage.UISettingsCascadeResolver
 Singleton MediaEngine.Storage.UserStateRepository -> MediaEngine.Storage.UserStateRepository
 Singleton MediaEngine.Storage.ViewItemFileWriteRepository -> MediaEngine.Storage.ViewItemFileWriteRepository
+Singleton MediaEngine.Storage.WorkSignal -> MediaEngine.Storage.WorkSignal
 Singleton MediaEngine.Storage.YourCopyReadRepository -> MediaEngine.Storage.YourCopyReadRepository
 Scoped    Microsoft.AspNetCore.Authorization.IAuthorizationHandler -> MediaEngine.Api.Security.EffectiveAdministratorHandler
 Scoped    Microsoft.AspNetCore.Authorization.IAuthorizationHandler -> MediaEngine.Api.Security.HumanSelfServiceHandler

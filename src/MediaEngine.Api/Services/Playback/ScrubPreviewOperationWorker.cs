@@ -1,6 +1,7 @@
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Jobs;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Services.Playback;
 
@@ -11,21 +12,23 @@ namespace MediaEngine.Api.Services.Playback;
 /// </summary>
 public sealed class ScrubPreviewOperationWorker(
     IMediaOperationRepository operations,
+    WorkSignal signals,
     ScrubPreviewGenerator generator,
     ITranscodeActivitySignal transcodes,
     IConfigurationLoader configuration,
-    ILogger<ScrubPreviewOperationWorker> logger) : MediaOperationWorker(operations, logger)
+    ILogger<ScrubPreviewOperationWorker> logger) : MediaOperationWorker(operations, signals, logger)
 {
     private static readonly OperationClaim Claim = new(
         OperationClaim.OwnerFor("scrub-previews"), [MediaOperationType.PlaybackScrubPreviews], BatchSize: 1, Lease: TimeSpan.FromHours(2));
     private static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan IdleWait = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan GiveUpRetryWait = TimeSpan.FromMinutes(30);
     private const int GiveUpAfterAttempts = 3;
 
     private bool _loggedFfmpegMissing;
 
     protected override TimeSpan FailureWait => TimeSpan.FromSeconds(30);
+
+    protected override IReadOnlyList<string> OperationTypes => Claim.Types;
 
     protected override Task<TimeSpan> PollAsync(CancellationToken ct) => RunOnceAsync(ct);
 
@@ -48,7 +51,7 @@ public sealed class ScrubPreviewOperationWorker(
         var leased = await ClaimAsync(Claim, ct).ConfigureAwait(false);
         if (leased.Count == 0)
         {
-            return IdleWait;
+            return UntilWork;
         }
 
         return await ProcessAsync(leased[0], ct).ConfigureAwait(false);

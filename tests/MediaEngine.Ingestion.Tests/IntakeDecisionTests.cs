@@ -21,7 +21,7 @@ public sealed class IntakeDecisionTests : IDisposable
 
     public IntakeDecisionTests()
     {
-        _operations = new MediaOperationRepository(_h.Db.Connection);
+        _operations = new MediaOperationRepository(_h.Db.Connection, new WorkSignal());
         _cache = new FileHashCacheRepository(_h.Db.Connection);
         _decider = new IntakeDecider(_operations, _h.Assets, _cache, NullLogger.Instance);
     }

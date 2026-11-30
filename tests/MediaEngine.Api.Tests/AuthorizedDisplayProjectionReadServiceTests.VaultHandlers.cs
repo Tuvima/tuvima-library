@@ -43,7 +43,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     private Task<IReadOnlyDictionary<string, RouteEndpoint>> MapOperationRoutesAsync() =>
         MapRoutesAsync(builder => builder.MapOperationsEndpoints(), builder =>
         {
-            builder.Services.AddSingleton<IMediaOperationRepository>(new MediaOperationRepository(_database));
+            builder.Services.AddSingleton<IMediaOperationRepository>(new MediaOperationRepository(_database, new WorkSignal()));
             builder.Services.AddSingleton<IMediaOperationEventRepository>(new MediaOperationEventRepository(_database));
             builder.Services.AddSingleton(new VaultOperationGate(new VaultLibraryRepository(_database), new PrefixVaultPaths(VaultOpsFolder)));
         });
@@ -52,7 +52,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     public async Task VaultHandlers_TheOperationsList_NeverShowsAnOperationAboutAVaultFile_ByIdOrByPath()
     {
         var shape = await SeedVaultAsync(administrator: true, hasAStaleHiddenRowOnTheVaultLibrary: true);
-        var operations = new MediaOperationRepository(_database);
+        var operations = new MediaOperationRepository(_database, new WorkSignal());
         var vaultById = await operations.EnsureAsync(OperationAbout(shape.Secret.AssetId, "/watch/by-id.mkv", "by-id"));
         var vaultByPath = await operations.EnsureAsync(OperationAbout(Guid.NewGuid(), $"{VaultOpsFolder}/by-path.mkv", "by-path"));
         var ordinary = await operations.EnsureAsync(OperationAbout(shape.Normal.AssetId, "/watch/ordinary.mkv", "ordinary"));
@@ -72,7 +72,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     public async Task VaultHandlers_AVaultOperation_AnswersDetailRetryAndCancelExactlyLikeAMissingOne_AndNothingChanges()
     {
         var shape = await SeedVaultAsync(administrator: true, hasAStaleHiddenRowOnTheVaultLibrary: true);
-        var operations = new MediaOperationRepository(_database);
+        var operations = new MediaOperationRepository(_database, new WorkSignal());
         var vaultById = await operations.EnsureAsync(OperationAbout(shape.Secret.AssetId, "/watch/by-id.mkv", "by-id-two"));
         var vaultByPath = await operations.EnsureAsync(OperationAbout(Guid.NewGuid(), $"{VaultOpsFolder}/by-path.mkv", "by-path-two"));
         var routes = await MapOperationRoutesAsync();
@@ -103,7 +103,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     public async Task VaultHandlers_AnOrdinaryOperation_StillGetsDetailAndCancel()
     {
         var shape = await SeedVaultAsync(administrator: true, hasAStaleHiddenRowOnTheVaultLibrary: true);
-        var operations = new MediaOperationRepository(_database);
+        var operations = new MediaOperationRepository(_database, new WorkSignal());
         var ordinary = await operations.EnsureAsync(OperationAbout(shape.Normal.AssetId, "/watch/ordinary.mkv", "ordinary-two"));
         var routes = await MapOperationRoutesAsync();
         var session = NewVaultSession(shape.Account);

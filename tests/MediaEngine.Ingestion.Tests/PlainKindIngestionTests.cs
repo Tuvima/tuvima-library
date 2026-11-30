@@ -106,7 +106,7 @@ public sealed class PlainKindIngestionTests : IDisposable
         var db = _h.Db.Connection;
         var publisher = _publisher;
         var workRepo = new WorkRepository(db);
-        var operationRepo = new MediaOperationRepository(db);
+        var operationRepo = new MediaOperationRepository(db, new WorkSignal());
         var tracker = new MediaOperationTracker(operationRepo, new MediaOperationEventRepository(db), publisher, NullLogger<MediaOperationTracker>.Instance, new VaultLibraryRepository(db));
         var options = _h.Options;
         using var debounce = new DebounceQueue(new DebounceOptions

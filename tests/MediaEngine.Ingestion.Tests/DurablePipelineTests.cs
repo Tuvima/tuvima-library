@@ -106,7 +106,7 @@ public sealed class DurablePipelineTests : IDisposable
         _assetPaths = new AssetPathService(_libraryDir);
         _chainFactory = new MediaEntityChainFactory(db, new HierarchyResolver(_workRepo, null, new BookFormatSiblingFinder(db)));
         _identityJobRepo = new IdentityJobRepository(db);
-        _operationRepo = new MediaOperationRepository(db);
+        _operationRepo = new MediaOperationRepository(db, new WorkSignal());
         _operationTracker = new MediaOperationTracker(
             _operationRepo,
             new MediaOperationEventRepository(db),

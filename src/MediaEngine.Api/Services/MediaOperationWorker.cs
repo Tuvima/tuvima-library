@@ -1,5 +1,6 @@
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Services;
 
@@ -22,12 +23,29 @@ public readonly record struct OperationClaim(string Owner, IReadOnlyList<string>
 /// worker supplies only its own work (<see cref="PollAsync"/>) and its own numbers, the way the identity pipeline's stages do with
 /// <see cref="PipelineStageHostedService{TWorker}"/>. A worker that takes tasks from <c>media_operations</c> derives from this class; a
 /// guardrail fails a new one that does not.
+/// <para>
+/// A pass with nothing to do returns <see cref="UntilWork"/>: the worker then sleeps until a task of one of its
+/// <see cref="OperationTypes"/> arrives (the shared task list tells <see cref="WorkSignal"/> when one is added or becomes claimable, or a
+/// scheduled retry comes due) and otherwise looks again after <see cref="SafetyNet"/>, a slow timer that keeps a missed signal from
+/// leaving work waiting. Every other wait a pass returns (back off while busy, wait for a missing tool) stays a plain timer.
+/// </para>
 /// </summary>
 public abstract class MediaOperationWorker : BackgroundService
 {
-    protected MediaOperationWorker(IMediaOperationRepository operations, ILogger logger)
+    /// <summary>How long a worker sleeps, by default, before it looks again with nothing to prompt it.</summary>
+    public static readonly TimeSpan DefaultSafetyNet = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// What a pass returns when it found nothing to do: wait for the next task (or <see cref="SafetyNet"/>) rather than for a fixed time.
+    /// </summary>
+    public static readonly TimeSpan UntilWork = Timeout.InfiniteTimeSpan;
+
+    private readonly WorkSignal _signals;
+
+    protected MediaOperationWorker(IMediaOperationRepository operations, WorkSignal signals, ILogger logger)
     {
         Operations = operations;
+        _signals = signals;
         Logger = logger;
     }
 
@@ -39,9 +57,16 @@ public abstract class MediaOperationWorker : BackgroundService
     /// <summary>How long to wait after a pass failed unexpectedly.</summary>
     protected abstract TimeSpan FailureWait { get; }
 
+    /// <summary>The kinds of task this worker takes: the worker wakes when one of these arrives.</summary>
+    protected abstract IReadOnlyList<string> OperationTypes { get; }
+
+    /// <summary>How long an idle worker sleeps with no signal before it looks again. Read after each pass, so it may depend on state.</summary>
+    protected virtual TimeSpan SafetyNet => DefaultSafetyNet;
+
     /// <summary>
     /// One pass: claim, work, finish. Returns how long to wait before the next pass (zero when there may be more to do now).
-    /// A failure thrown from here is logged and waited out; the queued work is retried.
+    /// A failure thrown from here is logged and waited out; the queued work is retried. Returns <see cref="UntilWork"/> when it
+    /// found nothing to do.
     /// </summary>
     protected abstract Task<TimeSpan> PollAsync(CancellationToken ct);
 
@@ -59,8 +84,14 @@ public abstract class MediaOperationWorker : BackgroundService
         {
             try
             {
+                // Taken before the look, so a task added while the pass runs ends the wait at once.
+                var watch = _signals.Watch(OperationTypes);
                 var wait = await PollAsync(stoppingToken).ConfigureAwait(false);
-                if (wait > TimeSpan.Zero)
+                if (wait == UntilWork)
+                {
+                    await watch.WaitAsync(SafetyNet, stoppingToken).ConfigureAwait(false);
+                }
+                else if (wait > TimeSpan.Zero)
                 {
                     await Task.Delay(wait, stoppingToken).ConfigureAwait(false);
                 }

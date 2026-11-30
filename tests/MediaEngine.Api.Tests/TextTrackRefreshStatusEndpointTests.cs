@@ -32,7 +32,7 @@ public sealed class TextTrackRefreshStatusEndpointTests : IDisposable
         _database = new DatabaseConnection(Path.Combine(_tempRoot, "library.db"));
         _database.InitializeSchema();
         _database.RunStartupChecks();
-        _operations = new MediaOperationRepository(_database);
+        _operations = new MediaOperationRepository(_database, new WorkSignal());
     }
 
     public void Dispose()

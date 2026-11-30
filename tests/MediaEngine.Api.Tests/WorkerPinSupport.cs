@@ -41,6 +41,24 @@ internal static class WorkerPin
         Assert.InRange(wait, expected - TimeSpan.FromSeconds(20), expected + TimeSpan.FromSeconds(5));
     }
 
+    /// <summary>
+    /// An idle worker does not look again on a timer (health pass WP21): after <paramref name="looks"/> claims the count stays put, a
+    /// task of the worker's kind being announced wakes it at once, and a task of another kind does not.
+    /// </summary>
+    public static async Task AssertWaitsForWorkAsync(RecordingOperationRepository operations, WorkSignal signals, string type, int looks)
+    {
+        Assert.True(await UntilAsync(() => operations.LeaseCount >= looks, TimeSpan.FromSeconds(20)));
+        await Task.Delay(1500);
+        Assert.Equal(looks, operations.LeaseCount);
+
+        signals.Raise("a-kind-nobody-takes");
+        await Task.Delay(500);
+        Assert.Equal(looks, operations.LeaseCount);
+
+        signals.Raise(type);
+        Assert.True(await UntilAsync(() => operations.LeaseCount > looks, TimeSpan.FromSeconds(5)));
+    }
+
     public static async Task<bool> UntilAsync(Func<bool> condition, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;

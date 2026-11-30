@@ -531,7 +531,7 @@ public sealed class ViewLibraryServiceTests
                 AddedByProfileId: addedByAdministrator ? AdministratorProfileId : null)).GetAwaiter().GetResult();
             var storage = new ViewStorageService(_configuration, spaces, new ViewSharedLibraryRepository(_database));
             Storage = storage;
-            Operations = new MediaOperationRepository(_database);
+            Operations = new MediaOperationRepository(_database, new WorkSignal());
             if (ocr is not null)
             {
                 OcrQueue = new MediaEngine.Api.Services.LocalAssets.Ocr.DocumentOcrQueue(
@@ -549,6 +549,7 @@ public sealed class ViewLibraryServiceTests
                     NullLogger<MediaEngine.Api.Services.LocalAssets.Filing.DocumentRulesQueue>.Instance);
                 FilingWorker = new MediaEngine.Api.Services.LocalAssets.Filing.DocumentApplyRulesOperationWorker(
                     Operations,
+                    new WorkSignal(),
                     new MediaEngine.Api.Services.LocalAssets.Filing.DocumentFilingService(
                         FilingRepository, NullLogger<MediaEngine.Api.Services.LocalAssets.Filing.DocumentFilingService>.Instance),
                     NullLogger<MediaEngine.Api.Services.LocalAssets.Filing.DocumentApplyRulesOperationWorker>.Instance);
@@ -567,7 +568,7 @@ public sealed class ViewLibraryServiceTests
             TextReader = new DocumentTextReadService(
                 Repository, _configuration, NullLogger<DocumentTextReadService>.Instance, OcrQueue, RulesQueue);
             Worker = new DocumentTextReadOperationWorker(
-                Operations, TextReader, NullLogger<DocumentTextReadOperationWorker>.Instance);
+                Operations, new WorkSignal(), TextReader, NullLogger<DocumentTextReadOperationWorker>.Instance);
         }
 
         public MediaOperationRepository Operations { get; }

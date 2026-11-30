@@ -52,6 +52,27 @@ public sealed class ApplicationEventRepository(IDatabaseConnection database) : I
                 """, new { olderThan = olderThan.ToString("O"), retain = Math.Clamp(retainNewest, 1, 1_000_000) - 1 }, transaction);
         }, ct);
 
+    private const string ForwardedKey = "application_event_forwarded_sequence";
+
+    public Task<long?> GetForwardedSequenceAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        var stored = connection.QuerySingleOrDefault<string>(
+            "SELECT value FROM storage_metadata WHERE key=@key;", new { key = ForwardedKey });
+        return Task.FromResult(long.TryParse(stored, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var sequence) ? (long?)sequence : null);
+    }
+
+    public Task SaveForwardedSequenceAsync(long sequence, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            connection.Execute(
+                "INSERT INTO storage_metadata(key,value) VALUES (@key,@value) ON CONFLICT(key) DO UPDATE SET value=excluded.value;",
+                new { key = ForwardedKey, value = sequence.ToString(System.Globalization.CultureInfo.InvariantCulture) }, transaction);
+        }, ct);
+
     private const string SelectSql = """
         SELECT sequence,event_id AS EventId,event_type AS EventType,version,occurred_at AS OccurredAt,
                server_id AS ServerId,subject_type AS SubjectType,subject_id AS SubjectId,
@@ -84,6 +105,8 @@ public sealed class ApplicationEventRepository(IDatabaseConnection database) : I
             value.PayloadJson,
         }, transaction);
         var sequence = connection.ExecuteScalar<long>("SELECT last_insert_rowid();", transaction: transaction);
+        // The event forwarder wakes when the write that holds this commits.
+        PostCommitWakes.Note(WorkSignalKeys.ApplicationEvents);
         return value with { Sequence = sequence };
     }
 

@@ -1046,7 +1046,7 @@ public sealed class FolderJobServiceTests : IDisposable
 
             _assets = new MediaAssetRepository(_database);
             _canonicals = new CanonicalValueRepository(_database);
-            Operations = new MediaOperationRepository(_database);
+            Operations = new MediaOperationRepository(_database, new WorkSignal());
             Ledger = new FolderOrganiseLogRepository(_database);
             var tracker = new MediaOperationTracker(
                 Operations, new MediaOperationEventRepository(_database), new NullPublisher(), NullLogger<MediaOperationTracker>.Instance, new VaultLibraryRepository(_database));
@@ -1091,7 +1091,7 @@ public sealed class FolderJobServiceTests : IDisposable
                 Config, Operations, tracker, Ledger, previewer, mergePreviewer,
                 new ServerFolderBrowserService(Config, NullLogger<ServerFolderBrowserService>.Instance),
                 NullLogger<FolderJobService>.Instance, new FixedVaultLibraries());
-            Worker = new FolderOrganiseJobWorker(Operations, tracker, _runner, mergeRunner, Jobs, NullLogger<FolderOrganiseJobWorker>.Instance);
+            Worker = new FolderOrganiseJobWorker(Operations, new WorkSignal(), tracker, _runner, mergeRunner, Jobs, NullLogger<FolderOrganiseJobWorker>.Instance);
         }
 
         private FolderOrganiseJobWorker Worker { get; }

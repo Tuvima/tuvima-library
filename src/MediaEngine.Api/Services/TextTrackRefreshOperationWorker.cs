@@ -3,6 +3,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Providers.Workers;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Services;
 
@@ -12,8 +13,9 @@ namespace MediaEngine.Api.Services;
 /// </summary>
 public sealed class TextTrackRefreshOperationWorker(
     IMediaOperationRepository operations,
+    WorkSignal signals,
     TextTrackEnrichmentWorker textTracks,
-    ILogger<TextTrackRefreshOperationWorker> logger) : MediaOperationWorker(operations, logger)
+    ILogger<TextTrackRefreshOperationWorker> logger) : MediaOperationWorker(operations, signals, logger)
 {
     private static readonly OperationClaim Claim = new(
         OperationClaim.OwnerFor("text-tracks"),
@@ -37,12 +39,14 @@ public sealed class TextTrackRefreshOperationWorker(
 
     protected override TimeSpan FailureWait => TimeSpan.FromSeconds(2);
 
+    protected override IReadOnlyList<string> OperationTypes => Claim.Types;
+
     protected override async Task<TimeSpan> PollAsync(CancellationToken ct)
     {
         var leased = await ClaimAsync(Claim, ct).ConfigureAwait(false);
         if (leased.Count == 0)
         {
-            return TimeSpan.FromSeconds(1);
+            return UntilWork;
         }
 
         await WorkBatchAsync(Claim, leased, operation => ProcessAsync(operation, ct), ct).ConfigureAwait(false);

@@ -25,7 +25,7 @@ public sealed class QuickHydrationLyricsRequestTests : IDisposable
         _db = new DatabaseConnection(Path.Combine(_tempRoot, "library.db"));
         _db.InitializeSchema();
         _db.RunStartupChecks();
-        _operations = new MediaOperationRepository(_db);
+        _operations = new MediaOperationRepository(_db, new WorkSignal());
         _worker = new QuickHydrationWorker(
             null!, null!, null!, null!, null!, null!, null!, null!,
             NullLogger<QuickHydrationWorker>.Instance,

@@ -246,9 +246,12 @@ string dbPath = TuvimaDataPathResolver.ResolveDatabasePath(
 
 DatabaseBackupService.ApplyPendingRestore(configDirectory, dbPath, backupDirectory);
 
-builder.Services.AddSingleton<IDatabaseConnection>(_ =>
+builder.Services.AddSingleton<IDatabaseConnection>(services =>
 {
-    var database = new DatabaseConnection(dbPath, new DataStoreStartupOptions { BackupDirectory = backupDirectory });
+    var database = new DatabaseConnection(dbPath, new DataStoreStartupOptions { BackupDirectory = backupDirectory })
+    {
+        Signals = services.GetRequiredService<WorkSignal>(),
+    };
     database.InitializeSchema();
     database.RunStartupChecks();
     foreach (var note in database.StartupNotes)

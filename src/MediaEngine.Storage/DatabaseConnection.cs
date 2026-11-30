@@ -29,6 +29,11 @@ public sealed class DatabaseConnection : IDatabaseConnection
     /// <summary>Where each write's wait and hold are recorded (health pass D18). Tests give their own.</summary>
     internal WriteQueueMeasurements WriteQueue { get; init; } = WriteQueueMeasurements.Shared;
 
+    /// <summary>
+    /// Where work that a write added is announced once the write is committed (see <see cref="PostCommitWakes"/>). Left empty, writes announce nothing and workers rely on their safety timers.
+    /// </summary>
+    public WorkSignal? Signals { get; init; }
+
     /// <param name="databasePath">
     /// Absolute or relative path to the <c>.db</c> file.
     /// Typically sourced from <c>config/core.json</c>.
@@ -275,13 +280,16 @@ public sealed class DatabaseConnection : IDatabaseConnection
             ct.ThrowIfCancellationRequested();
             using var conn = CreateConnection();
             using var tx = conn.BeginTransaction();
+            PostCommitWakes.Discard();
             var result = body(conn, tx, ct);
             ct.ThrowIfCancellationRequested();
             tx.Commit();
+            PostCommitWakes.Publish(Signals);
             return result;
         }
         finally
         {
+            PostCommitWakes.Discard();
             ReleaseWriteLock();
         }
     }
