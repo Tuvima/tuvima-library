@@ -548,6 +548,10 @@ Families looked at and left alone because each member has a distinct job: dialog
 
 Sizes will differ by the time wave 5 starts: WP18 takes query text out, WP19 brings connection-point logic in, and wave 2 removes unused code.
 
+## Work notes (builders append; the Locked body above is not edited)
+
+- **WP11 (2026-11-30):** the real count of shared parts is 159, not 134 (the 134 was counted without the Providers, Shell and Tools subfolders and the non-App parts). WP12 to WP15 targets are re-based on 159. The catalog adds two families to the spec's list: Icons and pictures, and Playback. `AppQuickFilterToggle` lives in `Components/Browse`, not Shared, so the catalog guardrail does not cover it; WP14 folds it into the toggle chip anyway. `MainLayout` is in `src/MediaEngine.Web/Shared/` and `AppPageHeader` in `Shared/Shell/`. 16 parts are only named (not drawn) on the proof page: the hosts, theme provider, folder picker and dialogs that need the Engine.
+
 ## Plain English summary
 
 This plan does five things in order, as one run. First it fixes five ways background work can get stuck, go unannounced or slow everything down, each proven with a failing test before it is touched. Second it removes Engine code, tables, messages and actions that nothing uses, after a second check of each. Third it brings the Dashboard's shared parts from 134 down to about 105, all written down, with the old-library leftovers gone. Fourth it reorganises the Engine in place and then moves its logic out of the crowded shell into its own module, about 169,000 lines in 794 files, one area at a time. Fifth it proves nothing changed: every move is compared against snapshots of what the Engine exposes and wires together, an independent reviewer reads each one, and at the end the whole app is run on the real media folder and compared with a run taken before the moves began. No screen gains or loses a feature. The work is not called finished until that final check passes.
