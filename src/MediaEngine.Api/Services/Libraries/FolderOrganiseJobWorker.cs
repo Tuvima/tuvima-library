@@ -1,6 +1,7 @@
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Ingestion.Organise;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Services.Libraries;
 
@@ -13,7 +14,6 @@ public sealed class FolderOrganiseJobWorker : MediaOperationWorker
 {
     private static readonly string[] JobTypes = [MediaOperationType.OrganiseFolder, MediaOperationType.MergeFolder, MediaOperationType.ChangeFolderKind];
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan IdlePoll = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan ReconcileEvery = TimeSpan.FromSeconds(30);
 
     private readonly IMediaOperationTracker _tracker;
@@ -26,13 +26,14 @@ public sealed class FolderOrganiseJobWorker : MediaOperationWorker
 
     public FolderOrganiseJobWorker(
         IMediaOperationRepository operations,
+        WorkSignal signals,
         IMediaOperationTracker tracker,
         FolderOrganiseRunner runner,
         FolderMergeRunner mergeRunner,
         FolderJobService jobs,
         ILogger<FolderOrganiseJobWorker> logger,
         FolderKindChangeRunner? kindChangeRunner = null)
-        : base(operations, logger)
+        : base(operations, signals, logger)
     {
         _tracker = tracker;
         _runner = runner;
@@ -42,6 +43,18 @@ public sealed class FolderOrganiseJobWorker : MediaOperationWorker
     }
 
     protected override TimeSpan FailureWait => TimeSpan.FromSeconds(5);
+
+    protected override IReadOnlyList<string> OperationTypes => JobTypes;
+
+    /// <summary>An idle worker still looks again when the periodic reconcile of the folder jobs is due.</summary>
+    protected override TimeSpan SafetyNet
+    {
+        get
+        {
+            var untilReconcile = _nextReconcile - DateTimeOffset.UtcNow;
+            return untilReconcile > TimeSpan.FromSeconds(1) ? untilReconcile : TimeSpan.FromSeconds(1);
+        }
+    }
 
     protected override async Task StartingAsync(CancellationToken ct)
     {
@@ -70,7 +83,7 @@ public sealed class FolderOrganiseJobWorker : MediaOperationWorker
         var leased = await ClaimAsync(_claim, ct).ConfigureAwait(false);
         if (leased.Count == 0)
         {
-            return IdlePoll;
+            return UntilWork;
         }
 
         await RunJobAsync(leased[0], ct).ConfigureAwait(false);

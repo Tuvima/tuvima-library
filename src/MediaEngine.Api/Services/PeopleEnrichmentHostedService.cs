@@ -3,15 +3,17 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Services;
 
 /// <summary>Optional contributor work has its own lease, timeout and outcome.</summary>
 public sealed class PeopleEnrichmentHostedService(
     IMediaOperationRepository operations,
+    WorkSignal signals,
     IServiceScopeFactory scopes,
     EnrichmentPipelineExecutionGate executionGate,
-    ILogger<PeopleEnrichmentHostedService> logger) : MediaOperationWorker(operations, logger)
+    ILogger<PeopleEnrichmentHostedService> logger) : MediaOperationWorker(operations, signals, logger)
 {
     // How many titles' contributors are looked up side by side.
     internal const int TitlesAtOnce = 3;
@@ -22,8 +24,11 @@ public sealed class PeopleEnrichmentHostedService(
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(6);
     private static readonly OperationClaim FirstPass = new(LeaseOwner, [MediaOperationType.EnrichmentPeople], TitlesAtOnce, Lease);
     private static readonly OperationClaim Remainder = new(LeaseOwner, [MediaOperationType.EnrichmentPeopleRemainder], TitlesAtOnce, Lease);
+    private static readonly string[] WakeTypes = [MediaOperationType.EnrichmentPeople, MediaOperationType.EnrichmentPeopleRemainder];
 
     protected override TimeSpan FailureWait => TimeSpan.FromSeconds(10);
+
+    protected override IReadOnlyList<string> OperationTypes => WakeTypes;
 
     protected override async Task<TimeSpan> PollAsync(CancellationToken stoppingToken)
     {
@@ -48,7 +53,7 @@ public sealed class PeopleEnrichmentHostedService(
         // Titles are looked up side by side: one title at a time left most of the Wikidata request allowance unused
         // (3 to 5 titles a minute in the synthetic run, #1360). Wikidata's own per-host limit still caps the requests.
         await Task.WhenAll(jobs.Select(job => RunJobAsync(job, ct, stoppingToken)));
-        return jobs.Count > 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(10);
+        return jobs.Count > 0 ? TimeSpan.Zero : UntilWork;
     }
 
     protected override void LogPollFailure(Exception exception) => Logger.LogWarning(exception, "Contributor queue poll failed");

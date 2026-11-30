@@ -1,5 +1,6 @@
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Services.LocalAssets;
 
@@ -9,8 +10,9 @@ namespace MediaEngine.Api.Services.LocalAssets;
 /// </summary>
 public sealed class DocumentTextReadOperationWorker(
     IMediaOperationRepository operations,
+    WorkSignal signals,
     DocumentTextReadService reader,
-    ILogger<DocumentTextReadOperationWorker> logger) : MediaOperationWorker(operations, logger)
+    ILogger<DocumentTextReadOperationWorker> logger) : MediaOperationWorker(operations, signals, logger)
 {
     private static readonly OperationClaim Claim = new(
         OperationClaim.OwnerFor("document-text"), [MediaOperationType.ViewDocumentTextRead], BatchSize: 4, Lease: TimeSpan.FromMinutes(2));
@@ -18,8 +20,10 @@ public sealed class DocumentTextReadOperationWorker(
 
     protected override TimeSpan FailureWait => TimeSpan.FromSeconds(5);
 
+    protected override IReadOnlyList<string> OperationTypes => Claim.Types;
+
     protected override async Task<TimeSpan> PollAsync(CancellationToken ct) =>
-        await RunBatchAsync(ct).ConfigureAwait(false) == 0 ? TimeSpan.FromSeconds(2) : TimeSpan.Zero;
+        await RunBatchAsync(ct).ConfigureAwait(false) == 0 ? UntilWork : TimeSpan.Zero;
 
     protected override void LogPollFailure(Exception exception) =>
         Logger.LogError(exception, "Document text worker failed; queued work will be retried.");

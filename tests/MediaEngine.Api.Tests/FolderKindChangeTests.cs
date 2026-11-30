@@ -1384,7 +1384,7 @@ public sealed class FolderKindChangeTests : IDisposable
             AudioLibrary = AddLibrary("Other audio", "other_audio", LibraryAreas.Listen, "Music", plain: true);
             VaultLibrary = AddLibrary("Private", "other_videos", LibraryAreas.Watch, "Videos", plain: true);
 
-            Operations = new MediaOperationRepository(Database);
+            Operations = new MediaOperationRepository(Database, new WorkSignal());
             Ledger = new FolderOrganiseLogRepository(Database);
             Activity = new SystemActivityRepository(Database);
             _assets = new MediaAssetRepository(Database);
@@ -1431,7 +1431,7 @@ public sealed class FolderKindChangeTests : IDisposable
             _firstCheckService = new FolderFirstCheckService(FirstChecks, Config, NullLogger<FolderFirstCheckService>.Instance);
             FlakyChanges = new FlakyChangeRepository(Changes, Stop);
             Runner = CreateRunner(Config);
-            Worker = new FolderOrganiseJobWorker(Operations, tracker, null!, null!, Jobs, NullLogger<FolderOrganiseJobWorker>.Instance, Runner);
+            Worker = new FolderOrganiseJobWorker(Operations, new WorkSignal(), tracker, null!, null!, Jobs, NullLogger<FolderOrganiseJobWorker>.Instance, Runner);
         }
 
         private readonly FixedKinds _kinds;

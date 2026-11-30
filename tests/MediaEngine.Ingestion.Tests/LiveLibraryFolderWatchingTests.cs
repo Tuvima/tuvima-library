@@ -96,7 +96,7 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
 
         // The asset row is written well before the ingest finishes; a folder re-added while that ingest is still running
         // rightly resumes it instead of skipping it, so wait for the first ingest to be done.
-        var operations = new MediaOperationRepository(h.Db.Connection);
+        var operations = new MediaOperationRepository(h.Db.Connection, new WorkSignal());
         await WaitUntilAsync(async () => await operations.GetLatestBySourcePathAsync(bookPath) is not null
             && await operations.GetActiveBySourcePathAsync(bookPath) is null);
         Assert.Equal(1, await AssetCountAsync(h));
@@ -839,7 +839,7 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
         var db = h.Db.Connection;
         var publisher = new StubEventPublisher();
         var workRepo = new WorkRepository(db);
-        var operationRepo = new MediaOperationRepository(db);
+        var operationRepo = new MediaOperationRepository(db, new WorkSignal());
         var tracker = new MediaOperationTracker(
             operationRepo,
             new MediaOperationEventRepository(db),

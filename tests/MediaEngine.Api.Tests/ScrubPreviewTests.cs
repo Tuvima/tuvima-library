@@ -244,7 +244,7 @@ public sealed class ScrubPreviewTests : IDisposable
     }
 
     private ScrubPreviewOperationWorker Worker(ScrubPreviewWorld world, bool transcoding) => new(
-        world.Operations, world.Generator, new Transcodes { IsBusy = transcoding }, world.Configuration,
+        world.Operations, new WorkSignal(), world.Generator, new Transcodes { IsBusy = transcoding }, world.Configuration,
         NullLogger<ScrubPreviewOperationWorker>.Instance);
 
     [RealFfmpegFact]

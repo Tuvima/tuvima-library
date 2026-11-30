@@ -21,6 +21,7 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class TextTrackWorkerPinTests : IDisposable
 {
+    private readonly WorkSignal _signals = new();
     private readonly LibraryMoveTestWorld _world = new(withFiles: true);
     private readonly RecordingOperationRepository _operations;
     private readonly TextTrackRefreshOperationWorker _worker;
@@ -30,7 +31,7 @@ public sealed class TextTrackWorkerPinTests : IDisposable
     public TextTrackWorkerPinTests()
     {
         var files = _world.Files!;
-        _operations = new RecordingOperationRepository(new MediaOperationRepository(files.Database));
+        _operations = new RecordingOperationRepository(new MediaOperationRepository(files.Database, _signals));
         var enrichment = new TextTrackEnrichmentWorker(
             new MediaAssetRepository(files.Database),
             new WorkRepository(files.Database),
@@ -40,7 +41,7 @@ public sealed class TextTrackWorkerPinTests : IDisposable
             [_source],
             new AssetPathService(Path.Combine(files.Managed, ".library")),
             NullLogger<TextTrackEnrichmentWorker>.Instance);
-        _worker = new TextTrackRefreshOperationWorker(_operations, enrichment, NullLogger<TextTrackRefreshOperationWorker>.Instance);
+        _worker = new TextTrackRefreshOperationWorker(_operations, _signals, enrichment, NullLogger<TextTrackRefreshOperationWorker>.Instance);
         var album = _world.AddParent("Music", "The Best Of");
         var path = MoveFileWorld.WriteFile(files.Managed, "inbox/001 Song.flac", "audio");
         _assetId = _world.AddChild(album, "Music", "Song", 1, filePath: path).Item3!.Value;
@@ -64,10 +65,10 @@ public sealed class TextTrackWorkerPinTests : IDisposable
     });
 
     [Fact]
-    public async Task AnEmptyList_IsClaimedFourAtATimeForTwoMinutes_AndLookedAtAgainEverySecond()
+    public async Task AnEmptyList_IsClaimedFourAtATimeForTwoMinutes_AndTheWorkerWaitsForTheNextRequest()
     {
         await _worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 3, TimeSpan.FromSeconds(10)));
+        await WorkerPin.AssertWaitsForWorkAsync(_operations, _signals, MediaOperationType.TextTrackSubtitles, looks: 1);
         await _worker.StopAsync(CancellationToken.None);
 
         var leases = _operations.LeaseSnapshot();
@@ -78,9 +79,21 @@ public sealed class TextTrackWorkerPinTests : IDisposable
             Assert.Equal(4, lease.BatchSize);
             Assert.Equal(TimeSpan.FromMinutes(2), lease.Duration);
         });
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(2));
-        Assert.InRange(leases[2].At - leases[1].At, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(2));
         Assert.Empty(_operations.Renewals);
+    }
+
+    [Fact]
+    public async Task ATaskQueuedWhileTheWorkerIsIdle_IsClaimedWithinASecond_WithoutAShortTimer()
+    {
+        await _worker.StartAsync(CancellationToken.None);
+        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 1, TimeSpan.FromSeconds(10)));
+        await Task.Delay(300);
+        var idle = _operations.LeaseCount;
+
+        await QueueAsync(MediaOperationType.TextTrackLyrics, _assetId);
+
+        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount > idle, TimeSpan.FromSeconds(1)));
+        await _worker.StopAsync(CancellationToken.None);
     }
 
     [Fact]
@@ -169,6 +182,7 @@ public sealed class TextTrackWorkerPinTests : IDisposable
 /// <summary>Pins how the folder job worker uses the shared task list (health pass WP17: written before the move to the shared base).</summary>
 public sealed class FolderJobWorkerPinTests : IDisposable
 {
+    private readonly WorkSignal _signals = new();
     private readonly string _root = Path.Combine(Path.GetTempPath(), "tuvima-folder-pin", Guid.NewGuid().ToString("N"));
     private readonly DatabaseConnection _database;
     private readonly ConfigurationDirectoryLoader _config;
@@ -214,7 +228,7 @@ public sealed class FolderJobWorkerPinTests : IDisposable
                 },
             ],
         });
-        _real = new MediaOperationRepository(_database);
+        _real = new MediaOperationRepository(_database, _signals);
         _operations = new RecordingOperationRepository(_real);
         var vaultLibraries = new VaultLibraryRepository(_database);
         var tracker = new MediaOperationTracker(
@@ -223,7 +237,7 @@ public sealed class FolderJobWorkerPinTests : IDisposable
             _config, _real, tracker, new FolderOrganiseLogRepository(_database), null!, null!,
             new ServerFolderBrowserService(_config, NullLogger<ServerFolderBrowserService>.Instance),
             NullLogger<FolderJobService>.Instance, vaultLibraries);
-        _worker = new FolderOrganiseJobWorker(_operations, tracker, null!, null!, jobs, NullLogger<FolderOrganiseJobWorker>.Instance);
+        _worker = new FolderOrganiseJobWorker(_operations, _signals, tracker, null!, null!, jobs, NullLogger<FolderOrganiseJobWorker>.Instance);
     }
 
     public void Dispose()
@@ -242,10 +256,10 @@ public sealed class FolderJobWorkerPinTests : IDisposable
     }
 
     [Fact]
-    public async Task AnEmptyList_IsClaimedOneAtATimeForTenMinutes_AndLookedAtAgainEverySecond()
+    public async Task AnEmptyList_IsClaimedOneAtATimeForTenMinutes_AndTheWorkerWaitsForTheNextJob()
     {
         await _worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 3, TimeSpan.FromSeconds(10)));
+        await WorkerPin.AssertWaitsForWorkAsync(_operations, _signals, MediaOperationType.MergeFolder, looks: 1);
         await _worker.StopAsync(CancellationToken.None);
 
         var leases = _operations.LeaseSnapshot();
@@ -257,8 +271,6 @@ public sealed class FolderJobWorkerPinTests : IDisposable
             Assert.Equal(1, lease.BatchSize);
             Assert.Equal(TimeSpan.FromMinutes(10), lease.Duration);
         });
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(2));
-        Assert.InRange(leases[2].At - leases[1].At, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(2));
         Assert.Empty(_operations.Renewals);
     }
 
@@ -345,6 +357,7 @@ public sealed class FolderJobWorkerPinTests : IDisposable
 /// <summary>Pins how the contributor lookup worker uses the shared task list (health pass WP17: written before the move to the shared base).</summary>
 public sealed class PeopleEnrichmentWorkerPinTests : IDisposable
 {
+    private readonly WorkSignal _signals = new();
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"tuvima_people_pin_{Guid.NewGuid():N}.db");
     private readonly DatabaseConnection _database;
     private readonly MediaOperationRepository _real;
@@ -360,7 +373,7 @@ public sealed class PeopleEnrichmentWorkerPinTests : IDisposable
         _database = new DatabaseConnection(_path);
         _database.InitializeSchema();
         _database.RunStartupChecks();
-        _real = new MediaOperationRepository(_database);
+        _real = new MediaOperationRepository(_database, _signals);
         _operations = new RecordingOperationRepository(_real);
         // The lookup guard decides each job: a library that never looks anything up ends it at once; a guard that throws fails it.
         var people = new PersonEnrichmentWorker(
@@ -370,7 +383,7 @@ public sealed class PeopleEnrichmentWorkerPinTests : IDisposable
             .AddSingleton(people)
             .BuildServiceProvider();
         _worker = new PeopleEnrichmentHostedService(
-            _operations, _services.GetRequiredService<IServiceScopeFactory>(), _gate, NullLogger<PeopleEnrichmentHostedService>.Instance);
+            _operations, _signals, _services.GetRequiredService<IServiceScopeFactory>(), _gate, NullLogger<PeopleEnrichmentHostedService>.Instance);
     }
 
     public void Dispose()
@@ -473,6 +486,7 @@ public sealed class PeopleEnrichmentWorkerPinTests : IDisposable
         WorkerPin.AssertRetryIn(waiting.NextRetryAt, TimeSpan.FromMinutes(5));
 
         WorkerPin.SkipRetryWait(_database, queued.Id);
+        _signals.RaiseAll();
         Assert.True(await WorkerPin.UntilAsync(
             () => _real.GetByIdAsync(queued.Id).Result!.Status == MediaOperationStatus.Blocked, TimeSpan.FromSeconds(15)));
         await _worker.StopAsync(CancellationToken.None);
@@ -496,6 +510,7 @@ public sealed class PeopleEnrichmentWorkerPinTests : IDisposable
 /// <summary>The contributor lookup worker's waits. Its own class so the long waits run beside the other tests.</summary>
 public sealed class PeopleEnrichmentWorkerWaitPinTests : IDisposable
 {
+    private readonly WorkSignal _signals = new();
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"tuvima_people_wait_{Guid.NewGuid():N}.db");
     private readonly DatabaseConnection _database;
     private readonly RecordingOperationRepository _operations;
@@ -508,7 +523,7 @@ public sealed class PeopleEnrichmentWorkerWaitPinTests : IDisposable
         _database = new DatabaseConnection(_path);
         _database.InitializeSchema();
         _database.RunStartupChecks();
-        _operations = new RecordingOperationRepository(new MediaOperationRepository(_database));
+        _operations = new RecordingOperationRepository(new MediaOperationRepository(_database, _signals));
         var people = new PersonEnrichmentWorker(
             null!, null!, null!, null!, null!, null!, null!, NullLogger<PersonEnrichmentWorker>.Instance);
         _services = new ServiceCollection()
@@ -516,7 +531,7 @@ public sealed class PeopleEnrichmentWorkerWaitPinTests : IDisposable
             .AddSingleton(people)
             .BuildServiceProvider();
         _worker = new PeopleEnrichmentHostedService(
-            _operations, _services.GetRequiredService<IServiceScopeFactory>(), new EnrichmentPipelineExecutionGate(), NullLogger<PeopleEnrichmentHostedService>.Instance);
+            _operations, _signals, _services.GetRequiredService<IServiceScopeFactory>(), new EnrichmentPipelineExecutionGate(), NullLogger<PeopleEnrichmentHostedService>.Instance);
     }
 
     public void Dispose()
@@ -527,16 +542,15 @@ public sealed class PeopleEnrichmentWorkerWaitPinTests : IDisposable
     }
 
     [Fact]
-    public async Task AfterAnErrorAndAfterAnEmptyPass_TheLoopLooksAgainAfterTenSeconds()
+    public async Task AfterAnError_TheLoopLooksAgainAfterTenSeconds_AndAfterAnEmptyPassItWaitsForWork()
     {
         _operations.FailNextLeases(1);
 
         await _worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 4, TimeSpan.FromSeconds(30)));
+        await WorkerPin.AssertWaitsForWorkAsync(_operations, _signals, MediaOperationType.EnrichmentPeopleRemainder, looks: 3);
         await _worker.StopAsync(CancellationToken.None);
 
         var leases = _operations.LeaseSnapshot();
         Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(9.8), TimeSpan.FromSeconds(15));
-        Assert.InRange(leases[3].At - leases[2].At, TimeSpan.FromSeconds(9.8), TimeSpan.FromSeconds(15));
     }
 }

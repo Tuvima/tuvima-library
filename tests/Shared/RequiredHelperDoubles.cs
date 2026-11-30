@@ -180,7 +180,7 @@ internal static class EmptyRepositories
 
     internal static IMediaAssetCoverageRepository Coverage() => new MediaAssetCoverageRepository(EmptyDataStore.Connection);
 
-    internal static IMediaOperationRepository Operations() => new MediaOperationRepository(EmptyDataStore.Connection);
+    internal static IMediaOperationRepository Operations() => new MediaOperationRepository(EmptyDataStore.Connection, new WorkSignal());
 
     internal static IEntityCapabilityStateRepository CapabilityStates() => new EntityCapabilityStateRepository(EmptyDataStore.Connection);
 

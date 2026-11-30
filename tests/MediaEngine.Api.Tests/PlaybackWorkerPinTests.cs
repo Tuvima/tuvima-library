@@ -1,4 +1,5 @@
 using Dapper;
+using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
@@ -27,15 +28,15 @@ public sealed class ScrubPreviewWorkerPinTests : IDisposable
     public void Dispose() => _world.Dispose();
 
     private ScrubPreviewOperationWorker Worker(bool transcoding = false) => new(
-        _operations, _world.Generator, new Transcodes { IsBusy = transcoding }, _world.Configuration,
+        _operations, new WorkSignal(), _world.Generator, new Transcodes { IsBusy = transcoding }, _world.Configuration,
         NullLogger<ScrubPreviewOperationWorker>.Instance);
 
     [Fact]
-    public async Task AnEmptyList_IsClaimedOneAtATimeForTwoHours_AndTheWorkerLooksAgainInFifteenSeconds()
+    public async Task AnEmptyList_IsClaimedOneAtATimeForTwoHours_AndTheWorkerWaitsForTheNextFile()
     {
         var wait = await Worker().RunOnceAsync(CancellationToken.None);
 
-        Assert.Equal(TimeSpan.FromSeconds(15), wait);
+        Assert.Equal(MediaOperationWorker.UntilWork, wait);
         var lease = Assert.Single(_operations.LeaseSnapshot());
         Assert.Equal(WorkerPin.Owner("scrub-previews"), lease.Owner);
         Assert.Equal([MediaOperationType.PlaybackScrubPreviews], lease.Types);
@@ -101,7 +102,7 @@ public sealed class ScrubPreviewWorkerPinTests : IDisposable
         var assetId = await world.AddVideoAsync("film.mp4", seconds: 12);
         await world.Queue.EnqueueAsync(assetId, "film", "h", CancellationToken.None);
         var worker = new ScrubPreviewOperationWorker(
-            operations, world.Generator, new Transcodes(), world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
+            operations, new WorkSignal(), world.Generator, new Transcodes(), world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
 
         var wait = await worker.RunOnceAsync(CancellationToken.None);
 
@@ -120,7 +121,7 @@ public sealed class ScrubPreviewWorkerPinTests : IDisposable
         var assetId = await world.AddVideoAsync("film.mp4", seconds: 12);
         await world.Queue.EnqueueAsync(assetId, "film", "h", CancellationToken.None);
         var worker = new ScrubPreviewOperationWorker(
-            operations, world.Generator, new Transcodes(), world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
+            operations, new WorkSignal(), world.Generator, new Transcodes(), world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
 
         for (var attempt = 1; attempt <= 2; attempt++)
         {
@@ -182,7 +183,7 @@ public sealed class ScrubPreviewWorkerErrorWaitPinTests : IDisposable
         var operations = new RecordingOperationRepository(_world.Operations);
         operations.FailNextLeases(1);
         var worker = new ScrubPreviewOperationWorker(
-            operations, _world.Generator, new ScrubPreviewWorkerPinTests.Transcodes(), _world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
+            operations, new WorkSignal(), _world.Generator, new ScrubPreviewWorkerPinTests.Transcodes(), _world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
 
         await worker.StartAsync(CancellationToken.None);
         Assert.True(await WorkerPin.UntilAsync(() => operations.LeaseCount >= 2, TimeSpan.FromSeconds(50)));
@@ -196,23 +197,21 @@ public sealed class ScrubPreviewWorkerErrorWaitPinTests : IDisposable
 /// <summary>The scrub-preview worker's wait when the list is empty. Its own class so the long wait runs beside the other tests.</summary>
 public sealed class ScrubPreviewWorkerIdleWaitPinTests : IDisposable
 {
+    private readonly WorkSignal _signals = new();
     private readonly ScrubPreviewWorld _world = new();
 
     public void Dispose() => _world.Dispose();
 
     [Fact]
-    public async Task WhenTheListIsEmpty_TheLoopLooksAgainAfterFifteenSeconds()
+    public async Task WhenTheListIsEmpty_TheLoopWaitsForWork_InsteadOfLookingAgainAfterFifteenSeconds()
     {
         var operations = new RecordingOperationRepository(_world.Operations);
         var worker = new ScrubPreviewOperationWorker(
-            operations, _world.Generator, new ScrubPreviewWorkerPinTests.Transcodes(), _world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
+            operations, _signals, _world.Generator, new ScrubPreviewWorkerPinTests.Transcodes(), _world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
 
         await worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => operations.LeaseCount >= 2, TimeSpan.FromSeconds(30)));
+        await WorkerPin.AssertWaitsForWorkAsync(operations, _signals, MediaOperationType.PlaybackScrubPreviews, looks: 1);
         await worker.StopAsync(CancellationToken.None);
-
-        var leases = operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(14.5), TimeSpan.FromSeconds(22));
     }
 }
 
@@ -224,7 +223,7 @@ public sealed class BookmarkFrameWorkerPinTests : IDisposable
     public void Dispose() => _world.Dispose();
 
     private static BookmarkFrameOperationWorker Worker(ScrubPreviewWorld world, IMediaOperationRepository operations) => new(
-        operations, new AudiobookBookmarkRepository(world.Database), world.Assets, new VideoFrameExtractor(world.Ffmpeg),
+        operations, new WorkSignal(), new AudiobookBookmarkRepository(world.Database), world.Assets, new VideoFrameExtractor(world.Ffmpeg),
         new BookmarkFrameCache(world.AssetPaths), NullLogger<BookmarkFrameOperationWorker>.Instance);
 
     private static Guid WorkOf(ScrubPreviewWorld world, Guid assetId)
@@ -247,13 +246,13 @@ public sealed class BookmarkFrameWorkerPinTests : IDisposable
     }
 
     [Fact]
-    public async Task AnEmptyList_IsClaimedOneAtATimeForTenMinutes_AndTheWorkerLooksAgainInThreeSeconds()
+    public async Task AnEmptyList_IsClaimedOneAtATimeForTenMinutes_AndTheWorkerWaitsForTheNextBookmark()
     {
         var operations = new RecordingOperationRepository(_world.Operations);
 
         var wait = await Worker(_world, operations).RunOnceAsync(CancellationToken.None);
 
-        Assert.Equal(TimeSpan.FromSeconds(3), wait);
+        Assert.Equal(MediaOperationWorker.UntilWork, wait);
         var lease = Assert.Single(operations.LeaseSnapshot());
         Assert.Equal(WorkerPin.Owner("bookmark-frames"), lease.Owner);
         Assert.Equal([MediaOperationType.PlaybackBookmarkFrame], lease.Types);
@@ -359,7 +358,7 @@ public sealed class BookmarkFrameWorkerErrorWaitPinTests : IDisposable
         var operations = new RecordingOperationRepository(_world.Operations);
         operations.FailNextLeases(1);
         var worker = new BookmarkFrameOperationWorker(
-            operations, new AudiobookBookmarkRepository(_world.Database), _world.Assets, new VideoFrameExtractor(_world.Ffmpeg),
+            operations, new WorkSignal(), new AudiobookBookmarkRepository(_world.Database), _world.Assets, new VideoFrameExtractor(_world.Ffmpeg),
             new BookmarkFrameCache(_world.AssetPaths), NullLogger<BookmarkFrameOperationWorker>.Instance);
 
         await worker.StartAsync(CancellationToken.None);

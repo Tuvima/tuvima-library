@@ -27,7 +27,7 @@ public sealed class VaultEventsAndLogsTests : IDisposable
         _db = new DatabaseConnection(_dbPath);
         _db.InitializeSchema();
         _db.RunStartupChecks();
-        _operations = new MediaOperationRepository(_db);
+        _operations = new MediaOperationRepository(_db, new WorkSignal());
         _vault = new VaultLibraryRepository(_db);
         VaultLocationGuard.Replace([VaultFolder]);
     }
