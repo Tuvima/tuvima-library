@@ -372,16 +372,14 @@
         </AppCard>
 
         <AppCard Title="Surfaces And Data" Description="Cards, panels, tables, definitions, and domain primitives.">
-            <AppPanel>
-                <AppDefinitionList>
-                    <dt>Size contract</dt>
-                    <dd>36px / 42px / 48px</dd>
-                    <dt>Implementation</dt>
-                    <dd>first-party UI behind App components</dd>
-                    <dt>Page CSS</dt>
-                    <dd>Layout only</dd>
-                </AppDefinitionList>
-            </AppPanel>
+            <AppDefinitionList>
+                <dt>Size contract</dt>
+                <dd>36px / 42px / 48px</dd>
+                <dt>Implementation</dt>
+                <dd>first-party UI behind App components</dd>
+                <dt>Page CSS</dt>
+                <dd>Layout only</dd>
+            </AppDefinitionList>
             <AppTable>
                 <thead>
                     <tr>
@@ -725,32 +723,12 @@
                 <AppWash PrimaryHex="@WashPrimary" SecondaryHex="@WashSecondary" PrimaryPercent="60" SecondaryPercent="40" />
                 <span class="design-system-preview__washed-label">AppWash behind a block</span>
             </div>
-            <div class="design-system-preview__action-group" aria-label="Old-style layout parts">
-                <span>AppContainer, AppStack, AppGrid with AppItem, AppSpacer, AppDivider, AppText, AppAppBar, AppMainContent (leftovers from the old library, retired by WP12)</span>
-                <AppContainer MaxWidth="AppMaxWidth.Small" Fixed="false">
-                    <AppStack Row="true" Spacing="2" AlignItems="AppAlignItems.Center">
-                        <AppText Typo="AppTypo.body2">Text</AppText>
-                        <AppSpacer />
-                        <AppDivider Vertical="true" />
-                        <AppText Typo="AppTypo.caption">After the spacer</AppText>
-                    </AppStack>
-                    <AppGrid Spacing="2">
-                        <AppItem xs="6"><AppPanel>One half</AppPanel></AppItem>
-                        <AppItem xs="6"><AppPanel>The other half</AppPanel></AppItem>
-                    </AppGrid>
-                    <AppDivider />
-                </AppContainer>
-                <div class="design-system-preview__bounded">
-                    <AppAppBar Fixed="false" Dense="true">An app bar</AppAppBar>
-                    <AppMainContent>Main content</AppMainContent>
-                </div>
-            </div>
             <div class="design-system-preview__row">
                 <AppButton Label="Open drawer" OnClick="@(() => _drawerOpen = true)" />
             </div>
             <AppDrawer Open="@_drawerOpen" OpenChanged="@((bool value) => _drawerOpen = value)" Anchor="AppAnchor.End" Width="360px" Overlay="true" Variant="AppDrawerVariant.Temporary" Label="Sample drawer">
                 <AppFocusTrap DefaultFocus="true">
-                    <AppDrawerHeader><AppText Typo="AppTypo.h6">Drawer</AppText></AppDrawerHeader>
+                    <div class="design-system-preview__drawer-header"><h6 class="tl-typography tl-typography-h6">Drawer</h6></div>
                     <div class="design-system-preview__window-body">A side panel that slides in from an edge.</div>
                     <AppActionBar><AppButton Label="Close" OnClick="@(() => _drawerOpen = false)" /></AppActionBar>
                 </AppFocusTrap>
@@ -764,11 +742,6 @@
         </AppCard>
 
         <AppCard Title="Catalog: lists and rows" Description="List cards, tables, filter rows, menus, avatars and the small feature rows." data-testid="design-system-catalog-lists">
-            <AppList T="string" Dense="true">
-                <AppListItem T="string">A plain list row</AppListItem>
-                <AppListItem T="string" OnClick="@(() => Task.CompletedTask)">An actionable list row</AppListItem>
-                <AppListItem T="string" OnClick="@(() => Task.CompletedTask)" Disabled="true">An unavailable list row</AppListItem>
-            </AppList>
             <AppPager Total="60" PageSize="24" Page="@_pagerPage" PageChanged="@((int value) => _pagerPage = value)" Noun="titles" />
             <AppSearchFilterRow Search="@_filterSearch" SearchChanged="@((string? value) => _filterSearch = value)" Placeholder="Search plugins" Narrowed="true" OnClear="@(() => _filterSearch = null)">
                 <AppSelect T="string" Label="Kind" HideLabel="true" AriaLabel="Kind" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
@@ -899,8 +872,6 @@
             <AppDefinitionList>
                 <dt><code>AppNativeInput</code></dt><dd>The bare input the framed fields are built on; kept out of this page so the count of bare native controls only goes down.</dd>
                 <dt><code>AppNativeSelect</code></dt><dd>The bare select the framed dropdowns are built on; kept out of this page for the same reason.</dd>
-                <dt><code>AppLayout</code></dt><dd>The viewport-tall outer frame of an old-style page, so it is not drawn inside this one.</dd>
-                <dt><code>AppThemeProvider</code></dt><dd>Mounted once by each layout; applies the theme.</dd>
                 <dt><code>AppDialogHost</code></dt><dd>Mounted by each layout; shows the dialogs the dialog service opens.</dd>
                 <dt><code>AppDialogFrame</code></dt><dd>The frame the dialog service draws around each dialog it opens.</dd>
                 <dt><code>AppPopoverHost</code></dt><dd>Mounted by each layout; places pop-overs in the top layer.</dd>

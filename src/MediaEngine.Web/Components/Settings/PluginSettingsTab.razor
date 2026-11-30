@@ -785,7 +785,7 @@ else
             @if (string.Equals(_editLibrariesFor, plugin.Id, StringComparison.OrdinalIgnoreCase) && _libraryLimits.TryGetValue(plugin.Id, out var limit))
             {
                 <div class="settings-plugin-library-picker" data-testid="plugin-library-picker">
-                    <AppText Typo="AppTypo.caption" Color="AppColor.Secondary">Pick the libraries it works on. Leave all of them unticked to let it work on every library. Vault libraries are never listed.</AppText>
+                    <p class="tl-typography tl-typography-caption tl-color-secondary">Pick the libraries it works on. Leave all of them unticked to let it work on every library. Vault libraries are never listed.</p>
                     @foreach (var library in limit.Libraries)
                     {
                         var libraryId = library.Id;
@@ -896,8 +896,8 @@ else
 
     private RenderFragment PluginRemovalSection(PluginSummaryResponse plugin) => @<text>
         <section class="settings-plugin-detail-section" aria-label="Removing this plugin">
-            <AppText Typo="AppTypo.subtitle1">Removing this plugin</AppText>
-            <AppText Typo="AppTypo.caption" Color="AppColor.Secondary">See what removing it would clean up before you confirm. What it already added to your Library is kept.</AppText>
+            <p class="tl-typography tl-typography-subtitle1">Removing this plugin</p>
+            <p class="tl-typography tl-typography-caption tl-color-secondary">See what removing it would clean up before you confirm. What it already added to your Library is kept.</p>
             @DangerPanel(plugin)
         </section>
     </text>;
@@ -1056,7 +1056,7 @@ else
         <div class="settings-plugin-danger-header">
             @if (!plugin.Removable)
             {
-                <AppText Typo="AppTypo.caption" Color="AppColor.Secondary">Official plugins can be switched off, but not removed.</AppText>
+                <p class="tl-typography tl-typography-caption tl-color-secondary">Official plugins can be switched off, but not removed.</p>
             }
             else if (string.Equals(_deletePluginId, plugin.Id, StringComparison.OrdinalIgnoreCase))
             {

@@ -4,13 +4,13 @@
 
 <PageTitle>@L["NotFound_NotFoundLibrary"]</PageTitle>
 
-<AppContainer MaxWidth="AppMaxWidth.Small" Class="tl-sp-mt-16 tl-text-center">
+<div class="not-found-page tl-sp-mt-16 tl-text-center">
     <AppMaterialIcon Icon="@AppMaterialIcons.Filled.SearchOff" Size="AppIconSize.Hero64" Color="AppColor.Secondary" Class="tl-sp-mb-4" />
-    <AppText Typo="AppTypo.h4" Class="tl-sp-mb-2">@L["NotFound_PageNotFound"]</AppText>
-    <AppText Typo="AppTypo.body1" Color="AppColor.Secondary" Class="tl-sp-mb-6">
+    <h4 class="tl-typography tl-typography-h4 tl-sp-mb-2">@L["NotFound_PageNotFound"]</h4>
+    <p class="tl-typography tl-typography-body1 tl-color-secondary tl-sp-mb-6">
         @L["NotFound_TheContentYouAreLooking"]
-    </AppText>
+    </p>
     <AppButton Href="/" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" StartIcon="@AppMaterialIcons.Filled.Home">
         @L["NotFound_BackToLibrary"]
     </AppButton>
-</AppContainer>
+</div>

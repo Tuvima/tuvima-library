@@ -1,3 +1,34 @@
+/* The tester's own layout: a bordered surface, and a twelve-column grid (a third each from 600 px) with a 24 px gap. */
+.pt-panel {
+    min-width: 0;
+    color: var(--tl-text-primary);
+    background: var(--tl-bg-surface);
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: var(--tl-radius-lg);
+}
+
+.pt-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 24px;
+}
+
+/* With no field picked the grid is empty; it still pulls the panel's bottom edge up by one gap, as it always did. */
+.pt-grid--empty {
+    margin-top: -24px;
+}
+
+.pt-cell {
+    grid-column: span 12;
+    min-width: 0;
+}
+
+@media (min-width: 600px) {
+    .pt-cell {
+        grid-column: span 4;
+    }
+}
+
 .pt-result-row {
         border-bottom: 1px solid var(--tl-divider);
         transition: background 0.15s ease;

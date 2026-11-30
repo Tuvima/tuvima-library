@@ -1,0 +1,13 @@
+/* A centered column no wider than 600 px with 16 px side padding (24 px from 600 px up). */
+.not-found-page {
+    width: 100%;
+    max-width: 600px;
+    margin-inline: auto;
+    padding-inline: 16px;
+}
+
+@media (min-width: 600px) {
+    .not-found-page {
+        padding-inline: 24px;
+    }
+}

@@ -30,24 +30,6 @@ public enum AppSize
     Large = 2,
 }
 
-public enum AppTypo
-{
-    inherit = 0,
-    h1 = 1,
-    h2 = 2,
-    h3 = 3,
-    h4 = 4,
-    h5 = 5,
-    h6 = 6,
-    subtitle1 = 7,
-    subtitle2 = 8,
-    body1 = 9,
-    body2 = 10,
-    button = 11,
-    caption = 12,
-    overline = 13,
-}
-
 public enum AppUnderline
 {
     None = 0,

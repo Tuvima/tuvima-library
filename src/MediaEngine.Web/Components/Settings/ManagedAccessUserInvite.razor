@@ -28,7 +28,7 @@ else
         </div>
     }
     <section class="invite-form__section">
-        <AppText Typo="AppTypo.subtitle1">@L["ManagedAccessUserInvite_WhoIsItFor"]</AppText>
+        <p class="tl-typography tl-typography-subtitle1">@L["ManagedAccessUserInvite_WhoIsItFor"]</p>
         @if (Profiles.Count > 0)
         {
             <AppSegmentedControl Options="@TargetChoices" Value="@Target" ValueChanged="SetTarget" AriaLabel="@L["ManagedAccessUserInvite_WhoIsTheSignIn"].Value" />
@@ -64,7 +64,7 @@ else
         }
     </section>
     <section class="invite-form__section">
-        <AppText Typo="AppTypo.subtitle1">@L["ManagedAccessUserInvite_TheirSignIn"]</AppText>
+        <p class="tl-typography tl-typography-subtitle1">@L["ManagedAccessUserInvite_TheirSignIn"]</p>
         <AppTextField @bind-Value="_email" Label="@L["Common_Email"].Value" FullWidth="true" />
         <AppSegmentedControl Options="@MethodChoices" Value="@_method" ValueChanged="SetMethod" AriaLabel="@L["ManagedAccessUserInvite_HowWillTheySignIn"].Value" />
         @if (_method == TemporaryPasswordMethod)

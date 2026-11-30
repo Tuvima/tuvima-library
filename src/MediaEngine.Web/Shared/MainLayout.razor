@@ -41,7 +41,7 @@
 @using Microsoft.Extensions.Localization
 @using Microsoft.AspNetCore.Components.Authorization
 
-<AppThemeProvider />
+<HeadContent>@((MarkupString)AppThemeStyles.Dashboard)</HeadContent>
 <MediaEngine.Web.Components.Navigation.SessionEndedRedirect />
 <AppPopoverHost />
 <AppDialogHost />
@@ -63,9 +63,10 @@
 <AppCssElement Tag="div" Class="@AccentScopeClass" @onclick="CloseOpenShellMenus">
 <div class="@(IsPhoneShell && !ShowPhoneSectionChips ? "playback-app-frame playback-app-frame--no-chips" : "playback-app-frame")">
 <AppCssElement Tag="div" Class="playback-app-frame__variables">
-<AppLayout Class="@LayoutShellClass">
-    <AppAppBar Fixed="false" Elevation="0" Dense="true" Class="@AppBarClass">
-        <AppStack Row="true" AlignItems="AppAlignItems.Center" Spacing="2" Class="layout-shell__left-rail">
+<div class="tl-layout @LayoutShellClass">
+    <header class="tl-appbar @AppBarClass">
+    <div role="toolbar" class="tl-toolbar tl-toolbar-dense">
+        <div class="layout-shell__left-rail">
             @if (IsPhoneShell && IsPhoneBackBarPage)
             {
                 @* Settings, details, My List and Search: the bar is a back arrow and the page name, then the avatar (Look v3.2 D4). *@
@@ -119,7 +120,7 @@
                 }
             </AppLink>
             }
-        </AppStack>
+        </div>
 
         <nav class="layout-shell__desktop-nav" aria-label="@L["MainLayout_Primary"].Value">
             @foreach (var link in ShellNavigation.WithVault(ShellNavigation.TopBarLinks(_isKids), ShowVaultArea))
@@ -135,7 +136,7 @@
             }
         </nav>
 
-        <AppStack Row="true" AlignItems="AppAlignItems.Center" Spacing="1" Class="layout-shell__actions">
+        <div class="layout-shell__actions">
             @if (IsPhoneShell)
             {
                 @* Phone: one Search (the dock tab), so no search icon here. Downloads shows only where downloads work. *@
@@ -196,7 +197,7 @@
                                    ReviewCount="@(CanViewReview && !_isKids ? _reviewCount : 0)"
                                    ShowSignOut="@(!_thisComputerOnly)" />
             </span>
-        </AppStack>
+        </div>
 
         @if (IsPhoneShell && ShowPhoneSectionChips)
         {
@@ -205,7 +206,8 @@
                 <PhoneSectionChips Links="@ShellNavigation.WithVault(ShellNavigation.SectionChips(_isKids), ShowVaultArea)" CurrentPath="@_currentPath" />
             </div>
         }
-    </AppAppBar>
+    </div>
+    </header>
 
     @if (ShouldShowEngineStatusBanner)
     {
@@ -249,16 +251,17 @@
                              IsModal="@DeviceContext.IsMobile"
                              AriaLabel="@(_contextSidebar?.Title ?? "Context panel")">
             <MainContent>
-                <AppMainContent id="main-content" role="main" tabindex="-1" Class="@MainContentClass">
-                    <AppContainer MaxWidth="AppMaxWidth.False" Class="@MainContainerClass">
+                <div id="main-content" role="main" tabindex="-1" class="tl-main-content @MainContentClass">
+                    <div class="layout-shell__container @MainContainerClass">
                         <CascadingValue Value="_phoneBarTitle" IsFixed="true">@Body</CascadingValue>
-                    </AppContainer>
-                </AppMainContent>
+                    </div>
+                </div>
             </MainContent>
             <ChildContent>@(_contextSidebar?.Body)</ChildContent>
         </ContextSidebarShell>
     </div>
-</AppLayout>
+</div>
+@* end of the page box *@
 
 @* The details window is drawn here, beside the page box and the player bar and never inside the page box (music-player-and-listen-fixes D5): that box is a size
    container with hidden overflow, and whether a browser makes such a box the containing block of the fixed window inside it differs by engine and version. *@
