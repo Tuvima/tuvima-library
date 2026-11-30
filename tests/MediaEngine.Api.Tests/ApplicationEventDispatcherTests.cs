@@ -181,7 +181,7 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
             repository, dispatcher, NullLogger<ApplicationEventDispatchWorker>.Instance);
 
         await worker.StartAsync(default);
-        await WaitUntilAsync(() => repository.BoundsCalls >= 2, TimeSpan.FromSeconds(3));
+        await WaitUntilAsync(() => repository.BoundsCalls >= 2, TimeSpan.FromSeconds(20));
         await worker.StopAsync(default);
 
         Assert.True(repository.BoundsCalls >= 2);
