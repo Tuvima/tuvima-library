@@ -111,8 +111,10 @@ internal sealed class ApplicationWebhookDispatcher(
         await repository.PruneAsync(now.AddDays(-7), ct);
     }
 
-    internal static TimeSpan RetryDelay(int attempt) => TimeSpan.FromSeconds(attempt switch
-    { <= 1 => 30, 2 => 120, 3 => 600, 4 => 1800, _ => 7200 });
+    private static readonly RetrySchedule RetryWaits = new(
+        TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(600), TimeSpan.FromSeconds(1800), TimeSpan.FromSeconds(7200));
+
+    internal static TimeSpan RetryDelay(int attempt) => RetryWaits.Repeating(attempt);
 }
 
 internal sealed class ApplicationWebhookWorker(IServiceScopeFactory scopes, ILogger<ApplicationWebhookWorker> logger) : BackgroundService

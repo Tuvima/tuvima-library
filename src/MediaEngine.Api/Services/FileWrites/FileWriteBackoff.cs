@@ -6,17 +6,15 @@ namespace MediaEngine.Api.Services.FileWrites;
 /// </summary>
 internal static class FileWriteBackoff
 {
-    private static readonly TimeSpan[] Waits =
-    [
+    private static readonly RetrySchedule Schedule = new(
         TimeSpan.FromMinutes(1),
         TimeSpan.FromMinutes(5),
         TimeSpan.FromMinutes(30),
-        TimeSpan.FromHours(2),
-    ];
+        TimeSpan.FromHours(2));
 
     /// <summary>The longest wait.</summary>
-    public static TimeSpan Longest => Waits[^1];
+    public static TimeSpan Longest => Schedule.Longest;
 
     /// <summary>The wait after the <paramref name="attempt"/>th try (1 is the first) failed, or null when it is time to give up.</summary>
-    public static TimeSpan? After(int attempt) => attempt >= 1 && attempt <= Waits.Length ? Waits[attempt - 1] : null;
+    public static TimeSpan? After(int attempt) => Schedule.After(attempt);
 }
