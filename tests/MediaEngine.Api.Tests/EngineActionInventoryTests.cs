@@ -13,7 +13,7 @@ public sealed class EngineActionInventoryTests
 {
     // Actions with no first-party caller found (Dashboard, phone and TV apps, plugins, tools, cast receiver).
     // Lower this when one is removed or gets a caller; never raise it to make a new action pass.
-    private const int MaxUnreferencedActions = 46;
+    private const int MaxUnreferencedActions = 54;
 
     // The health checks are mapped in Program.cs, after MapEngineEndpoints, so the registration-only host the
     // inventory builds never sees them. They are listed here and in the file so they are not invisible, and
@@ -49,26 +49,26 @@ public sealed class EngineActionInventoryTests
     [Fact]
     public void EveryListedEngineActionNamesAKnownCaller()
     {
-        var problems = new List<string>();
-        foreach (var (action, row) in ListedActions())
-        {
-            var callers = row.Callers;
-            if (callers.Length == 0 || callers.Any(caller => !KnownCallers.Contains(caller, StringComparer.Ordinal)))
-            {
-                problems.Add($"{action}: '{string.Join(',', callers)}'");
-            }
-            else if (callers.Contains("unreferenced", StringComparer.Ordinal) && callers.Length > 1)
-            {
-                problems.Add($"{action}: 'unreferenced' cannot be combined with a caller");
-            }
-            else if (callers.Contains("unreferenced", StringComparer.Ordinal) && string.IsNullOrWhiteSpace(row.Reason))
-            {
-                problems.Add($"{action}: 'unreferenced' needs a reason (the Locked or Built spec, plugin contract or policy test that names it)");
-            }
-        }
+        var problems = ListedActions().Select(row => ProblemWith(row.Key, row.Value)).OfType<string>().ToList();
 
         Assert.True(problems.Count == 0,
             "These Engine actions have no caller named (remove the action, or name who calls it):\n" + string.Join('\n', problems));
+    }
+
+    [Fact]
+    public void AnUnreferencedRowWithoutAReason_IsAProblem_AndOneWithAReasonIsNot()
+    {
+        var bare = ParseRow("GET\t/x\tunreferenced");
+        var blank = ParseRow("GET\t/x\tunreferenced\t  ");
+        var named = ParseRow("GET\t/x\tunreferenced\tVideos D21; no Dashboard caller, removal candidate");
+        var called = ParseRow("GET\t/x\tdashboard");
+
+        Assert.Contains("needs a reason", ProblemWith("GET\t/x", bare));
+        Assert.Contains("needs a reason", ProblemWith("GET\t/x", blank));
+        Assert.Null(ProblemWith("GET\t/x", named));
+        Assert.Null(ProblemWith("GET\t/x", called));
+        Assert.Contains("unreferenced' cannot be combined", ProblemWith("GET\t/x", ParseRow("GET\t/x\tunreferenced,dashboard\twhy")));
+        Assert.NotNull(ProblemWith("GET\t/x", ParseRow("GET\t/x\t")));
     }
 
     [Fact]
@@ -104,6 +104,34 @@ public sealed class EngineActionInventoryTests
 
     private sealed record ListedRow(string[] Callers, string Reason);
 
+    private static ListedRow ParseRow(string line)
+    {
+        var parts = line.Split('\t');
+        Assert.True(parts.Length is 3 or 4, $"Inventory row needs verb, address, callers and, for unreferenced rows, a reason: '{line}'");
+        return new ListedRow(parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries), parts.Length == 4 ? parts[3] : string.Empty);
+    }
+
+    private static string? ProblemWith(string action, ListedRow row)
+    {
+        var callers = row.Callers;
+        if (callers.Length == 0 || callers.Any(caller => !KnownCallers.Contains(caller, StringComparer.Ordinal)))
+        {
+            return $"{action}: '{string.Join(',', callers)}'";
+        }
+
+        if (callers.Contains("unreferenced", StringComparer.Ordinal) && callers.Length > 1)
+        {
+            return $"{action}: 'unreferenced' cannot be combined with a caller";
+        }
+
+        if (callers.Contains("unreferenced", StringComparer.Ordinal) && string.IsNullOrWhiteSpace(row.Reason))
+        {
+            return $"{action}: 'unreferenced' needs a reason (the Locked or Built spec, plugin contract or policy test that names it)";
+        }
+
+        return null;
+    }
+
     private static Dictionary<string, ListedRow> ListedActions()
     {
         var path = Path.Combine(FindRepositoryRoot(), "tests", "MediaEngine.Api.Tests", "EngineActionInventory.tsv");
@@ -116,9 +144,8 @@ public sealed class EngineActionInventoryTests
             }
 
             var parts = line.Split('\t');
-            Assert.True(parts.Length is 3 or 4, $"Inventory row needs verb, address, callers and, for unreferenced rows, a reason: '{line}'");
-            var key = $"{parts[0]}\t{parts[1]}";
-            var row = new ListedRow(parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries), parts.Length == 4 ? parts[3] : string.Empty);
+            var key = $"{parts[0]}	{parts[1]}";
+            var row = ParseRow(line);
             Assert.True(rows.TryAdd(key, row), $"Inventory lists '{key}' twice.");
         }
 

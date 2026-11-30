@@ -1164,7 +1164,7 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
     //   -------------------------------------------------------------------------------------------------------
     //   PostAsJsonAsync + manual IsSuccessStatusCode check + ReadFromJsonAsync | PostAsync<TReq,TRes>(label, path, body, ct)
     //   for the typed result, e.g. SendPlayerCommandAsync, PostPlayerHeartbeat |
-    //   Async, PostPlayerMutationAsync, TriggerScanAsync, UpsertAudiobook...   |
+    //   Async, PostPlayerMutationAsync, TriggerRescanAsync, UpsertAudiobook...   |
     //   -------------------------------------------------------------------------------------------------------
     //   PostAsJsonAsync + manual IsSuccessStatusCode check, no response body   | PostAsync<TReq>(label, path, body, ct)
     //   read, returns bool, e.g. TriggerRescanAsync, CancelEncodeJobAsync     |   (bool-returning overload)

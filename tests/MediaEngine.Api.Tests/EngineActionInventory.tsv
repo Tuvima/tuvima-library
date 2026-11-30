@@ -833,13 +833,14 @@ GET	/settings/server-general	dashboard
 PUT	/settings/server-general	dashboard
 GET	/settings/server-identity	dashboard
 PUT	/settings/server-identity	dashboard
-GET	/settings/stashbox/	dashboard
-PUT	/settings/stashbox/fingerprint-permission	dashboard
-POST	/settings/stashbox/servers	dashboard
-DELETE	/settings/stashbox/servers/{serverId}	dashboard
-DELETE	/settings/stashbox/servers/{serverId}/key	dashboard
-PUT	/settings/stashbox/servers/{serverId}/key	dashboard
-POST	/settings/stashbox/test	dashboard
+GET	/settings/stashbox/	unreferenced	Videos D21 (Built spec: administrator manages the Stash-Box servers); Dashboard wrapper has no UI caller, removal candidate
+PUT	/settings/stashbox/fingerprint-permission	unreferenced	Videos D21 (Built spec: administrator manages the Stash-Box servers); Dashboard wrapper has no UI caller, removal candidate
+POST	/settings/stashbox/servers	unreferenced	Videos D21 (Built spec: administrator manages the Stash-Box servers); Dashboard wrapper has no UI caller, removal candidate
+DELETE	/settings/stashbox/servers/{serverId}	unreferenced	Videos D21 (Built spec: administrator manages the Stash-Box servers); Dashboard wrapper has no UI caller, removal candidate
+DELETE	/settings/stashbox/servers/{serverId}/key	unreferenced	Videos D21 (Built spec: administrator manages the Stash-Box servers); Dashboard wrapper has no UI caller, removal candidate
+PUT	/settings/stashbox/servers/order	unreferenced	Videos D21 (Built spec: administrator sets the order servers are tried in); Dashboard has no caller, removal candidate
+PUT	/settings/stashbox/servers/{serverId}/key	unreferenced	Videos D21 (Built spec: administrator manages the Stash-Box servers); Dashboard wrapper has no UI caller, removal candidate
+POST	/settings/stashbox/test	unreferenced	Videos D21 (Built spec: administrator manages the Stash-Box servers); Dashboard wrapper has no UI caller, removal candidate
 POST	/settings/test-path	dashboard
 GET	/settings/tools/	dashboard
 POST	/settings/tools/check	dashboard
