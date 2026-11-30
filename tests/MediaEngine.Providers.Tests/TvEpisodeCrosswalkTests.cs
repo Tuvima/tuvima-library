@@ -172,9 +172,6 @@ public sealed class TvEpisodeCrosswalkTests : IDisposable
     private sealed class EmptyProviderConfiguration : IProviderConfigurationRepository
     {
         public Task<string?> GetDecryptedValueAsync(string providerId, string key, CancellationToken ct = default) => Task.FromResult<string?>(null);
-        public Task<IReadOnlyList<MediaEngine.Domain.Entities.ProviderConfiguration>> GetAllMaskedAsync(string providerId, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task UpsertAsync(string providerId, string key, string plaintextValue, bool isSecret, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task DeleteAsync(string providerId, string key, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
     private sealed class StubFactory(CrosswalkHandler handler) : IHttpClientFactory

@@ -65,12 +65,6 @@ public sealed class StashBoxKeyRequest
     public string ApiKey { get; set; } = string.Empty;
 }
 
-public sealed class StashBoxOrderRequest
-{
-    [JsonPropertyName("serverIds")]
-    public List<string> ServerIds { get; set; } = [];
-}
-
 public sealed class StashBoxFingerprintPermissionRequest
 {
     [JsonPropertyName("allowed")]

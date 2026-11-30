@@ -171,8 +171,6 @@ public sealed class CollectionEndpointRouteTests
         Assert.Contains("authority.ActiveProfileId is not { } activeProfileId", endpointSource, StringComparison.Ordinal);
         Assert.Contains("profileId.Value != activeProfileId", endpointSource, StringComparison.Ordinal);
         Assert.Contains("outside the caller's available libraries", endpointSource, StringComparison.Ordinal);
-        Assert.Contains("MapPost(\"/reconcile\"", endpointSource, StringComparison.Ordinal);
-        Assert.Contains("backfillService.RunAsync", endpointSource, StringComparison.Ordinal);
     }
 
     [Fact]

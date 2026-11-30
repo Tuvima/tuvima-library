@@ -83,30 +83,6 @@ public sealed class PlaybackTelemetryRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task ReadsFilterAccountProfileHiddenLibraryAndFeatureBeforePagingAndAggregation()
-    {
-        var first = Seed("Movies");
-        var otherLibrary = Seed("Movies", first.AccountId, first.ProfileId);
-        var otherProfile = Seed("Movies", first.AccountId);
-        var listen = Seed("Music", first.AccountId, first.ProfileId, first.LibraryId);
-        await _repository.ObserveAsync(Observation(first, Guid.NewGuid(), _start, 0));
-        await _repository.ObserveAsync(Observation(otherLibrary, Guid.NewGuid(), _start.AddMinutes(1), 0));
-        await _repository.ObserveAsync(Observation(otherProfile, Guid.NewGuid(), _start.AddMinutes(2), 0));
-        await _repository.ObserveAsync(Observation(listen, Guid.NewGuid(), _start.AddMinutes(3), 0));
-
-        var scope = new PlaybackTelemetryReadScope(true, false, first.AccountId, first.ProfileId,
-            false, new HashSet<Guid> { otherLibrary.LibraryId }, new HashSet<AccountFeatureId> { AccountFeatureId.Watch });
-        var page = await _repository.GetActiveAsync(scope, 1, null);
-        var only = Assert.Single(page.Items);
-        Assert.Equal(first.AssetId, only.AssetId);
-        Assert.Null(page.NextCursor);
-        var aggregate = await _repository.GetPlaybackAggregateAsync(scope, null, null);
-        Assert.Equal(1, aggregate.SessionCount);
-        Assert.Equal(1, aggregate.UniqueProfiles);
-        Assert.Equal(1, aggregate.UniqueAssets);
-    }
-
-    [Fact]
     public async Task StaleClosureUsesLastObservationAndKeepsBothTheClosedAndTheActiveRows()
     {
         var old = Seed("Movies");
@@ -118,9 +94,9 @@ public sealed class PlaybackTelemetryRepositoryTests : IDisposable
         Assert.Equal(PlaybackCompletionReasons.Stale, closed.Session.CompletionReason);
         Assert.Equal(_start, closed.Session.EndedAt);
 
-        var all = new PlaybackTelemetryReadScope(true, true, null, null, true, new HashSet<Guid>(), AccountFeatureId.All.ToHashSet());
-        Assert.Single((await _repository.GetActiveAsync(all, 10, null)).Items);
-        Assert.Equal(closed.Session.Id, Assert.Single((await _repository.GetHistoryAsync(all, null, null, 10, null)).Items).Id);
+        using var connection = _database.CreateConnection();
+        Assert.Equal(1, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM playback_telemetry_sessions WHERE ended_at IS NULL;"));
+        Assert.Equal(1, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM playback_telemetry_sessions WHERE ended_at IS NOT NULL;"));
     }
 
     [Fact]

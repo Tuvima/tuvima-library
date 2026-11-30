@@ -268,18 +268,3 @@ public sealed class CollectionDuplicateRequest
 
 public sealed record CollectionEnabledRequest([property: JsonPropertyName("enabled")] bool Enabled);
 public sealed record CollectionFeaturedRequest([property: JsonPropertyName("featured")] bool Featured);
-
-public sealed record CollectionBackfillRequest(
-    [property: JsonPropertyName("dry_run")] bool DryRun = false,
-    [property: JsonPropertyName("batch_size")] int? BatchSize = null,
-    [property: JsonPropertyName("max_items")] int? MaxItems = null);
-
-public sealed record CollectionBackfillResponse(
-    [property: JsonPropertyName("candidate_count")] int CandidateCount,
-    [property: JsonPropertyName("processed_count")] int ProcessedCount,
-    [property: JsonPropertyName("assigned_count")] int AssignedCount,
-    [property: JsonPropertyName("created_collection_count")] int CreatedCollectionCount,
-    [property: JsonPropertyName("already_assigned_count")] int AlreadyAssignedCount,
-    [property: JsonPropertyName("skipped_count")] int SkippedCount,
-    [property: JsonPropertyName("failed_count")] int FailedCount,
-    [property: JsonPropertyName("elapsed_ms")] long ElapsedMs);

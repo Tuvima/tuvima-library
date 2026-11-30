@@ -169,52 +169,6 @@ public static class IngestionEndpoints
         .RequireAdministratorOrApplication(ApplicationPermissionIds.IngestionRetry)
         .RequireCatalogueAssetAccess(ApplicationPermissionIds.IngestionRetry);
 
-        group.MapPost("/scan", async (
-            ScanRequest? request,
-            IIngestionEngine engine,
-            IOptions<IngestionOptions> opts,
-            IVaultPathClassifier vaultPaths,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var rootPath = request?.RootPath
-                ?? (await NonVaultDirectoriesAsync(opts.Value.EffectiveWatchDirectories, vaultPaths, ct)).FirstOrDefault();
-
-            if (string.IsNullOrWhiteSpace(rootPath))
-            {
-                return ApiErrors.BadRequest(
-                    "No root_path provided and no library source path is configured.");
-            }
-
-            // A Vault folder, or a folder that holds one, answers exactly as a folder that does not exist unless Vault mode is on (Videos spec D17).
-            if (!Directory.Exists(rootPath) || await vaultPaths.IsVaultPathAsync(rootPath, ct)
-                || (await vaultPaths.IsOrContainsVaultPathAsync(rootPath, ct) && !await http.IsVaultUnlockedAsync(ct)))
-            {
-                return ApiErrors.BadRequest($"Directory does not exist: {rootPath}");
-            }
-
-            var operations = await engine.DryRunAsync(rootPath, ct);
-            var response = new ScanResponse
-            {
-                Operations = operations
-                    .Select(static operation => new PendingOperationDto
-                    {
-                        SourcePath = operation.SourcePath,
-                        DestinationPath = operation.DestinationPath,
-                        OperationKind = operation.OperationKind,
-                        Reason = operation.Reason,
-                    })
-                    .ToList(),
-            };
-
-            return Results.Ok(response);
-        })
-        .WithName("TriggerScan")
-        .WithSummary("Simulate a library scan and return pending operations without mutating files.")
-        .Produces<ScanResponse>(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status400BadRequest)
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.IngestionRun);
-
         // ── GET /ingestion/watch-folder ─────────────────────────────────────────
 
         group.MapGet("/watch-folder", async (

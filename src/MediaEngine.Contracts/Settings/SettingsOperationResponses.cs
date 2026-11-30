@@ -43,32 +43,3 @@ public sealed record SettingsSavedResponse(bool saved);
 /// </summary>
 public sealed record ProviderIconPathResponse(string path);
 
-/// <summary>
-/// One entry in the settings source-of-truth catalog returned by
-/// <c>GET /settings/catalog</c>, promoted from an anonymous type. Property
-/// names (including the snake_case <c>restart_required</c>) match the
-/// original anonymous members exactly — see the wire-compatibility note on
-/// <see cref="ProviderHealthStatusResponse"/>.
-/// </summary>
-public sealed record SettingsCatalogEntryResponse(
-    string key,
-    string label,
-    string source,
-    string owner,
-    bool editable,
-    string role,
-    bool restart_required,
-    bool deprecated);
-
-/// <summary>
-/// Response promoted from the anonymous type previously returned by
-/// <c>GET /settings/ui/library-preferences/diagnostics</c>. Property names
-/// (snake_case, matching the original anonymous members) are preserved
-/// exactly — see the wire-compatibility note on
-/// <see cref="ProviderHealthStatusResponse"/>.
-/// </summary>
-public sealed record LibraryPreferencesDiagnosticsResponse(
-    string source_path,
-    string sha256,
-    DateTime last_modified_at,
-    LibraryPreferencesSettings? settings);

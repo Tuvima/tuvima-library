@@ -652,7 +652,7 @@ public static class CollectionResponseFormatting
 
     /// <summary>
     /// Lineage-aware variant of <see cref="ResolveEntityMetadata"/> used by the
-    /// <c>/resolve/by-name</c> endpoint.  For each Work this reads canonical values
+    /// collection media lookup.  For each Work this reads canonical values
     /// from both the asset row (Self-scoped fields: title, track_number) and from
     /// the topmost parent Work row (Parent-scoped fields: artist, album, genre,
     /// year).  Cover art is resolved via <c>/stream/{assetId}/cover</c> from the

@@ -81,16 +81,6 @@ public static class StashBoxEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAdministratorOrApplication(ApplicationPermissionIds.ProvidersConfigWrite);
 
-        group.MapPut("/servers/order", async (StashBoxOrderRequest request, IStashBoxSettings settings, CancellationToken ct) =>
-        {
-            await settings.SetOrderAsync(request.ServerIds ?? [], ct);
-            return Results.Ok(ToDto(await settings.GetAsync(ct)));
-        })
-        .WithName("SetStashBoxServerOrder")
-        .WithSummary("Sets the order the servers are tried in.")
-        .Produces<StashBoxSettingsDto>()
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.ProvidersConfigWrite);
-
         group.MapPut("/servers/{serverId}/key", async (string serverId, StashBoxKeyRequest request, IStashBoxSettings settings, StashBoxClient client, CancellationToken ct) =>
         {
             var server = (await settings.GetAsync(ct)).Servers.FirstOrDefault(s => s.Id == serverId);
