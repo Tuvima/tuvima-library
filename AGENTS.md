@@ -43,6 +43,7 @@ There is also a standalone `src/MediaEngine.Ingestion` worker host, but the main
 - Restore dependencies: `dotnet restore MediaEngine.slnx`
 - Optional sanity build: `dotnet build MediaEngine.slnx`
 - Native build/publish assets are limited to the explicit runtime or SDK host and its RID fallbacks. Do not disable this for ordinary verification. Stop the Engine/Dashboard and use `pwsh -File tools/Clean-RepoOutputs.ps1` to clear obsolete configurations; `-IncludeQa` clears only its listed QA build folders, and `-WhatIf` previews. Keep QA outputs under ignored `.tmp/`, retain evidence needed for review, and clean compiled QA copies after acceptance. See the repository storage guide on docs.tuvima.com.
+- Engine snapshot refresh (the app's ingredient list, every Engine action with its permission rule and rate limit, the background services in start order, log areas and plugin contract names): `pwsh -File tools/Update-EngineSnapshots.ps1`. It accepts a snapshot difference only when no other test failed; without `pwsh`, copy each `tests/MediaEngine.Api.Tests/Fixtures/engine-*.received.txt` over its `.approved.txt` and re-run the tests. The wire snapshot refresh is `pwsh -File tools/Update-ContractFixtures.ps1`.
 - The current `nuget.config` restores packages from nuget.org. If an older or local checkout maps `Tuvima.Wikidata*` to a sibling `tuvima-wikidata/artifacts` feed, check that mapping and feed before changing package references.
 
 Start the two runtime apps in separate terminals:
