@@ -31,14 +31,17 @@
             break;
 
         case PluginSetupValues.NumberControl when UseSlider:
-            <AppSlider Label="@PluginSetupValues.Label(Control)"
-                       HelpText="@Control.Description"
-                       Min="@((int)Control.Minimum!.Value)"
-                       Max="@((int)Control.Maximum!.Value)"
-                       ShowBounds="true"
-                       Value="@((int)(PluginSetupValues.Number(Value) ?? Control.Minimum!.Value))"
-                       ValueChanged="@(number => Changed(PluginSetupValues.FromInteger(number)))"
-                       Disabled="@IsDisabled" />
+            <AppRangeSlider Label="@PluginSetupValues.Label(Control)"
+                            AriaLabel="@PluginSetupValues.Label(Control)"
+                            HelpText="@Control.Description"
+                            Min="@((int)Control.Minimum!.Value)"
+                            Max="@((int)Control.Maximum!.Value)"
+                            Step="1"
+                            ShowTicks="false"
+                            ShowBounds="true"
+                            Value="@((int)(PluginSetupValues.Number(Value) ?? Control.Minimum!.Value))"
+                            ValueChanged="@(number => Changed(PluginSetupValues.FromInteger((int)number)))"
+                            disabled="@IsDisabled" />
             break;
 
         case PluginSetupValues.NumberControl when Control.Integer:

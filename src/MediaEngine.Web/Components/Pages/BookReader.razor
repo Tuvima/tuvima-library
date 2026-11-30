@@ -195,11 +195,11 @@
             </div>
             <div class="rf-field">
                 <div class="rf-field-label">@L["Common_TextSize"]</div>
-                <AppSlider Value="@_settings.FontSize" ValueChanged="SetFontSizeAsync" Min="12" Max="32" Step="1" Immediate="false" Label="@L["Common_TextSize"].Value" />
+                <AppRangeSlider Value="@_settings.FontSize" ValueChanged="@(value => SetFontSizeAsync((int)value))" Min="12" Max="32" Step="1" ShowTicks="false" CommitOnChange="true" Label="@L["Common_TextSize"].Value" AriaLabel="@L["Common_TextSize"].Value" />
             </div>
             <div class="rf-field">
                 <div class="rf-field-label">@L["Common_LineSpacing"]</div>
-                <AppSlider Value="@((int)Math.Round(_settings.LineHeight * 10))" ValueChanged="SetLineHeightAsync" Min="12" Max="24" Step="1" Immediate="false" Label="@L["Common_LineSpacing"].Value" />
+                <AppRangeSlider Value="@((int)Math.Round(_settings.LineHeight * 10))" ValueChanged="@(value => SetLineHeightAsync((int)value))" Min="12" Max="24" Step="1" ShowTicks="false" CommitOnChange="true" Label="@L["Common_LineSpacing"].Value" AriaLabel="@L["Common_LineSpacing"].Value" />
             </div>
             <div class="rf-field">
                 <div class="rf-field-label">@L["Common_Typeface"]</div>
