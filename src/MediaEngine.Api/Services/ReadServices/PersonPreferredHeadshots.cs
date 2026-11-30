@@ -1,9 +1,8 @@
-using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Entities;
-using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.ReadServices;
 
@@ -25,21 +24,8 @@ internal sealed class PersonPreferredHeadshots
     public static async Task<PersonPreferredHeadshots> LoadAsync(IDatabaseConnection db, IEnumerable<Guid> personIds)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var blobs = personIds.Distinct().Select(GuidSql.ToBlob).ToArray();
-        if (blobs.Length == 0)
-        {
-            return None;
-        }
-
-        using var conn = db.CreateConnection();
-        var rows = await conn.QueryAsync<PreferredHeadshotRow>(
-            """
-            SELECT entity_id AS EntityId, local_image_path AS LocalImagePath
-            FROM entity_assets
-            WHERE asset_type = 'Headshot' AND is_preferred = 1 AND entity_id IN @ids;
-            """,
-            new { ids = blobs });
-        return From(rows.Select(row => (GuidSql.FromDb(row.EntityId), row.LocalImagePath)));
+        var rows = await new PersonHeadshotReadRepository(db).ReadPreferredAsync(personIds);
+        return rows.Count == 0 ? None : From(rows);
     }
 
     /// <summary>The same lookup from preferred Headshot pictures a caller already holds (the Engine's asset repository).</summary>
@@ -69,10 +55,4 @@ internal sealed class PersonPreferredHeadshots
            ?? (_paths.TryGetValue(personId, out var preferredPath)
                ? ApiImageUrls.BuildPersonHeadshotAddress(personId, preferredPath)
                : null);
-
-    private sealed class PreferredHeadshotRow
-    {
-        public byte[] EntityId { get; init; } = [];
-        public string? LocalImagePath { get; init; }
-    }
 }

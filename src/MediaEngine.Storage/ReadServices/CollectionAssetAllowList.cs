@@ -1,4 +1,4 @@
-namespace MediaEngine.Api.Services.ReadServices;
+namespace MediaEngine.Storage.ReadServices;
 
 /// <summary>
 /// Limits which files may stand in for a collection tile. A show, comic series, album or book series takes its
