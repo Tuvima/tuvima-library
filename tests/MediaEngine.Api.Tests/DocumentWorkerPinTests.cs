@@ -1,9 +1,9 @@
 using MediaEngine.Api.Services.LocalAssets;
 using MediaEngine.Api.Services.LocalAssets.Filing;
 using MediaEngine.Api.Services.LocalAssets.Ocr;
-using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 

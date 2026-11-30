@@ -127,9 +127,10 @@ public sealed class TextTrackWorkerPinTests : IDisposable
     public void ASourceThatCannotBeReached_IsTriedThreeTimesInAll_WithFifteenMinutesThenTwoHoursBetween()
     {
         Assert.Equal(3, TextTrackRefreshOperationWorker.MaxUnreachableAttempts);
-        Assert.Equal(TimeSpan.FromMinutes(15), TextTrackRefreshOperationWorker.UnreachableRetryDelays[0]);
-        Assert.Equal(TimeSpan.FromHours(2), TextTrackRefreshOperationWorker.UnreachableRetryDelays[1]);
-        Assert.Equal(2, TextTrackRefreshOperationWorker.UnreachableRetryDelays.Length);
+        Assert.Equal(TimeSpan.FromMinutes(15), TextTrackRefreshOperationWorker.UnreachableRetry.Repeating(1));
+        Assert.Equal(TimeSpan.FromHours(2), TextTrackRefreshOperationWorker.UnreachableRetry.Repeating(2));
+        Assert.Equal(TimeSpan.FromHours(2), TextTrackRefreshOperationWorker.UnreachableRetry.Repeating(3));
+        Assert.Null(TextTrackRefreshOperationWorker.UnreachableRetry.After(3));
     }
 
     [Fact]
@@ -369,7 +370,7 @@ public sealed class PeopleEnrichmentWorkerPinTests : IDisposable
             .AddSingleton(people)
             .BuildServiceProvider();
         _worker = new PeopleEnrichmentHostedService(
-            _services.GetRequiredService<IServiceScopeFactory>(), _gate, NullLogger<PeopleEnrichmentHostedService>.Instance);
+            _operations, _services.GetRequiredService<IServiceScopeFactory>(), _gate, NullLogger<PeopleEnrichmentHostedService>.Instance);
     }
 
     public void Dispose()
@@ -515,7 +516,7 @@ public sealed class PeopleEnrichmentWorkerWaitPinTests : IDisposable
             .AddSingleton(people)
             .BuildServiceProvider();
         _worker = new PeopleEnrichmentHostedService(
-            _services.GetRequiredService<IServiceScopeFactory>(), new EnrichmentPipelineExecutionGate(), NullLogger<PeopleEnrichmentHostedService>.Instance);
+            _operations, _services.GetRequiredService<IServiceScopeFactory>(), new EnrichmentPipelineExecutionGate(), NullLogger<PeopleEnrichmentHostedService>.Instance);
     }
 
     public void Dispose()
