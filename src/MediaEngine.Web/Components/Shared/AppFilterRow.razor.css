@@ -1,1 +1,2 @@
 .app-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tl-space-3, 12px); min-width: 0; }
+.app-filter-row__search { flex: 1 1 18rem; min-width: 0; }

@@ -424,7 +424,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppIntSelect` - a dropdown whose value is a whole number; a leftover that `AppSelect` replaces.
 - `AppAutocomplete` - a field that searches as you type and picks one suggestion from a list fetched on demand.
 - `AppComboField` - a field that suggests from a fixed list but accepts any text you type; pick it over `AppAutocomplete` when free text is valid.
-- `AppSearchField` - a text field with a search glyph in front (no clear control; `AppSearchFilterRow` has one); use it for a list's search, `AppTextField` for ordinary text.
+- `AppSearchField` - a text field with a search glyph in front (no clear control; `AppFilterRow` with its search has one); use it for a list's search, `AppTextField` for ordinary text.
 - `AppTagInput` - adds one tag at a time with suggestions; for a list of words that become chips.
 - `AppNativeInput` - the bare input used by `AppTagInput` and `AppDiscoveryFilterBar`; `AppTextField` and `AppNumericField` draw their own; use it only where a field has no label or frame of its own.
 - `AppNativeSelect` - a thin wrapper that draws `AppSelect` in its native form; use it only where the framed `AppSelect` does not fit.
@@ -498,8 +498,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppListCard` - the card of a card grid with icon, name, one line, badges and a footer.
 - `AppTable` - a table that stacks its rows as cards on phones; use it for tabular data.
 - `AppPager` - page buttons shown only when a list is longer than one page.
-- `AppFilterRow` - the one row for a list's search, filters and sort; every control on one line.
-- `AppSearchFilterRow` - a search box with filter menus above a card list; a near-copy of `AppFilterRow`.
+- `AppFilterRow` - the one row for a list's search, filters and sort; every control on one line. Passing `SearchChanged` adds the search field and the "Clear filters" button.
 - `AppDiscoveryFilterBar` - the search box, quick filters and advanced filters of a browse page.
 - `AppRowMenu` - the 44 px "more" button of a row; a sheet on phones and a menu elsewhere.
 - `AppMenuItem` - one entry of a pop-out menu.

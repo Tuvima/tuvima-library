@@ -50,14 +50,14 @@
         }
         else
         {
-            <AppSearchFilterRow Search="@_search" SearchChanged="@(value => Narrow(() => _search = value))" Placeholder="@L["ManagedAccessApplications_SearchIntegrationsByName"].Value"
-                                Narrowed="@Narrowed" OnClear="@ClearFilters">
+            <AppFilterRow Search="@_search" SearchChanged="@(value => Narrow(() => _search = value))" Placeholder="@L["ManagedAccessApplications_SearchIntegrationsByName"].Value"
+                          Narrowed="@Narrowed" OnClear="@ClearFilters">
                 <AppSelect Label="@L["Models_Status"].Value" HideLabel="true" Value="@_statusFilter" Options="@StatusOptions" Native="true" FullWidth="false"
                            ValueChanged="@(value => Narrow(() => _statusFilter = value ?? "all"))" />
                 <AppSelect Label="@L["Common_Access"].Value" HideLabel="true" Value="@_accessFilter" Options="@AccessOptions()" Native="true" FullWidth="false"
                            ValueChanged="@(value => Narrow(() => _accessFilter = value ?? "all"))" />
                 <AppLayoutSwitch StorageKey="tuvima.integrations.layout" Value="@_layout" ValueChanged="@(value => _layout = value)" AriaLabel="@L["ManagedAccessApplications_IntegrationsLayout"].Value" />
-            </AppSearchFilterRow>
+            </AppFilterRow>
             <AppCountTabs Tabs="@KindTabs()" Selected="@_kindTab" AriaLabel="@L["ManagedAccessApplications_IntegrationKinds"].Value" SelectedChanged="@(key => Narrow(() => _kindTab = key))" />
             var visible = VisibleApplications();
             _page = Math.Clamp(_page, 1, Math.Max(1, (int)Math.Ceiling(visible.Count / (double)PageSize)));

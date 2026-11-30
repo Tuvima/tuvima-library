@@ -112,15 +112,17 @@ public sealed class DeveloperPageSharedPartsTests : AsyncBunitContext
     }
 
     [Fact]
-    public void SearchFilterRow_ShowsClearOnlyWhileNarrowed()
+    public void FilterRowWithSearch_ShowsClearOnlyWhileNarrowed()
     {
         var cleared = 0;
-        var cut = Render<AppSearchFilterRow>(p => p
+        var cut = Render<AppFilterRow>(p => p
+            .Add(c => c.SearchChanged, Microsoft.AspNetCore.Components.EventCallback.Factory.Create<string?>(this, _ => { }))
             .Add(c => c.Placeholder, "Search plugins by name or capability")
             .Add(c => c.OnClear, () => cleared++));
         Assert.DoesNotContain("Clear filters", cut.Markup);
 
         cut.Render(p => p
+            .Add(c => c.SearchChanged, Microsoft.AspNetCore.Components.EventCallback.Factory.Create<string?>(this, _ => { }))
             .Add(c => c.Placeholder, "Search plugins by name or capability")
             .Add(c => c.Narrowed, true)
             .Add(c => c.OnClear, () => cleared++));
