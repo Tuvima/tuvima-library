@@ -1,9 +1,8 @@
-using Dapper;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Paging;
-using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.ReadServices;
 
@@ -13,7 +12,7 @@ namespace MediaEngine.Api.Services.ReadServices;
 /// </summary>
 public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibraryWorkFeedReadService
 {
-    private const int MaxParametersPerQuery = 400;
+    private readonly LibraryWorkFeedReadRepository _reads = new(db);
 
     public async Task<PagedResponse<LibraryWorkListItemDto>> GetWorksAsync(
         PagedRequest page,
@@ -21,75 +20,7 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
         IReadOnlySet<Guid>? allowedWorkIds = null)
     {
         ct.ThrowIfCancellationRequested();
-        using var conn = db.CreateConnection();
-
-        var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
-        var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ad.file_path_root");
-        var workRows = (await conn.QueryAsync<LibraryWorkFeedRow>(new CommandDefinition(
-            $"""
-            WITH asset_dates AS (
-                SELECT
-                    ma.id AS asset_id,
-                    e.work_id AS work_id,
-                    MIN(mc.claimed_at) AS created_at,
-                    COALESCE(ma.file_path_root, '') AS file_path_root
-                FROM media_assets ma
-                INNER JOIN editions e ON e.id = ma.edition_id
-                LEFT JOIN metadata_claims mc ON mc.entity_id = ma.id
-                GROUP BY ma.id, e.work_id, ma.file_path_root
-            ),
-            ranked_assets AS (
-                SELECT
-                    w.id AS work_id,
-                    w.collection_id AS collection_id,
-                    w.media_type AS media_type,
-                    w.work_kind AS work_kind,
-                    w.ordinal AS ordinal,
-                    COALESCE(gp.id, p.id, w.id) AS root_work_id,
-                    ad.asset_id AS asset_id,
-                    MIN(ad.created_at) OVER (PARTITION BY w.id) AS first_claimed_at,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY w.id
-                        ORDER BY
-                            CASE WHEN ad.created_at IS NULL THEN 1 ELSE 0 END,
-                            ad.created_at ASC,
-                            ad.asset_id
-                    ) AS asset_rank
-                FROM works w
-                INNER JOIN asset_dates ad ON ad.work_id = w.id
-                LEFT JOIN works p ON p.id = w.parent_work_id
-                LEFT JOIN works gp ON gp.id = p.parent_work_id
-                WHERE w.work_kind != 'parent'
-                  AND {visibleWorkPredicate}
-                  AND {visibleAssetPredicate}
-                  AND {VaultSql.NotVaultAsset("ad.asset_id")}
-                  AND (@RestrictWorks = 0 OR w.id IN (SELECT unhex(value) FROM json_each(@AllowedWorkIds)))
-            )
-            SELECT
-                work_id AS WorkId,
-                collection_id AS CollectionId,
-                media_type AS MediaType,
-                work_kind AS WorkKind,
-                ordinal AS Ordinal,
-                root_work_id AS RootWorkId,
-                asset_id AS AssetId,
-                first_claimed_at AS FirstClaimedAt
-            FROM ranked_assets
-            WHERE asset_rank = 1
-            ORDER BY
-                CASE WHEN first_claimed_at IS NULL THEN 1 ELSE 0 END,
-                first_claimed_at DESC,
-                work_id
-            LIMIT @LimitPlusOne OFFSET @Offset;
-            """,
-            new
-            {
-                LimitPlusOne = page.Limit + 1,
-                page.Offset,
-                RestrictWorks = allowedWorkIds is null ? 0 : 1,
-                AllowedWorkIds = GuidSql.ToJsonHexArray(allowedWorkIds ?? new HashSet<Guid>()),
-            },
-            cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var workRows = await _reads.ReadWorkRowsAsync(page.Limit, page.Offset, allowedWorkIds, ct).ConfigureAwait(false);
 
         if (workRows.Count == 0)
         {
@@ -97,15 +28,12 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
         }
 
         var assetCanonicalValues = await LoadCanonicalValuesAsync(
-            conn,
             workRows.Select(row => row.AssetId),
             ct).ConfigureAwait(false);
         var rootCanonicalValues = await LoadCanonicalValuesAsync(
-            conn,
             workRows.Select(row => row.RootWorkId),
             ct).ConfigureAwait(false);
         var authorArrays = await LoadCanonicalArraysAsync(
-            conn,
             workRows.Select(row => row.RootWorkId),
             "author",
             ct).ConfigureAwait(false);
@@ -113,7 +41,6 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
         // A song's artist is a multi-valued field, so it lives in the arrays, not the scalar values (issue 1315). Without it a song read
         // from here (a hand-made playlist, the player bar, Now playing) showed no artist.
         var artistArrays = await LoadCanonicalArraysAsync(
-            conn,
             workRows.SelectMany(row => new[] { row.AssetId, row.WorkId, row.RootWorkId }),
             "artist",
             ct).ConfigureAwait(false);
@@ -185,27 +112,11 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
         };
     }
 
-    private static async Task<Dictionary<Guid, Dictionary<string, string>>> LoadCanonicalValuesAsync(
-        System.Data.IDbConnection conn,
+    private async Task<Dictionary<Guid, Dictionary<string, string>>> LoadCanonicalValuesAsync(
         IEnumerable<Guid> entityIds,
         CancellationToken ct)
     {
-        var rows = new List<LibraryCanonicalValueRow>();
-        foreach (var batch in entityIds
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .Chunk(MaxParametersPerQuery))
-        {
-            ct.ThrowIfCancellationRequested();
-            rows.AddRange(await conn.QueryAsync<LibraryCanonicalValueRow>(new CommandDefinition(
-                """
-                SELECT entity_id AS EntityId, key AS [Key], value AS Value
-                FROM canonical_values
-                WHERE entity_id IN @ids;
-                """,
-                new { ids = batch.Select(GuidSql.ToBlob).ToArray() },
-                cancellationToken: ct)).ConfigureAwait(false));
-        }
+        var rows = await _reads.LoadCanonicalValueRowsAsync(entityIds, ct).ConfigureAwait(false);
 
         return rows
             .GroupBy(row => row.EntityId)
@@ -220,30 +131,12 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
                         StringComparer.OrdinalIgnoreCase));
     }
 
-    private static async Task<Dictionary<Guid, List<string>>> LoadCanonicalArraysAsync(
-        System.Data.IDbConnection conn,
+    private async Task<Dictionary<Guid, List<string>>> LoadCanonicalArraysAsync(
         IEnumerable<Guid> entityIds,
         string key,
         CancellationToken ct)
     {
-        var rows = new List<LibraryCanonicalArrayRow>();
-        foreach (var batch in entityIds
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .Chunk(MaxParametersPerQuery))
-        {
-            ct.ThrowIfCancellationRequested();
-            rows.AddRange(await conn.QueryAsync<LibraryCanonicalArrayRow>(new CommandDefinition(
-                """
-                SELECT entity_id AS EntityId, value AS Value, ordinal AS Ordinal
-                FROM canonical_value_arrays
-                WHERE entity_id IN @ids
-                  AND key = @key
-                ORDER BY entity_id, ordinal;
-                """,
-                new { ids = batch.Select(GuidSql.ToBlob).ToArray(), key },
-                cancellationToken: ct)).ConfigureAwait(false));
-        }
+        var rows = await _reads.LoadCanonicalArrayRowsAsync(entityIds, key, ct).ConfigureAwait(false);
 
         return rows
             .GroupBy(row => row.EntityId)
@@ -322,30 +215,4 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
         && !string.IsNullOrWhiteSpace(value)
             ? value
             : null;
-
-    private sealed class LibraryWorkFeedRow
-    {
-        public Guid WorkId { get; init; }
-        public Guid? CollectionId { get; init; }
-        public string MediaType { get; init; } = string.Empty;
-        public string? WorkKind { get; init; }
-        public int? Ordinal { get; init; }
-        public Guid RootWorkId { get; init; }
-        public Guid AssetId { get; init; }
-        public string? FirstClaimedAt { get; init; }
-    }
-
-    private sealed class LibraryCanonicalValueRow
-    {
-        public Guid EntityId { get; init; }
-        public string Key { get; init; } = string.Empty;
-        public string Value { get; init; } = string.Empty;
-    }
-
-    private sealed class LibraryCanonicalArrayRow
-    {
-        public Guid EntityId { get; init; }
-        public string Value { get; init; } = string.Empty;
-        public int Ordinal { get; init; }
-    }
 }

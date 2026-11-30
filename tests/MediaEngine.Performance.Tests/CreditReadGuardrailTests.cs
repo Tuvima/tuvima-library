@@ -103,19 +103,19 @@ public sealed class CreditReadGuardrailTests : IClassFixture<LibraryListFixture>
         var root = RepositoryRoot();
         var files = new[]
         {
-            "src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs",
-            "src/MediaEngine.Api/Services/ReadServices/CollectionSearchReadService.cs",
+            "src/MediaEngine.Storage/ReadServices/PersonCreditReadRepository.cs",
+            "src/MediaEngine.Storage/ReadServices/CollectionSearchReadRepository.cs",
         };
 
         foreach (var file in files)
         {
             var text = File.ReadAllText(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar)));
-            if (file.EndsWith("PersonCreditReadService.cs", StringComparison.Ordinal))
+            if (file.EndsWith("PersonCreditReadRepository.cs", StringComparison.Ordinal))
             {
-                // Only the library credits read (GetLibraryCreditsCoreAsync) is covered; the file's other reads are the follow-up remediation R2.
-                var start = text.IndexOf("Task<List<PersonLibraryCreditDto>> GetLibraryCreditsCoreAsync(", StringComparison.Ordinal);
-                var end = text.IndexOf("NormalizeLibraryCreditRows(", start, StringComparison.Ordinal);
-                Assert.True(start >= 0 && end > start, "GetLibraryCreditsCoreAsync was not found in PersonCreditReadService.cs.");
+                // Only the library credits read (QueryLibraryCreditRowsAsync) is covered; the file's other reads are the follow-up remediation R2.
+                var start = text.IndexOf("Task<List<PersonLibraryCreditRow>> QueryLibraryCreditRowsAsync(", StringComparison.Ordinal);
+                var end = text.IndexOf("QueryCharacterRowsAsync(", start, StringComparison.Ordinal);
+                Assert.True(start >= 0 && end > start, "QueryLibraryCreditRowsAsync was not found in PersonCreditReadRepository.cs.");
                 text = text[start..end];
             }
 

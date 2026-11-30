@@ -49,7 +49,7 @@ public sealed class PeopleReadGuardrailTests : IClassFixture<LibraryListFixture>
     {
         var root = RepositoryRoot();
         var presence = Slice(Read(root, "src/MediaEngine.Storage/PersonRepository.cs"), "GetPresenceBatchAsync(", "// Alias (pseudonym) management");
-        var search = Slice(Read(root, "src/MediaEngine.Api/Services/ReadServices/UniversalSearchReadService.cs"), "SearchPeopleAsync(", "SearchCollectionsAsync(");
+        var search = Slice(Read(root, "src/MediaEngine.Storage/ReadServices/UniversalSearchReadRepository.cs"), "SearchPeopleAsync(", "SearchCollectionsAsync(");
 
         Assert.DoesNotContain("primary_person_media_credits", presence);
         Assert.DoesNotContain("primary_person_media_credits", search);
