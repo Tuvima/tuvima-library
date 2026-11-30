@@ -36,12 +36,6 @@ public partial interface IEngineApiClient
     Task<EnrichmentRefreshQueuedResponse?> QueueEnrichmentRefreshNowAsync(
         string entityType, Guid entityId, CancellationToken ct = default);
 
-    /// <summary>GET /metadata/pass2/status — pending count and enabled state for the Pass 2 deferred enrichment queue.</summary>
-    Task<DeferredEnrichmentStatusResponse?> GetPass2StatusAsync(CancellationToken ct = default);
-
-    /// <summary>POST /metadata/pass2/trigger — trigger immediate Pass 2 (Universe Lookup) processing.</summary>
-    Task<DeferredEnrichmentTriggerResponse?> TriggerPass2NowAsync(CancellationToken ct = default);
-
     // ── Retag Sweep (auto re-tag) ─────────────────────────────────────────────
 
     /// <summary>GET /maintenance/retag-sweep/state — returns the pending diff + current hashes.</summary>

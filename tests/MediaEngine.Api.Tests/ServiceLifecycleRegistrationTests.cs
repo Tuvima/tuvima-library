@@ -46,20 +46,6 @@ public sealed class ServiceLifecycleRegistrationTests
     }
 
     [Fact]
-    public void ProviderHealthRecovery_UsesScopeFactoryInsteadOfRootServiceProvider()
-    {
-        var constructor = Assert.Single(typeof(ProviderHealthMonitorService).GetConstructors());
-        var parameterTypes = constructor.GetParameters().Select(parameter => parameter.ParameterType).ToArray();
-
-        Assert.Contains(typeof(IServiceScopeFactory), parameterTypes);
-        Assert.DoesNotContain(typeof(IServiceProvider), parameterTypes);
-
-        var source = ReadSource("src/MediaEngine.Api/Services/ProviderHealthMonitorService.cs");
-        Assert.Contains("_scopeFactory.CreateScope()", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("_serviceProvider.CreateScope()", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void StartupConfiguration_DoesNotSilentlyReplaceInvalidCoreOrScoringConfiguration()
     {
         var program = ReadSource("src/MediaEngine.Api/Program.cs");

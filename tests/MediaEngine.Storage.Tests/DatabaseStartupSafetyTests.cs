@@ -391,8 +391,6 @@ public sealed class DatabaseStartupSafetyTests
             ("collections", "universe_id"),
             ("collections", "parent_collection_id"),
             ("collections", "profile_id"),
-            ("deferred_enrichment_queue", "id"),
-            ("deferred_enrichment_queue", "entity_id"),
             ("device_downloads", "device_id"),
             ("device_downloads", "profile_id"),
             ("device_downloads", "asset_id"),

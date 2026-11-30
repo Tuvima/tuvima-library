@@ -447,42 +447,6 @@ public sealed partial class EngineApiClient
         }
     }
 
-    // -- Pass 2 (Universe Lookup) ----------------------------------------------
-
-    public async Task<DeferredEnrichmentStatusResponse?> GetPass2StatusAsync(CancellationToken ct = default)
-    {
-        try
-        {
-            return await _http.GetFromJsonAsync<DeferredEnrichmentStatusResponse>("/metadata/pass2/status", ct);
-        }
-        catch (OperationCanceledException) { return null; }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "GET /metadata/pass2/status failed");
-            return null;
-        }
-    }
-
-    public async Task<DeferredEnrichmentTriggerResponse?> TriggerPass2NowAsync(CancellationToken ct = default)
-    {
-        try
-        {
-            var resp = await _http.PostAsJsonAsync("/metadata/pass2/trigger", new { }, ct);
-            if (!resp.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            return await resp.Content.ReadFromJsonAsync<DeferredEnrichmentTriggerResponse>(ct);
-        }
-        catch (OperationCanceledException) { return null; }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "POST /metadata/pass2/trigger failed");
-            return null;
-        }
-    }
-
     // -- Retag Sweep (Auto re-tag) ---------------------------------------------
 
     public async Task<RetagSweepStateResponse?> GetRetagSweepStateAsync(CancellationToken ct = default)

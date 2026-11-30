@@ -589,7 +589,6 @@ public sealed partial class LibraryItemDeletionRepository(
         "DELETE FROM transaction_log WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM media_operation_events WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM media_operations WHERE entity_id IN (SELECT id FROM deletion_ids);",
-        "DELETE FROM deferred_enrichment_queue WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM artwork_asset_context WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM review_queue WHERE entity_id IN (SELECT id FROM deletion_ids);",
         "DELETE FROM identity_jobs WHERE entity_id IN (SELECT id FROM deletion_ids);",
