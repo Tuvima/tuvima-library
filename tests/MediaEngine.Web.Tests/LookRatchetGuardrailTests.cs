@@ -453,10 +453,22 @@ public sealed class LookRatchetGuardrailTests
                 var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
                 while (cursor < text.Length)
                 {
-                    while (cursor < text.Length && char.IsWhiteSpace(text[cursor])) cursor++;
-                    if (cursor >= text.Length || text[cursor] == '>') break;
+                    while (cursor < text.Length && char.IsWhiteSpace(text[cursor]))
+                    {
+                        cursor++;
+                    }
+
+                    if (cursor >= text.Length || text[cursor] == '>')
+                    {
+                        break;
+                    }
+
                     var nameStart = cursor;
-                    while (cursor < text.Length && !char.IsWhiteSpace(text[cursor]) && text[cursor] != '=' && text[cursor] != '>') cursor++;
+                    while (cursor < text.Length && !char.IsWhiteSpace(text[cursor]) && text[cursor] != '=' && text[cursor] != '>')
+                    {
+                        cursor++;
+                    }
+
                     var name = text[nameStart..cursor];
                     if (cursor < text.Length && text[cursor] == '=')
                     {
@@ -470,14 +482,18 @@ public sealed class LookRatchetGuardrailTests
                         }
                         else if (text[cursor] == '@' && text[cursor + 1] == '(')
                         {
-                            var end = SkipBalanced(text, cursor + 1, '(', ')') ;
+                            var end = SkipBalanced(text, cursor + 1, '(', ')');
                             value = text[cursor..end];
                             cursor = end;
                         }
                         else
                         {
                             var valueStart = cursor;
-                            while (cursor < text.Length && !char.IsWhiteSpace(text[cursor]) && text[cursor] != '>') cursor++;
+                            while (cursor < text.Length && !char.IsWhiteSpace(text[cursor]) && text[cursor] != '>')
+                            {
+                                cursor++;
+                            }
+
                             value = text[valueStart..cursor];
                         }
 
@@ -488,7 +504,11 @@ public sealed class LookRatchetGuardrailTests
                 index = cursor;
                 attributes.TryGetValue("Class", out var cls);
                 attributes.TryGetValue("InlineStyle", out var style);
-                if (style is null) attributes.TryGetValue("Css", out style);
+                if (style is null)
+                {
+                    attributes.TryGetValue("Css", out style);
+                }
+
                 looks.Add(($"{cls}|{style}", style));
             }
         }
@@ -511,7 +531,11 @@ public sealed class LookRatchetGuardrailTests
             if (text[i] == '@' && i + 1 < text.Length && char.IsLetter(text[i + 1]))
             {
                 var j = i + 1;
-                while (j < text.Length && (char.IsLetterOrDigit(text[j]) || text[j] == '_' || text[j] == '.')) j++;
+                while (j < text.Length && (char.IsLetterOrDigit(text[j]) || text[j] == '_' || text[j] == '.'))
+                {
+                    j++;
+                }
+
                 if (j < text.Length && text[j] == '(')
                 {
                     i = SkipBalanced(text, j, '(', ')');
@@ -545,8 +569,15 @@ public sealed class LookRatchetGuardrailTests
                 continue;
             }
 
-            if (c == opener) depth++;
-            else if (c == closer && --depth == 0) return i + 1;
+            if (c == opener)
+            {
+                depth++;
+            }
+            else if (c == closer && --depth == 0)
+            {
+                return i + 1;
+            }
+
             i++;
         }
 
@@ -559,7 +590,11 @@ public sealed class LookRatchetGuardrailTests
         while (i < text.Length)
         {
             if (text[i] == '\\') { i += 2; continue; }
-            if (text[i] == '"') return i + 1;
+            if (text[i] == '"')
+            {
+                return i + 1;
+            }
+
             if (interpolated && text[i] == '{')
             {
                 if (i + 1 < text.Length && text[i + 1] == '{') { i += 2; continue; }
