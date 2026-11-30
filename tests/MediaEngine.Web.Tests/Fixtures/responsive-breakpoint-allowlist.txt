@@ -104,7 +104,6 @@ src/MediaEngine.Web/Components/Shared/PlaybackContextRow.razor.css:480px
 src/MediaEngine.Web/Components/Shared/PlaybackContextRow.razor.css:48px
 src/MediaEngine.Web/Components/Shared/PlaybackContextRow.razor.css:56px
 src/MediaEngine.Web/Components/Shared/Shell/SidebarPageHeader.razor.css:700px
-src/MediaEngine.Web/Components/Shared/Shell/SidebarPageHeader.razor.css:980px
 src/MediaEngine.Web/Components/View/ViewPlaceStoryPanel.razor.css:520px
 src/MediaEngine.Web/Components/View/ViewPlaceStoryPanel.razor.css:5rem
 src/MediaEngine.Web/Components/View/ViewPlacesTimeline.razor.css:900px
