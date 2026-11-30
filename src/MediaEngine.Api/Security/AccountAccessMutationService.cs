@@ -19,7 +19,6 @@ public sealed class AccountAccessMutationService(
     IConfigurationLoader configuration,
     IAccountAccessDecisionService accountDecisions,
     IAuthorizationEvaluator evaluator,
-    IAuthorizationInvalidationService invalidation,
     IAuthorizationAuditWriter audit,
     IFirstPartyIdentityService firstParty,
     IProfilePhotoDisposer photoDisposer,
@@ -429,12 +428,6 @@ public sealed class AccountAccessMutationService(
             await photoDisposer.CompleteAsync(new ProfilePhotoPlan(sharedFiles), ct).ConfigureAwait(false);
         }
 
-        // Every user whose sign-in is gone has their open sessions ended and their paired apps re-checked.
-        foreach (var removed in outcome.DeletedUserIds.Where(id => id != userId))
-        {
-            await invalidation.InvalidateAccountAsync(removed, ct).ConfigureAwait(false);
-        }
-
         // How many profiles went is recorded; never their names.
         await ChangedAsync(actor, "account.deleted", "account", userId.ToString("D"),
             userId, null, ct,
@@ -554,11 +547,6 @@ public sealed class AccountAccessMutationService(
                 await accounts.DeleteManagedProfileAsync(profile.Id, CancellationToken.None).ConfigureAwait(false);
                 throw;
             }
-        }
-
-        foreach (var opener in openers.Skip(1))
-        {
-            await invalidation.InvalidateAccountAsync(opener.Id, ct).ConfigureAwait(false);
         }
 
         await ChangedAsync(actor, "household.person_added", "profile", profile.Id.ToString("D"),
@@ -724,10 +712,6 @@ public sealed class AccountAccessMutationService(
         }
 
         await photoDisposer.CompleteAsync(plan, ct).ConfigureAwait(false);
-        if (outcome.DeletedUserId is { } removedUser)
-        {
-            await invalidation.InvalidateAccountAsync(removedUser, ct).ConfigureAwait(false);
-        }
 
         await ChangedAsync(actor, "profile.deleted", "profile", profileId.ToString("D"),
             actor.AccountId ?? Guid.Empty, profileId, ct,
@@ -1181,12 +1165,6 @@ public sealed class AccountAccessMutationService(
         CancellationToken ct,
         IReadOnlyDictionary<string, string?>? details = null)
     {
-        await invalidation.InvalidateAccountAsync(accountId, ct).ConfigureAwait(false);
-        if (profileId is { } profile)
-        {
-            await invalidation.InvalidateGrantAsync(accountId, profile, ct).ConfigureAwait(false);
-        }
-
         await audit.WriteAsync(new AuthorizationAuditEvent(
             eventType,
             clock.GetUtcNow(),

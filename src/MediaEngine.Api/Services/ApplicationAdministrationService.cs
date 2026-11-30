@@ -15,7 +15,6 @@ public sealed class ApplicationAdministrationService(
     IPermissionRegistry permissionRegistry,
     IAuthorizationEvaluator authorizationEvaluator,
     IAccountAccessDecisionService accountAccess,
-    IAuthorizationInvalidationService invalidation,
     IAuthorizationAuditWriter auditWriter,
     TimeProvider timeProvider,
     IPluginApplicationPermissionAvailability? pluginPermissionAvailability = null)
@@ -531,7 +530,6 @@ public sealed class ApplicationAdministrationService(
         IReadOnlyDictionary<string, string?> changes,
         CancellationToken ct)
     {
-        await invalidation.InvalidateApplicationAsync(applicationId, ct).ConfigureAwait(false);
         await auditWriter.WriteAsync(new AuthorizationAuditEvent(
             eventType,
             occurredAt,

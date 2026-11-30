@@ -24,12 +24,6 @@ public sealed record ReviewItemResolvedEvent(
     Guid EntityId,
     string Status);
 
-public sealed record HydrationStageCompletedEvent(
-    Guid EntityId,
-    int Stage,
-    int ClaimsAdded,
-    string ProviderName);
-
 public sealed record RetailMetadataHarvestedEvent(
     [property: JsonPropertyName("entity_id")] Guid EntityId,
     [property: JsonPropertyName("target_scope_id")] string TargetScopeId,

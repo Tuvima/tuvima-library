@@ -6,12 +6,6 @@ public sealed record IngestionStartedEvent(
     string FilePath,
     DateTimeOffset StartedAt);
 
-public sealed record IngestionHashedEvent(
-    string FilePath,
-    string ContentHash,
-    long FileSizeBytes,
-    TimeSpan Elapsed);
-
 public sealed record IngestionCompletedEvent(
     string FilePath,
     string MediaType,
@@ -33,10 +27,6 @@ public sealed record MediaAddedEvent(
     string MediaType,
     string Title,
     Guid? AssetId = null);
-
-public sealed record WatchFolderActiveEvent(
-    string WatchDirectory,
-    DateTimeOffset ActivatedAt);
 
 public sealed record IngestionItemProgressEvent(
     Guid LogEntryId,

@@ -77,7 +77,6 @@ public sealed class ApplicationAdministrationServiceTests
                 (value.Contains(first.PlaintextCredential, StringComparison.Ordinal) ||
                  stored.Any(credential => value.Contains(credential.CredentialHash, StringComparison.Ordinal))));
         });
-        Assert.Contains(application.Id, fixture.Invalidation.ApplicationIds);
     }
 
     [Fact]
@@ -807,14 +806,12 @@ public sealed class ApplicationAdministrationServiceTests
             Registry = new TestPermissionRegistry();
             Evaluator = new StubEvaluator(applicationDecision ?? AuthorizationDecision.Allow());
             Administrator = new StubAccountAccess(administratorDecision ?? AuthorizationDecision.Allow());
-            Invalidation = new CapturingInvalidation();
             Audits = new CapturingAuditWriter();
             Service = new(
                 Repository,
                 Registry,
                 Evaluator,
                 Administrator,
-                Invalidation,
                 Audits,
                 new FixedTimeProvider(Now),
                 pluginAvailability);
@@ -824,7 +821,6 @@ public sealed class ApplicationAdministrationServiceTests
         public TestPermissionRegistry Registry { get; }
         public StubEvaluator Evaluator { get; }
         public StubAccountAccess Administrator { get; }
-        public CapturingInvalidation Invalidation { get; }
         public CapturingAuditWriter Audits { get; }
         public ApplicationAdministrationService Service { get; }
     }
@@ -917,30 +913,6 @@ public sealed class ApplicationAdministrationServiceTests
             RequestAuthority authority,
             bool requireSurfaceUnlock,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(decision);
-    }
-
-    private sealed class CapturingInvalidation : IAuthorizationInvalidationService
-    {
-        public List<Guid> ApplicationIds { get; } = [];
-
-        public ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-            ValueTask.CompletedTask;
-
-        public ValueTask InvalidateGrantAsync(
-            Guid accountId,
-            Guid profileId,
-            CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-
-        public ValueTask InvalidateApplicationAsync(
-            Guid applicationId,
-            CancellationToken cancellationToken = default)
-        {
-            ApplicationIds.Add(applicationId);
-            return ValueTask.CompletedTask;
-        }
-
-        public ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
-            ValueTask.CompletedTask;
     }
 
     private sealed class CapturingAuditWriter : IAuthorizationAuditWriter

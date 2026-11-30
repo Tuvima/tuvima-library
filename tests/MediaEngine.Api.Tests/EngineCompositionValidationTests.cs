@@ -158,7 +158,6 @@ public sealed class EngineCompositionValidationTests
         services.AddScoped<ISelfServiceAuthorizationService>(provider =>
             (AccountAccessDecisionService)provider.GetRequiredService<IAccountAccessDecisionService>());
         services.AddScoped<MediaEngine.Domain.Contracts.IAuthorizationEvaluator, AuthorizationEvaluator>();
-        services.AddSingleton<IAuthorizationInvalidationService, AuthorizationInvalidationService>();
         services.AddSingleton<IAuthorizationAuditWriter, AuthorizationAuditWriter>();
         services.AddSingleton<MediaEngine.Identity.Contracts.ITwoStepSecretProtector, DataProtectionTwoStepSecretProtector>();
         services.AddScoped<IAuthorizationHandler, EffectiveAdministratorHandler>();
