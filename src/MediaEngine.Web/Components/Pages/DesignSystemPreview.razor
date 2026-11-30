@@ -3,6 +3,8 @@
 @namespace MediaEngine.Web.Components.Pages
 @using MediaEngine.Contracts.Details
 @using MediaEngine.Web.Components.Details
+@using MediaEngine.Contracts.Display
+@using MediaEngine.Web.Services.Settings
 
 <PageTitle>Library Components</PageTitle>
 
@@ -581,6 +583,346 @@
                 }
             </div>
         </AppCard>
+
+        <AppCard Title="Catalog: buttons and links" Description="The catalog of shared parts (engineering/design/design-system.md) names every part. AppButton, AppIconButton and AppActionBar are under Actions; here are their neighbors." data-testid="design-system-catalog-buttons">
+            <div class="design-system-preview__action-group" aria-label="Row button, native button, copy button, link">
+                <span>AppRowButton (the caller draws the face), AppNativeButton (bare escape hatch), AppCopyButton, AppLink</span>
+                <div class="design-system-preview__row">
+                    <span class="design-system-preview__rowbuttons">
+                        <AppRowButton>A custom face</AppRowButton>
+                        <AppRowButton Disabled="true">Unavailable</AppRowButton>
+                        <AppNativeButton Type="button">Native button</AppNativeButton>
+                    </span>
+                    <AppCopyButton Text="http://localhost:61495" Label="Copy address" />
+                    <AppCopyButton Text="http://localhost:61495" Label="Copy unavailable" Disabled="true" />
+                    <AppLink Href="/design-system/components">A text link</AppLink>
+                </div>
+            </div>
+            <div class="design-system-preview__action-group" aria-label="Rate control">
+                <span>MediaRateControl · resting, liked, disliked</span>
+                <div class="design-system-preview__row">
+                    <MediaRateControl Label="Rate" />
+                    <MediaRateControl Label="Liked" Positive="true" />
+                    <MediaRateControl Label="Disliked" Negative="true" />
+                </div>
+            </div>
+        </AppCard>
+
+        <AppCard Title="Catalog: inputs" Description="Dropdown, typed, combo, tag, bare, file, slider and PIN inputs next to the fields shown above." data-testid="design-system-catalog-inputs">
+            <div class="design-system-preview__form-grid">
+                <AppIntSelect Value="@_slideCount" ValueChanged="@((int value) => _slideCount = value)" aria-label="Number of slides">
+                    @for (var count = 1; count <= 5; count++)
+                    {
+                        <AppSelectItem T="int" Value="@count">@(count == 1 ? "1 slide" : $"{count} slides")</AppSelectItem>
+                    }
+                </AppIntSelect>
+                <AppTypedSelect TValue="int" Value="@_slideCount" ValueChanged="@((int value) => _slideCount = value)" aria-label="Typed number of slides">
+                    @for (var count = 1; count <= 5; count++)
+                    {
+                        <AppSelectItem T="int" Value="@count">@(count == 1 ? "1 slide" : $"{count} slides")</AppSelectItem>
+                    }
+                </AppTypedSelect>
+                <AppComboField Label="Combo field" Value="@_comboValue" ValueChanged="@((string? value) => _comboValue = value)" Suggestions="@ProviderNames" Placeholder="Pick or type" />
+            </div>
+            <div class="design-system-preview__action-group" aria-label="Tag input">
+                <span>AppTagInput · type a tag, press Add</span>
+                <AppTagInput Commit="@CommitTagAsync" Search="@SearchTagsAsync" />
+            </div>
+            <div class="design-system-preview__row">
+                <AppFileUpload T="IBrowserFile" Accept=".zip" FilesChanged="@FileChosenAsync">
+                    <SelectedTemplate>
+                        <span>@(context?.Name ?? "No file chosen")</span>
+                    </SelectedTemplate>
+                </AppFileUpload>
+            </div>
+            <div class="design-system-preview__form-grid">
+                <AppRangeSlider AriaLabel="Range slider" Min="0" Max="10" Step="1" ShowTicks="false" Value="@_rangeValue" ValueChanged="@((double value) => _rangeValue = value)" />
+                <AppRangeSlider AriaLabel="Range slider unavailable" Min="0" Max="10" Step="1" ShowTicks="false" Value="3" ReadOnly="true" />
+                <AppSlider Label="Slider" Min="12" Max="32" Step="1" Value="@_sliderValue" ValueChanged="@((int value) => _sliderValue = value)" />
+            </div>
+            <div class="design-system-preview__action-group" aria-label="PIN pad">
+                <span>PinPad · dots fill as digits go in</span>
+                <PinPad Value="@_pinValue" ValueChanged="@((string value) => _pinValue = value)" MaxLength="4" Label="Enter your PIN" />
+            </div>
+        </AppCard>
+
+        <AppCard Title="Catalog: choices" Description="Choice card, tick menu and the Cards or List switch beside the switches, tiles and chips shown above." data-testid="design-system-catalog-choices">
+            <div class="design-system-preview__row">
+                <AppChoiceCard Icon="@AppMaterialIcons.Outlined.Movie" Title="Selected" Description="One choice card" Selected="true" />
+                <AppChoiceCard Icon="@AppMaterialIcons.Outlined.MusicNote" Title="Resting" Description="Another choice" Badge="Coming soon" />
+                <AppChoiceCard Icon="@AppMaterialIcons.Outlined.Folder" Title="Unavailable" Description="Disabled" Disabled="true" />
+            </div>
+            <div class="design-system-preview__row">
+                <AppTickMenu Label="Kind" Options="@TickOptions" Selected="@_tickedKinds" SelectedChanged="@((IReadOnlyCollection<string> value) => _tickedKinds = value)" />
+                <AppLayoutSwitch Value="@_layoutChoice" ValueChanged="@((string value) => _layoutChoice = value)" AriaLabel="Preview layout" StorageKey="design-system-preview-layout" />
+            </div>
+        </AppCard>
+
+        <AppCard Title="Catalog: notes and states" Description="Notes, progress, status, save bars and cards in their main states." data-testid="design-system-catalog-notes">
+            <AppQuietNote>A quiet note is information, never a warning.</AppQuietNote>
+            <div class="design-system-preview__row">
+                <AppButton Label="Show Saved" OnClick="@(() => _savedShown++)" />
+                <AppSavedNote @key="_savedShown" Visible="true" Delay="@TimeSpan.FromSeconds(30)" />
+                <AppInfoTip Text="An (i) beside a heading explains it in the shared tooltip." Label="About this heading" />
+                <AppTooltip Text="Needs the Engine to be running" Placement="AppPlacement.Top"><AppButton Label="Unavailable" Disabled="true" /></AppTooltip>
+            </div>
+            <div class="design-system-preview__row">
+                <AppButton Label="Offer Undo" OnClick="@(() => _undoOffer = new UndoOffer("Status updated.", () => Task.CompletedTask))" />
+                <AppUndoNote Offer="@_undoOffer" Delay="@TimeSpan.FromMinutes(5)" OnCleared="@(() => _undoOffer = null)" />
+            </div>
+            <div class="design-system-preview__row">
+                <AppStatusDot Tone="AppStatusDotTone.Working" Sentence="Working" Tick="true" />
+                <AppStatusDot Tone="AppStatusDotTone.Attention" Sentence="Needs a look" />
+                <AppStatusDot Tone="AppStatusDotTone.Broken" Sentence="Cannot run" />
+                <AppStatusDot Tone="AppStatusDotTone.Off" Sentence="Off" />
+                <AppSpinner Indeterminate="true" />
+                <AppSpinner Value="60" />
+                <AppSyncActivityIcon Working="true" Spinning="true" Percent="45" />
+                <AppSyncActivityIcon />
+            </div>
+            <div class="design-system-preview__cover" aria-label="Cover with a progress strip">
+                <AppArtworkProgress Enabled="true" State="DisplayContinuationState.InProgress" Percent="40" MediaKind="Movie" />
+            </div>
+            <div class="design-system-preview__row">
+                <AppMetricCard Label="Titles" Value="1,284" Description="In this library" Icon="@AppMaterialIcons.Outlined.Movie" />
+                <AppMetricCard Label="Needs Review" Value="12" Tone="AppUiTone.Warning" />
+            </div>
+            <AppPageState Kind="AppPageStateKind.Empty" Title="Nothing here yet" Message="An empty page says what comes next." Icon="@AppMaterialIcons.Outlined.Inbox" />
+            <AppPageState Kind="AppPageStateKind.Error" Title="This did not load" Message="An error page says what to do." Icon="@AppMaterialIcons.Outlined.ReportProblem" />
+            <AppPageState Kind="AppPageStateKind.Loading" Title="Loading" />
+            <AppRowErrorBoundary ItemTitle="Dune Part One">
+                <div class="design-system-preview__row">A row the boundary protects: it draws a small notice instead of the page breaking.</div>
+            </AppRowErrorBoundary>
+            <AppSaveBar HasChanges="true" CanSave="true" Message="You have unsaved changes." OnSave="@(() => Task.CompletedTask)" OnDiscard="@(() => Task.CompletedTask)" />
+            <AppSaveBar HasChanges="true" Saving="true" CanSave="true" Message="Saving." />
+            <AppReorderBar Active="true" Dirty="true" Message="Drag rows or use Move up and Move down." OnSave="@(() => Task.FromResult(true))" OnCancel="@(() => Task.CompletedTask)" />
+            <AppStateCard Name="Commercial Skip" Kind="StateCardKind.Plugin" Health="HealthWord.Working" AllowedTo="@StateAllowedTo" SendsDataOut="false" SendsDataTo="Runs on this machine" />
+            <AppStateCard Name="Metadata provider" Kind="StateCardKind.Integration" Health="HealthWord.NeedsAttention" LastProblem="The last check timed out." AllowedTo="@StateAllowedTo" SendsDataOut="true" SendsDataTo="The provider's site" />
+            <AppChart T="double" ChartType="AppChartType.Donut" ChartSeries="@DonutSeries" ChartLabels="@DonutLabels" ChartOptions="@DonutOptions" Width="160px" Height="160px" />
+        </AppCard>
+
+        <AppCard Title="Catalog: layout" Description="Page frames, headers, panels and the layout pieces left from the old component library." data-testid="design-system-catalog-layout">
+            <AppListPageHeader Title="List page header" Subtitle="One line saying what the page is for.">
+                <Actions><AppButton Label="Add" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" /></Actions>
+            </AppListPageHeader>
+            <AppPageHeader Eyebrow="Settings" Title="Page header" Subtitle="Eyebrow, title, status and actions." Status="Working" Healthy="true">
+                <Actions><AppButton Label="Action" /></Actions>
+            </AppPageHeader>
+            <SidebarPageHeader Eyebrow="Sidebar" Title="Sidebar page header" Subtitle="The same header inside a sidebar shell." Status="Working" Healthy="true" />
+            <AppDetailPageFrame Title="Commercial Skip" StatusTone="AppStatusDotTone.Working" StatusSentence="Working" Tabs="@ListTabs" SelectedTab="all" RootTestId="preview-detail-frame" StatusTestId="preview-detail-status">
+                <Logo><AppIconTile Name="extension" MaterialIcon="@AppMaterialIcons.Outlined.Extension" Size="AppIconSize.Tile32" /></Logo>
+                <Actions><AppSwitchRow Value="true" AriaLabel="Commercial Skip on" /></Actions>
+                <ChildContent>
+                    <AppDetailColumns SideLabel="About this plugin">
+                        <ChildContent><AppQuietNote>The main column holds what you act on.</AppQuietNote></ChildContent>
+                        <Side><AppQuietNote>The side column holds quiet facts.</AppQuietNote></Side>
+                    </AppDetailColumns>
+                </ChildContent>
+            </AppDetailPageFrame>
+            <AppCollapsibleRow Title="Details row" Summary="Never collapses" RowKind="preview">
+                <Actions><AppButton Label="Edit" Size="AppControlSize.Compact" /></Actions>
+                <ChildContent><p class="design-system-preview__window-body">The row's body sits under its heading.</p></ChildContent>
+            </AppCollapsibleRow>
+            <AppExpansionPanels MultiExpansion="true">
+                <AppExpansionPanel Text="First panel" Expanded="true"><p class="design-system-preview__window-body">Open by default.</p></AppExpansionPanel>
+                <AppExpansionPanel Text="Second panel"><p class="design-system-preview__window-body">Closed until pressed.</p></AppExpansionPanel>
+                <AppExpansionPanel Text="Unavailable panel" Disabled="true"><p class="design-system-preview__window-body">Disabled.</p></AppExpansionPanel>
+            </AppExpansionPanels>
+            <div class="design-system-preview__washed">
+                <AppWash PrimaryHex="@WashPrimary" SecondaryHex="@WashSecondary" PrimaryPercent="60" SecondaryPercent="40" />
+                <span class="design-system-preview__washed-label">AppWash behind a block</span>
+            </div>
+            <div class="design-system-preview__action-group" aria-label="Old-style layout parts">
+                <span>AppContainer, AppStack, AppGrid with AppItem, AppSpacer, AppDivider, AppText, AppAppBar, AppMainContent (leftovers from the old library, retired by WP12)</span>
+                <AppContainer MaxWidth="AppMaxWidth.Small" Fixed="false">
+                    <AppStack Row="true" Spacing="2" AlignItems="AppAlignItems.Center">
+                        <AppText Typo="AppTypo.body2">Text</AppText>
+                        <AppSpacer />
+                        <AppDivider Vertical="true" />
+                        <AppText Typo="AppTypo.caption">After the spacer</AppText>
+                    </AppStack>
+                    <AppGrid Spacing="2">
+                        <AppItem xs="6"><AppPanel>One half</AppPanel></AppItem>
+                        <AppItem xs="6"><AppPanel>The other half</AppPanel></AppItem>
+                    </AppGrid>
+                    <AppDivider />
+                </AppContainer>
+                <div class="design-system-preview__bounded">
+                    <AppAppBar Fixed="false" Dense="true">An app bar</AppAppBar>
+                    <AppMainContent>Main content</AppMainContent>
+                </div>
+            </div>
+            <div class="design-system-preview__row">
+                <AppButton Label="Open drawer" OnClick="@(() => _drawerOpen = true)" />
+            </div>
+            <AppDrawer Open="@_drawerOpen" OpenChanged="@((bool value) => _drawerOpen = value)" Anchor="AppAnchor.End" Width="360px" Overlay="true" Variant="AppDrawerVariant.Temporary" Label="Sample drawer">
+                <AppFocusTrap DefaultFocus="true">
+                    <AppDrawerHeader><AppText Typo="AppTypo.h6">Drawer</AppText></AppDrawerHeader>
+                    <div class="design-system-preview__window-body">A side panel that slides in from an edge.</div>
+                    <AppActionBar><AppButton Label="Close" OnClick="@(() => _drawerOpen = false)" /></AppActionBar>
+                </AppFocusTrap>
+            </AppDrawer>
+            <div class="design-system-preview__bounded design-system-preview__sidebar">
+                <ContextSidebarShell IsOpen="true" Width="240" MinWidth="200" MaxWidth="320" AriaLabel="Context panel" Title="Context panel">
+                    <MainContent><div class="design-system-preview__window-body">The main page beside the panel.</div></MainContent>
+                    <ChildContent><div class="design-system-preview__window-body">Contextual content.</div></ChildContent>
+                </ContextSidebarShell>
+            </div>
+        </AppCard>
+
+        <AppCard Title="Catalog: lists and rows" Description="List cards, tables, filter rows, menus, avatars and the small feature rows." data-testid="design-system-catalog-lists">
+            <AppList T="string" Dense="true">
+                <AppListItem T="string">A plain list row</AppListItem>
+                <AppListItem T="string" OnClick="@(() => Task.CompletedTask)">An actionable list row</AppListItem>
+                <AppListItem T="string" OnClick="@(() => Task.CompletedTask)" Disabled="true">An unavailable list row</AppListItem>
+            </AppList>
+            <AppPager Total="60" PageSize="24" Page="@_pagerPage" PageChanged="@((int value) => _pagerPage = value)" Noun="titles" />
+            <AppSearchFilterRow Search="@_filterSearch" SearchChanged="@((string? value) => _filterSearch = value)" Placeholder="Search plugins" Narrowed="true" OnClear="@(() => _filterSearch = null)">
+                <AppSelect T="string" Label="Kind" HideLabel="true" AriaLabel="Kind" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
+            </AppSearchFilterRow>
+            <AppDiscoveryFilterBar AriaLabel="Browse filters" SearchValue="@_filterSearch" SearchPlaceholder="Search titles" SearchAriaLabel="Search titles" QuickFilterAriaLabel="Quick filters" AdvancedFilterAriaLabel="More filters">
+                <QuickFilters><AppToggleChip Pressed="true">Owned</AppToggleChip><AppToggleChip>Missing</AppToggleChip></QuickFilters>
+                <AdvancedFilters><AppToggleChip>Year</AppToggleChip></AdvancedFilters>
+            </AppDiscoveryFilterBar>
+            <AppLetterStrip Letters="@LetterList" Present="@PresentLetters" AriaLabel="Jump to letter" />
+            <div class="design-system-preview__row">
+                <AppOverflowMenu Label="More" Icon="@AppMaterialIcons.Outlined.MoreVert" AriaLabel="More actions">
+                    <AppMenuItem Label="Open details" />
+                    <AppMenuItem Label="Unavailable" Disabled="true" />
+                </AppOverflowMenu>
+                <AppAvatar Icon="@AppMaterialIcons.Outlined.Person" Initials="AD" />
+                <ProfileAvatar DisplayName="Alex" Color="var(--tl-accent-primary)" />
+                <ProfileAvatarGlyph Key="star" Ink="var(--tl-text-on-accent)" Fill="var(--tl-accent-primary)" />
+                <AppProviderLogo FallbackText="TM" AltText="" />
+            </div>
+            <RecoveryCodesDisplay Codes="@SampleRecoveryCodes" Heading="Recovery codes" FileName="recovery-codes.txt" />
+            <ToolsSummaryLine Tools="@SampleTools" />
+            @foreach (var tool in SampleTools)
+            {
+                <ToolRequirementRow Tool="@tool" />
+            }
+            <ProviderCredentialForm Fields="@SampleCredentialFields" Values="@SampleCredentialValues" FieldErrors="@SampleCredentialErrors" />
+        </AppCard>
+
+        <AppCard Title="Catalog: icons and pictures" Description="Icons by name, tinted tiles, pictures sized to how they are drawn, and cover groups." data-testid="design-system-catalog-pictures">
+            <div class="design-system-preview__row">
+                <AppIcon Name="movie" Size="AppIconSize.Row24" />
+                <AppIconTile Name="movie" MaterialIcon="@AppMaterialIcons.Outlined.Movie" Tone="AppIconTone.Watch" Size="AppIconSize.Tile32" />
+                <AppIconTile Name="music" MaterialIcon="@AppMaterialIcons.Outlined.MusicNote" Tone="AppIconTone.Listen" Size="AppIconSize.Tile32" />
+                <AppImage Src="@GroupSampleCovers[0].ImageUrl" Alt="A sample cover" Width="64" Height="96" DrawnPx="96" />
+                <div class="design-system-preview__artwork-box"><AppMediaArtwork ImageUrl="@GroupSampleCovers[1].ImageUrl" Alt="A sample cover" DrawnPx="96" Progress="0.4" FallbackText="Sample" /></div>
+                <div class="design-system-preview__artwork-box"><AppMediaArtwork ImageUrl="" FallbackText="No cover" DrawnPx="96" /></div>
+            </div>
+            <div class="design-system-preview__row">
+                @foreach (var glyph in PlayerGlyphs)
+                {
+                    <PlaybackUtilityGlyph Glyph="@glyph" />
+                }
+            </div>
+            <div class="design-system-preview__group-card-scenario">
+                <TuvimaArtworkStack Items="@GroupSampleCovers" Seed="design-system" Variant="ArtworkStackVariant.Card" IsDecorative="true" DrawnPx="160" />
+            </div>
+            <div class="design-system-preview__group-card-scenario">
+                <GroupCoverCollage Members="@GroupSampleCovers" TotalCount="4" Title="Sample collection" CountText="4 titles" DrawnPx="320" />
+            </div>
+            <div class="design-system-preview__group-card-scenario">
+                <GroupHeroCovers Members="@GroupSampleCovers" TotalCount="4" AriaLabel="Sample covers" DrawnPx="320" />
+            </div>
+            <div class="design-system-preview__group-card-scenario">
+                <MediaArtworkGroupPreview Items="@GroupSampleCovers" TotalCount="4" AriaLabel="Sample preview" Layout="MediaArtworkGroupPreviewLayout.Strip" DrawnPx="96" />
+            </div>
+            <div class="design-system-preview__cover">
+                <MediaViewerFaceBox X="0.2" Y="0.2" Width="0.3" Height="0.4" Name="Alex" />
+                <MediaViewerFaceBox X="0.6" Y="0.3" Width="0.2" Height="0.3" />
+            </div>
+        </AppCard>
+
+        <AppCard Title="Catalog: dialogs and overlays" Description="The picker window, a drawer and the pop-out surface, opened from here; hosts and service-opened dialogs are named in the last card." data-testid="design-system-catalog-dialogs">
+            <div class="design-system-preview__row">
+                <AppButton Label="Open the pick-a-result window" OnClick="@(() => _pickOpen = true)" />
+                <AppButton Label="Open the drawer" OnClick="@(() => _drawerOpen = true)" />
+            </div>
+            <AppPickResultDialog Visible="@_pickOpen" Title="Pick a result" SearchText="Dune" Results="@PickResults" CoverShape="AppPickCoverShape.Portrait"
+                                 OnSearch="@((string _) => Task.CompletedTask)" OnUse="@((AppPickResult _) => { _pickOpen = false; return Task.CompletedTask; })"
+                                 OnCancel="@(() => { _pickOpen = false; return Task.CompletedTask; })" OnSelect="@((AppPickResult _) => Task.CompletedTask)" />
+            <div class="design-system-preview__bounded">
+                <AppPopout Size="AppPopoutSize.Menu" Role="menu" AriaLabel="Sample pop-out menu">
+                    <AppMenuItem Label="One" /><AppMenuItem Label="Two" />
+                </AppPopout>
+            </div>
+        </AppCard>
+
+        <AppCard Title="Catalog: browser" Description="The shared browser frame with its side list, sortable columns, folder and item rows and a row detail." data-testid="design-system-catalog-browser">
+            <AppBrowserFrame Kind="files" Inline="true" ShowToolbar="true" SidebarLabel="Where" ListLabel="Sample files" IdPrefix="preview-browser" RowCount="2"
+                             Highlight="@_browserHighlight" HighlightChanged="@((int value) => _browserHighlight = value)"
+                             Search="@_browserSearch" SearchChanged="@((string? value) => _browserSearch = value)" SearchPlaceholder="Search files">
+                <Sidebar>
+                    <AppBrowserSideSection Heading="Where">
+                        <AppBrowserSideItem Label="Everything" Icon="@AppMaterialIcons.Outlined.Folder" Selected="true" CheckWhenSelected="true" />
+                        <AppBrowserSideItem Label="Subtitles" Detail="3" Icon="@AppMaterialIcons.Outlined.Subtitles" />
+                        <AppBrowserSideItem Label="Unavailable" Icon="@AppMaterialIcons.Outlined.Block" Disabled="true" />
+                    </AppBrowserSideSection>
+                    <AppBrowserSideSection Heading="This server" RuleAbove="true">
+                        <AppBrowserSideItem Label="Movies" Icon="@AppMaterialIcons.Outlined.Movie" TrailingIcon="@AppMaterialIcons.Outlined.ChevronRight" />
+                    </AppBrowserSideSection>
+                </Sidebar>
+                <Columns>
+                    <AppBrowserColumn Label="Name" Direction="ascending" OnSort="@(() => Task.CompletedTask)" />
+                    <AppBrowserColumn Label="Type" WideOnly="true" />
+                </Columns>
+                <Rows>
+                    <AppBrowserFolderRow Id="preview-browser-0" Name="Extras" Modified="Yesterday" Highlighted="@(_browserHighlight == 0)" />
+                    <AppBrowserItemRow Id="preview-browser-1" Title="Dune.en.srt" SubLine="Subtitle" Tickable="true" Ticked="@_browserTicked" TickChanged="@((bool value) => _browserTicked = value)"
+                                       TickLabel="Tick Dune.en.srt" Highlighted="@(_browserHighlight == 1)" Cells="@BrowserCells" />
+                    <AppBrowserRowDetail Span="4"><p class="design-system-preview__window-body">A panel opened under a row, spanning the whole list.</p></AppBrowserRowDetail>
+                </Rows>
+            </AppBrowserFrame>
+        </AppCard>
+
+        <AppCard Title="Catalog: timeline" Description="The grouping choice, the period jump list and the slot placed along a time axis." data-testid="design-system-catalog-timeline">
+            <AppTimelineGroupingControl Value="@_timelineGrouping" ValueChanged="@((TimelineGrouping value) => _timelineGrouping = value)" Heading="Group by" AriaLabel="Timeline grouping" Inline="true" />
+            <AppTimelineNavigator Periods="@TimelinePeriods" ActiveKey="2021" ChildLabel="Months" OnJump="@((TimelinePeriod _) => Task.CompletedTask)" />
+            <div class="design-system-preview__timeline-axis">
+                <AppTimelineSlot LeftPercent="10" WidthPercent="30" Title="Morning show">Morning show</AppTimelineSlot>
+                <AppTimelineSlot LeftPercent="45" WidthPercent="20" Title="Evening news">Evening news</AppTimelineSlot>
+            </div>
+        </AppCard>
+
+        <AppCard Title="Catalog: playback" Description="The seek rail, the rows of the player's panels and the sheet rows." data-testid="design-system-catalog-playback">
+            <PlaybackSeekRail Position="@_seekPosition" Duration="3600" ValueChanged="@((double value) => _seekPosition = value)" Surface="audio" Label="Chapter 2" />
+            <div class="design-system-preview__playback-rows">
+                <PlaybackContextRow Title="Current song" Subtitle="An artist" Duration="3:42" IsCurrent="true" IsPlaying="true" />
+                <PlaybackContextRow Title="Next song" Subtitle="Another artist" Duration="4:01" />
+                <PlaybackListRow Variant="queue" Title="Queue row" Secondary="An artist" Length="3:42" IsCurrent="true" />
+                <PlaybackListRow Variant="chapter" Title="Chapter row" Secondary="Chapter 2" Length="12:10" />
+                <PlaybackSheetList>
+                    <PlaybackSheetRow IsButton="false">A sheet row</PlaybackSheetRow>
+                    <PlaybackSheetRow IsButton="false">Another sheet row</PlaybackSheetRow>
+                </PlaybackSheetList>
+                <span class="design-system-preview__row"><PlaybackActivityMark IsPlaying="true" /><PlaybackActivityMark IsPlaying="false" /></span>
+            </div>
+        </AppCard>
+
+        <AppCard Title="Catalog: parts a layout mounts or a service opens" Description="These are never placed by hand on a page, so they are named here and drawn live where they belong." data-testid="design-system-catalog-shell">
+            <AppDefinitionList>
+                <dt><code>AppNativeInput</code></dt><dd>The bare input the framed fields are built on; kept out of this page so the count of bare native controls only goes down.</dd>
+                <dt><code>AppNativeSelect</code></dt><dd>The bare select the framed dropdowns are built on; kept out of this page for the same reason.</dd>
+                <dt><code>AppLayout</code></dt><dd>The viewport-tall outer frame of an old-style page, so it is not drawn inside this one.</dd>
+                <dt><code>AppThemeProvider</code></dt><dd>Mounted once by each layout; applies the theme.</dd>
+                <dt><code>AppDialogHost</code></dt><dd>Mounted by each layout; shows the dialogs the dialog service opens.</dd>
+                <dt><code>AppDialogFrame</code></dt><dd>The frame the dialog service draws around each dialog it opens.</dd>
+                <dt><code>AppPopoverHost</code></dt><dd>Mounted by each layout; places pop-overs in the top layer.</dd>
+                <dt><code>AppConfirmDialog</code></dt><dd>Opened through the dialog service for every short confirmation.</dd>
+                <dt><code>AppMessageBox</code></dt><dd>Opened through the dialog service as its generic message or question.</dd>
+                <dt><code>MediaViewerShell</code></dt><dd>The photo and video viewer, opened over the View pages.</dd>
+                <dt><code>DeleteFromLibraryDialog</code></dt><dd>Opened from a title's menu; asks the Engine what would happen first.</dd>
+                <dt><code>ServerFolderPicker</code></dt><dd>Opened from Add library and Add folder; reads the server's folders.</dd>
+                <dt><code>ProviderOnboardingDialog</code></dt><dd>Opened from a provider's card; talks to the Engine.</dd>
+                <dt><code>RecycleBinEntry</code></dt><dd>Drawn at the foot of a library page when the bin holds something.</dd>
+                <dt><code>BookmarksPanel</code></dt><dd>Drawn inside a player or reader panel with the title's bookmarks.</dd>
+                <dt><code>JustifiedGalleryLayout</code></dt><dd>A script hook inside a gallery; draws nothing itself.</dd>
+            </AppDefinitionList>
+        </AppCard>
     </div>
 
     <section class="design-system-preview__group-card-preview" aria-labelledby="group-card-preview-title">
@@ -872,6 +1214,86 @@
             """;
         return $"data:image/svg+xml;charset=utf-8,{Uri.EscapeDataString(svg)}";
     }
+
+    private int _slideCount = 3;
+    private string? _comboValue;
+    private double _rangeValue = 4;
+    private int _sliderValue = 18;
+    private string _pinValue = string.Empty;
+    private IReadOnlyCollection<string> _tickedKinds = ["plugins"];
+    private string _layoutChoice = AppLayoutSwitch.Cards;
+    private int _savedShown;
+    private UndoOffer? _undoOffer;
+    private bool _drawerOpen;
+    private bool _pickOpen;
+    private int _pagerPage = 1;
+    private string? _filterSearch;
+    private int _browserHighlight;
+    private string? _browserSearch;
+    private bool _browserTicked;
+    private TimelineGrouping _timelineGrouping = TimelineGrouping.Year;
+    private double _seekPosition = 600;
+
+    private static readonly IReadOnlyList<string> ProviderNames = ["Apple Books", "Comic Vine", "MusicBrainz", "Open Library", "TMDB"];
+    private static readonly IReadOnlyList<AppSelectOption> TickOptions = [new("plugins", "Plugins"), new("integrations", "Integrations"), new("services", "Services")];
+    private static readonly IReadOnlyList<string> StateAllowedTo = ["Read your library's titles", "Write ratings"];
+    private static readonly IReadOnlyList<string> LetterList = ["A", "B", "C", "D", "E"];
+    private static readonly ISet<string> PresentLetters = new HashSet<string> { "A", "C", "D" };
+    private static readonly IReadOnlyList<string> SampleRecoveryCodes = ["4F7K-92QD", "M8TX-31LA", "Z5WB-70HC", "R2NE-64VP"];
+    private static readonly string WashPrimary = "#8852FC";
+    private static readonly string WashSecondary = "#17132B";
+    private static readonly IReadOnlyList<AppBrowserCell> BrowserCells = [new("Subtitle")];
+    private static readonly IReadOnlyList<PlaybackUtilityGlyphKind> PlayerGlyphs = [PlaybackUtilityGlyphKind.Queue, PlaybackUtilityGlyphKind.Lyrics, PlaybackUtilityGlyphKind.Bookmark, PlaybackUtilityGlyphKind.Speed, PlaybackUtilityGlyphKind.Volume];
+    private static readonly List<AppChartSeries<double>> DonutSeries = [new() { Name = "Owned", Data = new AppChartData<double>([62, 38]) }];
+    private static readonly string[] DonutLabels = ["Owned", "Missing"];
+    private static readonly AppDonutChartOptions DonutOptions = new() { ShowLegend = true };
+    private static readonly IReadOnlyList<TimelinePeriod> TimelinePeriods =
+    [
+        new(2021, "2021", 14, [new(1, "January", 6), new(2, "February", 8)]),
+        new(2020, "2020", 9),
+    ];
+    private static readonly IReadOnlyList<ToolRequirementDto> SampleTools =
+    [
+        new("ffmpeg", "FFmpeg", "tool", ToolRequirementLevels.Required, ToolRequirementStates.Ready, "Plays and converts video.", null, "Nothing to do.", "7.1", 0, false, false, false, null),
+        new("tesseract", "Tesseract", "tool", ToolRequirementLevels.Optional, ToolRequirementStates.Missing, "Reads text from scanned pages.", null, "Download it to turn this on.", null, 3, true, true, false, null),
+        new("face_detection", "Face finder", "ai_model", ToolRequirementLevels.Optional, ToolRequirementStates.Downloading, "Finds faces in photos.", null, "Wait for the download.", null, 0, false, false, false, 45),
+    ];
+    private static readonly IReadOnlyList<ProviderCredentialFieldDto> SampleCredentialFields =
+    [
+        new() { Key = "api_key", Label = "API key", InputType = "password", Required = true, Configured = true },
+        new() { Key = "user_name", Label = "User name", InputType = "text" },
+    ];
+    private static readonly Dictionary<string, string> SampleCredentialValues = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly IReadOnlyDictionary<string, string> SampleCredentialErrors = new Dictionary<string, string> { ["user_name"] = "That name is not valid." };
+    private static readonly IReadOnlyList<AppPickResult> PickResults =
+    [
+        new("dune-1984", "Dune", "1984 · David Lynch"),
+        new("dune-2021", "Dune", "2021 · Denis Villeneuve", Note: "Used now", InUse: true),
+    ];
+    private static readonly IReadOnlyList<ArtworkStackItem> GroupSampleCovers =
+    [
+        SampleCover(0, ArtworkShape.Portrait),
+        SampleCover(1, ArtworkShape.Portrait),
+        SampleCover(2, ArtworkShape.Portrait),
+        SampleCover(3, ArtworkShape.Portrait),
+    ];
+
+    private static ArtworkStackItem SampleCover(int index, ArtworkShape shape) => new()
+    {
+        Id = $"sample-cover-{index}",
+        Title = $"Sample title {index + 1}",
+        ImageUrl = PreviewArtwork(shape, index, "normal"),
+        MediaType = "Book",
+        Shape = shape,
+        Position = (index + 1).ToString(),
+    };
+
+    private Task<bool> CommitTagAsync(string tag) => Task.FromResult(!string.IsNullOrWhiteSpace(tag));
+
+    private static Task<IEnumerable<string>> SearchTagsAsync(string? value, CancellationToken cancellationToken) =>
+        Task.FromResult<IEnumerable<string>>(["Classic", "Cozy", "Space opera"]);
+
+    private Task FileChosenAsync(IBrowserFile? file) => Task.CompletedTask;
 
     private sealed record GroupCardPreviewScenario(string Name, MediaTileViewModel Item, bool Narrow);
 }
