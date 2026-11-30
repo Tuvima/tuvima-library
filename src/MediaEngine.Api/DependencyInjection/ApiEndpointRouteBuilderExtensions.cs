@@ -137,6 +137,7 @@ public static class ApiEndpointRouteBuilderExtensions
             app.MapDebugEndpoints();
             app.MapDevSeedEndpoints();
             app.MapIntegrationTestEndpoints();
+            app.MapMediaOperationDevEndpoints();
             app.MapRealMediaEndpoints();
 #endif
         }
