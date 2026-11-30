@@ -387,7 +387,7 @@ Every picture asks the Engine for the copy that fits its drawn size, never the o
 
 ## Shared parts and conventions
 
-- Use the first-party **`App*` components** in `src/MediaEngine.Web/Components/Shared/`; do not build one-off controls. Native buttons, inputs and selects are replaced by `AppButton`, `AppTextField` and `AppSelect`; what stays native (playback, the reader, tiles, toggle controls) is listed in `LookRatchetGuardrailTests`.
+- Use the first-party **`App*` components** in `src/MediaEngine.Web/Components/Shared/`; do not build one-off controls. Native buttons, inputs and selects are replaced by `AppButton`, `AppTextField` and `AppSelect`; what stays native (playback, the reader, tiles, toggle controls) is listed in `LookRatchetGuardrailTests`. Before adding a part, find the one that already does the job in the [catalog of shared parts](#catalog-of-shared-parts); a new part needs its catalog line in the same change.
 - **Tabs:** one style (`.tl-tab`): flat, a 2 px accent underline on the active tab, muted text, white when active. Tabs are navigation, not a filter. The row scrolls sideways on a phone and never wraps. Pages never restyle tabs.
 - **Every screen designs four states:** normal, empty, loading (skeletons), error (with a way forward).
 - **List pages:** the page name appears once, in the header; then a summary strip, a search and filter row, tabs with counts, a card grid (3 columns on desktop, 2 on tablet, 1 on phone, equal-height cards) and `AppPager` (nothing drawn until a list is longer than 24 items).
@@ -397,6 +397,202 @@ Every picture asks the Engine for the copy that fits its drawn size, never the o
 - **Color wash (`AppWash`, universal editor v5):** a decorative gradient behind a block, made from two colors (`#rrggbb`) and how much of each to keep (0 to 100), mixed into the surface so text on top stays readable. The caller passes the colors and strengths, never CSS; a color that is not plain hex draws nothing, and a wash with no usable color is not drawn at all, so the block is the plain surface. The wash is hidden from assistive technology and never takes a click; the page places and sizes it through `Class`. How strong it is comes from configuration (`config/ui/palette.json`, `editor_header`), not from code.
 - **Logos:** `assets/images/tuvima-logo.svg` (and `-dark`), `tuvima-icon.svg`. Never type "TUVIMA" as a stand-in.
 - Visual checks happen in the rendered app at phone, tablet and desktop widths; see `docs/design-system/visual-qa-checklist.md`.
+
+## Catalog of shared parts
+
+Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Providers/`, `Shell/` and `Tools/` subfolders) has exactly one line here, in the form "- `PartName` - what it is for and when to pick it over its neighbors", under the family it belongs to. `SharedPartsCatalogGuardrailTests` reads these lines: it fails when a shared part has no line and when a line names a part that no longer exists, so adding, renaming or removing a part means editing this list in the same change. The proof page (`/design-system/components`, `DesignSystemPreview`) shows each part in its main states; parts that only a layout mounts or a service opens are named in its last card.
+
+### Buttons
+
+- `AppButton` - the labelled action button (filled, outlined or text); pick it for any action with a visible word, and `AppIconButton` when there is only an icon.
+- `AppIconButton` - an icon-only button in five looks (outlined, text, filled, over artwork, soft); always give it a tooltip and an accessible name.
+- `AppRowButton` - a button with no look of its own whose whole face is the caller's markup (a dropdown trigger, one row of a picker); use it instead of a raw button, and `AppButton` when the control is a plain labelled action.
+- `AppNativeButton` - the bare button escape hatch for controls that need their own class and markup (tiles, transport controls); prefer `AppRowButton` or `AppButton` first.
+- `AppCopyButton` - a button that copies a text and says "Copied" on its own face for a moment; use it rather than a button plus a notice.
+- `AppActionBar` - the row that holds a footer or toolbar's buttons, aligned left, centre or right.
+- `AppLink` - a text link; use it for navigation inside a sentence, never as a button.
+- `MediaRateControl` - the Like and Dislike control for a title or song; use it rather than building a rating from two icon buttons.
+
+### Inputs
+
+- `AppTextField` - the one-line text field with label above, helper and error text; the default for typed text.
+- `AppTextarea` - the multi-line text field with the same label, helper and error contract as `AppTextField`.
+- `AppNumericField` - a number field with a minimum, maximum and step; use it instead of a text field for counts and years.
+- `AppSelect` - the dropdown for a short list of text options; the default choice list (a long, searchable list is `AppAutocomplete`).
+- `AppSelectItem` - one option inside an `AppSelect` or `AppTypedSelect` when an option needs its own markup.
+- `AppTypedSelect` - a dropdown over typed values (enums, ids) with an optional leading mark; use it when the options are not plain strings.
+- `AppIntSelect` - a dropdown whose value is a whole number; a leftover that `AppSelect` replaces.
+- `AppAutocomplete` - a field that searches as you type and picks one suggestion from a list fetched on demand.
+- `AppComboField` - a field that suggests from a fixed list but accepts any text you type; pick it over `AppAutocomplete` when free text is valid.
+- `AppSearchField` - a text field with a search glyph in front (no clear control; `AppSearchFilterRow` has one); use it for a list's search, `AppTextField` for ordinary text.
+- `AppTagInput` - adds one tag at a time with suggestions; for a list of words that become chips.
+- `AppNativeInput` - the bare input used by `AppTagInput` and `AppDiscoveryFilterBar`; `AppTextField` and `AppNumericField` draw their own; use it only where a field has no label or frame of its own.
+- `AppNativeSelect` - a thin wrapper that draws `AppSelect` in its native form; use it only where the framed `AppSelect` does not fit.
+- `AppFileUpload` - the choose-a-file control with a selected-file readout; use it for every upload.
+- `AppRangeSlider` - the slider with a track, ticks and an optional value readout; use it for a bounded number on a scale.
+- `AppSlider` - an older labelled slider with bounds and marks; a near-copy of `AppRangeSlider`.
+- `AppFormRow` - the general aligned row of fields (and a button) with a shared message line under it, with Columns, Wrap and StackBelow options; use it for any ordinary form row, including a search form.
+- `PinPad` - the number pad for a PIN, with dots that fill and a shake when wrong; used wherever a PIN is typed.
+
+### Choices
+
+- `AppCheckbox` - one tick box with its label; for a choice inside a form or a table row.
+- `AppCheckboxRow` - a tick box laid out as a full row with a helper line; use it in a list of options, `AppCheckbox` when it sits inline.
+- `AppSwitchRow` - an on or off switch with a label and helper; use it for a setting that applies at once.
+- `AppChoiceRow` - one choice in a list of single choices, with a title, second line and selected state.
+- `AppChoiceTile` - a large tile with the icon above its text for picking one of a few areas or kinds; the standard picker tile.
+- `AppChoiceCard` - an older choice card with a corner badge; a near-copy of `AppChoiceTile`.
+- `AppSegmentedControl` - two to five joined options where exactly one is on; use it for a view or mode, `AppTabs` for navigation.
+- `AppToggleChip` - a pill that is pressed or not; use it to switch a filter on and off.
+- `AppTickMenu` - a filter menu where several options can be ticked at once and the button reads the choice.
+- `AppLayoutSwitch` - the Cards or List switch of a list page, remembered on this device.
+
+### Notes and states
+
+- `AppAlert` - a message in place that reports a result or failure with a tone; the one way to show an error beside the thing that failed.
+- `AppQuietNote` - a calm information line with a small (i); never a warning.
+- `AppSavedNote` - the quiet "Saved" line that fades by itself after a change worked.
+- `AppUndoNote` - the in-place line with Undo for about ten seconds after a change that can be taken back.
+- `AppInfoTip` - an (i) beside a heading whose explanation shows in the tooltip.
+- `AppTooltip` - wraps content so it gets the shared tooltip; use it only for icon-only controls, disabled controls and cut-off text.
+- `AppEmptyState` - the "nothing here yet" panel with an icon, title and next step.
+- `AppErrorState` - the "this could not load" panel with a way forward.
+- `AppPageState` - one part that draws the empty, error or loading page state; use it when a page switches between them.
+- `AppSkeleton` - the grey placeholder shown while a list or card loads.
+- `AppSpinner` - a spinning ring for work of unknown length; use `AppProgressBar` when the progress is known.
+- `AppProgressBar` - a bar for known progress with an optional label and percentage.
+- `AppArtworkProgress` - the thin progress strip along the edge of a cover for continue-watching and reading states.
+- `AppStatusBadge` - a small coloured pill with a short status word and optional icon.
+- `AppStatusDot` - a dot with a plain sentence that is the one status signal of a plugin or integration row.
+- `AppChip` - a small label with an optional icon and tone; for tags and facts, not for actions.
+- `AppMediaPill` - a media type as a soft pill in its own colour (books, movies, music and so on).
+- `AppOfficialPill` - the "Official Tuvima" pill with the brand icon for plugins the company publishes.
+- `AppSyncActivityIcon` - the one animated activity icon used by the top bar and the Activity progress card.
+- `AppRowErrorBoundary` - wraps one row so a row that cannot be drawn shows a small notice instead of breaking the page.
+- `AppSaveBar` - the Save changes and Discard bar of a settings tab that keeps edits until saved.
+- `AppReorderBar` - the bar of a list's Reorder mode: a hint, Cancel and Save order.
+- `AppStateCard` - the state card of a plugin, integration, tester or the local AI engine, with status, switch and facts.
+- `AppMetricCard` - one big number with a label and optional tone; use it for a summary strip.
+- `AppStepIndicator` - numbered steps with the current one marked; only the proof page draws it today.
+- `AppChart` - a chart (donut, line, bar and others) drawn from a few series; used by one screen.
+
+### Layout
+
+- `AppCard` - a titled surface with an optional description; for an object or a grouped block, never for a whole settings group.
+- `AppPanel` - a plain bordered surface without a header; a leftover layout piece.
+- `AppContainer` - limits content to a maximum width; a leftover layout piece.
+- `AppStack` - lays children in a row or column with a gap; a leftover layout piece.
+- `AppGrid` - a twelve-column grid container; a leftover layout piece, with `AppItem` as its cell.
+- `AppItem` - one cell of `AppGrid` with a column span per screen size.
+- `AppSpacer` - a flexible gap that pushes neighbors apart in a row.
+- `AppDivider` - a hairline between blocks, horizontal or vertical.
+- `AppLayout` - the outer frame of an old-style page; a leftover layout piece.
+- `AppMainContent` - the main area of an old-style page; a leftover layout piece.
+- `AppAppBar` - the top bar of an old-style page; a leftover layout piece.
+- `AppDrawer` - a side panel that slides in from an edge over or beside the page.
+- `AppDrawerHeader` - the heading area at the top of an `AppDrawer`.
+- `AppThemeProvider` - mounted once by each layout to apply the theme; never placed on a page.
+- `AppText` - text in a named typographic role; a leftover wrapper, since pages use the type jobs directly.
+- `AppDefinitionList` - label and value pairs in a definition list.
+- `AppSettingsGroup` - a settings group: heading, helper line and rows on the page background.
+- `AppSettingRow` - one settings row with label and helper left, control right, and a reserved status line.
+- `AppDetailColumns` - the main column and slim side column of a plugin or integration page.
+- `AppDetailPageFrame` - the frame of every plugin and integration page: title, status, actions, tabs and body.
+- `AppListPageHeader` - the header of a list page: title, one line and the one main button.
+- `AppPageHeader` - the eyebrow, title, status and actions header of a page; used by one page.
+- `SidebarPageHeader` - the same style of header for a page drawn inside a sidebar shell.
+- `ContextSidebarShell` - the resizable side panel that holds contextual content beside the main page.
+- `AppCollapsibleRow` - the heading row of a details page's sections with a title, summary and controls; it never collapses despite its name.
+- `AppExpansionPanel` - one section that expands and collapses on press.
+- `AppExpansionPanels` - groups expansion panels so one or several can be open.
+- `AppTabs` - tabs with one panel shown at a time; for content sections on one page.
+- `AppTabPanel` - one tab and its content inside `AppTabs`.
+- `AppCountTabs` - the one flat tab row with a count on each tab; for list pages and settings pages.
+- `AppBreadcrumbs` - the trail of parent pages above a page.
+- `AppWash` - a decorative colour wash behind a block, made from two colours.
+- `AppFocusTrap` - keeps keyboard focus inside a region; used by dialogs and sheets.
+
+### Lists and rows
+
+- `AppList` - a plain list container; a leftover layout piece.
+- `AppListItem` - one row of `AppList`; a leftover layout piece.
+- `AppListCard` - the card of a card grid with icon, name, one line, badges and a footer.
+- `AppTable` - a table that stacks its rows as cards on phones; use it for tabular data.
+- `AppPager` - page buttons shown only when a list is longer than one page.
+- `AppFilterRow` - the one row for a list's search, filters and sort; every control on one line.
+- `AppSearchFilterRow` - a search box with filter menus above a card list; a near-copy of `AppFilterRow`.
+- `AppDiscoveryFilterBar` - the search box, quick filters and advanced filters of a browse page.
+- `AppLetterStrip` - an A to Z strip that jumps a long list to a heading.
+- `AppRowMenu` - the 44 px "more" button of a row; a sheet on phones and a menu elsewhere.
+- `AppMenuItem` - one entry of a pop-out menu.
+- `AppOverflowMenu` - a button that opens a menu of actions over the page; use it when the menu content is custom.
+- `AppAvatar` - a round or square person or provider picture at control size, with initials or an icon as fallback.
+- `AppProviderLogo` - a provider's logo with a lettered fallback.
+- `ProfileAvatar` - a profile's picture, an uploaded photo or a coloured circle with an icon or initial.
+- `ProfileAvatarGlyph` - the built-in illustrated avatar icons drawn inside `ProfileAvatar`.
+- `RecycleBinEntry` - the small "Recycle bin" line at the foot of a library page.
+- `RecoveryCodesDisplay` - shows a person's one-time recovery codes with copy and download.
+- `ToolRequirementRow` - one tool or download and its state, shared by setup and Settings.
+- `ToolsSummaryLine` - the "5 tools detected, 4 ready" summary chips.
+- `ProviderCredentialForm` - the key and secret fields of a provider, shown masked.
+
+### Icons and pictures
+
+- `AppMaterialIcon` - draws one icon from the pinned catalog; the default for any icon beside text.
+- `AppIcon` - draws an icon by catalog name at a step on the icon size ladder; use it where the name comes from data.
+- `AppIconTile` - an icon on a tinted square sized by the icon ladder.
+- `AppImage` - a picture that asks the Engine for the copy sized to how it is drawn.
+- `AppMediaArtwork` - a cover with a fallback, aspect ratio, progress strip and badge.
+- `TuvimaArtworkStack` - a fan of a few covers for a stack or group.
+- `GroupCoverCollage` - the landscape cover collage every group tile draws.
+- `GroupHeroCovers` - the cluster of a group's covers on its own page.
+- `MediaArtworkGroupPreview` - a small preview of a group's covers for editors and pickers.
+- `JustifiedGalleryLayout` - the script hook that makes a gallery's rows fill the width; draws nothing itself.
+- `MediaViewerFaceBox` - a frame drawn over a person's face in the photo viewer.
+- `PlaybackUtilityGlyph` - the outline player glyphs used by transport and tool buttons.
+
+### Dialogs and overlays
+
+- `AppDialogShell` - the window frame for a dialog the page opens inline; the default for a new dialog.
+- `AppDialogFrame` - the frame the dialog service draws around each service-opened dialog; never placed by hand.
+- `AppDialogHost` - mounted by each layout to show the dialogs the service opens; never placed on a page.
+- `AppConfirmDialog` - the one "are you sure" dialog for short confirmations.
+- `AppMessageBox` - the dialog service's generic message and question box.
+- `AppPickResultDialog` - the one "pick a result" window with search, cover list and Use.
+- `AppPopover` - a panel anchored to a control with dismissal and placement.
+- `AppPopout` - the sized pop-out surface (menu or panel) drawn inside a popover.
+- `AppPopoverHost` - mounted by each layout to place pop-overs in the top layer; never placed on a page.
+- `AppViewer` - the full-screen surface for photos, pages and documents with its own close.
+- `MediaViewerShell` - the photo and video viewer's frame with next, previous and actions.
+- `DeleteFromLibraryDialog` - the one confirmation for removing titles from the library.
+- `ServerFolderPicker` - the dialog or inline form for choosing a folder on the server.
+- `ProviderOnboardingDialog` - the guided dialog for adding or editing a provider's access.
+
+### Browser
+
+- `AppBrowserFrame` - the shared browser layout with a side list, a toolbar and rows; used by the supporting-files browser and the folder picker.
+- `AppBrowserColumn` - a header cell of the browser list that can sort.
+- `AppBrowserFolderRow` - a folder row of the browser with its name and when it changed.
+- `AppBrowserItemRow` - a file row of the browser with tick, badge, name and cells.
+- `AppBrowserRowDetail` - a panel opened under a browser row, spanning the whole list.
+- `AppBrowserSideItem` - one place or filter in the browser's side list.
+- `AppBrowserSideSection` - a group of side items with an optional heading.
+
+### Timeline
+
+- `AppTimelineGroupingControl` - the choice of how a timeline groups its entries (year or decade, day, week, month).
+- `AppTimelineNavigator` - the jump list of periods beside a timeline.
+- `AppTimelineSlot` - a box placed along a time axis by percentage; used by the plugin guide timeline.
+
+### Playback
+
+- `PlaybackSeekRail` - the one seek rail of every player: elapsed time, rail, total or remaining time, chapter ticks and bookmarks.
+- `PlaybackContextRow` - a row of the player's context panels with a thumbnail, title and duration.
+- `PlaybackListRow` - the compact row of the Queue, Episodes and Chapters panels.
+- `PlaybackSheetList` - the list container of a phone player sheet.
+- `PlaybackSheetRow` - one row of a phone player sheet.
+- `PlaybackActivityMark` - the small bars that show an item is playing.
+- `BookmarksPanel` - the Bookmarks panel every player and reader uses.
 
 ## Mockups
 
