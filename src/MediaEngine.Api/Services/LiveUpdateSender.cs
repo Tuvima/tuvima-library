@@ -8,7 +8,12 @@ namespace MediaEngine.Api.Services;
 /// <summary>Limits for <see cref="LiveUpdateSender"/>. The defaults are what the Engine runs with.</summary>
 public sealed record LiveUpdateSenderOptions
 {
-    /// <summary>How many live updates may wait for one screen before the oldest progress updates are dropped.</summary>
+    /// <summary>
+    /// How many live updates may wait for one screen. When the list is full the oldest waiting progress update is dropped and counted.
+    /// When none of the waiting updates is progress, the oldest non-progress update is dropped instead (counted separately and logged),
+    /// so the list stays bounded even for a screen that has stopped reading. These are live pushes only: the lasting event record is
+    /// written before the push and is never on this list.
+    /// </summary>
     public int QueueCapacity { get; init; } = 256;
 
     /// <summary>The longest one permission check plus send may take before that one update is given up on.</summary>
@@ -123,13 +128,6 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
             return;
         }
 
-        var connections = _audiences.Snapshot();
-        Prune(connections);
-        if (connections.Count == 0)
-        {
-            return;
-        }
-
         var update = new LiveUpdate(
             eventName,
             ProgressEvents.Contains(eventName),
@@ -137,19 +135,25 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
             (connection, ct) => _authorization.CanReceiveAsync(connection, eventName, payload, ct),
             (connectionId, ct) => _hub.Clients.Client(connectionId).SendAsync(eventName, payload, ct));
 
-        foreach (var connection in connections)
+        // The registry is read, stale workers are stopped and new workers are created all under one lock, so a snapshot can never
+        // be older than the changes made by another publish: a worker created for a newly connected screen cannot be stopped by a
+        // snapshot that was taken before that screen connected, and one connection never has two workers.
+        lock (_pumpGate)
         {
-            ConnectionPump? pump;
-            lock (_pumpGate)
+            if (Volatile.Read(ref _disposed) != 0)
             {
-                if (Volatile.Read(ref _disposed) != 0)
-                {
-                    return;
-                }
+                return;
+            }
 
-                if (_pumps.TryGetValue(connection.ConnectionId, out pump) && pump.Connection != connection)
+            var connections = _audiences.Snapshot();
+            Prune(connections);
+            foreach (var connection in connections)
+            {
+                // A changed registry entry or a worker that ended unexpectedly is replaced; the old one is stopped first.
+                if (_pumps.TryGetValue(connection.ConnectionId, out var pump) && (pump.Connection != connection || pump.IsStopped))
                 {
                     pump.Stop();
+                    _pumps.Remove(connection.ConnectionId);
                     pump = null;
                 }
 
@@ -158,9 +162,9 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
                     pump = new ConnectionPump(this, connection);
                     _pumps[connection.ConnectionId] = pump;
                 }
-            }
 
-            pump.Enqueue(update);
+                pump.Enqueue(update);
+            }
         }
     }
 
@@ -184,6 +188,10 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
         {
             _logger.LogWarning(exception, "A live update worker ended with an error at shutdown.");
         }
+        finally
+        {
+            _stopping.Dispose();
+        }
     }
 
     /// <summary>Synchronous form for containers that dispose singletons without awaiting; waits no longer than the async form.</summary>
@@ -205,6 +213,10 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "A live update worker ended with an error at shutdown.");
+        }
+        finally
+        {
+            _stopping.Dispose();
         }
     }
 
@@ -241,21 +253,19 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
         return workers;
     }
 
+    // Must be called with _pumpGate held.
     private void Prune(IReadOnlyList<IntercomAudienceConnection> connections)
     {
-        lock (_pumpGate)
+        if (_pumps.Count == 0)
         {
-            if (_pumps.Count == 0)
-            {
-                return;
-            }
+            return;
+        }
 
-            var live = new HashSet<string>(connections.Select(connection => connection.ConnectionId), StringComparer.Ordinal);
-            foreach (var id in _pumps.Keys.Where(id => !live.Contains(id)).ToArray())
-            {
-                _pumps[id].Stop();
-                _pumps.Remove(id);
-            }
+        var live = new HashSet<string>(connections.Select(connection => connection.ConnectionId), StringComparer.Ordinal);
+        foreach (var id in _pumps.Keys.Where(id => !live.Contains(id)).ToArray())
+        {
+            _pumps[id].Stop();
+            _pumps.Remove(id);
         }
     }
 
@@ -278,6 +288,7 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
             new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
         private readonly CancellationTokenSource _cancel;
         private bool _stopped;
+        private bool _cancelDisposed;
         private long _dropsLogged;
 
         public ConnectionPump(LiveUpdateSender owner, IntercomAudienceConnection connection)
@@ -291,6 +302,18 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
         public IntercomAudienceConnection Connection { get; }
 
         public Task Worker { get; }
+
+        /// <summary>True once stopped, or once the worker ended for any reason; such a worker accepts nothing and is replaced.</summary>
+        public bool IsStopped
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _stopped;
+                }
+            }
+        }
 
         public void Enqueue(LiveUpdate update)
         {
@@ -318,18 +341,21 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
             {
                 _stopped = true;
                 _waiting.Clear();
+                if (!_cancelDisposed)
+                {
+                    try
+                    {
+                        _cancel.Cancel();
+                    }
+                    catch (Exception exception)
+                    {
+                        // A cancellation callback threw; the worker also ends because the wake channel is completed below.
+                        _owner._logger.LogWarning(exception, "Live update worker for {ConnectionId} could not be cancelled cleanly.", Connection.ConnectionId);
+                    }
+                }
             }
 
             _wake.Writer.TryComplete();
-            try
-            {
-                _cancel.Cancel();
-            }
-            catch (Exception exception)
-            {
-                // A cancellation callback threw; the worker also ends because the wake channel is complete.
-                _owner._logger.LogWarning(exception, "Live update worker for {ConnectionId} could not be cancelled cleanly.", Connection.ConnectionId);
-            }
         }
 
         // Called under the lock with a full list. Returns false when the new update is itself the one dropped.
@@ -397,7 +423,20 @@ public sealed class LiveUpdateSender : IAsyncDisposable, IDisposable
             }
             catch (Exception exception)
             {
+                // Anything that gets here ends the worker; the finally block marks the pump stopped so the next publish replaces it.
                 _owner._logger.LogError(exception, "Live update worker for {ConnectionId} stopped unexpectedly.", Connection.ConnectionId);
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    _stopped = true;
+                    _waiting.Clear();
+                    _cancelDisposed = true;
+                    _cancel.Dispose();
+                }
+
+                _wake.Writer.TryComplete();
             }
         }
 

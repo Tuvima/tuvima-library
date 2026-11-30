@@ -277,9 +277,121 @@ public sealed class LiveUpdateSenderTests
         await WaitUntil(() => clients.Delivered("healthy").Count == 2 && clients.Entered("failed") == 2);
     }
 
-    private static LiveUpdateSender Sender(SpyHubClients clients, IntercomAudienceRegistry audiences, SpyAuthorizer authorizer, int capacity = 256) =>
+    [Fact]
+    public async Task Publish_WhenThePermissionCheckThrows_SendsNothingToThatConnectionAndNothingElseIsAffected()
+    {
+        var audiences = Audience("broken", "healthy");
+        var clients = new SpyHubClients();
+        var authorizer = new SpyAuthorizer();
+        authorizer.Throw("broken");
+        await using var sender = Sender(clients, audiences, authorizer);
+
+        sender.Publish(SignalREvents.IngestionStarted, Started("/media/a.mkv"));
+        await WaitUntil(() => clients.Delivered("healthy").Count == 1 && authorizer.Checks("broken") == 1);
+        await Task.Delay(100);
+        Assert.Empty(clients.Delivered("broken"));
+        Assert.Equal(0, clients.Entered("broken"));
+
+        // The worker survives the failure: once the check works again, later updates arrive.
+        authorizer.StopThrowing("broken");
+        sender.Publish(SignalREvents.IngestionStarted, Started("/media/b.mkv"));
+        await WaitUntil(() => clients.Delivered("broken").Count == 1 && clients.Delivered("healthy").Count == 2);
+        Assert.Equal(["/media/b.mkv"], clients.Delivered("broken").Select(Path));
+    }
+
+    [Fact]
+    public async Task Publish_WhenThePermissionCheckTimesOut_SendsNothingToThatConnection()
+    {
+        var audiences = Audience("hung", "healthy");
+        var clients = new SpyHubClients();
+        var authorizer = new SpyAuthorizer();
+        authorizer.Hang("hung");
+        await using var sender = Sender(clients, audiences, authorizer, sendTimeout: TimeSpan.FromMilliseconds(150));
+
+        sender.Publish(SignalREvents.IngestionStarted, Started("/media/a.mkv"));
+        await WaitUntil(() => clients.Delivered("healthy").Count == 1 && authorizer.TimedOut("hung") == 1);
+        Assert.Empty(clients.Delivered("hung"));
+        Assert.Equal(0, clients.Entered("hung"));
+
+        authorizer.StopHanging("hung");
+        sender.Publish(SignalREvents.IngestionStarted, Started("/media/b.mkv"));
+        await WaitUntil(() => clients.Delivered("hung").Count == 1);
+    }
+
+    [Fact]
+    public async Task Publish_WhenTheRegistryEntryForAConnectionChanged_StopsTheOldWorkerAndStartsANewOne()
+    {
+        var audiences = new IntercomAudienceRegistry();
+        audiences.Add(new("screen", Guid.NewGuid(), Guid.NewGuid()));
+        var clients = new SpyHubClients();
+        var gate = clients.Hold("screen");
+        await using var sender = Sender(clients, audiences, new SpyAuthorizer());
+
+        sender.Publish(SignalREvents.IngestionStarted, Started("/media/old.mkv"));
+        await WaitUntil(() => clients.Entered("screen") == 1);
+
+        // The same connection id is registered again for another session: the old worker (stuck in a send) must be stopped.
+        audiences.Add(new("screen", Guid.NewGuid(), Guid.NewGuid()));
+        sender.Publish(SignalREvents.IngestionStarted, Started("/media/new.mkv"));
+
+        await WaitUntil(() => clients.Cancelled("screen") == 1);
+        Assert.Equal(1, sender.ActiveConnectionCount);
+        gate.TrySetResult();
+        await WaitUntil(() => clients.Delivered("screen").Count == 1);
+        await Task.Delay(100);
+        Assert.Equal(["/media/new.mkv"], clients.Delivered("screen").Select(Path));
+    }
+
+    [Fact]
+    public async Task Publish_WhileNewScreensConnectAndOtherPublishesRun_NeverLosesAnUpdateForANewlyConnectedScreen()
+    {
+        var audiences = new IntercomAudienceRegistry();
+        var clients = new SpyHubClients();
+        // A list large enough that the full-list drop policy never applies: this test is about connect and publish interleaving.
+        await using var sender = Sender(clients, audiences, new SpyAuthorizer(), capacity: 100_000);
+        using var stop = new CancellationTokenSource();
+        var background = Task.Run(() =>
+        {
+            var n = 0;
+            while (!stop.IsCancellationRequested)
+            {
+                sender.Publish(SignalREvents.IngestionStarted, Started($"/background/{n++}.mkv"));
+                Thread.Sleep(1);
+            }
+        });
+
+        try
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                audiences.Add(new($"screen-{i}", Guid.NewGuid(), Guid.NewGuid()));
+                // Published after the screen connected: that screen must receive it, however the other thread's publishes interleave.
+                sender.Publish(SignalREvents.IngestionStarted, Started($"/marker/{i}.mkv"));
+            }
+
+            await WaitUntil(() => Enumerable.Range(0, 100).All(i =>
+                clients.Delivered($"screen-{i}").Count(d => Path(d) == $"/marker/{i}.mkv") == 1));
+        }
+        finally
+        {
+            stop.Cancel();
+            await background;
+        }
+
+        // Each screen's own updates stay in publish order: the background numbers it saw only ever go up.
+        foreach (var i in Enumerable.Range(0, 100))
+        {
+            var numbers = clients.Delivered($"screen-{i}").Select(Path)
+                .Where(path => path.StartsWith("/background/", StringComparison.Ordinal))
+                .Select(path => int.Parse(path["/background/".Length..^".mkv".Length])).ToList();
+            Assert.Equal(numbers.Order().ToList(), numbers);
+        }
+    }
+
+    private static LiveUpdateSender Sender(SpyHubClients clients, IntercomAudienceRegistry audiences, SpyAuthorizer authorizer,
+        int capacity = 256, TimeSpan? sendTimeout = null) =>
         new(new SpyHub(clients), audiences, authorizer, NullLogger<LiveUpdateSender>.Instance,
-            new LiveUpdateSenderOptions { QueueCapacity = capacity, SendTimeout = TimeSpan.FromSeconds(30) });
+            new LiveUpdateSenderOptions { QueueCapacity = capacity, SendTimeout = sendTimeout ?? TimeSpan.FromSeconds(30) });
 
     private static IntercomAudienceRegistry Audience(params string[] connectionIds)
     {
@@ -312,15 +424,41 @@ public sealed class LiveUpdateSenderTests
     {
         private readonly ConcurrentDictionary<string, bool> _denied = new();
         private readonly ConcurrentDictionary<string, int> _checks = new();
+        private readonly ConcurrentDictionary<string, int> _timedOut = new();
+        private readonly ConcurrentDictionary<string, bool> _throwing = new();
+        private readonly ConcurrentDictionary<string, bool> _hanging = new();
 
         public void Deny(string connectionId) => _denied[connectionId] = true;
+        public void Throw(string connectionId) => _throwing[connectionId] = true;
+        public void StopThrowing(string connectionId) => _throwing.TryRemove(connectionId, out _);
+        public void Hang(string connectionId) => _hanging[connectionId] = true;
+        public void StopHanging(string connectionId) => _hanging.TryRemove(connectionId, out _);
         public int Checks(string connectionId) => _checks.GetValueOrDefault(connectionId);
+        public int TimedOut(string connectionId) => _timedOut.GetValueOrDefault(connectionId);
 
-        public ValueTask<bool> CanReceiveAsync<T>(IntercomAudienceConnection connection, string eventName,
+        public async ValueTask<bool> CanReceiveAsync<T>(IntercomAudienceConnection connection, string eventName,
             T payload, CancellationToken ct = default) where T : notnull
         {
             _checks.AddOrUpdate(connection.ConnectionId, 1, (_, count) => count + 1);
-            return ValueTask.FromResult(!_denied.ContainsKey(connection.ConnectionId));
+            if (_throwing.ContainsKey(connection.ConnectionId))
+            {
+                throw new InvalidOperationException("Permission store unavailable");
+            }
+
+            if (_hanging.ContainsKey(connection.ConnectionId))
+            {
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    _timedOut.AddOrUpdate(connection.ConnectionId, 1, (_, count) => count + 1);
+                    throw;
+                }
+            }
+
+            return !_denied.ContainsKey(connection.ConnectionId);
         }
     }
 
@@ -335,6 +473,7 @@ public sealed class LiveUpdateSenderTests
         private readonly ConcurrentDictionary<string, TaskCompletionSource> _gates = new();
         private readonly ConcurrentDictionary<string, int> _entered = new();
         private readonly ConcurrentDictionary<string, bool> _failing = new();
+        private readonly ConcurrentDictionary<string, int> _cancelled = new();
         private readonly ConcurrentQueue<Delivery> _delivered = new();
 
         public bool IgnoreCancellation { get; init; }
@@ -344,6 +483,7 @@ public sealed class LiveUpdateSenderTests
 
         public void Fail(string connectionId) => _failing[connectionId] = true;
         public int Entered(string connectionId) => _entered.GetValueOrDefault(connectionId);
+        public int Cancelled(string connectionId) => _cancelled.GetValueOrDefault(connectionId);
         public List<Delivery> Delivered(string connectionId) => _delivered.Where(d => d.ConnectionId == connectionId).ToList();
 
         public IClientProxy Client(string connectionId) => new SpyClient(this, connectionId);
@@ -358,7 +498,15 @@ public sealed class LiveUpdateSenderTests
 
             if (_gates.TryGetValue(connectionId, out var gate))
             {
-                await (IgnoreCancellation ? gate.Task : gate.Task.WaitAsync(ct));
+                try
+                {
+                    await (IgnoreCancellation ? gate.Task : gate.Task.WaitAsync(ct));
+                }
+                catch (OperationCanceledException)
+                {
+                    _cancelled.AddOrUpdate(connectionId, 1, (_, count) => count + 1);
+                    throw;
+                }
             }
 
             _delivered.Enqueue(new Delivery(connectionId, method, args.Length > 0 ? args[0] : null));
