@@ -783,10 +783,6 @@
       "important": 0,
       "deep": 9
     },
-    "src/MediaEngine.Web/Components/Shared/Shell/AppPageHeader.razor.css": {
-      "important": 0,
-      "deep": 0
-    },
     "src/MediaEngine.Web/Components/Shared/Shell/SidebarPageHeader.razor.css": {
       "important": 0,
       "deep": 0
@@ -1740,10 +1736,6 @@
     "src/MediaEngine.Web/Components/Shared/Providers/ProviderOnboardingDialog.razor.css": {
       "important": 0,
       "deep": 4
-    },
-    "src/MediaEngine.Web/Components/Shared/Shell/AppPageHeader.razor.css": {
-      "important": 0,
-      "deep": 0
     },
     "src/MediaEngine.Web/Components/Shared/Shell/SidebarPageHeader.razor.css": {
       "important": 0,
