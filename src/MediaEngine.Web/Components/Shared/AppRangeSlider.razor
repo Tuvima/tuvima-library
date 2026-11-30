@@ -3,76 +3,111 @@
 @using System.Linq
 @using Microsoft.AspNetCore.Components
 
-<div class="@RootClass" style="@TrackStyle" role="@(ReadOnly ? "progressbar" : null)"
-     aria-label="@(ReadOnly ? AriaLabel : null)"
-     aria-valuemin="@(ReadOnly ? FormatNumber(Min) : null)"
-     aria-valuemax="@(ReadOnly ? FormatNumber(Max) : null)"
-     aria-valuenow="@(ReadOnly ? FormatNumber(CurrentValue) : null)"
-     aria-valuetext="@(ReadOnly ? FormattedValue : null)">
-    <div class="playback-range-slider__rail">
-        <div class="playback-range-slider__visual" aria-hidden="true">
-            <div class="playback-range-slider__track">
-                <span class="playback-range-slider__fill"></span>
-            </div>
-            @if (ShowTicks && !ReadOnly)
-            {
-                <div class="playback-range-slider__ticks">
-                    @foreach (var tick in ResolvedTicks)
-                    {
-                        <span class="@TickMarkerClass(tick)" style="@TickStyle(tick)"></span>
-                    }
+@* The slider on its own, or (when it is given a Label, HelpText or ShowBounds) a labelled field: the label and help line above, the slider, and the
+   minimum, current and maximum values under it. *@
+@{
+    RenderFragment slider = @<div class="@RootClass" style="@TrackStyle" role="@(ReadOnly ? "progressbar" : null)"
+         aria-label="@(ReadOnly ? AriaLabel : null)"
+         aria-valuemin="@(ReadOnly ? FormatNumber(Min) : null)"
+         aria-valuemax="@(ReadOnly ? FormatNumber(Max) : null)"
+         aria-valuenow="@(ReadOnly ? FormatNumber(CurrentValue) : null)"
+         aria-valuetext="@(ReadOnly ? FormattedValue : null)">
+        <div class="playback-range-slider__rail">
+            <div class="playback-range-slider__visual" aria-hidden="true">
+                <div class="playback-range-slider__track">
+                    <span class="playback-range-slider__fill"></span>
                 </div>
-            }
+                @if (ShowTicks && !ReadOnly)
+                {
+                    <div class="playback-range-slider__ticks">
+                        @foreach (var tick in ResolvedTicks)
+                        {
+                            <span class="@TickMarkerClass(tick)" style="@TickStyle(tick)"></span>
+                        }
+                    </div>
+                }
+                @if (!ReadOnly)
+                {
+                    <span class="playback-range-slider__thumb" style="@TickStyle(CurrentValue)"></span>
+                }
+            </div>
             @if (!ReadOnly)
             {
-                <span class="playback-range-slider__thumb" style="@TickStyle(CurrentValue)"></span>
+            <input type="range"
+                   class="playback-range-slider__input"
+                   min="@FormatNumber(Min)"
+                   max="@FormatNumber(Max)"
+                   step="@ResolvedInputStepText"
+                   value="@FormatNumber(CurrentValue)"
+                   aria-orientation="@(Vertical ? "vertical" : "horizontal")"
+                   aria-label="@AriaLabel"
+                   aria-valuemin="@FormatNumber(Min)"
+                   aria-valuemax="@FormatNumber(Max)"
+                   aria-valuenow="@FormatNumber(CurrentValue)"
+                   aria-valuetext="@FormattedValue"
+                   @oninput="HandleInputAsync"
+                   @onchange="HandleChangeAsync"
+                   @attributes="AdditionalAttributes" />
             }
         </div>
-        @if (!ReadOnly)
+        @if (ShowTicks && ShowTickText && !ReadOnly)
         {
-        <input type="range"
-               class="playback-range-slider__input"
-               min="@FormatNumber(Min)"
-               max="@FormatNumber(Max)"
-               step="@ResolvedInputStepText"
-               value="@FormatNumber(CurrentValue)"
-               aria-orientation="@(Vertical ? "vertical" : "horizontal")"
-               aria-label="@AriaLabel"
-               aria-valuemin="@FormatNumber(Min)"
-               aria-valuemax="@FormatNumber(Max)"
-               aria-valuenow="@FormatNumber(CurrentValue)"
-               aria-valuetext="@FormattedValue"
-               @oninput="HandleInputAsync"
-               @onchange="HandleChangeAsync"
-               @attributes="AdditionalAttributes" />
+            <div class="playback-range-slider__labels">
+                @foreach (var tick in ResolvedTicks)
+                {
+                    var label = FormatTick(tick);
+                    if (string.IsNullOrWhiteSpace(label))
+                    {
+                        <span class="playback-range-slider__label-spacer" style="@TickStyle(tick)" aria-hidden="true"></span>
+                    }
+                    else
+                    {
+                        <AppTooltip Text="@label">
+                        <AppRowButton Bare Type="button"
+                                      Class="@TickLabelClass(tick)"
+                                      InlineStyle="@TickStyle(tick)"
+                                      OnClick="@(() => SelectTickAsync(tick))"
+                                      AriaLabel="@TickButtonAriaLabel(label)">
+                            @label
+                        </AppRowButton>
+                        </AppTooltip>
+                    }
+                }
+            </div>
+        }
+    </div>;
+}
+@if (FieldMode)
+{
+    <div class="app-slider app-tone--primary">
+        @if (!string.IsNullOrWhiteSpace(Label))
+        {
+            <div class="app-field__label">@Label</div>
+        }
+        @if (!string.IsNullOrWhiteSpace(HelpText))
+        {
+            <div class="app-field__help">@HelpText</div>
+        }
+        @slider
+        @if (ShowBounds)
+        {
+            <div class="app-slider__bounds" aria-hidden="true">
+                @foreach (var mark in BoundMarks)
+                {
+                    <AppCssElement Tag="@(mark == Value ? "strong" : "span")"
+                                   Class="@BoundMarkClass(mark)"
+                                   Css="@($"--app-slider-position: {BoundPosition(mark).ToString(CultureInfo.InvariantCulture)}%")">
+                        @FormatNumber(mark)
+                    </AppCssElement>
+                }
+            </div>
         }
     </div>
-    @if (ShowTicks && ShowTickText && !ReadOnly)
-    {
-        <div class="playback-range-slider__labels">
-            @foreach (var tick in ResolvedTicks)
-            {
-                var label = FormatTick(tick);
-                if (string.IsNullOrWhiteSpace(label))
-                {
-                    <span class="playback-range-slider__label-spacer" style="@TickStyle(tick)" aria-hidden="true"></span>
-                }
-                else
-                {
-                    <AppTooltip Text="@label">
-                    <AppRowButton Bare Type="button"
-                                     Class="@TickLabelClass(tick)"
-                                     InlineStyle="@TickStyle(tick)"
-                                     OnClick="@(() => SelectTickAsync(tick))"
-                                     AriaLabel="@TickButtonAriaLabel(label)">
-                        @label
-                    </AppRowButton>
-                    </AppTooltip>
-                }
-            }
-        </div>
-    }
-</div>
+}
+else
+{
+    @slider
+}
 
 @code {
     [Parameter]
@@ -120,6 +155,13 @@
     [Parameter]
     public string? Class { get; set; }
 
+    /// <summary>A title above the slider; with <see cref="HelpText"/> and <see cref="ShowBounds"/> it makes the slider a labelled field.</summary>
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? HelpText { get; set; }
+
+    /// <summary>Shows the minimum, current and maximum values under the slider.</summary>
+    [Parameter] public bool ShowBounds { get; set; }
+
     [Parameter]
     public Func<double, string>? ValueFormatter { get; set; }
 
@@ -131,6 +173,24 @@
 
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private bool FieldMode => !string.IsNullOrWhiteSpace(Label) || !string.IsNullOrWhiteSpace(HelpText) || ShowBounds;
+
+    private IReadOnlyList<double> BoundMarks => new[] { Min, Value, Max }
+        .Select(mark => Math.Clamp(mark, Min, Max))
+        .Distinct()
+        .Order()
+        .ToList();
+
+    private double BoundPosition(double mark) => Max <= Min ? 0 : (mark - Min) * 100d / (Max - Min);
+
+    private string BoundMarkClass(double mark) => string.Join(" ", new[]
+    {
+        "app-slider__mark",
+        mark == Min ? "app-slider__mark--first" : null,
+        mark == Max ? "app-slider__mark--last" : null,
+        mark == Value ? "app-slider__mark--current" : null,
+    }.Where(value => !string.IsNullOrWhiteSpace(value)));
 
     private double? _interactiveValue;
 
@@ -150,6 +210,7 @@
         $"playback-range-slider--{NormalizedSurface}",
         Vertical ? "playback-range-slider--vertical" : null,
         !ShowTickText ? "playback-range-slider--tick-markers" : null,
+        FieldMode ? "app-slider__input" : null,
         Class,
     }.Where(value => !string.IsNullOrWhiteSpace(value)));
 

@@ -635,7 +635,7 @@
             <div class="design-system-preview__form-grid">
                 <AppRangeSlider AriaLabel="Range slider" Min="0" Max="10" Step="1" ShowTicks="false" Value="@_rangeValue" ValueChanged="@((double value) => _rangeValue = value)" />
                 <AppRangeSlider AriaLabel="Range slider unavailable" Min="0" Max="10" Step="1" ShowTicks="false" Value="3" ReadOnly="true" />
-                <AppSlider Label="Slider" Min="12" Max="32" Step="1" Value="@_sliderValue" ValueChanged="@((int value) => _sliderValue = value)" />
+                <AppRangeSlider Label="Slider" AriaLabel="Slider" ShowTicks="false" Min="12" Max="32" Step="1" Value="@_sliderValue" ValueChanged="@((double value) => _sliderValue = (int)value)" />
             </div>
             <div class="design-system-preview__action-group" aria-label="PIN pad">
                 <span>PinPad · dots fill as digits go in</span>
