@@ -68,22 +68,11 @@ public sealed class NightlyEnrichmentSweepService : BackgroundService
         {
             try
             {
-                var settings = LoadSettings();
-
-                if (!settings.TwoPassEnabled)
+                var delay = await RunOnceAsync(DateTime.Now, stoppingToken).ConfigureAwait(false);
+                if (delay > TimeSpan.Zero)
                 {
-                    await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken).ConfigureAwait(false);
-                    continue;
+                    await Task.Delay(delay, stoppingToken).ConfigureAwait(false);
                 }
-
-                if (await RunSweepIfDueAsync(DateTime.Now, stoppingToken).ConfigureAwait(false))
-                {
-                    continue;
-                }
-
-                // Nothing to do — wait before next check.
-                var delay = Math.Max(settings.Pass2IdleDelaySeconds, 1);
-                await Task.Delay(TimeSpan.FromSeconds(delay), stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -107,6 +96,28 @@ public sealed class NightlyEnrichmentSweepService : BackgroundService
     }
 
     // ── Sweep ──────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// One pass of the loop: does nothing while <c>two_pass_enabled</c> is off, otherwise runs the sweep when it is due.
+    /// Returns how long to wait before the next pass (zero right after a sweep).
+    /// </summary>
+    internal async Task<TimeSpan> RunOnceAsync(DateTime now, CancellationToken ct)
+    {
+        var settings = LoadSettings();
+
+        if (!settings.TwoPassEnabled)
+        {
+            return TimeSpan.FromMinutes(1);
+        }
+
+        if (await RunSweepIfDueAsync(now, ct).ConfigureAwait(false))
+        {
+            return TimeSpan.Zero;
+        }
+
+        // Nothing to do — wait before next check.
+        return TimeSpan.FromSeconds(Math.Max(settings.Pass2IdleDelaySeconds, 1));
+    }
 
     /// <summary>Runs the nightly sweep when <paramref name="now"/> falls in its window; returns whether it ran.</summary>
     internal async Task<bool> RunSweepIfDueAsync(DateTime now, CancellationToken ct)
@@ -179,8 +190,9 @@ public sealed class NightlyEnrichmentSweepService : BackgroundService
         {
             return _config.LoadHydration();
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex, "Nightly sweep could not read the hydration settings; using the built-in defaults");
             return new HydrationSettings();
         }
     }
@@ -228,8 +240,9 @@ public sealed class NightlyEnrichmentSweepService : BackgroundService
 
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex, "Nightly sweep could not read its schedule; treating the sweep as not due");
             return false;
         }
     }

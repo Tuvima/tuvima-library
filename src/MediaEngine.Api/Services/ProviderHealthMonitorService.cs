@@ -148,7 +148,7 @@ public sealed class ProviderHealthMonitorService : BackgroundService, IProviderH
             ? status
             : ProviderHealthStatus.Healthy;
 
-    // ── Background loop: active probes + recovery flush ─────────
+    // ── Background loop: active probes ─────────
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
