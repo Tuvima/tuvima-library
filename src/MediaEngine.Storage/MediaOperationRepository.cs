@@ -541,6 +541,34 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
         return Task.FromResult(reclaimed);
     }
 
+    public Task<int> RenewLeasesAsync(string leaseOwner, IReadOnlyCollection<Guid> ids, TimeSpan leaseDuration, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (ids.Count == 0)
+        {
+            return Task.FromResult(0);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var leaseExpiresAt = now.Add(leaseDuration).ToString("O");
+        var renewed = 0;
+        using var conn = _db.CreateConnection();
+        foreach (var id in ids)
+        {
+            renewed += conn.Execute("""
+                UPDATE media_operations
+                SET lease_expires_at = @leaseExpiresAt,
+                    heartbeat_at = @now
+                WHERE id = @id
+                  AND status IN ('leased','running')
+                  AND lease_owner = @leaseOwner;
+                """,
+                new { id, leaseOwner, leaseExpiresAt, now = now.ToString("O") });
+        }
+
+        return Task.FromResult(renewed);
+    }
+
     public Task<IReadOnlyDictionary<string, int>> GetSummaryAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

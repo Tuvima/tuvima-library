@@ -312,6 +312,40 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task RenewLeasesAsync_KeepsTheClaimOfTheOwnerAlive_SoTheRescueLeavesIt()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("batch-worker", [], 1, TimeSpan.FromMinutes(2));
+        BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1), heartbeatAt: DateTimeOffset.UtcNow.AddMinutes(-5));
+
+        var renewed = await repo.RenewLeasesAsync("batch-worker", [operation.Id], TimeSpan.FromMinutes(2));
+        var reclaimed = await repo.ReclaimLapsedLeasesAsync(TimeSpan.FromMinutes(2));
+
+        Assert.Equal(1, renewed);
+        Assert.Equal(0, reclaimed);
+        var updated = await repo.GetByIdAsync(operation.Id);
+        Assert.Equal(MediaOperationStatus.Leased, updated!.Status);
+        Assert.True(updated.LeaseExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1));
+    }
+
+    [Fact]
+    public async Task RenewLeasesAsync_DoesNotTouchWorkAnotherWorkerHoldsOrThatIsNoLongerClaimed()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var someoneElses = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        var paused = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("other-worker", [], 2, TimeSpan.FromMinutes(2));
+        await repo.PauseAsync(paused.Id);
+
+        var renewed = await repo.RenewLeasesAsync("batch-worker", [someoneElses.Id, paused.Id], TimeSpan.FromMinutes(30));
+
+        Assert.Equal(0, renewed);
+        Assert.Equal(MediaOperationStatus.Paused, (await repo.GetByIdAsync(paused.Id))!.Status);
+        Assert.True((await repo.GetByIdAsync(someoneElses.Id))!.LeaseExpiresAt < DateTimeOffset.UtcNow.AddMinutes(5));
+    }
+
+    [Fact]
     public async Task ReclaimLapsedLeasesAsync_DoesNotReopenFinishedWork()
     {
         var repo = new MediaOperationRepository(_db);
