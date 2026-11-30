@@ -25,6 +25,7 @@ public static class ApplicationEventServiceCollectionExtensions
         services.AddSingleton<IApplicationEventResourceResolver, ApplicationEventResourceResolver>();
         services.AddSingleton<ApplicationEventProjectionPublisher>();
         services.AddHostedService<ApplicationEventDispatchWorker>();
+        services.AddTuvimaLiveUpdates();
         return services;
     }
 }
