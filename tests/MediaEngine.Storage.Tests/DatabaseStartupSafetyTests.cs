@@ -312,8 +312,6 @@ public sealed class DatabaseStartupSafetyTests
             ("entity_artwork_links", "artwork_asset_id"),
             ("artwork_asset_context", "artwork_asset_id"),
             ("artwork_asset_context", "entity_id"),
-            ("pending_person_signals", "id"),
-            ("pending_person_signals", "entity_id"),
             ("system_activity", "entity_id"),
             ("system_activity", "profile_id"),
             ("review_queue", "id"),
@@ -377,10 +375,6 @@ public sealed class DatabaseStartupSafetyTests
             ("entity_field_changes", "id"),
             ("entity_field_changes", "event_id"),
             ("entity_field_changes", "entity_id"),
-            ("alignment_jobs", "id"),
-            ("alignment_jobs", "ebook_asset_id"),
-            ("alignment_jobs", "audiobook_asset_id"),
-            ("audio_fingerprints", "asset_id"),
             ("collection_items", "id"),
             ("collection_items", "collection_id"),
             ("collection_items", "work_id"),
@@ -800,7 +794,7 @@ public sealed class DatabaseStartupSafetyTests
             .OrderBy(value => value, StringComparer.Ordinal)
             .ToArray();
         var actualGuidColumns = DeclaredBlobColumns(conn)
-            .Where(value => value is not "audio_fingerprints.fingerprint" and not "account_passkeys.credential_id" and not "view_faces.embedding")
+            .Where(value => value is not "account_passkeys.credential_id" and not "view_faces.embedding")
             // FTS5 creates implementation-owned shadow tables with BLOB pages.
             // Those columns are not application GUID contracts.
             .Where(value => !value.StartsWith("artwork_asset_search_", StringComparison.Ordinal))

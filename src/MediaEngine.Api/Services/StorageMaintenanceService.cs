@@ -54,13 +54,6 @@ public sealed class StorageMaintenanceService : IStorageMaintenanceService
                 request.DryRun));
 
             steps.Add(PurgeExpiredCache(
-                "resolver_cache",
-                "Resolver cache",
-                "expires_at <= @now",
-                new { now = DateTimeOffset.UtcNow.ToString("O") },
-                request.DryRun));
-
-            steps.Add(PurgeExpiredCache(
                 "search_results_cache",
                 "Search result cache",
                 "searched_at < @cutoff",

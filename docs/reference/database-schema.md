@@ -737,19 +737,6 @@ Pseudonyms and alternate names, including Wikidata-resolved aliases.
 | `alias_type` | TEXT | `"pseudonym"`, `"birth_name"`, `"wikidata_alias"` |
 | `merge_target_id` | TEXT | If this alias resolves to a different person record, the canonical person's id |
 
-### pending_person_signals
-
-Person names from file metadata or AI extraction awaiting standalone Wikidata reconciliation.
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | TEXT | UUID, primary key |
-| `entity_id` | TEXT | The work or edition this name came from |
-| `name` | TEXT | Person name to reconcile |
-| `signal_source` | TEXT | `"file_metadata"` (confidence 0.80) or `"ai_extracted"` (confidence 0.75) |
-| `created_at` | TEXT | Timestamp |
-| `resolved_at` | TEXT | NULL until reconciliation completes |
-
 ### character_performer_links
 
 Links fictional characters to the real-world performers who portray them.
@@ -1483,16 +1470,6 @@ Items the Engine could not confidently match and that require human review.
 | `resolved_at` | TEXT | NULL until resolved or dismissed |
 | `resolution_type` | TEXT | `"Selected"`, `"Provisional"`, `"Dismissed"`, `"SkippedUniverse"` |
 
-### resolver_cache
-
-Cached candidate lists from previous search/resolve operations.
-
-| Column | Type | Notes |
-|---|---|---|
-| `cache_key` | TEXT | Hashed query parameters. Primary key. |
-| `candidates` | TEXT | JSON array |
-| `cached_at` | TEXT | Timestamp |
-
 ---
 
 ## Content
@@ -1666,18 +1643,6 @@ Aggregated reading session data.
 | `last_position_cfi` | TEXT | Last known reading position |
 | `session_count` | INTEGER | Number of reading sessions |
 | `last_opened_at` | TEXT | Timestamp |
-
-### alignment_jobs
-
-Whispersync audio-to-text alignment jobs.
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | TEXT | UUID, primary key |
-| `asset_id` | TEXT | |
-| `status` | TEXT | `"Pending"`, `"Running"`, `"Completed"`, `"Failed"` |
-| `alignment_data` | TEXT | JSON alignment map |
-| `created_at` | TEXT | Timestamp |
 
 ---
 

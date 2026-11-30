@@ -38,23 +38,6 @@ public sealed class GuidBlobEpochRepositoryTests : IDisposable
         var ebookAssetId = CreateAsset(collectionId, "Books", "/library/book.epub");
         var audioAssetId = CreateAsset(collectionId, "Audiobooks", "/library/book.m4b");
 
-        var alignment = new AlignmentJob
-        {
-            Id = Guid.NewGuid(),
-            EbookAssetId = ebookAssetId,
-            AudiobookAssetId = audioAssetId,
-            Status = AlignmentJobStatus.Pending,
-            CreatedAt = DateTime.UtcNow,
-        };
-        var alignmentRepo = new AlignmentJobRepository(_db);
-        await alignmentRepo.InsertAsync(alignment);
-        Assert.Equal(alignment.Id, (await alignmentRepo.FindByIdAsync(alignment.Id))?.Id);
-
-        var fingerprintRepo = new AudioFingerprintRepository(_db);
-        await fingerprintRepo.UpsertAsync(audioAssetId, [1, 2, 3], 42.5);
-        Assert.True(await fingerprintRepo.ExistsAsync(audioAssetId));
-        Assert.Contains(await fingerprintRepo.GetAllAsync(), row => row.AssetId == audioAssetId);
-
         var placement = new CollectionPlacement
         {
             Id = Guid.NewGuid(),
@@ -141,10 +124,6 @@ public sealed class GuidBlobEpochRepositoryTests : IDisposable
         Assert.Equal(track.Id, (await trackRepo.FindByIdAsync(track.Id))?.Id);
 
         using var conn = _db.CreateConnection();
-        AssertBlob(conn, "alignment_jobs", "id", "id", alignment.Id);
-        AssertBlob(conn, "alignment_jobs", "ebook_asset_id", "id", alignment.Id);
-        AssertBlob(conn, "alignment_jobs", "audiobook_asset_id", "id", alignment.Id);
-        AssertBlob(conn, "audio_fingerprints", "asset_id", "asset_id", audioAssetId);
         AssertBlob(conn, "collection_placements", "id", "id", placement.Id);
         AssertBlob(conn, "collection_placements", "collection_id", "id", placement.Id);
         AssertBlob(conn, "playback_segments", "id", "id", segment.Id);
