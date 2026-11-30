@@ -8,7 +8,7 @@
 @* A field of the shared form row: its label is on the label line and the trigger on the control line, like the selects beside it. *@
 <div class="collection-rule-value-picker app-field" @onkeydown="HandleKeyDown">
     <span class="app-field__label" id="@_labelId">@L["Common_Value"]</span>
-    <AppNativeButton Type="button"
+    <AppRowButton Bare Type="button"
                      Class="@TriggerClass"
                      id="@TriggerId"
                      aria-labelledby="@($"{_labelId} {TriggerId}")"
@@ -17,7 +17,7 @@
                      OnClick="ToggleAsync">
         <span>@TriggerLabel</span>
         <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.KeyboardArrowDown" />
-    </AppNativeButton>
+    </AppRowButton>
 
     @if (_isOpen)
     {
@@ -42,14 +42,14 @@
                 }
                 else
                 {
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="collection-rule-value-picker__select-all"
                                      role="option"
                                      aria-selected="@AllShownSelected"
                                      OnClick="ToggleAllShownAsync">
                         <AppMaterialIcon Icon="@(AllShownSelected ? AppMaterialIcons.Filled.CheckBox : AppMaterialIcons.Outlined.CheckBoxOutlineBlank)" />
                         <span>@(AllShownSelected ? "Clear shown" : $"Select all shown ({_options.Count})")</span>
-                    </AppNativeButton>
+                    </AppRowButton>
 
                     <div class="collection-rule-value-picker__options">
                         @foreach (var group in _options.GroupBy(option => option.Group).OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
@@ -58,7 +58,7 @@
                             @foreach (var option in group.OrderBy(option => option.Label, StringComparer.OrdinalIgnoreCase))
                             {
                                 var selected = _selected.ContainsKey(option.Value);
-                                <AppNativeButton Type="button"
+                                <AppRowButton Bare Type="button"
                                                  Class="@(selected ? "collection-rule-value-picker__option is-selected" : "collection-rule-value-picker__option")"
                                                  role="option"
                                                  aria-selected="@selected"
@@ -70,7 +70,7 @@
                                     {
                                         <em>@option.LocalCount</em>
                                     }
-                                </AppNativeButton>
+                                </AppRowButton>
                             }
                         }
                     </div>

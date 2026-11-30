@@ -10,18 +10,18 @@
     </div>
     <div class="notification-picker__tiles">
         <div class="notification-picker__tile">
-            <AppNativeButton Type="button" InlineStyle="@TileButton" OnClick="@(() => { _emailNote = !_emailNote; })" data-channel-type="email">
+            <AppRowButton Bare Type="button" InlineStyle="@TileButton" OnClick="@(() => { _emailNote = !_emailNote; })" data-channel-type="email">
                 <strong>@L["NotificationChannelPicker_Email"]</strong>
                 <span>@L["NotificationChannelPicker_EmailSummary"]</span>
-            </AppNativeButton>
+            </AppRowButton>
         </div>
         @foreach (var type in Visible)
         {
             <div class="notification-picker__tile">
-                <AppNativeButton Type="button" InlineStyle="@TileButton" OnClick="@(() => OnPick.InvokeAsync(type))" data-channel-type="@type.Id">
+                <AppRowButton Bare Type="button" InlineStyle="@TileButton" OnClick="@(() => OnPick.InvokeAsync(type))" data-channel-type="@type.Id">
                     <strong>@type.Name</strong>
                     <span>@type.Summary</span>
-                </AppNativeButton>
+                </AppRowButton>
             </div>
         }
     </div>

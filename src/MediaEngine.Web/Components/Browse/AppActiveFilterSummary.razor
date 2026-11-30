@@ -6,14 +6,14 @@
     <div class="app-active-filter-summary" aria-label="@L["AppActiveFilterSummary_ActiveFilters"].Value">
         @foreach (var item in Items)
         {
-            <AppNativeButton Type="button"
+            <AppRowButton Bare Type="button"
                              @key="item.Key"
                              Class="app-active-filter-summary__chip"
                              AriaLabel="@($"Remove {item.Label} filter")"
                              OnClick="@(() => Remove.InvokeAsync(item.Key))">
                 <span>@item.Label</span>
                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Close" />
-            </AppNativeButton>
+            </AppRowButton>
         }
         <AppButton ButtonStyle="AppButtonStyle.Text"
                    Class="app-active-filter-summary__clear"

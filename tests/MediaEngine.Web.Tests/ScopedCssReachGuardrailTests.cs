@@ -5,7 +5,7 @@ namespace MediaEngine.Web.Tests;
 
 /// <summary>
 /// Blazor adds a component's isolation attribute (<c>b-xxxx</c>) only to the HTML elements in that component's own markup. A class handed to a child component
-/// (<c>&lt;AppNativeButton Class="stv__preset"&gt;</c>) lands on an element the child renders, so a rule such as <c>.stv__preset { }</c> in the parent's
+/// (<c>&lt;AppRowButton Class="stv__preset"&gt;</c>) lands on an element the child renders, so a rule such as <c>.stv__preset { }</c> in the parent's
 /// <c>.razor.css</c> compiles to <c>.stv__preset[b-parent]</c> and never matches. The fix is <c>.own-root ::deep .stv__preset</c> (or a wrapper element of the
 /// component's own). This guardrail finds the rules that can never match.
 /// </summary>
@@ -253,9 +253,9 @@ public sealed class ScopedCssReachGuardrailTests
         yield return list[start..];
     }
 
-    // Where the class is used in the markup. OnComponent: handed to a child component's Class-like attribute (<AppNativeButton Class="...">, TriggerClass="..."); that
+    // Where the class is used in the markup. OnComponent: handed to a child component's Class-like attribute (<AppRowButton Bare Class="...">, TriggerClass="..."); that
     // element belongs to the child, so the parent's isolation attribute never reaches it and a rule written before '::deep' cannot match it. OnHtml: also (or only)
-    // on an HTML element of the component's own markup. Both together mean the rule reaches the HTML element only: the plain <div> row works, the <AppNativeButton>
+    // on an HTML element of the component's own markup. Both together mean the rule reaches the HTML element only: the plain <div> row works, the <AppRowButton>
     // row beside it silently does not, as '.psp__row:disabled' once did.
     private static (bool OnComponent, bool OnHtml) Reach(string razor, string name)
     {

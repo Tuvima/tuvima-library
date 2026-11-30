@@ -34,10 +34,10 @@ public sealed class EpisodeRowLayoutTests : AsyncBunitContext
     {
         var cut = Render<DetailPrimaryModule>(p => p.Add(c => c.Model, Model(episodes: 12)));
 
-        Assert.Empty(cut.FindAll(".app-collapsible-row__header"));
-        Assert.Empty(cut.FindAll(".app-collapsible-row__title"));
+        Assert.Empty(cut.FindAll(".app-section-row__header"));
+        Assert.Empty(cut.FindAll(".app-section-row__title"));
         Assert.Empty(cut.FindAll("h2"));
-        Assert.Equal("Episodes", cut.Find("section.app-collapsible-row").GetAttribute("aria-label"));
+        Assert.Equal("Episodes", cut.Find("section.app-section-row").GetAttribute("aria-label"));
     }
 
     [Fact]
@@ -47,9 +47,9 @@ public sealed class EpisodeRowLayoutTests : AsyncBunitContext
 
         var cut = Render<DetailPrimaryModule>(p => p.Add(c => c.Model, model));
 
-        Assert.Empty(cut.FindAll(".app-collapsible-row__title"));
-        Assert.Empty(cut.FindAll(".app-collapsible-row__summary"));
-        Assert.Equal("Videos", cut.Find("section.app-collapsible-row").GetAttribute("aria-label"));
+        Assert.Empty(cut.FindAll(".app-section-row__title"));
+        Assert.Empty(cut.FindAll(".app-section-row__summary"));
+        Assert.Equal("Videos", cut.Find("section.app-section-row").GetAttribute("aria-label"));
         Assert.Equal("12 videos owned", cut.Find(".tl-detail-owned-line").TextContent.Trim());
         // Nothing at the top right of the dropdown row (issue 1165).
         Assert.Empty(cut.FindAll(".tl-series-detail__ownership"));

@@ -17,10 +17,10 @@
                 <li @key="face.FaceId">
                     @if (face.PersonName is null && face.PersonId.HasValue && CanName)
                     {
-                        <AppNativeButton Type="button" Class="view-face-tile" AriaLabel="@ViewPeopleText.NameThisFace" OnClick="@(_ => NameAsync(face))">
+                        <AppRowButton Bare Type="button" Class="view-face-tile" AriaLabel="@ViewPeopleText.NameThisFace" OnClick="@(_ => NameAsync(face))">
                             <ViewFaceImage FaceId="@face.FaceId" ProfileId="@_profileId" />
                             <span>@ViewPeopleText.NameThisFace</span>
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                     else
                     {

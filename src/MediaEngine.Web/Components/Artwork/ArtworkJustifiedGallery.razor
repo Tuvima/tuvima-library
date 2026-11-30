@@ -9,7 +9,7 @@
         @* The key sits on the element rendered directly in the loop (the card, or the wrapper that carries a row menu), so diffing stays keyed. *@
         @if (RowActions is null)
         {
-            <AppNativeButton @key="@ItemKey(item)"
+            <AppRowButton Bare @key="@ItemKey(item)"
                              Type="button"
                              Class="@CardClass(item)"
                              InlineStyle="@CardStyle(item)"
@@ -18,12 +18,12 @@
                              OnClick="@(() => OnSelect.InvokeAsync(item))"
                              AriaLabel="@($"Select {Title(item)}")">
                 @CardContent(item)
-            </AppNativeButton>
+            </AppRowButton>
         }
         else
         {
             <div @key="@ItemKey(item)" @attributes="WrapperAttributes(item)">
-                <AppNativeButton Type="button"
+                <AppRowButton Bare Type="button"
                                  Class="@CardClass(item)"
                                  InlineStyle="@CardStyle(item)"
                                  aria-pressed="@IsSelected(item)"
@@ -31,7 +31,7 @@
                                  OnClick="@(() => OnSelect.InvokeAsync(item))"
                                  AriaLabel="@($"Select {Title(item)}")">
                     @CardContent(item)
-                </AppNativeButton>
+                </AppRowButton>
                 <div class="view-artwork-row-menu">@RowActions(item)</div>
             </div>
         }

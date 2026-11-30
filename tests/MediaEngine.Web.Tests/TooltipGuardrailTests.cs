@@ -30,7 +30,7 @@ public sealed class TooltipGuardrailTests : AsyncBunitContext
                 var tag = Regex.Matches(text[..match.Index], "<([A-Za-z][\\w.:-]*)").Cast<Match>().LastOrDefault()?.Groups[1].Value ?? string.Empty;
                 var isHtmlElement = tag.Length > 0 && char.IsLower(tag[0]);
                 var isLowerAttribute = text[match.Index] == 't';
-                if (!isLowerAttribute && !tag.Equals("AppNativeButton", StringComparison.Ordinal))
+                if (!isLowerAttribute && !tag.Equals("AppRowButton", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -98,7 +98,7 @@ public sealed class TooltipGuardrailTests : AsyncBunitContext
     public void TheNativeButtonHasNoTitleParameter()
     {
         var web = Path.Combine(RepoRoot(), "src", "MediaEngine.Web");
-        var button = File.ReadAllText(Path.Combine(web, "Components", "Shared", "AppNativeButton.razor"));
+        var button = File.ReadAllText(Path.Combine(web, "Components", "Shared", "AppRowButton.razor"));
         Assert.DoesNotContain("string? Title", button);
         Assert.DoesNotContain("title=", button);
         Assert.False(File.Exists(Path.Combine(web, "wwwroot", "js", "app-title-tooltips.js")), "The global title script is retired (D8).");

@@ -1,5 +1,6 @@
 using Bunit;
 using MediaEngine.Web.Components.Shared;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace MediaEngine.Web.Tests;
 
@@ -105,5 +106,45 @@ public sealed class AppWashAndRowButtonTests : AsyncBunitContext
 
         cut.Render(parameters => parameters.Add(button => button.Disabled, true));
         Assert.True(cut.Find("button").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void ABareRowButton_DrawsNoResetClassAndNoTypeUnlessGiven_SoItsOwnClassOwnsTheLook()
+    {
+        var cut = Render<AppRowButton>(parameters => parameters
+            .Add(button => button.Bare, true)
+            .Add(button => button.Class, "page-tile")
+            .Add(button => button.AriaLabel, "Open tile")
+            .Add(button => button.InlineStyle, "width: 9rem;")
+            .AddUnmatched("data-tile", "1")
+            .AddChildContent("Tile"));
+
+        var button = cut.Find("button");
+        Assert.Equal("page-tile", button.GetAttribute("class"));
+        Assert.False(button.HasAttribute("type"));
+        Assert.Equal("Open tile", button.GetAttribute("aria-label"));
+        Assert.Equal("width: 9rem;", button.GetAttribute("style"));
+        Assert.Equal("1", button.GetAttribute("data-tile"));
+
+        cut.Render(parameters => parameters
+            .Add(button => button.Bare, true)
+            .Add(button => button.Type, "button")
+            .Add(button => button.Css, "--tile-size: 4rem;"));
+        Assert.Equal("button", cut.Find("button").GetAttribute("type"));
+        Assert.Equal("--tile-size: 4rem;", cut.Find("button").GetAttribute("style"));
+    }
+
+    [Fact]
+    public void ABareRowButton_PassesTheClickArgumentsOnToItsHandler()
+    {
+        MouseEventArgs? received = null;
+        var cut = Render<AppRowButton>(parameters => parameters
+            .Add(button => button.Bare, true)
+            .Add(button => button.OnClick, (MouseEventArgs args) => received = args)
+            .AddChildContent("Go"));
+
+        cut.Find("button").Click();
+
+        Assert.NotNull(received);
     }
 }

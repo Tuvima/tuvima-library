@@ -22,12 +22,12 @@
     <div class="view-documents-mode" role="radiogroup" aria-label="@L["ViewDocumentFilterRail_DocumentsToShow"].Value">
         @if (ShowInbox)
         {
-            <AppNativeButton Type="button" role="radio" aria-checked="@(State.InboxOnly ? "true" : "false")" Class="@ModeClass(State.InboxOnly)" OnClick="@(_ => SetModeAsync(inbox: true, trash: false))">@InboxLabel</AppNativeButton>
+            <AppRowButton Bare Type="button" role="radio" aria-checked="@(State.InboxOnly ? "true" : "false")" Class="@ModeClass(State.InboxOnly)" OnClick="@(_ => SetModeAsync(inbox: true, trash: false))">@InboxLabel</AppRowButton>
         }
-        <AppNativeButton Type="button" role="radio" aria-checked="@(!State.InboxOnly && !State.TrashOnly ? "true" : "false")" Class="@ModeClass(!State.InboxOnly && !State.TrashOnly)" OnClick="@(_ => SetModeAsync(inbox: false, trash: false))">@L["ViewDocumentFilterRail_AllDocuments"]</AppNativeButton>
+        <AppRowButton Bare Type="button" role="radio" aria-checked="@(!State.InboxOnly && !State.TrashOnly ? "true" : "false")" Class="@ModeClass(!State.InboxOnly && !State.TrashOnly)" OnClick="@(_ => SetModeAsync(inbox: false, trash: false))">@L["ViewDocumentFilterRail_AllDocuments"]</AppRowButton>
         @if (ShowTrash)
         {
-            <AppNativeButton Type="button" role="radio" aria-checked="@(State.TrashOnly ? "true" : "false")" Class="@ModeClass(State.TrashOnly)" OnClick="@(_ => SetModeAsync(inbox: false, trash: true))">@L["Common_Trash"]</AppNativeButton>
+            <AppRowButton Bare Type="button" role="radio" aria-checked="@(State.TrashOnly ? "true" : "false")" Class="@ModeClass(State.TrashOnly)" OnClick="@(_ => SetModeAsync(inbox: false, trash: true))">@L["Common_Trash"]</AppRowButton>
         }
     </div>
 

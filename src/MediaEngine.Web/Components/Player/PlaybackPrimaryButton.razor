@@ -4,7 +4,7 @@
 
 <span class="@RootClass">
     <AppTooltip Text="@ResolvedAriaLabel">
-    <AppNativeButton Type="button"
+    <AppRowButton Bare Type="button"
                      Class="@ButtonClass"
                      Css="@Css"
                      Disabled="@Disabled"
@@ -19,7 +19,7 @@
         {
             <span class="playback-primary-button__icon" aria-hidden="true"><PlaybackUtilityGlyph Glyph="@(ShowsPause ? PlaybackUtilityGlyphKind.Pause : PlaybackUtilityGlyphKind.Play)" /></span>
         }
-    </AppNativeButton>
+    </AppRowButton>
     </AppTooltip>
 </span>
 

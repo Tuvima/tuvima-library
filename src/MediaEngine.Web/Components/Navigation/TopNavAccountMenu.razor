@@ -6,7 +6,7 @@
      @ref="_anchor"
      data-app-dismissible="@(_open ? "open" : null)"
      @onkeydown="HandleKeyDown">
-    <AppNativeButton Type="button"
+    <AppRowButton Bare Type="button"
                      Class="top-nav-account-menu__trigger"
                      AriaLabel="@ProfileMenuAriaLabel"
                      aria-haspopup="menu"
@@ -25,7 +25,7 @@
                 }
                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.KeyboardArrowDown"
                          Class="top-nav-account-menu__chevron" />
-    </AppNativeButton>
+    </AppRowButton>
 
     @if (_open)
     {
@@ -146,13 +146,13 @@
                     <hr class="top-nav-account-menu__divider" />
                     <form method="post" action="/auth/logout" class="top-nav-account-menu__signout-form">
                         <AntiforgeryToken />
-                        <AppNativeButton Type="submit"
+                        <AppRowButton Bare Type="submit"
                                          Class="top-nav-account-menu__signout"
                                          role="menuitem">
                             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Logout"
                                      Class="top-nav-account-menu__item-icon" />
                             <span>@L["TopBar_SignOut"]</span>
-                        </AppNativeButton>
+                        </AppRowButton>
                     </form>
                 }
             </div>

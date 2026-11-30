@@ -8,14 +8,14 @@
 
 <span class="system-activity-indicator-shell">
     <AppTooltip Text="@TooltipText" Placement="AppPlacement.Bottom">
-        <AppNativeButton Type="button"
+        <AppRowButton Bare Type="button"
                          Class="@ButtonClass"
                          AriaLabel="@AriaLabel"
                          OnClick="HandleClick">
             @* The one activity icon the Activity and Libraries progress card also draws (spec library-activity D32). *@
             <AppSyncActivityIcon Percent="@RingPercent" Working="@Working" Spinning="@RingSpins" Icon="@PrimaryIcon" />
             <span class="sr-only">@StateLabel</span>
-        </AppNativeButton>
+        </AppRowButton>
     </AppTooltip>
 </span>
 

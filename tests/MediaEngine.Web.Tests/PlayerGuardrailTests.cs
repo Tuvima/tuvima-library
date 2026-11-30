@@ -44,7 +44,7 @@ public sealed class PlayerGuardrailTests
             }
 
             // A native-button wrapper must not take a Title either (it has no such parameter).
-            foreach (Match match in Regex.Matches(text, @"<(AppNativeButton|AppIconButton|PlaybackIconButton)\b[^>]*\sTitle\s*="))
+            foreach (Match match in Regex.Matches(text, @"<(AppRowButton|AppIconButton|PlaybackIconButton)\b[^>]*\sTitle\s*="))
             {
                 offenders.Add($"{Relative(path)}:{text[..match.Index].Count(c => c == '\n') + 1} <{match.Groups[1].Value}>");
             }

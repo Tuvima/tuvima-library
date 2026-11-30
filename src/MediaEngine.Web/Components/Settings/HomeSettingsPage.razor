@@ -35,16 +35,17 @@ else
                 {
                     <AppSettingRow StackOnPhone="true" Label="@L["HomeSettingsPage_Slides"].Value" Helper="@L["HomeSettingsPage_TheMostSlidesTheBanner"].Value">
                         <Control>
-                        <AppIntSelect Value="@_settings.SlideCount"
-                                      ValueChanged="@(value => SaveAsync(_settings with { SlideCount = value }))"
-                                      Size="AppControlSize.Compact"
-                                      Class="listening-preference-row__select"
-                                      aria-label="@L["HomeSettingsPage_Slides"].Value">
+                        <AppTypedSelect TValue="int"
+                                        Value="@_settings.SlideCount"
+                                        ValueChanged="@(value => SaveAsync(_settings with { SlideCount = value }))"
+                                        PopoverClass="app-select__popover"
+                                        Class="app-control app-select app-control--compact listening-preference-row__select"
+                                        aria-label="@L["HomeSettingsPage_Slides"].Value">
                             @for (var count = 1; count <= 5; count++)
                             {
                                 <AppSelectItem T="int" Value="@count">@(count == 1 ? "1 slide" : $"{count} slides")</AppSelectItem>
                             }
-                        </AppIntSelect>
+                        </AppTypedSelect>
                         </Control>
                     </AppSettingRow>
                     @SwitchRow("Include new items", "Off shows only things you have started.", !_settings.ContinuedOnly,

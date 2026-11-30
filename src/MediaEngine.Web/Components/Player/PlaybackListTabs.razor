@@ -9,8 +9,8 @@
     @foreach (var tab in Tabs)
     {
         var chosen = tab.Key == Active;
-        <AppNativeButton Type="button" Class="@($"plt__tab{(chosen ? " is-on" : null)}")" role="tab" id="@TabId(IdPrefix, tab.Key)" aria-selected="@(chosen ? "true" : "false")"
-                         aria-controls="@PanelId(IdPrefix)" tabindex="@(chosen ? 0 : -1)" data-playback-list-tab="@tab.Key" OnClick="@(() => ActiveChanged.InvokeAsync(tab.Key))">@tab.Label</AppNativeButton>
+        <AppRowButton Bare Type="button" Class="@($"plt__tab{(chosen ? " is-on" : null)}")" role="tab" id="@TabId(IdPrefix, tab.Key)" aria-selected="@(chosen ? "true" : "false")"
+                         aria-controls="@PanelId(IdPrefix)" tabindex="@(chosen ? 0 : -1)" data-playback-list-tab="@tab.Key" OnClick="@(() => ActiveChanged.InvokeAsync(tab.Key))">@tab.Label</AppRowButton>
     }
 </div>
 

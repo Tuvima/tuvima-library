@@ -52,8 +52,8 @@
                              @onkeydown="OnFiltersKeyDown"
                              @onclick:stopPropagation="true"
                              @onpointerdown:stopPropagation="true">
-                            <AppNativeButton Type="button" hidden="hidden" OnClick="CloseFilters" data-app-dismiss="true" />
-                            <AppNativeButton Type="button" hidden="hidden" OnClick="CloseFilters" data-app-dismiss-restore="true" />
+                            <AppRowButton Bare Type="button" hidden="hidden" OnClick="CloseFilters" data-app-dismiss="true" />
+                            <AppRowButton Bare Type="button" hidden="hidden" OnClick="CloseFilters" data-app-dismiss-restore="true" />
                             <span @ref="_filtersAnchor" class="activity-toolbar__filters-anchor">
                                 <AppButton StartIcon="@AppMaterialIcons.Outlined.FilterList"
                                            OnClick="ToggleFilters"

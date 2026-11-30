@@ -42,10 +42,10 @@
                 @if (item.Catalogue is { } card) { <MediaTile Item="@_tiles[item.Key]" /> }
                 else if (item.ViewAsset is { } asset && _profileId is { } profile)
                 {
-                    <AppNativeButton Class="recent-view-card" Type="button" AriaLabel="@($"Open {asset.Title} in View")" OnClick="() => OpenViewAsync(asset)">
+                    <AppRowButton Bare Class="recent-view-card" Type="button" AriaLabel="@($"Open {asset.Title} in View")" OnClick="() => OpenViewAsync(asset)">
                         <span class="recent-view-art"><img src="@ViewAdapter.ThumbnailUrl(asset, profile)" alt="" loading="lazy" width="@asset.Width" height="@asset.Height" /></span>
                         <span class="recent-view-title">@asset.Title</span>
-                    </AppNativeButton>
+                    </AppRowButton>
                 }
             </div>
         }

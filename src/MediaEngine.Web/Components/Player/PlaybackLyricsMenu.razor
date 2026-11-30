@@ -15,11 +15,11 @@
         {
             <div class="playback-lyrics-menu__divider" role="separator"></div>
         }
-        <AppNativeButton Type="button" Class="playback-lyrics-menu__row" role="menuitem" tabindex="@(index == 0 ? 0 : -1)" data-lyrics-action="@item.Key"
+        <AppRowButton Bare Type="button" Class="playback-lyrics-menu__row" role="menuitem" tabindex="@(index == 0 ? 0 : -1)" data-lyrics-action="@item.Key"
                          OnClick="@(() => OnSelected.InvokeAsync(item.Key))">
             <PlaybackUtilityGlyph Glyph="@item.Glyph" />
             <span class="playback-lyrics-menu__label">@item.Label</span>
-        </AppNativeButton>
+        </AppRowButton>
     }
 </div>
 

@@ -161,7 +161,7 @@ public sealed class ViewEditorGuardrailTests
                 (ViewItemActions.AddToGallery, "ViewSelectionToolbar_AddToGallery"),
                 (ViewItemActions.Download, "ViewSelectionToolbar_DownloadSelectedItems"),
                 (ViewItemActions.Share, "Common_SubmitToSharedLibrary"),
-                (ViewItemActions.Archive, "ViewSelectionToolbar_Archive\"]</AppNativeButton>"),
+                (ViewItemActions.Archive, "ViewSelectionToolbar_Archive\"]</AppRowButton>"),
                 (ViewItemActions.Edit, "ViewEdit_Edit"),
                 (ViewItemActions.Trash, "Common_Trash"),
             }),

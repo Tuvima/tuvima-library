@@ -5,7 +5,7 @@
 @if (Model.MusicAlbumCompanion is { MoreByAlbums.Count: > 0 } companion)
 {
     <div class="tl-music-album-series-rail">
-        <AppCollapsibleRow Title="@MoreByTitle(companion)"
+        <AppSectionRow Title="@MoreByTitle(companion)"
                            Summary="@AlbumCount(companion.MoreByAlbums.Count)">
             <Actions>
                 @if (!string.IsNullOrWhiteSpace(companion.PrimaryArtistRoute))
@@ -38,7 +38,7 @@
                     }
                 </div>
             </ChildContent>
-        </AppCollapsibleRow>
+        </AppSectionRow>
     </div>
 }
 

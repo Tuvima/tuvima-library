@@ -402,11 +402,254 @@ public sealed class LookRatchetGuardrailTests
         Assert.True(count <= AdHocFontSizeCeiling, $"Hand-typed text sizes rose to {count} (ceiling {AdHocFontSizeCeiling}). Use the ladder tokens: --tl-font-size-xs, -secondary, -sm, -md, -lg, -dialog-title, -xl, -hero.");
     }
 
+    // The bare button is the shared row button (AppRowButton) with Bare: no shared reset, the caller's own class owns the look (health pass WP14, D5).
     [Fact]
     public void BareNativeControlsOnlyGoDown()
     {
-        var count = WebFiles(".razor").Sum(f => Regex.Matches(f.Text, @"<AppNative(?:Button|Input|Select)\b").Count);
+        var count = WebFiles(".razor").Sum(f => Regex.Matches(f.Text, @"<AppNative(?:Input|Select)\b").Count + BareButtonTags(f.Text).Count);
         Assert.True(count <= NativeControlCeiling, $"Bare native controls rose to {count} (ceiling {NativeControlCeiling}). Use AppButton, AppTextField or the shared select.");
+    }
+
+    // Health pass WP14, D5: a "look" is what a bare button carries as its own: the Class text plus any inline style. The count of distinct looks may only go down,
+    // and a look used three or more times must be one named class, never repeated inline styling.
+    private const int BareButtonLookCeiling = 184;
+
+    [Fact]
+    public void TheBareButtonTagsAreAllRead()
+    {
+        // An independent, looser count: Bare as a word anywhere before the tag's closing ">" (a lambda's "=>" is not a closing one).
+        var expected = WebFiles(".razor").Sum(f => Regex.Matches(f.Text, @"<AppRowButton\b(?:[^>]|=>)*?\sBare(?=[\s>/=])").Count);
+        Assert.Equal(expected, BareButtonLooks().Count);
+    }
+
+    [Fact]
+    public void TheBareButtonScannerCountsBareWhereverItSitsInTheTag()
+    {
+        const string razor = """
+            <AppRowButton Bare Class="first" />
+            <AppRowButton Class="second" Bare>x</AppRowButton>
+            <AppRowButton
+                Class="@(flag ? "third" : null)"
+                OnClick="@(() => Go())"
+                Bare
+                Type="button">y</AppRowButton>
+            <AppRowButton Class="plain-row" OnClick="Go">not bare</AppRowButton>
+            <AppRowButtonOther Bare />
+            """;
+        var tags = BareButtonTags(razor);
+
+        Assert.Equal(3, tags.Count);
+        Assert.Equal("first", tags[0]["Class"]);
+        Assert.Equal("second", tags[1]["Class"]);
+        Assert.Equal("button", tags[2]["Type"]);
+    }
+
+    [Fact]
+    public void DistinctHandMadeBareButtonLooksOnlyGoDown()
+    {
+        var distinct = BareButtonLooks().Select(look => look.Key).Distinct(StringComparer.Ordinal).Count();
+        Assert.True(distinct <= BareButtonLookCeiling, $"Distinct hand-made bare button looks rose to {distinct} (ceiling {BareButtonLookCeiling}). Use AppButton or AppIconButton, or share one named class between the buttons that look alike.");
+    }
+
+    [Fact]
+    public void ALookUsedThreeTimesIsANamedClassNotRepeatedInlineStyling()
+    {
+        var offenders = BareButtonLooks()
+            .Where(look => look.InlineStyle is not null)
+            .GroupBy(look => look.Key, StringComparer.Ordinal)
+            .Where(group => group.Count() >= 3)
+            .Select(group => $"{group.Key} ({group.Count()} buttons)")
+            .ToList();
+        Assert.True(offenders.Count == 0, "Give a look used three or more times a named class: " + string.Join("; ", offenders));
+    }
+
+    private static List<(string Key, string? InlineStyle)> BareButtonLooks()
+    {
+        var looks = new List<(string Key, string? InlineStyle)>();
+        foreach (var file in WebFiles(".razor"))
+        {
+            foreach (var attributes in BareButtonTags(file.Text))
+            {
+                attributes.TryGetValue("Class", out var cls);
+                attributes.TryGetValue("InlineStyle", out var style);
+                if (style is null)
+                {
+                    attributes.TryGetValue("Css", out style);
+                }
+
+                looks.Add(($"{cls}|{style}", style));
+            }
+        }
+
+        return looks;
+    }
+
+    // The attributes of every <AppRowButton ...> tag that carries Bare, wherever Bare sits in the tag and however many lines the tag spans.
+    private static List<Dictionary<string, string>> BareButtonTags(string text)
+    {
+        const string open = "<AppRowButton";
+        var tags = new List<Dictionary<string, string>>();
+        var index = 0;
+        while ((index = text.IndexOf(open, index, StringComparison.Ordinal)) >= 0)
+        {
+            var cursor = index + open.Length;
+            if (cursor >= text.Length || !(char.IsWhiteSpace(text[cursor]) || text[cursor] == '>' || text[cursor] == '/'))
+            {
+                index = cursor;
+                continue;
+            }
+
+            var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
+            while (cursor < text.Length)
+            {
+                while (cursor < text.Length && (char.IsWhiteSpace(text[cursor]) || text[cursor] == '/'))
+                {
+                    cursor++;
+                }
+
+                if (cursor >= text.Length || text[cursor] == '>')
+                {
+                    break;
+                }
+
+                var nameStart = cursor;
+                while (cursor < text.Length && !char.IsWhiteSpace(text[cursor]) && text[cursor] != '=' && text[cursor] != '>' && text[cursor] != '/')
+                {
+                    cursor++;
+                }
+
+                var name = text[nameStart..cursor];
+                var value = string.Empty;
+                if (cursor < text.Length && text[cursor] == '=')
+                {
+                    cursor++;
+                    if (text[cursor] == '"')
+                    {
+                        var end = SkipQuoted(text, cursor);
+                        value = text[(cursor + 1)..(end - 1)];
+                        cursor = end;
+                    }
+                    else if (text[cursor] == '@' && text[cursor + 1] == '(')
+                    {
+                        var end = SkipBalanced(text, cursor + 1, '(', ')');
+                        value = text[cursor..end];
+                        cursor = end;
+                    }
+                    else
+                    {
+                        var valueStart = cursor;
+                        while (cursor < text.Length && !char.IsWhiteSpace(text[cursor]) && text[cursor] != '>')
+                        {
+                            cursor++;
+                        }
+
+                        value = text[valueStart..cursor];
+                    }
+                }
+
+                attributes[name] = value;
+            }
+
+            index = cursor;
+            if (attributes.ContainsKey("Bare"))
+            {
+                tags.Add(attributes);
+            }
+        }
+
+        return tags;
+    }
+
+    // Skips a double-quoted Razor attribute value: inside it an @( ... ) or @Name( ... ) expression may hold its own quotes.
+    private static int SkipQuoted(string text, int open)
+    {
+        var i = open + 1;
+        while (i < text.Length && text[i] != '"')
+        {
+            if (text[i] == '@' && i + 1 < text.Length && text[i + 1] == '(')
+            {
+                i = SkipBalanced(text, i + 1, '(', ')');
+                continue;
+            }
+
+            if (text[i] == '@' && i + 1 < text.Length && char.IsLetter(text[i + 1]))
+            {
+                var j = i + 1;
+                while (j < text.Length && (char.IsLetterOrDigit(text[j]) || text[j] == '_' || text[j] == '.'))
+                {
+                    j++;
+                }
+
+                if (j < text.Length && text[j] == '(')
+                {
+                    i = SkipBalanced(text, j, '(', ')');
+                    continue;
+                }
+            }
+
+            i++;
+        }
+
+        return i + 1;
+    }
+
+    // Skips from an opening bracket to just after its match, stepping over C# string and character literals (interpolated strings included).
+    private static int SkipBalanced(string text, int open, char opener, char closer)
+    {
+        var depth = 0;
+        var i = open;
+        while (i < text.Length)
+        {
+            var c = text[i];
+            if (c == '"')
+            {
+                i = SkipString(text, i, text[i - 1] == '$' || (i > 1 && text[i - 1] == '@' && text[i - 2] == '$'));
+                continue;
+            }
+
+            if (c == '\'')
+            {
+                i = text.IndexOf('\'', i + (text[i + 1] == '\\' ? 2 : 1)) + 1;
+                continue;
+            }
+
+            if (c == opener)
+            {
+                depth++;
+            }
+            else if (c == closer && --depth == 0)
+            {
+                return i + 1;
+            }
+
+            i++;
+        }
+
+        return i;
+    }
+
+    private static int SkipString(string text, int open, bool interpolated)
+    {
+        var i = open + 1;
+        while (i < text.Length)
+        {
+            if (text[i] == '\\') { i += 2; continue; }
+            if (text[i] == '"')
+            {
+                return i + 1;
+            }
+
+            if (interpolated && text[i] == '{')
+            {
+                if (i + 1 < text.Length && text[i + 1] == '{') { i += 2; continue; }
+                i = SkipBalanced(text, i, '{', '}');
+                continue;
+            }
+
+            i++;
+        }
+
+        return i;
     }
 
     [Fact]

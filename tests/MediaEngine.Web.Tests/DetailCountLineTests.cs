@@ -31,8 +31,8 @@ public sealed class DetailCountLineTests : AsyncBunitContext
     {
         var cut = Render<DetailPrimaryModule>(p => p.Add(c => c.Model, SeriesModel(owned: 11)));
 
-        Assert.Empty(cut.FindAll(".app-collapsible-row__title"));
-        Assert.Empty(cut.FindAll(".app-collapsible-row__summary"));
+        Assert.Empty(cut.FindAll(".app-section-row__title"));
+        Assert.Empty(cut.FindAll(".app-section-row__summary"));
         Assert.DoesNotContain("The Expanse 11 books owned", cut.Markup.Replace("\n", " "));
         Assert.Equal("11 books owned", cut.Find(".tl-detail-owned-line").TextContent.Trim());
         Assert.Single(cut.FindAll(".tl-detail-owned-line"));
@@ -81,12 +81,12 @@ public sealed class DetailCountLineTests : AsyncBunitContext
     {
         var cut = Render<DetailPrimaryModule>(p => p.Add(c => c.Model, AuthorModel(titles: 15)));
 
-        Assert.Empty(cut.FindAll(".app-collapsible-row__title"));
-        Assert.Empty(cut.FindAll(".app-collapsible-row__summary"));
+        Assert.Empty(cut.FindAll(".app-section-row__title"));
+        Assert.Empty(cut.FindAll(".app-section-row__summary"));
         Assert.Equal(1, CountOf(cut.Markup, "15 titles"));
         Assert.Equal("15 titles", cut.Find(".tl-detail-owned-line").TextContent.Trim());
         // The row's own controls (sort and find) keep their line.
-        Assert.NotEmpty(cut.FindAll(".app-collapsible-row__header .tl-detail-primary-module__controls"));
+        Assert.NotEmpty(cut.FindAll(".app-section-row__header .tl-detail-primary-module__controls"));
     }
 
     [Fact]

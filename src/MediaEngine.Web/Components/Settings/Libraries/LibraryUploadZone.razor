@@ -120,7 +120,7 @@ else
         @if (_dropEnabled)
         {
             @* A real button, so the drop area has a visible focus ring and the keyboard reaches it: Enter opens the same file chooser as Add files. *@
-            <AppNativeButton Type="button" Class="upload-zone__hint" OnClick="@(_ => ChooseFilesAsync())">@L["LibraryUploadZone_DropFilesHereOrChoose"]</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="upload-zone__hint" OnClick="@(_ => ChooseFilesAsync())">@L["LibraryUploadZone_DropFilesHereOrChoose"]</AppRowButton>
         }
 
         <div class="sr-only" aria-live="polite" data-upload-live>@State.LiveText</div>

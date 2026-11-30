@@ -20,12 +20,12 @@
    and the page shares its one audio element, so nothing about playback changes when the page opens or closes. *@
 <section class="np" aria-label="@L["NowPlayingPage_Title"].Value" data-now-playing-page data-now-playing-media="@(IsBook ? "audiobook" : "music")">
     <div class="np__top">
-        <AppNativeButton Type="button" Class="np__back" OnClick="LeaveAsync" data-now-playing-back>
+        <AppRowButton Bare Type="button" Class="np__back" OnClick="LeaveAsync" data-now-playing-back>
             <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Back" />@L["NowPlayingPage_BackToLibrary"]
-        </AppNativeButton>
-        <AppNativeButton Type="button" Class="np__close" AriaLabel="@L["Common_Close"].Value" Tooltip="@L["Common_Close"].Value" OnClick="LeaveAsync" data-now-playing-close>
+        </AppRowButton>
+        <AppRowButton Bare Type="button" Class="np__close" AriaLabel="@L["Common_Close"].Value" Tooltip="@L["Common_Close"].Value" OnClick="LeaveAsync" data-now-playing-close>
             <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Close" />
-        </AppNativeButton>
+        </AppRowButton>
     </div>
     @if (Current is not { } item)
     {

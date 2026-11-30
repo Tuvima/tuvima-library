@@ -1014,7 +1014,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.DoesNotContain("PrimaryRole = person.Subtitle", overview);
         Assert.Contains("NormalizePersonDetails(detail.PersonDetails)", apiClient);
         Assert.Contains("ImageUrl = NormalizeOptionalUrl(link.ImageUrl)", apiClient);
-        Assert.Contains("<AppCollapsibleRow Title=\"@RowTitle\"", ReadSource("src/MediaEngine.Web/Components/Details/DetailPrimaryModule.razor"));
+        Assert.Contains("<AppSectionRow Title=\"@RowTitle\"", ReadSource("src/MediaEngine.Web/Components/Details/DetailPrimaryModule.razor"));
         Assert.Contains(".tl-detail-primary-module--works .tl-detail-primary-module__controls", primaryModuleStyles);
     }
 
@@ -1191,7 +1191,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("SelectTickAsync", playbackRangeSlider);
         Assert.Contains("TickLabelClass", playbackRangeSlider);
         Assert.Contains("TickButtonAriaLabel", playbackRangeSlider);
-        Assert.Contains("<AppNativeButton Type=\"button\"", playbackRangeSlider);
+        Assert.Contains("<AppRowButton Bare Type=\"button\"", playbackRangeSlider);
         Assert.Contains("playback-range-slider__visual", playbackRangeSlider);
         Assert.Contains("playback-range-slider__track", playbackRangeSlider);
         Assert.Contains("playback-range-slider__fill", playbackRangeSlider);

@@ -783,10 +783,6 @@
       "important": 0,
       "deep": 9
     },
-    "src/MediaEngine.Web/Components/Shared/Shell/AppPageHeader.razor.css": {
-      "important": 0,
-      "deep": 0
-    },
     "src/MediaEngine.Web/Components/Shared/Shell/SidebarPageHeader.razor.css": {
       "important": 0,
       "deep": 0
@@ -1741,10 +1737,6 @@
       "important": 0,
       "deep": 4
     },
-    "src/MediaEngine.Web/Components/Shared/Shell/AppPageHeader.razor.css": {
-      "important": 0,
-      "deep": 0
-    },
     "src/MediaEngine.Web/Components/Shared/Shell/SidebarPageHeader.razor.css": {
       "important": 0,
       "deep": 0
@@ -1881,7 +1873,7 @@
         ".asv ::deep .asv__row",
         ".asv ::deep .asv__tab"
       ],
-      "reason": "The Audio & subtitles rows and phone tabs are drawn by AppNativeButton, so their look (shading, check, font) can only reach them with deep rules; without them the chosen row was never shaded and the buttons kept the browser font (issue 1132). Settings has deep rules it no longer uses."
+      "reason": "The Audio & subtitles rows and phone tabs are drawn by AppRowButton, so their look (shading, check, font) can only reach them with deep rules; without them the chosen row was never shaded and the buttons kept the browser font (issue 1132). Settings has deep rules it no longer uses."
     },
     {
       "source": "src/MediaEngine.Web/Components/Pages/Settings.razor.css",
@@ -4303,7 +4295,7 @@
         ".psp ::deep .psp__row:disabled .playback-utility-glyph",
         ".psp ::deep .psp__row:disabled .psp__label"
       ],
-      "reason": "The Play on another device row and the other panel rows are App* buttons, so their rules go through the panel root (.psp ::deep .psp__row); until now they targeted the button inside AppNativeButton and never applied. (unified player v2 WP15 review fix: scoped styles never reach a class passed to a child component.)"
+      "reason": "The Play on another device row and the other panel rows are App* buttons, so their rules go through the panel root (.psp ::deep .psp__row); until now they targeted the button inside AppRowButton and never applied. (unified player v2 WP15 review fix: scoped styles never reach a class passed to a child component.)"
     },
     {
       "source": "src/MediaEngine.Web/Components/Details/DetailPage.razor.css",
@@ -4334,7 +4326,7 @@
         ".plr ::deep button.plr__main:focus-visible",
         ".plr ::deep button.plr__main:focus-visible::after"
       ],
-      "reason": "The row body is an AppNativeButton when the row is actionable, so its rules get a twin through the row root. (unified player v2 WP15 review fix.)"
+      "reason": "The row body is an AppRowButton when the row is actionable, so its rules get a twin through the row root. (unified player v2 WP15 review fix.)"
     },
     {
       "source": "src/MediaEngine.Web/Components/Listen/PlaybackDesktopScene.razor.css",
@@ -4348,7 +4340,7 @@
         ".np__top ::deep button:focus-visible",
         ".np__top ::deep .np__back"
       ],
-      "reason": "The Now playing page replaces the desktop Now playing scene (unified player v2 WP10). Its Back to library and Close are AppNativeButtons inside the top row, so their look is reached with deep rules from that row (scoped styles never reach a class passed to a child component); the deleted scene gave up the same number."
+      "reason": "The Now playing page replaces the desktop Now playing scene (unified player v2 WP10). Its Back to library and Close are AppRowButtons inside the top row, so their look is reached with deep rules from that row (scoped styles never reach a class passed to a child component); the deleted scene gave up the same number."
     },
     {
       "source": "src/MediaEngine.Web/Components/Listen/ListenTransportControls.razor.css",
@@ -4393,7 +4385,7 @@
         ".playback-identity ::deep .playback-identity__expand",
         ".playback-identity ::deep .playback-identity__expand:focus-visible"
       ],
-      "reason": "The phone's collapsed bar (WP13) is one AppNativeButton holding the picture and the text, so its look is reached with deep rules from the identity zone. The deleted phone transport controls gave up the same number."
+      "reason": "The phone's collapsed bar (WP13) is one AppRowButton holding the picture and the text, so its look is reached with deep rules from the identity zone. The deleted phone transport controls gave up the same number."
     },
     {
       "source": "src/MediaEngine.Web/Components/MediaEditor/SharedMediaEditorShell.razor.css",
@@ -4516,7 +4508,7 @@
         ".playback-panel--sheet ::deep .playback-tool-sheet",
         ".playback-panel--sheet ::deep .playback-tool-sheet__close"
       ],
-      "reason": "Issue 941: the phone sheet's surface, handle and Close are drawn by child parts (AppPopout, the handle button, AppNativeButton), so the tool sheet's own rules for them matched nothing. They moved behind the panel's own element, the only scoped ancestor that can reach them."
+      "reason": "Issue 941: the phone sheet's surface, handle and Close are drawn by child parts (AppPopout, the handle button, AppRowButton), so the tool sheet's own rules for them matched nothing. They moved behind the panel's own element, the only scoped ancestor that can reach them."
     },
     {
       "source": "src/MediaEngine.Web/Components/Player/PlaybackFullPlayer.razor.css",
@@ -4527,7 +4519,7 @@
         ".playback-panel--sheet ::deep .playback-sheet-list",
         ".playback-panel--sheet ::deep .playback-tool-sheet--lyrics"
       ],
-      "reason": "Issue 941: the phone sheet's surface, handle and Close are drawn by child parts (AppPopout, the handle button, AppNativeButton), so the tool sheet's own rules for them matched nothing. They moved behind the panel's own element, the only scoped ancestor that can reach them. The phone player gives up the two workaround rules that covered for the Play button and the timeline."
+      "reason": "Issue 941: the phone sheet's surface, handle and Close are drawn by child parts (AppPopout, the handle button, AppRowButton), so the tool sheet's own rules for them matched nothing. They moved behind the panel's own element, the only scoped ancestor that can reach them. The phone player gives up the two workaround rules that covered for the Play button and the timeline."
     },
     {
       "source": "src/MediaEngine.Web/Components/Player/PlaybackIconButton.razor.css",
@@ -4538,7 +4530,7 @@
         ".playback-primary-button-shell ::deep .playback-bar-play",
         ".playback-primary-button-shell ::deep .playback-bar-play:hover"
       ],
-      "reason": "Issue 941: the Play button is drawn by AppNativeButton, so the plain '.playback-bar-play' and '.playback-phone-play' rules never applied; they are now written after '::deep' from the button's own shell. The icon button holds unused budget."
+      "reason": "Issue 941: the Play button is drawn by AppRowButton, so the plain '.playback-bar-play' and '.playback-phone-play' rules never applied; they are now written after '::deep' from the button's own shell. The icon button holds unused budget."
     },
     {
       "source": "src/MediaEngine.Web/Components/Shared/MediaRateControl.razor.css",
@@ -4549,7 +4541,7 @@
         ".playback-primary-button-shell ::deep .playback-phone-play",
         ".playback-primary-button-shell ::deep .playback-phone-play .playback-utility-glyph"
       ],
-      "reason": "Issue 941: the Play button is drawn by AppNativeButton, so the plain '.playback-bar-play' and '.playback-phone-play' rules never applied; they are now written after '::deep' from the button's own shell. The rate control no longer has deep rules."
+      "reason": "Issue 941: the Play button is drawn by AppRowButton, so the plain '.playback-bar-play' and '.playback-phone-play' rules never applied; they are now written after '::deep' from the button's own shell. The rate control no longer has deep rules."
     },
     {
       "source": "src/MediaEngine.Web/Components/Shared/MediaRateControl.razor.css",
@@ -4560,7 +4552,7 @@
         ".playback-identity ::deep .playback-identity__art",
         ".playback-identity ::deep .playback-identity__art-image"
       ],
-      "reason": "Issue 941: the bar's clickable cover is an AppNativeButton and its picture is built in code, so neither carries the isolation attribute; the art-box rules are written as a plain and '::deep' pair and the picture rules after '::deep'. The rate control no longer has deep rules."
+      "reason": "Issue 941: the bar's clickable cover is an AppRowButton and its picture is built in code, so neither carries the isolation attribute; the art-box rules are written as a plain and '::deep' pair and the picture rules after '::deep'. The rate control no longer has deep rules."
     },
     {
       "source": "src/MediaEngine.Web/Components/MediaTiles/ContinueAcrossMediaSection.razor.css",
@@ -4571,7 +4563,7 @@
         ".playback-identity--compact ::deep .playback-identity__art",
         ".playback-identity ::deep .playback-identity__art--button:focus-visible"
       ],
-      "reason": "Issue 941: the bar's clickable cover is an AppNativeButton and its picture is built in code, so neither carries the isolation attribute; the art-box rules are written as a plain and '::deep' pair and the picture rules after '::deep'. The Continue section no longer has deep rules."
+      "reason": "Issue 941: the bar's clickable cover is an AppRowButton and its picture is built in code, so neither carries the isolation attribute; the art-box rules are written as a plain and '::deep' pair and the picture rules after '::deep'. The Continue section no longer has deep rules."
     },
     {
       "source": "src/MediaEngine.Web/Components/Navigation/SystemActivityIndicator.razor.css",

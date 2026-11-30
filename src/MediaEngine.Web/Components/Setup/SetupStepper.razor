@@ -7,7 +7,7 @@
     {
         var state = StateFor(step);
         <li class="@StepClass(step, state)" aria-current="@(step == DisplayKey(CurrentStep) ? "step" : null)">
-            <AppNativeButton Type="button"
+            <AppRowButton Bare Type="button"
                                Disabled="@(!CanNavigate(step))"
                                AriaLabel="@AriaLabel(step, state)"
                                OnClick="@(() => StepSelected.InvokeAsync(step))">
@@ -21,7 +21,7 @@
                 {
                     <em>@L["SetupStepper_Later"]</em>
                 }
-            </AppNativeButton>
+            </AppRowButton>
         </li>
     }
 </ol>

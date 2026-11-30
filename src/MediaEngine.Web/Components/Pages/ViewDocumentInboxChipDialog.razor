@@ -13,7 +13,7 @@
                     @foreach (var name in Matches)
                     {
                         <li @key="name">
-                            <AppNativeButton Type="button" Class="view-inbox-dialog__choice" OnClick="@(_ => _text = name)">@name</AppNativeButton>
+                            <AppRowButton Bare Type="button" Class="view-inbox-dialog__choice" OnClick="@(_ => _text = name)">@name</AppRowButton>
                         </li>
                     }
                 </ul>

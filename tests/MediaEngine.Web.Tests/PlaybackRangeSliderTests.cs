@@ -27,6 +27,51 @@ public sealed class AppRangeSliderTests : LocalizedBunitContext
         Assert.Empty(cut.FindAll(".playback-range-slider__labels"));
     }
 
+    [Fact]
+    public void ALabelledRangeSliderIsAFieldWithHelpAndTheMinimumCurrentAndMaximumUnderIt()
+    {
+        var cut = Render<AppRangeSlider>(parameters => parameters
+            .Add(component => component.Label, "Text size")
+            .Add(component => component.AriaLabel, "Text size")
+            .Add(component => component.HelpText, "How large the words are.")
+            .Add(component => component.ShowBounds, true)
+            .Add(component => component.ShowTicks, false)
+            .Add(component => component.Min, 12)
+            .Add(component => component.Max, 32)
+            .Add(component => component.Step, 1)
+            .Add(component => component.Value, 18));
+
+        var field = cut.Find("div.app-slider");
+        Assert.Contains("app-tone--primary", field.ClassList);
+        Assert.Equal("Text size", field.QuerySelector(".app-field__label")!.TextContent);
+        Assert.Equal("How large the words are.", field.QuerySelector(".app-field__help")!.TextContent);
+        var input = field.QuerySelector("input[type='range']")!;
+        Assert.Equal("Text size", input.GetAttribute("aria-label"));
+        Assert.Contains("app-slider__input", field.QuerySelector(".playback-range-slider")!.ClassList);
+
+        var marks = field.QuerySelectorAll(".app-slider__bounds > *").ToList();
+        Assert.Equal(new[] { "12", "18", "32" }, marks.Select(mark => mark.TextContent.Trim()));
+        Assert.Contains("app-slider__mark--first", marks[0].ClassList);
+        Assert.Equal("strong", marks[1].LocalName);
+        Assert.Contains("app-slider__mark--current", marks[1].ClassList);
+        Assert.Contains("app-slider__mark--last", marks[2].ClassList);
+        Assert.Contains("--app-slider-position: 30%", marks[1].GetAttribute("style"));
+    }
+
+    [Fact]
+    public void ARangeSliderWithoutALabelStaysTheBareSliderWithNoFieldAroundIt()
+    {
+        var cut = Render<AppRangeSlider>(parameters => parameters
+            .Add(component => component.Min, 0)
+            .Add(component => component.Max, 10)
+            .Add(component => component.Value, 4)
+            .Add(component => component.ShowTicks, false));
+
+        Assert.Empty(cut.FindAll(".app-slider"));
+        Assert.Empty(cut.FindAll(".app-slider__bounds"));
+        Assert.DoesNotContain("app-slider__input", cut.Markup, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("dock", "playback-range-slider--dock")]
     [InlineData("phone", "playback-range-slider--phone")]

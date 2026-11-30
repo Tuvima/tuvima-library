@@ -5,31 +5,31 @@
 <section class="@RootClass" aria-labelledby="@(NamedOnlyForAssistiveTools ? null : _headingId)" aria-label="@(NamedOnlyForAssistiveTools ? Title : null)">
     @if (!HideHeading && (!HideTitle || Actions is not null))
     {
-    <div class="app-collapsible-row__header">
+    <div class="app-section-row__header">
         @if (HideTitle)
         {
             @* Controls only: no title or count text (issue 1172). *@
         }
         else if (HeadingLevel == 3)
         {
-            <h3 class="app-collapsible-row__heading">@Toggle</h3>
+            <h3 class="app-section-row__heading">@Toggle</h3>
         }
         else
         {
-            <h2 class="app-collapsible-row__heading">@Toggle</h2>
+            <h2 class="app-section-row__heading">@Toggle</h2>
         }
         @if (Actions is not null)
         {
-            <div class="app-collapsible-row__actions">@Actions</div>
+            <div class="app-section-row__actions">@Actions</div>
         }
     </div>
     }
-    <div id="@_bodyId" class="app-collapsible-row__body">@ChildContent</div>
+    <div id="@_bodyId" class="app-section-row__body">@ChildContent</div>
 </section>
 
 @code {
-    private readonly string _headingId = "collapsible-row-" + Guid.NewGuid().ToString("N");
-    private readonly string _bodyId = "collapsible-row-body-" + Guid.NewGuid().ToString("N");
+    private readonly string _headingId = "section-row-" + Guid.NewGuid().ToString("N");
+    private readonly string _bodyId = "section-row-body-" + Guid.NewGuid().ToString("N");
 
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
@@ -53,17 +53,17 @@
 
     private bool NamedOnlyForAssistiveTools => HideHeading || HideTitle;
 
-    private string RootClass => $"app-collapsible-row{(string.IsNullOrWhiteSpace(Class) ? string.Empty : $" {Class}")}";
+    private string RootClass => $"app-section-row{(string.IsNullOrWhiteSpace(Class) ? string.Empty : $" {Class}")}";
 
     // Details pages no longer collapse (editor and details revision v4.1 D11): the row is always open and its heading is
     // plain text, so there is no button, no chevron and no remembered choice.
     private RenderFragment Toggle => __builder =>
     {
-        <span class="app-collapsible-row__label">
-            <span id="@_headingId" class="app-collapsible-row__title">@Title</span>
+        <span class="app-section-row__label">
+            <span id="@_headingId" class="app-section-row__title">@Title</span>
             @if (!string.IsNullOrWhiteSpace(Summary))
             {
-                <span class="app-collapsible-row__summary">@Summary</span>
+                <span class="app-section-row__summary">@Summary</span>
             }
         </span>
     };

@@ -7,7 +7,7 @@
 <div class="lib-chips" role="group" aria-label="@L["LibraryAreaChips_FilterByArea"].Value" data-lib-chips>
     @foreach (var chip in Chips)
     {
-        <AppNativeButton Type="button"
+        <AppRowButton Bare Type="button"
                          Class="@ChipClass(chip.Key)"
                          data-area="@(chip.Key ?? "all")"
                          aria-pressed="@((chip.Key is null ? Selected is null : IsSelected(chip.Key)) ? "true" : "false")"
@@ -17,7 +17,7 @@
                 <AppMaterialIcon Icon="@chip.Icon" />
             }
             <span class="lib-chip__label">@(chip.Label ?? L["LibraryAreaChips_All"].Value)</span><span class="lib-chip__count">@(chip.Key is null ? Total : CountOf(chip.Key))</span>
-        </AppNativeButton>
+        </AppRowButton>
     }
 </div>
 

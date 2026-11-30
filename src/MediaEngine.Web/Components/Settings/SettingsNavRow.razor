@@ -16,9 +16,9 @@ else if (!string.IsNullOrWhiteSpace(Href))
 }
 else
 {
-    <AppNativeButton Type="button" Class="@RowClass" data-nav-row="@Key" OnClick="OnClick" aria-expanded="@(Expanded is { } open ? open.ToString().ToLowerInvariant() : null)">
+    <AppRowButton Bare Type="button" Class="@RowClass" data-nav-row="@Key" OnClick="OnClick" aria-expanded="@(Expanded is { } open ? open.ToString().ToLowerInvariant() : null)">
         @RowContent
-    </AppNativeButton>
+    </AppRowButton>
 }
 
 @code {
