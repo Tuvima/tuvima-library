@@ -43,14 +43,6 @@ public interface IQidLabelRepository
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns full label details (label, description, entity type) for a batch of QIDs.
-    /// QIDs not in the cache are omitted from the result.
-    /// </summary>
-    Task<IReadOnlyList<QidLabel>> GetLabelDetailsAsync(
-        IEnumerable<string> qids,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Returns all cached QID labels. Used for diagnostics and export.
     /// </summary>
     Task<IReadOnlyList<QidLabel>> GetAllAsync(CancellationToken ct = default);

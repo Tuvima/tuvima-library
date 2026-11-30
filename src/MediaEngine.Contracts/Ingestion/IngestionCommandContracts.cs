@@ -2,12 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace MediaEngine.Contracts.Ingestion;
 
-public sealed class ScanRequest
-{
-    [JsonPropertyName("root_path")]
-    public string? RootPath { get; init; }
-}
-
 public sealed class RescanRequest
 {
     [JsonPropertyName("root_path")]
@@ -15,54 +9,6 @@ public sealed class RescanRequest
 
     [JsonPropertyName("include_subdirectories")]
     public bool? IncludeSubdirectories { get; init; }
-}
-
-public sealed class ScanResponse
-{
-    [JsonPropertyName("operations")]
-    public List<PendingOperationDto> Operations { get; init; } = [];
-
-    [JsonPropertyName("total_count")]
-    public int TotalCount => Operations.Count;
-}
-
-public sealed class PendingOperationDto
-{
-    [JsonPropertyName("source_path")]
-    public string SourcePath { get; init; } = string.Empty;
-
-    [JsonPropertyName("destination_path")]
-    public string DestinationPath { get; init; } = string.Empty;
-
-    [JsonPropertyName("operation_kind")]
-    public string OperationKind { get; init; } = string.Empty;
-
-    [JsonPropertyName("reason")]
-    public string? Reason { get; init; }
-}
-
-public sealed class LibraryScanResponse
-{
-    [JsonPropertyName("collections_upserted")]
-    public int CollectionsUpserted { get; init; }
-
-    [JsonPropertyName("editions_upserted")]
-    public int EditionsUpserted { get; init; }
-
-    [JsonPropertyName("people_recovered")]
-    public int PeopleRecovered { get; init; }
-
-    [JsonPropertyName("entities_upserted")]
-    public int EntitiesUpserted { get; init; }
-
-    [JsonPropertyName("relationships_upserted")]
-    public int RelationshipsUpserted { get; init; }
-
-    [JsonPropertyName("errors")]
-    public int Errors { get; init; }
-
-    [JsonPropertyName("elapsed_ms")]
-    public long ElapsedMs { get; init; }
 }
 
 public sealed class WatchFolderPageResponse

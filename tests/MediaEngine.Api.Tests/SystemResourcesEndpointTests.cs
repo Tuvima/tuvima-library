@@ -138,7 +138,6 @@ public sealed class SystemResourcesEndpointTests
         builder.Services.AddSingleton<IScheduledTaskRunRepository>(_ => null!);
         builder.Services.AddSingleton<IMediaOperationRepository>(_ => null!);
         builder.Services.AddSingleton<IFileWatcher>(_ => null!);
-        builder.Services.AddSingleton<AssetStoreCleanupService>(_ => null!);
         builder.Services.AddSingleton<DatabaseBackupService>(_ => null!);
         var app = builder.Build();
         app.MapSystemEndpoints();

@@ -110,37 +110,6 @@ public static class MaintenanceEndpoints
         .ProducesProblem(StatusCodes.Status409Conflict)
         .RequireAdministratorOrApplication(ApplicationPermissionIds.IngestionRun);
 
-        app.MapPost("/maintenance/storage/run", async (
-            bool? dryRun,
-            int? searchCacheMaxAgeDays,
-            int? imageCacheRetentionDays,
-            int? claimCompactionBatchSize,
-            IStorageMaintenanceService maintenance,
-            CancellationToken ct) =>
-        {
-            var result = await maintenance.RunAsync(new StorageMaintenanceRequest(
-                DryRun: dryRun ?? false,
-                SearchCacheMaxAgeDays: searchCacheMaxAgeDays,
-                ImageCacheRetentionDays: imageCacheRetentionDays,
-                ClaimCompactionBatchSize: claimCompactionBatchSize), ct);
-
-            return Results.Ok(new StorageMaintenanceResultDto(
-                result.StartedAt,
-                result.CompletedAt,
-                result.DryRun,
-                result.Steps
-                    .Select(step => new StorageMaintenanceStepResultDto(
-                        step.Name,
-                        step.AffectedRows,
-                        step.Detail))
-                    .ToArray()));
-        })
-        .WithTags("Maintenance")
-        .WithName("RunStorageMaintenance")
-        .WithSummary("Runs storage/cache maintenance immediately. Supports ?dryRun=true for counts only.")
-        .Produces<StorageMaintenanceResultDto>(StatusCodes.Status200OK)
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.StorageConfigWrite);
-
         return app;
     }
 }

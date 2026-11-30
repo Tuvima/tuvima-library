@@ -75,16 +75,3 @@ public sealed class ReclassifyResponse
     [JsonPropertyName("reclassified_at")] public DateTimeOffset ReclassifiedAt { get; init; }
     [JsonPropertyName("review_resolved")] public bool ReviewResolved { get; init; }
 }
-
-public sealed class LabelResolveRequest
-{
-    [JsonPropertyName("qids")]
-    public IReadOnlyList<string> Qids { get; init; } = [];
-}
-
-public sealed class LabelResolveEntry
-{
-    [JsonPropertyName("label")] public string Label { get; init; } = string.Empty;
-    [JsonPropertyName("description")] public string? Description { get; init; }
-    [JsonPropertyName("entity_type")] public string? EntityType { get; init; }
-}

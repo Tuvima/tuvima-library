@@ -24,22 +24,6 @@ public sealed class IngestionRealtimeContractTests
             "include_subdirectories");
 
         AssertKeys(
-            new ScanResponse
-            {
-                Operations =
-                [
-                    new PendingOperationDto
-                    {
-                        SourcePath = "a",
-                        DestinationPath = "b",
-                        OperationKind = "move",
-                    },
-                ],
-            },
-            "operations",
-            "total_count");
-
-        AssertKeys(
             new WatchFolderPageResponse
             {
                 WatchDirectory = "D:/watch",
@@ -58,7 +42,7 @@ public sealed class IngestionRealtimeContractTests
     }
 
     [Fact]
-    public void RetagAndStorageMaintenance_PreserveExistingWireFields()
+    public void Retag_PreservesExistingWireFields()
     {
         AssertKeys(
             new RetagSweepStateResponse(
@@ -68,18 +52,6 @@ public sealed class IngestionRealtimeContractTests
             "has_pending_diff",
             "pending_diff",
             "current_hashes");
-
-        AssertKeys(
-            new StorageMaintenanceResultDto(
-                DateTimeOffset.UnixEpoch,
-                DateTimeOffset.UnixEpoch,
-                false,
-                [new StorageMaintenanceStepResultDto("cache", 2, "done")]),
-            "startedAt",
-            "completedAt",
-            "dryRun",
-            "steps",
-            "totalAffectedRows");
     }
 
     [Fact]

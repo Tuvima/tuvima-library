@@ -1030,20 +1030,6 @@ public sealed class LibrarySettingsFlowTests : AsyncBunitContext
         Assert.Single(tv.FindAll(".folder-table__marker.is-marked"));
     }
 
-    // Changing naming never re-paths existing files by itself: the only caller of the reorganisation service is its explicit plan/execute endpoints.
-    [Fact]
-    public void NamingChangesNeverRepathExistingFilesOnTheirOwn()
-    {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src"));
-        var users = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
-            .Where(file => File.ReadAllText(file).Contains("LibraryReorganizationService", StringComparison.Ordinal))
-            .Select(Path.GetFileName)
-            .Order()
-            .ToList();
-        Assert.Equal(["LibraryReorganizationEndpoints.cs", "LibraryReorganizationService.cs", "TuvimaStorageServiceCollectionExtensions.cs"], users);
-    }
-
     // A11: the table collapses to stacked cards under 840px of its own width and adds no horizontal scroll of its own.
     // The panel and the folder picker use the same 840px, and Show details appears exactly where the Files value is folded away.
     [Fact]

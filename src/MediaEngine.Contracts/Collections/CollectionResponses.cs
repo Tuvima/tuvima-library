@@ -22,16 +22,6 @@ public sealed record CollectionChildSummary(
     DateTimeOffset createdAt,
     string universeStatus);
 
-public sealed record CollectionLocationPlacementSummary(
-    Guid collection_id,
-    string name,
-    string collection_type,
-    string? icon_name,
-    string location,
-    int position,
-    int display_limit,
-    string display_mode);
-
 public sealed record CollectionPlacementSummary(
     Guid id,
     string location,

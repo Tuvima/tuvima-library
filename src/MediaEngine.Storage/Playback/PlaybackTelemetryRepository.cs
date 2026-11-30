@@ -141,137 +141,6 @@ public sealed class PlaybackTelemetryRepository(
         }, ct);
     }
 
-    public Task<PlaybackTelemetryPage> GetActiveAsync(
-        PlaybackTelemetryReadScope scope,
-        int limit,
-        string? cursor,
-        CancellationToken ct = default) => Task.FromResult(ReadPage(scope, true, null, null, limit, cursor, ct));
-
-    public Task<PlaybackTelemetryPage> GetHistoryAsync(
-        PlaybackTelemetryReadScope scope,
-        DateTimeOffset? from,
-        DateTimeOffset? to,
-        int limit,
-        string? cursor,
-        CancellationToken ct = default) => Task.FromResult(ReadPage(scope, false, from, to, limit, cursor, ct));
-
-    public Task<PlaybackTelemetryAggregate> GetPlaybackAggregateAsync(
-        PlaybackTelemetryReadScope scope,
-        DateTimeOffset? from,
-        DateTimeOffset? to,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        if (!CanRead(scope))
-        {
-            return Task.FromResult(new PlaybackTelemetryAggregate(0, 0, 0, 0, 0, 0, 0, 0, 0));
-        }
-
-        using var connection = database.CreateConnection();
-        var command = ScopeCommand(scope, from, to);
-        var row = connection.QuerySingle<AggregateRow>($"""
-            SELECT COUNT(*) AS SessionCount,
-                   SUM(CASE WHEN state='completed' THEN 1 ELSE 0 END) AS CompletedCount,
-                   COALESCE(SUM(played_duration_seconds),0) AS PlayedDurationSeconds,
-                   COUNT(DISTINCT account_id) AS UniqueAccounts,
-                   COUNT(DISTINCT profile_id) AS UniqueProfiles,
-                   COUNT(DISTINCT asset_id) AS UniqueAssets,
-                   SUM(CASE WHEN delivery_mode='direct-play' THEN 1 ELSE 0 END) AS DirectPlayCount,
-                   SUM(CASE WHEN delivery_mode='remux' THEN 1 ELSE 0 END) AS RemuxCount,
-                   SUM(CASE WHEN delivery_mode='transcode' THEN 1 ELSE 0 END) AS TranscodeCount
-            FROM playback_telemetry_sessions
-            WHERE {command.Where};
-            """, command.Parameters);
-        return Task.FromResult(new PlaybackTelemetryAggregate(
-            row.SessionCount, row.CompletedCount, row.PlayedDurationSeconds, row.UniqueAccounts,
-            row.UniqueProfiles, row.UniqueAssets, row.DirectPlayCount, row.RemuxCount, row.TranscodeCount));
-    }
-
-    public Task<IReadOnlyList<PlaybackTelemetryGroupAggregate>> GetGroupAggregatesAsync(
-        PlaybackTelemetryReadScope scope,
-        string dimension,
-        DateTimeOffset? from,
-        DateTimeOffset? to,
-        int limit,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        if (!CanRead(scope))
-        {
-            return Task.FromResult<IReadOnlyList<PlaybackTelemetryGroupAggregate>>([]);
-        }
-
-        var columns = dimension switch
-        {
-            "users" => (Select: "account_id AS AccountId, profile_id AS ProfileId, NULL AS LibraryId, NULL AS DeviceId", Group: "account_id,profile_id"),
-            "libraries" => (Select: "NULL AS AccountId, NULL AS ProfileId, library_id AS LibraryId, NULL AS DeviceId", Group: "library_id"),
-            "devices" => (Select: "NULL AS AccountId, NULL AS ProfileId, NULL AS LibraryId, device_id AS DeviceId", Group: "device_id"),
-            _ => throw new ArgumentOutOfRangeException(nameof(dimension)),
-        };
-        using var connection = database.CreateConnection();
-        var command = ScopeCommand(scope, from, to);
-        command.Parameters.Add("limit", Math.Clamp(limit, 1, 200));
-        var rows = connection.Query<GroupRow>($"""
-            SELECT {columns.Select}, COUNT(*) AS SessionCount,
-                   SUM(CASE WHEN state='completed' THEN 1 ELSE 0 END) AS CompletedCount,
-                   COALESCE(SUM(played_duration_seconds),0) AS PlayedDurationSeconds,
-                   MAX(COALESCE(ended_at,last_observed_at)) AS LastPlayedAt
-            FROM playback_telemetry_sessions
-            WHERE {command.Where}
-            GROUP BY {columns.Group}
-            ORDER BY PlayedDurationSeconds DESC, LastPlayedAt DESC
-            LIMIT @limit;
-            """, command.Parameters).Select(row => new PlaybackTelemetryGroupAggregate(
-                row.AccountId, row.ProfileId, row.LibraryId, row.DeviceId, row.SessionCount,
-                row.CompletedCount, row.PlayedDurationSeconds, Parse(row.LastPlayedAt))).ToList();
-        return Task.FromResult<IReadOnlyList<PlaybackTelemetryGroupAggregate>>(rows);
-    }
-
-    private PlaybackTelemetryPage ReadPage(
-        PlaybackTelemetryReadScope scope,
-        bool active,
-        DateTimeOffset? from,
-        DateTimeOffset? to,
-        int requestedLimit,
-        string? cursor,
-        CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        if (!CanRead(scope))
-        {
-            return new([], null);
-        }
-
-        var limit = Math.Clamp(requestedLimit, 1, 200);
-        var decoded = DecodeCursor(cursor);
-        var command = ScopeCommand(scope, from, to);
-        command.Parameters.Add("limit", limit + 1);
-        command.Parameters.Add("cursorAt", decoded?.At);
-        command.Parameters.Add("cursorId", decoded?.Id);
-        var orderColumn = active ? "last_observed_at" : "ended_at";
-        var cursorClause = decoded is null ? "1=1" :
-            $"({orderColumn} < @cursorAt OR ({orderColumn} = @cursorAt AND id < @cursorId))";
-        using var connection = database.CreateConnection();
-        var rows = connection.Query<TelemetryRow>($"""
-            SELECT {TelemetrySelect} FROM playback_telemetry_sessions
-            WHERE {(active ? "ended_at IS NULL" : "ended_at IS NOT NULL")}
-              AND {command.Where}
-              AND {cursorClause}
-            ORDER BY {orderColumn} DESC,id DESC
-            LIMIT @limit;
-            """, command.Parameters).Select(Map).ToList();
-        var hasMore = rows.Count > limit;
-        if (hasMore)
-        {
-            rows.RemoveAt(rows.Count - 1);
-        }
-
-        var next = hasMore && rows.Count > 0
-            ? EncodeCursor(active ? rows[^1].LastObservedAt : rows[^1].EndedAt!.Value, rows[^1].Id)
-            : null;
-        return new(rows, next);
-    }
-
     private static PlaybackTelemetrySession Create(
         System.Data.IDbConnection connection,
         System.Data.IDbTransaction transaction,
@@ -461,32 +330,6 @@ public sealed class PlaybackTelemetryRepository(
             payload), ct);
     }
 
-    private static ScopeSql ScopeCommand(PlaybackTelemetryReadScope scope, DateTimeOffset? from, DateTimeOffset? to)
-    {
-        var parameters = new DynamicParameters();
-        parameters.Add("allAccounts", scope.AllAccounts);
-        parameters.Add("accountId", scope.AccountId);
-        parameters.Add("profileId", scope.ProfileId);
-        parameters.Add("allLibraries", scope.AllLibraries);
-        parameters.Add("hiddenHex", scope.HiddenLibraryIds.Select(id => Convert.ToHexString(GuidSql.ToBlob(id))).ToArray());
-        parameters.Add("features", scope.Features.Select(feature => feature.Value).ToArray());
-        parameters.Add("from", from.HasValue ? Iso(from.Value) : null);
-        parameters.Add("to", to.HasValue ? Iso(to.Value) : null);
-        return new("""
-            (@allAccounts=1 OR account_id=@accountId)
-            AND (@profileId IS NULL OR profile_id=@profileId)
-            AND (@allLibraries=1 OR HEX(library_id) NOT IN @hiddenHex)
-            AND HEX(library_id) NOT IN (SELECT UPPER(REPLACE(library_id, '-', '')) FROM vault_libraries)
-            AND feature_id IN @features
-            AND (@from IS NULL OR started_at>=@from)
-            AND (@to IS NULL OR started_at<@to)
-            """, parameters);
-    }
-
-    private static bool CanRead(PlaybackTelemetryReadScope scope) =>
-        scope.IsAllowed && scope.Features.Count > 0 &&
-        (scope.AllAccounts || scope.AccountId.HasValue);
-
     private static void Validate(PlaybackTelemetryObservation value)
     {
         if (value.PlayerSessionId == Guid.Empty || value.AccountId == Guid.Empty || value.ProfileId == Guid.Empty ||
@@ -568,29 +411,6 @@ public sealed class PlaybackTelemetryRepository(
     private static string Iso(DateTimeOffset value) => value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
     private static DateTimeOffset Parse(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
 
-    private static string EncodeCursor(DateTimeOffset at, Guid id) => Convert.ToBase64String(
-        Encoding.UTF8.GetBytes($"{Iso(at)}|{id:D}"));
-
-    private static Cursor? DecodeCursor(string? cursor)
-    {
-        if (string.IsNullOrWhiteSpace(cursor))
-        {
-            return null;
-        }
-
-        try
-        {
-            var pieces = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split('|');
-            return pieces.Length == 2 && Guid.TryParse(pieces[1], out var id)
-                ? new(Iso(Parse(pieces[0])), id)
-                : throw new FormatException();
-        }
-        catch (Exception exception) when (exception is FormatException or ArgumentException)
-        {
-            throw new ArgumentException("Invalid playback telemetry cursor.", nameof(cursor));
-        }
-    }
-
     private static object Parameters(PlaybackTelemetrySession session) => new
     {
         session.Id,
@@ -654,31 +474,6 @@ public sealed class PlaybackTelemetryRepository(
         Client = new(row.ClientName, row.ClientVersion),
     };
 
-    private sealed record ScopeSql(string Where, DynamicParameters Parameters);
-    private sealed record Cursor(string At, Guid Id);
-    private sealed class AggregateRow
-    {
-        public long SessionCount { get; init; }
-        public long CompletedCount { get; init; }
-        public double PlayedDurationSeconds { get; init; }
-        public long UniqueAccounts { get; init; }
-        public long UniqueProfiles { get; init; }
-        public long UniqueAssets { get; init; }
-        public long DirectPlayCount { get; init; }
-        public long RemuxCount { get; init; }
-        public long TranscodeCount { get; init; }
-    }
-    private sealed class GroupRow
-    {
-        public Guid? AccountId { get; init; }
-        public Guid? ProfileId { get; init; }
-        public Guid? LibraryId { get; init; }
-        public Guid? DeviceId { get; init; }
-        public long SessionCount { get; init; }
-        public long CompletedCount { get; init; }
-        public double PlayedDurationSeconds { get; init; }
-        public string LastPlayedAt { get; init; } = string.Empty;
-    }
     private sealed class TelemetryRow
     {
         public Guid Id { get; init; }

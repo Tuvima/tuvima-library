@@ -165,22 +165,6 @@ public sealed class UIOrchestratorService : IAsyncDisposable
     public Task<bool> DeleteExternalAuthProviderAsync(string providerId, CancellationToken ct = default)
         => _api.DeleteExternalAuthProviderAsync(providerId, ct);
 
-    // -- Ingestion -------------------------------------------------------------
-
-    /// <summary>Triggers a dry-run scan and invalidates the collection cache on success.</summary>
-    public async Task<ScanResponse?> ScanAndRefreshAsync(
-        string? rootPath = null,
-        CancellationToken ct = default)
-    {
-        var result = await _api.TriggerScanAsync(rootPath, ct);
-        if (result is not null)
-        {
-            _state.Invalidate();
-        }
-
-        return result;
-    }
-
     // -- Search ----------------------------------------------------------------
 
     /// <summary>

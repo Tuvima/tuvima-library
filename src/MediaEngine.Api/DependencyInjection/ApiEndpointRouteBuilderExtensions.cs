@@ -26,7 +26,6 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapApplicationWebhookEndpoints();
         app.MapClientAuthorizationEndpoints();
         app.MapMaintenanceEndpoints();
-        app.MapAdminEndpoints();
         app.MapCollectionEndpoints();
         app.MapImportEndpoints();
         app.MapLibraryEndpoints();
@@ -45,8 +44,6 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapBookmarkFrameEndpoints();
         app.MapEditorBookmarkEndpoints();
         app.MapCompanionEndpoints();
-        app.MapPlaybackTelemetryEndpoints();
-        app.MapPlaybackSegmentEndpoints();
         app.MapReadEndpoints();
         app.MapReaderEndpoints();
         app.MapIngestionEndpoints();
@@ -63,7 +60,6 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapSettingsNoticeEndpoints();
         app.MapNetworkEndpoints();
         app.MapServerFolderEndpoints();
-        app.MapLibraryReorganizationEndpoints();
         app.MapFolderJobEndpoints();
         app.MapProviderCatalogueEndpoints();
         app.MapUISettingsEndpoints();
@@ -93,7 +89,6 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapSharedEntityEditorEndpoints();
         app.MapUniverseLoreEndpoints();
         app.MapCharacterEndpoints();
-        app.MapCanonEndpoints();
         app.MapLibraryItemEndpoints();
         app.MapExcludedFileEndpoints();
         app.MapItemCanonicalEndpoints();

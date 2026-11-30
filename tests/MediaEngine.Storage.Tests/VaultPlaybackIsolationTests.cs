@@ -74,20 +74,18 @@ public sealed class VaultPlaybackIsolationTests : IDisposable
 
         using var connection = _database.CreateConnection();
         Assert.Equal(1, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM playback_telemetry_sessions;"));
-        Assert.Equal(normal.AssetId, Assert.Single(await ActiveForAdministrator()).AssetId);
+        Assert.Equal(1, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM playback_telemetry_sessions WHERE asset_id=@asset;", new { asset = normal.AssetId }));
     }
 
     [Fact]
-    public async Task AnAdministratorsActivityViews_ShowNothingForAVaultVideo_Sessions_Analytics_AndGroups()
+    public async Task AVaultVideo_LeavesNoPlaybackRecordBehindEvenAfterItIsPaused()
     {
         var vault = AddVideo(_vaultLibrary);
         await Observe(vault);
         await Observe(vault, state: PlaybackTelemetryStates.Paused, at: _now.AddSeconds(30), position: 30);
 
-        Assert.Empty(await ActiveForAdministrator());
-        var aggregate = await _telemetry.GetPlaybackAggregateAsync(AllLibrariesScope(), null, null);
-        Assert.Equal(0, aggregate.SessionCount);
-        Assert.Equal(0, aggregate.UniqueAssets);
+        using var connection = _database.CreateConnection();
+        Assert.Equal(0, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM playback_telemetry_sessions;"));
     }
 
     [Fact]
@@ -132,23 +130,6 @@ public sealed class VaultPlaybackIsolationTests : IDisposable
         var signals = await new TasteProfileRepository(_database).GetSignalsAsync(_profile, 50);
 
         Assert.Equal(normal.AssetId, Assert.Single(signals).AssetId);
-    }
-
-    [Fact]
-    public async Task TheRecentProgressWithoutAnAuthorizedList_NeverIncludesAVaultVideo()
-    {
-        var vault = AddVideo(_vaultLibrary);
-        var normal = AddVideo(_normalLibrary);
-        Play(vault.AssetId, "2026-10-21T10:00:00Z");
-        Play(normal.AssetId, "2026-10-21T09:00:00Z");
-        var states = new UserStateRepository(_database);
-
-        var unrestricted = await states.GetRecentAsync(_profile, 50);
-        Assert.Equal(normal.AssetId, Assert.Single(unrestricted).AssetId);
-
-        // With a list the caller was authorized for (an unlocked session gets its Vault in it), the list decides.
-        var unlocked = await states.GetRecentAuthorizedAsync(_profile, new HashSet<Guid> { vault.AssetId }, 50);
-        Assert.Equal(vault.AssetId, Assert.Single(unlocked).AssetId);
     }
 
     [Fact]
@@ -229,12 +210,6 @@ public sealed class VaultPlaybackIsolationTests : IDisposable
 
         return session;
     }
-
-    private PlaybackTelemetryReadScope AllLibrariesScope() =>
-        new(true, true, null, null, true, new HashSet<Guid>(), new HashSet<AccountFeatureId> { AccountFeatureId.Watch });
-
-    private async Task<IReadOnlyList<PlaybackTelemetrySession>> ActiveForAdministrator() =>
-        (await _telemetry.GetActiveAsync(AllLibrariesScope(), 50, null)).Items;
 
     private PlayerDeviceStateRecord DeviceState(Guid asset, string device) => new()
     {

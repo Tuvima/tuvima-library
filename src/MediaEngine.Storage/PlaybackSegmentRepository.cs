@@ -40,24 +40,6 @@ public sealed class PlaybackSegmentRepository : IPlaybackSegmentRepository
         return Task.FromResult<IReadOnlyList<PlaybackSegment>>(results);
     }
 
-    public Task<PlaybackSegment?> FindByIdAsync(Guid segmentId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, asset_id, kind, start_seconds, end_seconds, confidence, source,
-                   plugin_id, is_skippable, review_status, created_at, updated_at
-            FROM playback_segments
-            WHERE id = @id
-            LIMIT 1;
-            """;
-        cmd.Parameters.Add("@id", SqliteType.Blob).Value = GuidSql.ToBlob(segmentId);
-
-        using var reader = cmd.ExecuteReader();
-        return Task.FromResult(reader.Read() ? ReadSegment(reader) : null);
-    }
-
     public Task UpsertBatchAsync(Guid assetId, IReadOnlyList<PlaybackSegment> segments, CancellationToken ct = default)
     {
         if (segments.Count == 0)
@@ -99,38 +81,6 @@ public sealed class PlaybackSegmentRepository : IPlaybackSegmentRepository
                 cmd.ExecuteNonQuery();
             }
         }, ct);
-    }
-
-    public Task UpdateAsync(PlaybackSegment segment, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            UPDATE playback_segments
-            SET kind = @kind,
-                start_seconds = @start,
-                end_seconds = @end,
-                confidence = @confidence,
-                source = @source,
-                plugin_id = @pluginId,
-                is_skippable = @isSkippable,
-                review_status = @reviewStatus,
-                updated_at = @updatedAt
-            WHERE id = @id;
-            """;
-        cmd.Parameters.Add("@id", SqliteType.Blob).Value = GuidSql.ToBlob(segment.Id);
-        cmd.Parameters.AddWithValue("@kind", segment.Kind);
-        cmd.Parameters.AddWithValue("@start", segment.StartSeconds);
-        cmd.Parameters.AddWithValue("@end", (object?)segment.EndSeconds ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@confidence", Math.Clamp(segment.Confidence, 0, 1));
-        cmd.Parameters.AddWithValue("@source", segment.Source);
-        cmd.Parameters.AddWithValue("@pluginId", (object?)segment.PluginId ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@isSkippable", segment.IsSkippable ? 1 : 0);
-        cmd.Parameters.AddWithValue("@reviewStatus", segment.ReviewStatus);
-        cmd.Parameters.AddWithValue("@updatedAt", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
-        cmd.ExecuteNonQuery();
-        return Task.CompletedTask;
     }
 
     public Task DeleteAsync(Guid segmentId, CancellationToken ct = default)

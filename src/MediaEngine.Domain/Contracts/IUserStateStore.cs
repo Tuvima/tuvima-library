@@ -21,10 +21,4 @@ public interface IUserStateStore
     /// Persists a <see cref="UserState"/>, inserting or replacing the existing row.
     /// </summary>
     Task SaveAsync(UserState state, CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns all states for a given user, ordered by most recently accessed.
-    /// </summary>
-    Task<IReadOnlyList<UserState>> GetRecentAsync(
-        Guid userId, int limit = 50, CancellationToken ct = default);
 }

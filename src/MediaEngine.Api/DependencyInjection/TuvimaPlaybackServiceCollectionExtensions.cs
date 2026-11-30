@@ -89,7 +89,6 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddScoped<PersonalActivityReadService>();
         services.AddScoped<PersonalTasteService>();
         services.AddSingleton<PlaybackTelemetryLifecycleService>();
-        services.AddScoped<PlaybackTelemetryReadService>();
         services.AddHostedService<PlaybackTelemetryMaintenanceService>();
         services.AddSingleton<PlayerService>();
         services.AddSingleton<ICompanionSessionService, CompanionSessionService>();
