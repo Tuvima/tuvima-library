@@ -249,6 +249,117 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ReclaimLapsedLeasesAsync_HandsBackATaskWhoseLeaseLapsedAndWorkerWentQuiet_SoItCanBeLeasedAgain()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("dead-worker", [], 1, TimeSpan.FromMinutes(2));
+        BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1), heartbeatAt: DateTimeOffset.UtcNow.AddMinutes(-5));
+
+        var reclaimed = await repo.ReclaimLapsedLeasesAsync(TimeSpan.FromMinutes(2));
+        var updated = await repo.GetByIdAsync(operation.Id);
+
+        Assert.Equal(1, reclaimed);
+        Assert.Equal(MediaOperationStatus.Interrupted, updated!.Status);
+        Assert.Null(updated.LeaseOwner);
+        Assert.Null(updated.LeaseExpiresAt);
+        Assert.Equal(operation.Id, Assert.Single(await repo.LeaseNextAsync("next-worker", [], 1, TimeSpan.FromMinutes(2))).Id);
+    }
+
+    [Fact]
+    public async Task ReclaimLapsedLeasesAsync_LeavesATaskAlone_WhileItsLeaseIsValid()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("busy-worker", [], 1, TimeSpan.FromMinutes(30));
+        BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(20), heartbeatAt: DateTimeOffset.UtcNow.AddMinutes(-10));
+
+        var reclaimed = await repo.ReclaimLapsedLeasesAsync(TimeSpan.FromMinutes(2));
+
+        Assert.Equal(0, reclaimed);
+        Assert.Equal(MediaOperationStatus.Leased, (await repo.GetByIdAsync(operation.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task ReclaimLapsedLeasesAsync_LeavesATaskAlone_WhenItsLeaseLapsedButItsWorkerStillReports()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("busy-worker", [], 1, TimeSpan.FromMinutes(2));
+        BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1), heartbeatAt: DateTimeOffset.UtcNow.AddSeconds(-20));
+
+        var reclaimed = await repo.ReclaimLapsedLeasesAsync(TimeSpan.FromMinutes(2));
+
+        Assert.Equal(0, reclaimed);
+        var updated = await repo.GetByIdAsync(operation.Id);
+        Assert.Equal(MediaOperationStatus.Leased, updated!.Status);
+        Assert.Equal("busy-worker", updated.LeaseOwner);
+    }
+
+    [Fact]
+    public async Task ReclaimLapsedLeasesAsync_DoesNotTouchRunningWorkThatHoldsNoWorkerLease()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var operation = await repo.EnsureAsync(NewOperation(
+            $"ingestion:{Guid.NewGuid():N}",
+            status: MediaOperationStatus.Running,
+            heartbeatAt: DateTimeOffset.UtcNow.AddHours(-1)));
+
+        var reclaimed = await repo.ReclaimLapsedLeasesAsync(TimeSpan.FromMinutes(2));
+
+        Assert.Equal(0, reclaimed);
+        Assert.Equal(MediaOperationStatus.Running, (await repo.GetByIdAsync(operation.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task RenewLeasesAsync_KeepsTheClaimOfTheOwnerAlive_SoTheRescueLeavesIt()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("batch-worker", [], 1, TimeSpan.FromMinutes(2));
+        BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1), heartbeatAt: DateTimeOffset.UtcNow.AddMinutes(-5));
+
+        var renewed = await repo.RenewLeasesAsync("batch-worker", [operation.Id], TimeSpan.FromMinutes(2));
+        var reclaimed = await repo.ReclaimLapsedLeasesAsync(TimeSpan.FromMinutes(2));
+
+        Assert.Equal(1, renewed);
+        Assert.Equal(0, reclaimed);
+        var updated = await repo.GetByIdAsync(operation.Id);
+        Assert.Equal(MediaOperationStatus.Leased, updated!.Status);
+        Assert.True(updated.LeaseExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1));
+    }
+
+    [Fact]
+    public async Task RenewLeasesAsync_DoesNotTouchWorkAnotherWorkerHoldsOrThatIsNoLongerClaimed()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var someoneElses = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        var paused = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("other-worker", [], 2, TimeSpan.FromMinutes(2));
+        await repo.PauseAsync(paused.Id);
+
+        var renewed = await repo.RenewLeasesAsync("batch-worker", [someoneElses.Id, paused.Id], TimeSpan.FromMinutes(30));
+
+        Assert.Equal(0, renewed);
+        Assert.Equal(MediaOperationStatus.Paused, (await repo.GetByIdAsync(paused.Id))!.Status);
+        Assert.True((await repo.GetByIdAsync(someoneElses.Id))!.LeaseExpiresAt < DateTimeOffset.UtcNow.AddMinutes(5));
+    }
+
+    [Fact]
+    public async Task ReclaimLapsedLeasesAsync_DoesNotReopenFinishedWork()
+    {
+        var repo = new MediaOperationRepository(_db);
+        var operation = await repo.EnsureAsync(NewOperation($"rescue:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("worker", [], 1, TimeSpan.FromMinutes(2));
+        await repo.MarkSucceededAsync(operation.Id);
+
+        var reclaimed = await repo.ReclaimLapsedLeasesAsync(TimeSpan.Zero);
+
+        Assert.Equal(0, reclaimed);
+        Assert.Equal(MediaOperationStatus.Succeeded, (await repo.GetByIdAsync(operation.Id))!.Status);
+    }
+
+    [Fact]
     public async Task UpdateStageAsync_RevivesInterruptedOperationAsRunning()
     {
         var repo = new MediaOperationRepository(_db);
@@ -401,6 +512,14 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
         QueueName = "text_track",
         IdempotencyKey = $"lyrics:{Guid.NewGuid():N}",
     };
+
+    private void BackdateClaim(Guid id, DateTimeOffset leaseExpiresAt, DateTimeOffset heartbeatAt)
+    {
+        using var conn = _db.CreateConnection();
+        conn.Execute(
+            "UPDATE media_operations SET lease_expires_at = @leaseExpiresAt, heartbeat_at = @heartbeatAt WHERE id = @id;",
+            new { id, leaseExpiresAt = leaseExpiresAt.ToString("O"), heartbeatAt = heartbeatAt.ToString("O") });
+    }
 
     private static MediaOperation NewOperation(
         string idempotencyKey,
