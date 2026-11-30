@@ -29,10 +29,11 @@ public sealed class PluginOutboxWorker(
 
     private const int BatchSize = 20;
 
-    private static readonly TimeSpan[] Pauses = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), TimeSpan.FromHours(12)];
+    private static readonly RetrySchedule Pauses = new(
+        TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), TimeSpan.FromHours(12));
 
     /// <summary>How long to wait before the next try, after the given number of tries so far.</summary>
-    public static TimeSpan PauseAfter(int attempts) => Pauses[Math.Clamp(attempts - 1, 0, Pauses.Length - 1)];
+    public static TimeSpan PauseAfter(int attempts) => Pauses.Repeating(attempts);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

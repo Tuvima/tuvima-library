@@ -110,6 +110,27 @@ public sealed class PluginOutboxTests : IDisposable
     }
 
     [Fact]
+    public async Task AFailedDelivery_IsTriedAgainAfterAMinute_FiveMinutes_HalfAnHour_TwoHours_ThenEveryTwelveHours()
+    {
+        _plugin.Answer = PluginDeliveryResult.RetryLater("offline");
+        await _service.EnqueueAsync(PluginId, _ana, "{}", default);
+        TimeSpan[] pauses =
+            [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), TimeSpan.FromHours(12), TimeSpan.FromHours(12)];
+
+        foreach (var pause in pauses)
+        {
+            await _worker.ProcessOnceAsync(default);
+            var failedAt = _kit.Clock.GetUtcNow();
+
+            Assert.Empty(await _repository.ListDueAsync(PluginId, failedAt + pause - TimeSpan.FromSeconds(1), 10));
+            Assert.Single(await _repository.ListDueAsync(PluginId, failedAt + pause, 10));
+            _kit.Clock.Advance(pause);
+        }
+
+        Assert.Equal(6, _plugin.Calls);
+    }
+
+    [Fact]
     public async Task AnItemOlderThanAWeek_IsDroppedWithoutAskingThePlugin()
     {
         await _service.EnqueueAsync(PluginId, _ana, "{}", default);
