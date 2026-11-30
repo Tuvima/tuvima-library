@@ -13,8 +13,8 @@
 <div class="pnow-page" data-testid="playing-now-page">
     <header class="pnow-head">
         <div class="pnow-filters">
-            <AppSelect T="string" Label="@L["PlayingNow_People"].Value" Value="@_person" ValueChanged="PickPersonAsync" Options="PersonOptions" Size="AppControlSize.Compact" FullWidth="false" data-testid="playing-now-people" />
-            <AppSelect T="string" Label="@L["PlayingNow_Device"].Value" Value="@_device" ValueChanged="PickDeviceAsync" Options="DeviceOptions" Size="AppControlSize.Compact" FullWidth="false" data-testid="playing-now-device" />
+            <AppSelect Label="@L["PlayingNow_People"].Value" Value="@_person" ValueChanged="PickPersonAsync" Options="PersonOptions" Size="AppControlSize.Compact" FullWidth="false" data-testid="playing-now-people" />
+            <AppSelect Label="@L["PlayingNow_Device"].Value" Value="@_device" ValueChanged="PickDeviceAsync" Options="DeviceOptions" Size="AppControlSize.Compact" FullWidth="false" data-testid="playing-now-device" />
         </div>
         @if (State.Current is { } list)
         {

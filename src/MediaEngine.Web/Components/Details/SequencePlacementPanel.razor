@@ -88,7 +88,6 @@
                     <AppCheckbox Value="@_showMissing"
                                  ValueChanged="ShowMissingChangedAsync"
                                  Color="AppColor.Primary"
-                                 Dense="true"
                                  Disabled="@_savingMissingPreference"
                                  Label="@L["SequencePlacementPanel_ShowMissing"].Value" />
                 </div>
@@ -194,7 +193,7 @@
     @if (AlsoItems.Count > 0)
     {
     <div class="tl-series-detail__also">
-    <AppCollapsibleRow Title="@L["SequencePlacementPanel_AlsoInThisWorld"].Value" Summary="@AlsoSummary" RowKind="also-in-this-world" HeadingLevel="3">
+    <AppCollapsibleRow Title="@L["SequencePlacementPanel_AlsoInThisWorld"].Value" Summary="@AlsoSummary" HeadingLevel="3">
         @foreach (var row in AlsoRows)
         {
         <div class="tl-series-detail__carousel">
@@ -300,7 +299,6 @@ else
                                  ValueChanged="ShowMissingChangedAsync"
                                  Class="tl-series-show-missing"
                                  Color="AppColor.Primary"
-                                 Dense="true"
                                  Disabled="@_savingMissingPreference"
                                  Label="@L["SequencePlacementPanel_ShowMissing"].Value" />
                 </div>

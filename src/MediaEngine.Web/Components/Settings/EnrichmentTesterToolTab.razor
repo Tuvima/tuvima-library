@@ -21,7 +21,6 @@
                 <AppTextField @bind-Value="_title"
                               Label="Title"
                               Placeholder="e.g. Dune"
-                              Variant="AppVariant.Outlined"
                               Adornment="AppAdornment.Start"
                               AdornmentIcon="@AppMaterialIcons.Outlined.Search"
                               OnKeyUp="@OnKeyUp" />
@@ -29,13 +28,11 @@
             <div class="enr-cell enr-cell--author">
                 <AppTextField @bind-Value="_author"
                               Label="Author (optional)"
-                              Placeholder="e.g. Frank Herbert"
-                              Variant="AppVariant.Outlined" />
+                              Placeholder="e.g. Frank Herbert" />
             </div>
             <div class="enr-cell enr-cell--type">
                 <AppSelect @bind-Value="_mediaType"
-                           Label="Media type"
-                           Variant="AppVariant.Outlined">
+                           Label="Media type">
                     @foreach (var mt in _mediaTypes)
                     {
                         <AppSelectItem Value="@mt">@mt</AppSelectItem>
@@ -108,13 +105,13 @@
                                   
                                   @onclick="() => SelectCandidate(candidate)">
                             <div class="tl-flex tl-items-center tl-gap-2 tl-sp-mb-2">
-                                <AppChip T="string" Size="AppSize.Small" Color="AppColor.Primary"
+                                <AppChip Size="AppControlSize.Compact" Color="AppColor.Primary"
                                          Class="tl-u-height-20px tl-u-font-size-xs">
                                     @candidate.Qid
                                 </AppChip>
                                 @if (candidate.Match)
                                 {
-                                    <AppChip T="string" Size="AppSize.Small" Color="AppColor.Success"
+                                    <AppChip Size="AppControlSize.Compact" Color="AppColor.Success"
                                              Class="tl-u-height-20px tl-u-font-size-xs">
                                         Auto-match
                                     </AppChip>
@@ -155,7 +152,7 @@
             <AppIconButton Icon="@AppMaterialIcons.Outlined.ArrowBack" Tooltip="Back to search"
                            Tone="AppUiTone.Neutral"
                            OnClick="@BackToSearch" />
-            <AppChip T="string" Color="AppColor.Primary" Size="AppSize.Small">
+            <AppChip Color="AppColor.Primary" Size="AppControlSize.Compact">
                 @_selectedCandidate.Qid
             </AppChip>
             <h6 class="tl-typography tl-typography-h6 tl-u-color-tl-text-primary tl-u-font-weight-600">
@@ -203,15 +200,15 @@
                     <div>
                         @if (_result.ResolvedQid is not null)
                         {
-                            <AppChip T="string" Icon="@AppMaterialIcons.Outlined.Link"
-                                     Color="AppColor.Primary" Size="AppSize.Small" Class="tl-sp-mb-1">
+                            <AppChip Icon="@AppMaterialIcons.Outlined.Link"
+                                     Color="AppColor.Primary" Size="AppControlSize.Compact" Class="tl-sp-mb-1">
                                 QID: @_result.ResolvedQid
                             </AppChip>
                         }
                         else
                         {
-                            <AppChip T="string" Icon="@AppMaterialIcons.Outlined.HelpOutline"
-                                     Color="AppColor.Warning" Size="AppSize.Small" Class="tl-sp-mb-1">
+                            <AppChip Icon="@AppMaterialIcons.Outlined.HelpOutline"
+                                     Color="AppColor.Warning" Size="AppControlSize.Compact" Class="tl-sp-mb-1">
                                 No QID resolved
                             </AppChip>
                         }
@@ -347,7 +344,7 @@
                                     <td data-label="Target providers">
                                         @foreach (var provider in hint.TargetProviders)
                                         {
-                                            <AppChip T="string" Size="AppSize.Small" Color="AppColor.Primary"
+                                            <AppChip Size="AppControlSize.Compact" Color="AppColor.Primary"
                                                      Class="tl-u-height-18px tl-u-font-size-xs tl-u-margin-1px">
                                                 @provider
                                             </AppChip>
@@ -378,7 +375,7 @@
 
             @if (_result.Persons.Count > 0)
             {
-                <AppExpansionPanels Class="tl-sp-mb-4" Elevation="0">
+                <AppExpansionPanels Class="tl-sp-mb-4">
                     @foreach (var person in _result.Persons)
                     {
                         <AppExpansionPanel Class="tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-8px tl-u-margin-bottom-4px">
@@ -402,20 +399,20 @@
                                             @person.Name
                                         </p>
                                         <div class="tl-flex tl-gap-2">
-                                            <AppChip T="string" Size="AppSize.Small" Color="AppColor.Default"
+                                            <AppChip Size="AppControlSize.Compact" Color="AppColor.Default"
                                                      Class="tl-u-height-18px tl-u-font-size-xs">
                                                 @person.Role
                                             </AppChip>
                                             @if (person.Qid is not null)
                                             {
-                                                <AppChip T="string" Size="AppSize.Small" Color="AppColor.Primary"
+                                                <AppChip Size="AppControlSize.Compact" Color="AppColor.Primary"
                                                          Class="tl-u-height-18px tl-u-font-size-xs">
                                                     @person.Qid
                                                 </AppChip>
                                             }
                                             @if (!string.IsNullOrEmpty(person.Occupation))
                                             {
-                                                <AppChip T="string" Size="AppSize.Small" Color="AppColor.Default"
+                                                <AppChip Size="AppControlSize.Compact" Color="AppColor.Default"
                                                          Class="tl-u-height-18px tl-u-font-size-xs tl-u-color-tl-text-secondary">
                                                     @person.Occupation
                                                 </AppChip>
@@ -491,7 +488,7 @@
                                         @(entity.Qid ?? "-")
                                     </td>
                                     <td data-card-role="value">
-                                        <AppChip T="string" Size="AppSize.Small" Color="AppColor.Secondary"
+                                        <AppChip Size="AppControlSize.Compact" Color="AppColor.Secondary"
                                                  Class="tl-u-height-18px tl-u-font-size-xs">
                                             @entity.EntityType
                                         </AppChip>
@@ -543,7 +540,7 @@
                                         }
                                     </td>
                                     <td data-card-role="value">
-                                        <AppChip T="string" Size="AppSize.Small" Color="AppColor.Info"
+                                        <AppChip Size="AppControlSize.Compact" Color="AppColor.Info"
                                                  Class="tl-u-height-18px tl-u-font-size-xs">
                                             @rel.RelationshipType
                                         </AppChip>
@@ -576,7 +573,7 @@
                     <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">No relationships returned.</p>
                 </div>
             }
-<AppExpansionPanels Class="tl-sp-mb-6" Elevation="0">
+<AppExpansionPanels Class="tl-sp-mb-6">
                 <AppExpansionPanel Class="tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px">
                     <TitleContent>
                         <h6 class="tl-typography tl-typography-h6 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">

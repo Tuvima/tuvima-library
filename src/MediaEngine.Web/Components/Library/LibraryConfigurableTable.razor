@@ -30,7 +30,6 @@ else
                                          Value="@groupAllSelected"
                                          ValueChanged="@(_ => ToggleGroupSelection(group.Items))"
                                          Color="AppColor.Primary"
-                                         Dense="true"
                                          Class="vct-checkbox" />
                         </span>
                         <AppNativeButton Type="button"
@@ -333,7 +332,6 @@ else
                                              Value="@IsAllSelected(items)"
                                              ValueChanged="@(_ => ToggleSelectAll(items))"
                                              Color="AppColor.Primary"
-                                             Dense="true"
                                              Class="vct-checkbox" />
                             }
                             else if (col.Sortable && col.SortKey is not null)
@@ -409,7 +407,6 @@ else
                                                          Value="@isSelected"
                                                          ValueChanged="@(_ => ToggleSingleItemAsync(item))"
                                                          Color="AppColor.Primary"
-                                                         Dense="true"
                                                          Class="vct-checkbox" />
                                         </span>
                                         break;

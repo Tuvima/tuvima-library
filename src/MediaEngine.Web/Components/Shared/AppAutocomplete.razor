@@ -49,12 +49,8 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool FullWidth { get; set; } = true;
     [Parameter] public AppControlSize Size { get; set; } = AppControlSize.Normal;
-    [Parameter] public AppVariant Variant { get; set; } = AppVariant.Outlined;
-    [Parameter] public AppMargin Margin { get; set; } = AppMargin.Dense;
-    [Parameter] public bool Dense { get; set; } = true;
     [Parameter] public AppAdornment Adornment { get; set; }
     [Parameter] public string? AdornmentIcon { get; set; }
-    [Parameter] public bool Underline { get; set; } = true;
     [Parameter] public bool ResetValueOnEmptyText { get; set; }
     [Parameter] public bool CoerceText { get; set; }
     [Parameter] public bool CoerceValue { get; set; }
@@ -62,7 +58,6 @@
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? InlineStyle { get; set; }
     [Parameter] public RenderFragment<TItem>? ItemTemplate { get; set; }
-    [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
     private string RootClass => string.Join(" ", new[] { "app-field", AppUiMaps.SizeClass(Size), FullWidth ? "tl-full-width" : null, Class }.Where(value => !string.IsNullOrWhiteSpace(value)));
     private string TextOf(TItem? item) => ToStringFunc?.Invoke(item) ?? item?.ToString() ?? string.Empty;

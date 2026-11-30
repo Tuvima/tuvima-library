@@ -15,10 +15,10 @@
         {
             <div class="tl-form-grid local-ai-runtime__form">
                 <AppTextField @bind-Value="_config.ModelsDirectory" Label="@L["LocalAiRuntimePanel_ModelsDirectory"].Value" />
-                <AppNumericField T="int" @bind-Value="_config.IdleUnloadSeconds" Label="@L["LocalAiRuntimePanel_IdleUnloadSeconds"].Value" Min="1" />
-                <AppNumericField T="int" @bind-Value="_config.InferenceTimeoutSeconds" Label="@L["LocalAiRuntimePanel_InferenceTimeoutSeconds"].Value" Min="1" />
-                <AppNumericField T="int" @bind-Value="_config.MinimumFreeDiskMB" Label="@L["LocalAiRuntimePanel_MinimumFreeDiskMB"].Value" Min="256" />
-                <AppNumericField T="int" @bind-Value="_config.EnrichmentBatchSize" Label="@L["LocalAiRuntimePanel_EnrichmentBatchSize"].Value" Min="1" />
+                <AppNumericField @bind-Value="_config.IdleUnloadSeconds" Label="@L["LocalAiRuntimePanel_IdleUnloadSeconds"].Value" Min="1" />
+                <AppNumericField @bind-Value="_config.InferenceTimeoutSeconds" Label="@L["LocalAiRuntimePanel_InferenceTimeoutSeconds"].Value" Min="1" />
+                <AppNumericField @bind-Value="_config.MinimumFreeDiskMB" Label="@L["LocalAiRuntimePanel_MinimumFreeDiskMB"].Value" Min="256" />
+                <AppNumericField @bind-Value="_config.EnrichmentBatchSize" Label="@L["LocalAiRuntimePanel_EnrichmentBatchSize"].Value" Min="1" />
             </div>
             <SettingsSaveBar @ref="_saveBar" Saving="@_savingConfig" Disabled="@(!IsRuntimeValid)" Error="@_saveError" OnSave="SaveConfig" />
         }

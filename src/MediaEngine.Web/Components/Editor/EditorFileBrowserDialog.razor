@@ -72,11 +72,11 @@
                         else
                         {
                             <div class="tl-fbrowser__select">
-                                <AppSelect T="string" Value="@State.Where" ValueChanged="@(value => State.SetWhereAsync(value))" Options="@WhereChoices"
+                                <AppSelect Value="@State.Where" ValueChanged="@(value => State.SetWhereAsync(value))" Options="@WhereChoices"
                                            AriaLabel="@L["EditorBrowser_Where"].Value" />
                             </div>
                             <div class="tl-fbrowser__select">
-                                <AppSelect T="string" Value="@(State.TypeFilter ?? EditorFileBrowserRules.AllTypes)" ValueChanged="@(value => State.SetTypeAsync(value))" Options="@TypeChoices"
+                                <AppSelect Value="@(State.TypeFilter ?? EditorFileBrowserRules.AllTypes)" ValueChanged="@(value => State.SetTypeAsync(value))" Options="@TypeChoices"
                                            AriaLabel="@L["EditorBrowser_Type"].Value" />
                             </div>
                         }
@@ -149,9 +149,9 @@
                        Folders and files. A choice applies at once; the sheet closes with its X, Done, a swipe down or Escape. *@
                     <AppDialogFrame Open="true" Title="@L["EditorBrowser_Filters"].Value" DialogOptions="_sheetOptions" Class="tl-fbrowser-filters" OnCancel="@CloseFilters">
                         <div class="tl-fbrowser__filters" role="group" aria-label="@L["EditorBrowser_Filters"].Value" data-testid="file-browser-filters-sheet">
-                            <AppSelect T="string" Value="@State.Where" ValueChanged="@(value => State.SetWhereAsync(value))" Options="@WhereChoices"
+                            <AppSelect Value="@State.Where" ValueChanged="@(value => State.SetWhereAsync(value))" Options="@WhereChoices"
                                        Label="@L["EditorBrowser_Where"].Value" />
-                            <AppSelect T="string" Value="@(State.TypeFilter ?? EditorFileBrowserRules.AllTypes)" ValueChanged="@(value => State.SetTypeAsync(value))" Options="@TypeChoices"
+                            <AppSelect Value="@(State.TypeFilter ?? EditorFileBrowserRules.AllTypes)" ValueChanged="@(value => State.SetTypeAsync(value))" Options="@TypeChoices"
                                        Label="@L["EditorBrowser_Type"].Value" />
                             <EditorFileBrowserSidebar State="State" ReadOnly="ReadOnly" OmitWhere="true" />
                             <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Label="@L["Common_Done"].Value" data-testid="file-browser-filters-done" OnClick="CloseFilters" />

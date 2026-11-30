@@ -9,7 +9,6 @@
 @code {
     [Parameter] public string? Text { get; set; }
     [Parameter] public AppPlacement Placement { get; set; } = AppPlacement.Top;
-    [Parameter] public bool Arrow { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
     [Parameter] public string? Class { get; set; }
     /// <summary>A second line drawn in amber under the text (a caution such as "not undone automatically"); null for none.</summary>

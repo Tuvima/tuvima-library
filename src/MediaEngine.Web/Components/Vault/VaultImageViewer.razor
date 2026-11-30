@@ -65,14 +65,14 @@
                         <dt>@L["VaultImageViewer_TakenWith"]</dt><dd>@detail.Device</dd>
                     }
                 </dl>
-                <AppTextField T="string" @bind-Value="_tags" Label="@L["VaultImageViewer_TagsSeparatedByCommas"].Value" Variant="AppVariant.Outlined" Immediate="true" />
+                <AppTextField @bind-Value="_tags" Label="@L["VaultImageViewer_TagsSeparatedByCommas"].Value" Immediate="true" />
                 <div class="vault-viewer__actions">
                     <AppButton Label="@L["VaultImageViewer_SaveTags"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Size="AppControlSize.Compact"
                                Disabled="@_busy" OnClick="SaveTagsAsync" />
                     @if (_manualGalleries.Count > 0)
                     {
-                        <AppSelect T="string" Value="@_galleryChoice" ValueChanged="@(value => { _galleryChoice = value; return Task.CompletedTask; })"
-                                   Label="@L["VaultImageViewer_AddToGallery"].Value" Variant="AppVariant.Outlined">
+                        <AppSelect Value="@_galleryChoice" ValueChanged="@(value => { _galleryChoice = value; return Task.CompletedTask; })"
+                                   Label="@L["VaultImageViewer_AddToGallery"].Value">
                             <AppSelectItem T="string" Value="@(string.Empty)">@L["VaultImageViewer_ChooseAGallery"]</AppSelectItem>
                             @foreach (var gallery in _manualGalleries)
                             {

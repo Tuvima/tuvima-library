@@ -228,7 +228,6 @@ else
                     {
                         <AppCheckbox Value="@_selected.Contains(row.Id)"
                                      ValueChanged="@(on => SetSelectedAsync(row.Id, on))"
-                                     Dense="true"
                                      aria-label="@L["SongTable_SelectRow", row.Title].Value" />
                     }
                 </div>
@@ -556,7 +555,6 @@ else
                     <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                         <AppCheckbox Value="@_selected.Contains(row.Id)"
                                      ValueChanged="@(on => SetSelectedAsync(row.Id, on))"
-                                     Dense="true"
                                      aria-label="@L["SongTable_SelectRow", row.Title].Value" />
                     </span>
                 }

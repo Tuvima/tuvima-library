@@ -65,8 +65,8 @@
                    Disabled="@(_startQid is null && _endQid is null)">
             @L["Activity_Clear"]
         </AppButton>
-        <AppNumericField T="int" @bind-Value="_maxHops" Label="@L["PathFinderPanel_MaxHops"].Value"
-                         Min="2" Max="8" Class="tl-u-max-width-80px" Margin="AppMargin.Dense" Variant="AppVariant.Outlined" />
+        <AppNumericField @bind-Value="_maxHops" Label="@L["PathFinderPanel_MaxHops"].Value"
+                         Min="2" Max="8" Class="tl-u-max-width-80px" />
     </div>
 
     @* Results *@

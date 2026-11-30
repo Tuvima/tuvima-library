@@ -34,9 +34,6 @@
                Open="@EffectiveOpen"
                OpenChanged="OnOpenChanged"
                Placeholder="@EffectivePlaceholder"
-               Variant="@Variant"
-               Margin="@Margin"
-               Dense="@Dense"
                Disabled="@Disabled"
                FullWidth="@FullWidth"
                ToStringFunc="@ToStringFunc"
@@ -163,11 +160,7 @@
     [Parameter] public bool FullWidth { get; set; } = true;
     [Parameter] public Func<string?, string?>? ToStringFunc { get; set; }
     [Parameter] public AppControlSize Size { get; set; } = AppControlSize.Normal;
-    [Parameter] public AppVariant Variant { get; set; } = AppVariant.Outlined;
-    [Parameter] public AppMargin Margin { get; set; } = AppMargin.Dense;
-    [Parameter] public bool Dense { get; set; } = true;
     [Parameter] public string? PopoverClass { get; set; }
-    [Parameter] public string? T { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? InlineStyle { get; set; }
     [Parameter] public string Appearance { get; set; } = "standard";
