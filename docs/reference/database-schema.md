@@ -1442,19 +1442,6 @@ One row per file processed through the ingestion pipeline.
 | `pipeline_state` | TEXT | JSON snapshot of pipeline stage completion |
 | `created_at` | TEXT | Timestamp |
 
-### deferred_enrichment_queue
-
-Works queued for background enrichment (Pass 2).
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | TEXT | UUID, primary key |
-| `entity_id` | TEXT | |
-| `entity_type` | TEXT | |
-| `priority` | INTEGER | Lower = higher priority |
-| `queued_at` | TEXT | Timestamp |
-| `started_at` | TEXT | NULL until processing begins |
-
 ### review_queue
 
 Items the Engine could not confidently match and that require human review.
