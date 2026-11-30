@@ -32,7 +32,7 @@ public sealed class DropDeferredEnrichmentQueueUpgradeTests : IDisposable
     }
 
     [Fact]
-    public void UpgradedDataStore_LosesTheDeferredEnrichmentList_AndItsIndexes_AndKeepsEveryOtherRow()
+    public void UpgradedDataStore_WithRowsInTheDeferredEnrichmentList_LosesIt_AndItsIndexes_AndKeepsEveryOtherRow()
     {
         var all = DataStoreUpgradeCatalog.ForProduct();
         var step = all.Single(candidate => candidate.Name == StepName);
@@ -41,7 +41,9 @@ public sealed class DropDeferredEnrichmentQueueUpgradeTests : IDisposable
         Assert.Equal(1, TableCount(DroppedTable));
         Assert.NotEmpty(Query<string>($"SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = '{DroppedTable}';"));
 
+        Execute("INSERT INTO deferred_enrichment_queue (id, entity_id, media_type, created_at) VALUES (randomblob(16), randomblob(16), 'Books', '2026-11-01');");
         Execute("INSERT INTO qid_labels (qid, label, fetched_at, updated_at) VALUES ('Q1', 'Universe', '2026-11-01', '2026-11-01');");
+        Assert.Equal(1, Scalar<long>($"SELECT COUNT(*) FROM {DroppedTable};"));
 
         var result = _runner.Run(_connection, all, Options());
 

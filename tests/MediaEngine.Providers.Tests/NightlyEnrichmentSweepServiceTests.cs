@@ -4,6 +4,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using EntityAsset = MediaEngine.Domain.Entities.EntityAsset;
 
@@ -102,17 +103,116 @@ public sealed class NightlyEnrichmentSweepServiceTests
         Assert.True(ran);
     }
 
+    [Fact]
+    public async Task Loop_WithTwoPassOff_DoesNotSweepAtTheScheduledTime_AndChecksAgainInAMinute()
+    {
+        var images = new RecordingImages();
+        var recorder = new RecordingRecorder();
+        var service = NewService(
+            new MissingStillsAssets([Guid.NewGuid()]),
+            images,
+            recorder,
+            hydration: new HydrationSettings { TwoPassEnabled = false });
+
+        var wait = await service.RunOnceAsync(TwoOClock, CancellationToken.None);
+
+        Assert.Equal(TimeSpan.FromMinutes(1), wait);
+        Assert.Empty(recorder.TaskKeys);
+        Assert.Empty(images.EpisodeStillAssetIds);
+    }
+
+    [Fact]
+    public async Task Loop_WithTwoPassOn_SweepsAtTheScheduledTime_AndNotWhenNothingIsDue()
+    {
+        var images = new RecordingImages();
+        var recorder = new RecordingRecorder();
+        var service = NewService(
+            new MissingStillsAssets([Guid.NewGuid()]),
+            images,
+            recorder,
+            hydration: new HydrationSettings { TwoPassEnabled = true, Pass2IdleDelaySeconds = 7 });
+
+        var idleWait = await service.RunOnceAsync(new DateTime(2026, 11, 30, 12, 0, 0), CancellationToken.None);
+        Assert.Equal(TimeSpan.FromSeconds(7), idleWait);
+        Assert.Empty(recorder.TaskKeys);
+
+        var sweepWait = await service.RunOnceAsync(TwoOClock, CancellationToken.None);
+        Assert.Equal(TimeSpan.Zero, sweepWait);
+        Assert.Single(recorder.TaskKeys);
+        Assert.Single(images.EpisodeStillAssetIds);
+    }
+
+    [Fact]
+    public async Task Loop_WhenTheHydrationSettingsCannotBeRead_LogsAWarning_AndUsesTheDefaults()
+    {
+        var logger = new CapturingLogger();
+        var service = new NightlyEnrichmentSweepService(
+            new SettingsLoader(new MaintenanceSettings(), hydrationError: new IOException("hydration.json is locked")),
+            logger,
+            new RecordingRecorder(),
+            new MissingStillsAssets([]),
+            new RecordingImages());
+
+        var wait = await service.RunOnceAsync(TwoOClock, CancellationToken.None);
+
+        // The built-in defaults have two-pass on, so the pass carried on to the schedule check (the sweep ran).
+        Assert.Equal(TimeSpan.Zero, wait);
+        var warning = Assert.Single(logger.Warnings);
+        Assert.IsType<IOException>(warning.Exception);
+        Assert.Contains("hydration settings", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sweep_WhenTheScheduleCannotBeRead_LogsAWarning_AndTreatsTheSweepAsNotDue()
+    {
+        var logger = new CapturingLogger();
+        var recorder = new RecordingRecorder();
+        var service = new NightlyEnrichmentSweepService(
+            new SettingsLoader(new MaintenanceSettings(), maintenanceError: new IOException("maintenance.json is locked")),
+            logger,
+            recorder,
+            new MissingStillsAssets([Guid.NewGuid()]),
+            new RecordingImages());
+
+        var ran = await service.RunSweepIfDueAsync(TwoOClock, CancellationToken.None);
+
+        Assert.False(ran);
+        Assert.Empty(recorder.TaskKeys);
+        var warning = Assert.Single(logger.Warnings);
+        Assert.IsType<IOException>(warning.Exception);
+        Assert.Contains("schedule", warning.Message, StringComparison.Ordinal);
+    }
+
     private static NightlyEnrichmentSweepService NewService(
         IEntityAssetRepository assets,
         IImageEnrichmentService images,
         IRecurringTaskRecorder? recorder,
-        MaintenanceSettings? maintenance = null)
+        MaintenanceSettings? maintenance = null,
+        HydrationSettings? hydration = null)
         => new(
-            new SettingsLoader(maintenance ?? new MaintenanceSettings()),
+            new SettingsLoader(maintenance ?? new MaintenanceSettings(), hydration),
             NullLogger<NightlyEnrichmentSweepService>.Instance,
             recorder,
             assets,
             images);
+
+    /// <summary>Keeps the warnings a service logs so a test can check what was said and about which error.</summary>
+    private sealed class CapturingLogger : ILogger<NightlyEnrichmentSweepService>
+    {
+        public List<(string Message, Exception? Exception)> Warnings { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+            {
+                Warnings.Add((formatter(state, exception), exception));
+            }
+        }
+    }
 
     private sealed class RecordingRecorder : IRecurringTaskRecorder
     {
@@ -166,8 +266,12 @@ public sealed class NightlyEnrichmentSweepServiceTests
         public Task UpdateRenditionPathsAsync(Guid assetId, string? originalPath, string? tinyPath, string? smallPath, string? mediumPath, string? largePath, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
-    /// <summary>A configuration loader that only answers for maintenance settings; the sweep reads nothing else on this path.</summary>
-    private sealed class SettingsLoader(MaintenanceSettings maintenance) : IConfigurationLoader
+    /// <summary>A configuration loader that only answers for hydration and maintenance settings; the sweep reads nothing else on this path.</summary>
+    private sealed class SettingsLoader(
+        MaintenanceSettings maintenance,
+        HydrationSettings? hydration = null,
+        Exception? hydrationError = null,
+        Exception? maintenanceError = null) : IConfigurationLoader
     {
         public event EventHandler<ConfigurationFileChangedEventArgs>? ConfigurationChanged { add { } remove { } }
 
@@ -176,9 +280,9 @@ public sealed class NightlyEnrichmentSweepServiceTests
         public void SaveCore(CoreConfiguration config) { }
         public ScoringSettings LoadScoring() => new();
         public void SaveScoring(ScoringSettings settings) { }
-        public MaintenanceSettings LoadMaintenance() => maintenance;
+        public MaintenanceSettings LoadMaintenance() => maintenanceError is null ? maintenance : throw maintenanceError;
         public void SaveMaintenance(MaintenanceSettings settings) { }
-        public HydrationSettings LoadHydration() => new();
+        public HydrationSettings LoadHydration() => hydrationError is null ? hydration ?? new() : throw hydrationError;
         public void SaveHydration(HydrationSettings settings) { }
         public PipelineConfiguration LoadPipelines() => new();
         public void SavePipelines(PipelineConfiguration config) { }
