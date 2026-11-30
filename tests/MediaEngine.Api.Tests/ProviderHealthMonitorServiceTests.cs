@@ -6,7 +6,6 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Storage;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using ProviderConfiguration = MediaEngine.Domain.Configuration.ProviderConfiguration;
 
@@ -244,7 +243,6 @@ public sealed class ProviderHealthMonitorServiceTests : IDisposable
         new HandlerHttpClientFactory(_handler),
         new NullEvents(),
         NullLogger<ProviderHealthMonitorService>.Instance,
-        new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
         _loader,
         _activity);
 
