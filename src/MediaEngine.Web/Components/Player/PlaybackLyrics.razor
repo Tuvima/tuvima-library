@@ -46,7 +46,7 @@
                 case "about":
                     <div class="playback-lyrics__state" data-lyrics-state="about">
                         <PlaybackLyricsAbout />
-                        <AppNativeButton Type="button" Class="playback-lyrics__link" OnClick="CloseAbout">@L["Common_GoBack"]</AppNativeButton>
+                        <AppRowButton Bare Type="button" Class="playback-lyrics__link" OnClick="CloseAbout">@L["Common_GoBack"]</AppRowButton>
                     </div>
                     break;
                 case "loading":
@@ -105,7 +105,7 @@
                         }
                         else if (line.StartSeconds is double time)
                         {
-                            <AppNativeButton Type="button" Class="playback-lyrics__line"
+                            <AppRowButton Bare Type="button" Class="playback-lyrics__line"
                                              data-lyric-index="@index"
                                              AriaLabel="@L["PlaybackLyrics_SeekToLine", line.Text].Value" OnClick="@(() => SelectLineAsync(renderedSnapshot, time))">
                                 @if (line.Words is { Count: > 0 } words)
@@ -114,7 +114,7 @@
                                     { <span class="playback-lyrics__word" data-word-index="@wordIndex">@words[wordIndex].Text</span> }
                                 }
                                 else { @line.Text }
-                            </AppNativeButton>
+                            </AppRowButton>
                         }
                         else { <p class="playback-lyrics__line playback-lyrics__line--static">@line.Text</p> }
                     }
@@ -124,10 +124,10 @@
         @if (_needsReturn && View is "synced")
         {
             <div class="playback-lyrics__resume" data-lyrics-resume>
-                <AppNativeButton Type="button" Class="playback-lyrics__resume-chip" OnClick="FollowAsync">
+                <AppRowButton Bare Type="button" Class="playback-lyrics__resume-chip" OnClick="FollowAsync">
                     <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Play" />
                     <span>@L["PlaybackLyrics_ResumeFollowing"]</span>
-                </AppNativeButton>
+                </AppRowButton>
                 <p class="playback-lyrics__resume-hint">@L["PlaybackLyrics_SelectALine"]</p>
             </div>
         }

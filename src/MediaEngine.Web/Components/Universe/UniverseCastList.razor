@@ -5,7 +5,7 @@
 @* The people across every format of the Universe, with the characters they play and the source of each credit. A row is a
    plain link to the person's page; a host that wants something else (the "Also appears in" panel) listens to OnCastMemberSelected and the row becomes a
    button. The frame (border, background) is the list item's, and both kinds of row use the shared list-row button class
-   for padding, hover and focus ring, because the scoped styles of this file cannot reach the button inside AppNativeButton. *@
+   for padding, hover and focus ring, because the scoped styles of this file cannot reach the button inside AppRowButton. *@
 <ul class="universe-cast" aria-label="@L["Universe_ModeCast"].Value">
     @foreach (var row in Cast)
     {
@@ -13,9 +13,9 @@
         <li class="universe-cast__item" @key="member.PersonId">
             @if (OnCastMemberSelected.HasDelegate)
             {
-                <AppNativeButton Type="button" Class="tl-list-item-button universe-cast__row" OnClick="@(() => OnCastMemberSelected.InvokeAsync(member))">
+                <AppRowButton Bare Type="button" Class="tl-list-item-button universe-cast__row" OnClick="@(() => OnCastMemberSelected.InvokeAsync(member))">
                     @RowContent(row)
-                </AppNativeButton>
+                </AppRowButton>
             }
             else
             {

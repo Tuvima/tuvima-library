@@ -32,7 +32,7 @@ else
                                          Color="AppColor.Primary"
                                          Class="vct-checkbox" />
                         </span>
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="vmt-group-toggle"
                                          aria-expanded="@(IsGroupExpanded(group.Key) ? "true" : "false")"
                                          OnClick="@(() => ToggleGroup(group.Key))">
@@ -41,7 +41,7 @@ else
                             <span class="vmt-group-label">@group.Label</span>
                             <span class="vmt-group-line"></span>
                             <span class="vmt-group-count">@group.Items.Count items</span>
-                        </AppNativeButton>
+                        </AppRowButton>
                     </div>
                     @if (IsGroupExpanded(group.Key))
                     {

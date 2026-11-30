@@ -14,8 +14,8 @@
            carries the Chapter | Whole book choice, the label itself switches it when the host listens. *@
         @if (LabelClick.HasDelegate)
         {
-            <AppNativeButton Type="button" Class="playback-seek-rail__label playback-seek-rail__label--action" OnClick="@(() => LabelClick.InvokeAsync())" AriaLabel="@($"{Label}. {LabelAction}")"
-                             data-overflow-tooltip="@Label">@Label</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="playback-seek-rail__label playback-seek-rail__label--action" OnClick="@(() => LabelClick.InvokeAsync())" AriaLabel="@($"{Label}. {LabelAction}")"
+                             data-overflow-tooltip="@Label">@Label</AppRowButton>
         }
         else
         {

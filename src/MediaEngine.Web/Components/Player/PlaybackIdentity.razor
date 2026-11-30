@@ -11,7 +11,7 @@
     {
         @* The phone's collapsed bar: a tap anywhere on the artwork or the text expands the player (unified player v2 D26), so the names are plain text here
            (a link inside a button is not allowed, and the person is not asking for the page). *@
-        <AppNativeButton @ref="_artworkButton" Type="button" Class="playback-identity__expand" OnClick="ArtworkClick" AriaLabel="@($"{ArtworkLabel}, {Identity.Title}")" data-playback-expand>
+        <AppRowButton Bare @ref="_artworkButton" Type="button" Class="playback-identity__expand" OnClick="ArtworkClick" AriaLabel="@($"{ArtworkLabel}, {Identity.Title}")" data-playback-expand>
             @if (ShowArtwork)
             {
                 <span class="@ArtworkClass" data-playback-artwork="@ArtworkState">@ArtworkImage</span>
@@ -32,7 +32,7 @@
                     <span class="playback-identity__error" role="status">@ErrorText</span>
                 }
             </span>
-        </AppNativeButton>
+        </AppRowButton>
     }
     else
     {
@@ -40,7 +40,7 @@
     {
         @if (ArtworkClick.HasDelegate)
         {
-            <AppNativeButton @ref="_artworkButton" Type="button" Class="@ArtworkClass" OnClick="ArtworkClick" AriaLabel="@ArtworkLabel" data-playback-artwork="@ArtworkState">@ArtworkImage</AppNativeButton>
+            <AppRowButton Bare @ref="_artworkButton" Type="button" Class="@ArtworkClass" OnClick="ArtworkClick" AriaLabel="@ArtworkLabel" data-playback-artwork="@ArtworkState">@ArtworkImage</AppRowButton>
         }
         else
         {
@@ -110,7 +110,7 @@
     /// <summary>Shown under the second line in the error color when playback failed.</summary>
     [Parameter] public string? ErrorText { get; set; }
 
-    private AppNativeButton? _artworkButton;
+    private AppRowButton? _artworkButton;
     private string? _failedSource;
 
     /// <summary>The artwork button, so a host can anchor a panel to it or return focus to it.</summary>

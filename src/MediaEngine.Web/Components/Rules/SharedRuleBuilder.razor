@@ -32,10 +32,10 @@
                 {
                     <div class="collection-rule-builder__join" role="group" aria-label="@L["SharedRuleBuilder_RelationshipToPrecedingGroup"].Value">
                         <span>@L["SharedRuleBuilder_CombineGroupsWith"]</span>
-                        <AppNativeButton Type="button" Class="@(group.JoinWithPrevious == "and" ? "is-selected" : null)"
-                                         OnClick="@(() => SetGroupJoinAsync(group, "and"))">@L["SharedRuleBuilder_AND"]</AppNativeButton>
-                        <AppNativeButton Type="button" Class="@(group.JoinWithPrevious != "and" ? "is-selected" : null)"
-                                         OnClick="@(() => SetGroupJoinAsync(group, "or"))">@L["SharedRuleBuilder_OR"]</AppNativeButton>
+                        <AppRowButton Bare Type="button" Class="@(group.JoinWithPrevious == "and" ? "is-selected" : null)"
+                                         OnClick="@(() => SetGroupJoinAsync(group, "and"))">@L["SharedRuleBuilder_AND"]</AppRowButton>
+                        <AppRowButton Bare Type="button" Class="@(group.JoinWithPrevious != "and" ? "is-selected" : null)"
+                                         OnClick="@(() => SetGroupJoinAsync(group, "or"))">@L["SharedRuleBuilder_OR"]</AppRowButton>
                     </div>
                 }
 
@@ -55,10 +55,10 @@
                             <strong>@L["SharedRuleBuilder_Group", groupIndex + 1]</strong>
                         </div>
                         <div class="collection-rule-builder__group-mode" role="group" aria-label="@L["SharedRuleBuilder_GroupMatchMode"].Value">
-                            <AppNativeButton Type="button" Class="@(group.MatchMode == "all" ? "is-selected" : null)"
-                                             OnClick="@(() => SetGroupModeAsync(group, "all"))">@L["SharedRuleBuilder_MatchALL"]</AppNativeButton>
-                            <AppNativeButton Type="button" Class="@(group.MatchMode == "any" ? "is-selected" : null)"
-                                             OnClick="@(() => SetGroupModeAsync(group, "any"))">@L["SharedRuleBuilder_MatchANY"]</AppNativeButton>
+                            <AppRowButton Bare Type="button" Class="@(group.MatchMode == "all" ? "is-selected" : null)"
+                                             OnClick="@(() => SetGroupModeAsync(group, "all"))">@L["SharedRuleBuilder_MatchALL"]</AppRowButton>
+                            <AppRowButton Bare Type="button" Class="@(group.MatchMode == "any" ? "is-selected" : null)"
+                                             OnClick="@(() => SetGroupModeAsync(group, "any"))">@L["SharedRuleBuilder_MatchANY"]</AppRowButton>
                         </div>
                         @if (MoveButtons && Definition.Groups.Count > 1)
                         {
@@ -696,21 +696,21 @@
         <nav class="collection-rule-builder__picker-families" aria-label="Rule families">
             @foreach (var category in Catalog.Categories)
             {
-                <AppNativeButton Type="button" Class="@(category.Key == _pickerCategory ? "is-selected" : null)"
+                <AppRowButton Bare Type="button" Class="@(category.Key == _pickerCategory ? "is-selected" : null)"
                                  OnClick="@(() => SelectPickerCategory(category.Key))">
                     <AppMaterialIcon Icon="@category.Icon" /><span>@category.Label</span>
-                </AppNativeButton>
+                </AppRowButton>
             }
         </nav>
         <div class="collection-rule-builder__picker-options">
             @foreach (var option in PickerFields)
             {
-                <AppNativeButton Type="button" Class="collection-rule-builder__picker-option"
+                <AppRowButton Bare Type="button" Class="collection-rule-builder__picker-option"
                                  OnClick="@(() => SelectFieldAsync(option))">
                     <AppMaterialIcon Icon="@option.Icon" />
                     <span><strong>@option.Label</strong><small>@option.Description</small></span>
                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" />
-                </AppNativeButton>
+                </AppRowButton>
             }
         </div>
     </div>;

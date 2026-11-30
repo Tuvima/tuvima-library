@@ -240,8 +240,8 @@
       "app-dialog-shell__back",
       "app-dialog-shell__close"
     ],
-    "src/MediaEngine.Web/Components/Shared/AppSearchFilterRow.razor": [
-      "app-search-filter-row__search"
+    "src/MediaEngine.Web/Components/Shared/AppFilterRow.razor": [
+      "app-filter-row__search"
     ],
     "src/MediaEngine.Web/Components/Shared/DeleteFromLibraryDialog.razor": [
       "delete-library__more"
@@ -253,11 +253,8 @@
     "src/MediaEngine.Web/Components/Shared/Providers/ProviderOnboardingDialog.razor": [
       "provider-onboarding__failure"
     ],
-    "src/MediaEngine.Web/Components/Shared/Shell/AppPageHeader.razor": [
-      "app-page-header__title"
-    ],
     "src/MediaEngine.Web/Components/Shared/Shell/SidebarPageHeader.razor": [
-      "sidebar-page-header"
+      "app-page-header__title"
     ],
     "src/MediaEngine.Web/Components/Universe/AdaptationTreeNode.razor": [
       "adaptation-node"

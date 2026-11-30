@@ -16,10 +16,10 @@
                     {
                         <div class="prm__divider" role="separator"></div>
                     }
-                    <AppNativeButton Type="button" Class="prm__row" role="menuitem" Disabled="@chosen.Disabled" data-playback-row-action="@chosen.Key" OnClick="@(() => ChooseAsync(chosen))">
+                    <AppRowButton Bare Type="button" Class="prm__row" role="menuitem" Disabled="@chosen.Disabled" data-playback-row-action="@chosen.Key" OnClick="@(() => ChooseAsync(chosen))">
                         <PlaybackUtilityGlyph Glyph="@chosen.Glyph" />
                         <span class="prm__label">@chosen.Label</span>
-                    </AppNativeButton>
+                    </AppRowButton>
                 }
             </div>
         </ChildContent>

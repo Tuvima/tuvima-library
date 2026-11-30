@@ -132,7 +132,7 @@
                 @foreach (var character in SeenElsewhere)
                 {
                     <li>
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="companion__row"
                                          AriaLabel="@($"{character.Name} also appears in {character.OtherWorkCount} other works")"
                                          OnClick="@(() => OnOpenAlsoAppearsIn.InvokeAsync(character))">
@@ -141,7 +141,7 @@
                                 <span class="companion__character-detail">@L["CompanionScreen_AlsoIn", OtherWorks(character.OtherWorkCount)]</span>
                             </span>
                             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" />
-                        </AppNativeButton>
+                        </AppRowButton>
                     </li>
                 }
             </ul>

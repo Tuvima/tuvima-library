@@ -80,10 +80,10 @@
         @<div class="stp__footer" data-sleep-footer>
             @if (State.Mode == AudiobookSleepTimerModes.Timer)
             {
-                <AppNativeButton Type="button" Class="stp__extend" data-sleep-extend OnClick="ExtendAsync">@L["SleepTimer_AddFive"]</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="stp__extend" data-sleep-extend OnClick="ExtendAsync">@L["SleepTimer_AddFive"]</AppRowButton>
             }
             <span class="stp__spacer"></span>
-            <AppNativeButton Type="button" Class="stp__cancel" data-sleep-cancel OnClick="CancelAsync">@L["SleepTimer_Cancel"]</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="stp__cancel" data-sleep-cancel OnClick="CancelAsync">@L["SleepTimer_Cancel"]</AppRowButton>
         </div>;
 
     // "+5 minutes" sets a new timer at what is left plus five minutes through the same set action as every other choice.

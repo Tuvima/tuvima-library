@@ -4,9 +4,9 @@
 @* One full-width row of Add library's area and kind steps and of the file-drop kind window (setup and libraries fixes D5): the icon on a square tinted in the
    area's colour, the name and one line saying what belongs there. Nothing is hidden behind a hover or a tooltip, because the row already says it. A row that
    cannot be chosen is greyed and carries its one action at the end ("Add a folder to Movies instead"). The pick button's own styles are in app.css
-   (an AppNativeButton root takes no scoped style). *@
+   (an AppRowButton root takes no scoped style). *@
 <div class="@RootClass" data-choice-row="@Key">
-    <AppNativeButton Type="button"
+    <AppRowButton Bare Type="button"
                      Class="@PickClass"
                      aria-pressed="@(Selected ? "true" : "false")"
                      aria-disabled="@(Disabled ? "true" : null)"
@@ -24,7 +24,7 @@
         {
             <span class="lib-row__chevron" aria-hidden="true" data-row-chevron><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" /></span>
         }
-    </AppNativeButton>
+    </AppRowButton>
     @if (HasTrailing)
     {
         <span class="lib-row__action">

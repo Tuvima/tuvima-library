@@ -4,7 +4,7 @@ namespace MediaEngine.Web.Tests;
 
 /// <summary>
 /// A filter row never mixes controls that draw a label above themselves with controls that do not: the labelled ones sit lower
-/// than their neighbours. Inside the shared <c>AppFilterRow</c> (and <c>AppSearchFilterRow</c>) every select and text box therefore
+/// than their neighbours. Inside the shared <c>AppFilterRow</c> (with or without its search field) every select and text box therefore
 /// carries <c>HideLabel="true"</c>; its closed value says what it is and its label stays for screen readers.
 /// </summary>
 public sealed class FilterRowGuardrailTests
@@ -14,7 +14,7 @@ public sealed class FilterRowGuardrailTests
         "src", "MediaEngine.Web", "Components");
 
     private static readonly Regex Row = new(
-        @"<(?<tag>AppFilterRow|AppSearchFilterRow)\b.*?</\k<tag>>", RegexOptions.Singleline | RegexOptions.Compiled);
+        @"<(?<tag>AppFilterRow)\b.*?</\k<tag>>", RegexOptions.Singleline | RegexOptions.Compiled);
 
     private static readonly Regex Control = new(
         @"<(?<name>AppSelect|AppTextField|AppSearchField|AppDatePicker)\b(?<attrs>[^>]*?)/?>", RegexOptions.Singleline | RegexOptions.Compiled);

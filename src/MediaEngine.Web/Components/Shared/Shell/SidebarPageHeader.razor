@@ -1,7 +1,42 @@
 ﻿@namespace MediaEngine.Web.Components.Shared.Shell
 
-<AppPageHeader Eyebrow="@Eyebrow" Title="@Title" Subtitle="@Subtitle" Status="@Status"
-               Healthy="@Healthy" Metadata="@Metadata" Actions="@Actions" TitleAccessory="@TitleAccessory" Class="sidebar-page-header" />
+<header class="app-page-header sidebar-page-header">
+    <div class="app-page-header__copy">
+        @if (!string.IsNullOrWhiteSpace(Eyebrow))
+        {
+            <div class="app-page-header__eyebrow">@Eyebrow</div>
+        }
+        @if (TitleAccessory is not null)
+        {
+            <div class="app-page-header__title-row">
+                <AppCssElement Tag="h1" Class="app-page-header__title">@Title</AppCssElement>
+                @TitleAccessory
+            </div>
+        }
+        else
+        {
+            <AppCssElement Tag="h1" Class="app-page-header__title">@Title</AppCssElement>
+        }
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <p>@Subtitle</p>
+        }
+        @if (Metadata is not null)
+        {
+            <div class="app-page-header__metadata">@Metadata</div>
+        }
+    </div>
+    @if (Actions is not null || !string.IsNullOrWhiteSpace(Status))
+    {
+        <div class="app-page-header__actions">
+            @if (!string.IsNullOrWhiteSpace(Status))
+            {
+                <AppStatusBadge Text="@Status" Tone="@(Healthy ? AppUiTone.Success : AppUiTone.Warning)" />
+            }
+            @Actions
+        </div>
+    }
+</header>
 
 @code {
     [Parameter] public string? Eyebrow { get; set; }
@@ -11,5 +46,6 @@
     [Parameter] public bool Healthy { get; set; }
     [Parameter] public RenderFragment? Metadata { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
+    /// <summary>Something that sits right beside the title, such as a rename pencil.</summary>
     [Parameter] public RenderFragment? TitleAccessory { get; set; }
 }

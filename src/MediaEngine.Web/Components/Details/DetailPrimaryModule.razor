@@ -11,7 +11,7 @@
     <div id="detail-primary-module" class="@RootClass">
         @* No heading text on any details page (issue 1172): the dropdowns say which group this is and the count sits under the list. Only a row's filters keep a line. *@
         <div class="tl-detail-primary-module__frame">
-            <AppCollapsibleRow Title="@RowTitle"
+            <AppSectionRow Title="@RowTitle"
                                HideTitle="true"
                                Actions="@ModuleControls">
                 <div class="tl-detail-primary-module__viewport">
@@ -70,7 +70,7 @@
                 {
                     <DetailOwnedLine Text="@OwnedLineText" />
                 }
-            </AppCollapsibleRow>
+            </AppSectionRow>
         </div>
     </div>
 }
@@ -240,7 +240,7 @@
                 <div class="tl-detail-primary-module__filters" aria-label="Filter works by library lane">
                     @foreach (var lane in DisplayedLaneOptions)
                     {
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="@FilterClass(_selectedLane, lane.Key)"
                                          Disabled="@(lane.Count == 0)"
                                          OnClick="@(() => SelectLane(lane.Key))"
@@ -251,7 +251,7 @@
                             }
                             <span class="tl-detail-primary-module__filter-label">@lane.Label</span>
                             <span class="tl-detail-primary-module__filter-count">@lane.Count</span>
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                 </div>
             }

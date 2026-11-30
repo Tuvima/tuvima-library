@@ -16,7 +16,7 @@
                 @foreach (var bucket in Buckets.Where(bucket => bucket.AssetCount > 0))
                 {
                     var detail = $"{bucket.Start:MMM d, yyyy}–{BucketEnd(bucket).AddTicks(-1):MMM d, yyyy} · {bucket.AssetCount:N0} items · {bucket.ImageCount:N0} photos · {bucket.VideoCount:N0} videos";
-                    <AppNativeButton Type="button" Class="@BarClass(bucket)" InlineStyle="@BarStyle(bucket)" AriaLabel="@detail" @onmouseenter="@(() => _hovered = bucket)" @onmouseleave="@(() => _hovered = null)" @onfocus="@(() => _hovered = bucket)" @onblur="@(() => _hovered = null)"><span></span></AppNativeButton>
+                    <AppRowButton Bare Type="button" Class="@BarClass(bucket)" InlineStyle="@BarStyle(bucket)" AriaLabel="@detail" @onmouseenter="@(() => _hovered = bucket)" @onmouseleave="@(() => _hovered = null)" @onfocus="@(() => _hovered = bucket)" @onblur="@(() => _hovered = null)"><span></span></AppRowButton>
                 }
                 @if (_hovered is { } hovered)
                 {
@@ -43,7 +43,7 @@
             <div class="places-timeline__controls" role="group" aria-label="@L["ViewPlacesTimeline_TimelineGranularity"].Value">
                 @foreach (var option in new[] { "year", "month", "day" })
                 {
-                    <AppNativeButton Type="button" Class="@(Resolution == option ? "is-active" : null)" aria-pressed="@(Resolution == option ? "true" : "false")" OnClick="@(_ => OnResolutionChanged.InvokeAsync(option))">@CultureInfo.CurrentCulture.TextInfo.ToTitleCase(option)</AppNativeButton>
+                    <AppRowButton Bare Type="button" Class="@(Resolution == option ? "is-active" : null)" aria-pressed="@(Resolution == option ? "true" : "false")" OnClick="@(_ => OnResolutionChanged.InvokeAsync(option))">@CultureInfo.CurrentCulture.TextInfo.ToTitleCase(option)</AppRowButton>
                 }
             </div>
             </div>

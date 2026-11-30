@@ -144,7 +144,7 @@
                                               aria-label="@item.MetaAriaLabel">@item.Meta</span>
                                     }
                                 </a>
-                                <AppNativeButton Type="button"
+                                <AppRowButton Bare Type="button"
                                                  Class="media-section-shell__rail-chevron-button"
                                                  AriaLabel="@(expanded ? $"Collapse {item.Label}" : $"Expand {item.Label}")"
                                                  aria-expanded="@(expanded ? "true" : "false")"
@@ -153,7 +153,7 @@
                                     <AppMaterialIcon Icon="@(expanded ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)"
                                              Class="media-section-shell__rail-chevron"
                                              aria-hidden="true" />
-                                </AppNativeButton>
+                                </AppRowButton>
                             </div>
 
                             @if (expanded)
@@ -177,11 +177,11 @@
                                                 <div class="media-section-shell__swipe-actions" aria-hidden="@(_swipedRoute == child.Route ? "false" : "true")">
                                                     @if (management.CanRename && !InReorder(management))
                                                     {
-                                                        <AppNativeButton Type="button" Class="is-rename" AriaLabel="@($"Rename {child.Label}")" OnClick="@(_ => BeginRename(child))">@L["Common_Rename"]</AppNativeButton>
+                                                        <AppRowButton Bare Type="button" Class="is-rename" AriaLabel="@($"Rename {child.Label}")" OnClick="@(_ => BeginRename(child))">@L["Common_Rename"]</AppRowButton>
                                                     }
                                                     @if (management.CanDelete && !InReorder(management))
                                                     {
-                                                        <AppNativeButton Type="button" Class="is-delete" AriaLabel="@($"Delete {child.Label}")" OnClick="@(_ => BeginDelete(child))">@L["Common_Delete"]</AppNativeButton>
+                                                        <AppRowButton Bare Type="button" Class="is-delete" AriaLabel="@($"Delete {child.Label}")" OnClick="@(_ => BeginDelete(child))">@L["Common_Delete"]</AppRowButton>
                                                     }
                                                 </div>
                                                 <div class="media-section-shell__managed-main @(management.CanReorder && InReorder(management) ? "has-grip" : null)">
@@ -200,13 +200,13 @@
                                                     {
                                                         @if (management.CanReorder && InReorder(management))
                                                         {
-                                                            <AppNativeButton Type="button"
+                                                            <AppRowButton Bare Type="button"
                                                                              Class="media-section-shell__drag-handle"
                                                                              draggable="true"
                                                                              data-playlist-reorder-handle="true"
                                                                              AriaLabel="@($"Drag to reorder {child.Label}")"
                                                                              @ondragstart="@(() => BeginReorder(child))"
-                                                                             @ondragend="EndReorder"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DragIndicator" /></AppNativeButton>
+                                                                             @ondragend="EndReorder"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DragIndicator" /></AppRowButton>
                                                         }
                                                         <a id="@ItemId(child)"
                                                            href="@child.Route"
@@ -298,11 +298,11 @@
                             <div class="media-section-shell__swipe-actions" aria-hidden="@(_swipedRoute == item.Route ? "false" : "true")">
                                 @if (management.CanRename && !InReorder(management))
                                 {
-                                    <AppNativeButton Type="button" Class="is-rename" AriaLabel="@($"Rename {item.Label}")" OnClick="@(_ => BeginRename(item))">@L["Common_Rename"]</AppNativeButton>
+                                    <AppRowButton Bare Type="button" Class="is-rename" AriaLabel="@($"Rename {item.Label}")" OnClick="@(_ => BeginRename(item))">@L["Common_Rename"]</AppRowButton>
                                 }
                                 @if (management.CanDelete && !InReorder(management))
                                 {
-                                    <AppNativeButton Type="button" Class="is-delete" AriaLabel="@($"Delete {item.Label}")" OnClick="@(_ => BeginDelete(item))">@L["Common_Delete"]</AppNativeButton>
+                                    <AppRowButton Bare Type="button" Class="is-delete" AriaLabel="@($"Delete {item.Label}")" OnClick="@(_ => BeginDelete(item))">@L["Common_Delete"]</AppRowButton>
                                 }
                             </div>
                             <div class="media-section-shell__managed-main @(management.CanReorder && InReorder(management) ? "has-grip" : null)">
@@ -321,13 +321,13 @@
                                 {
                                     @if (management.CanReorder && InReorder(management))
                                     {
-                                        <AppNativeButton Type="button"
+                                        <AppRowButton Bare Type="button"
                                                          Class="media-section-shell__drag-handle"
                                                          draggable="true"
                                                          data-playlist-reorder-handle="true"
                                                          AriaLabel="@($"Drag to reorder {item.Label}")"
                                                          @ondragstart="@(() => BeginReorder(item))"
-                                                         @ondragend="EndReorder"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DragIndicator" /></AppNativeButton>
+                                                         @ondragend="EndReorder"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DragIndicator" /></AppRowButton>
                                     }
                                     <a id="@ItemId(item)"
                                        href="@item.Route"

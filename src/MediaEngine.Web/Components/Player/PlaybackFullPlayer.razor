@@ -22,9 +22,9 @@
                    data-playback-full data-playback-media="@MediaName" @onkeydown="HandleKeyDown" @ref="_section">
         <header class="playback-full__top">
             <AppTooltip Text="@L["PlaybackFullPlayer_CollapsePlayer"].Value">
-                <AppNativeButton Type="button" Class="playback-full__collapse" AriaLabel="@L["PlaybackFullPlayer_CollapsePlayer"].Value" OnClick="CollapseAsync" data-playback-full-collapse>
+                <AppRowButton Bare Type="button" Class="playback-full__collapse" AriaLabel="@L["PlaybackFullPlayer_CollapsePlayer"].Value" OnClick="CollapseAsync" data-playback-full-collapse>
                     <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.ChevronDown" />
-                </AppNativeButton>
+                </AppRowButton>
             </AppTooltip>
             <span class="playback-full__from" data-playback-full-from data-overflow-tooltip="@PlayingFrom">@PlayingFrom</span>
             <PlaybackItemMenu @ref="_itemMenu" Media="@Media" Item="@item" Surface="dock" Snapshot="@Snapshot" Commands="@Commands" IsCurrent="@IsCurrent"

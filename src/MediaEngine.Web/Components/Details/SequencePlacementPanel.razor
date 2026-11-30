@@ -193,7 +193,7 @@
     @if (AlsoItems.Count > 0)
     {
     <div class="tl-series-detail__also">
-    <AppCollapsibleRow Title="@L["SequencePlacementPanel_AlsoInThisWorld"].Value" Summary="@AlsoSummary" HeadingLevel="3">
+    <AppSectionRow Title="@L["SequencePlacementPanel_AlsoInThisWorld"].Value" Summary="@AlsoSummary" HeadingLevel="3">
         @foreach (var row in AlsoRows)
         {
         <div class="tl-series-detail__carousel">
@@ -208,7 +208,7 @@
             </AppCssElement>
         </div>
         }
-    </AppCollapsibleRow>
+    </AppSectionRow>
     </div>
     }
 

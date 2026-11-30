@@ -294,11 +294,11 @@ else
         }
         else
         {
-            <AppSearchFilterRow Search="@_search"
-                                SearchChanged="@(value => Narrow(() => _search = value))"
-                                Placeholder="@L["PluginSettingsTab_SearchPluginsByNameOr"].Value"
-                                Narrowed="@Narrowed"
-                                OnClear="@ClearFilters">
+            <AppFilterRow Search="@_search"
+                          SearchChanged="@(value => Narrow(() => _search = value))"
+                          Placeholder="@L["PluginSettingsTab_SearchPluginsByNameOr"].Value"
+                          Narrowed="@Narrowed"
+                          OnClear="@ClearFilters">
                 <AppTickMenu Label="Status" Options="@StatusOptions" Selected="@_statusTicks"
                              SelectedChanged="@(ticks => Narrow(() => _statusTicks = ticks))" />
                 <AppTickMenu Label="Show" Options="@ShowOptions" Selected="@_showTicks"
@@ -306,7 +306,7 @@ else
                 <AppSelect Label="Sort" HideLabel="true" Value="@_sort" Options="@SortOptions" Native="true" FullWidth="false"
                            ValueChanged="@(value => Narrow(() => _sort = value ?? "name"))" />
                 <AppLayoutSwitch StorageKey="tuvima.plugins.layout" Value="@_layout" ValueChanged="@(value => _layout = value)" AriaLabel="Plugins layout" />
-            </AppSearchFilterRow>
+            </AppFilterRow>
             <AppCountTabs Tabs="@CategoryTabs()" Selected="@_categoryTab" AriaLabel="Plugin categories"
                           SelectedChanged="@(key => Narrow(() => _categoryTab = key))" />
             var visible = VisiblePlugins();

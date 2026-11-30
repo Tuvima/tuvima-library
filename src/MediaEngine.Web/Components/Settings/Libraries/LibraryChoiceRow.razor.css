@@ -1,5 +1,5 @@
 /* One full-width row (setup and libraries fixes D5, mock "rows of Add library"): a 48 px icon tile in the area's colour, the name and one line, the same height for every row.
-   The pick button is an AppNativeButton root, so its styles (.lib-row__pick) live in app.css. */
+   The pick button is an AppRowButton root, so its styles (.lib-row__pick) live in app.css. */
 .lib-row {
     --lib-row-tone: var(--tl-text-secondary);
     display: grid;

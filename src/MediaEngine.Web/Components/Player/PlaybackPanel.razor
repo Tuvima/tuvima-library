@@ -17,10 +17,10 @@
     @if (TriggerContent is not null)
     {
         <AppTooltip Text="@(TriggerLabel ?? Title)" Suppressed="@IsOpen">
-            <AppNativeButton @ref="_triggerButton" Class="@($"playback-popover-trigger {TriggerClass}")" AriaLabel="@(TriggerLabel ?? Title)" Disabled="@Disabled"
+            <AppRowButton Bare @ref="_triggerButton" Class="@($"playback-popover-trigger {TriggerClass}")" AriaLabel="@(TriggerLabel ?? Title)" Disabled="@Disabled"
                              aria-haspopup="dialog" aria-expanded="@(IsOpen ? "true" : "false")" aria-controls="@PanelId">
                 @TriggerContent
-            </AppNativeButton>
+            </AppRowButton>
         </AppTooltip>
     }
     @if (_renderOpen)
@@ -152,14 +152,14 @@
     private RenderFragment? CurrentFooter => Navigator.Current is { } view ? view.Footer : Footer;
     private RenderFragment HeaderButton(PlaybackUtilityGlyphKind glyph, string label, string cssClass, EventCallback onClick) =>
         @<AppTooltip Text="@label">
-            <AppNativeButton Type="button" Class="@cssClass" AriaLabel="@label" OnClick="onClick">
+            <AppRowButton Bare Type="button" Class="@cssClass" AriaLabel="@label" OnClick="onClick">
                 <PlaybackUtilityGlyph Glyph="glyph" />
-            </AppNativeButton>
+            </AppRowButton>
         </AppTooltip>;
     private EventCallback SheetBack => Navigator.Depth > 0 || OnBack.HasDelegate ? EventCallback.Factory.Create(this, BackAsync) : default;
     private bool IsOpen => _tools?.IsOpen(EffectiveToolId) == true;
     private ElementReference _root, _panel;
-    private AppNativeButton? _triggerButton;
+    private AppRowButton? _triggerButton;
     public ElementReference? TriggerElement => Trigger ?? _triggerButton?.Element;
     private PlaybackTransientToolCoordinator? _tools;
     private IJSObjectReference? _module;

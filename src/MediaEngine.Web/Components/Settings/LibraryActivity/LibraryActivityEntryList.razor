@@ -63,11 +63,11 @@
                             <span class="lact-batch__name">
                                 @if (collection)
                                 {
-                                    <AppNativeButton Type="button" Class="lact-batch__toggle" OnClick="@(() => Toggle(group.GroupKey))"
+                                    <AppRowButton Bare Type="button" Class="lact-batch__toggle" OnClick="@(() => Toggle(group.GroupKey))"
                                                      aria-expanded="@(expanded ? "true" : "false")" data-testid="lact-batch-toggle"
                                                      AriaLabel="@L[expanded ? "LibraryActivity_HideFiles" : "LibraryActivity_ShowFiles", group.Title].Value">
                                         <AppMaterialIcon Icon="@(expanded ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)" Size="AppIconSize.Control20" />
-                                    </AppNativeButton>
+                                    </AppRowButton>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(group.Route))
                                 {
@@ -178,13 +178,13 @@
     {
         var active = _sort == sort;
         <th scope="col" class="@cssClass @(active ? "is-sorted" : null)" aria-sort="@(active ? (_descending ? "descending" : "ascending") : "none")">
-            <AppNativeButton Type="button" Class="lact-batch__sort" OnClick="@(() => SortBy(sort))" data-testid="@($"lact-sort-{key}")">
+            <AppRowButton Bare Type="button" Class="lact-batch__sort" OnClick="@(() => SortBy(sort))" data-testid="@($"lact-sort-{key}")">
                 <span>@label</span>
                 @if (active)
                 {
                     <AppMaterialIcon Icon="@(_descending ? AppMaterialIcons.Outlined.ArrowDownward : AppMaterialIcons.Outlined.ArrowUpward)" Size="AppIconSize.Inline16" data-testid="lact-sort-arrow" />
                 }
-            </AppNativeButton>
+            </AppRowButton>
         </th>;
     };
 

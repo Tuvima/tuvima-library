@@ -71,8 +71,8 @@
                 else if (tool.Key == PlaybackControlKey.Speed)
                 {
                     <AppTooltip Text="@tool.AriaLabel">
-                        <AppNativeButton Type="button" Class="@($"playback-popover-trigger playback-shell__chip{(tool.IsActive ? " is-on" : null)}")" AriaLabel="@tool.AriaLabel"
-                                         OnClick="@(() => OnTool.InvokeAsync(new PlaybackControlActivation(tool, default)))">@tool.ValueText</AppNativeButton>
+                        <AppRowButton Bare Type="button" Class="@($"playback-popover-trigger playback-shell__chip{(tool.IsActive ? " is-on" : null)}")" AriaLabel="@tool.AriaLabel"
+                                         OnClick="@(() => OnTool.InvokeAsync(new PlaybackControlActivation(tool, default)))">@tool.ValueText</AppRowButton>
                     </AppTooltip>
                 }
                 else

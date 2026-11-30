@@ -137,7 +137,7 @@
 
 /* The persistent bar's Play (unified player v2 D6; sizes from --playback-play-glyph and --playback-play-target, 40 px in 56 px since
    video player follow-ups D1). A stroke glyph in a square target. No ring, no glow, no lift; the shared hover,
-   pressed, disabled and focus states of the other bar buttons. The button is drawn by AppNativeButton, a child component,
+   pressed, disabled and focus states of the other bar buttons. The button is drawn by AppRowButton, a child component,
    so every rule for it is written after ::deep from this component's own shell (issue 941: without it the rules never applied). */
 .playback-primary-button-shell--bar {
     --playback-primary-size: var(--playback-play-target);

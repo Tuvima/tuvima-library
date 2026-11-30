@@ -5,10 +5,10 @@
 @if (Inline)
 {
     <AppTooltip Text="@Title">
-        <AppNativeButton @ref="_inlineButton" Type="button" Class="playback-popover-trigger" AriaLabel="@Title"
+        <AppRowButton Bare @ref="_inlineButton" Type="button" Class="playback-popover-trigger" AriaLabel="@Title"
                          aria-pressed="@(IsSelected ? "true" : "false")" OnClick="@(() => OnInlineSelected.InvokeAsync())">
             <PlaybackUtilityGlyph Glyph="@Glyph" />
-        </AppNativeButton>
+        </AppRowButton>
     </AppTooltip>
 }
 else
@@ -32,7 +32,7 @@ else
     [Parameter] public bool ListPanel { get; set; }
     [Parameter] public bool IsSelected { get; set; }
     [Parameter] public EventCallback OnInlineSelected { get; set; }
-    private AppNativeButton? _inlineButton;
+    private AppRowButton? _inlineButton;
     [Parameter] public EventCallback<bool> OnOpenChanged { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     private PlaybackPanel? _popover;

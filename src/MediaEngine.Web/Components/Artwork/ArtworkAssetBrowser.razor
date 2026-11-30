@@ -21,14 +21,14 @@
             {
                 @foreach (var option in PickerScopes)
                 {
-                    <AppNativeButton Type="button" role="tab" aria-selected="@(option.Value == _scope)" Class="@ScopeClass(option.Value)" OnClick="@(_ => SetScopeAsync(option.Value))"><AppMaterialIcon Icon="@ScopeIcon(option.Value)" Size="AppIconSize.Control20" /><span>@option.Label</span></AppNativeButton>
+                    <AppRowButton Bare Type="button" role="tab" aria-selected="@(option.Value == _scope)" Class="@ScopeClass(option.Value)" OnClick="@(_ => SetScopeAsync(option.Value))"><AppMaterialIcon Icon="@ScopeIcon(option.Value)" Size="AppIconSize.Control20" /><span>@option.Label</span></AppRowButton>
                 }
             }
             else
             {
                 @foreach (var option in UsageQuickFilters)
                 {
-                    <AppNativeButton Type="button" role="tab" aria-selected="@(option.Value == _usage)" Class="@UsageClass(option.Value)" OnClick="@(_ => SetUsageAsync(option.Value))"><AppMaterialIcon Icon="@UsageIcon(option.Value)" Size="AppIconSize.Control20" /><span>@option.Label</span></AppNativeButton>
+                    <AppRowButton Bare Type="button" role="tab" aria-selected="@(option.Value == _usage)" Class="@UsageClass(option.Value)" OnClick="@(_ => SetUsageAsync(option.Value))"><AppMaterialIcon Icon="@UsageIcon(option.Value)" Size="AppIconSize.Control20" /><span>@option.Label</span></AppRowButton>
                 }
             }
         </QuickFilters>

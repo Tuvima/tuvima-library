@@ -406,8 +406,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 
 - `AppButton` - the labelled action button (filled, outlined or text); pick it for any action with a visible word, and `AppIconButton` when there is only an icon.
 - `AppIconButton` - an icon-only button in five looks (outlined, text, filled, over artwork, soft); always give it a tooltip and an accessible name.
-- `AppRowButton` - a button with no look of its own whose whole face is the caller's markup (a dropdown trigger, one row of a picker); use it instead of a raw button, and `AppButton` when the control is a plain labelled action.
-- `AppNativeButton` - the bare button escape hatch for controls that need their own class and markup (tiles, transport controls); prefer `AppRowButton` or `AppButton` first.
+- `AppRowButton` - a button with no look of its own whose whole face is the caller's markup (a dropdown trigger, one row of a picker); use it instead of a raw button, and `AppButton` when the control is a plain labelled action. It is the one escape hatch: with `Bare` it also drops the shared reset, so the caller's own class draws everything (tiles, transport controls); prefer `AppButton` first.
 - `AppCopyButton` - a button that copies a text and says "Copied" on its own face for a moment; use it rather than a button plus a notice.
 - `AppActionBar` - the row that holds a footer or toolbar's buttons, aligned left, centre or right.
 - `AppLink` - a text link; use it for navigation inside a sentence, never as a button.
@@ -421,16 +420,14 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppSelect` - the dropdown for a short list of text options; the default choice list (a long, searchable list is `AppAutocomplete`).
 - `AppSelectItem` - one option inside an `AppSelect` or `AppTypedSelect` when an option needs its own markup.
 - `AppTypedSelect` - a dropdown over typed values (enums, ids) with an optional leading mark; use it when the options are not plain strings.
-- `AppIntSelect` - a dropdown whose value is a whole number; a leftover that `AppSelect` replaces.
 - `AppAutocomplete` - a field that searches as you type and picks one suggestion from a list fetched on demand.
 - `AppComboField` - a field that suggests from a fixed list but accepts any text you type; pick it over `AppAutocomplete` when free text is valid.
-- `AppSearchField` - a text field with a search glyph in front (no clear control; `AppSearchFilterRow` has one); use it for a list's search, `AppTextField` for ordinary text.
+- `AppSearchField` - a text field with a search glyph in front (no clear control; `AppFilterRow` with its search has one); use it for a list's search, `AppTextField` for ordinary text.
 - `AppTagInput` - adds one tag at a time with suggestions; for a list of words that become chips.
 - `AppNativeInput` - the bare input used by `AppTagInput` and `AppDiscoveryFilterBar`; `AppTextField` and `AppNumericField` draw their own; use it only where a field has no label or frame of its own.
 - `AppNativeSelect` - a thin wrapper that draws `AppSelect` in its native form; use it only where the framed `AppSelect` does not fit.
 - `AppFileUpload` - the choose-a-file control with a selected-file readout; use it for every upload.
-- `AppRangeSlider` - the slider with a track, ticks and an optional value readout; use it for a bounded number on a scale.
-- `AppSlider` - an older labelled slider with bounds and marks; a near-copy of `AppRangeSlider`.
+- `AppRangeSlider` - the slider with a track, ticks and an optional value readout; use it for a bounded number on a scale. Given a Label, HelpText or ShowBounds it is a labelled field with the minimum, current and maximum under it.
 - `AppFormRow` - the general aligned row of fields (and a button) with a shared message line under it, with Columns, Wrap and StackBelow options; use it for any ordinary form row, including a search form.
 - `PinPad` - the number pad for a PIN, with dots that fill and a shake when wrong; used wherever a PIN is typed.
 
@@ -481,10 +478,9 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppDetailColumns` - the main column and slim side column of a plugin or integration page.
 - `AppDetailPageFrame` - the frame of every plugin and integration page: title, status, actions, tabs and body.
 - `AppListPageHeader` - the header of a list page: title, one line and the one main button.
-- `AppPageHeader` - the eyebrow, title, status and actions header of a page; used by one page.
-- `SidebarPageHeader` - the same style of header for a page drawn inside a sidebar shell.
+- `SidebarPageHeader` - the eyebrow, title, status and actions header of a page drawn inside a sidebar shell.
 - `ContextSidebarShell` - the resizable side panel that holds contextual content beside the main page.
-- `AppCollapsibleRow` - the heading row of a details page's sections with a title, summary and controls; it never collapses despite its name.
+- `AppSectionRow` - the heading row of a details page's sections with a title, summary and controls; it never collapses.
 - `AppExpansionPanel` - one section that expands and collapses on press.
 - `AppExpansionPanels` - groups expansion panels so one or several can be open.
 - `AppTabs` - tabs with one panel shown at a time; for content sections on one page.
@@ -499,8 +495,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppListCard` - the card of a card grid with icon, name, one line, badges and a footer.
 - `AppTable` - a table that stacks its rows as cards on phones; use it for tabular data.
 - `AppPager` - page buttons shown only when a list is longer than one page.
-- `AppFilterRow` - the one row for a list's search, filters and sort; every control on one line.
-- `AppSearchFilterRow` - a search box with filter menus above a card list; a near-copy of `AppFilterRow`.
+- `AppFilterRow` - the one row for a list's search, filters and sort; every control on one line. Passing `SearchChanged` adds the search field and the "Clear filters" button.
 - `AppDiscoveryFilterBar` - the search box, quick filters and advanced filters of a browse page.
 - `AppRowMenu` - the 44 px "more" button of a row; a sheet on phones and a menu elsewhere.
 - `AppMenuItem` - one entry of a pop-out menu.

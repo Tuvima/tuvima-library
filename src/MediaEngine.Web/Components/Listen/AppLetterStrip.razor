@@ -6,11 +6,11 @@
     {
         var shown = letter;
         var present = Present.Contains(shown);
-        <AppNativeButton Type="button"
+        <AppRowButton Bare Type="button"
                          Class="@(present ? "app-letter-strip__letter" : "app-letter-strip__letter is-empty")"
                          Disabled="@(!present)"
                          AriaLabel="@(LetterLabel is null ? shown : LetterLabel(shown))"
-                         OnClick="@(() => OnSelect.InvokeAsync(shown))">@shown</AppNativeButton>
+                         OnClick="@(() => OnSelect.InvokeAsync(shown))">@shown</AppRowButton>
     }
 </div>
 

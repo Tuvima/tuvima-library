@@ -14,7 +14,7 @@
     {
         <span class="view-smart-search__chip" data-kind="@chip.Kind">
             <span>@chip.Value</span>
-            <AppNativeButton Type="button" Class="view-smart-search__remove" AriaLabel="@L["ViewSmartSearch_RemoveChip", chip.Value].Value" OnClick="@(_ => RemoveAsync(chip))"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Close" Size="AppIconSize.Control20" /></AppNativeButton>
+            <AppRowButton Bare Type="button" Class="view-smart-search__remove" AriaLabel="@L["ViewSmartSearch_RemoveChip", chip.Value].Value" OnClick="@(_ => RemoveAsync(chip))"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Close" Size="AppIconSize.Control20" /></AppRowButton>
         </span>
     }
     <AppNativeInput @ref="_input" Type="search" Class="view-smart-search__input" Value="@Text" OnInput="OnInputAsync" OnKeyDown="OnKeyAsync"

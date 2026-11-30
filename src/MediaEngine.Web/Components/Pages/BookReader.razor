@@ -81,10 +81,10 @@
                     @foreach (var item in _toc)
                     {
                         <li>
-                            <AppNativeButton Class="@($"rf-row rf-row--level{Math.Min(item.Level, 3)} {(IsCurrentSection(item) ? "rf-row--current" : "")}")"
+                            <AppRowButton Bare Class="@($"rf-row rf-row--level{Math.Min(item.Level, 3)} {(IsCurrentSection(item) ? "rf-row--current" : "")}")"
                                              OnClick="@(() => OpenTocItemAsync(item))" AriaLabel="@item.Label">
                                 @item.Label
-                            </AppNativeButton>
+                            </AppRowButton>
                         </li>
                     }
                 </ul>
@@ -120,13 +120,13 @@
                     @foreach (var hit in _searchResult.Hits)
                     {
                         <li>
-                            <AppNativeButton Class="rf-row" OnClick="@(() => OpenSearchHitAsync(hit))">
+                            <AppRowButton Bare Class="rf-row" OnClick="@(() => OpenSearchHitAsync(hit))">
                                 @if (!string.IsNullOrWhiteSpace(hit.Label))
                                 {
                                     <span class="rf-row-sub">@hit.Label</span>
                                 }
                                 <span class="rf-row-main">@hit.Pre<mark class="rf-search-match">@hit.Match</mark>@hit.Post</span>
-                            </AppNativeButton>
+                            </AppRowButton>
                         </li>
                     }
                 </ul>
@@ -149,10 +149,10 @@
                     @foreach (var mark in ShownBookmarks)
                     {
                         <li class="rf-item" @key="mark.Id">
-                            <AppNativeButton Class="rf-row rf-row--grow" OnClick="@(() => OpenBookmarkAsync(mark))" AriaLabel="@($"Go to bookmark {mark.Label}")">
+                            <AppRowButton Bare Class="rf-row rf-row--grow" OnClick="@(() => OpenBookmarkAsync(mark))" AriaLabel="@($"Go to bookmark {mark.Label}")">
                                 <span class="rf-row-main">@(string.IsNullOrWhiteSpace(mark.Label) ? "Bookmark" : mark.Label)</span>
                                 <span class="rf-row-sub">@(string.IsNullOrWhiteSpace(mark.OwnerName) ? null : mark.OwnerName + " · ")@mark.CreatedAt.ToLocalTime().ToString("d MMM yyyy")</span>
-                            </AppNativeButton>
+                            </AppRowButton>
                             @if (CanChange(mark))
                             {
                                 <AppIconButton Icon="@AppMaterialIcons.Outlined.DeleteOutline" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => DeleteBookmarkAsync(mark))" Tooltip="@L["Common_DeleteBookmark"].Value" AriaLabel="@L["Common_DeleteBookmark"].Value" />
@@ -174,13 +174,13 @@
                         @foreach (var mark in _highlights)
                         {
                             <li class="rf-item">
-                                <AppNativeButton Class="rf-row rf-row--grow" OnClick="@(() => OpenHighlightAsync(mark))" AriaLabel="@($"Go to highlight {mark.SelectedText}")">
+                                <AppRowButton Bare Class="rf-row rf-row--grow" OnClick="@(() => OpenHighlightAsync(mark))" AriaLabel="@($"Go to highlight {mark.SelectedText}")">
                                     <span class="rf-row-main br-row-main--quote" data-color="@mark.Color">@mark.SelectedText</span>
                                     @if (!string.IsNullOrWhiteSpace(mark.NoteText))
                                     {
                                         <span class="rf-row-sub">@mark.NoteText</span>
                                     }
-                                </AppNativeButton>
+                                </AppRowButton>
                             </li>
                         }
                     </ul>
@@ -195,11 +195,11 @@
             </div>
             <div class="rf-field">
                 <div class="rf-field-label">@L["Common_TextSize"]</div>
-                <AppSlider Value="@_settings.FontSize" ValueChanged="SetFontSizeAsync" Min="12" Max="32" Step="1" Immediate="false" Label="@L["Common_TextSize"].Value" />
+                <AppRangeSlider Value="@_settings.FontSize" ValueChanged="@(value => SetFontSizeAsync((int)value))" Min="12" Max="32" Step="1" ShowTicks="false" CommitOnChange="true" Label="@L["Common_TextSize"].Value" AriaLabel="@L["Common_TextSize"].Value" />
             </div>
             <div class="rf-field">
                 <div class="rf-field-label">@L["Common_LineSpacing"]</div>
-                <AppSlider Value="@((int)Math.Round(_settings.LineHeight * 10))" ValueChanged="SetLineHeightAsync" Min="12" Max="24" Step="1" Immediate="false" Label="@L["Common_LineSpacing"].Value" />
+                <AppRangeSlider Value="@((int)Math.Round(_settings.LineHeight * 10))" ValueChanged="@(value => SetLineHeightAsync((int)value))" Min="12" Max="24" Step="1" ShowTicks="false" CommitOnChange="true" Label="@L["Common_LineSpacing"].Value" AriaLabel="@L["Common_LineSpacing"].Value" />
             </div>
             <div class="rf-field">
                 <div class="rf-field-label">@L["Common_Typeface"]</div>
@@ -226,7 +226,7 @@
             <AppCssElement Tag="div" Class="br-float br-float--bar" Css="@FloatCss(selected.Anchor)" role="toolbar" aria-label="@L["BookReader_HighlightTheSelectedText"].Value">
                 @foreach (var color in HighlightColor.All)
                 {
-                    <AppNativeButton Class="br-swatch" Css="@SwatchCss(color)" OnClick="@(() => CreateHighlightAsync(color, false))"
+                    <AppRowButton Bare Class="br-swatch" Css="@SwatchCss(color)" OnClick="@(() => CreateHighlightAsync(color, false))"
                                      Tooltip="@($"Highlight in {ColorName(color)}")" AriaLabel="@($"Highlight in {ColorName(color)}")" />
                 }
                 <AppIconButton Icon="@AppMaterialIcons.Outlined.EditNote" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => CreateHighlightAsync(HighlightColor.Yellow, true))" Tooltip="@L["BookReader_HighlightAndAddANote"].Value" AriaLabel="@L["BookReader_HighlightAndAddANote"].Value" />
@@ -241,7 +241,7 @@
                 <div class="br-swatches" role="group" aria-label="@L["BookReader_HighlightColour"].Value">
                     @foreach (var color in HighlightColor.All)
                     {
-                        <AppNativeButton Class="@($"br-swatch {(string.Equals(editing.Color, color, StringComparison.OrdinalIgnoreCase) ? "br-swatch--on" : "")}")" Css="@SwatchCss(color)"
+                        <AppRowButton Bare Class="@($"br-swatch {(string.Equals(editing.Color, color, StringComparison.OrdinalIgnoreCase) ? "br-swatch--on" : "")}")" Css="@SwatchCss(color)"
                                          OnClick="@(() => RecolorHighlightAsync(color))" Tooltip="@ColorName(color)" AriaLabel="@ColorName(color)"
                                          aria-pressed="@(string.Equals(editing.Color, color, StringComparison.OrdinalIgnoreCase) ? "true" : "false")" />
                     }

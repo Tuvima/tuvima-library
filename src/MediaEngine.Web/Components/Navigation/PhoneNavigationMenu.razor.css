@@ -1,5 +1,5 @@
 /* The phone menu layout. The dialog frame (full screen, background, opening motion), the Close button and the menu rows
-   are styled in wwwroot/app.css, because AppDialogFrame and AppNativeButton emit them. */
+   are styled in wwwroot/app.css, because AppDialogFrame and AppRowButton emit them. */
 .phone-nav-menu {
     display: flex;
     flex-direction: column;

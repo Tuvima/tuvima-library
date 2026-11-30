@@ -61,7 +61,7 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
         AddWorkspaceServices(playback, EngineApiClientStub.CreateDefault());
         var cut = Render<ListenContextSidebar>(parameters => parameters.Add(component => component.ActivePanelKey, "queue"));
         await cut.InvokeAsync(() => cut.FindComponents<PlaybackPanel>().Last(p => p.Instance.Title == "Queue actions for Repeated song").Instance.OpenAsync(true));
-        var remove = cut.FindComponents<AppNativeButton>().Where(button => button.Instance.AdditionalAttributes?.GetValueOrDefault("data-playback-row-action") as string == "remove").Last().Instance.OnClick;
+        var remove = cut.FindComponents<AppRowButton>().Where(button => button.Instance.AdditionalAttributes?.GetValueOrDefault("data-playback-row-action") as string == "remove").Last().Instance.OnClick;
         var target = playback.Queue[2].QueueEntryId;
         await cut.InvokeAsync(() => playback.RemoveUpcomingAt(1));
         await cut.InvokeAsync(() => remove.InvokeAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs()));
@@ -93,7 +93,7 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
             CreateItem("Later", "Artist") with { StreamUrl = "/stream/later" });
         AddWorkspaceServices(playback, EngineApiClientStub.CreateDefault());
         var cut = Render<ListenContextSidebar>(parameters => parameters.Add(component => component.ActivePanelKey, "queue"));
-        var clear = cut.FindComponents<AppNativeButton>().Single(button => button.Instance.AriaLabel == "Clear upcoming queue").Instance.OnClick;
+        var clear = cut.FindComponents<AppRowButton>().Single(button => button.Instance.AriaLabel == "Clear upcoming queue").Instance.OnClick;
         await cut.InvokeAsync(() => playback.PlayIndexAsync(1));
         await cut.InvokeAsync(() => clear.InvokeAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs()));
         Assert.Equal(3, playback.Queue.Count);

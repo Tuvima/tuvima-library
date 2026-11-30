@@ -645,14 +645,14 @@
     // The one bare button of this tool: the tabs, the carousel's pictures and provider tiles are all things you press.
     private RenderFragment ThumbButton(string cssClass, string faceClass, string ariaLabel, bool pressed, bool disabled, Func<Task> onClick, RenderFragment content) => __builder =>
     {
-        <AppNativeButton Type="button"
+        <AppRowButton Bare Type="button"
                          Class="@($"tl-art-picker__hit {cssClass}")"
                          Disabled="@disabled"
                          AriaLabel="@ariaLabel"
                          aria-pressed="@(pressed ? "true" : "false")"
                          OnClick="@(() => onClick())">
             <span class="@faceClass">@content</span>
-        </AppNativeButton>
+        </AppRowButton>
     };
 
     private static string ShapeClass(string slot, ArtworkPickerSession picker) =>

@@ -16,7 +16,7 @@
             {
                 var current = IsCurrent(picker, choice);
                 <li>
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="@($"companion-picker__choice{(current ? " companion-picker__choice--current" : string.Empty)}")"
                                      aria-pressed="@(current ? "true" : "false")"
                                      AriaLabel="@ChoiceLabel(choice)"
@@ -26,7 +26,7 @@
                         {
                             <span class="companion-picker__name">@choice.Title</span>
                         }
-                    </AppNativeButton>
+                    </AppRowButton>
                 </li>
             }
         </ul>

@@ -1,4 +1,4 @@
-/* The artwork box is a plain element, or an AppNativeButton when the cover is clickable. A child component never carries this file's isolation
+/* The artwork box is a plain element, or an AppRowButton when the cover is clickable. A child component never carries this file's isolation
    attribute, so each rule for the box is written twice: plain, and after ::deep for the button (issue 941). */
 /* The identity zone of the persistent bar (unified player v2 D5; mockup screen 1 marker 4): a 64 px tall artwork slot (video player follow-ups D2), the title and second line, then
    the item's actions. The zone keeps at least 240 px (the phone's collapsed form lets it shrink) and the title takes only the room it needs, so the actions sit right after it as in the mockup, and ends in an

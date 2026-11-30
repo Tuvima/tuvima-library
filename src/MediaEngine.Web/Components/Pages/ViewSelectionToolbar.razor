@@ -12,7 +12,7 @@
         @ChildContent
         @if (!Phone)
         {
-            @if (OnFavorite.HasDelegate) { <AppNativeButton Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnFavorite.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.FavoriteBorder" />@L[FavoriteRemoves ? "ViewActions_RemoveFromFavorites" : "Glossary_Favorite"]</AppNativeButton> }
+            @if (OnFavorite.HasDelegate) { <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnFavorite.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.FavoriteBorder" />@L[FavoriteRemoves ? "ViewActions_RemoveFromFavorites" : "Glossary_Favorite"]</AppRowButton> }
         }
         @if ((OnAddToGallery.HasDelegate && ManualGalleries.Count > 0) || OnCreateGallery.HasDelegate)
         {
@@ -39,11 +39,11 @@
         }
         @if (OnDownload.HasDelegate)
         {
-            <AppNativeButton Type="button" Class="view-selection-toolbar__action" AriaLabel="@L["ViewSelectionToolbar_DownloadSelectedItems"].Value" OnClick="@(_ => OnDownload.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Download" />@L["Models_Download"]</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" AriaLabel="@L["ViewSelectionToolbar_DownloadSelectedItems"].Value" OnClick="@(_ => OnDownload.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Download" />@L["Models_Download"]</AppRowButton>
         }
         @if (ShowSharedLibrary)
         {
-            <AppNativeButton Type="button" Class="view-selection-toolbar__action" AriaLabel="@L["Common_SubmitToSharedLibrary"].Value" OnClick="@(_ => OnSharedLibrary.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.GroupWork" />@(Phone ? "Share" : "Submit to Shared Library")</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" AriaLabel="@L["Common_SubmitToSharedLibrary"].Value" OnClick="@(_ => OnSharedLibrary.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.GroupWork" />@(Phone ? "Share" : "Submit to Shared Library")</AppRowButton>
         }
         @if (Phone)
         {
@@ -57,29 +57,29 @@
         {
             @if (ShowRestore)
             {
-                <AppNativeButton Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnRestore.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Restore" />@L["Common_Restore"]</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnRestore.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Restore" />@L["Common_Restore"]</AppRowButton>
             }
             else if (OnArchive.HasDelegate)
             {
-                <AppNativeButton Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnArchive.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Inventory2" />@L["ViewSelectionToolbar_Archive"]</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnArchive.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Inventory2" />@L["ViewSelectionToolbar_Archive"]</AppRowButton>
             }
-            @if (OnHide.HasDelegate) { <AppNativeButton Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnHide.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.VisibilityOff" />@L["ViewActions_Hide"]</AppNativeButton> }
-            @if (OnEdit.HasDelegate) { <AppNativeButton Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnEdit.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Edit" />@L["ViewEdit_Edit"]</AppNativeButton> }
+            @if (OnHide.HasDelegate) { <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnHide.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.VisibilityOff" />@L["ViewActions_Hide"]</AppRowButton> }
+            @if (OnEdit.HasDelegate) { <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnEdit.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Edit" />@L["ViewEdit_Edit"]</AppRowButton> }
             @if (ShowTrash && OnTrash.HasDelegate)
             {
-                <AppNativeButton Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnTrash.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DeleteOutline" />@L["Common_Trash"]</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnTrash.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DeleteOutline" />@L["Common_Trash"]</AppRowButton>
             }
-            @if (OnRemoveFromGallery.HasDelegate) { <AppNativeButton Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnRemoveFromGallery.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.RemoveCircleOutline" />@L["ViewSelectionToolbar_RemoveFromGallery"]</AppNativeButton> }
+            @if (OnRemoveFromGallery.HasDelegate) { <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnRemoveFromGallery.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.RemoveCircleOutline" />@L["ViewSelectionToolbar_RemoveFromGallery"]</AppRowButton> }
         }
     </div>
     <span class="view-selection-toolbar__divider" aria-hidden="true"></span>
     @if (Phone)
     {
-        <AppNativeButton Type="button" Class="view-selection-toolbar__close" AriaLabel="@L["ViewSelectionToolbar_CancelPhotoSelection"].Value" OnClick="@(_ => OnClear.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Close" />@L["Search_Cancel"]</AppNativeButton>
+        <AppRowButton Bare Type="button" Class="view-selection-toolbar__close" AriaLabel="@L["ViewSelectionToolbar_CancelPhotoSelection"].Value" OnClick="@(_ => OnClear.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Close" />@L["Search_Cancel"]</AppRowButton>
     }
     else
     {
-        <AppNativeButton Type="button" Class="view-selection-toolbar__close" AriaLabel="@L["ViewSelectionToolbar_ClearPhotoSelection"].Value" OnClick="@(_ => OnClear.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Close" /></AppNativeButton>
+        <AppRowButton Bare Type="button" Class="view-selection-toolbar__close" AriaLabel="@L["ViewSelectionToolbar_ClearPhotoSelection"].Value" OnClick="@(_ => OnClear.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Close" /></AppRowButton>
     }
 </section>
 

@@ -31,7 +31,7 @@
                     <div class="playlist-picker__list" role="radiogroup" aria-label="@Title" data-playlist-picker-list>
                         @if (CanCreatePlaylist)
                         {
-                            <AppNativeButton Type="button"
+                            <AppRowButton Bare Type="button"
                                              Class="@(_creating ? "playlist-picker__row playlist-picker__row--new is-open" : "playlist-picker__row playlist-picker__row--new")"
                                              aria-expanded="@(_creating ? "true" : "false")"
                                              Disabled="@_saving"
@@ -43,7 +43,7 @@
                                 <span class="playlist-picker__copy">
                                     <strong class="playlist-picker__name">@L["PlaylistMembership_NewPlaylist"]</strong>
                                 </span>
-                            </AppNativeButton>
+                            </AppRowButton>
                             @if (_creating)
                             {
                                 @* New playlist asks for its name here, in the same window, and has its own Create button. *@
@@ -70,7 +70,7 @@
                         @foreach (var playlist in Visible)
                         {
                             var selected = _selectedId == playlist.Id;
-                            <AppNativeButton Type="button"
+                            <AppRowButton Bare Type="button"
                                              role="radio"
                                              aria-checked="@(selected ? "true" : "false")"
                                              Class="@(selected ? "playlist-picker__row is-selected" : "playlist-picker__row")"
@@ -101,7 +101,7 @@
                                         @L["PlaylistPicker_AlreadyIn"]
                                     </span>
                                 }
-                            </AppNativeButton>
+                            </AppRowButton>
                         }
                         @if (Visible.Count == 0 && !_creating)
                         {

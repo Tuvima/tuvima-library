@@ -413,15 +413,15 @@ public sealed class SharedUiPrimitiveTests : AsyncBunitContext
     [Fact]
     public void DetailRowIsAlwaysOpen_WithAPlainHeadingAndNoCollapseButton()
     {
-        var cut = Render<AppCollapsibleRow>(parameters => parameters
+        var cut = Render<AppSectionRow>(parameters => parameters
             .Add(component => component.Title, "28 Days Later")
             .Add(component => component.Summary, "1 movie owned")
             .AddChildContent("<div class=\"row-content\">Movies</div>"));
 
         Assert.Empty(cut.FindAll("button"));
-        Assert.Empty(cut.FindAll(".app-collapsible-row__chevron"));
+        Assert.Empty(cut.FindAll(".app-section-row__chevron"));
         Assert.Single(cut.FindAll(".row-content"));
-        Assert.Equal("28 Days Later", cut.Find(".app-collapsible-row__title").TextContent);
+        Assert.Equal("28 Days Later", cut.Find(".app-section-row__title").TextContent);
         Assert.Contains("1 movie owned", cut.Find("h2").TextContent);
     }
 

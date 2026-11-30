@@ -1,5 +1,5 @@
 /* The one "Add to playlist" picker (Listen playlists spec WP2, mockup C). Dark surface, 44 px controls. The row buttons are drawn by
-   AppNativeButton, so their rules sit in app.css (a scoped rule never reaches a child component). */
+   AppRowButton, so their rules sit in app.css (a scoped rule never reaches a child component). */
 .playlist-picker {
     display: grid;
     gap: var(--tl-space-3);
