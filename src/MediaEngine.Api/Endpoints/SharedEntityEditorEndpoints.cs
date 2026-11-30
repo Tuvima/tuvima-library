@@ -41,7 +41,6 @@ public static class SharedEntityEditorEndpoints
         group.MapPut("/universes/{qid}/artwork", UpdateUniverseArtworkAsync).Produces<IReadOnlyList<SharedEntityArtworkDto>>().RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite).RequireClientScope(ApplicationPermissionIds.MetadataWrite.Value);
         group.MapPost("/universes/{qid}/artwork/{assetType}/upload", UploadUniverseArtworkAsync).Accepts<IFormFile>("multipart/form-data").Produces<IReadOnlyList<SharedEntityArtworkDto>>().RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite).RequireClientScope(ApplicationPermissionIds.MetadataWrite.Value).DisableAntiforgery();
         group.MapGet("/universes/{qid}/history", GetUniverseHistoryAsync).Produces<IEnumerable<SharedEntityHistoryEntryDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
-        group.MapGet("/universes/{qid}/relationships", GetUniverseRelationshipsAsync).Produces<IEnumerable<SharedEntityRelationshipDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
         group.MapGet("/universes/{qid}/timeline", GetUniverseTimelineAsync).Produces<IEnumerable<SharedEntityTimelineEntryDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
         group.MapGet("/universes/{qid}/sources", GetUniverseSourcesAsync).Produces<IEnumerable<SharedEntitySourceDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
         group.MapGet("/universes/{qid}/enrichment", GetUniverseEnrichmentAsync).Produces<SharedEntityEnrichmentStatusDto>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
@@ -52,8 +51,6 @@ public static class SharedEntityEditorEndpoints
         group.MapGet("/universes/{qid}/entities/{id:guid}/artwork", GetEntityArtworkAsync).Produces<IReadOnlyList<SharedEntityArtworkDto>>().RequireClientScope(ApplicationPermissionIds.ArtworkRead.Value);
         group.MapPut("/universes/{qid}/entities/{id:guid}/artwork", UpdateEntityArtworkAsync).Produces<IReadOnlyList<SharedEntityArtworkDto>>().RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite).RequireClientScope(ApplicationPermissionIds.MetadataWrite.Value);
         group.MapPost("/universes/{qid}/entities/{id:guid}/artwork/{assetType}/upload", UploadEntityArtworkAsync).Accepts<IFormFile>("multipart/form-data").Produces<IReadOnlyList<SharedEntityArtworkDto>>().RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite).RequireClientScope(ApplicationPermissionIds.MetadataWrite.Value).DisableAntiforgery();
-        group.MapGet("/universes/{qid}/entities/{id:guid}/appearances", GetAppearancesAsync).Produces<IEnumerable<SharedEntityAppearanceDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
-        group.MapGet("/universes/{qid}/entities/{id:guid}/relationships", GetRelationshipsAsync).Produces<IEnumerable<SharedEntityRelationshipDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
         group.MapGet("/universes/{qid}/entities/{id:guid}/timeline", GetTimelineAsync).Produces<IEnumerable<SharedEntityTimelineEntryDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
         group.MapGet("/universes/{qid}/entities/{id:guid}/sources", GetSourcesAsync).Produces<IEnumerable<SharedEntitySourceDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
         group.MapGet("/universes/{qid}/entities/{id:guid}/history", GetHistoryAsync).Produces<IEnumerable<SharedEntityHistoryEntryDto>>().RequireClientScope(ApplicationPermissionIds.MetadataRead.Value);
@@ -171,18 +168,6 @@ public static class SharedEntityEditorEndpoints
         return Results.Ok((await timeline.GetEventsByEntityAsync(RootHistoryId(root.Qid), ct)).Select(evt => new SharedEntityHistoryEntryDto(evt.Id, evt.EventType, evt.OccurredAt, evt.Detail)));
     }
 
-    private static async Task<IResult> GetUniverseRelationshipsAsync(string qid, HttpContext http, INarrativeRootRepository roots, IFictionalEntityRepository entities, IEntityRelationshipRepository relationships, IDisplayProjectionReadService display, CatalogueResourceAuthorizationService authorization, CancellationToken ct)
-    {
-        if (await AuthorizedRootAsync(qid, http, roots, entities, display, authorization, ApplicationPermissionIds.MetadataRead, ct) is null)
-        {
-            return ApiErrors.NotFound("Universe not found.");
-        }
-        var visible = await VisibleWorksAsync(display, ct);
-        var entityQids = (await LoadAllVisibleEntitiesAsync(qid, entities, visible, ct)).Select(entity => entity.WikidataQid).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var rows = await relationships.GetByUniverseAsync(entityQids, ct);
-        return Results.Ok(rows.Where(row => string.IsNullOrWhiteSpace(row.ContextWorkQid) || visible.Contains(row.ContextWorkQid!)).Select(row => new SharedEntityRelationshipDto(row.StatementKey, row.SubjectQid, row.RelationshipTypeValue, row.ObjectQid, row.Provenance, row.ContextWorkQid, row.Qualifiers.Select(q => new UniverseGraphQualifierDto(q.QualifierType, q.Value, q.ValueKind, q.Provenance, q.IsSupplemental, q.SourceProvider, q.Confidence)).ToList())));
-    }
-
     private static async Task<IResult> GetUniverseTimelineAsync(string qid, HttpContext http, INarrativeRootRepository roots, IFictionalEntityRepository entities, IEntityRelationshipRepository relationships, ICanonicalValueRepository canonicals, IDisplayProjectionReadService display, CatalogueResourceAuthorizationService authorization, CancellationToken ct)
     {
         if (await AuthorizedRootAsync(qid, http, roots, entities, display, authorization, ApplicationPermissionIds.MetadataRead, ct) is null)
@@ -280,28 +265,6 @@ public static class SharedEntityEditorEndpoints
             return ApiErrors.NotFound("Entity not found.");
         }
         return await UploadArtworkAsync(entity.Id.ToString(), SharedEntityEditorTargetKinds.FictionalEntity, entity.Id, assetType, request, assets, timeline, artworkScope, assetPaths, ct);
-    }
-
-    private static async Task<IResult> GetAppearancesAsync(string qid, Guid id, HttpContext http, IFictionalEntityRepository entities, IDisplayProjectionReadService display, CatalogueResourceAuthorizationService authorization, CancellationToken ct)
-    {
-        var entity = await AuthorizedEntityAsync(qid, id, http, entities, display, authorization, ApplicationPermissionIds.MetadataRead, ct);
-        if (entity is null)
-        {
-            return ApiErrors.NotFound("Entity not found.");
-        }
-        var visible = await VisibleWorksAsync(display, ct);
-        return Results.Ok((await entities.GetWorkLinksAsync(entity.Id, ct)).Where(link => visible.Contains(link.WorkQid)).Select(link => new SharedEntityAppearanceDto(link.WorkQid, link.WorkLabel, link.LinkType, link.AppearanceRole, link.WorkContext, link.AnchorKind, link.AnchorValue, link.NarrativeTimeIndex, link.StartTime, link.EndTime, link.SpoilerForWorkQid, link.Provenance)));
-    }
-
-    private static async Task<IResult> GetRelationshipsAsync(string qid, Guid id, HttpContext http, IFictionalEntityRepository entities, IEntityRelationshipRepository relationships, IDisplayProjectionReadService display, CatalogueResourceAuthorizationService authorization, CancellationToken ct)
-    {
-        var entity = await AuthorizedEntityAsync(qid, id, http, entities, display, authorization, ApplicationPermissionIds.MetadataRead, ct);
-        if (entity is null)
-        {
-            return ApiErrors.NotFound("Entity not found.");
-        }
-        var visible = await VisibleWorksAsync(display, ct);
-        return Results.Ok((await relationships.GetByEntityAsync(entity.WikidataQid, ct)).Where(row => string.IsNullOrWhiteSpace(row.ContextWorkQid) || visible.Contains(row.ContextWorkQid!)).Select(row => new SharedEntityRelationshipDto(row.StatementKey, row.SubjectQid, row.RelationshipTypeValue, row.ObjectQid, row.Provenance, row.ContextWorkQid, row.Qualifiers.Select(q => new UniverseGraphQualifierDto(q.QualifierType, q.Value, q.ValueKind, q.Provenance, q.IsSupplemental, q.SourceProvider, q.Confidence)).ToList())));
     }
 
     private static async Task<IResult> GetTimelineAsync(string qid, Guid id, HttpContext http, IFictionalEntityRepository entities, IEntityRelationshipRepository relationships, ICanonicalValueRepository canonicals, IDisplayProjectionReadService display, CatalogueResourceAuthorizationService authorization, CancellationToken ct)

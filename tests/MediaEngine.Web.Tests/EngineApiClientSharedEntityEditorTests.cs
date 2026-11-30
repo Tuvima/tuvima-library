@@ -42,7 +42,6 @@ public sealed class EngineApiClientSharedEntityEditorTests
         await client.GetSharedEntityArtworkAsync(root);
         await client.UpdateSharedEntityArtworkAsync(root, new("CoverArt", "https://cdn.test/art.jpg"));
         await client.UploadSharedEntityArtworkAsync(root, "CoverArt", new MemoryStream([1, 2, 3]), "art.jpg", "image/jpeg");
-        await client.GetSharedEntityRelationshipsAsync(root);
         await client.GetSharedEntityTimelineAsync(root);
         await client.GetSharedEntitySourcesAsync(root);
         await client.GetSharedEntityHistoryAsync(root);
@@ -55,8 +54,6 @@ public sealed class EngineApiClientSharedEntityEditorTests
         await client.GetSharedEntityArtworkAsync(entity);
         await client.UpdateSharedEntityArtworkAsync(entity, new("Logo", "https://cdn.test/logo.png"));
         await client.UploadSharedEntityArtworkAsync(entity, "Logo", new MemoryStream([4, 5]), "logo.png", "image/png");
-        await client.GetSharedEntityAppearancesAsync(entity);
-        await client.GetSharedEntityRelationshipsAsync(entity);
         await client.GetSharedEntityTimelineAsync(entity);
         await client.GetSharedEntitySourcesAsync(entity);
         await client.GetSharedEntityHistoryAsync(entity);
@@ -73,7 +70,6 @@ public sealed class EngineApiClientSharedEntityEditorTests
             "GET /entity-editor/universes/Q42/artwork",
             "PUT /entity-editor/universes/Q42/artwork",
             "POST /entity-editor/universes/Q42/artwork/CoverArt/upload",
-            "GET /entity-editor/universes/Q42/relationships",
             "GET /entity-editor/universes/Q42/timeline",
             "GET /entity-editor/universes/Q42/sources",
             "GET /entity-editor/universes/Q42/history",
@@ -85,8 +81,6 @@ public sealed class EngineApiClientSharedEntityEditorTests
             "GET /entity-editor/universes/Q42/entities/11111111-2222-3333-4444-555555555555/artwork",
             "PUT /entity-editor/universes/Q42/entities/11111111-2222-3333-4444-555555555555/artwork",
             "POST /entity-editor/universes/Q42/entities/11111111-2222-3333-4444-555555555555/artwork/Logo/upload",
-            "GET /entity-editor/universes/Q42/entities/11111111-2222-3333-4444-555555555555/appearances",
-            "GET /entity-editor/universes/Q42/entities/11111111-2222-3333-4444-555555555555/relationships",
             "GET /entity-editor/universes/Q42/entities/11111111-2222-3333-4444-555555555555/timeline",
             "GET /entity-editor/universes/Q42/entities/11111111-2222-3333-4444-555555555555/sources",
             "GET /entity-editor/universes/Q42/entities/11111111-2222-3333-4444-555555555555/history",
@@ -114,7 +108,7 @@ public sealed class EngineApiClientSharedEntityEditorTests
 
             var body = path.EndsWith("/entities?offset=20&limit=25&category=Character&search=Bat%20Man", StringComparison.Ordinal)
                 ? "{\"items\":[],\"offset\":20,\"limit\":25,\"total\":0,\"has_more\":false}"
-                : path.Contains("/artwork", StringComparison.Ordinal) || path.Contains("/relationships", StringComparison.Ordinal)
+                : path.Contains("/artwork", StringComparison.Ordinal)
                     || path.Contains("/timeline", StringComparison.Ordinal) || path.Contains("/sources", StringComparison.Ordinal)
                     || path.Contains("/history", StringComparison.Ordinal) || path.EndsWith("/categories", StringComparison.Ordinal)
                     ? "[]"

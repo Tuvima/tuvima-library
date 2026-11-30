@@ -221,10 +221,6 @@ public sealed record UpdateLocalAssetLocationRequest(
     [property: JsonPropertyName("country_code")] string? CountryCode = null,
     [property: JsonPropertyName("reset_to_embedded")] bool ResetToEmbedded = false);
 
-public sealed record UpdateLocalAssetCapturedAtRequest(
-    [property: JsonPropertyName("captured_at")] DateTimeOffset? CapturedAt,
-    [property: JsonPropertyName("reset_to_embedded")] bool ResetToEmbedded = false);
-
 public sealed record UpdateLocalAssetPeopleRequest(
     [property: JsonPropertyName("people")] IReadOnlyCollection<string> People);
 
@@ -291,9 +287,6 @@ public sealed record ViewGalleryShareTargetDto(
 
 public sealed record ViewGalleryItemsRequest(
     [property: JsonPropertyName("item_ids")] IReadOnlyCollection<Guid> ItemIds);
-
-public sealed record ViewGalleryPositionRequest(
-    [property: JsonPropertyName("position")] int Position);
 
 public sealed record ViewGalleryShareRequest(
     [property: JsonPropertyName("profile_id")] Guid ProfileId,

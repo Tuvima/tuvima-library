@@ -11,38 +11,6 @@ public static partial class MetadataEndpoints
 {
     private static void MapAssetRenditionEndpoints(RouteGroupBuilder group)
     {
-        group.MapGet("/assets/{assetId:guid}/renditions", async (
-            Guid assetId, HttpContext http, CatalogueResourceAuthorizationService resources,
-            IMediaAssetRepository assets, CancellationToken ct) =>
-        {
-            if (await resources.EvaluateAssetAsync(http, assetId,
-                    ApplicationPermissionIds.MetadataRead, ct) != CatalogueResourceAccess.Allowed)
-            {
-                return ApiErrors.NotFound("Owned file not found.");
-            }
-            var selected = await assets.FindByIdAsync(assetId, ct);
-            if (selected is null)
-            {
-                return ApiErrors.NotFound("Owned file not found.");
-            }
-            var siblings = await assets.ListByEditionAsync(selected.EditionId, ct);
-            var visible = new List<MediaAssetRenditionDto>(siblings.Count);
-            foreach (var sibling in siblings)
-            {
-                if (await resources.EvaluateAssetAsync(http, sibling.Id,
-                            ApplicationPermissionIds.MetadataRead, ct) == CatalogueResourceAccess.Allowed)
-                {
-                    visible.Add(ToRenditionDto(sibling));
-                }
-            }
-            return Results.Ok(visible);
-        })
-        .WithName("GetEditionRenditions")
-        .WithSummary("Lists authorized alternate playback assets belonging to the same Edition.")
-        .Produces<IReadOnlyList<MediaAssetRenditionDto>>()
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataRead)
-        .RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataRead);
-
         group.MapPut("/assets/{assetId:guid}/rendition", async (
             Guid assetId, UpdateMediaAssetRenditionRequestDto request, HttpContext http,
             CatalogueResourceAuthorizationService resources, IMediaAssetRepository assets,

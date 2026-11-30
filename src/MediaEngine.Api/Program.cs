@@ -517,7 +517,6 @@ if (builder.Environment.IsDevelopment() && ProviderAnswerStore.FromEnvironment(c
     Console.WriteLine($"Provider answers: {providerAnswers.Mode} ({providerAnswers.Folder})");
 }
 #endif
-builder.Services.AddSingleton<AssetStoreCleanupService>();
 builder.Services.AddSingleton(sp => new DatabaseBackupService(
     sp.GetRequiredService<PersonalStateBackupRepository>(),
     configDirectory,

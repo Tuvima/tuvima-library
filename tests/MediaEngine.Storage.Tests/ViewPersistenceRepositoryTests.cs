@@ -214,7 +214,6 @@ public sealed class ViewPersistenceRepositoryTests : IDisposable
             manual.Id, page.NextPosition, page.NextItemId, limit: 1);
         Assert.Single(remainder.Items);
         Assert.False(remainder.HasMore);
-        Assert.True(await _galleries.SetItemPositionAsync(manual.Id, second.ItemId, 10));
         Assert.Equal(1, await _galleries.RemoveItemsAsync(manual.Id, [second.ItemId]));
         var updated = Assert.IsType<ViewGallery>(await _galleries.UpdateAsync(new UpdateViewGalleryCommand(
             manual.Id, "Family trips", "Updated", ViewGalleryKind.Manual, null,
@@ -262,8 +261,6 @@ public sealed class ViewPersistenceRepositoryTests : IDisposable
             _galleries.AddItemsAsync(smart.Id, [first.ItemId]));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _galleries.RemoveItemsAsync(smart.Id, [first.ItemId]));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _galleries.SetItemPositionAsync(smart.Id, first.ItemId, 1));
         await Assert.ThrowsAsync<ArgumentException>(() => _galleries.CreateAsync(
             new CreateViewGalleryCommand(owner.ProfileId, owner.SpaceId, "Broken", ViewGalleryKind.Smart)));
 

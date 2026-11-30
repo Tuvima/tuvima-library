@@ -47,7 +47,7 @@ public sealed class ViewEditorGuardrailTests
         string[] fieldWrites =
         [
             "UpdateViewItemDescriptionAsync", "UpdateViewItemTagsAsync", "UpdateViewItemLocationAsync", "UpdateViewItemPeopleAsync",
-            "UpdateViewItemCapturedAtAsync", "UpdateViewDocumentDetailsAsync",
+            "UpdateViewDocumentDetailsAsync",
         ];
 
         foreach (var path in pages)

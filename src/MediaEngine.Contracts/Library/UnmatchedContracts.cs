@@ -65,13 +65,6 @@ public sealed class UnmatchedPageDto
     public int Take { get; init; }
 }
 
-/// <summary>Each library's Unmatched count (kept items excluded), for the libraries the caller may see. A library with none is absent.</summary>
-public sealed class UnmatchedCountsDto
-{
-    [JsonPropertyName("counts")]
-    public Dictionary<string, int> Counts { get; init; } = new();
-}
-
 /// <summary>The answer to Retry now, Keep as is, Keep all and Look up again: how many files the action changed.</summary>
 public sealed class UnmatchedActionResultDto
 {

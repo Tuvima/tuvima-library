@@ -42,8 +42,6 @@ public interface IViewGalleryRepository
     /// <remarks>Without <c>includeDocuments</c> a document is left alone and not counted.</remarks>
     Task<int> RemoveItemsAsync(
         Guid galleryId, IReadOnlyCollection<Guid> itemIds, bool includeDocuments = true, CancellationToken ct = default);
-    Task<bool> SetItemPositionAsync(
-        Guid galleryId, Guid itemId, int position, bool includeDocuments = true, CancellationToken ct = default);
     Task ReplaceSharesAsync(
         Guid galleryId,
         IReadOnlyCollection<(Guid ProfileId, ViewGallerySharePermission Permission)> shares,

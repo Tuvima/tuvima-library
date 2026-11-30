@@ -11,7 +11,6 @@ public sealed class AssetRenditionEndpointRouteTests
         var source = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api",
             "Endpoints", "MetadataEndpoints.AssetRenditions.cs"));
 
-        Assert.Contains("/assets/{assetId:guid}/renditions", source, StringComparison.Ordinal);
         Assert.Contains("/assets/{assetId:guid}/rendition", source, StringComparison.Ordinal);
         Assert.Contains("EvaluateAssetAsync", source, StringComparison.Ordinal);
         Assert.Contains("UpdateRenditionAsync", source, StringComparison.Ordinal);

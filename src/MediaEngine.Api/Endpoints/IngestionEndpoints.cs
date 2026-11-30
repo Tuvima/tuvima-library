@@ -215,47 +215,6 @@ public static class IngestionEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .RequireAdministratorOrApplication(ApplicationPermissionIds.IngestionRun);
 
-        // ── POST /ingestion/library-scan ──────────────────────────────────────────
-
-        group.MapPost("/library-scan", async (
-            ILibraryScanner scanner,
-            IOptions<IngestionOptions> opts,
-            CancellationToken ct) =>
-        {
-            var root = opts.Value.LibraryRoot;
-
-            if (string.IsNullOrWhiteSpace(root))
-            {
-                return ApiErrors.BadRequest(
-                    "LibraryRoot is not configured. Set Ingestion:LibraryRoot in appsettings.json.");
-            }
-
-            if (!Directory.Exists(root))
-            {
-                return ApiErrors.BadRequest($"Library root does not exist: {root}");
-            }
-
-            var result = await scanner.ScanAsync(root, ct);
-
-            return Results.Ok(new LibraryScanResponse
-            {
-                CollectionsUpserted = result.CollectionsUpserted,
-                EditionsUpserted = result.EditionsUpserted,
-                PeopleRecovered = 0,
-                EntitiesUpserted = 0,
-                RelationshipsUpserted = 0,
-                Errors = result.Errors,
-                ElapsedMs = (long)result.Elapsed.TotalMilliseconds,
-            });
-        })
-        .WithName("TriggerLibraryScan")
-        .WithSummary(
-            "Scans media files in the Library Root, updates file paths for known assets, " +
-            "and notes new files for a follow-up ingestion pass (Great Inhale v2).")
-        .Produces<LibraryScanResponse>(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status400BadRequest)
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.IngestionRun);
-
         // ── GET /ingestion/watch-folder ─────────────────────────────────────────
 
         group.MapGet("/watch-folder", async (

@@ -25,7 +25,6 @@ public sealed class PlayerEndpointRouteTests
         Assert.Contains("group.MapPost(\"/queue/items\"", endpointSource, StringComparison.Ordinal);
         Assert.Contains("group.MapMethods(\"/queue/order\"", endpointSource, StringComparison.Ordinal);
         Assert.Contains("group.MapDelete(\"/queue/items/{queueItemId:guid}\"", endpointSource, StringComparison.Ordinal);
-        Assert.Contains("group.MapDelete(\"/queue\"", endpointSource, StringComparison.Ordinal);
         Assert.Contains("group.MapPost(\"/command\"", endpointSource, StringComparison.Ordinal);
         Assert.Contains("group.MapPost(\"/heartbeat\"", endpointSource, StringComparison.Ordinal);
         Assert.Contains("group.MapPost(\"/session/takeover\"", endpointSource, StringComparison.Ordinal);

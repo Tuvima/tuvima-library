@@ -38,7 +38,6 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddSingleton<IPipelineExecutionSnapshotProvider>(sp =>
             sp.GetRequiredService<PipelineExecutionSnapshotProvider>());
         services.AddSingleton<IPersonReconciliationService, PersonReconciliationService>();
-        services.AddSingleton<ICanonDiscrepancyService, CanonDiscrepancyService>();
 
         services.AddSingleton<INarrativeRootResolver, NarrativeRootResolver>();
         services.AddSingleton<IRecursiveFictionalEntityService, RecursiveFictionalEntityService>();

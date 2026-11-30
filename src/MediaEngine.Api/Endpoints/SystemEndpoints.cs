@@ -109,36 +109,6 @@ public static class SystemEndpoints
         .Produces<List<SystemActivityOperationDto>>(StatusCodes.Status200OK)
         .RequireHumanOrApplicationPermission(ApplicationPermissionIds.SystemActivityRead);
 
-        app.MapGet("/system/watcher-status", (IFileWatcher watcher) =>
-            Results.Ok(new FileWatcherStatusResponse(
-                watcher.IsRunning,
-                watcher.WatchedPaths.Count,
-                watcher.WatchedPaths,
-                watcher.EventCount,
-                watcher.LastEventAt,
-                watcher.ErrorCount,
-                watcher.LastErrorAt,
-                watcher.LastErrorKind,
-                watcher.LastErrorMessage)))
-        .WithTags("System")
-        .WithName("GetWatcherStatus")
-        .WithSummary("Returns file watcher diagnostic status.")
-        .Produces<FileWatcherStatusResponse>(StatusCodes.Status200OK)
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.IngestionStatusRead);
-
-        app.MapPost("/maintenance/sweep-orphan-assets", (
-            AssetStoreCleanupService cleanupService,
-            CancellationToken ct) =>
-        {
-            var result = cleanupService.SweepOrphanAssets(ct);
-            return Results.Ok(new AssetStoreSweepResponse(result.Cleaned, result.Message));
-        })
-        .WithTags("System")
-        .WithName("SweepOrphanAssets")
-        .WithSummary("Scans .data/assets for managed files not referenced by the database and removes them.")
-        .Produces<AssetStoreSweepResponse>(StatusCodes.Status200OK)
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.StorageConfigWrite);
-
         app.MapGet("/system/backups", (DatabaseBackupService backups) =>
             Results.Ok(backups.List()))
         .WithTags("System")

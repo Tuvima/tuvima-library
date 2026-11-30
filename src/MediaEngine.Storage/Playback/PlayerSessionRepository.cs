@@ -353,30 +353,6 @@ public sealed class PlayerSessionRepository
         }, ct);
     }
 
-    public Task ClearQueueAsync(Guid profileId, long? expectedStateVersion, bool force, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        return _db.ExecuteWriteAsync((conn, tx, innerCt) =>
-        {
-            EnsureExpectedVersion(conn, tx, profileId, expectedStateVersion, force);
-
-            conn.Execute("DELETE FROM player_queue_items WHERE profile_id = @profileId;", new { profileId }, tx);
-            conn.Execute("""
-                UPDATE player_sessions
-                SET playback_state = 'stopped',
-                    current_queue_item_id = NULL,
-                    position_seconds = 0,
-                    duration_seconds = NULL,
-                    progress_pct = 0,
-                    source_label = NULL,
-                    state_version = state_version + 1,
-                    updated_at = @now
-                WHERE profile_id = @profileId;
-                """, new { profileId, now = DateTimeOffset.UtcNow }, tx);
-
-        }, ct);
-    }
-
     public Task UpdateTransportAsync(
         Guid profileId,
         string? playbackState = null,

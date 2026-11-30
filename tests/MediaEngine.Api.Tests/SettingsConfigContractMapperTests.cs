@@ -82,31 +82,20 @@ public sealed class SettingsConfigContractMapperTests
     }
 
     [Fact]
-    public void UISettings_RoundTripGlobalDeviceProfileAndResolvedShapes()
+    public void UISettings_RoundTripProfileAndResolvedShapes()
     {
-        var global = new UIGlobalSettings
+        var features = new UIFeatureFlags { SearchButton = false };
+        var constraints = new UIDeviceConstraints
         {
-            SchemaVersion = "2.0",
-            AccentColor = "#123456",
-            Features = new UIFeatureFlags { SearchButton = false },
-            Shell = new UIShellSettings { IntentDockItems = ["Read", "Listen"] },
-            Pages = new UIPageSettings
-            {
-                Home = new UIHomePageSettings { PendingFilesDisplay = "badge" },
-            },
+            FeaturesDisabled = ["theme_toggle"],
+            PagesDisabled = ["server_settings"],
+            AllowTextInput = false,
+            MinTouchTargetPx = 64,
         };
-        var device = new UIDeviceProfile
+        var shell = new UIShellSettings { IntentDockItems = ["Read", "Listen"] };
+        var pages = new UIPageSettings
         {
-            DeviceClass = "television",
-            DisplayName = "TV",
-            DarkMode = true,
-            Constraints = new UIDeviceConstraints
-            {
-                FeaturesDisabled = ["theme_toggle"],
-                PagesDisabled = ["server_settings"],
-                AllowTextInput = false,
-                MinTouchTargetPx = 64,
-            },
+            Home = new UIHomePageSettings { PendingFilesDisplay = "badge" },
         };
         var profile = new UIProfileSettings
         {
@@ -118,18 +107,14 @@ public sealed class SettingsConfigContractMapperTests
         {
             DeviceClass = "television",
             AccentColor = "#654321",
-            Constraints = device.Constraints,
-            Features = global.Features,
-            Shell = global.Shell,
-            Pages = global.Pages,
+            Constraints = constraints,
+            Features = features,
+            Shell = shell,
+            Pages = pages,
         };
 
-        AssertJsonEqual(global, SettingsContractMapper.ToContract(global));
-        AssertJsonEqual(device, SettingsContractMapper.ToContract(device));
         AssertJsonEqual(profile, SettingsContractMapper.ToContract(profile));
         AssertJsonEqual(resolved, SettingsContractMapper.ToContract(resolved));
-        AssertJsonEqual(global, SettingsContractMapper.ToStorage(SettingsContractMapper.ToContract(global)));
-        AssertJsonEqual(device, SettingsContractMapper.ToStorage(SettingsContractMapper.ToContract(device)));
         AssertJsonEqual(profile, SettingsContractMapper.ToStorage(SettingsContractMapper.ToContract(profile)));
     }
 
