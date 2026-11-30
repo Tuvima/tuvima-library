@@ -53,9 +53,6 @@ public sealed class ResidualBoundaryContractTests
     [Fact]
     public void DirectProjectionContracts_HaveNoCompletenessDeltaFromInternalSources()
     {
-        AssertSamePublicPropertyNames(typeof(CanonDiscrepancy), typeof(CanonDiscrepancyDto));
-        AssertSamePublicPropertyNames(typeof(EntityEvent), typeof(EntityTimelineEventDto));
-        AssertSamePublicPropertyNames(typeof(EntityFieldChange), typeof(EntityTimelineFieldChangeDto));
         AssertSamePublicPropertyNames(typeof(JourneyItemResponse), typeof(JourneyItemDto));
     }
 
@@ -88,8 +85,6 @@ public sealed class ResidualBoundaryContractTests
     {
         var root = FindRepoRoot();
         var debugEndpoint = Read(root, "src", "MediaEngine.Api", "Endpoints", "DebugEndpoints.cs");
-        var canonEndpoint = Read(root, "src", "MediaEngine.Api", "Endpoints", "CanonEndpoints.cs");
-        var timelineEndpoint = Read(root, "src", "MediaEngine.Api", "Endpoints", "TimelineEndpoints.cs");
         var progressEndpoint = Read(root, "src", "MediaEngine.Api", "Endpoints", "ProgressEndpoints.cs");
         var client = Read(root, "src", "MediaEngine.Web", "Services", "Integration", "EngineApiClient.Playback.cs");
         var clientPartials = Read(root, "src", "MediaEngine.Web", "Services", "Integration", "EngineApiClient.cs");
@@ -100,12 +95,6 @@ public sealed class ResidualBoundaryContractTests
         Assert.False(File.Exists(Path.Combine(root, "src", "MediaEngine.Api", "Models", "DebugLookupRequest.cs")));
         Assert.False(File.Exists(Path.Combine(root, "src", "MediaEngine.Api", "Models", "DebugLookupResponse.cs")));
 
-        Assert.Contains("Select(MapDiscrepancy)", canonEndpoint, StringComparison.Ordinal);
-        Assert.DoesNotContain("Produces<IReadOnlyList<CanonDiscrepancy>>", canonEndpoint, StringComparison.Ordinal);
-        Assert.Contains("Select(MapEvent)", timelineEndpoint, StringComparison.Ordinal);
-        Assert.Contains("Select(MapFieldChange)", timelineEndpoint, StringComparison.Ordinal);
-        Assert.DoesNotContain("Produces<IReadOnlyList<EntityEvent>>", timelineEndpoint, StringComparison.Ordinal);
-        Assert.DoesNotContain("Produces<IReadOnlyList<EntityFieldChange>>", timelineEndpoint, StringComparison.Ordinal);
         Assert.Contains("Select(MapJourneyItem)", progressEndpoint, StringComparison.Ordinal);
         Assert.DoesNotContain("Produces<IReadOnlyList<JourneyItemResponse>>", progressEndpoint, StringComparison.Ordinal);
 

@@ -40,12 +40,6 @@ public sealed partial class EngineApiClient
     public Task<IReadOnlyList<SharedEntityArtworkDto>?> UploadSharedEntityArtworkAsync(SharedEntityEditorTargetDto target, string assetType, Stream stream, string fileName, string contentType, CancellationToken ct = default) =>
         UploadSharedEntityArtworkCoreAsync(BuildPath(target, $"artwork/{Escape(assetType)}/upload"), stream, fileName, contentType, ct);
 
-    public async Task<IReadOnlyList<SharedEntityAppearanceDto>> GetSharedEntityAppearancesAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default) =>
-        IsEntity(target) ? await GetSharedEntityAsync<List<SharedEntityAppearanceDto>>(BuildPath(target, "appearances"), ct).ConfigureAwait(false) ?? [] : [];
-
-    public async Task<IReadOnlyList<SharedEntityRelationshipDto>> GetSharedEntityRelationshipsAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default) =>
-        await GetSharedEntityAsync<List<SharedEntityRelationshipDto>>(BuildPath(target, "relationships"), ct).ConfigureAwait(false) ?? [];
-
     public async Task<IReadOnlyList<SharedEntityTimelineEntryDto>> GetSharedEntityTimelineAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default) =>
         await GetSharedEntityAsync<List<SharedEntityTimelineEntryDto>>(BuildPath(target, "timeline"), ct).ConfigureAwait(false) ?? [];
 

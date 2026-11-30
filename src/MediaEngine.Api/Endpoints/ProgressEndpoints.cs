@@ -61,21 +61,6 @@ public static class ProgressEndpoints
         .RequireCatalogueAssetAccess(ApplicationPermissionIds.ProgressWrite)
         .RequireClientScope(ClientApiScopes.ProgressWrite);
 
-        group.MapGet("/recent", async (
-            ClaimsPrincipal user,
-            int? limit,
-            UserStateRepository stateStore,
-            PlayerCatalogueScope scope,
-            CancellationToken ct) =>
-        {
-            var uid = await scope.RequireProfileAsync(ResolveUserId(user), ct);
-            var page = PagedRequest.From(null, limit, defaultLimit: 10);
-            var items = await stateStore.GetRecentAuthorizedAsync(uid, await scope.AssetIdsAsync(ct), page.Limit, ct);
-            return Results.Ok(items.Select(MapStateResponse));
-        })
-        .Produces<IEnumerable<UserStateResponse>>(StatusCodes.Status200OK)
-        .RequireClientScope(ClientApiScopes.ProgressRead);
-
         group.MapGet("/journey", async (
             ClaimsPrincipal user,
             string? collectionId,

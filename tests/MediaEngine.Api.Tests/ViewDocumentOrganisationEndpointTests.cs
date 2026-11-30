@@ -202,7 +202,6 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
             (HttpMethod.Put, $"{itemRoute}/tags", JsonContent.Create(new UpdateLocalAssetTagsRequest(["Sneaky"]))),
             // Every other action that answers with the item (and so its notes, fields and suggestions) is closed too.
             (HttpMethod.Put, $"{itemRoute}/description", JsonContent.Create(new UpdateLocalAssetDescriptionRequest("Sneaky"))),
-            (HttpMethod.Put, $"{itemRoute}/captured-at", JsonContent.Create(new UpdateLocalAssetCapturedAtRequest(DateTimeOffset.UtcNow))),
             (HttpMethod.Put, $"{itemRoute}/people", JsonContent.Create(new UpdateLocalAssetPeopleRequest([]))),
             (HttpMethod.Put, $"{itemRoute}/location", JsonContent.Create(new UpdateLocalAssetLocationRequest(1, 1))),
             (HttpMethod.Get, "/view/catalogue", null),
@@ -1060,8 +1059,6 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         Assert.Null(asset.DocumentInfo);
         using var located = await _client.PutAsJsonAsync($"/view/items/{photo:D}/location", new UpdateLocalAssetLocationRequest(10, 20));
         Assert.Equal(HttpStatusCode.OK, located.StatusCode);
-        using var dated = await _client.PutAsJsonAsync($"/view/items/{photo:D}/captured-at", new UpdateLocalAssetCapturedAtRequest(DateTimeOffset.UtcNow));
-        Assert.Equal(HttpStatusCode.OK, dated.StatusCode);
         using var people = await _client.PutAsJsonAsync($"/view/items/{photo:D}/people", new UpdateLocalAssetPeopleRequest([]));
         Assert.Equal(HttpStatusCode.OK, people.StatusCode);
 
@@ -1202,16 +1199,13 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.DoesNotContain((await galleries.GetItemsAsync(gallery.Id)).Items, item => item.ItemId == other);
 
-        // ... it is never counted as removed or moved, so the answer cannot reveal it is in the Gallery ...
+        // ... it is never counted as removed, so the answer cannot reveal it is in the Gallery ...
         using var remove = new HttpRequestMessage(HttpMethod.Delete, $"/view/galleries/{gallery.Id:D}/items")
         {
             Content = JsonContent.Create(new ViewGalleryItemsRequest([document])),
         };
         using var removed = await _client.SendAsync(remove);
         Assert.Equal(0, (await removed.Content.ReadFromJsonAsync<ViewItemsRemovedResponse>())!.Removed);
-        using var move = await _client.PutAsJsonAsync($"/view/galleries/{gallery.Id:D}/items/{document:D}/position", new ViewGalleryPositionRequest(7));
-        Assert.Equal(HttpStatusCode.NotFound, move.StatusCode);
-        Assert.Contains((await galleries.GetItemsAsync(gallery.Id)).Items, item => item.ItemId == document && item.Position != 7);
 
         // ... and the Gallery answers with the photo only.
         var items = await _client.GetFromJsonAsync<ViewGalleryItemPageDto>($"/view/galleries/{gallery.Id:D}/items");
@@ -1836,9 +1830,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["PUT /view/document-rules/order"] = Refused,
         ["PUT /view/document-types/{id:guid}"] = Refused,
         ["PUT /view/galleries/{id:guid}"] = Refused,
-        ["PUT /view/galleries/{id:guid}/items/{itemId:guid}/position"] = Covers(GalleryWrite, "/position"),
         ["PUT /view/galleries/{id:guid}/shares"] = Refused,
-        ["PUT /view/items/{id:guid}/captured-at"] = Refused,
         ["PUT /view/items/{id:guid}/description"] = Refused,
         ["PUT /view/items/{id:guid}/document-details"] = Refused,
         ["PUT /view/items/{id:guid}/favorite"] = Covers(Lifecycle, "/favorite"),

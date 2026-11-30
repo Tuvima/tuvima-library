@@ -65,7 +65,7 @@ public sealed class GuidBlobEpochRepositoryTests : IDisposable
         };
         var segmentRepo = new PlaybackSegmentRepository(_db);
         await segmentRepo.UpsertBatchAsync(audioAssetId, [segment]);
-        Assert.Equal(segment.Id, (await segmentRepo.FindByIdAsync(segment.Id))?.Id);
+        Assert.Equal(segment.Id, Assert.Single(await segmentRepo.ListByAssetAsync(audioAssetId)).Id);
 
         var bookmark = new ReaderBookmark
         {

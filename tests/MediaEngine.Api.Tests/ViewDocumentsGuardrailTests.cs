@@ -89,7 +89,6 @@ public sealed class ViewDocumentsGuardrailTests
         foreach (var route in new[]
                  {
                      "group.MapPut(\"/items/{id:guid}/description\"",
-                     "group.MapPut(\"/items/{id:guid}/captured-at\"",
                      "group.MapPut(\"/items/{id:guid}/people\"",
                      "group.MapPut(\"/items/{id:guid}/location\"",
                  })
@@ -122,7 +121,6 @@ public sealed class ViewDocumentsGuardrailTests
                      "group.MapGet(\"/galleries/{id:guid}/items\"",
                      "group.MapPost(\"/galleries/{id:guid}/items\"",
                      "group.MapDelete(\"/galleries/{id:guid}/items\"",
-                     "group.MapPut(\"/galleries/{id:guid}/items/{itemId:guid}/position\"",
                  })
         {
             var start = endpoint.IndexOf(route, StringComparison.Ordinal);

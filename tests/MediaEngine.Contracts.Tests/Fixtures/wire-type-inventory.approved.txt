@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1601; api=0; web-client=56
+# scopes: contracts=1565; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -147,20 +147,6 @@
   Deleted: System.Int32 | json=deleted | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   RetentionDays: System.Int32 | json=retention_days | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"deleted":7,"retention_days":7}
-
-[contracts] MediaEngine.Contracts.Admin.ProviderConfigDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  ProviderId: System.String | json=provider_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Key: System.String | json=key | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Value: System.String | json=value | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  IsSecret: System.Boolean | json=is_secret | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"provider_id":"sample","key":"sample","value":"sample","is_secret":true}
-
-[contracts] MediaEngine.Contracts.Admin.UpsertProviderConfigRequest
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Value: System.String | json=value | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  IsSecret: System.Boolean | json=is_secret | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"value":"sample","is_secret":true}
 
 [contracts] MediaEngine.Contracts.Ai.AiConfigDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -1461,12 +1447,6 @@
   PermissionIds: System.Collections.Generic.IReadOnlyList<System.String> | json=permission_ids | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ApprovalHash: System.String | json=approval_hash | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
-[contracts] MediaEngine.Contracts.Authentication.SetDeviceBackupProfileRequest
-  kind=class | converter=default | number-handling=default | unmapped=default
-  ProfileId: System.Guid | json=profile_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Pin: System.String | json=pin | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"profile_id":"11111111-2222-3333-4444-555555555555","pin":"sample"}
-
 [contracts] MediaEngine.Contracts.Authentication.SetManagedDeviceBackupProfileRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   ProfileId: System.Guid? | json=profile_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -2009,17 +1989,6 @@
   NeedsSignIn: System.Boolean | json=needsSignIn | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SignInHref: System.String | json=signInHref | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"collectionId":"11111111-2222-3333-4444-555555555555","sourceKind":"sample","sourceLabel":"sample","sourceName":"sample","sourceAddress":"sample","isWebSource":true,"shelf":"sample","order":"sample","refresh":"sample","syncMode":"sample","lastRefreshedAt":"2025-01-02T03:04:05+00:00","entryCount":7,"ownedCount":7,"unmatchedCount":7,"unmatched":[],"needsSignIn":true,"signInHref":"sample"}
-
-[contracts] MediaEngine.Contracts.Collections.CollectionLocationPlacementSummary
-  kind=class | converter=default | number-handling=default | unmapped=default
-  collection_id: System.Guid | json=collection_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  name: System.String | json=name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  collection_type: System.String | json=collection_type | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  icon_name: System.String | json=icon_name | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  location: System.String | json=location | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  position: System.Int32 | json=position | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  display_limit: System.Int32 | json=display_limit | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  display_mode: System.String | json=display_mode | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Collections.CollectionManagementCatalogDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -2667,63 +2636,6 @@
   Reason: System.String | json=reason | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Collections: System.Collections.Generic.List<MediaEngine.Contracts.Collections.CollectionDto> | json=collections | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"section_title":"sample","reason":"sample","collections":[]}
-
-[contracts] MediaEngine.Contracts.Collections.SeriesManifestItemDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Id: System.Guid | json=id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ItemQid: System.String | json=item_qid | nullability=not-null | accessors=get,init | required=yes | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  SeriesQid: System.String | json=series_qid | nullability=not-null | accessors=get,init | required=yes | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ItemLabel: System.String | json=item_label | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ItemDescription: System.String | json=item_description | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  MediaType: System.String | json=media_type | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  MediaKind: System.String | json=media_kind | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  InstanceOfQids: System.Collections.Generic.IReadOnlyList<System.String> | json=instance_of_qids | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  RawOrdinal: System.String | json=raw_ordinal | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ParsedOrdinal: System.Double? | json=parsed_ordinal | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  OrdinalScopeQid: System.String | json=ordinal_scope_qid | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  SortOrder: System.Double? | json=sort_order | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  PublicationDate: System.String | json=publication_date | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Duration: System.String | json=duration | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ParentCollectionQid: System.String | json=parent_collection_qid | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ParentCollectionLabel: System.String | json=parent_collection_label | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  IsCollection: System.Boolean | json=is_collection | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  IsExpandedFromCollection: System.Boolean | json=is_expanded_from_collection | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  MembershipScope: System.String | json=membership_scope | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  OrderSource: System.String | json=order_source | nullability=not-null | accessors=get,init | required=yes | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  OwnershipState: System.String | json=ownership_state | nullability=not-null | accessors=get,init | required=yes | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LinkedWorkId: System.Guid? | json=linked_work_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"id":"11111111-2222-3333-4444-555555555555","item_qid":"sample","series_qid":"sample","item_label":"sample","item_description":"sample","media_type":"sample","media_kind":"sample","instance_of_qids":[],"raw_ordinal":"sample","parsed_ordinal":7,"ordinal_scope_qid":"sample","sort_order":7,"publication_date":"sample","duration":"sample","parent_collection_qid":"sample","parent_collection_label":"sample","is_collection":true,"is_expanded_from_collection":true,"membership_scope":"sample","order_source":"sample","ownership_state":"sample","linked_work_id":"11111111-2222-3333-4444-555555555555"}
-
-[contracts] MediaEngine.Contracts.Collections.SeriesManifestViewDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  CollectionId: System.Guid | json=collection_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  SeriesQid: System.String | json=series_qid | nullability=not-null | accessors=get,init | required=yes | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  SeriesLabel: System.String | json=series_label | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LastHydratedAt: System.DateTimeOffset? | json=last_hydrated_at | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ContainerKind: System.String | json=container_kind | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ExpectedTotal: System.Int32? | json=expected_total | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ExpectedTotalKind: System.String | json=expected_total_kind | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ExpectedTotalSource: System.String | json=expected_total_source | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ExpectedTotalConfidence: System.Double? | json=expected_total_confidence | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  TotalCount: System.Int32 | json=total_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  OwnedCount: System.Int32 | json=owned_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  MissingCount: System.Int32 | json=missing_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProvisionalCount: System.Int32 | json=provisional_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  AmbiguousCount: System.Int32 | json=ambiguous_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  SupplementaryCount: System.Int32 | json=supplementary_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CollectedContentCount: System.Int32 | json=collected_content_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  UnpositionedCount: System.Int32 | json=unpositioned_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  AuthoritativeTotalsByContainer: System.Collections.Generic.IReadOnlyDictionary<System.String, System.Int32> | json=authoritative_totals_by_container | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Warnings: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Collections.SeriesManifestWarningDto> | json=warnings | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Items: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Collections.SeriesManifestItemDto> | json=items | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"collection_id":"11111111-2222-3333-4444-555555555555","series_qid":"sample","series_label":"sample","last_hydrated_at":"2025-01-02T03:04:05+00:00","container_kind":"sample","expected_total":7,"expected_total_kind":"sample","expected_total_source":"sample","expected_total_confidence":7,"total_count":7,"owned_count":7,"missing_count":7,"provisional_count":7,"ambiguous_count":7,"supplementary_count":7,"collected_content_count":7,"unpositioned_count":7,"authoritative_totals_by_container":{},"warnings":[],"items":[]}
-
-[contracts] MediaEngine.Contracts.Collections.SeriesManifestWarningDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Code: System.String | json=code | nullability=not-null | accessors=get,init | required=yes | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Message: System.String | json=message | nullability=not-null | accessors=get,init | required=yes | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Qid: System.String | json=qid | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"code":"sample","message":"sample","qid":"sample"}
 
 [contracts] MediaEngine.Contracts.Collections.WorkDetailDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -5180,15 +5092,6 @@
   LastActivityAt: System.DateTimeOffset? | json=last_activity_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"items_added_today":7,"items_needing_follow_up":7,"last_activity_at":"2025-01-02T03:04:05+00:00"}
 
-[contracts] MediaEngine.Contracts.Ingestion.CreateReorganizationPlanRequest
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Items: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ingestion.ReorganizationCandidateDto> | json=items | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Ingestion.ExecuteReorganizationPlanRequest
-  kind=class | converter=default | number-handling=default | unmapped=default
-  PlanId: System.Guid | json=plan_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Fingerprint: System.String | json=fingerprint | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
 [contracts] MediaEngine.Contracts.Ingestion.FileMetadataRereadResponse
   kind=class | converter=default | number-handling=default | unmapped=default
   AssetId: System.Guid | json=asset_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -5395,17 +5298,6 @@
   Count: System.Int32 | json=count | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"media_type":"sample","count":7}
 
-[contracts] MediaEngine.Contracts.Ingestion.LibraryScanResponse
-  kind=class | converter=default | number-handling=default | unmapped=default
-  CollectionsUpserted: System.Int32 | json=collections_upserted | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EditionsUpserted: System.Int32 | json=editions_upserted | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  PeopleRecovered: System.Int32 | json=people_recovered | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EntitiesUpserted: System.Int32 | json=entities_upserted | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  RelationshipsUpserted: System.Int32 | json=relationships_upserted | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Errors: System.Int32 | json=errors | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ElapsedMs: System.Int64 | json=elapsed_ms | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"collections_upserted":7,"editions_upserted":7,"people_recovered":7,"entities_upserted":7,"relationships_upserted":7,"errors":7,"elapsed_ms":7}
-
 [contracts] MediaEngine.Contracts.Ingestion.PendingOperationDto
   kind=class | converter=default | number-handling=default | unmapped=default
   SourcePath: System.String | json=source_path | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -5422,65 +5314,6 @@
   DuplicateReadWorksMerged: System.Int32 | json=duplicate_read_works_merged | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   AudiobookAuthorsAligned: System.Int32 | json=audiobook_authors_aligned | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"total_scanned":7,"missing_count":7,"elapsed_ms":7,"duplicate_read_works_merged":7,"audiobook_authors_aligned":7}
-
-[contracts] MediaEngine.Contracts.Ingestion.ReorganizationCandidateDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  SourceId: System.Guid | json=source_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DestinationSourceId: System.Guid | json=destination_source_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CurrentPath: System.String | json=current_path | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProposedPath: System.String | json=proposed_path | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  UnresolvedReason: System.String | json=unresolved_reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Ingestion.ReorganizationExecutionDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  PlanId: System.Guid | json=plan_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LibraryId: System.Guid | json=library_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Fingerprint: System.String | json=fingerprint | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Succeeded: System.Int32 | json=succeeded | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Blocked: System.Int32 | json=blocked | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Failed: System.Int32 | json=failed | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Items: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ingestion.ReorganizationExecutionItemDto> | json=items | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Ingestion.ReorganizationExecutionItemDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Sequence: System.Int32 | json=sequence | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CurrentPath: System.String | json=current_path | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProposedPath: System.String | json=proposed_path | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Outcome: System.String | json=outcome | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Reason: System.String | json=reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Ingestion.ReorganizationPlanDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  PlanId: System.Guid | json=plan_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LibraryId: System.Guid | json=library_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CreatedAt: System.DateTimeOffset | json=created_at | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ExpiresAt: System.DateTimeOffset | json=expires_at | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Fingerprint: System.String | json=fingerprint | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CanExecute: System.Boolean | json=can_execute | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Summary: MediaEngine.Contracts.Ingestion.ReorganizationPlanSummaryDto | json=summary | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Items: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ingestion.ReorganizationPlanItemDto> | json=items | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Ingestion.ReorganizationPlanItemDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Sequence: System.Int32 | json=sequence | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  SourceId: System.Guid | json=source_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DestinationSourceId: System.Guid | json=destination_source_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CurrentPath: System.String | json=current_path | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProposedPath: System.String | json=proposed_path | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Disposition: System.String | json=disposition | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  SizeBytes: System.Int64 | json=size_bytes | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Reason: System.String | json=reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Ingestion.ReorganizationPlanSummaryDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Total: System.Int32 | json=total | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Unchanged: System.Int32 | json=unchanged | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Renamed: System.Int32 | json=renamed | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Moved: System.Int32 | json=moved | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Conflicts: System.Int32 | json=conflicts | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Unresolved: System.Int32 | json=unresolved | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Blocked: System.Int32 | json=blocked | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Errors: System.Int32 | json=errors | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Ingestion.RescanAcceptedResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -6302,11 +6135,6 @@
   Affected: System.Int32 | json=affected | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"affected":7}
 
-[contracts] MediaEngine.Contracts.Library.UnmatchedCountsDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Counts: System.Collections.Generic.Dictionary<System.String, System.Int32> | json=counts | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"counts":{}}
-
 [contracts] MediaEngine.Contracts.Library.UnmatchedItemDto
   kind=class | converter=default | number-handling=default | unmapped=default
   AssetId: System.Guid | json=asset_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -6486,11 +6314,6 @@
 [contracts] MediaEngine.Contracts.LocalAssets.SetLocalAssetFlagRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   Value: System.Boolean | json=value | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.LocalAssets.UpdateLocalAssetCapturedAtRequest
-  kind=class | converter=default | number-handling=default | unmapped=default
-  CapturedAt: System.DateTimeOffset? | json=captured_at | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ResetToEmbedded: System.Boolean | json=reset_to_embedded | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.LocalAssets.UpdateLocalAssetDescriptionRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -6961,10 +6784,6 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   Owned: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewGalleryDto> | json=owned | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SharedWithYou: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewGalleryDto> | json=shared_with_you | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.LocalAssets.ViewGalleryPositionRequest
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Position: System.Int32 | json=position | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.LocalAssets.ViewGalleryRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -7798,13 +7617,6 @@
   variant_id: System.Guid | json=variant_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   asset_type: System.String | json=asset_type | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   image_url: System.String | json=image_url | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Metadata.CanonDiscrepancyDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  FieldKey: System.String | json=fieldKey | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  MasterWorkValue: System.String | json=masterWorkValue | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EditionValue: System.String | json=editionValue | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  MasterWorkQid: System.String | json=masterWorkQid | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Metadata.CanonicalFieldDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -8722,12 +8534,6 @@
   Label: System.String | json=label | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Aliases: System.Collections.Generic.IReadOnlyList<System.String> | json=aliases | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
-[contracts] MediaEngine.Contracts.Metadata.WikidataSearchItemResponse
-  kind=class | converter=default | number-handling=default | unmapped=default
-  id: System.String | json=id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  label: System.String | json=label | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  description: System.String | json=description | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
 [contracts] MediaEngine.Contracts.Notifications.MailServerRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   Host: System.String | json=host | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -8881,11 +8687,6 @@
   ChannelDetails: System.Collections.Generic.Dictionary<System.String, System.Boolean> | json=channel_details | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"routes":{},"quiet_hours":null,"include_details":true,"daily_summary":null,"channel_details":{}}
 
-[contracts] MediaEngine.Contracts.Operations.AssetStoreSweepResponse
-  kind=class | converter=default | number-handling=default | unmapped=default
-  cleaned: System.Int32 | json=cleaned | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  message: System.String | json=message | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
 [contracts] MediaEngine.Contracts.Operations.CapabilityStateDto
   kind=class | converter=default | number-handling=default | unmapped=default
   Id: System.Guid | json=id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -8952,18 +8753,6 @@
   DueNextSevenDaysCount: System.Int32 | json=due_next_seven_days_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   GeneratedAt: System.DateTimeOffset | json=generated_at | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"items":[],"total_count":7,"overdue_count":7,"due_next_seven_days_count":7,"generated_at":"2025-01-02T03:04:05+00:00"}
-
-[contracts] MediaEngine.Contracts.Operations.FileWatcherStatusResponse
-  kind=class | converter=default | number-handling=default | unmapped=default
-  running: System.Boolean | json=running | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  directory_count: System.Int32 | json=directory_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  directories: System.Collections.Generic.IReadOnlyList<System.String> | json=directories | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  event_count: System.Int64 | json=event_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  last_event_at: System.DateTimeOffset? | json=last_event_at | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  error_count: System.Int64 | json=error_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  last_error_at: System.DateTimeOffset? | json=last_error_at | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  last_error_kind: System.String | json=last_error_kind | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  last_error_message: System.String | json=last_error_message | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Operations.OperationDetailDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -9841,35 +9630,6 @@
   SourceHash: System.String | json=sourceHash | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"id":"11111111-2222-3333-4444-555555555555","assetId":"11111111-2222-3333-4444-555555555555","profileKey":"sample","displayName":"sample","status":"sample","downloadUrl":"sample","fileSizeBytes":7,"container":"sample","videoCodec":"sample","audioCodec":"sample","width":7,"height":7,"bitrateKbps":7,"createdAt":"2025-01-02T03:04:05+00:00","expiresAt":"2025-01-02T03:04:05+00:00","sourceHash":"sample"}
 
-[contracts] MediaEngine.Contracts.Playback.PlaybackAnalyticsDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  SessionCount: System.Int64 | json=session_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CompletedCount: System.Int64 | json=completed_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  PlayedDurationSeconds: System.Double | json=played_duration_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  UniqueAccounts: System.Int64 | json=unique_accounts | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  UniqueProfiles: System.Int64 | json=unique_profiles | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  UniqueAssets: System.Int64 | json=unique_assets | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DirectPlayCount: System.Int64 | json=direct_play_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  RemuxCount: System.Int64 | json=remux_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  TranscodeCount: System.Int64 | json=transcode_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"session_count":7,"completed_count":7,"played_duration_seconds":7,"unique_accounts":7,"unique_profiles":7,"unique_assets":7,"direct_play_count":7,"remux_count":7,"transcode_count":7}
-
-[contracts] MediaEngine.Contracts.Playback.PlaybackAnalyticsGroupDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  AccountId: System.Guid? | json=account_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProfileId: System.Guid? | json=profile_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LibraryId: System.Guid? | json=library_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DeviceId: System.Guid? | json=device_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  SessionCount: System.Int64 | json=session_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CompletedCount: System.Int64 | json=completed_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  PlayedDurationSeconds: System.Double | json=played_duration_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LastPlayedAt: System.DateTimeOffset | json=last_played_at | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"account_id":"11111111-2222-3333-4444-555555555555","profile_id":"11111111-2222-3333-4444-555555555555","library_id":"11111111-2222-3333-4444-555555555555","device_id":"11111111-2222-3333-4444-555555555555","session_count":7,"completed_count":7,"played_duration_seconds":7,"last_played_at":"2025-01-02T03:04:05+00:00"}
-
-[contracts] MediaEngine.Contracts.Playback.PlaybackAnalyticsGroupsDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Items: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.PlaybackAnalyticsGroupDto> | json=items | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
 [contracts] MediaEngine.Contracts.Playback.PlaybackCapacityDto
   kind=class | converter=default | number-handling=default | unmapped=default
   StreamsSupported: System.Int32 | json=streamsSupported | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -10059,44 +9819,6 @@
   ColorFormat: System.String | json=colorFormat | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   VideoProfile: System.String | json=videoProfile | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   QualityLabel: System.String | json=qualityLabel | nullability=nullable | accessors=get | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Playback.PlaybackTelemetryPageDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Items: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.PlaybackTelemetrySessionDto> | json=items | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  NextCursor: System.String | json=next_cursor | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Playback.PlaybackTelemetrySessionDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Id: System.Guid | json=id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  PlayerSessionId: System.Guid | json=player_session_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  AccountId: System.Guid | json=account_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProfileId: System.Guid | json=profile_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ApplicationId: System.Guid? | json=application_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DeviceId: System.Guid? | json=device_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  AssetId: System.Guid? | json=asset_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LibraryId: System.Guid | json=library_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  FeatureId: System.String | json=feature_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  MediaType: System.String | json=media_type | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  State: System.String | json=state | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  StartedAt: System.DateTimeOffset | json=started_at | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LastObservedAt: System.DateTimeOffset | json=last_observed_at | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EndedAt: System.DateTimeOffset? | json=ended_at | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  StartedPositionSeconds: System.Double | json=started_position_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  LastPositionSeconds: System.Double | json=last_position_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DurationSeconds: System.Double? | json=duration_seconds | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  PlayedDurationSeconds: System.Double | json=played_duration_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  CompletionReason: System.String | json=completion_reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DeliveryMode: System.String | json=delivery_mode | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Container: System.String | json=container | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  VideoCodec: System.String | json=video_codec | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  AudioCodec: System.String | json=audio_codec | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Width: System.Int32? | json=width | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Height: System.Int32? | json=height | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  BitrateKbps: System.Int32? | json=bitrate_kbps | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ConnectionType: System.String | json=connection_type | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ClientName: System.String | json=client_name | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ClientVersion: System.String | json=client_version | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"id":"11111111-2222-3333-4444-555555555555","player_session_id":"11111111-2222-3333-4444-555555555555","account_id":"11111111-2222-3333-4444-555555555555","profile_id":"11111111-2222-3333-4444-555555555555","application_id":"11111111-2222-3333-4444-555555555555","device_id":"11111111-2222-3333-4444-555555555555","asset_id":"11111111-2222-3333-4444-555555555555","library_id":"11111111-2222-3333-4444-555555555555","feature_id":"sample","media_type":"sample","state":"sample","started_at":"2025-01-02T03:04:05+00:00","last_observed_at":"2025-01-02T03:04:05+00:00","ended_at":"2025-01-02T03:04:05+00:00","started_position_seconds":7,"last_position_seconds":7,"duration_seconds":7,"played_duration_seconds":7,"completion_reason":"sample","delivery_mode":"sample","container":"sample","video_codec":"sample","audio_codec":"sample","width":7,"height":7,"bitrate_kbps":7,"connection_type":"sample","client_name":"sample","client_version":"sample"}
 
 [contracts] MediaEngine.Contracts.Playback.PlaybackTrackDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10532,16 +10254,6 @@
   Label: System.String | json=label | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Note: System.String | json=note | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"label":"sample","note":"sample"}
-
-[contracts] MediaEngine.Contracts.Playback.UpdatePlaybackSegmentRequest
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Kind: System.String | json=kind | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  StartSeconds: System.Double? | json=startSeconds | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EndSeconds: System.Double? | json=endSeconds | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Confidence: System.Double? | json=confidence | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Source: System.String | json=source | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  IsSkippable: System.Boolean? | json=isSkippable | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ReviewStatus: System.String | json=reviewStatus | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.UpdateScrubPreviewSettingRequestDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -13819,13 +13531,6 @@
   ScrubPreviews: MediaEngine.Contracts.Settings.ScrubPreviewSettings | json=scrub_previews | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"ffmpeg_binary_path":"sample","ffprobe_binary_path":"sample","hardware_acceleration":"sample","max_concurrent_transcodes":7,"grace_seconds_after_last_viewer":7,"paused_counts_as_watching_minutes":7,"shadow_storage_limit_gb":7,"quality_profiles":[],"scheduled_encodes_enabled":true,"maintenance_window":"sample","variant_cache_path":"sample","variant_retention_days":7,"cleanup_lru_enabled":true,"default_mobile_profile":"sample","adaptive_hls":null,"scrub_previews":null}
 
-[contracts] MediaEngine.Contracts.Settings.UIAppStoreLinksContract
-  kind=class | converter=default | number-handling=default | unmapped=default
-  AppStore: System.String | json=app_store | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  GooglePlay: System.String | json=google_play | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Roku: System.String | json=roku | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"app_store":"sample","google_play":"sample","roku":"sample"}
-
 [contracts] MediaEngine.Contracts.Settings.UIDeviceConstraintsContract
   kind=class | converter=default | number-handling=default | unmapped=default
   FeaturesDisabled: System.Collections.Generic.List<System.String> | json=features_disabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -13834,20 +13539,6 @@
   MinTouchTargetPx: System.Int32 | json=min_touch_target_px | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ForceDarkMode: System.Boolean | json=force_dark_mode | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"features_disabled":[],"pages_disabled":[],"allow_text_input":true,"min_touch_target_px":7,"force_dark_mode":true}
-
-[contracts] MediaEngine.Contracts.Settings.UIDeviceProfileDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  DeviceClass: System.String | json=device_class | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DisplayName: System.String | json=display_name | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Constraints: MediaEngine.Contracts.Settings.UIDeviceConstraintsContract | json=constraints | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DarkMode: System.Boolean? | json=dark_mode | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ContentPadding: System.String | json=content_padding | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ContentMaxWidth: System.String | json=content_max_width | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  BorderRadius: System.Int32? | json=border_radius | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Features: MediaEngine.Contracts.Settings.UIFeatureFlagsContract | json=features | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Shell: MediaEngine.Contracts.Settings.UIShellSettingsContract | json=shell | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Pages: MediaEngine.Contracts.Settings.UIPageSettingsContract | json=pages | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"device_class":"sample","display_name":"sample","constraints":null,"dark_mode":true,"content_padding":"sample","content_max_width":"sample","border_radius":7,"features":null,"shell":null,"pages":null}
 
 [contracts] MediaEngine.Contracts.Settings.UIFeatureFlagsContract
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -13861,20 +13552,6 @@
   ProfileSection: System.Boolean | json=profile_section | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ColorPicker: System.Boolean | json=color_picker | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"command_palette":true,"search_button":true,"theme_toggle":true,"avatar_menu":true,"server_settings":true,"pending_files_alert":true,"view_toggle":true,"profile_section":true,"color_picker":true}
-
-[contracts] MediaEngine.Contracts.Settings.UIGlobalSettingsDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  SchemaVersion: System.String | json=schema_version | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  DarkMode: System.Boolean | json=dark_mode | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  AccentColor: System.String | json=accent_color | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ContentPadding: System.String | json=content_padding | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ContentMaxWidth: System.String | json=content_max_width | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  BorderRadius: System.Int32 | json=border_radius | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Features: MediaEngine.Contracts.Settings.UIFeatureFlagsContract | json=features | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Shell: MediaEngine.Contracts.Settings.UIShellSettingsContract | json=shell | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Pages: MediaEngine.Contracts.Settings.UIPageSettingsContract | json=pages | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  AppStoreLinks: MediaEngine.Contracts.Settings.UIAppStoreLinksContract | json=app_store_links | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"schema_version":"sample","dark_mode":true,"accent_color":"sample","content_padding":"sample","content_max_width":"sample","border_radius":7,"features":null,"shell":null,"pages":null,"app_store_links":null}
 
 [contracts] MediaEngine.Contracts.Settings.UIHomePageSettingsContract
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14391,45 +14068,6 @@
   Suggestions: MediaEngine.Contracts.Taste.TasteSuggestionsDto | json=suggestions | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"scope":"sample","includes_others":true,"people":[],"suggestions":null}
 
-[contracts] MediaEngine.Contracts.Timeline.EntityTimelineEventDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Id: System.Guid | json=id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EntityId: System.Guid | json=entityId | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EntityType: System.String | json=entityType | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EventType: System.String | json=eventType | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Stage: System.Int32? | json=stage | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Trigger: System.String | json=trigger | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProviderId: System.String | json=providerId | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProviderName: System.String | json=providerName | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  BridgeIdType: System.String | json=bridgeIdType | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  BridgeIdValue: System.String | json=bridgeIdValue | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ResolvedQid: System.String | json=resolvedQid | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Confidence: System.Double? | json=confidence | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ScoreTitle: System.Double? | json=scoreTitle | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ScoreAuthor: System.Double? | json=scoreAuthor | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ScoreYear: System.Double? | json=scoreYear | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ScoreFormat: System.Double? | json=scoreFormat | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ScoreCrossField: System.Double? | json=scoreCrossField | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ScoreCoverArt: System.Double? | json=scoreCoverArt | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ScoreComposite: System.Double? | json=scoreComposite | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  OccurredAt: System.DateTimeOffset | json=occurredAt | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Detail: System.String | json=detail | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"id":"11111111-2222-3333-4444-555555555555","entityId":"11111111-2222-3333-4444-555555555555","entityType":"sample","eventType":"sample","stage":7,"trigger":"sample","providerId":"sample","providerName":"sample","bridgeIdType":"sample","bridgeIdValue":"sample","resolvedQid":"sample","confidence":7,"scoreTitle":7,"scoreAuthor":7,"scoreYear":7,"scoreFormat":7,"scoreCrossField":7,"scoreCoverArt":7,"scoreComposite":7,"occurredAt":"2025-01-02T03:04:05+00:00","detail":"sample"}
-
-[contracts] MediaEngine.Contracts.Timeline.EntityTimelineFieldChangeDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  Id: System.Guid | json=id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EventId: System.Guid | json=eventId | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  EntityId: System.Guid | json=entityId | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Field: System.String | json=field | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  OldValue: System.String | json=oldValue | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  NewValue: System.String | json=newValue | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  OldProviderId: System.String | json=oldProviderId | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  NewProviderId: System.String | json=newProviderId | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Confidence: System.Double? | json=confidence | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  IsFileOriginal: System.Boolean | json=isFileOriginal | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"id":"11111111-2222-3333-4444-555555555555","eventId":"11111111-2222-3333-4444-555555555555","entityId":"11111111-2222-3333-4444-555555555555","field":"sample","oldValue":"sample","newValue":"sample","oldProviderId":"sample","newProviderId":"sample","confidence":7,"isFileOriginal":true}
-
 [contracts] MediaEngine.Contracts.Timeline.RematchEntityResponse
   kind=class | converter=default | number-handling=default | unmapped=default
   queued: System.Boolean | json=queued | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -14465,21 +14103,6 @@
   WorksNotYetChecked: System.Int32 | json=works_not_yet_checked | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   HiddenForSpoilers: System.Boolean | json=hidden_for_spoilers | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"universe_qid":"sample","subject_kind":"sample","subject_label":"sample","subject_qid":"sample","person_id":"11111111-2222-3333-4444-555555555555","groups":[],"total_works":7,"works_without_character_data":7,"works_not_yet_checked":7,"hidden_for_spoilers":true}
-
-[contracts] MediaEngine.Contracts.Universe.SharedEntityAppearanceDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  work_qid: System.String | json=work_qid | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  work_label: System.String | json=work_label | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  link_type: System.String | json=link_type | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  role: System.String | json=role | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  work_context: System.String | json=work_context | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  anchor_kind: System.String | json=anchor_kind | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  anchor_value: System.String | json=anchor_value | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  narrative_time_index: System.String | json=narrative_time_index | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  start_time: System.String | json=start_time | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  end_time: System.String | json=end_time | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  spoiler_for_work_qid: System.String | json=spoiler_for_work_qid | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  provenance: System.String | json=provenance | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Universe.SharedEntityArtworkDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14557,16 +14180,6 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   queued: System.Boolean | json=queued | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   message: System.String | json=message | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-
-[contracts] MediaEngine.Contracts.Universe.SharedEntityRelationshipDto
-  kind=class | converter=default | number-handling=default | unmapped=default
-  statement_key: System.String | json=statement_key | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  subject_qid: System.String | json=subject_qid | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  type: System.String | json=type | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  object_qid: System.String | json=object_qid | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  provenance: System.String | json=provenance | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  work_qid: System.String | json=work_qid | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  qualifiers: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseGraphQualifierDto> | json=qualifiers | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Universe.SharedEntitySelectorItemDto
   kind=class | converter=default | number-handling=default | unmapped=default

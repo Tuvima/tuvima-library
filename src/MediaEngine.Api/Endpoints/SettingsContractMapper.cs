@@ -48,18 +48,6 @@ internal static class SettingsContractMapper
     internal static StorageLibraryPreferences ToStorage(ContractLibraryPreferences value) =>
         Convert<StorageLibraryPreferences>(value);
 
-    internal static UIGlobalSettingsDto ToContract(UIGlobalSettings value) =>
-        Convert<UIGlobalSettingsDto>(value);
-
-    internal static UIGlobalSettings ToStorage(UIGlobalSettingsDto value) =>
-        Convert<UIGlobalSettings>(value);
-
-    internal static UIDeviceProfileDto ToContract(UIDeviceProfile value) =>
-        Convert<UIDeviceProfileDto>(value);
-
-    internal static UIDeviceProfile ToStorage(UIDeviceProfileDto value) =>
-        Convert<UIDeviceProfile>(value);
-
     internal static UIProfileSettingsDto ToContract(UIProfileSettings value) =>
         Convert<UIProfileSettingsDto>(value);
 

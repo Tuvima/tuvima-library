@@ -140,13 +140,6 @@ public sealed class ClientDeviceDto
     [JsonPropertyName("backup_profile_id")] public Guid? BackupProfileId { get; init; }
 }
 
-/// <summary>A phone choosing whose photos it backs up. The person's PIN is needed when they have one.</summary>
-public sealed class SetDeviceBackupProfileRequest
-{
-    [JsonPropertyName("profile_id")] public Guid ProfileId { get; init; }
-    [JsonPropertyName("pin")] public string? Pin { get; init; }
-}
-
 /// <summary>One person a paired app may switch to without re-pairing.</summary>
 public sealed class DeviceProfileDto
 {

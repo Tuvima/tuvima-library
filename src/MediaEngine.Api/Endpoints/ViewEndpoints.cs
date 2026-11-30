@@ -704,36 +704,6 @@ public static partial class ViewEndpoints
             catch (ArgumentException exception) { return ApiErrors.BadRequest(exception.Message); }
         }).WithName("UpdateViewItemDescription").Produces<LocalAssetDto>();
 
-        group.MapPut("/items/{id:guid}/captured-at", async (Guid id,
-            UpdateLocalAssetCapturedAtRequest request, IViewRequestProfileContext identity,
-            IViewProfileRepository preferences,
-            IViewResourceAuthorizationService authorization, ILocalAssetRepository assets, CancellationToken ct) =>
-        {
-            var decision = await AuthorizeOwnedItemAsync(id, identity, authorization, ct);
-            if (!decision.IsAllowed)
-            {
-                return Access(decision.Outcome);
-            }
-            if (await DocumentsBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-
-            if (await OtherKindBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-            try
-            {
-                if (!await assets.UpdateCapturedAtAsync(id, request.CapturedAt, request.ResetToEmbedded, ct))
-                {
-                    return Missing();
-                }
-                return Results.Ok(assets.Find(id, ct));
-            }
-            catch (ArgumentException exception) { return ApiErrors.BadRequest(exception.Message); }
-        }).WithName("UpdateViewItemCapturedAt").Produces<LocalAssetDto>();
-
         MapDocumentOrganisation(group);
         MapDocumentFiling(group);
         MapDocumentBulk(group);
@@ -1572,23 +1542,6 @@ public static partial class ViewEndpoints
             return Results.Ok(new ViewItemsRemovedResponse(
                 await repository.RemoveItemsAsync(id, request.ItemIds, documents, ct)));
         }).WithName("RemoveViewGalleryItems").Produces<ViewItemsRemovedResponse>();
-
-        group.MapPut("/galleries/{id:guid}/items/{itemId:guid}/position", async (
-            Guid id, Guid itemId, ViewGalleryPositionRequest request,
-            IViewRequestProfileContext identity, IViewResourceAuthorizationService authorization,
-            IViewProfileRepository preferences, IViewGalleryRepository repository, CancellationToken ct) =>
-        {
-            var decision = await GalleryAccessAsync(id, ViewResourceAction.Contribute, identity, authorization, ct);
-            if (!decision.IsAllowed)
-            {
-                return Access(decision.Outcome);
-            }
-
-            var documents = await MayUseDocumentsAsync(await identity.ResolveAuthorityAsync(ct), preferences, ct);
-            return await repository.SetItemPositionAsync(id, itemId, request.Position, documents, ct)
-                ? Results.NoContent() : Missing();
-        }).WithName("ReorderViewGalleryItem")
-            .Produces<Microsoft.AspNetCore.Http.HttpResults.NoContent>(StatusCodes.Status204NoContent);
 
         group.MapGet("/galleries/{id:guid}/shares", async (Guid id,
             IViewRequestProfileContext identity, IViewResourceAuthorizationService authorization,

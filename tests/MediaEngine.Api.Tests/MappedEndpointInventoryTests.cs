@@ -63,7 +63,7 @@ public sealed class MappedEndpointInventoryTests
             }
         }
 
-        string[] personal = ["GetNetworkAppAddresses", "GetUIDeviceProfile", "GetUIProfileSettings", "UpdateUIProfileSettings", "GetResolvedUISettings", "GetLibraryPreferences", "GetMediaTypes", "GetProfilePlaybackSettings", "UpdateProfilePlaybackSettings"];
+        string[] personal = ["GetNetworkAppAddresses", "GetUIProfileSettings", "UpdateUIProfileSettings", "GetResolvedUISettings", "GetLibraryPreferences", "GetMediaTypes", "GetProfilePlaybackSettings", "UpdateProfilePlaybackSettings"];
         foreach (var name in personal)
         {
             Assert.Single(inventory.Endpoints, endpoint => endpoint.Name == name).RequiresNamedPolicy(AuthPolicies.HumanSelfService);
@@ -79,7 +79,7 @@ public sealed class MappedEndpointInventoryTests
         {
             [ApplicationPermissionIds.IngestionStatusRead] = ["GetIngestionPresentation", "GetIngestionQueueProgress", "GetCurrentIngestionMediaGroups", "GetImportFolderWaiting", "ListWatchFolder", "ListMediaOperations", "GetMediaOperationsSummary"],
             [ApplicationPermissionIds.IngestionHistoryRead] = ["GetRecentIngestionAdditions", "GetIngestionMediaGroup", "GetIngestionMediaGroupChildren", "GetMediaOperation", "GetActivityHistorySummary"],
-            [ApplicationPermissionIds.IngestionRun] = ["TriggerScan", "TriggerLibraryScan", "TriggerRescan", "TriggerReconciliation", "UploadMedia"],
+            [ApplicationPermissionIds.IngestionRun] = ["TriggerScan", "TriggerRescan", "TriggerReconciliation", "UploadMedia"],
             [ApplicationPermissionIds.IngestionRetry] = ["RereadAssetMetadata", "RetryMediaOperation"],
             [ApplicationPermissionIds.IngestionCancel] = ["CancelMediaOperation"],
             [ApplicationPermissionIds.SystemActivityRead] = ["GetRecentActivity", "GetActivityStats", "GetActivityByTypes", "GetActivityLog"],
@@ -128,9 +128,9 @@ public sealed class MappedEndpointInventoryTests
         var inventory = EndpointInventory.From(app);
         var expected = new Dictionary<ApplicationPermissionId, string[]>
         {
-            [ApplicationPermissionIds.MetadataRead] = ["GetClaimHistory", "GetSeriesPlacement", "GetMediaEditorContext", "GetScopedArtworkEditor", "GetArtworkEditor", "GetArtworkWritebackStatus", "GetArtworkWritebackStatuses", "GetAssetFileWriteStatus", "GetEditionRenditions", "GetSearchResultsCache", "GetCanonicalValues", "ResolveLabels", "GetWikidataAliases", "GetMediaEditorNavigator", "GetMediaEditorWorkVersions", "SearchMediaEditorOwnedChildren", "SnapshotMediaEditorOwnedChildSelection", "PreviewParentFirstMediaEditorPairing", "SearchReviewedTvPairingChildren", "GetMediaEditorFileCoverage", "PreviewMediaEditorMembershipChange", "GetCanonDiscrepancies", "GetTvdbMatchPreview", "GetScopedVideoFrameImage", "GetTvdbScopedMatchCandidates", "GetTvMatchBrowserShows", "GetTvMatchBrowserSeasons", "GetTvMatchBrowserEpisodes", "GetTvMatchBrowserAbsoluteEpisode", "GetEditorMatchContext", "GetEditorFileSorting", "PreviewEpisodeSiblingMatch", "PreviewShowChildRematch", "PreviewTvdbShowOrder", "GetEditorNavLevel", "GetEditorCurrentMatch", "GetSupportingFileEditor", "GetSupportingFileSuggestDetails", "GetSupportingFileHistory", "GetEditorFolderTree", "GetEditorKindConfig", "GetEditorMatchSetup", "GetEditorCurrentWikidata"],
+            [ApplicationPermissionIds.MetadataRead] = ["GetClaimHistory", "GetSeriesPlacement", "GetMediaEditorContext", "GetScopedArtworkEditor", "GetArtworkEditor", "GetArtworkWritebackStatus", "GetArtworkWritebackStatuses", "GetAssetFileWriteStatus", "GetSearchResultsCache", "GetCanonicalValues", "ResolveLabels", "GetWikidataAliases", "GetMediaEditorNavigator", "GetMediaEditorWorkVersions", "SearchMediaEditorOwnedChildren", "SnapshotMediaEditorOwnedChildSelection", "PreviewParentFirstMediaEditorPairing", "SearchReviewedTvPairingChildren", "GetMediaEditorFileCoverage", "PreviewMediaEditorMembershipChange", "GetTvdbMatchPreview", "GetScopedVideoFrameImage", "GetTvdbScopedMatchCandidates", "GetTvMatchBrowserShows", "GetTvMatchBrowserSeasons", "GetTvMatchBrowserEpisodes", "GetTvMatchBrowserAbsoluteEpisode", "GetEditorMatchContext", "GetEditorFileSorting", "PreviewEpisodeSiblingMatch", "PreviewShowChildRematch", "PreviewTvdbShowOrder", "GetEditorNavLevel", "GetEditorCurrentMatch", "GetSupportingFileEditor", "GetSupportingFileSuggestDetails", "GetSupportingFileHistory", "GetEditorFolderTree", "GetEditorKindConfig", "GetEditorMatchSetup", "GetEditorCurrentWikidata"],
             [ApplicationPermissionIds.MetadataWrite] = ["LockClaim", "SetSeriesPlacement", "OverrideMetadata", "ReclassifyMediaType", "UploadCover", "UploadScopedArtwork", "UploadScopedArtworkFromUrl", "UploadEntityArtwork", "SetPreferredArtwork", "DeleteArtworkVariant", "CoverFromUrl", "ApplyTvdbScopedMatch", "ApplyTvdbShowOrder", "ImportSelectedProviderArtwork", "GetScopedVideoFrames", "UseScopedVideoFrame", "RetryArtworkWriteback", "UpdateAssetRendition", "PreviewEditionCoverPreference", "SaveEditionCoverPreference", "SaveMediaEditorFileCoverage", "PreviewReviewedTvEpisodeStill", "PreviewReviewedTvSharedArtwork", "GetEditorVideoSeriesPlacement"],
-            [ApplicationPermissionIds.MetadataMatch] = ["SearchMetadata", "SearchEditorMatch", "GetEditorMatchPlacement", "GetEditorMatchVerdict", "GetEditorMusicReleases", "GetEditorMusicReleaseTracks", "LineUpEditorGroupMatch", "SearchMetadataFanOut", "PutSearchResultsCache", "WikidataTest", "SaveReviewedParentFirstTvPairing", "SearchEditorWikidata", "CompareEditorWikidataWithProviderMatch"],
+            [ApplicationPermissionIds.MetadataMatch] = ["SearchMetadata", "SearchEditorMatch", "GetEditorMatchPlacement", "GetEditorMatchVerdict", "GetEditorMusicReleases", "GetEditorMusicReleaseTracks", "LineUpEditorGroupMatch", "SearchMetadataFanOut", "PutSearchResultsCache", "SaveReviewedParentFirstTvPairing", "SearchEditorWikidata", "CompareEditorWikidataWithProviderMatch"],
             [ApplicationPermissionIds.MetadataEnrichmentRun] = ["HydrateEntity", "RefreshScopedProviderArtwork", "DiscoverScopedProviderArtwork"],
             [ApplicationPermissionIds.ReviewRead] = ["GetMediaEditorSelectionHistory"],
         };
@@ -518,7 +518,6 @@ public sealed class MappedEndpointInventoryTests
         builder.Services.AddSingleton<EraActorResolverService>();
         builder.Services.AddSingleton<IEraActorResolverService>(provider => provider.GetRequiredService<EraActorResolverService>());
         builder.Services.AddSingleton<IUniverseGraphQueryService, UniverseGraphQueryService>();
-        builder.Services.AddSingleton<ICanonDiscrepancyService, CanonDiscrepancyService>();
         builder.Services.AddSingleton<WikidataMatchPreviewService>();
         builder.Services.AddSingleton<TimelineRecorder>();
         builder.Services.AddSingleton<MediaEngine.Providers.Services.SeriesPlacementChoiceService>(_ => throw new InvalidOperationException(

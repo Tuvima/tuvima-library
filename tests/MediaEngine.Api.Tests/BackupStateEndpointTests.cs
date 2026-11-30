@@ -274,7 +274,6 @@ public sealed class BackupStateEndpointTests : IDisposable
         builder.Services.AddSingleton<IScheduledTaskRunRepository>(_ => null!);
         builder.Services.AddSingleton<IMediaOperationRepository>(_ => null!);
         builder.Services.AddSingleton<IFileWatcher>(_ => null!);
-        builder.Services.AddSingleton<AssetStoreCleanupService>(_ => null!);
         builder.Services.AddSingleton<DatabaseBackupService>(_ => null!);
         builder.Services.AddSingleton<SystemResourcesService>(_ => null!);
         builder.Services.AddSingleton<BackupSettingsManager>(_ => null!);

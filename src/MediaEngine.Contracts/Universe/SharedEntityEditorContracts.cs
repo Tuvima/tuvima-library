@@ -47,8 +47,6 @@ public sealed record SharedEntityDetailsDto(Guid? id, string qid, string label, 
 public sealed record SharedEntityDetailsUpdateRequest(string label, string? description);
 public sealed record SharedEntityArtworkDto(Guid id, string asset_type, string? image_url, bool is_preferred, bool is_user_override, string? source_provider);
 public sealed record SharedEntityArtworkUpdateRequest(string asset_type, string image_url, bool preferred = true);
-public sealed record SharedEntityAppearanceDto(string work_qid, string? work_label, string link_type, string? role, string? work_context, string? anchor_kind, string? anchor_value, string? narrative_time_index, string? start_time, string? end_time, string? spoiler_for_work_qid, string provenance);
-public sealed record SharedEntityRelationshipDto(string statement_key, string subject_qid, string type, string object_qid, string provenance, string? work_qid, IReadOnlyList<UniverseGraphQualifierDto> qualifiers);
 public sealed record SharedEntityTimelineEntryDto(string kind, string value, string? start_time, string? end_time, string? work_qid, string provenance);
 public sealed record SharedEntitySourceDto(string kind, string value, string provenance, string? source_provider, string? work_qid, bool supplemental = false, double? confidence = null, string? source_url = null);
 public sealed record SharedEntityHistoryEntryDto(Guid id, string event_type, DateTimeOffset occurred_at, string? detail);

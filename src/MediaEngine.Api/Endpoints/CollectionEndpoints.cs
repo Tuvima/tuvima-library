@@ -40,7 +40,6 @@ using FeaturedRequest = MediaEngine.Contracts.Collections.CollectionFeaturedRequ
 using ParentCollectionDto = MediaEngine.Contracts.Collections.ParentCollectionDto;
 using PlacementRequest = MediaEngine.Contracts.Collections.CollectionPlacementRequest;
 using RelatedCollectionsResponse = MediaEngine.Contracts.Collections.RelatedCollectionsResponse;
-using SeriesManifestViewDto = MediaEngine.Contracts.Collections.SeriesManifestViewDto;
 using WorkDto = MediaEngine.Contracts.Collections.WorkDto;
 
 namespace MediaEngine.Api.Endpoints;
@@ -104,23 +103,6 @@ public static class CollectionEndpoints
         .Produces(StatusCodes.Status200OK)
         .RequireAdministratorOrApplication(ApplicationPermissionIds.CollectionsWrite)
         .RequireCatalogueEntityAccess(ApplicationPermissionIds.CollectionsWrite, "Collection", "id");
-
-        group.MapGet("/{collectionId:guid}/series-manifest", async (
-            Guid collectionId,
-            ISeriesManifestRepository manifestRepo,
-            CancellationToken ct) =>
-        {
-            var manifest = await manifestRepo.GetViewByCollectionIdAsync(collectionId, ct);
-            return manifest is null
-                ? ApiErrors.NotFound($"No series manifest found for collection '{collectionId}'.")
-                : Results.Ok(manifest.ToContract());
-        })
-        .WithName("GetCollectionSeriesManifest")
-        .WithSummary("Returns a Wikidata-backed ordered series manifest with owned and missing item states.")
-        .Produces<SeriesManifestViewDto>(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .RequireClientScope(ClientApiScopes.LibraryRead)
-            .RequireCatalogueEntityAccess(ApplicationPermissionIds.LibraryRead, "Collection", "collectionId");
 
         group.MapGet("/", async (
             ICollectionBrowseReadService browseReadService,
@@ -2009,112 +1991,6 @@ public static class CollectionEndpoints
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireClientScope(ClientApiScopes.LibraryRead)
         .RequireCatalogueEntityAccess(ApplicationPermissionIds.LibraryRead, "Collection", "id");
-
-        // GET /collections/resolve/by-name?name=All%20Songs&limit=200
-        // Resolves a System collection by display name and returns matching items.
-        // This path includes visible items that are still in the metadata pipeline while
-        // intersecting the result with the caller's current catalogue authority.
-        // Used by the library flat views (All Songs) to show music even before the
-        // retail/Wikidata pipeline completes.  Fields are read from both the asset-level
-        // and the root parent Work-level canonical_values rows so that parent-scoped
-        // fields (artist, album, cover_url) are correctly resolved.
-        group.MapGet("/resolve/by-name", async (
-            string? name,
-            int? limit,
-            ICollectionBrowseReadService browseReadService,
-            ICollectionMediaLookupReadService mediaLookupReadService,
-            IDisplayProjectionReadService display,
-            CancellationToken ct) =>
-        {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                return ApiErrors.BadRequest("name parameter is required");
-            }
-
-            var builtInDefinition = BuiltInBrowseCollectionCatalog.FindByName(name);
-            var collection = builtInDefinition?.ToCollection();
-
-            if (collection is null)
-            {
-                return ApiErrors.NotFound($"No dynamic browse view found with name '{name}'");
-            }
-
-            var ruleDefinition = CollectionRuleEvaluator.ParseDefinition(collection.RuleJson);
-            if (ruleDefinition.AllConditions.Count == 0)
-            {
-                return Results.Ok(new List<CollectionResolvedItemDto>());
-            }
-
-            var visibleWorkIds = await display.LoadVisibleWorkIdsAsync(ct);
-            var entityIds = browseReadService.EvaluateRules(
-                ruleDefinition,
-                collection.SortField,
-                collection.SortDirection.ToStorageValue(),
-                0)
-                .Where(visibleWorkIds.Contains)
-                .Take(limit ?? 200)
-                .ToList();
-
-            var resolved = await mediaLookupReadService.ResolveMetadataAsync(entityIds, ct);
-            return Results.Ok(resolved);
-        })
-        .WithName("ResolveCollectionByName")
-        .WithSummary("Resolves a System collection by display name and returns items, reading both asset-level and parent-Work-level canonical values. Bypasses the libraryItem visibility filter so in-flight items are included.")
-        .Produces<List<CollectionResolvedItemDto>>(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status400BadRequest)
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .RequireClientScope(ClientApiScopes.LibraryRead);
-
-        // GET /collections/by-location/{location} — collections placed at a location
-        group.MapGet("/by-location/{location}", async (
-            string location,
-            ICollectionPlacementRepository placementRepo,
-            ICollectionRepository collectionRepo,
-            HttpContext httpContext,
-            CatalogueResourceAuthorizationService resourceAuthorization,
-            CancellationToken ct) =>
-        {
-            var placements = await placementRepo.GetByLocationAsync(location, ct);
-            var result = new List<CollectionLocationPlacementSummary>();
-            var collectionsById = (await collectionRepo.GetByIdsAsync(
-                    placements.Select(placement => placement.CollectionId),
-                    ct))
-                .ToDictionary(collection => collection.Id);
-
-            foreach (var p in placements)
-            {
-                if (!collectionsById.TryGetValue(p.CollectionId, out var collection)
-                    || !collection.IsEnabled)
-                {
-                    continue;
-                }
-                if (await resourceAuthorization.EvaluateEntityAsync(
-                        httpContext,
-                        "Collection",
-                        collection.Id,
-                        ApplicationPermissionIds.LibraryRead,
-                        ct) != CatalogueResourceAccess.Allowed)
-                {
-                    continue;
-                }
-
-                result.Add(new CollectionLocationPlacementSummary(
-                    collection.Id,
-                    collection.DisplayName ?? $"Collection {collection.Id.ToString("N")[..8]}",
-                    collection.CollectionType.ToStorageValue(),
-                    collection.IconName,
-                    p.Location,
-                    p.Position,
-                    p.DisplayLimit,
-                    p.DisplayMode));
-            }
-
-            return Results.Ok(result);
-        })
-        .WithName("GetCollectionsByLocation")
-        .WithSummary("Returns all collections placed at a specific UI location, ordered by position.")
-        .Produces<List<CollectionLocationPlacementSummary>>(StatusCodes.Status200OK)
-        .RequireClientScope(ClientApiScopes.LibraryRead);
 
         // POST /collections/preview — evaluate rules without saving
         group.MapPost("/preview", async (

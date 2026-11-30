@@ -92,7 +92,6 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IViewSharedContributionQueue, ViewSharedContributionQueue>();
         services.AddScoped<ViewSharedContributionService>();
         services.AddHostedService<ViewSharedContributionHostedService>();
-        services.AddSingleton<LibraryReorganizationService>();
         services.AddSingleton<LibraryItemDeletionService>();
         services.AddSingleton(sp => new MediaEngine.Api.Services.Libraries.RecycleBinService(
             sp.GetRequiredService<AssetPathService>().DataRoot,

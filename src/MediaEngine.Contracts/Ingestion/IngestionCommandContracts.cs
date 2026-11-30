@@ -41,30 +41,6 @@ public sealed class PendingOperationDto
     public string? Reason { get; init; }
 }
 
-public sealed class LibraryScanResponse
-{
-    [JsonPropertyName("collections_upserted")]
-    public int CollectionsUpserted { get; init; }
-
-    [JsonPropertyName("editions_upserted")]
-    public int EditionsUpserted { get; init; }
-
-    [JsonPropertyName("people_recovered")]
-    public int PeopleRecovered { get; init; }
-
-    [JsonPropertyName("entities_upserted")]
-    public int EntitiesUpserted { get; init; }
-
-    [JsonPropertyName("relationships_upserted")]
-    public int RelationshipsUpserted { get; init; }
-
-    [JsonPropertyName("errors")]
-    public int Errors { get; init; }
-
-    [JsonPropertyName("elapsed_ms")]
-    public long ElapsedMs { get; init; }
-}
-
 public sealed class WatchFolderPageResponse
 {
     [JsonPropertyName("watch_directory")]

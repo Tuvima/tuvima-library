@@ -191,9 +191,7 @@ public sealed class PluginLibraryLimitTests : IDisposable
         public Task<IReadOnlyList<PlaybackSegment>> ListByAssetAsync(Guid assetId, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<PlaybackSegment>>([]);
 
-        public Task<PlaybackSegment?> FindByIdAsync(Guid segmentId, CancellationToken ct = default) => Task.FromResult<PlaybackSegment?>(null);
         public Task UpsertBatchAsync(Guid assetId, IReadOnlyList<PlaybackSegment> segments, CancellationToken ct = default) => Task.CompletedTask;
-        public Task UpdateAsync(PlaybackSegment segment, CancellationToken ct = default) => Task.CompletedTask;
         public Task DeleteAsync(Guid segmentId, CancellationToken ct = default) => Task.CompletedTask;
     }
 

@@ -42,15 +42,6 @@ public sealed class CatalogueEndpointPolicyTests
         Require(routes, "/persons/{id:guid}/editor", HttpMethods.Put)
             .HasAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite)
             .HasEntityResource(ApplicationPermissionIds.MetadataWrite);
-        Require(routes, "/playback/{assetId:guid}/segments", HttpMethods.Get)
-            .HasApplicationPermission(ApplicationPermissionIds.PlaybackRead)
-            .HasAssetResource(ApplicationPermissionIds.PlaybackRead);
-        Require(routes, "/playback/{assetId:guid}/segments/{segmentId:guid}", HttpMethods.Put)
-            .HasAdministratorOrApplication(ApplicationPermissionIds.PlaybackWrite)
-            .HasAssetResource(ApplicationPermissionIds.PlaybackWrite);
-        Require(routes, "/timeline/{entityId:guid}", HttpMethods.Get)
-            .HasApplicationPermission(ApplicationPermissionIds.MetadataEnrichmentRead)
-            .HasAnyEntityResource(ApplicationPermissionIds.MetadataEnrichmentRead);
         Require(routes, "/timeline/{entityId:guid}/rematch", HttpMethods.Post)
             .HasAdministratorOrApplication(ApplicationPermissionIds.MetadataMatch)
             .HasAssetResource(ApplicationPermissionIds.MetadataMatch);
@@ -89,7 +80,6 @@ public sealed class CatalogueEndpointPolicyTests
         var app = builder.Build();
         app.MapCollectionEndpoints();
         app.MapPersonEndpoints();
-        app.MapPlaybackSegmentEndpoints();
         app.MapTimelineEndpoints();
         app.MapCharacterEndpoints();
         return app;

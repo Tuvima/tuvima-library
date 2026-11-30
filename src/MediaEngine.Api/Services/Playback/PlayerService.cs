@@ -166,19 +166,6 @@ public sealed class PlayerService
         return await GetStateAsync(profileId, request.DeviceId, request.Client, ct);
     }
 
-    public async Task<PlayerStateDto> ClearQueueAsync(PlayerQueueMutationDto request, CancellationToken ct = default)
-    {
-        var profileId = await _scope.RequireProfileAsync(request.ProfileId, ct);
-        var priorSession = await _sessions.GetStateAsync(profileId, StaleSessionWindow, ct);
-        await _sessions.ClearQueueAsync(profileId, request.ExpectedStateVersion, request.Force, ct);
-        if (priorSession is not null)
-        {
-            await _telemetry.CloseAsync(priorSession.SessionId, PlaybackCompletionReasons.Stopped, ct);
-        }
-
-        return await GetStateAsync(profileId, request.DeviceId, request.Client, ct);
-    }
-
     public async Task<PlayerStateDto> ApplyCommandAsync(PlayerCommandRequestDto request, CancellationToken ct = default)
     {
         var profileId = await _scope.RequireProfileAsync(request.ProfileId, ct);
