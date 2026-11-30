@@ -610,15 +610,6 @@ clients should use that contract value rather than derive pressure from labels.
 
 ---
 
-## Enrichment
-
-| Method | Path | Description | Auth |
-|---|---|---|---|
-| POST | `/metadata/pass2/trigger` | Manually trigger the optional Pass 2 deferred enrichment flow for one or more entity IDs | Effective administrator or precise Application permission |
-| GET | `/metadata/pass2/status` | Current Pass 2 deferred-enrichment status, including whether two-pass mode is enabled | Required |
-
----
-
 ## Activity
 
 | Method | Path | Description | Auth |

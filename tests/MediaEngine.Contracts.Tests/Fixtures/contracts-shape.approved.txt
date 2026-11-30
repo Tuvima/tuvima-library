@@ -6694,14 +6694,6 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.CoverFromUrlRespon
   secondary_hex: System.String | nullability=nullable | accessors=get,init
   accent_hex: System.String | nullability=nullable | accessors=get,init
 
-MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.DeferredEnrichmentStatusResponse
-  PendingCount: System.Int32 | nullability=not-null | accessors=get,init
-  TwoPassEnabled: System.Boolean | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.DeferredEnrichmentTriggerResponse
-  PendingCount: System.Int32 | nullability=not-null | accessors=get,init
-  Message: System.String | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.FanOutSearchRequest
   Query: System.String | nullability=not-null | accessors=get,init
   MediaType: System.String | nullability=nullable | accessors=get,init

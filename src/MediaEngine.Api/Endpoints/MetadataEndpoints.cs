@@ -203,7 +203,6 @@ public static partial class MetadataEndpoints
             Guid entityId,
             ICanonicalValueRepository canonicalRepo,
             IHydrationPipelineService pipeline,
-            IDeferredEnrichmentRepository deferredRepo,
             CancellationToken ct) =>
         {
             // Load existing canonical values to build lookup hints.
@@ -232,10 +231,6 @@ public static partial class MetadataEndpoints
                     Message = $"Hydration pipeline failed: {ex.Message}",
                 });
             }
-
-            // Mark any pending Pass 2 deferred enrichment for this entity as processed.
-            // User-triggered hydrate runs the full Universe pipeline, so Pass 2 is satisfied.
-            await deferredRepo.MarkProcessedByEntityAsync(entityId, ct);
 
             return Results.Ok(new HydrateResponse
             {

@@ -55,7 +55,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService(provider => provider.GetRequiredService<AdaptiveHlsCleanupService>());
         services.AddHostedService<FolderHealthService>();
         services.AddHostedService(sp => sp.GetRequiredService<MetadataHarvestingService>());
-        services.AddHostedService(sp => sp.GetRequiredService<DeferredEnrichmentService>());
+        services.AddHostedService<NightlyEnrichmentSweepService>();
         services.AddHostedService<ProviderActivityBroadcastService>();
         services.AddHostedService(sp => sp.GetRequiredService<ProviderHealthMonitorService>());
         services.AddHostedService<ProviderStartupCheckService>();
