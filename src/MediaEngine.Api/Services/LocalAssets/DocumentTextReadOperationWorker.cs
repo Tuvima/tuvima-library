@@ -10,67 +10,45 @@ namespace MediaEngine.Api.Services.LocalAssets;
 public sealed class DocumentTextReadOperationWorker(
     IMediaOperationRepository operations,
     DocumentTextReadService reader,
-    ILogger<DocumentTextReadOperationWorker> logger) : BackgroundService
+    ILogger<DocumentTextReadOperationWorker> logger) : MediaOperationWorker(operations, logger)
 {
-    private static readonly string[] OperationTypes = [MediaOperationType.ViewDocumentTextRead];
+    private static readonly OperationClaim Claim = new(
+        OperationClaim.OwnerFor("document-text"), [MediaOperationType.ViewDocumentTextRead], BatchSize: 4, Lease: TimeSpan.FromMinutes(2));
+    private static readonly TimeSpan FailureRetryWait = TimeSpan.FromMinutes(5);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                if (await RunBatchAsync(stoppingToken).ConfigureAwait(false) == 0)
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Document text worker failed; queued work will be retried.");
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken).ConfigureAwait(false);
-            }
-        }
-    }
+    protected override TimeSpan FailureWait => TimeSpan.FromSeconds(5);
+
+    protected override async Task<TimeSpan> PollAsync(CancellationToken ct) =>
+        await RunBatchAsync(ct).ConfigureAwait(false) == 0 ? TimeSpan.FromSeconds(2) : TimeSpan.Zero;
+
+    protected override void LogPollFailure(Exception exception) =>
+        Logger.LogError(exception, "Document text worker failed; queued work will be retried.");
 
     /// <summary>Leases and processes one batch. Returns how many operations were handled.</summary>
-    public async Task<int> RunBatchAsync(CancellationToken ct)
-    {
-        var workerName = Environment.MachineName + ":document-text";
-        var leaseDuration = TimeSpan.FromMinutes(2);
-        var leased = await operations.LeaseNextAsync(workerName, OperationTypes, batchSize: 4, leaseDuration, ct).ConfigureAwait(false);
-        await LeasedBatchRunner.RunAsync(
-            operations, logger, workerName, leased, leaseDuration, operation => ProcessAsync(operation, ct), ct).ConfigureAwait(false);
-
-        return leased.Count;
-    }
+    public Task<int> RunBatchAsync(CancellationToken ct) =>
+        ClaimAndWorkBatchAsync(Claim, operation => ProcessAsync(operation, ct), ct);
 
     private async Task ProcessAsync(MediaOperation operation, CancellationToken ct)
     {
-        if (operation.EntityId is not { } itemId)
+        if (await TargetOrFailAsync(operation, "The queued operation has no document target.", ct).ConfigureAwait(false) is not { } itemId)
         {
-            await operations.MarkFailedTerminalAsync(operation.Id, "The queued operation has no document target.", ct).ConfigureAwait(false);
             return;
         }
 
         try
         {
-            await operations.UpdateStageAsync(operation.Id, MediaOperationStage.Parsing, 10, ct).ConfigureAwait(false);
+            await Operations.UpdateStageAsync(operation.Id, MediaOperationStage.Parsing, 10, ct).ConfigureAwait(false);
             var outcome = await reader.ReadItemAsync(itemId, ct).ConfigureAwait(false);
             switch (outcome.Status)
             {
                 case DocumentTextReadStatus.Read:
-                    await operations.MarkSucceededAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
+                    await Operations.MarkSucceededAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
                     break;
                 case DocumentTextReadStatus.NoText:
-                    await operations.MarkNoResultAsync(operation.Id, "no_text", outcome.Summary, ct).ConfigureAwait(false);
+                    await Operations.MarkNoResultAsync(operation.Id, "no_text", outcome.Summary, ct).ConfigureAwait(false);
                     break;
                 default:
-                    await operations.MarkFailedTerminalAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
+                    await Operations.MarkFailedTerminalAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
                     break;
             }
         }
@@ -81,9 +59,8 @@ public sealed class DocumentTextReadOperationWorker(
         catch (Exception ex)
         {
             // One bad document must not stop the rest of the batch; the job is retried later.
-            logger.LogWarning(ex, "Document text read {OperationId} failed for item {ItemId}.", operation.Id, itemId);
-            await operations.MarkFailedRetryableAsync(operation.Id, ex.GetType().Name, DateTimeOffset.UtcNow.AddMinutes(5), ct)
-                .ConfigureAwait(false);
+            Logger.LogWarning(ex, "Document text read {OperationId} failed for item {ItemId}.", operation.Id, itemId);
+            await RetryLaterAsync(operation, ex.GetType().Name, FailureRetryWait, ct).ConfigureAwait(false);
         }
     }
 }
