@@ -51,10 +51,13 @@ public sealed class NativeUiDependencyGuardrailTests
         foreach (var layout in new[] { "MainLayout", "ReaderLayout", "SetupWizardLayout" })
         {
             var source = File.ReadAllText(Path.Combine(WebRoot, "Shared", layout + ".razor"));
-            foreach (var host in new[] { "AppThemeProvider", "AppPopoverHost", "AppDialogHost" })
+            foreach (var host in new[] { "AppPopoverHost", "AppDialogHost" })
             {
                 Assert.Contains("<" + host, source, StringComparison.Ordinal);
             }
+
+            // The theme: each layout puts the first-party theme variables in the page head itself.
+            Assert.Contains("<HeadContent>@((MarkupString)AppThemeStyles.", source, StringComparison.Ordinal);
         }
         var assets = File.ReadAllText(Path.Combine(WebRoot, "Components", "App.razor"));
         foreach (var asset in new[] { "tuvima.tokens.css", "app.css", "native-utilities.css", "native-structure.css", "native-fields.css", "MediaEngine.Web.styles.css" })

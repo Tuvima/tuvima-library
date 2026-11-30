@@ -2,12 +2,12 @@
 @inject IEngineApiClient ApiClient
 @inject IStringLocalizer<SharedStrings> L
 <div class="family-tree-panel">
-    <AppText Typo="AppTypo.subtitle1" Class="tl-sp-mb-3 tl-u-color-tl-accent-primary tl-u-font-weight-600" >
+    <p class="tl-typography tl-typography-subtitle1 tl-sp-mb-3 tl-u-color-tl-accent-primary tl-u-font-weight-600">
         @L["FamilyTreeView_FamilyTree"]
-    </AppText>
+    </p>
 
     @* Character selector *@
-    <AppStack Row="true" AlignItems="AppAlignItems.Center" Spacing="2" Class="tl-sp-mb-4">
+    <div class="tl-flex tl-items-center tl-gap-2 tl-sp-mb-4">
         <AppSelect T="string" Value="@_selectedCharQid" ValueChanged="OnCharacterSelected"
                    Label="@L["FamilyTreeView_Character"].Value" Variant="AppVariant.Outlined" Margin="AppMargin.Dense"
                    Class="tl-u-flex-1 tl-u-min-width-200px"
@@ -26,7 +26,7 @@
             @if (_loading) { <AppSpinner Size="AppSize.Small" Indeterminate="true" /> }
             else { <span>@L["FamilyTreeView_ShowTree"]</span> }
         </AppButton>
-    </AppStack>
+    </div>
 
     @* Tree display *@
     @if (_tree is not null && _tree.generations.Count > 0)
@@ -46,7 +46,7 @@
                 };
 
                 <div class="gen-row">
-                    <AppText Typo="AppTypo.caption" Class="gen-label">@genLabel</AppText>
+                    <p class="tl-typography tl-typography-caption gen-label">@genLabel</p>
                     <div class="gen-members">
                         @foreach (var memberQid in gen.Value)
                         {
@@ -64,9 +64,9 @@
                                         @(memberLabel.Length > 0 ? memberLabel[0].ToString() : "?")
                                     </AppAvatar>
                                 }
-                                <AppText Typo="AppTypo.caption" Class="tl-sp-mt-1 tl-u-text-align-center tl-u-max-width-80px tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-white-space-nowrap" >
+                                <p class="tl-typography tl-typography-caption tl-sp-mt-1 tl-u-text-align-center tl-u-max-width-80px tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-white-space-nowrap">
                                     @memberLabel
-                                </AppText>
+                                </p>
                             </div>
                         }
                     </div>

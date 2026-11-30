@@ -31,18 +31,18 @@
     }
     else
     {
-        <AppList T="ViewActivityEntryDto" Class="view-activity__list" aria-label="@L["Common_ActivityNewestFirst"].Value" data-testid="view-activity-rows">
+        <ul class="tl-list view-activity__list" aria-label="@L["Common_ActivityNewestFirst"].Value" data-testid="view-activity-rows">
             @foreach (var entry in _entries)
             {
-                <AppListItem T="ViewActivityEntryDto" Class="view-activity__item">
+                <li class="tl-list-item view-activity__item">
                     <div class="view-activity__row" data-kind="@entry.Kind" data-testid="view-activity-row">
                         <time class="view-activity__time" datetime="@entry.OccurredAt.ToString("O")" title="@FullTime(entry.OccurredAt)">@ShortTime(entry.OccurredAt)</time>
                         <span class="view-activity__icon view-activity__icon--@ToneOf(entry.Kind)" aria-hidden="true"><AppMaterialIcon Icon="@IconOf(entry.Kind)" /></span>
                         <span class="view-activity__text">@entry.Text</span>
                     </div>
-                </AppListItem>
+                </li>
             }
-        </AppList>
+        </ul>
     }
 </section>
 

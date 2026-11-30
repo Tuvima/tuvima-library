@@ -1,3 +1,67 @@
+/* The base surface every panel on this page shares (a bordered card); the rules below add each panel's own look. */
+.chronicle-explorer-surface {
+    min-width: 0;
+    color: var(--tl-text-primary);
+    background: var(--tl-bg-surface);
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: var(--tl-radius-lg);
+}
+
+/* The page's twelve-column grid: a 24 px gap, cells full width until 960 px. The stage and the side panel are 7 and 5 columns
+   in the web view and 8 and 4 in the others; the Sources form is 5, 5 and 2. */
+.chronicle-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.chronicle-cell {
+    grid-column: span 12;
+    min-width: 0;
+}
+
+@media (min-width: 960px) {
+    .chronicle-cell--stage {
+        grid-column: span 8;
+    }
+
+    .chronicle-cell--side {
+        grid-column: span 4;
+    }
+
+    .chronicle-grid--web .chronicle-cell--stage {
+        grid-column: span 7;
+    }
+
+    .chronicle-grid--web .chronicle-cell--side {
+        grid-column: span 5;
+    }
+
+    .chronicle-cell--field {
+        grid-column: span 5;
+    }
+
+    .chronicle-cell--add {
+        grid-column: span 2;
+    }
+}
+
+.chronicle-spacer {
+    flex: 1 1 auto;
+}
+
+.chronicle-source-actions {
+    justify-content: flex-end;
+}
+
+/* The heading of the entity side panel: icon and name on one line. */
+.chronicle-drawer-header {
+    display: flex;
+    align-items: center;
+    min-height: 64px;
+    padding: 12px 24px;
+}
+
 .chronicle-explorer-title {
     font-family: var(--font-ui);
 }
@@ -81,11 +145,6 @@
 }
 
 @media (max-width: 600px) {
-    .chronicle-explorer-controls {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
     .chronicle-explorer-timeline {
         min-width: 0;
         max-width: none;

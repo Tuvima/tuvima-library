@@ -11,21 +11,19 @@
 
 <div class="settings-internal-tool" data-temporary-tool="provider-tester">
 
-    <AppText Typo="AppTypo.h4" GutterBottom="true"
-             Class="tl-u-color-tl-text-primary tl-u-font-family-app-font-sans tl-u-font-weight-700">
+    <h4 class="tl-typography tl-typography-h4 tl-typography-gutterbottom tl-u-color-tl-text-primary tl-u-font-family-app-font-sans tl-u-font-weight-700">
         Provider Tester
-    </AppText>
-    <AppText Typo="AppTypo.body2" Class="tl-sp-mb-6 tl-u-color-tl-text-secondary"
-             >
+    </h4>
+    <p class="tl-typography tl-typography-body2 tl-sp-mb-6 tl-u-color-tl-text-secondary">
         Search retail providers and Wikidata using the same attribute-targeted methodology as the library editor.
         Select a media type and optionally filter to a specific provider.
-    </AppText>
+    </p>
 
     @* -- Filters -- *@
-    <AppPanel Class="tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px"
+    <div class="pt-panel tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px"
               >
-        <AppGrid>
-            <AppItem xs="12" sm="4">
+        <div class="pt-grid">
+            <div class="pt-cell">
                 <AppSelect Value="@_selectedMediaType"
                            Label="Media type"
                            Variant="AppVariant.Outlined"
@@ -36,8 +34,8 @@
                         <AppSelectItem Value="@mt">@mt</AppSelectItem>
                     }
                 </AppSelect>
-            </AppItem>
-            <AppItem xs="12" sm="4">
+            </div>
+            <div class="pt-cell">
                 <AppSelect @bind-Value="_selectedProvider"
                            Label="Provider"
                            Variant="AppVariant.Outlined"
@@ -63,8 +61,8 @@
                         </AppSelectItem>
                     }
                 </AppSelect>
-            </AppItem>
-            <AppItem xs="12" sm="4" Class="tl-flex tl-items-center">
+            </div>
+            <div class="pt-cell tl-flex tl-items-center">
                 <AppButton ButtonStyle="AppButtonStyle.Filled"
                            Tone="AppUiTone.Primary"
                            FullWidth="true"
@@ -73,19 +71,18 @@
                            StartIcon="@AppMaterialIcons.Outlined.Bolt">
                     Search
                 </AppButton>
-            </AppItem>
-        </AppGrid>
-    </AppPanel>
+            </div>
+        </div>
+    </div>
 
     @* -- Search Fields -- *@
-    <AppPanel Class="tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px"
+    <div class="pt-panel tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px"
               >
 
         @* Field picker chips *@
-        <AppText Typo="AppTypo.caption" Class="tl-sp-mb-2 tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-1px"
-                 >
+        <p class="tl-typography tl-typography-caption tl-sp-mb-2 tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-1px">
             Search Fields
-        </AppText>
+        </p>
         <div class="tl-flex tl-flex-wrap tl-gap-2 tl-sp-mb-4">
             @foreach (var field in _searchableFields)
             {
@@ -101,10 +98,10 @@
         </div>
 
         @* Active field inputs *@
-        <AppGrid>
+        <div class="pt-grid">
             @foreach (var field in _searchableFields.Where(f => _activeFields.Contains(f.FieldKey)))
             {
-                <AppItem xs="12" sm="4">
+                <div class="pt-cell">
                     <AppTextField @bind-Value="_fieldValues[field.FieldKey]"
                                   Label="@field.DisplayLabel"
                                   Placeholder="@($"Enter {field.DisplayLabel.ToLower()}...")"
@@ -113,19 +110,19 @@
                                   AdornmentIcon="@AppMaterialIcons.Outlined.Close"
                                   OnAdornmentClick="@(() => ClearField(field.FieldKey))"
                                   OnKeyUp="@OnFieldKeyUp" />
-                </AppItem>
+                </div>
             }
-        </AppGrid>
-    </AppPanel>
+        </div>
+    </div>
 
     @* -- Loading -- *@
     @if (_loading)
     {
         <AppProgressBar Indeterminate="true" Color="AppColor.Primary" Class="tl-sp-mb-4 tl-u-border-radius-4px"
                             />
-        <AppText Typo="AppTypo.body2" Class="tl-sp-mb-4 tl-u-color-tl-text-secondary" >
+        <p class="tl-typography tl-typography-body2 tl-sp-mb-4 tl-u-color-tl-text-secondary">
             Searching @(_selectedProvider == "wikidata" ? "Wikidata" : "providers")...
-        </AppText>
+        </p>
     }
 
     @* -- Error -- *@
@@ -138,26 +135,26 @@
     @if (_universeResults is { Count: > 0 })
     {
         <div class="tl-flex tl-items-center tl-gap-4 tl-sp-mb-4 tl-u-color-tl-text-secondary" >
-            <AppText Typo="AppTypo.body2">
+            <p class="tl-typography tl-typography-body2">
                 <strong class="tl-u-color-tl-text-primary">@_universeResults.Count</strong> Wikidata result@(_universeResults.Count == 1 ? "" : "s")
-            </AppText>
+            </p>
             @if (_searchDuration > TimeSpan.Zero)
             {
-                <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-muted">
+                <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">
                     @_searchDuration.TotalMilliseconds.ToString("F0")ms
-                </AppText>
+                </p>
             }
         </div>
 
-        <AppPanel Class="tl-card tl-card--flush tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px tl-u-overflow-hidden"
+        <div class="pt-panel tl-card tl-card--flush tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px tl-u-overflow-hidden"
                   >
             <div class="tl-sp-pa-3 tl-flex tl-items-center tl-gap-2 tl-u-background-tl-status-success-soft tl-u-border-bottom-1px-solid-tl-border-subtle"
                  >
                 <span class="tl-u-width-10px tl-u-height-10px tl-u-border-radius-50pct tl-u-background-tl-status-success"></span>
-                <AppText Typo="AppTypo.subtitle2" Class="tl-u-color-tl-text-primary tl-u-font-weight-600">Wikidata</AppText>
-                <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted">
+                <p class="tl-typography tl-typography-subtitle2 tl-u-color-tl-text-primary tl-u-font-weight-600">Wikidata</p>
+                <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted">
                     @_universeResults.Count result@(_universeResults.Count == 1 ? "" : "s")
-                </AppText>
+                </p>
             </div>
 
             @foreach (var result in _universeResults)
@@ -180,12 +177,12 @@
                             }
                         </div>
                         <div class="tl-u-flex-1 tl-u-min-width-0">
-                            <AppText Typo="AppTypo.subtitle1" Class="tl-u-color-tl-text-primary tl-u-font-weight-600 tl-u-white-space-nowrap tl-u-overflow-hidden tl-u-text-overflow-ellipsis">
+                            <p class="tl-typography tl-typography-subtitle1 tl-u-color-tl-text-primary tl-u-font-weight-600 tl-u-white-space-nowrap tl-u-overflow-hidden tl-u-text-overflow-ellipsis">
                                 @result.Label
-                            </AppText>
-                            <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-secondary">
+                            </p>
+                            <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-secondary">
                                 @result.Description
-                            </AppText>
+                            </p>
                         </div>
                         <div class="tl-flex tl-flex-col tl-items-end tl-u-flex-shrink-0" >
                             <AppChip T="string" Size="AppSize.Small"
@@ -194,9 +191,9 @@
                                      Class="tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
                                 @result.Confidence.ToString("F2")
                             </AppChip>
-                            <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-margin-top-4px tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
+                            <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-margin-top-4px tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
                                 @result.Qid
-                            </AppText>
+                            </p>
                         </div>
                     </div>
 
@@ -206,9 +203,9 @@
                         <div class="tl-sp-px-3 tl-sp-pb-3 pt-detail-indent"  @onclick:stopPropagation="true">
                             @if (!string.IsNullOrEmpty(result.WikipediaExtract))
                             {
-                                <AppText Typo="AppTypo.body2" Class="tl-sp-mb-2 tl-u-color-tl-text-secondary tl-u-font-size-0-8rem tl-u-line-height-1-5" >
+                                <p class="tl-typography tl-typography-body2 tl-sp-mb-2 tl-u-color-tl-text-secondary tl-u-font-size-0-8rem tl-u-line-height-1-5">
                                     @(result.WikipediaExtract.Length > 500 ? result.WikipediaExtract[..497] + "..." : result.WikipediaExtract)
-                                </AppText>
+                                </p>
                             }
                             <div class="tl-flex tl-flex-wrap tl-gap-3 tl-sp-mb-2">
                                 @if (!string.IsNullOrEmpty(result.Author))
@@ -277,7 +274,7 @@
                     }
                 </div>
             }
-        </AppPanel>
+        </div>
     }
 
     @* -- Retail Results -- *@
@@ -285,15 +282,15 @@
     {
         @* Stats bar *@
         <div class="tl-flex tl-items-center tl-gap-4 tl-sp-mb-4 tl-u-color-tl-text-secondary" >
-            <AppText Typo="AppTypo.body2">
+            <p class="tl-typography tl-typography-body2">
                 <strong class="tl-u-color-tl-text-primary">@_results.Count</strong> retail result@(_results.Count == 1 ? "" : "s")
                 from <strong class="tl-u-color-tl-text-primary">@_results.Select(r => r.ProviderName).Distinct().Count()</strong> provider@(_results.Select(r => r.ProviderName).Distinct().Count() == 1 ? "" : "s")
-            </AppText>
+            </p>
             @if (_searchDuration > TimeSpan.Zero)
             {
-                <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-muted">
+                <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">
                     @_searchDuration.TotalMilliseconds.ToString("F0")ms
-                </AppText>
+                </p>
             }
         </div>
 
@@ -303,19 +300,19 @@
             var providerColor = Catalogue.GetAccentColor(providerGroup.Key);
             var providerDisplay = Catalogue.GetDisplayName(providerGroup.Key);
 
-            <AppPanel @key="providerGroup.Key" Class="tl-card tl-card--flush tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px tl-u-overflow-hidden"
+            <div @key="providerGroup.Key" class="pt-panel tl-card tl-card--flush tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px tl-u-overflow-hidden"
                       >
 
                 @* Provider header *@
                 <AppCssElement Tag="div" Class="tl-sp-pa-3 tl-flex tl-items-center tl-gap-2"
                      Css="@($"background: {providerColor}18; border-bottom: 1px solid var(--tl-border-subtle);")">
                     <AppCssElement Tag="span" Css="@($"width: 10px; height: 10px; border-radius: 50%; background: {providerColor};")"></AppCssElement>
-                    <AppText Typo="AppTypo.subtitle2" Class="tl-u-color-tl-text-primary tl-u-font-weight-600">
+                    <p class="tl-typography tl-typography-subtitle2 tl-u-color-tl-text-primary tl-u-font-weight-600">
                         @providerDisplay
-                    </AppText>
-                    <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted">
+                    </p>
+                    <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted">
                         @providerGroup.Count() result@(providerGroup.Count() == 1 ? "" : "s")
-                    </AppText>
+                    </p>
                 </AppCssElement>
 
                 @* Result rows *@
@@ -346,29 +343,29 @@
 
                             @* Title + metadata *@
                             <div class="tl-u-flex-1 tl-u-min-width-0">
-                                <AppText Typo="AppTypo.subtitle1" Class="tl-u-color-tl-text-primary tl-u-font-weight-600 tl-u-white-space-nowrap tl-u-overflow-hidden tl-u-text-overflow-ellipsis">
+                                <p class="tl-typography tl-typography-subtitle1 tl-u-color-tl-text-primary tl-u-font-weight-600 tl-u-white-space-nowrap tl-u-overflow-hidden tl-u-text-overflow-ellipsis">
                                     @result.Title
-                                </AppText>
+                                </p>
                                 @{
                                     var subline = GetSubline(result);
                                     var tertiary = GetTertiary(result);
                                 }
                                 @if (!string.IsNullOrEmpty(subline) || !string.IsNullOrEmpty(tertiary))
                                 {
-                                    <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-secondary">
+                                    <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-secondary">
                                         @subline
                                         @if (!string.IsNullOrEmpty(subline) && !string.IsNullOrEmpty(tertiary))
                                         {
                                             <span class="tl-u-color-tl-text-muted tl-u-margin-0-6px">&middot;</span>
                                         }
                                         @tertiary
-                                    </AppText>
+                                    </p>
                                 }
                                 @if (!isExpanded && !string.IsNullOrEmpty(result.Description))
                                 {
-                                    <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-margin-top-2px">
+                                    <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-margin-top-2px">
                                         @(result.Description.Length > 150 ? result.Description[..147] + "..." : result.Description)
-                                    </AppText>
+                                    </p>
                                 }
                             </div>
 
@@ -383,15 +380,15 @@
                                 </AppChip>
                                 @if (result.Confidence > 0 && Math.Abs(result.Confidence - result.CompositeScore) > 0.01)
                                 {
-                                    <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-margin-top-2px tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
+                                    <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-margin-top-2px tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
                                         raw: @result.Confidence.ToString("F2")
-                                    </AppText>
+                                    </p>
                                 }
                                 @if (!string.IsNullOrEmpty(result.ProviderItemId))
                                 {
-                                    <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-margin-top-2px tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
+                                    <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-margin-top-2px tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
                                         @(result.ProviderItemId.Length > 20 ? result.ProviderItemId[..17] + "..." : result.ProviderItemId)
-                                    </AppText>
+                                    </p>
                                 }
                                 <AppMaterialIcon Icon="@(isExpanded ? AppMaterialIcons.Filled.ExpandLess : AppMaterialIcons.Filled.ExpandMore)"
                                          Size="AppIconSize.Control20" Class="tl-u-color-tl-text-muted tl-u-margin-top-2px" />
@@ -406,20 +403,20 @@
                                 @if (!string.IsNullOrEmpty(result.Description))
                                 {
                                     <div class="tl-sp-mb-3">
-                                        <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
+                                        <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
                                             Description
-                                        </AppText>
-                                        <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-secondary tl-u-font-size-0-8rem tl-u-line-height-1-5">
+                                        </p>
+                                        <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-secondary tl-u-font-size-0-8rem tl-u-line-height-1-5">
                                             @result.Description
-                                        </AppText>
+                                        </p>
                                     </div>
                                 }
 
                                 @* Scores breakdown *@
                                 <div class="tl-sp-mb-3">
-                                    <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
+                                    <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
                                         Scores
-                                    </AppText>
+                                    </p>
                                     <div class="tl-flex tl-flex-wrap tl-gap-3">
                                         <span class="tl-u-font-size-0-75rem">
                                             <span class="tl-u-color-tl-text-muted">Composite:</span>
@@ -463,9 +460,9 @@
                                 @if (details.Count > 0)
                                 {
                                     <div class="tl-sp-mb-3">
-                                        <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
+                                        <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
                                             Metadata
-                                        </AppText>
+                                        </p>
                                         <div class="tl-flex tl-flex-wrap tl-gap-3">
                                             @foreach (var (label, val) in details)
                                             {
@@ -485,9 +482,9 @@
                                 @if (bridges.Count > 0)
                                 {
                                     <div class="tl-sp-mb-3">
-                                        <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
+                                        <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
                                             Bridge IDs
-                                        </AppText>
+                                        </p>
                                         <div class="tl-flex tl-flex-wrap tl-gap-1">
                                             @foreach (var (label, val) in bridges)
                                             {
@@ -506,9 +503,9 @@
                                 @if (result.ExtraFields.Count > 0)
                                 {
                                     <div class="tl-sp-mb-2">
-                                        <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
+                                        <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
                                             Extra Fields
-                                        </AppText>
+                                        </p>
                                         <div class="tl-flex tl-flex-wrap tl-gap-3">
                                             @foreach (var (key, val) in result.ExtraFields.OrderBy(kv => kv.Key))
                                             {
@@ -525,9 +522,9 @@
                                 @if (result.DescriptionFieldMatches is { Count: > 0 })
                                 {
                                     <div>
-                                        <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
+                                        <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-letter-spacing-0-5px tl-u-font-size-xs tl-u-margin-bottom-4px">
                                             Description Field Matches
-                                        </AppText>
+                                        </p>
                                         <div class="tl-flex tl-flex-wrap tl-gap-2">
                                             @foreach (var fm in result.DescriptionFieldMatches)
                                             {
@@ -546,7 +543,7 @@
                         }
                     </div>
                 }
-            </AppPanel>
+            </div>
         }
     }
     else if (!_loading && _hasSearched && _universeResults is not { Count: > 0 })

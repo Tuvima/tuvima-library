@@ -14,7 +14,7 @@
    shows the phone's tools instead of the desktop ones. It also registers the browser's device observer the way MainLayout does, so a
    rotation or a resize to another form factor keeps the reader's tools and the editing rule following the live device. *@
 
-<AppThemeProvider Reader="true" />
+<HeadContent>@((MarkupString)AppThemeStyles.Reader)</HeadContent>
 <MediaEngine.Web.Components.Navigation.SessionEndedRedirect />
 <AppPopoverHost />
 <AppDialogHost />
