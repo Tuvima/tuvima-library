@@ -354,7 +354,6 @@
                 <span>Metadata</span>
                 <span>Components</span>
             </AppBreadcrumbs>
-            <AppStepIndicator Steps="@Steps" ActiveStep="2" />
         </AppCard>
 
         <AppCard Title="Feedback" Description="Alerts, chips, badges, progress, empty, and error states.">
@@ -644,14 +643,13 @@
             </div>
         </AppCard>
 
-        <AppCard Title="Catalog: choices" Description="Choice card, tick menu and the Cards or List switch beside the switches, tiles and chips shown above." data-testid="design-system-catalog-choices">
+        <AppCard Title="Catalog: choices" Description="Choice card and the Cards or List switch beside the switches, tiles and chips shown above." data-testid="design-system-catalog-choices">
             <div class="design-system-preview__row">
                 <AppChoiceCard Icon="@AppMaterialIcons.Outlined.Movie" Title="Selected" Description="One choice card" Selected="true" />
                 <AppChoiceCard Icon="@AppMaterialIcons.Outlined.MusicNote" Title="Resting" Description="Another choice" Badge="Coming soon" />
                 <AppChoiceCard Icon="@AppMaterialIcons.Outlined.Folder" Title="Unavailable" Description="Disabled" Disabled="true" />
             </div>
             <div class="design-system-preview__row">
-                <AppTickMenu Label="Kind" Options="@TickOptions" Selected="@_tickedKinds" SelectedChanged="@((IReadOnlyCollection<string> value) => _tickedKinds = value)" />
                 <AppLayoutSwitch Value="@_layoutChoice" ValueChanged="@((string value) => _layoutChoice = value)" AriaLabel="Preview layout" StorageKey="design-system-preview-layout" />
             </div>
         </AppCard>
@@ -682,8 +680,6 @@
                 <AppArtworkProgress Enabled="true" State="DisplayContinuationState.InProgress" Percent="40" MediaKind="Movie" />
             </div>
             <div class="design-system-preview__row">
-                <AppMetricCard Label="Titles" Value="1,284" Description="In this library" Icon="@AppMaterialIcons.Outlined.Movie" />
-                <AppMetricCard Label="Needs Review" Value="12" Tone="AppUiTone.Warning" />
             </div>
             <AppPageState Kind="AppPageStateKind.Empty" Title="Nothing here yet" Message="An empty page says what comes next." Icon="@AppMaterialIcons.Outlined.Inbox" />
             <AppPageState Kind="AppPageStateKind.Error" Title="This did not load" Message="An error page says what to do." Icon="@AppMaterialIcons.Outlined.ReportProblem" />
@@ -694,9 +690,6 @@
             <AppSaveBar HasChanges="true" CanSave="true" Message="You have unsaved changes." OnSave="@(() => Task.CompletedTask)" OnDiscard="@(() => Task.CompletedTask)" />
             <AppSaveBar HasChanges="true" Saving="true" CanSave="true" Message="Saving." />
             <AppReorderBar Active="true" Dirty="true" Message="Drag rows or use Move up and Move down." OnSave="@(() => Task.FromResult(true))" OnCancel="@(() => Task.CompletedTask)" />
-            <AppStateCard Name="Commercial Skip" Kind="StateCardKind.Plugin" Health="HealthWord.Working" AllowedTo="@StateAllowedTo" SendsDataOut="false" SendsDataTo="Runs on this machine" />
-            <AppStateCard Name="Metadata provider" Kind="StateCardKind.Integration" Health="HealthWord.NeedsAttention" LastProblem="The last check timed out." AllowedTo="@StateAllowedTo" SendsDataOut="true" SendsDataTo="The provider's site" />
-            <AppChart T="double" ChartType="AppChartType.Donut" ChartSeries="@DonutSeries" ChartLabels="@DonutLabels" ChartOptions="@DonutOptions" Width="160px" Height="160px" />
         </AppCard>
 
         <AppCard Title="Catalog: layout" Description="Page frames, headers, panels and the layout pieces left from the old component library." data-testid="design-system-catalog-layout">
@@ -757,7 +750,6 @@
                 <QuickFilters><AppToggleChip Pressed="true">Owned</AppToggleChip><AppToggleChip>Missing</AppToggleChip></QuickFilters>
                 <AdvancedFilters><AppToggleChip>Year</AppToggleChip></AdvancedFilters>
             </AppDiscoveryFilterBar>
-            <AppLetterStrip Letters="@LetterList" Present="@PresentLetters" AriaLabel="Jump to letter" />
             <div class="design-system-preview__row">
                 <AppOverflowMenu Label="More" Icon="@AppMaterialIcons.Outlined.MoreVert" AriaLabel="More actions">
                     <AppMenuItem Label="Open details" />
@@ -1055,13 +1047,6 @@
         new("view", "View"),
     ];
 
-    private static readonly IReadOnlyList<AppStepIndicator.AppStep> Steps =
-    [
-        new(1, "Retail Lookup"),
-        new(2, "Identity"),
-        new(3, "Enrichment"),
-    ];
-
     private static readonly IReadOnlyList<GroupCardPreviewScenario> GroupCardScenarios = BuildGroupCardScenarios();
 
     private static Task<IEnumerable<string>> SearchProvidersAsync(string? value, CancellationToken cancellationToken)
@@ -1191,7 +1176,6 @@
     private double _rangeValue = 4;
     private int _sliderValue = 18;
     private string _pinValue = string.Empty;
-    private IReadOnlyCollection<string> _tickedKinds = ["plugins"];
     private string _layoutChoice = AppLayoutSwitch.Cards;
     private int _savedShown;
     private UndoOffer? _undoOffer;
@@ -1206,18 +1190,11 @@
     private double _seekPosition = 600;
 
     private static readonly IReadOnlyList<string> ProviderNames = ["Apple Books", "Comic Vine", "MusicBrainz", "Open Library", "TMDB"];
-    private static readonly IReadOnlyList<AppSelectOption> TickOptions = [new("plugins", "Plugins"), new("integrations", "Integrations"), new("services", "Services")];
-    private static readonly IReadOnlyList<string> StateAllowedTo = ["Read your library's titles", "Write ratings"];
-    private static readonly IReadOnlyList<string> LetterList = ["A", "B", "C", "D", "E"];
-    private static readonly ISet<string> PresentLetters = new HashSet<string> { "A", "C", "D" };
     private static readonly IReadOnlyList<string> SampleRecoveryCodes = ["4F7K-92QD", "M8TX-31LA", "Z5WB-70HC", "R2NE-64VP"];
     private static readonly string WashPrimary = "#8852FC";
     private static readonly string WashSecondary = "#17132B";
     private static readonly IReadOnlyList<AppBrowserCell> BrowserCells = [new("Subtitle")];
     private static readonly IReadOnlyList<PlaybackUtilityGlyphKind> PlayerGlyphs = [PlaybackUtilityGlyphKind.Queue, PlaybackUtilityGlyphKind.Lyrics, PlaybackUtilityGlyphKind.Bookmark, PlaybackUtilityGlyphKind.Speed, PlaybackUtilityGlyphKind.Volume];
-    private static readonly List<AppChartSeries<double>> DonutSeries = [new() { Name = "Owned", Data = new AppChartData<double>([62, 38]) }];
-    private static readonly string[] DonutLabels = ["Owned", "Missing"];
-    private static readonly AppDonutChartOptions DonutOptions = new() { ShowLegend = true };
     private static readonly IReadOnlyList<TimelinePeriod> TimelinePeriods =
     [
         new(2021, "2021", 14, [new(1, "January", 6), new(2, "February", 8)]),

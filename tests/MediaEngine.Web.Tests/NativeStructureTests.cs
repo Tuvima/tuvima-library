@@ -1,4 +1,5 @@
 using Bunit;
+using MediaEngine.Web.Components.Details;
 using MediaEngine.Web.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;

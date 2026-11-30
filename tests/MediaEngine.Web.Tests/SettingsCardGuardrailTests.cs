@@ -36,6 +36,7 @@ public sealed partial class SettingsCardGuardrailTests
         ["Overview/RecycleBinLeavingSoonCard.razor"] = "A recycle-bin item that is about to be removed: one object.",
         ["IngestionFlowEditor.razor"] = "One card per media type's provider order: each is an object, not a group of settings.",
         ["Plugins/PluginFileCard.razor"] = "A plugin's file: one object (a plugin file), not a group of settings.",
+        ["AppStateCard.razor"] = "The state card of one plugin, integration, tester or the local AI engine: one object. Moved here from the shared parts (health pass WP15) because only the Developer screens draw it.",
     };
 
     [Fact]
