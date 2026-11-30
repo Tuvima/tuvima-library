@@ -30,11 +30,6 @@ public sealed record HydrationStageCompletedEvent(
     int ClaimsAdded,
     string ProviderName);
 
-public sealed record ManualMetadataHarvestedEvent(
-    [property: JsonPropertyName("entity_id")] Guid EntityId,
-    [property: JsonPropertyName("provider_name")] string ProviderName,
-    [property: JsonPropertyName("updated_fields")] IReadOnlyList<string> UpdatedFields);
-
 public sealed record RetailMetadataHarvestedEvent(
     [property: JsonPropertyName("entity_id")] Guid EntityId,
     [property: JsonPropertyName("target_scope_id")] string TargetScopeId,

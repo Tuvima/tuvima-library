@@ -179,7 +179,7 @@ public static partial class MetadataEndpoints
             // 4. Broadcast so the Dashboard refreshes.
             await publisher.PublishAsync(
                 SignalREvents.MetadataHarvested,
-                new ManualMetadataHarvestedEvent(
+                new MetadataHarvestedEvent(
                     request.EntityId,
                     "user_manual",
                     [request.ClaimKey]));
@@ -449,7 +449,7 @@ public static partial class MetadataEndpoints
             // 4. Broadcast so the Dashboard refreshes.
             await publisher.PublishAsync(
                 SignalREvents.MetadataHarvested,
-                new ManualMetadataHarvestedEvent(
+                new MetadataHarvestedEvent(
                     entityId,
                     "user_manual",
                     updatedKeys.ToArray()),

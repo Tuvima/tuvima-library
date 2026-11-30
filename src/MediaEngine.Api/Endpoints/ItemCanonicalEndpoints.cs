@@ -191,7 +191,7 @@ public static partial class ItemCanonicalEndpoints
 
             await publisher.PublishAsync(
                 SignalREvents.MetadataHarvested,
-                new ManualMetadataHarvestedEvent(
+                new MetadataHarvestedEvent(
                     entityId,
                     "user_manual",
                     updatedKeys.ToArray()),
@@ -909,7 +909,7 @@ public static partial class ItemCanonicalEndpoints
 
             await publisher.PublishAsync(
                 SignalREvents.MetadataHarvested,
-                new ManualMetadataHarvestedEvent(
+                new MetadataHarvestedEvent(
                     entityId,
                     "user_manual",
                     selectedFields.Keys

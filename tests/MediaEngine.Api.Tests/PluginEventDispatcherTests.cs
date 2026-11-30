@@ -44,6 +44,28 @@ public sealed class PluginEventDispatcherTests : IDisposable
     }
 
     [Fact]
+    public async Task AManualMetadataSave_ReachesASubscriberAsAMetadataUpdatedEvent()
+    {
+        var plugin = new HostServicesTestPlugin();
+        var subscriber = plugin.Subscribe("metadata.updated");
+        var host = NewHost(plugins: plugin);
+        host.Enable();
+        var dispatcher = host.NewDispatcher();
+        await dispatcher.DispatchOnceAsync(CancellationToken.None);
+
+        var itemId = await ManualMetadataSaveEvents.ProjectAManualSaveAsync(host.Database);
+        await dispatcher.DispatchOnceAsync(CancellationToken.None);
+
+        var received = Assert.Single(subscriber.Received);
+        Assert.Equal("metadata.updated", received.Type);
+        using var envelope = JsonDocument.Parse(received.PayloadJson);
+        Assert.Equal(itemId.ToString("D"), envelope.RootElement.GetProperty("subject").GetProperty("id").GetString());
+        var payload = envelope.RootElement.GetProperty("payload");
+        Assert.Equal("user_manual", payload.GetProperty("provider").GetString());
+        Assert.Equal(ManualMetadataSaveEvents.SavedFields, payload.GetProperty("updated_fields").EnumerateArray().Select(field => field.GetString()));
+    }
+
+    [Fact]
     public async Task OnlyTheTypesTheSubscriberAskedFor_AreDelivered()
     {
         var plugin = new HostServicesTestPlugin();

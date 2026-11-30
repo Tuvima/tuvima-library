@@ -42,7 +42,7 @@ public sealed class ApplicationWebhookDeliveryTests : IDisposable
         _sender = new(_webhooks, _management, _authorization, _transport, _clock);
     }
 
-    private async Task<ApplicationWebhookSecretResponse> CreateAsync()
+    private async Task<ApplicationWebhookSecretResponse> CreateAsync(string eventType = "ingestion.completed")
     {
         await _applications.InsertApplicationAsync(new()
         {
@@ -52,9 +52,9 @@ public sealed class ApplicationWebhookDeliveryTests : IDisposable
             CreatedAt = _clock.GetUtcNow(),
             UpdatedAt = _clock.GetUtcNow(),
         }, new HashSet<ApplicationPermissionId>());
-        var approvalHash = _approvals.PreviewWebhook(new Uri("https://receiver.example.invalid/events"), ["ingestion.completed"], false, "").StatementHash;
+        var approvalHash = _approvals.PreviewWebhook(new Uri("https://receiver.example.invalid/events"), [eventType], false, "").StatementHash;
         return await _management.SaveAsync(_applicationId, null,
-            new("https://receiver.example.invalid/events", ["ingestion.completed"], false, true, null, approvalHash), Administrator, default);
+            new("https://receiver.example.invalid/events", [eventType], false, true, null, approvalHash), Administrator, default);
     }
 
     private static readonly RequestAuthority Administrator = new(PrincipalKind.Human, true, Guid.NewGuid(), Guid.NewGuid());
@@ -93,6 +93,24 @@ public sealed class ApplicationWebhookDeliveryTests : IDisposable
         await _dispatcher.TickAsync(default);
         Assert.Single(_transport.Calls);
         Assert.Equal("Skipped: application access revoked", (await _webhooks.FindAsync(created.Webhook.Id))!.LastStatus);
+    }
+
+    [Fact]
+    public async Task AManualMetadataSave_IsDeliveredToAWebhookThatAsksForMetadataUpdates()
+    {
+        await CreateAsync("metadata.updated");
+        _transport.Next = new(true, "HTTP 204", false);
+
+        var itemId = await ManualMetadataSaveEvents.ProjectAManualSaveAsync(_database);
+        await _dispatcher.TickAsync(default);
+
+        var call = Assert.Single(_transport.Calls);
+        using var body = JsonDocument.Parse(call.Body);
+        Assert.Equal("metadata.updated", body.RootElement.GetProperty("event_type").GetString());
+        var payload = body.RootElement.GetProperty("payload");
+        Assert.Equal("user_manual", payload.GetProperty("provider").GetString());
+        Assert.Equal(ManualMetadataSaveEvents.SavedFields, payload.GetProperty("updated_fields").EnumerateArray().Select(field => field.GetString()));
+        Assert.Equal(itemId.ToString("D"), body.RootElement.GetProperty("subject").GetProperty("id").GetString());
     }
 
     [Fact]
