@@ -66,10 +66,9 @@
                                            AriaLabel="@($"Move {lane.Name} down")"
                                            Disabled="@(position == _settings.Shared.Count - 1)"
                                            OnClick="@(() => MoveSharedAsync(position, 1))" />
-                            <AppSwitchRow T="bool"
+                            <AppSwitchRow
                                           Value="@lane.Visible"
                                           ValueChanged="@(value => SetSharedVisibleAsync(position, value))"
-                                          Color="AppColor.Primary"
                                           AriaLabel="@($"Show {lane.Name} for everyone")" />
                             </Control>
                         </AppSettingRow>

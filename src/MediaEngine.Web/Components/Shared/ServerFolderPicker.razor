@@ -308,8 +308,6 @@ else
     [Parameter] public string? SetupSession { get; set; }
     /// <summary>Reports the folder's name (the last part of the chosen path) through <see cref="FolderNameChanged"/>; there is no name box (issue 1241). Every folder window that adds a folder turns it on.</summary>
     [Parameter] public bool ShowFolderName { get; set; }
-    /// <summary>Kept for hosts that still pass it; the name always follows the folder chosen.</summary>
-    [Parameter] public string? FolderName { get; set; }
     [Parameter] public EventCallback<string> FolderNameChanged { get; set; }
     /// <summary>Shows the Read-only / Managed choice (Libraries v3 D19); Read-only is selected until the person picks Managed.</summary>
     [Parameter] public bool OfferHandling { get; set; }

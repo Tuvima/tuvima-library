@@ -9,13 +9,12 @@
 <div class="songs-header">
     <div class="songs-header__search-row">
         <div class="songs-header__search">
-            <AppTextField T="string"
+            <AppTextField
                           Label="@L["SongsHeader_Search"].Value"
                           HideLabel="true"
                           Value="@_text"
                           ValueChanged="@OnTyped"
                           Placeholder="@L["SongsHeader_Search"].Value"
-                          Variant="AppVariant.Outlined"
                           Adornment="AppAdornment.Start"
                           AdornmentIcon="@AppMaterialIcons.Outlined.Search"
                           Immediate="true"

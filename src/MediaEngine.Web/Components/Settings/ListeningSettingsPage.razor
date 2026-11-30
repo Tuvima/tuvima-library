@@ -76,10 +76,9 @@ else if (_settings is not null)
                                   Description="@L["ListeningSettingsPage_WhatTheSleepTimerOffers"].Value">
                 <AppSettingRow Label="@L["ListeningSettingsPage_OfferEndOfChapter"].Value" Helper="@L["ListeningSettingsPage_LetTheSleepTimerStop"].Value">
                     <Control>
-                    <AppSwitchRow T="bool"
+                    <AppSwitchRow
                                   Value="@_settings.Listening.AllowEndOfChapterSleepTimer"
                                   ValueChanged="@(value => UpdateAndSaveAsync(s => s.Listening.AllowEndOfChapterSleepTimer = value))"
-                                  Color="AppColor.Primary"
                                   AriaLabel="@L["ListeningSettingsPage_OfferEndOfChapter"].Value" />
                     </Control>
                 </AppSettingRow>
@@ -183,9 +182,6 @@ else if (_settings is not null)
         <Control>
         <AppIntSelect Value="@value"
                       ValueChanged="@changed"
-                      Variant="AppVariant.Outlined"
-                      Margin="AppMargin.Dense"
-                      Dense="true"
                       Size="AppControlSize.Compact"
                       Class="listening-preference-row__select"
                       aria-label="@title">

@@ -6,8 +6,7 @@
 {
     <div class="tl-music-album-series-rail">
         <AppCollapsibleRow Title="@MoreByTitle(companion)"
-                           Summary="@AlbumCount(companion.MoreByAlbums.Count)"
-                           RowKind="more-by">
+                           Summary="@AlbumCount(companion.MoreByAlbums.Count)">
             <Actions>
                 @if (!string.IsNullOrWhiteSpace(companion.PrimaryArtistRoute))
                 {

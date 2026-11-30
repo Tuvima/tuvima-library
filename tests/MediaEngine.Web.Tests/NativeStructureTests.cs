@@ -160,15 +160,14 @@ public sealed class NativeStructureTests : AsyncBunitContext
         Assert.Equal(1, dismissed);
     }
 
-    [Fact]
-    public void AvatarAcceptsExistingAndMigratedSizeContracts()
+    [Theory]
+    [InlineData(AppControlSize.Compact, "app-control--compact")]
+    [InlineData(AppControlSize.Normal, "app-control--normal")]
+    [InlineData(AppControlSize.Large, "app-control--large")]
+    public void AvatarAcceptsOnlyNamedControlSizes(AppControlSize size, string expected)
     {
-        var legacy = Render<AppAvatar>(parameters => parameters.Add(component => component.Size, AppSize.Small));
-        var current = Render<AppAvatar>(parameters => parameters.Add(component => component.Size, AppControlSize.Compact));
-        var literal = Render<AppAvatar>(parameters => parameters.Add(component => component.Size, "AppSize.Small"));
-        Assert.Contains("app-control--compact", legacy.Markup);
-        Assert.Contains("app-control--compact", current.Markup);
-        Assert.Contains("app-control--compact", literal.Markup);
+        var cut = Render<AppAvatar>(parameters => parameters.Add(component => component.Size, size));
+        Assert.Contains(expected, cut.Markup);
     }
 
     private static RenderFragment TabPanels => builder =>

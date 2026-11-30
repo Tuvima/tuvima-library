@@ -2,28 +2,6 @@ namespace MediaEngine.Web.Components.Shared;
 
 internal static class AppUiMaps
 {
-    public static AppControlSize ToAppControlSize(object? size) => size switch
-    {
-        AppControlSize appSize => appSize,
-        AppSize.Small => AppControlSize.Compact,
-        AppSize.Large => AppControlSize.Large,
-        string text => ParseSize(text),
-        _ => AppControlSize.Normal,
-    };
-
-    private static AppControlSize ParseSize(string value)
-    {
-        // An object-valued Razor parameter can arrive as its literal enum name.
-        // Accept the same named choices as the strongly typed call shapes.
-        var name = value[(value.LastIndexOf('.') + 1)..].Trim();
-        return name.ToLowerInvariant() switch
-        {
-            "small" or "compact" => AppControlSize.Compact,
-            "large" => AppControlSize.Large,
-            _ => AppControlSize.Normal,
-        };
-    }
-
     public static AppColor ToAppColor(AppUiTone tone) => tone switch
     {
         AppUiTone.Primary => AppColor.Primary,

@@ -8,8 +8,8 @@
 
     @* Character selector *@
     <div class="tl-flex tl-items-center tl-gap-2 tl-sp-mb-4">
-        <AppSelect T="string" Value="@_selectedCharQid" ValueChanged="OnCharacterSelected"
-                   Label="@L["FamilyTreeView_Character"].Value" Variant="AppVariant.Outlined" Margin="AppMargin.Dense"
+        <AppSelect Value="@_selectedCharQid" ValueChanged="OnCharacterSelected"
+                   Label="@L["FamilyTreeView_Character"].Value"
                    Class="tl-u-flex-1 tl-u-min-width-200px"
                    Placeholder="@L["FamilyTreeView_SelectACharacter"].Value">
             @foreach (var node in Characters)
@@ -17,9 +17,8 @@
                 <AppSelectItem T="string" Value="@node.id">@node.label</AppSelectItem>
             }
         </AppSelect>
-        <AppNumericField T="int" @bind-Value="_generations" Label="@L["Universe_FamilyGenerations"].Value"
-                         Min="1" Max="5" Class="tl-u-max-width-100px" Margin="AppMargin.Dense"
-                         Variant="AppVariant.Outlined" />
+        <AppNumericField @bind-Value="_generations" Label="@L["Universe_FamilyGenerations"].Value"
+                         Min="1" Max="5" Class="tl-u-max-width-100px" />
         <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Warning"
                    OnClick="LoadTree" Disabled="@(string.IsNullOrEmpty(_selectedCharQid) || _loading)"
                    StartIcon="@AppMaterialIcons.Filled.AccountTree">
@@ -56,11 +55,11 @@
                                 @if (!string.IsNullOrWhiteSpace(memberImage))
                                 {
                                     @* Drawn 42px, the normal avatar (tuvima.tokens.css). *@
-                                    <AppAvatar Size="AppSize.Medium"><img src="@MediaTileArtworkUrl.ForDrawnSize(memberImage, 42)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(memberImage, 42)" alt="@memberLabel" class="tl-u-width-100pct tl-u-height-100pct tl-u-object-fit-cover" loading="lazy" decoding="async" /></AppAvatar>
+                                    <AppAvatar Size="AppControlSize.Normal"><img src="@MediaTileArtworkUrl.ForDrawnSize(memberImage, 42)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(memberImage, 42)" alt="@memberLabel" class="tl-u-width-100pct tl-u-height-100pct tl-u-object-fit-cover" loading="lazy" decoding="async" /></AppAvatar>
                                 }
                                 else
                                 {
-                                    <AppAvatar Color="AppColor.Primary" Size="AppSize.Medium">
+                                    <AppAvatar Color="AppColor.Primary" Size="AppControlSize.Normal">
                                         @(memberLabel.Length > 0 ? memberLabel[0].ToString() : "?")
                                     </AppAvatar>
                                 }

@@ -22,11 +22,11 @@
             {
                 @if (_hasPassword)
                 {
-                    <AppTextField T="string" @bind-Value="_password" Label="@L["Common_Password"].Value" InputType="AppInputType.Password"
+                    <AppTextField @bind-Value="_password" Label="@L["Common_Password"].Value" InputType="AppInputType.Password"
                                   autocomplete="current-password" AutoFocus="true" OnKeyDown="OnKeyDownAsync" />
                     @if (_hasTwoStep)
                     {
-                        <AppTextField T="string" @bind-Value="_twoStepCode" Label="@L["ConfirmItsYouDialog_6DigitCodeFromYour"].Value"
+                        <AppTextField @bind-Value="_twoStepCode" Label="@L["ConfirmItsYouDialog_6DigitCodeFromYour"].Value"
                                       autocomplete="one-time-code" OnKeyDown="OnKeyDownAsync" />
                     }
                 }

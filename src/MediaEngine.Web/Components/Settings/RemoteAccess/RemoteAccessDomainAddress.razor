@@ -24,10 +24,10 @@
     {
         <RemoteAccessCard Key="pick-name" Title="@L["RemoteAccessDomainAddress_PickName"].Value">
             <div class="ra-domain__name">
-                <AppTextField T="string" Value="@Front" ValueChanged="@(value => FrontChanged.InvokeAsync(value))" FullWidth="false"
+                <AppTextField Value="@Front" ValueChanged="@(value => FrontChanged.InvokeAsync(value))" FullWidth="false"
                               Label="@L["RemoteAccessDomainAddress_FrontName"].Value" Placeholder="@OwnDomainAddress.SuggestedFrontName" data-remote-field="front" />
                 <span class="ra-domain__dot" aria-hidden="true">.</span>
-                <AppTextField T="string" Value="@Domain" ValueChanged="@(value => DomainChanged.InvokeAsync(value))" FullWidth="false"
+                <AppTextField Value="@Domain" ValueChanged="@(value => DomainChanged.InvokeAsync(value))" FullWidth="false"
                               Label="@L["RemoteAccessDomainAddress_Domain"].Value" Placeholder="yourname.com" data-remote-field="domain" />
             </div>
             @if (BuiltAddress is not null)

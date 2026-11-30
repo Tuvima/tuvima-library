@@ -61,7 +61,6 @@
                                      ActivePanelIndexChanged="OnBrowseTabChanged"
                                      Rounded="false"
                                      Border="false"
-                                     Elevation="0"
                                      Class="browse-shell__tabs">
                                 @foreach (var tab in Preset.Tabs)
                                 {
@@ -113,10 +112,8 @@
                     @* The phone Songs list has its own search in the Songs header (music table spec D21). *@
                     <div class="browse-shell__filter-search-row">
                         <AppTextField @key="_searchInputVersion"
-                                      T="string"
                                       @bind-Value="_searchText"
                                       Placeholder="@SearchPlaceholder"
-                                      Variant="AppVariant.Outlined"
                                       Adornment="AppAdornment.Start"
                                       AdornmentIcon="@AppMaterialIcons.Outlined.Search"
                                       Immediate="true"
@@ -266,11 +263,10 @@
                         @if (IsTimelineGrouping) { <div class="browse-shell__timeline-grouping"><AppTimelineGroupingControl Inline="true" Value="@_timelineGrouping" ValueChanged="TimelineGroupingChanged" /></div> }
                         <span class="browse-shell__sort-label">@L["Common_Sort"]</span>
                         <span class="browse-shell__display-label">@L["Common_Display"]</span>
-                        <AppSelect T="string"
+                        <AppSelect
                                    AriaLabel="@L["Common_Sort"].Value"
                                    Value="@_sortBy"
                                    ValueChanged="OnSortChanged"
-                                   Variant="AppVariant.Outlined"
                                    Class="browse-shell__sort">
                             @foreach (var option in GetSortOptions())
                             {

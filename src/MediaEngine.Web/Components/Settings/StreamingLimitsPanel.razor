@@ -9,7 +9,7 @@
     <header class="streaming-limits__heading"><div><h3>@L["Common_LimitsAndQuality"]</h3><p>@L["StreamingLimitsPanel_ProtectYourUploadConnectionWhile"]</p></div></header>
 
     <SettingsSectionPanel Title="@L["StreamingLimitsPanel_RemoteStreamingQuality"].Value">
-        <AppSelect T="string" Value="@Settings.Streaming.RemoteQuality" ValueChanged="ChangeQualityAsync"
+        <AppSelect Value="@Settings.Streaming.RemoteQuality" ValueChanged="ChangeQualityAsync"
                    Label="@L["StreamingLimitsPanel_Quality"].Value" Options="@QualityOptions" />
         <AppSwitchRow Label="@L["StreamingLimitsPanel_AutomaticUploadProtection"].Value"
                       Description="@L["StreamingLimitsPanel_KeepBandwidthAvailableForThe"].Value"

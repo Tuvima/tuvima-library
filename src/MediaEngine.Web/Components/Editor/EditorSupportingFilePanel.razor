@@ -112,7 +112,7 @@ else if (Mode is { IsOn: true } mode && Flow is { Session.IsActive: true } flow 
                             </span>
                         }
                     </div>
-                    <AppSelect T="string" Value="@scope" ValueChanged="@(value => SetScopeAsync(file, value))" Options="@PlaceOptions(file, scope)"
+                    <AppSelect Value="@scope" ValueChanged="@(value => SetScopeAsync(file, value))" Options="@PlaceOptions(file, scope)"
                                Disabled="@(!canEdit)" AriaLabel="@L["EditorSupportingFile_BelongsTo"].Value" />
                     <span class="tl-editor-field__note" data-hint="scope">@ScopeHint(file, setByYou)</span>
                     @if (!string.IsNullOrWhiteSpace(_moveNote))
@@ -125,7 +125,7 @@ else if (Mode is { IsOn: true } mode && Flow is { Session.IsActive: true } flow 
                 {
                     <div class="tl-editor-field" data-field-key="alongside">
                         <div class="tl-editor-field__label"><span>@L["EditorSupportingFile_ShownAlongside"]</span></div>
-                        <AppSelect T="string" Value="@(alongside.Length == 0 ? null : alongside)" ValueChanged="@(value => SetAlongside(file, value))" Options="@AlongsideOptions(file, scope, alongside)"
+                        <AppSelect Value="@(alongside.Length == 0 ? null : alongside)" ValueChanged="@(value => SetAlongside(file, value))" Options="@AlongsideOptions(file, scope, alongside)"
                                    Placeholder="@AlongsidePlaceholder(file)" Disabled="@(!canEdit)" AriaLabel="@L["EditorSupportingFile_ShownAlongside"].Value" />
                         <span class="tl-editor-field__note" data-hint="alongside">@AlongsideHint(file, stage, alongside)</span>
                     </div>

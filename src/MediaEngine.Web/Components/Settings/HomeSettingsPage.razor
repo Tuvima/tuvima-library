@@ -37,9 +37,6 @@ else
                         <Control>
                         <AppIntSelect Value="@_settings.SlideCount"
                                       ValueChanged="@(value => SaveAsync(_settings with { SlideCount = value }))"
-                                      Variant="AppVariant.Outlined"
-                                      Margin="AppMargin.Dense"
-                                      Dense="true"
                                       Size="AppControlSize.Compact"
                                       Class="listening-preference-row__select"
                                       aria-label="@L["HomeSettingsPage_Slides"].Value">
@@ -96,10 +93,9 @@ else
 
     private RenderFragment SwitchRow(string title, string description, bool value, Func<bool, Task> changed) => @<AppSettingRow Label="@title" Helper="@description">
         <Control>
-        <AppSwitchRow T="bool"
+        <AppSwitchRow
                       Value="@value"
                       ValueChanged="@changed"
-                      Color="AppColor.Primary"
                       AriaLabel="@title" />
         </Control>
     </AppSettingRow>;
