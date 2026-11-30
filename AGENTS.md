@@ -28,7 +28,7 @@ There is also a standalone `src/MediaEngine.Ingestion` worker host, but the main
 - Dapper for database access
 - JSON file based configuration under `config/`
 - Local AI via `LLamaSharp` and `Whisper.net`
-- Media/file tooling via `TagLibSharp`, `VersOne.Epub`, `Xabe.FFmpeg`, and `SkiaSharp`
+- Media/file tooling via `TagLibSharp`, `VersOne.Epub`, and `SkiaSharp`
 - Serilog for structured logging
 - Polly / `Microsoft.Extensions.Http.Resilience` for outbound HTTP resilience
 - Swagger / Swashbuckle for API docs

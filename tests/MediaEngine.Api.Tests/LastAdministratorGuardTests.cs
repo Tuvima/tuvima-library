@@ -60,7 +60,7 @@ public sealed class LastAdministratorGuardTests : IAsyncDisposable
             _accounts,
             _access, identities, profiles, _configuration,
             new AllowAdministratorDecisions(), new AllowEvaluator(),
-            new NoOpInvalidation(), new NoOpAudit(),
+            new NoOpAudit(),
             identity, new NoProfilePhotos(), TimeProvider.System, _slowCheck, new AuthenticationPolicyMutationGate()),
             _accounts, _access, identity);
     }
@@ -301,14 +301,6 @@ public sealed class LastAdministratorGuardTests : IAsyncDisposable
         public ValueTask<AuthorizationDecision> EvaluateAsync(RequestAuthority authority,
             AuthorizationRequirement requirement, ResourceAuthorizationContext? resource,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(AuthorizationDecision.Allow());
-    }
-
-    private sealed class NoOpInvalidation : IAuthorizationInvalidationService
-    {
-        public ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateGrantAsync(Guid accountId, Guid profileId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 
     private sealed class NoOpAudit : IAuthorizationAuditWriter

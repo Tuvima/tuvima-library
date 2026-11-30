@@ -43,7 +43,7 @@ public sealed class TwoStepResetTests : IDisposable
             accounts,
                         new ProfileAccessRepository(_database), identities, profiles, _configuration,
             new AllowDecisions(), new AllowEvaluator(),
-            new NoOpInvalidation(), _audit, _firstParty, new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate());
+            _audit, _firstParty, new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate());
     }
 
     [Fact]
@@ -167,13 +167,5 @@ public sealed class TwoStepResetTests : IDisposable
         public ValueTask<AuthorizationDecision> EvaluateAsync(RequestAuthority authority,
             AuthorizationRequirement requirement, ResourceAuthorizationContext? resource,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(AuthorizationDecision.Allow());
-    }
-
-    private sealed class NoOpInvalidation : IAuthorizationInvalidationService
-    {
-        public ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateGrantAsync(Guid accountId, Guid profileId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 }

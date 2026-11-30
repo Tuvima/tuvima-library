@@ -35,7 +35,6 @@ public sealed class UniverseStateContainer : IDisposable
     private readonly Dictionary<string, LiveModelDownloadProgress> _modelDownloadActivity = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<Guid, MediaOperationChangedEvent> _mediaOperationActivity = [];
     private List<IngestionProviderActivityDto> _providerActivity = [];
-    private WatchFolderActiveEvent? _latestWatchFolderActivation;
     private string[]? _activeLaneMediaTypes;
     private bool _lastStateChangeRequiresSnapshotRefresh = true;
     private readonly List<PersonEnrichedEvent> _personUpdates = [];
@@ -91,12 +90,6 @@ public sealed class UniverseStateContainer : IDisposable
     public bool LastStateChangeRequiresSnapshotRefresh => _lastStateChangeRequiresSnapshotRefresh;
 
     public IReadOnlyList<PersonEnrichedEvent> RecentPersonUpdates => _personUpdates;
-
-    /// <summary>
-    /// The most recent <c>"WatchFolderActive"</c> event received via SignalR.
-    /// Null until the watch folder has been configured or changed in the current circuit.
-    /// </summary>
-    public WatchFolderActiveEvent? LatestWatchFolderActivation => _latestWatchFolderActivation;
 
     /// <summary>
     /// Rolling log of plain-English activity entries from SignalR events.
@@ -392,23 +385,6 @@ public sealed class UniverseStateContainer : IDisposable
         }).ToList();
 
         NotifyStateChanged(requiresSnapshotRefresh: false, throttle: true);
-    }
-
-    /// <summary>
-    /// Called when a <c>"WatchFolderActive"</c> event arrives on the Intercom collection.
-    /// Updates <see cref="LatestWatchFolderActivation"/> so components can react
-    /// to a watch folder change without a page reload.
-    /// </summary>
-    public void PushWatchFolderActive(WatchFolderActiveEvent ev)
-    {
-        _latestWatchFolderActivation = ev;
-
-        PushActivity(new ActivityEntry(
-            DateTimeOffset.UtcNow, ActivityKind.WatchFolderChanged,
-            "folder_open",
-            $"Watch folder updated: {ev.WatchDirectory}"));
-
-        NotifyStateChanged();
     }
 
     // ── Activity log helpers ────────────────────────────────────────────────

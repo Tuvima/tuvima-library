@@ -27,8 +27,7 @@ public interface IInitialSweepService
 {
     /// <summary>
     /// Runs one sweep pass across every configured library source path.
-    /// Emits <c>InitialSweepStarted</c>, <c>InitialSweepProgress</c>, and
-    /// <c>InitialSweepCompleted</c> events. Safe to call repeatedly — the
+    /// Emits <c>InitialSweepProgress</c> and <c>InitialSweepCompleted</c> events. Safe to call repeatedly — the
     /// cache short-circuits files whose size + mtime haven't changed.
     /// </summary>
     Task<InitialSweepResult> RunAsync(CancellationToken ct = default);
@@ -114,11 +113,6 @@ public sealed class InitialSweepService : IInitialSweepService
         _logger.LogInformation(
             "InitialSweep: starting sweep across {Count} root(s) — {Roots}",
             roots.Count, string.Join(", ", roots));
-
-        await SafePublishAsync(
-            SignalREvents.InitialSweepStarted,
-            new InitialSweepStartedEvent(roots, DateTimeOffset.UtcNow),
-            ct).ConfigureAwait(false);
 
         // Step 1: enumerate first so we can report a total to the UI.
         var files = new List<string>(capacity: 1024);

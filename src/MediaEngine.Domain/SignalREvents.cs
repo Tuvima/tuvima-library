@@ -12,7 +12,6 @@ public static class SignalREvents
 
     // ── Ingestion lifecycle ──────────────────────────────────────────
     public const string IngestionStarted = "IngestionStarted";
-    public const string IngestionHashed = "IngestionHashed";
     public const string IngestionCompleted = "IngestionCompleted";
     public const string IngestionFailed = "IngestionFailed";
     public const string IngestionItemProgress = "IngestionItemProgress";
@@ -20,7 +19,6 @@ public static class SignalREvents
     /// <summary>The live ingestion numbers (files found, tally, bar, state), sent as one snapshot whenever they change.</summary>
     public const string IngestionQueueProgress = "IngestionQueueProgress";
     public const string MediaOperationChanged = "MediaOperationChanged";
-    public const string CapabilityStateChanged = "CapabilityStateChanged";
 
     // ── Media management ─────────────────────────────────────────────
     public const string MediaAdded = "MediaAdded";
@@ -31,9 +29,7 @@ public static class SignalREvents
 
     // ── Metadata & enrichment ────────────────────────────────────────
     public const string MetadataHarvested = "MetadataHarvested";
-    public const string HydrationStageCompleted = "HydrationStageCompleted";
     public const string PersonEnriched = "PersonEnriched";
-    public const string FictionalEntityEnriched = "FictionalEntityEnriched";
 
     // ── Review queue ─────────────────────────────────────────────────
     public const string ReviewItemCreated = "ReviewItemCreated";
@@ -41,7 +37,6 @@ public static class SignalREvents
 
     // ── Provider health ──────────────────────────────────────────────
     public const string ProviderStatusChanged = "ProviderStatusChanged";
-    public const string ProviderRecoveryFlush = "ProviderRecoveryFlush";
     public const string ProviderActivity = "ProviderActivity";
 
     // ── AI model lifecycle ───────────────────────────────────────────
@@ -50,18 +45,15 @@ public static class SignalREvents
 
     // ── Library health ───────────────────────────────────────────────
     public const string FolderHealthChanged = "FolderHealthChanged";
-    public const string WatchFolderActive = "WatchFolderActive";
 
     // ── Universe enrichment ──────────────────────────────────────────
     public const string UniverseEnrichmentProgress = "UniverseEnrichmentProgress";
 
     // ── Auto re-tag sweep ────────────────────────────────────────────
-    public const string WritebackConfigChanged = "WritebackConfigChanged";
     public const string RetagSweepProgress = "RetagSweepProgress";
     public const string RetagSweepCompleted = "RetagSweepCompleted";
 
     // ── Initial sweep (side-by-side-with-Plex plan §M) ───────────────
-    public const string InitialSweepStarted = "InitialSweepStarted";
     public const string InitialSweepProgress = "InitialSweepProgress";
     public const string InitialSweepCompleted = "InitialSweepCompleted";
 }

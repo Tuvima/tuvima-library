@@ -34,7 +34,6 @@ public static class NotificationEventIds
     public const string PluginBroken = "plugin.broken";
     public const string PluginUpdateAvailable = "plugin.update_available";
     public const string DiskLow = "disk.low";
-    public const string IngestionCompleted = "ingestion.completed";
     public const string ReviewWaiting = "review.waiting";
     public const string AccountInvited = "account.invited";
     public const string RecycleBinKeepRequested = "recycle_bin.keep_requested";
