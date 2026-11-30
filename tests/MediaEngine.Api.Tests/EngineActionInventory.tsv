@@ -665,7 +665,7 @@ PUT	/plugins/directory/settings	dashboard
 POST	/plugins/directory/{pluginId}/approval-preview	dashboard
 POST	/plugins/directory/{pluginId}/install	dashboard
 POST	/plugins/jobs/segment-detection/run	dashboard
-GET	/plugins/people-actions	unreferenced	plugin-architecture C25/C26 (People-action log); health pass A6 lists it for removal, no Dashboard caller, removal candidate
+GET	/plugins/people-actions	unreferenced	plugin-architecture C25 (Built): the People-action log ships a filter by person, plugin and action, and this action is that filter; no Dashboard caller yet
 POST	/plugins/restore	dashboard
 GET	/plugins/restore-preview	dashboard
 POST	/plugins/upload	dashboard
