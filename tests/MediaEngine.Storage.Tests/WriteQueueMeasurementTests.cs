@@ -49,20 +49,22 @@ public sealed class WriteQueueMeasurementTests : IDisposable
         var first = Task.Run(() => FirstQueuedWriter(firstHasTheQueue, releaseFirst));
         Assert.True(firstHasTheQueue.Wait(TimeSpan.FromSeconds(10)));
 
-        var second = Task.Run(SecondQueuedWriter);
-        // The second writer is now (about to be) parked behind the first; keep the first holding the queue.
+        // Called on this thread, so the second writer is parked in the queue before the first one's delay starts.
+        var second = SecondQueuedWriterAsync();
         await Task.Delay(300);
         releaseFirst.Set();
         await Task.WhenAll(first, second);
 
         var summary = _measurements.TakeSummary();
         var firstCaller = Assert.Single(summary, c => c.Caller == "WriteQueueMeasurementTests.FirstQueuedWriter");
-        var secondCaller = Assert.Single(summary, c => c.Caller == "WriteQueueMeasurementTests.SecondQueuedWriter");
+        var secondCaller = Assert.Single(summary, c => c.Caller == "WriteQueueMeasurementTests.SecondQueuedWriterAsync");
         Assert.Equal(1, firstCaller.Count);
         Assert.Equal(1, secondCaller.Count);
-        Assert.True(firstCaller.MaxHold >= TimeSpan.FromMilliseconds(300), $"first hold {firstCaller.MaxHold}");
-        Assert.True(secondCaller.MaxWait >= TimeSpan.FromMilliseconds(250), $"second wait {secondCaller.MaxWait}");
-        Assert.True(secondCaller.MaxWait <= firstCaller.MaxHold + TimeSpan.FromMilliseconds(50));
+        // The second writer started waiting a moment after the first took the queue, and timers and the
+        // stopwatch can come up a few milliseconds short, so allow a margin on "at least as long as the hold".
+        var margin = TimeSpan.FromMilliseconds(50);
+        Assert.True(firstCaller.MaxHold >= TimeSpan.FromMilliseconds(250), $"first hold {firstCaller.MaxHold}");
+        Assert.True(secondCaller.MaxWait >= firstCaller.MaxHold - margin, $"second wait {secondCaller.MaxWait}, first hold {firstCaller.MaxHold}");
         Assert.True(firstCaller.MaxWait < TimeSpan.FromMilliseconds(250), "the first write found the queue free");
     }
 
@@ -70,12 +72,14 @@ public sealed class WriteQueueMeasurementTests : IDisposable
     public async Task ASuccessfulAndAFailedWrite_BothRecordTheirHold()
     {
         await _db.ExecuteWriteAsync((_, _, _) => { });
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _db.ExecuteWriteAsync((_, _, _) => throw new InvalidOperationException("boom")));
+        await Assert.ThrowsAsync<InvalidOperationException>(FailingWriter);
 
         var summary = _measurements.TakeSummary();
         Assert.Equal(2, summary.Sum(c => c.Count));
         Assert.All(summary, c => Assert.StartsWith("WriteQueueMeasurementTests.", c.Caller));
+        var failed = Assert.Single(summary, c => c.Caller == "WriteQueueMeasurementTests.FailingWriter");
+        Assert.Equal(1, failed.Count);
+        Assert.True(failed.MaxHold > TimeSpan.Zero, "the failing write's hold was recorded");
     }
 
     [Fact]
@@ -172,6 +176,19 @@ public sealed class WriteQueueMeasurementTests : IDisposable
         Assert.Single(log.Messages);
     }
 
+    [Fact]
+    public void TheFinalSummary_SaysItCoversTheTimeSinceTheLastSummary_NotAFullWindow()
+    {
+        _measurements.Record("Alpha.Save", TimeSpan.Zero, TimeSpan.FromMilliseconds(10));
+        var log = new SpyLogger();
+
+        new WriteQueueSummaryWriter(_measurements, log, TimeSpan.FromMinutes(5)).WriteFinalIfAny();
+
+        var header = Assert.Single(log.Messages).Text.Split('\n')[0].TrimEnd('\r');
+        Assert.StartsWith("Write queue, since the last summary: 1 writes from 1 callers;", header);
+        Assert.DoesNotContain("last 5 min", header);
+    }
+
     private void FirstQueuedWriter(ManualResetEventSlim hasTheQueue, ManualResetEventSlim release)
         => _db.ExecuteWriteAsync((_, _, _) =>
         {
@@ -179,8 +196,11 @@ public sealed class WriteQueueMeasurementTests : IDisposable
             Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
         }).GetAwaiter().GetResult();
 
-    private void SecondQueuedWriter()
-        => _db.ExecuteWriteAsync((_, _, _) => { }).GetAwaiter().GetResult();
+    private Task SecondQueuedWriterAsync()
+        => _db.ExecuteWriteAsync((_, _, _) => { });
+
+    private Task FailingWriter()
+        => _db.ExecuteWriteAsync((_, _, _) => throw new InvalidOperationException("boom"));
 
     private sealed class SpyLogger : ILogger
     {

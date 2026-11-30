@@ -12,14 +12,13 @@ public sealed class WriteQueueSummaryService : BackgroundService
     internal static readonly TimeSpan SummaryInterval = TimeSpan.FromMinutes(5);
 
     private readonly WriteQueueSummaryWriter _writer;
+    private readonly ILogger _logger;
 
     public WriteQueueSummaryService(ILoggerFactory loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);
-        _writer = new WriteQueueSummaryWriter(
-            WriteQueueMeasurements.Shared,
-            loggerFactory.CreateLogger("MediaEngine.Storage.WriteQueue"),
-            SummaryInterval);
+        _logger = loggerFactory.CreateLogger("MediaEngine.Storage.WriteQueue");
+        _writer = new WriteQueueSummaryWriter(WriteQueueMeasurements.Shared, _logger, SummaryInterval);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -29,7 +28,7 @@ public sealed class WriteQueueSummaryService : BackgroundService
         {
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
             {
-                _writer.WriteIfAny();
+                TryWrite(_writer.WriteIfAny);
             }
         }
         catch (OperationCanceledException)
@@ -38,6 +37,19 @@ public sealed class WriteQueueSummaryService : BackgroundService
         }
 
         // One last summary so a short run does not lose its numbers.
-        _writer.WriteIfAny();
+        TryWrite(_writer.WriteFinalIfAny);
+    }
+
+    // A measurement service must never stop the host: a failed summary is logged and the next one tries again.
+    private void TryWrite(Action write)
+    {
+        try
+        {
+            write();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Write queue summary failed; will retry next interval");
+        }
     }
 }
