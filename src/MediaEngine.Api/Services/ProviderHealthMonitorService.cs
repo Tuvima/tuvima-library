@@ -14,7 +14,7 @@ namespace MediaEngine.Api.Services;
 
 /// <summary>
 /// Monitors provider health, runs active probes for down providers,
-/// and triggers recovery flushes when providers come back online.
+/// and records when providers come back online.
 /// </summary>
 public sealed class ProviderHealthMonitorService : BackgroundService, IProviderHealthMonitor
 {
@@ -22,7 +22,6 @@ public sealed class ProviderHealthMonitorService : BackgroundService, IProviderH
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IEventPublisher _events;
     private readonly ILogger<ProviderHealthMonitorService> _logger;
-    private readonly IServiceScopeFactory _scopeFactory;
     private readonly IConfigurationLoader _configLoader;
     private readonly ISystemActivityRepository _activity;
 
@@ -34,15 +33,11 @@ public sealed class ProviderHealthMonitorService : BackgroundService, IProviderH
     // When each Down provider is next due a probe (half-open window). Missing or null means "due now".
     private readonly ConcurrentDictionary<string, DateTimeOffset?> _nextCheckCache = new(StringComparer.OrdinalIgnoreCase);
 
-    // Track providers that need recovery flush.
-    private readonly ConcurrentQueue<string> _recoveryQueue = new();
-
     public ProviderHealthMonitorService(
         IProviderHealthRepository repo,
         IHttpClientFactory httpClientFactory,
         IEventPublisher events,
         ILogger<ProviderHealthMonitorService> logger,
-        IServiceScopeFactory scopeFactory,
         IConfigurationLoader configLoader,
         ISystemActivityRepository activity)
     {
@@ -50,7 +45,6 @@ public sealed class ProviderHealthMonitorService : BackgroundService, IProviderH
         _httpClientFactory = httpClientFactory;
         _events = events;
         _logger = logger;
-        _scopeFactory = scopeFactory;
         _configLoader = configLoader;
         _activity = activity;
     }
@@ -65,8 +59,7 @@ public sealed class ProviderHealthMonitorService : BackgroundService, IProviderH
 
         if (wasDown)
         {
-            _logger.LogInformation("Provider {Provider} recovered — queueing recovery flush", providerId);
-            _recoveryQueue.Enqueue(providerId);
+            _logger.LogInformation("Provider {Provider} recovered", providerId);
 
             await RecordProviderActivityAsync(SystemActionType.ProviderRecovered, providerId, reason: null, ct);
 
@@ -172,10 +165,7 @@ public sealed class ProviderHealthMonitorService : BackgroundService, IProviderH
         {
             try
             {
-                // 1. Process recovery flushes.
-                await ProcessRecoveryQueueAsync(stoppingToken);
-
-                // 2. Run active probes for down providers whose next_check_at has passed.
+                // Run active probes for down providers whose next_check_at has passed.
                 await RunActiveProbesAsync(stoppingToken);
             }
             catch (OperationCanceledException) { break; }
@@ -308,73 +298,5 @@ public sealed class ProviderHealthMonitorService : BackgroundService, IProviderH
 
         uri = null!;
         return false;
-    }
-
-    private async Task ProcessRecoveryQueueAsync(CancellationToken ct)
-    {
-        while (_recoveryQueue.TryDequeue(out var providerId))
-        {
-            _logger.LogInformation("Recovery flush for {Provider} — loading waiting items", providerId);
-
-            try
-            {
-                // Find all deferred items waiting for this provider.
-                using var scope = _scopeFactory.CreateScope();
-                var deferredRepo = scope.ServiceProvider.GetRequiredService<IDeferredEnrichmentRepository>();
-                var pipeline = scope.ServiceProvider.GetRequiredService<IHydrationPipelineService>();
-
-                var waitingItems = await deferredRepo.GetByFailedProviderAsync(providerId, limit: 50, ct: ct);
-
-                if (waitingItems.Count == 0)
-                {
-                    _logger.LogDebug("No items waiting for {Provider}", providerId);
-                    continue;
-                }
-
-                _logger.LogInformation("Flushing {Count} items waiting for {Provider}",
-                    waitingItems.Count, providerId);
-
-                // Notify Dashboard.
-                await _events.PublishAsync(
-                    SignalREvents.ProviderRecoveryFlush,
-                    new ProviderRecoveryFlushEvent(
-                        providerId,
-                        waitingItems.Count,
-                        $"{providerId} is back online — {waitingItems.Count} items queued for enrichment"),
-                    ct);
-
-                int processed = 0;
-                foreach (var item in waitingItems)
-                {
-                    try
-                    {
-                        var request = new HarvestRequest
-                        {
-                            EntityId = item.EntityId,
-                            EntityType = EntityType.MediaAsset,
-                            MediaType = item.MediaType,
-                            Pass = HydrationPass.Quick,
-                            SuppressActivityEntry = true,
-                        };
-
-                        await pipeline.RunSynchronousAsync(request, ct);
-                        await deferredRepo.MarkProcessedAsync(item.Id, ct);
-                        processed++;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Recovery flush failed for entity {Id}", item.EntityId);
-                        // Leave as pending — will retry next cycle.
-                    }
-                }
-
-                _logger.LogInformation("Recovery flush complete for {Provider}: {Processed}/{Total} items",
-                    providerId, processed, waitingItems.Count);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Recovery flush failed for provider {Provider}", providerId);
-            }
-        }
     }
 }

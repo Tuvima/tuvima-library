@@ -227,7 +227,7 @@ Treat stale references to old all-in-one workspace components, retired CSS prefi
 
 - `src/MediaEngine.Providers`
   - Talks to outside metadata sources and runs the hydration pipeline.
-  - Includes config-driven provider adapters, reconciliation, person enrichment, search, universe graph population, and deferred enrichment services.
+  - Includes config-driven provider adapters, reconciliation, person enrichment, search, universe graph population, and the nightly enrichment catch-up.
   - A lot of provider behavior is driven by JSON config instead of hardcoded subclasses.
 
 - `src/MediaEngine.AI`
