@@ -17,7 +17,7 @@
         <div class="pnow-row__label" data-testid="playing-now-step">@L[PlayingNowText.StepKey(Row.Step)]</div>
         @if (Row.PercentPrepared is { } percent)
         {
-            <AppProgressBar Value="@percent" Rounded="true" Decorative="true" Class="pnow-row__bar" />
+            <AppProgressBar Value="@percent" Decorative="true" Class="pnow-row__bar" />
             <div class="pnow-row__sub">@L["PlayingNow_Prepared", percent]</div>
         }
         else if (Row.PreparingReason is { } reason && Row.Step == PlayingNowSteps.Preparing)

@@ -7,10 +7,8 @@
         <p class="tl-typography tl-typography-subtitle1 tl-u-color-tl-accent-primary tl-u-font-weight-600 tl-u-flex-1">
             @L["CastComparison_CastComparison"]
         </p>
-        <AppSwitchRow T="bool" @bind-Value="_multiActorOnly" Label="@L["Universe_CastMultiActorOnly"].Value"
-                   Color="AppColor.Warning" />
-        <AppTextField T="string" @bind-Value="_search" Placeholder="@L["CastComparison_SearchCharacters"].Value"
-                      Variant="AppVariant.Outlined" Margin="AppMargin.Dense" Class="tl-u-max-width-200px"
+        <AppSwitchRow @bind-Value="_multiActorOnly" Label="@L["Universe_CastMultiActorOnly"].Value" />
+        <AppTextField @bind-Value="_search" Placeholder="@L["CastComparison_SearchCharacters"].Value" Class="tl-u-max-width-200px"
                       Adornment="AppAdornment.Start"
                       AdornmentIcon="@AppMaterialIcons.Filled.Search"
                       Immediate="true" />
@@ -69,11 +67,11 @@
                                     @if (!string.IsNullOrWhiteSpace(performer.headshot_url))
                                     {
                                         @* Drawn 36px, the compact avatar (tuvima.tokens.css). *@
-                                        <AppAvatar Size="AppSize.Small"><img src="@MediaTileArtworkUrl.ForDrawnSize(performer.headshot_url, 36)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(performer.headshot_url, 36)" alt="@performerName" class="tl-u-width-100pct tl-u-height-100pct tl-u-object-fit-cover" loading="lazy" decoding="async" /></AppAvatar>
+                                        <AppAvatar Size="AppControlSize.Compact"><img src="@MediaTileArtworkUrl.ForDrawnSize(performer.headshot_url, 36)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(performer.headshot_url, 36)" alt="@performerName" class="tl-u-width-100pct tl-u-height-100pct tl-u-object-fit-cover" loading="lazy" decoding="async" /></AppAvatar>
                                     }
                                     else
                                     {
-                                        <AppAvatar Size="AppSize.Small" Color="AppColor.Secondary">
+                                        <AppAvatar Size="AppControlSize.Compact" Color="AppColor.Secondary">
                                             @(performerName.Length > 0 ? performerName[0].ToString() : "?")
                                         </AppAvatar>
                                     }

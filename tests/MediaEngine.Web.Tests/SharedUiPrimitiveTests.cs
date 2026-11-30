@@ -177,24 +177,24 @@ public sealed class SharedUiPrimitiveTests : AsyncBunitContext
     }
 
     [Theory]
-    [InlineData("AppSize.Small", "compact")]
-    [InlineData("AppControlSize.Compact", "compact")]
-    [InlineData("small", "compact")]
-    [InlineData("AppSize.Medium", "normal")]
-    [InlineData("AppControlSize.Normal", "normal")]
-    [InlineData("AppSize.Large", "large")]
-    [InlineData("AppControlSize.Large", "large")]
-    public void ButtonsAcceptLiteralEnumSizeNamesFromRazorObjectParameters(string size, string expected)
+    [InlineData(AppControlSize.Compact, "compact")]
+    [InlineData(AppControlSize.Normal, "normal")]
+    [InlineData(AppControlSize.Large, "large")]
+    public void ButtonsAndChipsAcceptOnlyNamedControlSizes(AppControlSize size, string expected)
     {
         var button = Render<AppButton>(parameters => parameters
-            .Add(component => component.Size, (object)size)
+            .Add(component => component.Size, size)
             .Add(component => component.Label, "Save"));
         var icon = Render<AppIconButton>(parameters => parameters
-            .Add(component => component.Size, (object)size)
+            .Add(component => component.Size, size)
             .Add(component => component.Icon, AppMaterialIcons.Outlined.Save)
             .Add(component => component.AriaLabel, "Save"));
+        var chip = Render<AppChip>(parameters => parameters
+            .Add(component => component.Size, size)
+            .AddChildContent("Tag"));
         Assert.Single(button.FindAll($".app-control--{expected}"));
         Assert.Single(icon.FindAll($".app-control--{expected}"));
+        Assert.Single(chip.FindAll($".app-control--{expected}"));
     }
 
     [Fact]
@@ -416,7 +416,6 @@ public sealed class SharedUiPrimitiveTests : AsyncBunitContext
         var cut = Render<AppCollapsibleRow>(parameters => parameters
             .Add(component => component.Title, "28 Days Later")
             .Add(component => component.Summary, "1 movie owned")
-            .Add(component => component.RowKind, "series")
             .AddChildContent("<div class=\"row-content\">Movies</div>"));
 
         Assert.Empty(cut.FindAll("button"));

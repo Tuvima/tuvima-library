@@ -589,7 +589,6 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("VisibleItems", source);
         Assert.Contains("tl-series-carousel__arrow", source);
         Assert.Contains("AppChart T=\"double\"", source);
-        Assert.Contains("ChartType=\"AppChartType.Donut\"", source);
         Assert.Contains("ChartSeries=\"@SequenceDonutSeries\"", source);
         Assert.Contains("ChartLabels=\"@SequenceDonutLabels\"", source);
         Assert.DoesNotContain("View all", source, StringComparison.OrdinalIgnoreCase);

@@ -53,7 +53,7 @@
                     var id = item.Id;
                     var ticked = State.IsTicked(id);
                     <li @key="@id" class="@(ticked ? "tl-epsel__row is-ticked" : "tl-epsel__row")" data-testid="episode-select-row">
-                        <AppCheckbox Value="ticked" ValueChanged="@(_ => State.Toggle(id))" Disabled="@(!CanEdit)" Dense="false" Class="tl-epsel__check"
+                        <AppCheckbox Value="ticked" ValueChanged="@(_ => State.Toggle(id))" Disabled="@(!CanEdit)" Class="tl-epsel__check"
                                      Label="@item.Title" HideLabel="true" data-testid="episode-select-tick">
                             <span class="tl-epsel__still" aria-hidden="true">
                                 @if (!string.IsNullOrWhiteSpace(item.StillUrl))

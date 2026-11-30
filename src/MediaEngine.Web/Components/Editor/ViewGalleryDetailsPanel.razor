@@ -46,7 +46,7 @@
     @if (!Gallery.IsVault)
     {
         <div class="tl-editor-field">
-            <AppSelect T="string" Value="@(Gallery.Soundtrack ?? string.Empty)" ValueChanged="@(value => Gallery.SetSoundtrack(value))" Label="@L["GalleryEditorShell_Playlist"].Value" Variant="AppVariant.Outlined">
+            <AppSelect Value="@(Gallery.Soundtrack ?? string.Empty)" ValueChanged="@(value => Gallery.SetSoundtrack(value))" Label="@L["GalleryEditorShell_Playlist"].Value">
                 <AppSelectItem T="string" Value="@(string.Empty)">@L["GalleryEditorShell_NoSoundtrack"]</AppSelectItem>
                 @foreach (var playlist in _playlists)
                 {

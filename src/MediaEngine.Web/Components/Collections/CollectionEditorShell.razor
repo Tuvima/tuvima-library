@@ -139,7 +139,6 @@
                              Label="@L["CollectionEditorShell_CollectionEditorSections"].Value"
                              Rounded="false"
                              Border="false"
-                             Elevation="0"
                              ControlsId="@TabPanelId"
                              ActivePanelIndex="@ActiveTabIndex"
                              ActivePanelIndexChanged="OnTabChanged">
@@ -552,12 +551,11 @@
                     <InputFile class="app-artwork-picker__input" aria-label="Edit artwork" OnChange="OnArtworkSelected" accept=".jpg,.jpeg,.png" />
                 </label>
             }
-            <AppTextField T="string"
+            <AppTextField
                           Value="@_name"
                           ValueChanged="OnNameChanged"
                           Label="@L["CollectionFlow_Name"].Value"
                           Placeholder="@L["CollectionFlow_NamePlaceholder"].Value"
-                          Variant="AppVariant.Outlined"
                           Error="@_nameMissing"
                           ErrorText="@(_nameMissing ? L["CollectionEditorShell_PleaseEnterANameFor"].Value : null)"
                           Immediate="true"
@@ -579,13 +577,13 @@
         </MediaEditorPanel>
     </text> : @<text>
         <MediaEditorPanel Title="@L["CollectionFlow_WhoCanSee"].Value" Description="@L["CollectionFlow_OwnershipHelp"].Value">
-            <AppSelect T="string" @bind-Value="_ownerKind" Label="@L["CollectionFlow_Owner"].Value" Variant="AppVariant.Outlined">
+            <AppSelect @bind-Value="_ownerKind" Label="@L["CollectionFlow_Owner"].Value">
                 <AppSelectItem T="string" Value="@("Profile")">@L["CollectionFlow_OwnerProfile"]</AppSelectItem>
                 <AppSelectItem T="string" Value="@("Library")">@L["CollectionFlow_OwnerLibrary"]</AppSelectItem>
             </AppSelect>
             @if (_ownerKind == "Profile")
             {
-                <AppSelect T="string" @bind-Value="_audience" Label="@L["CollectionFlow_WhoCanSeeThis"].Value" Variant="AppVariant.Outlined">
+                <AppSelect @bind-Value="_audience" Label="@L["CollectionFlow_WhoCanSeeThis"].Value">
                     <AppSelectItem T="string" Value="@("Private")">@L["CollectionFlow_OnlyMe"]</AppSelectItem>
                     <AppSelectItem T="string" Value="@("SelectedProfiles")">@L["CollectionFlow_SelectedProfiles"]</AppSelectItem>
                 </AppSelect>
@@ -635,12 +633,11 @@
                                  Min="0"
                                  HelpText="@L["CollectionFlow_AtMostHelp"].Value"
                                  Class="collection-editor-field" />
-                <AppSelect T="string"
+                <AppSelect
                            Value="@(_randomOrder ? "random" : "set")"
                            ValueChanged="OnRandomOrderChanged"
                            ToStringFunc="@(value => value == "random" ? L["CollectionFlow_OrderRandom"].Value : L["CollectionFlow_OrderSet"].Value)"
                            Label=L["Common_Order"].Value
-                           Variant="AppVariant.Outlined"
                            Class="collection-editor-field">
                     <AppSelectItem T="string" Value="@("set")">@L["CollectionFlow_OrderSet"]</AppSelectItem>
                     <AppSelectItem T="string" Value="@("random")">@L["CollectionFlow_OrderRandom"]</AppSelectItem>
@@ -651,12 +648,11 @@
                          Label="@L["CollectionFlow_Seasonal"].Value" />
             @if (_seasonal)
             {
-                <AppSelect T="string"
+                <AppSelect
                            Value="@_seasonFromMonth.ToString()"
                            ValueChanged="@(value => OnSeasonEdgeChanged(() => _seasonFromMonth = int.Parse(value ?? "10")))"
                            ToStringFunc="MonthLabel"
                            Label=L["CollectionEditorShell_FromMonth"].Value
-                           Variant="AppVariant.Outlined"
                            Class="collection-editor-field">
                     @for (var month = 1; month <= 12; month++)
                     {
@@ -666,12 +662,11 @@
                 <AppNumericField Label="@L["CollectionFlow_FromDay"].Value" Value="@_seasonFromDay" Min="1" Max="31"
                                  ValueChanged="@(value => OnSeasonEdgeChanged(() => _seasonFromDay = value))"
                                  Class="collection-editor-field" />
-                <AppSelect T="string"
+                <AppSelect
                            Value="@_seasonToMonth.ToString()"
                            ValueChanged="@(value => OnSeasonEdgeChanged(() => _seasonToMonth = int.Parse(value ?? "11")))"
                            ToStringFunc="MonthLabel"
                            Label=L["CollectionEditorShell_ToMonth"].Value
-                           Variant="AppVariant.Outlined"
                            Class="collection-editor-field">
                     @for (var month = 1; month <= 12; month++)
                     {
@@ -711,12 +706,11 @@
                             <div><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Sync" /><span>Fills up</span><strong>@WayTitle</strong></div>
                         </div>
 
-                        <AppSelect T="string"
+                        <AppSelect
                                    Value="@(_iconName ?? string.Empty)"
                                    ValueChanged="OnIconChanged"
                                    ToStringFunc="IconLabelFor"
                                    Label="Collection icon"
-                                   Variant="AppVariant.Outlined"
                                    Class="collection-editor-field">
                             @foreach (var choice in IconChoices)
                             {
@@ -733,7 +727,7 @@
                     @if (!IsPlaylistDialog)
                     {
                         <MediaEditorPanel Title="Primary area" Description="Choose where this collection is primarily discovered.">
-                            <AppSelect T="string" @bind-Value="_primaryArea" Label="Primary area" Variant="AppVariant.Outlined">
+                            <AppSelect @bind-Value="_primaryArea" Label="Primary area">
                                 <AppSelectItem T="string" Value="@("Watch")">Watch</AppSelectItem>
                                 <AppSelectItem T="string" Value="@("Read")">Read</AppSelectItem>
                                 <AppSelectItem T="string" Value="@("Listen")">Listen</AppSelectItem>
@@ -1008,12 +1002,11 @@
                                 </div>
                                 <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Neutral" OnClick="CloseItemPicker">Done</AppButton>
                             </div>
-                            <AppTextField T="string"
+                            <AppTextField
                                           Value="@_itemSearchText"
                                           ValueChanged="OnItemSearchChanged"
                                           Label="Search library"
                                           Placeholder="Search title, creator, or media type"
-                                          Variant="AppVariant.Outlined"
                                           Immediate="true"
                                           DebounceInterval="300"
                                           Class="collection-editor-field" />

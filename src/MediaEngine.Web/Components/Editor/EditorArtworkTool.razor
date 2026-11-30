@@ -589,7 +589,7 @@
                 <div class="tl-art-picker__filters">
                     @if (languages.Count > 1)
                     {
-                        <AppSelect T="string"
+                        <AppSelect
                                    Label="Language"
                                    Value="@_language"
                                    ValueChanged="@((string value) => _language = value)"
@@ -597,7 +597,7 @@
                     }
                     @if (hasSizes)
                     {
-                        <AppSelect T="string"
+                        <AppSelect
                                    Label="Size"
                                    Value="@_size"
                                    ValueChanged="@((string value) => _size = value)"

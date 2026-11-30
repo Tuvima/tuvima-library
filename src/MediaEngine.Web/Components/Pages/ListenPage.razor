@@ -221,7 +221,7 @@ else
                         </label>
                         <label class="listen-filter-field listen-filter-field--genre">
                             <span class="sr-only">@L["Common_Genres"]</span>
-                            <AppSelect T="string" Class="listen-filter-select" @bind-Value="_albumGenreFilter" aria-label="@L["ListenPage_FilterAlbumsByGenre"].Value">
+                            <AppSelect Class="listen-filter-select" @bind-Value="_albumGenreFilter" aria-label="@L["ListenPage_FilterAlbumsByGenre"].Value">
                                 <AppSelectItem T="string" Value="@("all")">@L["ListenPage_AllGenres"]</AppSelectItem>
                                 @foreach (var genre in SongGenres)
                                 {
@@ -231,7 +231,7 @@ else
                         </label>
                         <label class="listen-filter-field">
                             <span class="sr-only">@L["ListenPage_Artist"]</span>
-                            <AppSelect T="string" Class="listen-filter-select" @bind-Value="_albumArtistFilter" aria-label="@L["ListenPage_FilterAlbumsByArtist"].Value">
+                            <AppSelect Class="listen-filter-select" @bind-Value="_albumArtistFilter" aria-label="@L["ListenPage_FilterAlbumsByArtist"].Value">
                                 <AppSelectItem T="string" Value="@("all")">@L["ListenPage_AllArtists"]</AppSelectItem>
                                 @foreach (var artist in AlbumArtists)
                                 {
@@ -247,7 +247,7 @@ else
                             <span class="sr-only">@L["Common_Display"]</span>
                             <label class="listen-filter-field listen-filter-field--sort">
                                 <span class="sr-only">@L["Common_SortBy"]</span>
-                                <AppSelect T="string" Class="listen-filter-select" @bind-Value="_albumSort" aria-label="@L["ListenPage_SortAlbums"].Value">
+                                <AppSelect Class="listen-filter-select" @bind-Value="_albumSort" aria-label="@L["ListenPage_SortAlbums"].Value">
                                     <AppSelectItem T="string" Value="@("recent")">@L["Nav_RecentlyAdded"]</AppSelectItem>
                                     <AppSelectItem T="string" Value="@("title")">@L["Common_Title"]</AppSelectItem>
                                     <AppSelectItem T="string" Value="@("artist")">@L["ListenPage_Artist"]</AppSelectItem>
@@ -361,7 +361,7 @@ else
 
                         <div class="listen-filter-bar listen-filter-bar--compact">
                             <AppNativeInput Class="listen-filter-input" @bind="_artistSearch" @bind:event="oninput" Placeholder="@L["ListenPage_SearchArtists"].Value" />
-                            <AppSelect T="string" Class="listen-filter-select" @bind-Value="_artistSort">
+                            <AppSelect Class="listen-filter-select" @bind-Value="_artistSort">
                                 <AppSelectItem T="string" Value="@("name")">@L["ListenPage_ArtistName"]</AppSelectItem>
                                 <AppSelectItem T="string" Value="@("tracks")">@L["ListenPage_MostTracks"]</AppSelectItem>
                             </AppSelect>
@@ -614,7 +614,7 @@ else
                                     <AppQuickFilterToggle Label="@L["ListenPage_Unread"].Value"
                                                           Selected="@_audiobookUnreadOnly"
                                                           SelectedChanged="SetAudiobookUnread" />
-                                    <AppSelect T="string" Class="audiobooks-select" @bind-Value="_audiobookLengthFilter" aria-label="@L["ListenPage_FilterByLength"].Value">
+                                    <AppSelect Class="audiobooks-select" @bind-Value="_audiobookLengthFilter" aria-label="@L["ListenPage_FilterByLength"].Value">
                                         <AppSelectItem T="string" Value="@("all")">@L["Common_Length"]</AppSelectItem>
                                         <AppSelectItem T="string" Value="@("short")">@L["ListenPage_Under6h"]</AppSelectItem>
                                         <AppSelectItem T="string" Value="@("medium")">6-14h</AppSelectItem>
@@ -628,7 +628,7 @@ else
                             <span class="sr-only">@L["Common_Display"]</span>
                             <label class="audiobooks-sort">
                                 <span class="sr-only">@L["Common_SortBy"]</span>
-                                <AppSelect T="string" Class="audiobooks-select" @bind-Value="_audiobookSort" aria-label="@L["ListenPage_SortAudiobooks"].Value">
+                                <AppSelect Class="audiobooks-select" @bind-Value="_audiobookSort" aria-label="@L["ListenPage_SortAudiobooks"].Value">
                                     <AppSelectItem T="string" Value="@("recent")">@L["Glossary_RecentlyAdded"]</AppSelectItem>
                                     <AppSelectItem T="string" Value="@("title")">@L["Common_Title"]</AppSelectItem>
                                     <AppSelectItem T="string" Value="@("author")">@L["ListenPage_Author"]</AppSelectItem>

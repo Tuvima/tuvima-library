@@ -16,7 +16,6 @@ else if (Enabled && State == DisplayContinuationState.Completed)
     [Parameter] public double? Percent { get; set; }
     [Parameter] public string MediaKind { get; set; } = string.Empty;
     [Parameter] public double? RemainingSeconds { get; set; }
-    [Parameter] public string? Label { get; set; }
     private bool IsPartial => Enabled && State == DisplayContinuationState.InProgress && Percent is > 0 and < 99.5 && double.IsFinite(Percent.Value);
     private string CompletionLabel => MediaKind switch { "Movie" or "TV" => "Watched", "Book" or "Comic" => "Read", _ => "Finished" };
     private string AccessibleLabel => $"{Percent:F0}% complete" + (RemainingSeconds is > 0 && double.IsFinite(RemainingSeconds.Value) ? $" · {Math.Ceiling(RemainingSeconds.Value / 60):F0} min remaining" : "");

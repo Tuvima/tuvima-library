@@ -19,9 +19,6 @@
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public bool FullWidth { get; set; } = true;
     [Parameter] public AppControlSize Size { get; set; } = AppControlSize.Normal;
-    [Parameter] public string? T { get; set; }
-    [Parameter] public AppVariant Variant { get; set; } = AppVariant.Outlined;
-    [Parameter] public AppMargin Margin { get; set; } = AppMargin.Dense;
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? InlineStyle { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }

@@ -43,7 +43,7 @@
                 case VideoOptionKinds.Toggle:
                     <AppSettingRow Label="@option.Label" Helper="@option.Help" data-video-option="@option.Id">
                         <Control>
-                            <AppSwitchRow T="bool" Value="@(option.Value == "on")" Disabled="@_saving" Color="AppColor.Primary" AriaLabel="@option.Label"
+                            <AppSwitchRow Value="@(option.Value == "on")" Disabled="@_saving" AriaLabel="@option.Label"
                                           ValueChanged="@(on => ChangeAsync(option, on ? "on" : "off"))" />
                         </Control>
                     </AppSettingRow>

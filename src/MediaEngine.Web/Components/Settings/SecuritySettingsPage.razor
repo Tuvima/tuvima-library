@@ -137,18 +137,18 @@
                 <AntiforgeryToken />
                 @if (NeedsEmail)
                 {
-                    <AppTextField T="string" @bind-Value="_secureEmail" Label="Email" name="email" required="true"
+                    <AppTextField @bind-Value="_secureEmail" Label="Email" name="email" required="true"
                                   InputType="AppInputType.Email" autocomplete="email" MaxLength="254"
                                   Error="@(_secureEmail.Length > 0 && !SecureEmailValid)"
                                   ErrorText="@L["SecuritySettingsPage_EnterAValidEmailAddress"].Value"
                                   HelpText="You'll sign in with this email away from home." />
                 }
-                <AppTextField T="string" @bind-Value="_securePassword" Label="Password" name="password"
+                <AppTextField @bind-Value="_securePassword" Label="Password" name="password"
                               InputType="AppInputType.Password" autocomplete="new-password" MaxLength="128"
                               Error="@(_securePassword.Length > 0 && !SecurePasswordValid)"
                               ErrorText="@L["SecuritySettingsPage_UseAtLeast12Characters"].Value"
                               HelpText="Use at least 12 characters, and avoid common passwords or your email address." />
-                <AppTextField T="string" @bind-Value="_secureConfirm" Label="Confirm password" name="confirmPassword"
+                <AppTextField @bind-Value="_secureConfirm" Label="Confirm password" name="confirmPassword"
                               InputType="AppInputType.Password" autocomplete="new-password" MaxLength="128"
                               Error="@(_secureConfirm.Length > 0 && !SecurePasswordsMatch)"
                               ErrorText="Passwords do not match." />
@@ -169,11 +169,11 @@
                 </AppAlert>
             }
             <div class="security-sheet__fields">
-                <AppTextField T="string" @bind-Value="_newPassword" Label="New password"
+                <AppTextField @bind-Value="_newPassword" Label="New password"
                               InputType="AppInputType.Password" autocomplete="new-password" MaxLength="128"
                               Error="@(_newPassword.Length > 0 && !NewPasswordValid)"
                               ErrorText="Use at least 12 characters, and avoid common passwords or your email address." HelpText="Use at least 12 characters, and avoid common passwords or your email address." />
-                <AppTextField T="string" @bind-Value="_confirmPassword" Label="Confirm new password"
+                <AppTextField @bind-Value="_confirmPassword" Label="Confirm new password"
                               InputType="AppInputType.Password" autocomplete="new-password" MaxLength="128"
                               Error="@(_confirmPassword.Length > 0 && !PasswordsMatch)"
                               ErrorText="Passwords do not match." />
@@ -251,7 +251,7 @@
                 <p class="security-sheet__warning">Scan this QR code with your authenticator app, then enter the 6-digit code it shows.</p>
                 <div class="invitation-qr">@((MarkupString)_twoStepQr)</div>
                 <p class="security-sheet__hint">Can't scan it? Type this key into your app: <code>@setup.Secret</code></p>
-                <AppTextField T="string" @bind-Value="_twoStepCode" Label="6-digit code" InputMode="AppInputMode.numeric"
+                <AppTextField @bind-Value="_twoStepCode" Label="6-digit code" InputMode="AppInputMode.numeric"
                               MaxLength="8" autocomplete="one-time-code" AutoFocus="true" OnKeyDown="OnTwoStepKeyDownAsync" />
                 <div class="security-sheet__actions">
                     <AppButton Label="Turn on" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary"
@@ -265,7 +265,7 @@
                 <p>Two-step codes are on. You'll be asked for a code each time you sign in with your password.</p>
                 @if (_twoStepTurningOff)
                 {
-                    <AppTextField T="string" @bind-Value="_twoStepDisableCode" Label="Code from your app, or a recovery code"
+                    <AppTextField @bind-Value="_twoStepDisableCode" Label="Code from your app, or a recovery code"
                                   autocomplete="off" AutoFocus="true" OnKeyDown="OnTwoStepKeyDownAsync" />
                     <p class="security-sheet__hint">Each code works once. If it was just used, wait for the next one in your app.</p>
                     <div class="security-sheet__actions">

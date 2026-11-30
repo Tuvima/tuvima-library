@@ -11,7 +11,7 @@
 <div class="@(Phone ? "tl-history tl-history--phone tl-editor-touch" : "tl-history")" data-phone="@(Phone ? "true" : null)">
     <div class="tl-history__toolbar">
         <small>@L["EditorHistoryTool_WhatHasHappenedToThis"]</small>
-        <AppSelect T="string"
+        <AppSelect
                    Value="@_filter"
                    ValueChanged="OnFilterChanged"
                    Options="@FilterOptions"

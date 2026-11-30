@@ -23,14 +23,14 @@
             <div class="tl-flex tl-items-center tl-gap-1">
                 @if (Node.year.HasValue)
                 {
-                    <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined"
+                    <AppChip Size="AppControlSize.Compact" Variant="AppVariant.Outlined"
                              Class="tl-u-font-size-xs tl-u-height-20px">
                         @Node.year
                     </AppChip>
                 }
                 @if (!string.IsNullOrWhiteSpace(Node.media_type))
                 {
-                    <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined"
+                    <AppChip Size="AppControlSize.Compact" Variant="AppVariant.Outlined"
                              Color="@GetMediaTypeColor(Node.media_type)"
                              Class="tl-u-font-size-xs tl-u-height-20px">
                         @Node.media_type

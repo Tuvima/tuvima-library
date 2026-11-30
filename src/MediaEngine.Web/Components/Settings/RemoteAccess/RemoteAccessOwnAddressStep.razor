@@ -8,7 +8,7 @@
    or tunnel"): Save and verify, and the remote test. The guided way in with its four screens is RemoteAccessDomainWizard. *@
 <div class="ra-own" data-remote-screen="own-address">
     <RemoteAccessCard Key="address" Title="@L["RemoteAccessOwnAddressStep_PublicAddress"].Value" Intro="@L["RemoteAccessOwnAddressStep_PublicAddressText"].Value">
-        <AppTextField T="string" @bind-Value="Settings.Remote.PublicHostname"
+        <AppTextField @bind-Value="Settings.Remote.PublicHostname"
                       Label="@L["RemoteAccessOwnAddressStep_PublicHttpsAddress"].Value" Placeholder="https://tuvima.example.com"
                       HelpText="@L["RemoteAccessOwnAddressStep_AddressHelp"].Value" />
         <div class="ra-own__actions">

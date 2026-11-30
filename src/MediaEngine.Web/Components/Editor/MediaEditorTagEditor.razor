@@ -24,9 +24,9 @@
         @foreach (var tag in Parse(Value))
         {
             var capturedTag = tag;
-            <AppChip T="string"
+            <AppChip
                      Variant="AppVariant.Outlined"
-                     Size="AppSize.Small"
+                     Size="AppControlSize.Compact"
                      Class="sme-tag-editor__chip"
                      OnClose="@(() => RemoveAsync(capturedTag))">
                 @capturedTag
@@ -35,12 +35,10 @@
 
         @if (_adding)
         {
-            <AppTextField T="string"
+            <AppTextField
                           Value="@_draft"
                           ValueChanged="OnDraftChanged"
                           Placeholder="@L["Common_AddTag"].Value"
-                          Variant="AppVariant.Text"
-                          Margin="AppMargin.Dense"
                           Immediate="true"
                           Disabled="@Locked"
                           OnKeyDown="HandleKeyDownAsync"

@@ -76,7 +76,7 @@
             {
                 <div class="tl-editor-field" data-field-key="alongside">
                     <div class="tl-editor-field__label"><span>@L["EditorSupportingFile_ShownAlongside"]</span></div>
-                    <AppSelect T="string" Value="@Alongside" ValueChanged="@(value => State.StageAlongside(value))" Options="@AlongsideOptions"
+                    <AppSelect Value="@Alongside" ValueChanged="@(value => State.StageAlongside(value))" Options="@AlongsideOptions"
                                Placeholder="@L["EditorFilesBatch_Mixed"].Value" Disabled="@(!CanEdit)" AriaLabel="@L["EditorSupportingFile_ShownAlongside"].Value" />
                 </div>
             }
