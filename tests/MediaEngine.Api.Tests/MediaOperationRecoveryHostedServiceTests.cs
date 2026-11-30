@@ -109,6 +109,9 @@ public sealed class MediaOperationRecoveryHostedServiceTests : IDisposable
     {
         Assert.InRange(MediaOperationRecoveryHostedService.RescueInterval, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(10));
         Assert.True(MediaOperationRecoveryHostedService.HeartbeatGrace >= TimeSpan.FromMinutes(1));
+        Assert.True(
+            MediaOperationRecoveryHostedService.RescueInterval > MediaOperationRecoveryHostedService.HeartbeatGrace,
+            "A task must have time to report in between two looks for lost tasks.");
     }
 
     private MediaOperationRecoveryHostedService NewService() =>

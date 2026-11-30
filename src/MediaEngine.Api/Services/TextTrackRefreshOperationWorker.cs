@@ -38,22 +38,17 @@ public sealed class TextTrackRefreshOperationWorker(
         {
             try
             {
-                var leased = await operations.LeaseNextAsync(
-                    Environment.MachineName + ":text-tracks",
-                    OperationTypes,
-                    batchSize: 4,
-                    leaseDuration: TimeSpan.FromMinutes(2),
-                    stoppingToken).ConfigureAwait(false);
+                var workerName = Environment.MachineName + ":text-tracks";
+                var leaseDuration = TimeSpan.FromMinutes(2);
+                var leased = await operations.LeaseNextAsync(workerName, OperationTypes, batchSize: 4, leaseDuration, stoppingToken).ConfigureAwait(false);
                 if (leased.Count == 0)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken).ConfigureAwait(false);
                     continue;
                 }
 
-                foreach (var operation in leased)
-                {
-                    await ProcessAsync(operation, stoppingToken).ConfigureAwait(false);
-                }
+                await LeasedBatchRunner.RunAsync(
+                    operations, logger, workerName, leased, leaseDuration, operation => ProcessAsync(operation, stoppingToken), stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
