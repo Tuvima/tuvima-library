@@ -288,6 +288,9 @@ internal sealed class TestProcessorLibraryItem : IProcessorRouter
 
     public void SetNextResult(ProcessorResult result) => _nextResult = result;
 
+    /// <summary>When set, the next file processed fails with this error (once).</summary>
+    public Exception? ThrowNext { get; set; }
+
     /// <summary>
     /// Returns <paramref name="result"/> whenever <paramref name="filePath"/> is processed, regardless of
     /// call order, so concurrent pipelines each see the result intended for their own file.
@@ -305,6 +308,12 @@ internal sealed class TestProcessorLibraryItem : IProcessorRouter
 
     public Task<ProcessorResult> ProcessAsync(string filePath, CancellationToken ct = default)
     {
+        if (ThrowNext is { } failure)
+        {
+            ThrowNext = null;
+            throw failure;
+        }
+
         if (_pathResults.TryGetValue(filePath, out var forPath))
         {
             return Task.FromResult(forPath);
