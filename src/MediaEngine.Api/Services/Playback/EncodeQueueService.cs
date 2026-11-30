@@ -19,6 +19,18 @@ public sealed class EncodeQueueService : BackgroundService
     private readonly INotificationPublisher _notifications;
     private int _failuresInARow;
 
+    // Names this running Engine on the jobs it claims. A new process gets a new name, so a job still claimed under an old one was abandoned.
+    private readonly string _leaseOwner = $"encode-{Guid.NewGuid():N}";
+
+    /// <summary>The owner name this service records on the jobs it claims.</summary>
+    internal string LeaseOwner => _leaseOwner;
+
+    /// <summary>How long a claim lasts before it must be renewed. Shortened in tests.</summary>
+    internal TimeSpan LeaseDuration { get; init; } = EncodeJobLease.Duration;
+
+    /// <summary>How often a claim is renewed while its job runs. Shortened in tests.</summary>
+    internal TimeSpan LeaseRenewInterval { get; init; } = EncodeJobLease.RenewInterval;
+
     /// <summary>How many prepared copies must fail one after another before an administrator is told.</summary>
     internal const int FailuresBeforeAlert = 3;
 
@@ -46,6 +58,20 @@ public sealed class EncodeQueueService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Conversions the previous Engine was part-way through are put back before the first one is claimed.
+        try
+        {
+            await RecoverAbandonedJobsAsync(stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Encode queue recovery failed during startup");
+        }
+
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
@@ -79,14 +105,77 @@ public sealed class EncodeQueueService : BackgroundService
     /// <summary>True while an offline encode job is running. A read-only signal for low-priority background work.</summary>
     public bool IsEncoding => Volatile.Read(ref _encoding) != 0;
 
+    /// <summary>
+    /// Puts back running jobs nobody is working on (claimed by an Engine that has since stopped, or whose lease lapsed) and removes the
+    /// half-written output of those attempts, so the next attempt starts clean.
+    /// </summary>
+    internal async Task RecoverAbandonedJobsAsync(CancellationToken ct)
+    {
+        var recovered = await _state.RecoverAbandonedEncodeJobsAsync(_leaseOwner, ct);
+        foreach (var job in recovered)
+        {
+            DeleteJobFolder(job.Id, Path.Combine(ResolveVariantRoot(), job.AssetId.ToString("N"), SanitizeSegment(job.ProfileKey), job.Id.ToString("N")));
+            _logger.LogWarning(
+                job.Failed
+                    ? "Encode job {JobId} was interrupted too many times and was failed"
+                    : "Encode job {JobId} was abandoned by an earlier run and was queued again",
+                job.Id);
+        }
+    }
+
     internal async Task ProcessNextJobAsync(CancellationToken ct)
     {
-        var job = await _state.LeaseNextEncodeJobAsync(ct);
+        // The lease check on claim: nothing a worker still holds is offered again, and anything abandoned is offered before a new claim.
+        await RecoverAbandonedJobsAsync(ct);
+
+        var job = await _state.LeaseNextEncodeJobAsync(_leaseOwner, LeaseDuration, ct);
         if (job is null)
         {
             return;
         }
 
+        // The claim is renewed while the job waits for a slot and runs, so a long conversion is never mistaken for an abandoned one.
+        using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var heartbeat = KeepLeaseAsync(job.Id, heartbeatStop.Token);
+        try
+        {
+            await RunClaimedJobAsync(job, ct);
+        }
+        finally
+        {
+            await heartbeatStop.CancelAsync();
+            await heartbeat;
+        }
+    }
+
+    private async Task KeepLeaseAsync(Guid jobId, CancellationToken stop)
+    {
+        using var timer = new PeriodicTimer(LeaseRenewInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                try
+                {
+                    if (!await _state.RenewEncodeJobLeaseAsync(jobId, _leaseOwner, LeaseDuration, stop))
+                    {
+                        _logger.LogWarning("Encode job {JobId} is no longer held by this Engine", jobId);
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Could not renew the claim on encode job {JobId}", jobId);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // The job finished or the Engine is stopping: nothing left to renew.
+        }
+    }
+
+    private async Task RunClaimedJobAsync(LeasedEncodeJob job, CancellationToken ct)
+    {
         if (!_ffmpeg.IsAvailable)
         {
             await _state.FailEncodeJobAsync(job.Id, "FFmpeg is not available on this Engine.", ct);
@@ -188,13 +277,16 @@ public sealed class EncodeQueueService : BackgroundService
     /// Removes the job's own output folder (<c>.../&lt;asset&gt;/&lt;profile&gt;/&lt;jobId&gt;</c>) after a failed or interrupted
     /// encode. Guarded: only a folder named for this job, inside the variant cache, is ever deleted.
     /// </summary>
-    private void DeleteJobFolder(LeasedEncodeJob job, string outputPath)
+    private void DeleteJobFolder(LeasedEncodeJob job, string outputPath) =>
+        DeleteJobFolder(job.Id, Path.GetDirectoryName(outputPath)!);
+
+    private void DeleteJobFolder(Guid jobId, string jobFolder)
     {
         try
         {
-            var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetDirectoryName(outputPath)!));
+            var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(jobFolder));
             var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ResolveVariantRoot()));
-            if (string.Equals(Path.GetFileName(folder), job.Id.ToString("N"), StringComparison.OrdinalIgnoreCase)
+            if (string.Equals(Path.GetFileName(folder), jobId.ToString("N"), StringComparison.OrdinalIgnoreCase)
                 && folder.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
                 && Directory.Exists(folder))
             {
@@ -204,7 +296,7 @@ public sealed class EncodeQueueService : BackgroundService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Best effort: the cleanup pass also sweeps job folders that nothing owns once they are old enough.
-            _logger.LogWarning(ex, "Could not remove the output folder of failed encode job {JobId}", job.Id);
+            _logger.LogWarning(ex, "Could not remove the output folder of failed encode job {JobId}", jobId);
         }
     }
 

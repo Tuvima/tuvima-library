@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0092 profile_pinned_playlists).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0093 encode_job_lease).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -880,7 +880,7 @@ CREATE TABLE encode_jobs (
     output_bytes   INTEGER,
     last_error     TEXT,
     retry_count    INTEGER NOT NULL DEFAULT 0
-);
+, lease_owner TEXT NULL, lease_expires_at TEXT NULL);
 
 CREATE TABLE enrichment_refresh_schedule (
   entity_type       TEXT NOT NULL,
