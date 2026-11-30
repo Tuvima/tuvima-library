@@ -134,11 +134,10 @@
                     <div class="browse-shell__toolbar-panel">
                         <div class="browse-shell__filter-surface collections-filter-surface">
                             <div class="browse-shell__filter-search-row">
-                                <AppTextField T="string"
+                                <AppTextField
                                               Value="@_searchText"
                                               ValueChanged="OnSearchChanged"
                                               Placeholder="@SearchPlaceholder"
-                                              Variant="AppVariant.Outlined"
                                               Immediate="true"
                                               DebounceInterval="250"
                                               Adornment="AppAdornment.Start"
@@ -154,12 +153,10 @@
                                 <div class="browse-shell__control-group browse-shell__control-group--filters collections-filter-group @(inSheet ? "is-sheet" : "")">
                                     <span class="browse-shell__control-label">@L["Common_FilterBy"]</span>
                                     <div class="collections-filter-selects">
-                                <AppSelect T="string"
+                                <AppSelect
                                            Value="@_lane"
                                            ValueChanged="OnLaneChanged"
                                            Label="@L["CollectionsPage_Lane"].Value"
-                                           Variant="AppVariant.Outlined"
-                                           Dense="true"
                                            Class="collections-filter-select">
                                     <AppSelectItem T="string" Value="@("all")">@L["CollectionsPage_AllLanes"]</AppSelectItem>
                                     @if (_activeSection == CollectionsSectionConfiguration.Automatic)
@@ -173,12 +170,10 @@
 
                                 @if (_activeSection == CollectionsSectionConfiguration.Automatic)
                                 {
-                                    <AppSelect T="string"
+                                    <AppSelect
                                                Value="@_kind"
                                                ValueChanged="OnKindChanged"
                                                Label="@L["CollectionsPage_Relationship"].Value"
-                                               Variant="AppVariant.Outlined"
-                                               Dense="true"
                                                Class="collections-filter-select collections-filter-select--wide">
                                         <AppSelectItem T="string" Value="@("all")">@L["CollectionsPage_AllRelationships"]</AppSelectItem>
                                         <AppSelectItem T="string" Value="@("Universe")">@L["Nav_Universes"]</AppSelectItem>
@@ -188,12 +183,10 @@
                                 }
                                 else if (_activeSection == CollectionsSectionConfiguration.Curated)
                                 {
-                                    <AppSelect T="string"
+                                    <AppSelect
                                                Value="@_membership"
                                                ValueChanged="OnMembershipChanged"
                                                Label="@L["Common_Membership"].Value"
-                                               Variant="AppVariant.Outlined"
-                                               Dense="true"
                                                Class="collections-filter-select collections-filter-select--wide">
                                         <AppSelectItem T="string" Value="@("all")">@L["CollectionsPage_AllMembership"]</AppSelectItem>
                                         <AppSelectItem T="string" Value="@("manual")">@L["CollectionsPage_HandPicked"]</AppSelectItem>
@@ -202,12 +195,10 @@
                                 }
                                 else if (_activeSection == CollectionsSectionConfiguration.Shelves)
                                 {
-                                    <AppSelect T="string"
+                                    <AppSelect
                                                Value="@_kind"
                                                ValueChanged="OnKindChanged"
                                                Label="@L["Common_Media"].Value"
-                                               Variant="AppVariant.Outlined"
-                                               Dense="true"
                                                Class="collections-filter-select collections-filter-select--wide">
                                         <AppSelectItem T="string" Value="@("all")">@L["CollectionsPage_AllMedia"]</AppSelectItem>
                                         @foreach (var kind in ShelfMediaOptions)
@@ -218,12 +209,10 @@
                                 }
                                 else if (_activeSection == CollectionsSectionConfiguration.People)
                                 {
-                                    <AppSelect T="string"
+                                    <AppSelect
                                                Value="@_role"
                                                ValueChanged="OnRoleChanged"
                                                Label="@L["Profile_Role"].Value"
-                                               Variant="AppVariant.Outlined"
-                                               Dense="true"
                                                Class="collections-filter-select collections-filter-select--wide">
                                         <AppSelectItem T="string" Value="@("all")">@L["CollectionsPage_AllRoles"]</AppSelectItem>
                                         @foreach (var role in PeopleRoleOptions)
@@ -238,11 +227,9 @@
                                 <div class="browse-shell__display-controls collections-display-controls @(inSheet ? "is-sheet" : "")">
                                     <span class="browse-shell__sort-label">@L["Common_Sort"]</span>
                                     <span class="browse-shell__display-label">@L["Common_Display"]</span>
-                                <AppSelect T="string"
+                                <AppSelect
                                            Value="@_sortBy"
                                            ValueChanged="OnSortChanged"
-                                           Variant="AppVariant.Outlined"
-                                           Dense="true"
                                            Class="browse-shell__sort">
                                     @foreach (var option in SortOptions)
                                     {

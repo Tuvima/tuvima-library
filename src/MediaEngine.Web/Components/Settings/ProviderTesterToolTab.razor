@@ -26,8 +26,6 @@
             <div class="pt-cell">
                 <AppSelect Value="@_selectedMediaType"
                            Label="Media type"
-                           Variant="AppVariant.Outlined"
-                           T="string"
                            ValueChanged="OnMediaTypeChanged">
                     @foreach (var mt in _mediaTypes)
                     {
@@ -37,9 +35,7 @@
             </div>
             <div class="pt-cell">
                 <AppSelect @bind-Value="_selectedProvider"
-                           Label="Provider"
-                           Variant="AppVariant.Outlined"
-                           T="string">
+                           Label="Provider">
                     <AppSelectItem Value="@("all")">All Providers</AppSelectItem>
                     <AppSelectItem Value="@("wikidata")">
                         <div class="tl-flex tl-items-center tl-gap-2">
@@ -87,7 +83,7 @@
             @foreach (var field in _searchableFields)
             {
                 var isActive = _activeFields.Contains(field.FieldKey);
-                <AppChip T="string"
+                <AppChip
                          Color="@(isActive ? AppColor.Primary : AppColor.Default)"
                          Variant="@(isActive ? AppVariant.Filled : AppVariant.Outlined)"
                          OnClick="@(() => ToggleField(field.FieldKey))"
@@ -105,7 +101,6 @@
                     <AppTextField @bind-Value="_fieldValues[field.FieldKey]"
                                   Label="@field.DisplayLabel"
                                   Placeholder="@($"Enter {field.DisplayLabel.ToLower()}...")"
-                                  Variant="AppVariant.Outlined"
                                   Adornment="AppAdornment.End"
                                   AdornmentIcon="@AppMaterialIcons.Outlined.Close"
                                   OnAdornmentClick="@(() => ClearField(field.FieldKey))"
@@ -185,7 +180,7 @@
                             </p>
                         </div>
                         <div class="tl-flex tl-flex-col tl-items-end tl-u-flex-shrink-0" >
-                            <AppChip T="string" Size="AppSize.Small"
+                            <AppChip Size="AppControlSize.Compact"
                                      Color="@GetScoreColor(result.Confidence)"
                                      Variant="AppVariant.Outlined"
                                      Class="tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
@@ -242,7 +237,7 @@
                                 <div class="tl-flex tl-flex-wrap tl-gap-1 tl-sp-mb-2">
                                     @foreach (var (key, val) in result.BridgeIds)
                                     {
-                                        <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined"
+                                        <AppChip Size="AppControlSize.Compact" Variant="AppVariant.Outlined"
                                                  Class="tl-u-font-size-xs tl-u-height-20px tl-u-color-tl-text-muted tl-u-border-color-rgba-255-255-255-0-1">
                                             @LibraryHelpers.FormatClaimKey(key)
                                         </AppChip>
@@ -371,8 +366,8 @@
 
                             @* Score badges *@
                             <div class="tl-flex tl-flex-col tl-items-end tl-u-flex-shrink-0" >
-                                <AppChip T="string"
-                                         Size="AppSize.Small"
+                                <AppChip
+                                         Size="AppControlSize.Compact"
                                          Color="@GetScoreColor(result.CompositeScore)"
                                          Variant="AppVariant.Outlined"
                                          Class="tl-u-font-family-jetbrains-mono-monospace tl-u-font-size-xs">
@@ -488,8 +483,8 @@
                                         <div class="tl-flex tl-flex-wrap tl-gap-1">
                                             @foreach (var (label, val) in bridges)
                                             {
-                                                <AppChip T="string"
-                                                         Size="AppSize.Small"
+                                                <AppChip
+                                                         Size="AppControlSize.Compact"
                                                          Variant="AppVariant.Outlined"
                                                          Class="tl-u-font-size-xs tl-u-height-22px tl-u-color-tl-text-secondary tl-u-border-color-tl-border-default">
                                                     @label: @(val.Length > 30 ? val[..27] + "..." : val)
@@ -528,8 +523,8 @@
                                         <div class="tl-flex tl-flex-wrap tl-gap-2">
                                             @foreach (var fm in result.DescriptionFieldMatches)
                                             {
-                                                <AppChip T="string"
-                                                         Size="AppSize.Small"
+                                                <AppChip
+                                                         Size="AppControlSize.Compact"
                                                          Variant="AppVariant.Outlined"
                                                          Css="@($"font-size: var(--tl-font-size-xs); height: 22px; color: {(fm.Matched ? "#4CAF50" : "var(--tl-text-muted)")}; border-color: {(fm.Matched ? "var(--tl-status-success-border)" : "var(--tl-border-subtle)")};")">
                                                     @LibraryHelpers.FormatClaimKey(fm.FieldKey)

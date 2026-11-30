@@ -37,8 +37,8 @@
             else
             {
                 <div class="ra-invite__form" data-invite-form>
-                    <AppTextField T="string" @bind-Value="_name" Label="@L["RemoteAccessInvite_Name"].Value" data-invite-field="name" />
-                    <AppTextField T="string" @bind-Value="_email" Label="@L["RemoteAccessInvite_Email"].Value" HelpText="@L["RemoteAccessInvite_EmailHelp"].Value" data-invite-field="email" />
+                    <AppTextField @bind-Value="_name" Label="@L["RemoteAccessInvite_Name"].Value" data-invite-field="name" />
+                    <AppTextField @bind-Value="_email" Label="@L["RemoteAccessInvite_Email"].Value" HelpText="@L["RemoteAccessInvite_EmailHelp"].Value" data-invite-field="email" />
                     <AppSelect Native="true" Value="@_household" ValueChanged="@(value => SetHousehold(value))" aria-label="@L["Common_Household"].Value">
                         @foreach (var household in _options.Households)
                         {
@@ -48,7 +48,7 @@
                     </AppSelect>
                     @if (_household == NewHousehold)
                     {
-                        <AppTextField T="string" @bind-Value="_newHouseholdName" Label="@L["ManagedAccessUserInvite_NewHouseholdName"].Value" data-invite-field="household-name" />
+                        <AppTextField @bind-Value="_newHouseholdName" Label="@L["ManagedAccessUserInvite_NewHouseholdName"].Value" data-invite-field="household-name" />
                         @if (_options.LibrariesUnavailable)
                         {
                             <p class="ra-invite__problem" role="alert">@L["HouseholdLibraryCeiling_TheLibrariesCouldnTBe"]</p>

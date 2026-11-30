@@ -292,7 +292,7 @@ else if (_settings is not null)
 
     private RenderFragment BoolRow(string title, string description, bool value, Func<bool, Task> changed) => @<AppSettingRow Label="@title" Helper="@description">
         <Control>
-            <AppSwitchRow T="bool" Value="@value" ValueChanged="@changed" Color="AppColor.Primary" AriaLabel="@title" />
+            <AppSwitchRow Value="@value" ValueChanged="@changed" AriaLabel="@title" />
         </Control>
     </AppSettingRow>;
 
@@ -309,9 +309,6 @@ else if (_settings is not null)
         <Control>
         <AppSelect Value="@value"
                    ValueChanged="@(selected => changed(selected ?? value))"
-                   Variant="AppVariant.Outlined"
-                   Margin="AppMargin.Dense"
-                   Dense="true"
                    Size="AppControlSize.Compact"
                    Class="@(wide ? "playback-preference-row__select playback-preference-row__select--wide" : "playback-preference-row__select")"
                    aria-label="@title">

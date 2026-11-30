@@ -47,10 +47,3 @@ public enum AppSeverity
 }
 
 public enum AppObjectFit { Fill, Contain, Cover, None, ScaleDown }
-
-public enum AppMargin
-{
-    None = 0,
-    Dense = 1,
-    Normal = 2,
-}

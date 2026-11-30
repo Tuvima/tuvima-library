@@ -27,7 +27,7 @@
                     <Control><AppSwitchRow Value="true" AriaLabel="Skip intros" /></Control>
                 </AppSettingRow>
                 <AppSettingRow Label="Language">
-                    <Control><AppSelect T="string" Value="localized" Options="@LanguageOptions" AriaLabel="Language" /></Control>
+                    <Control><AppSelect Value="localized" Options="@LanguageOptions" AriaLabel="Language" /></Control>
                     <Status>Saved just now.</Status>
                 </AppSettingRow>
                 <AppSettingRow Label="Rescan folder" Helper="Looks for new files.">
@@ -48,7 +48,7 @@
                                   Value="Metadata provider"
                                   Size="@size"
                                   HelpText="Help text stays outside the control frame." />
-                    <AppSelect T="string" Label="@($"{size} select")"
+                    <AppSelect Label="@($"{size} select")"
                                Value="localized"
                                Options="@LanguageOptions"
                                Size="@size" />
@@ -287,8 +287,8 @@
                     <AppTextField Label="With helper" Value="Dune" HelpText="Helper text sits under the field at 13 px." />
                     <AppTextField Label="With error" Value="Dune" Error="true" ErrorText="That title is already used." />
                     <AppTextField Label="Unavailable" Value="Dune" Disabled="true" />
-                    <AppSelect T="string" Label="Select" Value="localized" Options="@LanguageOptions" HelpText="Helper under the select." />
-                    <AppSelect T="string" Label="Select unavailable" Value="localized" Options="@LanguageOptions" Disabled="true" />
+                    <AppSelect Label="Select" Value="localized" Options="@LanguageOptions" HelpText="Helper under the select." />
+                    <AppSelect Label="Select unavailable" Value="localized" Options="@LanguageOptions" Disabled="true" />
                     <AppNumericField Label="Numeric with helper" Value="10" Min="1" Max="60" HelpText="Between 1 and 60." />
                 </div>
             </div>
@@ -444,12 +444,12 @@
             </AppSettingsGroup>
             <AppFilterRow AriaLabel="Filter example" data-testid="preview-alignment-filterrow">
                 <AppSearchField Label="Search" HideLabel="true" Placeholder="Search" Value="" />
-                <AppSelect T="string" Label="Status" HideLabel="true" AriaLabel="Status" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
-                <AppSelect T="string" Label="Sort" HideLabel="true" AriaLabel="Sort" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
+                <AppSelect Label="Status" HideLabel="true" AriaLabel="Status" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
+                <AppSelect Label="Sort" HideLabel="true" AriaLabel="Sort" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
             </AppFilterRow>
             <div class="design-system-preview__matchrow" data-testid="preview-alignment-matchrow">
                 <div class="design-system-preview__matchrow-start">
-                    <AppSelect T="string" Value="tvdb" Options="@ProviderRowOptions" AriaLabel="Search in" FullWidth="false" />
+                    <AppSelect Value="tvdb" Options="@ProviderRowOptions" AriaLabel="Search in" FullWidth="false" />
                     <AppIconButton Icon="@AppMaterialIcons.Outlined.Search" Tooltip="Search" Size="AppControlSize.Compact" />
                 </div>
                 <AppSegmentedControl Options="@SegmentOptions" Value="providers" AriaLabel="What to match" />
@@ -461,7 +461,7 @@
             </div>
             <AppFormRow Columns="220px 1.3fr 1fr 220px auto" data-testid="preview-alignment-formrow">
                 <ChildContent>
-                    <AppSelect T="string" Label="Provider" Value="all" Options="@ProviderRowOptions" />
+                    <AppSelect Label="Provider" Value="all" Options="@ProviderRowOptions" />
                     <AppTextField Label="Title" Value="Dune Part One" />
                     <AppTextField Label="Sort title" Value="Dune Part One" HelpText="Used only for ordering" />
                     <AppTextField Label="ISBN (optional)" Value="" />
@@ -494,8 +494,8 @@
                 <AppRowMenu AriaLabel="Actions with long labels" Title="Long labels" Items="@LongRowMenuItems" />
             </div>
             <div class="design-system-preview__form-grid">
-                <AppSelect T="string" Label="Short dropdown, long options" Value="s01" Options="@LongOptions" />
-                <AppSelect T="string" Label="Language" Value="localized" Options="@LanguageOptions" />
+                <AppSelect Label="Short dropdown, long options" Value="s01" Options="@LongOptions" />
+                <AppSelect Label="Language" Value="localized" Options="@LanguageOptions" />
             </div>
             @if (_discardOpen)
             {
@@ -710,7 +710,7 @@
                     </AppDetailColumns>
                 </ChildContent>
             </AppDetailPageFrame>
-            <AppCollapsibleRow Title="Details row" Summary="Never collapses" RowKind="preview">
+            <AppCollapsibleRow Title="Details row" Summary="Never collapses">
                 <Actions><AppButton Label="Edit" Size="AppControlSize.Compact" /></Actions>
                 <ChildContent><p class="design-system-preview__window-body">The row's body sits under its heading.</p></ChildContent>
             </AppCollapsibleRow>
@@ -744,7 +744,7 @@
         <AppCard Title="Catalog: lists and rows" Description="List cards, tables, filter rows, menus, avatars and the small feature rows." data-testid="design-system-catalog-lists">
             <AppPager Total="60" PageSize="24" Page="@_pagerPage" PageChanged="@((int value) => _pagerPage = value)" Noun="titles" />
             <AppSearchFilterRow Search="@_filterSearch" SearchChanged="@((string? value) => _filterSearch = value)" Placeholder="Search plugins" Narrowed="true" OnClear="@(() => _filterSearch = null)">
-                <AppSelect T="string" Label="Kind" HideLabel="true" AriaLabel="Kind" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
+                <AppSelect Label="Kind" HideLabel="true" AriaLabel="Kind" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
             </AppSearchFilterRow>
             <AppDiscoveryFilterBar AriaLabel="Browse filters" SearchValue="@_filterSearch" SearchPlaceholder="Search titles" SearchAriaLabel="Search titles" QuickFilterAriaLabel="Quick filters" AdvancedFilterAriaLabel="More filters">
                 <QuickFilters><AppToggleChip Pressed="true">Owned</AppToggleChip><AppToggleChip>Missing</AppToggleChip></QuickFilters>

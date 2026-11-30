@@ -16,7 +16,7 @@
                 </div>
                 <div class="network-setting-row">
                     <div><strong>@L["LocalNetworkSettingsPanel_NetworkInterface"]</strong><span>@L["LocalNetworkSettingsPanel_WhichNetworkInterfaceShouldLibrary"]</span></div>
-                    <AppSelect T="string" Value="@InterfaceValue" ValueChanged="ChangeInterfaceAsync"
+                    <AppSelect Value="@InterfaceValue" ValueChanged="ChangeInterfaceAsync"
                                Label="@L["LocalNetworkSettingsPanel_NetworkInterface2"].Value" HideLabel="true" Options="@InterfaceOptions" />
                 </div>
                 <AppSwitchRow Label="@L["LocalNetworkSettingsPanel_IPv6Support"].Value"
@@ -51,8 +51,8 @@
             <p class="network-supporting-copy">@(Status?.MappingDetail ?? "Router mapping has not been attempted.")</p>
 
             <p class="network-supporting-copy">@L["AdvancedNetworkSettingsPanel_ThePublicAddressLivesOn"] <a href="/settings/network/remote">@L["Common_RemoteAccess"]</a>.</p>
-            <AppTextField T="string" @bind-Value="_tlsPortText" Label="@L["AdvancedNetworkSettingsPanel_LocalTLSReverseProxyPort"].Value" HelpText="The local Caddy/nginx/Traefik HTTPS listener. Never use the Dashboard HTTP port." />
-            <AppTextField T="string" @bind-Value="_externalPortText" Label="@L["AdvancedNetworkSettingsPanel_ExternalHTTPSPort"].Value" HelpText="Normally 443." />
+            <AppTextField @bind-Value="_tlsPortText" Label="@L["AdvancedNetworkSettingsPanel_LocalTLSReverseProxyPort"].Value" HelpText="The local Caddy/nginx/Traefik HTTPS listener. Never use the Dashboard HTTP port." />
+            <AppTextField @bind-Value="_externalPortText" Label="@L["AdvancedNetworkSettingsPanel_ExternalHTTPSPort"].Value" HelpText="Normally 443." />
             <AppSwitchRow Label="@L["AdvancedNetworkSettingsPanel_ManageRouterMappingAutomatically"].Value"
                           Description="@L["AdvancedNetworkSettingsPanel_TryPCPNATPMPThen"].Value"
                           Value="@Settings.Remote.AutomaticRouterConfiguration"
@@ -68,8 +68,8 @@
     <details class="network-advanced-card">
         <summary><span class="network-advanced-card__icon"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Language" /></span><span><strong>@L["AdvancedNetworkSettingsPanel_ReverseProxyTrust"]</strong><small>@L["AdvancedNetworkSettingsPanel_AcceptForwardedClientAndHTTPS"]</small></span><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" /></summary>
         <div class="network-advanced-card__body network-advanced-fields">
-            <AppTextField T="string" @bind-Value="_trustedProxyText" Label="@L["AdvancedNetworkSettingsPanel_TrustedProxyAddresses"].Value" HelpText="Comma-separated exact IP addresses." />
-            <AppTextField T="string" @bind-Value="_trustedProxyNetworkText" Label="@L["AdvancedNetworkSettingsPanel_TrustedProxyNetworks"].Value" HelpText="Comma-separated CIDR ranges for isolated Docker proxy networks, for example 172.21.0.0/24." />
+            <AppTextField @bind-Value="_trustedProxyText" Label="@L["AdvancedNetworkSettingsPanel_TrustedProxyAddresses"].Value" HelpText="Comma-separated exact IP addresses." />
+            <AppTextField @bind-Value="_trustedProxyNetworkText" Label="@L["AdvancedNetworkSettingsPanel_TrustedProxyNetworks"].Value" HelpText="Comma-separated CIDR ranges for isolated Docker proxy networks, for example 172.21.0.0/24." />
             <AppAlert Tone="AppUiTone.Info">@L["AdvancedNetworkSettingsPanel_ForwardedHeadersFromEveryOther"]</AppAlert>
             <SettingsSaveBar OnSave="SaveProxySettingsAsync" data-testid="proxy-trust-save" />
         </div>

@@ -14,9 +14,9 @@
         else
         {
             <div class="tl-form-grid">
-                <AppNumericField T="int" @bind-Value="_config.PluginBudget.RequestsPerHour" Label="@L["LocalAiBudgetPanel_RequestsPerHour"].Value" Min="1" HelpText="Most requests one plugin may make in an hour." />
-                <AppNumericField T="int" @bind-Value="_config.PluginBudget.BusySecondsPerHour" Label="@L["LocalAiBudgetPanel_BusySecondsPerHour"].Value" Min="1" HelpText="Most running time one plugin may use in an hour." />
-                <AppNumericField T="int" @bind-Value="_config.PluginBudget.MaxWaitSeconds" Label="@L["LocalAiBudgetPanel_LongestWaitSeconds"].Value" Min="1" HelpText="How long a plugin request may wait for its turn before giving up." />
+                <AppNumericField @bind-Value="_config.PluginBudget.RequestsPerHour" Label="@L["LocalAiBudgetPanel_RequestsPerHour"].Value" Min="1" HelpText="Most requests one plugin may make in an hour." />
+                <AppNumericField @bind-Value="_config.PluginBudget.BusySecondsPerHour" Label="@L["LocalAiBudgetPanel_BusySecondsPerHour"].Value" Min="1" HelpText="Most running time one plugin may use in an hour." />
+                <AppNumericField @bind-Value="_config.PluginBudget.MaxWaitSeconds" Label="@L["LocalAiBudgetPanel_LongestWaitSeconds"].Value" Min="1" HelpText="How long a plugin request may wait for its turn before giving up." />
             </div>
             <SettingsSaveBar @ref="_saveBar" Saving="@_saving" Disabled="@(!IsValid)" Error="@_saveError" OnSave="SaveAsync" />
             @if (_overrideCount > 0)

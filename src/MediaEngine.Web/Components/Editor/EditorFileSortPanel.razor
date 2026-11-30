@@ -445,11 +445,11 @@
         {
             var places = EditorFileSortRules.PlacesFor(sorting.TitleKind);
             <div class="tl-filesort__form" data-testid="file-sort-extra">
-                <AppSelect T="string" Label="@L["EditorFileSort_Kind"].Value" Value="@_kind" ValueChanged="@(value => _kind = value ?? _kind)"
+                <AppSelect Label="@L["EditorFileSort_Kind"].Value" Value="@_kind" ValueChanged="@(value => _kind = value ?? _kind)"
                            Options="@KindOptions(sorting)" Disabled="@(!CanChange)" AriaLabel="@L["EditorFileSort_Kind"].Value" />
                 @if (places.Count > 1)
                 {
-                    <AppSelect T="string" Label="@L["EditorFileSort_Where"].Value" Value="@_place.ToString()"
+                    <AppSelect Label="@L["EditorFileSort_Where"].Value" Value="@_place.ToString()"
                                ValueChanged="@(value => _place = Enum.TryParse<ExtraPlaceMode>(value, out var mode) ? mode : ExtraPlaceMode.Whole)"
                                Options="@PlaceOptions(sorting)" Disabled="@(!CanChange)" AriaLabel="@L["EditorFileSort_Where"].Value" />
                     <div class="tl-filesort__numbers">
@@ -521,7 +521,7 @@
 
             @if (_target is { } target)
             {
-                <AppSelect T="string" Label="@L["EditorFileSort_Kind"].Value" Value="@_kind" ValueChanged="@(value => _kind = value ?? _kind)"
+                <AppSelect Label="@L["EditorFileSort_Kind"].Value" Value="@_kind" ValueChanged="@(value => _kind = value ?? _kind)"
                            Options="@KindOptions(sorting)" Disabled="@(!CanChange)" AriaLabel="@L["EditorFileSort_Kind"].Value" />
                 <div class="tl-filesort__actions">
                     <AppButton Label="@L["EditorFileSort_AttachTo", target.Title].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary"

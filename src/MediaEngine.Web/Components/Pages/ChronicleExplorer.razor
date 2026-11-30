@@ -62,27 +62,27 @@ else
     }
 
     <div class="tl-flex tl-items-center tl-gap-2 tl-sp-mb-3">
-        <AppChip T="string" Color="AppColor.Primary" Size="AppSize.Small">
+        <AppChip Color="AppColor.Primary" Size="AppControlSize.Compact">
             @(_graph?.nodes.Count ?? 0) entities
         </AppChip>
-        <AppChip T="string" Color="AppColor.Secondary" Size="AppSize.Small">
+        <AppChip Color="AppColor.Secondary" Size="AppControlSize.Compact">
             @(_graph?.edges.Count ?? 0) relationships
         </AppChip>
         @if (_characterCount > 0)
         {
-            <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined">
+            <AppChip Size="AppControlSize.Compact" Variant="AppVariant.Outlined">
                 @_characterCount characters
             </AppChip>
         }
         @if (_locationCount > 0)
         {
-            <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined">
+            <AppChip Size="AppControlSize.Compact" Variant="AppVariant.Outlined">
                 @_locationCount locations
             </AppChip>
         }
         @if (_orgCount > 0)
         {
-            <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined">
+            <AppChip Size="AppControlSize.Compact" Variant="AppVariant.Outlined">
                 @_orgCount organizations
             </AppChip>
         }
@@ -95,8 +95,6 @@ else
         </AppAlert>
     }
 <AppTabs @bind-ActivePanelIndex="_activeMode" Class="chronicle-explorer-tabs tl-sp-mb-3"
-             ApplyEffectsToContainer="false"
-             SliderColor="AppColor.Warning"
              Rounded="false">
         <AppTabPanel Text="@L["Universe_ModeWeb"].Value" Icon="@AppMaterialIcons.Outlined.Collections" />
         <AppTabPanel Text="@L["Universe_ModePaths"].Value" Icon="@AppMaterialIcons.Outlined.Route" />
@@ -131,31 +129,31 @@ else
                 }
                 else if (_hasTemporalData && DeviceContext.IsTelevision)
                 {
-                    <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined">
+                    <AppChip Size="AppControlSize.Compact" Variant="AppVariant.Outlined">
                         @L["ChronicleExplorer_TimelineAvailableOnDesktop"]
                     </AppChip>
                 }
 
                 <div class="tl-flex tl-items-center tl-gap-1">
-                    <AppChip T="string" Color="@(_showCharacters ? AppColor.Primary : AppColor.Default)"
+                    <AppChip Color="@(_showCharacters ? AppColor.Primary : AppColor.Default)"
                              Variant="@(_showCharacters ? AppVariant.Filled : AppVariant.Outlined)"
                              OnClick="@(() => ToggleTypeFilter("Character"))">
                         @L["Universe_GuideFilterCharacters"]
                     </AppChip>
-                    <AppChip T="string" Color="@(_showLocations ? AppColor.Success : AppColor.Default)"
+                    <AppChip Color="@(_showLocations ? AppColor.Success : AppColor.Default)"
                              Variant="@(_showLocations ? AppVariant.Filled : AppVariant.Outlined)"
                              OnClick="@(() => ToggleTypeFilter("Location"))">
                         @L["Universe_GuideFilterLocations"]
                     </AppChip>
-                    <AppChip T="string" Color="@(_showOrganizations ? AppColor.Warning : AppColor.Default)"
+                    <AppChip Color="@(_showOrganizations ? AppColor.Warning : AppColor.Default)"
                              Variant="@(_showOrganizations ? AppVariant.Filled : AppVariant.Outlined)"
                              OnClick="@(() => ToggleTypeFilter("Organization"))">
                         @L["Universe_GuideFilterOrgs"]
                     </AppChip>
                 </div>
 
-                <AppSelect T="string" Value="@_layout" ValueChanged="OnLayoutChanged"
-                           Label="@L["Common_Layout"].Value" Variant="AppVariant.Outlined" Margin="AppMargin.Dense"
+                <AppSelect Value="@_layout" ValueChanged="OnLayoutChanged"
+                           Label="@L["Common_Layout"].Value"
                            Class="chronicle-explorer-layout">
                     <AppSelectItem T="string" Value="@("cose")">@L["ChronicleExplorer_ForceDirected"]</AppSelectItem>
                     <AppSelectItem T="string" Value="@("concentric")">@L["ChronicleExplorer_Concentric"]</AppSelectItem>
@@ -185,8 +183,7 @@ else
                     @if (_activeMode == 0)
                     {
                         @* Mode 1: entity list *@
-                        <AppTextField T="string" @bind-Value="_entitySearch" Placeholder="@L["ChronicleExplorer_SearchEntities"].Value"
-                                      Variant="AppVariant.Outlined"
+                        <AppTextField @bind-Value="_entitySearch" Placeholder="@L["ChronicleExplorer_SearchEntities"].Value"
                                       Adornment="AppAdornment.Start"
                                       AdornmentIcon="@AppMaterialIcons.Filled.Search"
                                       Immediate="true" Class="chronicle-explorer-search tl-sp-mb-3" />
@@ -270,16 +267,12 @@ else
 
                 <div class="chronicle-grid">
                     <div class="chronicle-cell chronicle-cell--field">
-                        <AppTextField T="string" @bind-Value="_manualSourceName"
-                                      Label="@L["ChronicleExplorer_SourceName"].Value"
-                                      Variant="AppVariant.Outlined"
-                                      Margin="AppMargin.Dense" />
+                        <AppTextField @bind-Value="_manualSourceName"
+                                      Label="@L["ChronicleExplorer_SourceName"].Value" />
                     </div>
                     <div class="chronicle-cell chronicle-cell--field">
-                        <AppTextField T="string" @bind-Value="_manualSourceUrl"
-                                      Label="@L["ChronicleExplorer_FandomURL"].Value"
-                                      Variant="AppVariant.Outlined"
-                                      Margin="AppMargin.Dense" />
+                        <AppTextField @bind-Value="_manualSourceUrl"
+                                      Label="@L["ChronicleExplorer_FandomURL"].Value" />
                     </div>
                     <div class="chronicle-cell chronicle-cell--add tl-flex tl-items-center">
                         <AppButton Label="@L["Vibes_Add"].Value"
@@ -324,7 +317,7 @@ else
                                     </div>
                                 </td>
                                 <td>
-                                    <AppChip T="string" Size="AppSize.Small"
+                                    <AppChip Size="AppControlSize.Compact"
                                              Color="@GetSourceStatusColor(source.status)"
                                              Variant="@GetSourceStatusVariant(source.status)">
                                         @source.status
@@ -366,8 +359,7 @@ else
     }
 }
 </div>
-<AppDrawer @bind-Open="_drawerOpen" Anchor="AppAnchor.End" Width="400px"
-           Elevation="2" Variant="@AppDrawerVariant.Temporary">
+<AppDrawer @bind-Open="_drawerOpen" Anchor="AppAnchor.End" Width="400px" Variant="@AppDrawerVariant.Temporary">
     @if (_selectedEntity is not null)
     {
         <div class="chronicle-drawer-header">
@@ -397,7 +389,7 @@ else
                 <p class="tl-typography tl-typography-subtitle2 tl-sp-mt-4 tl-sp-mb-2">@L["ChronicleExplorer_AppearsIn"]</p>
                 @foreach (var work in _selectedEntity.works)
                 {
-                    <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined">
+                    <AppChip Size="AppControlSize.Compact" Variant="AppVariant.Outlined">
                         @work.label
                     </AppChip>
                 }

@@ -169,7 +169,7 @@ else if (Mode is { IsOn: true } mode && Session is { IsActive: true } session &&
             }
             else if (string.Equals(field.InputKind, "choice", StringComparison.OrdinalIgnoreCase))
             {
-                <AppSelect T="string" Value="@shown" ValueChanged="@(value => Stage(fields, session, field, value))"
+                <AppSelect Value="@shown" ValueChanged="@(value => Stage(fields, session, field, value))"
                            Options="@ChoiceOptions(field)" Disabled="@state.Locked" AriaLabel="@field.Label" />
             }
             else if (string.Equals(field.InputKind, "textarea", StringComparison.OrdinalIgnoreCase))

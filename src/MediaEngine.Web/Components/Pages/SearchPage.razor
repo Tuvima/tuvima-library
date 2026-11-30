@@ -19,11 +19,10 @@
             <span><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Bolt" /> @L["Common_ResultsUpdateInstantlyAsYou"]</span>
         </div>
 
-        <AppTextField T="string"
+        <AppTextField
                       Value="@_query"
                       ValueChanged="OnQueryInputChanged"
                       Placeholder="@L["Common_SearchTitlesPeopleSeriesPlaylists"].Value"
-                      Variant="AppVariant.Outlined"
                       Adornment="AppAdornment.Start"
                       AdornmentIcon="@AppMaterialIcons.Outlined.Search"
                       Immediate="true"
@@ -48,12 +47,10 @@
                                AllHelpText="Search every media lane"
                                Class="search-page__media-filter" />
 
-            <AppSelect T="string"
+            <AppSelect
                        Value="@_resultType"
                        ValueChanged="OnResultTypeChanged"
                        Label="@L["SearchPage_ResultType"].Value"
-                       Variant="AppVariant.Outlined"
-                       Dense="true"
                        Class="search-page__select">
                 <AppSelectItem T="string" Value="@("all")">@L["SearchPage_AllResultTypes"]</AppSelectItem>
                 <AppSelectItem T="string" Value="@("title")">@L["Common_Titles"]</AppSelectItem>
@@ -79,12 +76,10 @@
                 </div>
             </div>
 
-            <AppSelect T="string"
+            <AppSelect
                        Value="@_sort"
                        ValueChanged="OnSortChanged"
                        Label="@L["Common_Sort"].Value"
-                       Variant="AppVariant.Outlined"
-                       Dense="true"
                        Class="search-page__select">
                 <AppSelectItem T="string" Value="@("relevance")">@L["SearchPage_Relevance"]</AppSelectItem>
                 <AppSelectItem T="string" Value="@("title")">@L["SearchPage_TitleAZ"]</AppSelectItem>

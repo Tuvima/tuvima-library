@@ -58,7 +58,7 @@
                         <span>@ProviderState(provider)</span>
                     </div>
                     <div class="security-settings__controls">
-                        <AppTextField T="string" @bind-Value="provider.Id"
+                        <AppTextField @bind-Value="provider.Id"
                                       Label="@L["SecurityTab_ProviderId"].Value" ReadOnly="@provider.Persisted"
                                       HelpText="Stable id such as google, microsoft, github, facebook, or your OIDC provider name." />
                         <label class="app-field__label">@L["SecurityTab_Protocol"]</label>
@@ -68,9 +68,9 @@
                         </AppSelect>
                         <AppSwitchRow Label="@L["Schedule_Enabled"].Value" Value="@provider.Enabled"
                                       ValueChanged="value => provider.Enabled = value" />
-                        <AppTextField T="string" @bind-Value="provider.DisplayName" Label="@L["SecurityTab_DisplayName"].Value" />
-                        <AppTextField T="string" @bind-Value="provider.ClientId" Label="@L["SecurityTab_ClientID"].Value" />
-                        <AppTextField T="string" @bind-Value="provider.ClientSecret" InputType="AppInputType.Password"
+                        <AppTextField @bind-Value="provider.DisplayName" Label="@L["SecurityTab_DisplayName"].Value" />
+                        <AppTextField @bind-Value="provider.ClientId" Label="@L["SecurityTab_ClientID"].Value" />
+                        <AppTextField @bind-Value="provider.ClientSecret" InputType="AppInputType.Password"
                                       Label="@L["SecurityTab_ClientSecret"].Value"
                                       HelpText="Leave blank to preserve the stored secret. Secret values are write-only." />
                         <AppSwitchRow Label="@L["SecurityTab_ClearStoredClientSecret"].Value" Value="@provider.ClearClientSecret"
@@ -80,16 +80,16 @@
                                       ValueChanged="value => provider.UsePkce = value" />
                         @if (provider.Kind == "oidc")
                         {
-                            <AppTextField T="string" @bind-Value="provider.Authority" Label="@L["SecurityTab_OIDCAuthority"].Value" />
+                            <AppTextField @bind-Value="provider.Authority" Label="@L["SecurityTab_OIDCAuthority"].Value" />
                         }
                         else
                         {
-                            <AppTextField T="string" @bind-Value="provider.Issuer" Label="@L["SecurityTab_Issuer"].Value" />
-                            <AppTextField T="string" @bind-Value="provider.AuthorizationEndpoint" Label="@L["SecurityTab_AuthorizationEndpoint"].Value" />
-                            <AppTextField T="string" @bind-Value="provider.TokenEndpoint" Label="@L["SecurityTab_TokenEndpoint"].Value" />
-                            <AppTextField T="string" @bind-Value="provider.UserInformationEndpoint" Label="@L["SecurityTab_UserInformationEndpoint"].Value" />
+                            <AppTextField @bind-Value="provider.Issuer" Label="@L["SecurityTab_Issuer"].Value" />
+                            <AppTextField @bind-Value="provider.AuthorizationEndpoint" Label="@L["SecurityTab_AuthorizationEndpoint"].Value" />
+                            <AppTextField @bind-Value="provider.TokenEndpoint" Label="@L["SecurityTab_TokenEndpoint"].Value" />
+                            <AppTextField @bind-Value="provider.UserInformationEndpoint" Label="@L["SecurityTab_UserInformationEndpoint"].Value" />
                         }
-                        <AppTextField T="string" @bind-Value="provider.Scopes" Label="@L["SecurityTab_Scopes"].Value"
+                        <AppTextField @bind-Value="provider.Scopes" Label="@L["SecurityTab_Scopes"].Value"
                                       HelpText="Space-separated scopes. OIDC requires openid." />
                     </div>
                     <div class="security-settings__provider-actions">
@@ -109,16 +109,16 @@
             </AppAlert>
             <h3 class="tl-sp-mt-5" id="security-group-sessions">@L["SecurityTab_SessionsAndInvitations"]</h3>
             <div class="security-settings__controls" role="group" aria-labelledby="security-group-sessions">
-                <AppTextField T="string" @bind-Value="_sessionLifetimeHours"
+                <AppTextField @bind-Value="_sessionLifetimeHours"
                               Label="@L["SecurityTab_SessionLifetimeHours"].Value"
                               HelpText="1 to 8760 hours. New sessions use this lifetime." />
-                <AppTextField T="string" @bind-Value="_maximumActiveSessions"
+                <AppTextField @bind-Value="_maximumActiveSessions"
                               Label="@L["SecurityTab_MaximumActiveSessionsPerAccount"].Value"
                               HelpText="1 to 100. Creating another session revokes the oldest active session." />
-                <AppTextField T="string" @bind-Value="_invitationLifetimeHours"
+                <AppTextField @bind-Value="_invitationLifetimeHours"
                               Label="@L["SecurityTab_InvitationLifetimeHours"].Value"
                               HelpText="1 to 720 hours. New invitations use this lifetime." />
-                <AppTextField T="string" @bind-Value="_trustedLocalNetworks"
+                <AppTextField @bind-Value="_trustedLocalNetworks"
                               Label="@L["SecurityTab_TrustedLocalNetworks"].Value"
                               HelpText="@L["SecurityTab_TrustedLocalNetworksHelp"].Value" />
             </div>

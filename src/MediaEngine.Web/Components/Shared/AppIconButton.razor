@@ -30,7 +30,7 @@ else
     [Parameter] public string? Target { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
-    [Parameter] public object? Size { get; set; } = AppControlSize.Normal;
+    [Parameter] public AppControlSize Size { get; set; } = AppControlSize.Normal;
     [Parameter] public AppUiTone Tone { get; set; } = AppUiTone.Neutral;
 
     /// <summary>Outlined (default, on surfaces), Text (the Plain look: bare, add <see cref="OverArtwork"/> for the soft scrim) or Filled (primary, and the Like state). Look v3 D9.</summary>
@@ -55,12 +55,11 @@ else
         && string.Equals(Label.Trim(), Tooltip?.Trim(), StringComparison.OrdinalIgnoreCase);
     private ElementReference _focusTarget;
     public ValueTask FocusAsync() => _focusTarget.FocusAsync(preventScroll: true);
-    private AppControlSize ResolvedSize => AppUiMaps.ToAppControlSize(Size);
     private RenderFragment Glyph => ChildContent ?? (builder =>
     {
         builder.OpenComponent<AppMaterialIcon>(0);
         builder.AddAttribute(1, nameof(AppMaterialIcon.Icon), Icon);
-        builder.AddAttribute(2, nameof(AppMaterialIcon.Size), AppIconSizes.ForControl(ResolvedSize));
+        builder.AddAttribute(2, nameof(AppMaterialIcon.Size), AppIconSizes.ForControl(Size));
         builder.CloseComponent();
     });
     private string VariantClass => ButtonStyle switch
@@ -69,6 +68,6 @@ else
         AppButtonStyle.Filled => Soft ? "app-icon-button--filled app-icon-button--soft" : "app-icon-button--filled",
         _ => "app-icon-button--outlined",
     };
-    private string RootClass => string.Join(" ", new[] { "app-icon-button", "tl-icon-button", VariantClass, AppUiMaps.SizeClass(ResolvedSize), AppUiMaps.ToneClass(Tone), Class }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    private string RootClass => string.Join(" ", new[] { "app-icon-button", "tl-icon-button", VariantClass, AppUiMaps.SizeClass(Size), AppUiMaps.ToneClass(Tone), Class }.Where(value => !string.IsNullOrWhiteSpace(value)));
     private Task HandleClick(MouseEventArgs _) => Disabled ? Task.CompletedTask : OnClick.InvokeAsync();
 }

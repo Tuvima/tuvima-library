@@ -36,7 +36,7 @@
     /// <summary>Raised with the plain sentence to show when the browser refused to copy.</summary>
     [Parameter] public EventCallback<string> CopyFailed { get; set; }
 
-    [Parameter] public object? Size { get; set; } = AppControlSize.Normal;
+    [Parameter] public AppControlSize Size { get; set; } = AppControlSize.Normal;
     [Parameter] public AppUiTone Tone { get; set; } = AppUiTone.Neutral;
     [Parameter] public AppButtonStyle ButtonStyle { get; set; } = AppButtonStyle.Outlined;
     [Parameter] public bool Disabled { get; set; }

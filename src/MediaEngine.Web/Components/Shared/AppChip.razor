@@ -33,14 +33,13 @@
     [Parameter] public string? Title { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public AppUiTone Tone { get; set; } = AppUiTone.Neutral;
-    [Parameter] public object? Size { get; set; } = AppControlSize.Compact;
+    [Parameter] public AppControlSize Size { get; set; } = AppControlSize.Compact;
     [Parameter] public AppColor? Color { get; set; }
     [Parameter] public AppVariant? Variant { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public string? Class { get; set; }
-    [Parameter] public string? T { get; set; }
     [Parameter] public string? InlineStyle { get; set; }
     [Parameter] public string? Css { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
@@ -59,13 +58,12 @@
         _ => Tone,
     };
 
-    private AppControlSize ResolvedSize => AppUiMaps.ToAppControlSize(Size);
 
     private string RootClass =>
         string.Join(" ", new[]
         {
             "app-chip",
-            AppUiMaps.SizeClass(ResolvedSize),
+            AppUiMaps.SizeClass(Size),
             AppUiMaps.ToneClass(ResolvedTone),
             Variant == AppVariant.Filled ? "app-chip--filled" : null,
             OnClick.HasDelegate ? "app-chip--clickable" : null,

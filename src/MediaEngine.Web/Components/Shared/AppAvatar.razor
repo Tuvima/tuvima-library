@@ -10,27 +10,17 @@
     [Parameter] public string? AltText { get; set; }
     [Parameter] public string? Icon { get; set; }
     [Parameter] public string? Initials { get; set; }
-    [Parameter] public string? Title { get; set; }
     [Parameter] public string? AccentColor { get; set; }
     [Parameter] public string? ForegroundColor { get; set; }
-    [Parameter] public object Size { get; set; } = AppControlSize.Normal;
+    [Parameter] public AppControlSize Size { get; set; } = AppControlSize.Normal;
     [Parameter] public AppColor Color { get; set; } = AppColor.Default;
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? Style { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
-    private AppControlSize ControlSize => Size switch
-    {
-        AppControlSize app => app,
-        AppSize.Small => AppControlSize.Compact,
-        AppSize.Large => AppControlSize.Large,
-        string value when value.EndsWith("Small", StringComparison.Ordinal) || value.EndsWith("Compact", StringComparison.Ordinal) => AppControlSize.Compact,
-        string value when value.EndsWith("Large", StringComparison.Ordinal) => AppControlSize.Large,
-        _ => AppControlSize.Normal,
-    };
     // Drawn at the control height (tuvima.tokens.css: compact 36, normal 42, large 48; 56 on TV): the tiny copy.
-    private int DrawnPx => ControlSize switch { AppControlSize.Compact => 36, AppControlSize.Large => 48, _ => 42 };
-    private AppIconSize IconSize => ControlSize switch { AppControlSize.Compact => AppIconSize.Control20, AppControlSize.Large => AppIconSize.Tile32, _ => AppIconSize.Row24 };
+    private int DrawnPx => Size switch { AppControlSize.Compact => 36, AppControlSize.Large => 48, _ => 42 };
+    private AppIconSize IconSize => Size switch { AppControlSize.Compact => AppIconSize.Control20, AppControlSize.Large => AppIconSize.Tile32, _ => AppIconSize.Row24 };
     private string AvatarStyle => $"{(AccentColor is null ? "" : $"--app-avatar-accent:{AccentColor};")}{(ForegroundColor is null ? "" : $"--app-avatar-foreground:{ForegroundColor};")}{Style}";
-    private string RootClass => $"app-avatar tl-avatar tl-color-{Color.ToString().ToLowerInvariant()} {AppUiMaps.SizeClass(ControlSize)} {Class}";
+    private string RootClass => $"app-avatar tl-avatar tl-color-{Color.ToString().ToLowerInvariant()} {AppUiMaps.SizeClass(Size)} {Class}";
 }
