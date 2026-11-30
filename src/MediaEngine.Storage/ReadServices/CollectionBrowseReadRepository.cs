@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using MediaEngine.Storage.Contracts;
 
@@ -610,10 +611,9 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     }
 
     /// <summary>The name of the album a Music root Work stands for, or null.</summary>
-    public Task<string?> ReadMusicAlbumNameAsync(Guid rootWorkId, CancellationToken ct)
+    public static string? ReadMusicAlbumName(IDbConnection conn, Guid rootWorkId, CancellationToken ct)
     {
-        using var conn = db.CreateConnection();
-        return Task.FromResult<string?>(conn.ExecuteScalar<string?>(new CommandDefinition(
+        return conn.ExecuteScalar<string?>(new CommandDefinition(
             """
             -- readiness: name of one album root, looked up by id
             SELECT COALESCE(
@@ -634,14 +634,13 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                 WHERE c.media_type = 'Music' AND COALESCE(c.parent_work_id, c.id) = @RootWorkId);
             """,
             new { RootWorkId = GuidSql.ToBlob(rootWorkId) },
-            cancellationToken: ct)));
+            cancellationToken: ct));
     }
 
     /// <summary>The album artist of a Music root Work, or null.</summary>
-    public Task<string?> ReadMusicAlbumArtistAsync(Guid rootWorkId, CancellationToken ct)
+    public static string? ReadMusicAlbumArtist(IDbConnection conn, Guid rootWorkId, CancellationToken ct)
     {
-        using var conn = db.CreateConnection();
-        return Task.FromResult<string?>(conn.ExecuteScalar<string?>(new CommandDefinition(
+        return conn.ExecuteScalar<string?>(new CommandDefinition(
             """
             -- readiness: artist of one album root, looked up by id
             SELECT cva.value
@@ -663,7 +662,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             LIMIT 1;
             """,
             new { RootWorkId = GuidSql.ToBlob(rootWorkId) },
-            cancellationToken: ct)));
+            cancellationToken: ct));
     }
 
     /// <summary>

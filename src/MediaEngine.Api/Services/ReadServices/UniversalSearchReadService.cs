@@ -271,12 +271,13 @@ public sealed class UniversalSearchReadService(
         }
 
         // A character the profile has not reached neither matches the search nor is named beside an actor ("Plays ...").
-        var matchedCharacterIds = await _reads.FindCharacterIdsMatchingAsync(query, ct).ConfigureAwait(false);
+        using var conn = db.CreateConnection();
+        var matchedCharacterIds = UniversalSearchReadRepository.FindCharacterIdsMatching(conn, query, ct);
         var viewer = profileId is { } viewerId
             ? await profiles.GetByIdAsync(viewerId, ct).ConfigureAwait(false)
             : null;
         var hiddenCharacterIds = await spoilers.HiddenEntityIdsAsync(viewer, matchedCharacterIds, ct).ConfigureAwait(false);
-        var rows = await _reads.SearchPeopleAsync(query, limit, allowedAssetIds, hiddenCharacterIds, ct).ConfigureAwait(false);
+        var rows = UniversalSearchReadRepository.SearchPeople(conn, query, limit, allowedAssetIds, hiddenCharacterIds, ct);
 
         // Two different people can share a name; each then carries a line that tells them apart (job and birth year).
         var sharedNames = rows

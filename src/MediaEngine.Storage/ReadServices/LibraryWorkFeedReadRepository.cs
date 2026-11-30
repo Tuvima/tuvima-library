@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using MediaEngine.Storage.Contracts;
 
@@ -33,22 +34,21 @@ public sealed class LibraryCanonicalArrayRow
 }
 
 /// <summary>Reads the library work feed: one page of Works, newest first, and the canonical values the feed shows beside them.</summary>
-public sealed class LibraryWorkFeedReadRepository(IDatabaseConnection db)
+public static class LibraryWorkFeedReadRepository
 {
     private const int MaxParametersPerQuery = 400;
 
     /// <summary>One page of Works (the caller asks for one row past the page to know whether another page exists).</summary>
-    public Task<List<LibraryWorkFeedRow>> ReadWorkRowsAsync(
+    public static List<LibraryWorkFeedRow> ReadWorkRows(
+        IDbConnection conn,
         int limit,
         int offset,
         IReadOnlySet<Guid>? allowedWorkIds,
         CancellationToken ct)
     {
-        using var conn = db.CreateConnection();
-
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ad.file_path_root");
-        return Task.FromResult<List<LibraryWorkFeedRow>>((conn.Query<LibraryWorkFeedRow>(new CommandDefinition(
+        return (conn.Query<LibraryWorkFeedRow>(new CommandDefinition(
             $"""
             WITH asset_dates AS (
                 SELECT
@@ -112,15 +112,15 @@ public sealed class LibraryWorkFeedReadRepository(IDatabaseConnection db)
                 RestrictWorks = allowedWorkIds is null ? 0 : 1,
                 AllowedWorkIds = GuidSql.ToJsonHexArray(allowedWorkIds ?? new HashSet<Guid>()),
             },
-            cancellationToken: ct))).ToList());
+            cancellationToken: ct))).ToList();
     }
 
     /// <summary>The scalar canonical values of the given items.</summary>
-    public Task<List<LibraryCanonicalValueRow>> LoadCanonicalValueRowsAsync(
+    public static List<LibraryCanonicalValueRow> LoadCanonicalValueRows(
+        IDbConnection conn,
         IEnumerable<Guid> entityIds,
         CancellationToken ct)
     {
-        using var conn = db.CreateConnection();
         var rows = new List<LibraryCanonicalValueRow>();
         foreach (var batch in entityIds
             .Where(id => id != Guid.Empty)
@@ -138,16 +138,16 @@ public sealed class LibraryWorkFeedReadRepository(IDatabaseConnection db)
                 cancellationToken: ct)));
         }
 
-        return Task.FromResult<List<LibraryCanonicalValueRow>>(rows);
+        return rows;
     }
 
     /// <summary>The entries of one multi-valued canonical field of the given items.</summary>
-    public Task<List<LibraryCanonicalArrayRow>> LoadCanonicalArrayRowsAsync(
+    public static List<LibraryCanonicalArrayRow> LoadCanonicalArrayRows(
+        IDbConnection conn,
         IEnumerable<Guid> entityIds,
         string key,
         CancellationToken ct)
     {
-        using var conn = db.CreateConnection();
         var rows = new List<LibraryCanonicalArrayRow>();
         foreach (var batch in entityIds
             .Where(id => id != Guid.Empty)
@@ -167,6 +167,6 @@ public sealed class LibraryWorkFeedReadRepository(IDatabaseConnection db)
                 cancellationToken: ct)));
         }
 
-        return Task.FromResult<List<LibraryCanonicalArrayRow>>(rows);
+        return rows;
     }
 }

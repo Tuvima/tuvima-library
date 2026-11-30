@@ -12,12 +12,10 @@ namespace MediaEngine.Api.Services.ReadServices;
 /// </summary>
 public sealed class LibraryCurationReadService(IDatabaseConnection db) : ILibraryCurationReadService
 {
-    private readonly LibraryCurationReadRepository _reads = new(db);
-
     // Where each kind of title keeps its name (an episode or movie "title", a show's "show_name", and so on), best first.
     private static readonly string[] TitleKeys = ["title", "show_name", "season_title", "album", "series"];
 
-    public async Task<IReadOnlyDictionary<Guid, BatchEditItemRead>> LoadBatchEditItemsAsync(
+    public Task<IReadOnlyDictionary<Guid, BatchEditItemRead>> LoadBatchEditItemsAsync(
         IReadOnlyCollection<Guid> entityIds,
         IReadOnlyCollection<string> fieldKeys,
         CancellationToken ct = default)
@@ -34,29 +32,31 @@ public sealed class LibraryCurationReadService(IDatabaseConnection db) : ILibrar
             .ToArray();
         if (ids.Length == 0)
         {
-            return new Dictionary<Guid, BatchEditItemRead>();
+            return Task.FromResult<IReadOnlyDictionary<Guid, BatchEditItemRead>>(new Dictionary<Guid, BatchEditItemRead>());
         }
 
+        using var conn = db.CreateConnection();
+
         // 1. The selected id is a work or a media asset; either way the batch edits the work's presentation overrides.
-        var selected = await _reads.FindSelectedWorksAsync(ids, ct).ConfigureAwait(false);
+        var selected = LibraryCurationReadRepository.FindSelectedWorks(conn, ids, ct);
         if (selected.Count == 0)
         {
-            return new Dictionary<Guid, BatchEditItemRead>();
+            return Task.FromResult<IReadOnlyDictionary<Guid, BatchEditItemRead>>(new Dictionary<Guid, BatchEditItemRead>());
         }
 
         var selectedWorkIds = selected.Select(row => row.WorkId).Distinct().ToArray();
 
         // 2. The chain above each work, nearest first, for values a work shows from its show, season or album.
-        var ancestors = await _reads.FindAncestorsAsync(selectedWorkIds, ct).ConfigureAwait(false);
+        var ancestors = LibraryCurationReadRepository.FindAncestors(conn, selectedWorkIds, ct);
 
         var allWorkIds = selectedWorkIds.Concat(ancestors.Select(row => row.AncestorId)).Distinct().ToArray();
 
         // 3. Every record that can carry a value for a work: the work, its editions and their files.
-        var owners = await _reads.FindOwnersAsync(allWorkIds, ct).ConfigureAwait(false);
+        var owners = LibraryCurationReadRepository.FindOwners(conn, allWorkIds, ct);
 
         // 4. Stored presentation overrides. SQLite reads the JSON, so a malformed document simply has no entries.
         var overrides = new Dictionary<Guid, Dictionary<string, string>>();
-        foreach (var row in await _reads.ReadOverridesAsync(allWorkIds, ct).ConfigureAwait(false))
+        foreach (var row in LibraryCurationReadRepository.ReadOverrides(conn, allWorkIds, ct))
         {
             if (!overrides.TryGetValue(row.WorkId, out var perWork))
             {
@@ -70,8 +70,8 @@ public sealed class LibraryCurationReadService(IDatabaseConnection db) : ILibrar
         // 5. Provider data on those records for the requested fields (and the title, to name items).
         var ownerIds = owners.Select(row => row.OwnerId).Distinct().ToArray();
         var wantedKeys = keys.Concat(TitleKeys).Distinct(StringComparer.Ordinal).ToArray();
-        var arrayRows = await _reads.ReadArrayValuesAsync(ownerIds, wantedKeys, ct).ConfigureAwait(false);
-        var scalarRows = await _reads.ReadScalarValuesAsync(ownerIds, wantedKeys, ct).ConfigureAwait(false);
+        var arrayRows = LibraryCurationReadRepository.ReadArrayValues(conn, ownerIds, wantedKeys, ct);
+        var scalarRows = LibraryCurationReadRepository.ReadScalarValues(conn, ownerIds, wantedKeys, ct);
 
         var ownersByWork = owners
             .GroupBy(row => row.WorkId)
@@ -175,10 +175,10 @@ public sealed class LibraryCurationReadService(IDatabaseConnection db) : ILibrar
                 fields);
         }
 
-        return result;
+        return Task.FromResult<IReadOnlyDictionary<Guid, BatchEditItemRead>>(result);
     }
 
-    public async Task<IReadOnlySet<Guid>> FindNonTitleIdsAsync(
+    public Task<IReadOnlySet<Guid>> FindNonTitleIdsAsync(
         IReadOnlyCollection<Guid> entityIds,
         CancellationToken ct = default)
     {
@@ -188,10 +188,11 @@ public sealed class LibraryCurationReadService(IDatabaseConnection db) : ILibrar
         var ids = entityIds.Where(id => id != Guid.Empty).Distinct().ToArray();
         if (ids.Length == 0)
         {
-            return new HashSet<Guid>();
+            return Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
         }
 
-        var found = await _reads.FindNonTitleIdsAsync(ids, ct).ConfigureAwait(false);
-        return found.Select(row => row.Id).ToHashSet();
+        using var conn = db.CreateConnection();
+        var found = LibraryCurationReadRepository.FindNonTitleIds(conn, ids, ct);
+        return Task.FromResult<IReadOnlySet<Guid>>(found.Select(row => row.Id).ToHashSet());
     }
 }

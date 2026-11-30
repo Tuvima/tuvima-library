@@ -241,7 +241,8 @@ public sealed class CollectionBrowseReadService(
             return exact;
         }
 
-        var albumName = await _reads.ReadMusicAlbumNameAsync(rootWorkId, ct).ConfigureAwait(false);
+        using var conn = db.CreateConnection();
+        var albumName = CollectionBrowseReadRepository.ReadMusicAlbumName(conn, rootWorkId, ct);
         if (string.IsNullOrWhiteSpace(albumName))
         {
             return null;
@@ -256,7 +257,7 @@ public sealed class CollectionBrowseReadService(
         }
 
         // Several artists released an album of this name: the root belongs to the group of its own album artist.
-        var albumArtist = await _reads.ReadMusicAlbumArtistAsync(rootWorkId, ct).ConfigureAwait(false);
+        var albumArtist = CollectionBrowseReadRepository.ReadMusicAlbumArtist(conn, rootWorkId, ct);
         return string.IsNullOrWhiteSpace(albumArtist)
             ? null
             : sameName.FirstOrDefault(group => string.Equals(group.Creator?.Trim(), albumArtist.Trim(), StringComparison.OrdinalIgnoreCase));
