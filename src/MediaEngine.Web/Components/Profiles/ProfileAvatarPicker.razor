@@ -14,7 +14,7 @@
             @foreach (var swatch in ProfileAvatarPalette.Swatches)
             {
                 var selected = string.Equals(swatch.Hex, Color, StringComparison.OrdinalIgnoreCase);
-                <AppNativeButton Type="button"
+                <AppRowButton Bare Type="button"
                         Class="@("avatar-picker__option avatar-picker__option--swatch" + (selected ? " is-selected" : ""))"
                         role="radio"
                         aria-checked="@(selected ? "true" : "false")"
@@ -22,7 +22,7 @@
                         Disabled="@Disabled"
                         OnClick="@(() => ColorChanged.InvokeAsync(swatch.Hex))">
                     <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle cx="50" cy="50" r="50" fill="@swatch.Hex" /></svg>
-                </AppNativeButton>
+                </AppRowButton>
             }
         </div>
     </div>
@@ -31,7 +31,7 @@
     {
     <div class="avatar-picker__group" role="radiogroup" aria-label="@L["ProfileAvatarPicker_AvatarIcon"].Value">
         <div class="avatar-picker__grid">
-            <AppNativeButton Type="button"
+            <AppRowButton Bare Type="button"
                     Class="@("avatar-picker__option" + (Icon is null && !HasPhoto ? " is-selected" : ""))"
                     role="radio"
                     aria-checked="@(Icon is null && !HasPhoto ? "true" : "false")"
@@ -39,11 +39,11 @@
                     Disabled="@Disabled"
                     OnClick="@(() => IconChanged.InvokeAsync(null))">
                 <ProfileAvatar DisplayName="@DisplayName" Color="@Color" />
-            </AppNativeButton>
+            </AppRowButton>
             @foreach (var key in ProfileAvatarIcons.All)
             {
                 var selected = string.Equals(key, Icon, StringComparison.Ordinal) && !HasPhoto;
-                <AppNativeButton Type="button"
+                <AppRowButton Bare Type="button"
                         Class="@("avatar-picker__option" + (selected ? " is-selected" : ""))"
                         role="radio"
                         aria-checked="@(selected ? "true" : "false")"
@@ -51,7 +51,7 @@
                         Disabled="@Disabled"
                         OnClick="@(() => IconChanged.InvokeAsync(key))">
                     <ProfileAvatar DisplayName="@DisplayName" Color="@Color" Icon="@key" />
-                </AppNativeButton>
+                </AppRowButton>
             }
         </div>
     </div>

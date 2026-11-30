@@ -9,7 +9,7 @@
         <span class="browse-multi-select__label">@Label</span>
     }
     <div class="browse-multi-select__menu" @ref="_anchor">
-        <AppNativeButton Type="button"
+        <AppRowButton Bare Type="button"
                          Class="@TriggerClass"
                          AriaLabel="@ButtonLabel"
                          aria-haspopup="true"
@@ -18,7 +18,7 @@
                 <AppMaterialIcon Icon="@Icon" />
                 <span>@ButtonLabel</span>
                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.KeyboardArrowDown" Class="browse-multi-select__chevron" />
-        </AppNativeButton>
+        </AppRowButton>
 
         @if (IsOpen)
         {
@@ -37,7 +37,7 @@
                 }
 
                 <div class="browse-multi-select__options">
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="@OptionClass(SelectedValues.Count == 0)"
                                      role="menuitemcheckbox"
                                      aria-checked="@(SelectedValues.Count == 0)"
@@ -50,12 +50,12 @@
                                 <small>@AllHelpText</small>
                             }
                         </span>
-                    </AppNativeButton>
+                    </AppRowButton>
 
                     @foreach (var option in FilteredOptions)
                     {
                         var selected = SelectedValues.Contains(option, StringComparer.OrdinalIgnoreCase);
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="@OptionClass(selected)"
                                          role="menuitemcheckbox"
                                          aria-checked="@selected"
@@ -63,7 +63,7 @@
                                          OnClick="@(() => ToggleAsync(option))">
                             <AppMaterialIcon Icon="@(selected ? AppMaterialIcons.Filled.CheckBox : AppMaterialIcons.Outlined.CheckBoxOutlineBlank)" />
                             <span><strong>@option</strong></span>
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
 
                     @if (FilteredOptions.Count == 0)

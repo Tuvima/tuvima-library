@@ -11,7 +11,7 @@
         @foreach (var device in Devices)
         {
             <li>
-                <AppNativeButton Type="button"
+                <AppRowButton Bare Type="button"
                                  Class="companion-devices__device"
                                  AriaLabel="@($"Follow {Describe(device)}")"
                                  OnClick="@(() => OnFollow.InvokeAsync(device))">
@@ -20,7 +20,7 @@
                         <span class="companion-devices__where">on @CompanionPlace.DeviceLabelOf(device)@(device.PlaybackState == PlayerPlaybackStates.Paused ? " · paused" : string.Empty)</span>
                     </span>
                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" />
-                </AppNativeButton>
+                </AppRowButton>
             </li>
         }
     </ul>

@@ -83,13 +83,13 @@
                 {
                     var slideIndex = index;
                     var isActive = slideIndex == ActiveIndex;
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="@(isActive ? "phone-hero__dot is-active" : "phone-hero__dot")"
                                      AriaLabel="@($"Show featured item {slideIndex + 1} of {Slides.Count}: {Slides[slideIndex].Title}")"
                                      aria-current="@(isActive ? "true" : null)"
                                      OnClick="@(_ => OnSelectSlide.InvokeAsync(slideIndex))">
                         <span class="phone-hero__dot-mark" aria-hidden="true"></span>
-                    </AppNativeButton>
+                    </AppRowButton>
                 }
                 <span class="sr-only" aria-live="polite">@($"Featured item {ActiveIndex + 1} of {Slides.Count}")</span>
             </div>

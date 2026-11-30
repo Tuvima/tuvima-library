@@ -19,11 +19,11 @@
         <div class="psp" data-playback-settings>
             @if (ShowsSpeed)
             {
-                <AppNativeButton Type="button" Class="psp__row" data-psp-row="speed" OnClick="OpenSpeed">
+                <AppRowButton Bare Type="button" Class="psp__row" data-psp-row="speed" OnClick="OpenSpeed">
                     <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Speed" />
                     <span class="psp__label">@L["PlaybackSettings_Speed"]</span>
                     <span class="psp__value" data-psp-value="speed">@SpeedValue<span class="psp__chevron"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.ChevronRight" /></span></span>
-                </AppNativeButton>
+                </AppRowButton>
             }
             @if (ShowsSkips)
             {
@@ -32,23 +32,23 @@
             }
             @if (ShowsPictureInPicture)
             {
-                <AppNativeButton Type="button" Class="psp__row" data-psp-row="picture-in-picture" OnClick="EnterPictureInPictureAsync">
+                <AppRowButton Bare Type="button" Class="psp__row" data-psp-row="picture-in-picture" OnClick="EnterPictureInPictureAsync">
                     <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.PictureInPicture" />
                     <span class="psp__label">@L["PlaybackSettings_PictureInPicture"]</span>
                     <span class="psp__value"><span class="psp__chevron"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.OpenExternal" /></span></span>
-                </AppNativeButton>
+                </AppRowButton>
             }
-            <AppNativeButton Type="button" Class="psp__row" data-psp-row="information" OnClick="OpenInformation">
+            <AppRowButton Bare Type="button" Class="psp__row" data-psp-row="information" OnClick="OpenInformation">
                 <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Info" />
                 <span class="psp__label">@L["PlaybackSettings_Information"]</span>
                 <span class="psp__value"><span class="psp__chevron"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.ChevronRight" /></span></span>
                 <span class="psp__sub">@L["PlaybackSettings_InformationHelper"]</span>
-            </AppNativeButton>
+            </AppRowButton>
             @if (ShowsRemoteRow)
             {
                 @* Play on another device... (unified player v2 D28; mockup screen 16): TV and movies have it here, music and audiobooks in the "..." menu. It is
                    never a bar tool. A disabled row says why under its label. *@
-                <AppNativeButton Type="button" Class="psp__row" data-psp-row="play-on-device" data-remote-state="@RemoteState.ToString().ToLowerInvariant()"
+                <AppRowButton Bare Type="button" Class="psp__row" data-psp-row="play-on-device" data-remote-state="@RemoteState.ToString().ToLowerInvariant()"
                                  Disabled="@(!PlaybackRemoteRules.IsEnabled(RemoteState))" OnClick="ActivateRemoteAsync">
                     <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.PlayOnDevice" />
                     <span class="psp__label">@RemoteLabel</span>
@@ -56,7 +56,7 @@
                     {
                         <span class="psp__sub" data-psp-remote-helper>@reason</span>
                     }
-                </AppNativeButton>
+                </AppRowButton>
             }
             @ExtraRows
         </div>
@@ -187,10 +187,10 @@
     // The footer (mockup screen 5): "Reset playback preferences" with the reset glyph, 14 px, under a hairline.
     private RenderFragment MainFooter =>
         @<div class="psp__footer">
-            <AppNativeButton Type="button" Class="psp__reset" data-psp-reset OnClick="ResetAsync">
+            <AppRowButton Bare Type="button" Class="psp__reset" data-psp-reset OnClick="ResetAsync">
                 <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Reset" />
                 <span>@L["PlaybackSettings_Reset"]</span>
-            </AppNativeButton>
+            </AppRowButton>
         </div>;
 
     private RenderFragment SpeedBody => @<PlaybackSpeedView Rate="@Rate" RateChanged="RateChanged" />;

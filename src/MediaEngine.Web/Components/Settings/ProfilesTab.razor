@@ -745,12 +745,12 @@ else
                     @if (CanDrag(group))
                     {
                         @* Drag to put people in the order Who's watching and the profile menu list them; the arrow keys do the same. *@
-                        <AppNativeButton Type="button" Class="profiles-tab__drag" draggable="true" data-testid="@($"reorder-{person.Id}")"
+                        <AppRowButton Bare Type="button" Class="profiles-tab__drag" draggable="true" data-testid="@($"reorder-{person.Id}")"
                                          AriaLabel="@($"Reorder {person.DisplayName}. Drag, or use the up and down arrow keys.")"
                                          @ondragstart="@(() => _draggingId = person.Id)" @ondragend="@(() => _draggingId = null)"
                                          @onkeydown="@(args => ReorderByKeyAsync(group, person.Id, args))">
                             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DragIndicator" />
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                     <a class="profiles-tab__open" href="@RowHref(person.Id)" data-testid="@($"open-{person.Id}")">
                         <span class="profiles-tab__row-avatar"><ProfileAvatar DisplayName="@person.DisplayName" ImageUrl="@person.AvatarImageUrl" Color="@group.Colors[position]" Icon="@person.AvatarIcon" /></span>
@@ -788,10 +788,10 @@ else
                     @* Takes the place of the drag handle above, so the Add profile circle lines up with the people's pictures. *@
                     <span class="profiles-tab__drag-spacer" aria-hidden="true"></span>
                 }
-                <AppNativeButton Type="button" Class="profiles-tab__row profiles-tab__row--add" aria-label="@AddLabel(group)" OnClick="@(() => OpenAdd(group.Id))">
+                <AppRowButton Bare Type="button" Class="profiles-tab__row profiles-tab__row--add" aria-label="@AddLabel(group)" OnClick="@(() => OpenAdd(group.Id))">
                     <span class="profiles-tab__row-avatar profiles-tab__row-avatar--add" aria-hidden="true"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" /></span>
                     <span class="profiles-tab__row-name">@L["Common_AddProfile"]</span>
-                </AppNativeButton>
+                </AppRowButton>
             </li>
         }
     </ul>;

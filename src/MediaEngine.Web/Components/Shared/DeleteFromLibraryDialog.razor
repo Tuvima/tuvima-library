@@ -108,7 +108,7 @@
                             }
                             @if (HiddenCollectionCount > 0)
                             {
-                                <text>, </text><AppNativeButton Type="button" Class="delete-library__more" aria-expanded="false" OnClick="ExpandCollections">@L["DeleteFromLibraryDialog_AndMore", HiddenCollectionCount]</AppNativeButton>
+                                <text>, </text><AppRowButton Bare Type="button" Class="delete-library__more" aria-expanded="false" OnClick="ExpandCollections">@L["DeleteFromLibraryDialog_AndMore", HiddenCollectionCount]</AppRowButton>
                             }.
                             @(Collections.Count == 1 ? "It will be taken out of it." : "It will be taken out of them.")
                         </p>

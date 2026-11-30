@@ -24,7 +24,7 @@
     @* First, so app-dialog.js (which labels a dialog by its first h2 with an id) picks it up. *@
     <h2 id="@TitleId" class="tl-details-overlay__title">@(string.IsNullOrWhiteSpace(Overlay.Title) ? "Details" : Overlay.Title)</h2>
     <div class="tl-details-overlay__frame">
-        @* AppNativeButton renders the element, so its 44px top-right style lives in app.css (scoped styles cannot reach it). *@
+        @* AppRowButton renders the element, so its 44px top-right style lives in app.css (scoped styles cannot reach it). *@
         <AppIconButton Icon="@AppMaterialIcons.Outlined.Close"
                        Class="tl-details-overlay__close"
                        AriaLabel="@L["Common_Close"].Value"

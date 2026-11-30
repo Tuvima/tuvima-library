@@ -51,14 +51,14 @@
     {
         var selected = Choice == choice;
         <div class="lib-choice__option">
-            <AppNativeButton Type="button"
+            <AppRowButton Bare Type="button"
                              role="radio"
                              Class="@(selected ? "lib-choice__choice is-selected" : "lib-choice__choice")"
                              data-library="@choice"
                              aria-checked="@(selected ? "true" : "false")"
                              OnClick="@(_ => ChoiceChanged.InvokeAsync(choice))">
                 <strong>@title</strong>
-            </AppNativeButton>
+            </AppRowButton>
         </div>
     };
 }

@@ -71,7 +71,7 @@
     // Footer of the two appearance views (mockup screen 4): Reset to default at the left, the saving note at the right.
     private RenderFragment AppearanceFooter =>
         @<div class="asp-footer" data-subtitle-appearance-footer>
-            <AppNativeButton Type="button" Class="asp-footer__reset" data-asp-action="reset" OnClick="ResetAppearanceAsync">@L["SubtitleAppearance_Reset"]</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="asp-footer__reset" data-asp-action="reset" OnClick="ResetAppearanceAsync">@L["SubtitleAppearance_Reset"]</AppRowButton>
             <span class="asp-footer__spacer"></span>
             <span class="asp-footer__note">@L["SubtitleAppearance_Saved"]</span>
         </div>;

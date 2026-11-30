@@ -159,7 +159,7 @@ else if (Slides.Count > 0)
                     {
                         var slideIndex = index;
                         var isActive = slideIndex == _activeIndex;
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="@TimelineItemClass(isActive)"
                                          AriaLabel="@TimelineItemLabel(slideIndex)"
                                          aria-current="@(isActive ? "true" : null)"
@@ -171,7 +171,7 @@ else if (Slides.Count > 0)
                                           class="cinematic-hero-carousel__dash-fill"></span>
                                 }
                             </span>
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                     <span class="cinematic-hero-carousel__status" aria-live="polite">
                         @($"Featured item {_activeIndex + 1} of {Slides.Count}")
@@ -179,29 +179,29 @@ else if (Slides.Count > 0)
                 </div>
 
                 <div class="cinematic-hero-carousel__navigation">
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="cinematic-hero-carousel__control cinematic-hero-carousel__control--previous"
                                      AriaLabel="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value"
                                      Tooltip="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value"
                                      OnClick="PreviousAsync">
                         <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronLeft" />
-                    </AppNativeButton>
+                    </AppRowButton>
 
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="cinematic-hero-carousel__control cinematic-hero-carousel__control--next"
                                      AriaLabel="@L["CinematicHeroCarousel_NextFeaturedItem"].Value"
                                      Tooltip="@L["CinematicHeroCarousel_NextFeaturedItem"].Value"
                                      OnClick="NextAsync">
                         <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" />
-                    </AppNativeButton>
+                    </AppRowButton>
 
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="cinematic-hero-carousel__control cinematic-hero-carousel__control--pause"
                                      AriaLabel="@PauseButtonLabel"
                                      Tooltip="@PauseButtonLabel"
                                      OnClick="TogglePauseAsync">
                         <AppMaterialIcon Icon="@PauseButtonIcon" />
-                    </AppNativeButton>
+                    </AppRowButton>
                 </div>
             </div>
         }

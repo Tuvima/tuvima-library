@@ -212,7 +212,7 @@ public sealed class UniverseComponentTests : AsyncBunitContext
             .Add(p => p.Cast, [CastMember(person, "Ann", "Hero")])
             .Add(p => p.OnCastMemberSelected, member => chosen = member));
         var button = cut.Find("button.universe-cast__row");
-        // The scoped styles of this component cannot reach the button inside AppNativeButton, so the button takes its
+        // The scoped styles of this component cannot reach the button inside AppRowButton, so the button takes its
         // padding, hover and focus ring from the shared list-row class, and the frame is the list item's.
         Assert.Contains("tl-list-item-button", button.ClassName);
         Assert.Contains("universe-cast__item", button.ParentElement!.ClassName);

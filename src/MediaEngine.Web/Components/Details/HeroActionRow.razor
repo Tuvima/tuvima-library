@@ -14,13 +14,13 @@
             @* The button holds only the icon, the word and the thin progress line (issue 1000). The percentage and time left show as the standard tooltip on
                hover or focus, and as a quiet line underneath where there is no hover (phones and TVs, by CSS). *@
             <AppTooltip Text="@ProgressHint" Suppressed="@string.IsNullOrWhiteSpace(ProgressHint)" Class="tl-detail-primary-tooltip">
-                <AppNativeButton Type="button" Class="@($"tl-detail-action--primary tl-detail-action--{ActionKeyClass(action)} {(HasEmbeddedProgress ? "tl-detail-action--has-progress" : "")}")" Disabled="@action.IsDisabled" AriaLabel="@(PrimaryAriaLabel ?? PrimaryButtonLabel(action))" OnClick="@(() => Select(action))" @attributes="AttributesFor(action)">
+                <AppRowButton Bare Type="button" Class="@($"tl-detail-action--primary tl-detail-action--{ActionKeyClass(action)} {(HasEmbeddedProgress ? "tl-detail-action--has-progress" : "")}")" Disabled="@action.IsDisabled" AriaLabel="@(PrimaryAriaLabel ?? PrimaryButtonLabel(action))" OnClick="@(() => Select(action))" @attributes="AttributesFor(action)">
                     <AppMaterialIcon Icon="@IconFor(action)" />
                     <span class="tl-detail-action-label">
                         <span>@PrimaryButtonLabel(action)</span>
                     </span>
                     @if (HasEmbeddedProgress) { <span class="tl-detail-action-progress__track" role="progressbar" aria-label="@EmbeddedProgressAriaLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@EmbeddedProgressPercent"><AppCssElement Tag="span" Class="tl-detail-action-progress__fill" Css="@EmbeddedProgressStyle" /></span> }
-                </AppNativeButton>
+                </AppRowButton>
             </AppTooltip>
             @if (!string.IsNullOrWhiteSpace(ProgressHint)) { <span class="tl-detail-action-progress__label tl-detail-action-hint" aria-hidden="true">@ProgressHint</span> }
         </div>

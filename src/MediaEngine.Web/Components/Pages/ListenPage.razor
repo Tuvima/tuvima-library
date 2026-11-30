@@ -55,10 +55,10 @@ else
 
                 <section class="listen-rail__section" @onclick:stopPropagation="true" @ref="_playlistRailRoot">
                     <div class="listen-rail__section-heading" data-song-drop="new-playlist" @ondragover:preventDefault="true" @ondrop="DropSongsOnNewPlaylist">
-                        <AppNativeButton Type="button" Class="listen-rail__section-toggle" aria-expanded="@_playlistsExpanded" OnClick="@(() => _playlistsExpanded = !_playlistsExpanded)">
+                        <AppRowButton Bare Type="button" Class="listen-rail__section-toggle" aria-expanded="@_playlistsExpanded" OnClick="@(() => _playlistsExpanded = !_playlistsExpanded)">
                             <span>@L["Glossary_Playlists"]</span>
                             <AppMaterialIcon Icon="@(_playlistsExpanded ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)" Class="tl-u-font-size-18px" />
-                        </AppNativeButton>
+                        </AppRowButton>
                         <AppOverflowMenu Icon="@AppMaterialIcons.Outlined.Add"
                                          AriaLabel="@L["ListenPage_AddPlaylist"].Value"
                                          Size="AppControlSize.Compact"
@@ -99,9 +99,9 @@ else
                                  @ondragover:preventDefault="true"
                                  @ondrop="@(() => DropPlaylistReorderAsync(playlist.Id))">
                                 @* A mouse drags by this grip with the browser's drag; a finger drags it by pointer events (playlist-reorder.js). *@
-                                <AppNativeButton Type="button" Class="listen-rail__drag" draggable="true" data-playlist-reorder-handle="true" AriaLabel="@L["ListenPage_DragToReorderPlaylist", playlist.Name].Value" @ondragstart="@(() => BeginPlaylistReorder(playlist.Id))" @ondragend="EndPlaylistReorder">
+                                <AppRowButton Bare Type="button" Class="listen-rail__drag" draggable="true" data-playlist-reorder-handle="true" AriaLabel="@L["ListenPage_DragToReorderPlaylist", playlist.Name].Value" @ondragstart="@(() => BeginPlaylistReorder(playlist.Id))" @ondragend="EndPlaylistReorder">
                                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DragIndicator" Class="tl-u-font-size-18px" />
-                                </AppNativeButton>
+                                </AppRowButton>
                                 <a href="@playlistRoute" target="_top" data-enhance-nav="false" class='@($"listen-rail__item is-child {(IsRouteActive(playlistRoute) ? "is-active" : null)}")' aria-current="@(IsRouteActive(playlistRoute) ? "page" : null)" @onclick="@(() => NavigateRailLink(playlistRoute))" @onclick:preventDefault="true" data-song-drop="@(AcceptsSongDrops(playlist) ? "playlist" : null)" @ondragover:preventDefault="@AcceptsSongDrops(playlist)" @ondrop="@(() => DropSongsOnPlaylistAsync(playlist))">
                                     @if (!string.IsNullOrWhiteSpace(playlist.CoverArtworkUrl))
                                     {
@@ -642,14 +642,14 @@ else
 
                                 }
                                 <div class="audiobooks-layout-toggle" role="group" aria-label="@L["ListenPage_AudiobookLayout"].Value">
-                                    <AppNativeButton Type="button" Class="@AudiobookLayoutToggleClass(LibraryLayoutMode.Card)" aria-pressed="@(_audiobookLayout == LibraryLayoutMode.Card ? "true" : "false")" OnClick="@(() => _audiobookLayout = LibraryLayoutMode.Card)">
+                                    <AppRowButton Bare Type="button" Class="@AudiobookLayoutToggleClass(LibraryLayoutMode.Card)" aria-pressed="@(_audiobookLayout == LibraryLayoutMode.Card ? "true" : "false")" OnClick="@(() => _audiobookLayout = LibraryLayoutMode.Card)">
                                         <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.GridView" />
                                         <span>@L["Common_Cards"]</span>
-                                    </AppNativeButton>
-                                    <AppNativeButton Type="button" Class="@AudiobookLayoutToggleClass(LibraryLayoutMode.List)" aria-pressed="@(_audiobookLayout == LibraryLayoutMode.List ? "true" : "false")" OnClick="@(() => _audiobookLayout = LibraryLayoutMode.List)">
+                                    </AppRowButton>
+                                    <AppRowButton Bare Type="button" Class="@AudiobookLayoutToggleClass(LibraryLayoutMode.List)" aria-pressed="@(_audiobookLayout == LibraryLayoutMode.List ? "true" : "false")" OnClick="@(() => _audiobookLayout = LibraryLayoutMode.List)">
                                         <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ViewList" />
                                         <span>@L["Common_List"]</span>
-                                    </AppNativeButton>
+                                    </AppRowButton>
                                 </div>
                             </div>
                         </div>

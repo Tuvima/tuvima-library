@@ -1,4 +1,4 @@
-/* The rows and tabs are drawn by AppNativeButton, so their rules reach in with ::deep (without it a button keeps the browser's own font and no shading).
+/* The rows and tabs are drawn by AppRowButton, so their rules reach in with ::deep (without it a button keeps the browser's own font and no shading).
    Mockup screen 3: two equal columns in the 560 px panel (gap 12, padding 8 / 12 around them), each with an uppercase 12 px section label (.mh) over
    44 px rows (.pr: 16 / 500 text, a 13 px helper line below, a check at the right, a soft purple background when chosen). Screen 15 swaps the columns
    for two tabs (.tabs2) over 52 px rows. */

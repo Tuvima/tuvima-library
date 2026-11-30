@@ -19,7 +19,7 @@
             {
                 <AppRowMenu AriaLabel="@L["Common_MoreActions"].Value" Items="@MoreItems" Class="song-selection-bar__more" />
             }
-            <AppNativeButton Type="button" Class="song-selection-bar__done" OnClick="@(_ => OnDone.InvokeAsync())">@L["Common_Done"].Value</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="song-selection-bar__done" OnClick="@(_ => OnDone.InvokeAsync())">@L["Common_Done"].Value</AppRowButton>
         </div>
     </div>
     @* Always in the page, empty until there is something to say, so a screen reader that is already watching it announces the text when it appears. *@
@@ -27,22 +27,22 @@
     <div class="song-selection-bar__actions">
         @if (CanPlay)
         {
-            <AppNativeButton Type="button" Class="song-selection-bar__action" Disabled="@(Count == 0 || _busy)" OnClick="@(_ => PlayAsync())">
+            <AppRowButton Bare Type="button" Class="song-selection-bar__action" Disabled="@(Count == 0 || _busy)" OnClick="@(_ => PlayAsync())">
                 <AppMaterialIcon Icon="@AppMaterialIcons.Filled.PlayArrow" />
                 <span>@L["Common_Play"].Value</span>
-            </AppNativeButton>
+            </AppRowButton>
         }
         @if (CanQueue)
         {
-            <AppNativeButton Type="button" Class="song-selection-bar__action" Disabled="@(Count == 0 || _busy)" OnClick="@(_ => QueueAsync())">
+            <AppRowButton Bare Type="button" Class="song-selection-bar__action" Disabled="@(Count == 0 || _busy)" OnClick="@(_ => QueueAsync())">
                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.PlaylistAdd" />
                 <span>@L["Common_AddToQueue"].Value</span>
-            </AppNativeButton>
+            </AppRowButton>
         }
-        <AppNativeButton Type="button" Class="song-selection-bar__action" Disabled="@(Count == 0 || _busy || TooManyAlbums)" OnClick="@(_ => AddToPlaylistAsync())">
+        <AppRowButton Bare Type="button" Class="song-selection-bar__action" Disabled="@(Count == 0 || _busy || TooManyAlbums)" OnClick="@(_ => AddToPlaylistAsync())">
             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.QueueMusic" />
             <span>@L["Common_AddToPlaylist"].Value</span>
-        </AppNativeButton>
+        </AppRowButton>
     </div>
 </section>
 

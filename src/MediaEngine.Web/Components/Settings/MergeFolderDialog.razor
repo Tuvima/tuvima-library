@@ -75,7 +75,7 @@
                         @foreach (var option in Targets)
                         {
                             var selected = _targetId == option.Id;
-                            <AppNativeButton Type="button" role="radio" Class="merge-folder__option" @key="option.Id"
+                            <AppRowButton Bare Type="button" role="radio" Class="merge-folder__option" @key="option.Id"
                                              aria-checked="@(selected ? "true" : "false")"
                                              Disabled="@_starting"
                                              OnClick="@(_ => SelectTargetAsync(option.Id))">
@@ -88,7 +88,7 @@
                                     }
                                     <small>@option.Path</small>
                                 </span>
-                            </AppNativeButton>
+                            </AppRowButton>
                         }
                     </div>
                 </fieldset>
@@ -96,7 +96,7 @@
                 <fieldset class="merge-folder__group">
                     <legend>@L["MergeFolderDialog_WhatHappensToTheOriginals"]</legend>
                     <div role="radiogroup" aria-label="@L["MergeFolderDialog_CopyOrMove"].Value">
-                        <AppNativeButton Type="button" role="radio" Class="merge-folder__option"
+                        <AppRowButton Bare Type="button" role="radio" Class="merge-folder__option"
                                          aria-checked="@(_mode == "copy" ? "true" : "false")"
                                          Disabled="@_starting"
                                          OnClick="@(_ => SelectModeAsync("copy"))">
@@ -105,10 +105,10 @@
                                 <strong>@L["Common_Copy"]</strong>
                                 <small>@L["MergeFolderDialog_YourFolderIsNeverChanged"]</small>
                             </span>
-                        </AppNativeButton>
+                        </AppRowButton>
                         @if (CanMove)
                         {
-                            <AppNativeButton Type="button" role="radio" Class="merge-folder__option"
+                            <AppRowButton Bare Type="button" role="radio" Class="merge-folder__option"
                                              aria-checked="@(_mode == "move" ? "true" : "false")"
                                              Disabled="@_starting"
                                              OnClick="@(_ => SelectModeAsync("move"))">
@@ -117,7 +117,7 @@
                                     <strong>@L["MergeFolderDialog_MoveInsteadOfCopy"]</strong>
                                     <small>@L["MergeFolderDialog_EachFileIsRemovedFrom", FolderJobFormat.DriveLabel(Path)]</small>
                                 </span>
-                            </AppNativeButton>
+                            </AppRowButton>
                         }
                     </div>
                     @if (!CanMove)

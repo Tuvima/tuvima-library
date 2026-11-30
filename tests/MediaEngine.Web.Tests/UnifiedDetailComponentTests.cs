@@ -1191,7 +1191,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("SelectTickAsync", playbackRangeSlider);
         Assert.Contains("TickLabelClass", playbackRangeSlider);
         Assert.Contains("TickButtonAriaLabel", playbackRangeSlider);
-        Assert.Contains("<AppNativeButton Type=\"button\"", playbackRangeSlider);
+        Assert.Contains("<AppRowButton Bare Type=\"button\"", playbackRangeSlider);
         Assert.Contains("playback-range-slider__visual", playbackRangeSlider);
         Assert.Contains("playback-range-slider__track", playbackRangeSlider);
         Assert.Contains("playback-range-slider__fill", playbackRangeSlider);

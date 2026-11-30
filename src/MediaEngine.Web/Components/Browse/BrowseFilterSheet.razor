@@ -11,7 +11,7 @@
 @if (DeviceContext.IsPhone)
 {
     <div class="browse-filter-sheet__bar">
-        <AppNativeButton Type="button"
+        <AppRowButton Bare Type="button"
                          Class="browse-filter-sheet__trigger"
                          AriaLabel="@TriggerAriaLabel"
                          aria-haspopup="dialog"
@@ -19,7 +19,7 @@
                          OnClick="OpenAsync">
             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.FilterList" />
             <span>@TriggerLabel</span>
-        </AppNativeButton>
+        </AppRowButton>
     </div>
     @if (_open)
     {

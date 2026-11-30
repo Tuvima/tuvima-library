@@ -695,7 +695,7 @@ code{
 .app-metric-card__description { color: var(--tl-text-muted); font-size: var(--tl-font-size-xs); line-height: 1.45; }
 .app-metric-card__value { color: var(--tl-text-primary); font-size: var(--tl-font-size-lg); font-weight: 600; line-height: 1.25; }
 
-/* The A to Z strip beside a phone list (AppLetterStrip, Listen). Global rather than scoped: its buttons are drawn by AppNativeButton, which does not carry the strip's scope attribute. */
+/* The A to Z strip beside a phone list (AppLetterStrip, Listen). Global rather than scoped: its buttons are drawn by AppRowButton, which does not carry the strip's scope attribute. */
 .app-letter-strip { display: flex; flex-direction: column; align-items: center; padding: 2px 0; }
 .app-letter-strip__letter { width: 22px; height: 15px; padding: 0; border: 0; background: transparent; color: var(--tl-accent-primary); font: inherit; font-size: var(--tl-type-overline-size); font-weight: var(--tl-type-overline-weight); line-height: 15px; text-align: center; cursor: pointer; }
 .app-letter-strip__letter.is-empty { color: var(--tl-text-muted); opacity: 0.4; cursor: default; }
@@ -3657,7 +3657,7 @@ html[data-form-factor="tablet"] .tl-detail-page .tl-detail-track-toggle input:fo
     background: transparent;
 }
 
-/* The buttons of the phone bar for ticked songs (Listen music spec D12). They are first-party buttons drawn by AppNativeButton, so
+/* The buttons of the phone bar for ticked songs (Listen music spec D12). They are first-party buttons drawn by AppRowButton, so
    their rules live here beside the other phone selection bar; the bar itself is styled by its component. */
 .song-selection-bar .song-selection-bar__done {
     flex: 0 0 auto;
@@ -4079,7 +4079,7 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
     to { transform: translateY(var(--sheet-drag, 0px)); }
 }
 
-/* Details overlay close button: global because AppNativeButton renders the element, which the overlay's scoped styles cannot reach.
+/* Details overlay close button: global because AppRowButton renders the element, which the overlay's scoped styles cannot reach.
    The page's scroll bar (8-12px) runs down the window's right edge inside the frame, so the button sits 1.5rem in to keep a clear
    gap from it (B29). The phone sheet keeps 0.75rem: its scroll bars overlay the page and its grip sits further in. */
 .tl-details-overlay__close {
@@ -4340,7 +4340,7 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
 @media (min-width: 1600px) { .who-grid { --who-size: 220px; } .who-card__name { font-size: var(--tl-font-size-dialog-title); } .who-button, .who-link { min-height: 56px; } }
 .who-check__box { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--tl-accent-primary); }
 .who-link { min-height: 44px; padding: 0 8px; color: var(--tl-accent-primary); border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
-/* Settings > Profiles rows: the class sits on an AppNativeButton, so it cannot be styled from the page's isolated CSS. */
+/* Settings > Profiles rows: the class sits on an AppRowButton, so it cannot be styled from the page's isolated CSS. */
 .profiles-tab__row { display: flex; align-items: center; justify-content: flex-start; gap: 12px; flex: 1 1 0; min-width: 0; width: 100%; min-height: 56px; padding: 8px 4px; box-sizing: border-box; color: inherit; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .profiles-tab__row:hover { background: color-mix(in srgb, var(--tl-text-primary) 6%, transparent); }
 .profiles-tab__row:focus-visible { outline: 2px solid var(--tl-accent-primary); outline-offset: -2px; }
@@ -4650,7 +4650,7 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
     }
 }
 
-/* Phone navigation shell (form factor phone). The hamburger and the menu's buttons are emitted by AppNativeButton, a child
+/* Phone navigation shell (form factor phone). The hamburger and the menu's buttons are emitted by AppRowButton, a child
    component, so their rules are global. The rest of the menu (header, lists, divider) is in PhoneNavigationMenu.razor.css. */
 .layout-shell__menu-button,
 .phone-nav-menu__close {
@@ -4875,7 +4875,7 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
 /* Unified player D12: on touch the style menu uses 48 px rows and choices, with nothing that depends on hover. */
 @media (pointer: coarse) { .player-settings-menu .player-settings-menu__swatch { inline-size: 48px; block-size: 48px; } .player-settings-menu .player-settings-menu__choice { min-height: 48px; } .player-settings-menu__group { flex-wrap: wrap; } }
 
-/* Library folder table (Settings > Libraries): classes on AppNativeButton / AppOverflowMenu live here because isolated CSS does not reach child roots. */
+/* Library folder table (Settings > Libraries): classes on AppRowButton / AppOverflowMenu live here because isolated CSS does not reach child roots. */
 /* The lock on a read-only folder's icon: an AppMaterialIcon, so its root is styled here. */
 .folder-table__icon .folder-table__lock { position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; padding: 1px; border-radius: 50%; color: var(--tl-status-info); background: var(--tl-bg-surface); }
 /* Libraries pane: the card body fills the pane (it is as tall as the type list beside it), so the recycle bin switch can sit at its bottom. */
@@ -4888,26 +4888,26 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
 /* Show details only where the Files value is folded away (the card layout), which follows the table's own width. */
 @container folder-table (max-width: 840px) { .folder-table__expand { display: inline-flex; align-items: center; justify-content: center; } }
 
-/* Settings banner X (SettingsNoticeBubble): an AppNativeButton, so its root styles live here. Touch and narrow windows grow it to 44px
+/* Settings banner X (SettingsNoticeBubble): an AppRowButton, so its root styles live here. Touch and narrow windows grow it to 44px
    in the shared tap-target block. */
 .settings-notice__dismiss { display: inline-flex; flex: 0 0 auto; width: 32px; height: 32px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--tl-control-radius); background: transparent; color: var(--tl-text-secondary); cursor: pointer; }
 .settings-notice__dismiss:hover,
 .settings-notice__dismiss:focus-visible { background: var(--tl-bg-surface-hover); color: var(--tl-text-primary); }
 
-/* Merge into sheet (MergeFolderDialog): the target and Copy or Move choices are AppNativeButton radios, so their root styles live here. */
+/* Merge into sheet (MergeFolderDialog): the target and Copy or Move choices are AppRowButton radios, so their root styles live here. */
 .merge-folder__option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; width: 100%; min-height: 44px; padding: 12px; color: var(--tl-text-primary); text-align: left; border: 1px solid var(--tl-border-subtle); border-radius: var(--tl-radius-md, 10px); background: transparent; font: inherit; cursor: pointer; }
 .merge-folder__option[aria-checked="true"] { border-color: var(--tl-accent-primary); background: var(--tl-accent-primary-soft); }
 .merge-folder__option[aria-checked="true"] .tl-icon-root { color: var(--tl-accent-primary); }
 .merge-folder__option:focus-visible { outline: 2px solid var(--tl-accent-primary); outline-offset: 2px; }
 .merge-folder__option:disabled { cursor: wait; opacity: .65; }
 
-/* Treatment choices (the file-drop dialog's "Which library?"): AppNativeButton roots, so their styles live here. */
+/* Treatment choices (the file-drop dialog's "Which library?"): AppRowButton roots, so their styles live here. */
 .lib-choice__choice { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; min-height: 48px; padding: 10px 14px; color: var(--tl-text-primary); font: inherit; text-align: left; border: 1px solid var(--tl-border-subtle); border-radius: var(--tl-radius-md, 10px); background: transparent; cursor: pointer; }
 .lib-choice__choice:hover, .lib-choice__choice:focus-visible, .lib-choice__choice.is-selected { border-color: var(--tl-accent-primary); background: var(--tl-accent-primary-soft); }
 /* The file-drop dialog's kind rows (LibraryChoiceRow) stack full width; the "Which library?" choices share this layout. */
 .lib-choice__kinds { display: grid; gap: var(--tl-space-2); }
 .lib-choice__option { display: flex; align-items: center; gap: 8px; min-width: 0; }
-/* The pick button of a LibraryChoiceRow (Add library's area and kind rows, the file-drop kinds): an AppNativeButton root, so its styles live here. The row's own border carries the look. */
+/* The pick button of a LibraryChoiceRow (Add library's area and kind rows, the file-drop kinds): an AppRowButton root, so its styles live here. The row's own border carries the look. */
 .lib-row__pick { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: var(--tl-space-4); width: 100%; min-height: 84px; box-sizing: border-box; padding: var(--tl-space-3) var(--tl-space-4); color: var(--tl-text-primary); font: inherit; text-align: left; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .lib-row__pick--chevron { grid-template-columns: 48px minmax(0, 1fr) auto; }
 .lib-row__pick:hover { background: var(--tl-accent-primary-soft); }
@@ -6089,7 +6089,7 @@ body [data-song-drop].is-song-drop-over{outline:2px solid var(--tl-accent-primar
     :root .server-folder-picker__footer .app-action-bar .app-button { flex: 1 1 0; min-height: var(--tl-tap-target-min); }
 }
 
-/* The Add to playlist picker's rows (PlaylistPickerDialog): AppNativeButton draws them, so these rules cannot be scoped to the dialog. */
+/* The Add to playlist picker's rows (PlaylistPickerDialog): AppRowButton draws them, so these rules cannot be scoped to the dialog. */
 .playlist-picker__list .playlist-picker__row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;

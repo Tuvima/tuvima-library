@@ -21,12 +21,12 @@
         {
             var tile = preset;
             var on = Current == tile.Preset;
-            <AppNativeButton Type="button" Class="@($"sav__tile sav__tile--{tile.Key}{(on ? " is-on" : null)}")" role="radio" aria-checked="@(on ? "true" : "false")" tabindex="@(tile.Preset == TabStop ? 0 : -1)"
+            <AppRowButton Bare Type="button" Class="@($"sav__tile sav__tile--{tile.Key}{(on ? " is-on" : null)}")" role="radio" aria-checked="@(on ? "true" : "false")" tabindex="@(tile.Preset == TabStop ? 0 : -1)"
                              data-sav-preset="@tile.Key" OnClick="@(() => ChoosePresetAsync(tile.Preset))">
                 <b class="sav__aa">@L["SubtitleAppearance_Sample"]</b>
                 <span class="sav__tile-label">@tile.Label</span>
                 @if (on) { <i class="sav__tick"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Check" /></i> }
-            </AppNativeButton>
+            </AppRowButton>
         }
     </div>
     <div class="sav__row sav__row--first">
@@ -35,11 +35,11 @@
                              ValueChanged="@(value => ChangeAsync(look => SubtitleAppearance.ApplyBackdrop(look, Enum.Parse<SubtitleBackdrop>(value))))" />
     </div>
     <div class="sav__divider" role="separator"></div>
-    <AppNativeButton Type="button" Class="sav__custom" data-sav-custom="true" OnClick="OnCustom">
+    <AppRowButton Bare Type="button" Class="sav__custom" data-sav-custom="true" OnClick="OnCustom">
         <span class="sav__custom-label">@L["SubtitleAppearance_Custom"]</span>
         <span class="sav__custom-chevron"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.ChevronRight" /></span>
         <span class="sav__custom-sub">@L["SubtitleAppearance_CustomSub"]</span>
-    </AppNativeButton>
+    </AppRowButton>
 </div>
 
 @code {

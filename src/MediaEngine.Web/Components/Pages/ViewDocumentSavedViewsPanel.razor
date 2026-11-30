@@ -26,11 +26,11 @@
                     }
                     else
                     {
-                        <AppNativeButton Type="button" Class="@ViewClass(view)" aria-pressed="@(ActiveId == view.Id ? "true" : "false")" OnClick="@(_ => OnApply.InvokeAsync(view))">
+                        <AppRowButton Bare Type="button" Class="@ViewClass(view)" aria-pressed="@(ActiveId == view.Id ? "true" : "false")" OnClick="@(_ => OnApply.InvokeAsync(view))">
                             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.FilterList" />
                             <span class="view-documents-saved__name">@view.Name</span>
                             <small class="view-documents-saved__count">@view.ItemCount</small>
-                        </AppNativeButton>
+                        </AppRowButton>
                         <AppOverflowMenu AriaLabel="@($"Actions for {view.Name}")" Class="view-documents-saved__menu" AnchorOrigin="AppOrigin.BottomRight" TransformOrigin="AppOrigin.TopRight">
                             @if (OnEdit.HasDelegate)
                             {

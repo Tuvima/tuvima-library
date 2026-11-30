@@ -17,7 +17,7 @@
     <div class="lact-entry__row">
         <span class="lact-bubble" data-testid="lact-entry-date">@Bubble</span>
         <div class="lact-box">
-            <AppNativeButton Type="button" Class="lact-box__toggle" OnClick="ToggleAsync"
+            <AppRowButton Bare Type="button" Class="lact-box__toggle" OnClick="ToggleAsync"
                              aria-expanded="@(_open ? "true" : "false")" data-testid="lact-entry-toggle"
                              AriaLabel="@($"{Title}, {StatusText}")">
                 <span class="lact-box__what">
@@ -70,7 +70,7 @@
                     }
                 </span>
                 <span class="lact-box__chevron"><AppMaterialIcon Icon="@(_open ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)" Size="AppIconSize.Control20" /></span>
-            </AppNativeButton>
+            </AppRowButton>
         </div>
     </div>
 

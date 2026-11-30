@@ -12,8 +12,8 @@
         {
             <AppAlert Tone="AppUiTone.Info">@Summary</AppAlert>
             <div role="radiogroup" aria-label="@L["ViewSharedContributionDialog_SharedLibraryDestination"].Value">
-                <AppNativeButton Type="button" role="radio" aria-checked="@(_kind == "timeline")" Class="@(_kind == "timeline" ? "is-selected" : null)" OnClick="@(_ => SelectKindAsync("timeline"))"><strong>@L["ViewSharedContributionDialog_SharedTimeline"]</strong><span>@L["ViewSharedContributionDialog_OrganizeByCaptureYearAnd"]</span></AppNativeButton>
-                <AppNativeButton Type="button" role="radio" aria-checked="@(_kind == "folder")" Class="@(_kind == "folder" ? "is-selected" : null)" OnClick="@(_ => SelectKindAsync("folder"))"><strong>@L["ViewSharedContributionDialog_NamedSharedFolder"]</strong><span>@L["ViewSharedContributionDialog_KeepTheseFilesTogetherUnder"]</span></AppNativeButton>
+                <AppRowButton Bare Type="button" role="radio" aria-checked="@(_kind == "timeline")" Class="@(_kind == "timeline" ? "is-selected" : null)" OnClick="@(_ => SelectKindAsync("timeline"))"><strong>@L["ViewSharedContributionDialog_SharedTimeline"]</strong><span>@L["ViewSharedContributionDialog_OrganizeByCaptureYearAnd"]</span></AppRowButton>
+                <AppRowButton Bare Type="button" role="radio" aria-checked="@(_kind == "folder")" Class="@(_kind == "folder" ? "is-selected" : null)" OnClick="@(_ => SelectKindAsync("folder"))"><strong>@L["ViewSharedContributionDialog_NamedSharedFolder"]</strong><span>@L["ViewSharedContributionDialog_KeepTheseFilesTogetherUnder"]</span></AppRowButton>
             </div>
             @if (_kind == "folder") { <AppTextField Label="@L["ViewSharedContributionDialog_SharedFolderName"].Value" Value="@_folderName" ValueChanged="FolderNameChangedAsync" /> }
             <AppTextField Label="@L["ViewSharedContributionDialog_NoteForTheReviewerOptional"].Value" Value="@_note" ValueChanged="@(value => _note = value ?? string.Empty)" />

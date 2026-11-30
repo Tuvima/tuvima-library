@@ -94,12 +94,12 @@
                                     var key = $"t{card.GroupKey}-{month.Key.Year}-{month.Key.Month}";
                                     var open = IsOpen(key, true);
                                     <div class="lact-group" data-testid="lact-title-month">
-                                        <AppNativeButton Type="button" Class="lact-group__toggle" aria-expanded="@(open ? "true" : "false")"
+                                        <AppRowButton Bare Type="button" Class="lact-group__toggle" aria-expanded="@(open ? "true" : "false")"
                                                          OnClick="@(() => Toggle(key, true))">
                                             <AppMaterialIcon Icon="@(open ? AppMaterialIcons.Outlined.ExpandMore : AppMaterialIcons.Outlined.ChevronRight)" />
                                             <strong>@LibraryActivityText.MonthHeading(month.First().StartedAt)</strong>
                                             <span class="lact-group__count">· @LibraryActivityText.BatchCount(month.Count())</span>
-                                        </AppNativeButton>
+                                        </AppRowButton>
                                         @if (open)
                                         {
                                             @Markers(card, month)
@@ -152,12 +152,12 @@
                 @if (year.Wrap)
                 {
                     <div class="lact-group lact-group--year">
-                        <AppNativeButton Type="button" Class="lact-group__toggle" aria-expanded="@(IsOpen(year.Key, year.OpenByDefault) ? "true" : "false")" data-testid="lact-year-toggle"
+                        <AppRowButton Bare Type="button" Class="lact-group__toggle" aria-expanded="@(IsOpen(year.Key, year.OpenByDefault) ? "true" : "false")" data-testid="lact-year-toggle"
                                          OnClick="@(() => Toggle(year.Key, year.OpenByDefault))">
                             <AppMaterialIcon Icon="@(IsOpen(year.Key, year.OpenByDefault) ? AppMaterialIcons.Outlined.ExpandMore : AppMaterialIcons.Outlined.ChevronRight)" />
                             <strong>@year.Year</strong>
                             <span class="lact-group__count">· @LibraryActivityText.BatchCount(year.Count)</span>
-                        </AppNativeButton>
+                        </AppRowButton>
                         @if (IsOpen(year.Key, year.OpenByDefault))
                         {
                             @foreach (var month in year.Months)
@@ -289,12 +289,12 @@
     {
         var open = IsOpen(month.Key, month.OpenByDefault);
         <div class="lact-group" data-testid="lact-month">
-            <AppNativeButton Type="button" Class="lact-group__toggle" aria-expanded="@(open ? "true" : "false")" data-testid="lact-month-toggle"
+            <AppRowButton Bare Type="button" Class="lact-group__toggle" aria-expanded="@(open ? "true" : "false")" data-testid="lact-month-toggle"
                              OnClick="@(() => Toggle(month.Key, month.OpenByDefault))">
                 <AppMaterialIcon Icon="@(open ? AppMaterialIcons.Outlined.ExpandMore : AppMaterialIcons.Outlined.ChevronRight)" />
                 <strong>@month.Heading</strong>
                 <span class="lact-group__count">· @LibraryActivityText.BatchCount(month.Count)</span>
-            </AppNativeButton>
+            </AppRowButton>
             @if (open)
             {
                 <ol class="lact-line">

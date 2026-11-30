@@ -52,14 +52,14 @@
                     @foreach (var folder in browse.Directories)
                     {
                         <li class="add-files__row">
-                            <AppNativeButton Type="button"
+                            <AppRowButton Bare Type="button"
                                              Class="add-files__folder"
                                              AriaLabel="@($"Open folder {folder.Name}")"
                                              Disabled="@_copying"
                                              OnClick="@(_ => OpenAsync(folder.RelativePath))">
                                 <AppMaterialIcon Icon="@AppMaterialIcons.Filled.Folder" />
                                 <strong>@folder.Name</strong>
-                            </AppNativeButton>
+                            </AppRowButton>
                         </li>
                     }
                     @foreach (var file in browse.Files)

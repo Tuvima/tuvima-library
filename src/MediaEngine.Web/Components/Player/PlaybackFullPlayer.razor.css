@@ -9,7 +9,7 @@
    the icons still sit where the mockup draws them. */
 .playback-full__top { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; margin:-10px; --playback-glyph-size:24px; --playback-glyph-stroke:1.8; }
 .playback-full__from { flex:1; min-width:0; text-align:center; font-size:13px; line-height:1.45; color:var(--playback-text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-/* Transfer: the collapse button is a PlaybackUtilityGlyph button drawn by AppNativeButton with this class; the 44 px target is the player's own. */
+/* Transfer: the collapse button is a PlaybackUtilityGlyph button drawn by AppRowButton with this class; the 44 px target is the player's own. */
 .playback-full-owner ::deep .playback-full__collapse { display:grid; place-items:center; width:44px; height:44px; min-width:44px; border:0; border-radius:8px; background:transparent; color:var(--playback-text); padding:0; --phone-full-pressed:var(--playback-state-pressed); }
 .playback-full-owner ::deep .playback-full__collapse:focus-visible { outline:var(--playback-focus-ring-width) solid var(--playback-focus-ring); outline-offset:var(--playback-focus-ring-offset); }
 /* The collapse button's pressed state (the Play disc carries its own in PlaybackPrimaryButton). */

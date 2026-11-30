@@ -31,11 +31,11 @@
                 {
                     <div class="playback-item-menu__divider" role="separator"></div>
                 }
-                <AppNativeButton Type="button" Class="playback-item-menu__row" role="menuitem" data-playback-item-action="@row.Key"
+                <AppRowButton Bare Type="button" Class="playback-item-menu__row" role="menuitem" data-playback-item-action="@row.Key"
                                  OnClick="@(() => ActivateAsync(row))">
                     <PlaybackUtilityGlyph Glyph="@row.Glyph" />
                     <span class="playback-item-menu__label">@row.Label</span>
-                </AppNativeButton>
+                </AppRowButton>
             }
             @* Rows the host adds after the item's own. *@
             @ExtraRows
@@ -43,7 +43,7 @@
             {
                 @* Play on another device... (unified player v2 D28; mockup screen 16): the browser's own AirPlay or Google Cast picker. Music and audiobooks
                    have it here; TV and movies have it in Playback settings. It is never a bar tool. A disabled row says why under its label. *@
-                <AppNativeButton Type="button" Class="playback-item-menu__row" role="menuitem" data-playback-item-action="play-on-device"
+                <AppRowButton Bare Type="button" Class="playback-item-menu__row" role="menuitem" data-playback-item-action="play-on-device"
                                  data-remote-state="@RemoteState.ToString().ToLowerInvariant()" Disabled="@(!PlaybackRemoteRules.IsEnabled(RemoteState))"
                                  OnClick="ActivateRemoteAsync">
                     <span class="@(PlaybackRemoteRules.IsEnabled(RemoteState) ? "playback-item-menu__main" : "playback-item-menu__main playback-item-menu__main--dim")">
@@ -54,7 +54,7 @@
                     {
                         <span class="playback-item-menu__sub" data-playback-remote-helper>@reason</span>
                     }
-                </AppNativeButton>
+                </AppRowButton>
             }
         </div>
     </ChildContent>

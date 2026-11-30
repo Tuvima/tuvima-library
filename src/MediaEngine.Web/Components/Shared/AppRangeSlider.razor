@@ -60,13 +60,13 @@
                 else
                 {
                     <AppTooltip Text="@label">
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="@TickLabelClass(tick)"
                                      InlineStyle="@TickStyle(tick)"
                                      OnClick="@(() => SelectTickAsync(tick))"
                                      AriaLabel="@TickButtonAriaLabel(label)">
                         @label
-                    </AppNativeButton>
+                    </AppRowButton>
                     </AppTooltip>
                 }
             }

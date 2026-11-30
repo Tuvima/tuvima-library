@@ -5,7 +5,7 @@
 @if (IsButton)
 {
     <span class="@ShellClass">
-        <AppNativeButton Type="button"
+        <AppRowButton Bare Type="button"
                          Class="@RootClass"
                          OnClick="@HandleClickAsync"
                          AriaLabel="@AriaLabel"
@@ -13,7 +13,7 @@
                          aria-pressed="@(IsActive ? "true" : "false")"
                          @attributes="AdditionalAttributes">
             @ChildContent
-        </AppNativeButton>
+        </AppRowButton>
     </span>
 }
 else

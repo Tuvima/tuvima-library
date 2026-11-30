@@ -407,7 +407,7 @@ public sealed class AudioSubtitlesPanelTests : AsyncBunitContext
     }
 
     [Fact]
-    public void TheChoicesRows_AreStyledThroughDeepBecauseAppNativeButtonDrawsThem()
+    public void TheChoicesRows_AreStyledThroughDeepBecauseAppRowButtonDrawsThem()
     {
         var css = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Web/Components/Player/AudioSubtitlesChoicesView.razor.css"));
 

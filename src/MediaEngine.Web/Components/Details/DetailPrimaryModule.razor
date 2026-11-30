@@ -240,7 +240,7 @@
                 <div class="tl-detail-primary-module__filters" aria-label="Filter works by library lane">
                     @foreach (var lane in DisplayedLaneOptions)
                     {
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="@FilterClass(_selectedLane, lane.Key)"
                                          Disabled="@(lane.Count == 0)"
                                          OnClick="@(() => SelectLane(lane.Key))"
@@ -251,7 +251,7 @@
                             }
                             <span class="tl-detail-primary-module__filter-label">@lane.Label</span>
                             <span class="tl-detail-primary-module__filter-count">@lane.Count</span>
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                 </div>
             }

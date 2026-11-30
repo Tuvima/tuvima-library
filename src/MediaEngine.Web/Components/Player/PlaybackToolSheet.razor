@@ -148,9 +148,9 @@
 
     private RenderFragment HeaderButton(PlaybackUtilityGlyphKind glyph, string label, EventCallback onClick) =>
         @<AppTooltip Text="@label">
-            <AppNativeButton Type="button" Class="playback-tool-sheet__close" OnClick="onClick" AriaLabel="@label">
+            <AppRowButton Bare Type="button" Class="playback-tool-sheet__close" OnClick="onClick" AriaLabel="@label">
                 <PlaybackUtilityGlyph Glyph="glyph" />
-            </AppNativeButton>
+            </AppRowButton>
         </AppTooltip>;
 
     private async Task CloseAsync()

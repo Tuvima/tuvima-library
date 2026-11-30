@@ -46,7 +46,7 @@
                     @foreach (var gallery in _galleries)
                     {
                         var selected = _selectedGalleryIds.Contains(gallery.GalleryId);
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="@(selected ? "collection-personal-media__gallery is-selected" : "collection-personal-media__gallery")"
                                          OnClick="@(() => ToggleGalleryAsync(gallery.GalleryId))">
                             <AppMaterialIcon Icon="@(gallery.GalleryKind == "smart" ? AppMaterialIcons.Outlined.AutoAwesomeMotion : AppMaterialIcons.Outlined.PhotoLibrary)" />
@@ -55,7 +55,7 @@
                                 <small>@(gallery.GalleryKind == "smart" ? "Smart Gallery" : "Manual Gallery")</small>
                             </span>
                             <AppMaterialIcon Icon="@(selected ? AppMaterialIcons.Outlined.CheckCircle : AppMaterialIcons.Outlined.AddCircleOutline)" />
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                 </div>
             }
@@ -67,9 +67,9 @@
                     <strong>@L["CollectionPersonalMediaSection_RuleDrivenGalleryCompanion"]</strong>
                     <span>@L["CollectionPersonalMediaSection_MatchesPersonalMediaAtView"]</span>
                 </div>
-                <AppNativeButton Type="button" Class="@(_smartRuleEnabled ? "is-selected" : null)" OnClick="ToggleSmartRuleAsync">
+                <AppRowButton Bare Type="button" Class="@(_smartRuleEnabled ? "is-selected" : null)" OnClick="ToggleSmartRuleAsync">
                     @(_smartRuleEnabled ? "Enabled" : "Add rule")
-                </AppNativeButton>
+                </AppRowButton>
             </div>
 
             @if (_smartRuleEnabled)

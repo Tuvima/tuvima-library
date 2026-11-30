@@ -583,12 +583,12 @@
 
         <AppCard Title="Catalog: buttons and links" Description="The catalog of shared parts (engineering/design/design-system.md) names every part. AppButton, AppIconButton and AppActionBar are under Actions; here are their neighbors." data-testid="design-system-catalog-buttons">
             <div class="design-system-preview__action-group" aria-label="Row button, native button, copy button, link">
-                <span>AppRowButton (the caller draws the face), AppNativeButton (bare escape hatch), AppCopyButton, AppLink</span>
+                <span>AppRowButton (the caller draws the face, or Bare for the escape hatch), AppCopyButton, AppLink</span>
                 <div class="design-system-preview__row">
                     <span class="design-system-preview__rowbuttons">
                         <AppRowButton>A custom face</AppRowButton>
                         <AppRowButton Disabled="true">Unavailable</AppRowButton>
-                        <AppNativeButton Type="button">Native button</AppNativeButton>
+                        <AppRowButton Bare Type="button">Bare button</AppRowButton>
                     </span>
                     <AppCopyButton Text="http://localhost:61495" Label="Copy address" />
                     <AppCopyButton Text="http://localhost:61495" Label="Copy unavailable" Disabled="true" />

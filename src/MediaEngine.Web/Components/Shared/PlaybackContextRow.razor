@@ -24,10 +24,10 @@
     </div>
     @if (OnClick.HasDelegate)
     {
-        <AppNativeButton Type="button" Class="playback-context-row__identity" OnClick="@HandleClickAsync" AriaLabel="@ResolvedAriaLabel">
+        <AppRowButton Bare Type="button" Class="playback-context-row__identity" OnClick="@HandleClickAsync" AriaLabel="@ResolvedAriaLabel">
             <strong>@Title</strong>
             @if (!string.IsNullOrWhiteSpace(Subtitle)) { <span>@Subtitle</span> }
-        </AppNativeButton>
+        </AppRowButton>
     }
     else
     {
