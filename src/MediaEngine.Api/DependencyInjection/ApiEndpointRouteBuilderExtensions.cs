@@ -92,7 +92,6 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapLibraryItemEndpoints();
         app.MapExcludedFileEndpoints();
         app.MapItemCanonicalEndpoints();
-        app.MapTimelineEndpoints();
         app.MapSearchEndpoints();
         app.MapAiEndpoints();
         app.MapPluginEndpoints();

@@ -3777,26 +3777,6 @@
   input request | default=required | shape=f8fef3e79345b1ab8f38110dac61c43be25d016299e49e50bfe4dd5994b45460
   response | shape=593ce3ddc8dc68153ed39b802f366c97207fe1d80fb455fb76a267c891a91052
 
-[method] UpdateViewItemDescriptionAsync
-  input itemId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
-  input description | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-  response | shape=183d1b0aead89a853d235b89cd4cafd1ad38af777d9cfb5058d5bc29a6bcfe8f
-
-[method] UpdateViewItemLocationAsync
-  input itemId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
-  input request | default=required | shape=2625df2399dcf8abe94138f3d95d8256c3188c099da1248526ab0bae18336b8d
-  response | shape=183d1b0aead89a853d235b89cd4cafd1ad38af777d9cfb5058d5bc29a6bcfe8f
-
-[method] UpdateViewItemPeopleAsync
-  input itemId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
-  input people | default=required | shape=cfb2f89f05559682cb91d9c303f5aa407751812bf67dc289192887fb87074459
-  response | shape=183d1b0aead89a853d235b89cd4cafd1ad38af777d9cfb5058d5bc29a6bcfe8f
-
-[method] UpdateViewItemTagsAsync
-  input itemId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
-  input tags | default=required | shape=cfb2f89f05559682cb91d9c303f5aa407751812bf67dc289192887fb87074459
-  response | shape=183d1b0aead89a853d235b89cd4cafd1ad38af777d9cfb5058d5bc29a6bcfe8f
-
 [method] UpdateViewMissingFileSettingsAsync
   input retentionDays | default=required | shape=a55c372cd3166c75252ed2c89a97613bcbf070662810c6de8de63bebabf716c4
   response | shape=a1eb78ef985fd4b9c7fdd429c38ad90124d27e942f5d615454b3c305b5b3219d

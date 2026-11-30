@@ -107,9 +107,6 @@ public sealed class ViewEndpointRouteTests
         Assert.Contains("/items/{id:guid}/content", endpoint, StringComparison.Ordinal);
         Assert.Contains("/items/{id:guid}/thumbnail", endpoint, StringComparison.Ordinal);
         Assert.Contains("/items/{id:guid}/preview", endpoint, StringComparison.Ordinal);
-        Assert.Contains("/items/{id:guid}/description", endpoint, StringComparison.Ordinal);
-        Assert.Contains("/items/{id:guid}/tags", endpoint, StringComparison.Ordinal);
-        Assert.Contains("/items/{id:guid}/location", endpoint, StringComparison.Ordinal);
         Assert.Contains("/galleries", endpoint, StringComparison.Ordinal);
         Assert.Contains("[FromBody] ViewGalleryItemsRequest request", endpoint, StringComparison.Ordinal);
         Assert.Contains("MapGet(\"/share-targets\"", endpoint, StringComparison.Ordinal);
@@ -121,8 +118,6 @@ public sealed class ViewEndpointRouteTests
         Assert.Contains("MapPost(\"/admin/shared/sources\"", endpoint, StringComparison.Ordinal);
         Assert.Contains("MapPut(\"/admin/shared/sources/{sourceId:guid}\"", endpoint, StringComparison.Ordinal);
         Assert.Contains("MapDelete(\"/admin/shared/sources/{sourceId:guid}\"", endpoint, StringComparison.Ordinal);
-        Assert.Contains("MapPost(\"/admin/shared/reconcile\"", endpoint, StringComparison.Ordinal);
-        Assert.Contains("IViewSharedLibraryRepository shared", endpoint, StringComparison.Ordinal);
         var sourcesRoute = endpoint.IndexOf("/admin/profiles/{profileId:guid}/sources", StringComparison.Ordinal);
         var scanRoute = endpoint.IndexOf("/admin/profiles/{profileId:guid}/reconcile", sourcesRoute, StringComparison.Ordinal);
         Assert.True(sourcesRoute >= 0 && scanRoute > sourcesRoute);
@@ -152,7 +147,7 @@ public sealed class ViewEndpointRouteTests
         var extensions = File.ReadAllText(FindRepoRoot() +
             @"/src/MediaEngine.Api/Security/RequestAuthorityServices.cs");
 
-        Assert.Equal(10, Count(endpoint, ".RequireEffectiveAdministrator();"));
+        Assert.Equal(9, Count(endpoint, ".RequireEffectiveAdministrator();"));
         Assert.Contains("bool surfaceUnlock = true", extensions, StringComparison.Ordinal);
         Assert.Contains("surfaceUnlock ? AuthPolicies.Administrator", extensions, StringComparison.Ordinal);
     }

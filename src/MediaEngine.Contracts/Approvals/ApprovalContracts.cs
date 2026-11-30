@@ -56,50 +56,6 @@ public sealed record ApprovalPreviewResponse
     public string StatementHash { get; init; } = "";
 }
 
-/// <summary>
-/// Body of <c>POST /approvals/preview</c>. Plugins and AI features need only <see cref="ItemId"/>; a webhook sends the
-/// request it is about to save; a credential names the application and the expiry it is about to be issued with.
-/// </summary>
-public sealed record ApprovalPreviewRequest
-{
-    [JsonPropertyName("kind")]
-    public string Kind { get; init; } = "";
-
-    [JsonPropertyName("item_id")]
-    public string? ItemId { get; init; }
-
-    /// <summary>For a webhook: the receiver, events and private-network setting about to be saved.</summary>
-    [JsonPropertyName("webhook")]
-    public ApprovalWebhookInput? Webhook { get; init; }
-
-    /// <summary>For a credential: the application and the expiry about to be issued.</summary>
-    [JsonPropertyName("credential")]
-    public ApprovalCredentialInput? Credential { get; init; }
-}
-
-/// <summary>The webhook settings a preview describes.</summary>
-public sealed record ApprovalWebhookInput
-{
-    [JsonPropertyName("url")]
-    public string Url { get; init; } = "";
-
-    [JsonPropertyName("event_types")]
-    public List<string> EventTypes { get; init; } = [];
-
-    [JsonPropertyName("allow_local_network")]
-    public bool AllowLocalNetwork { get; init; }
-}
-
-/// <summary>The credential a preview describes.</summary>
-public sealed record ApprovalCredentialInput
-{
-    [JsonPropertyName("application_id")]
-    public Guid ApplicationId { get; init; }
-
-    [JsonPropertyName("expires_at")]
-    public DateTimeOffset? ExpiresAt { get; init; }
-}
-
 /// <summary>One recorded approval, as listed by <c>GET /approvals</c>. Newest first.</summary>
 public sealed record ApprovalRecordResponse
 {

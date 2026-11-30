@@ -404,14 +404,6 @@ public sealed partial class EngineApiClient
     public Task<bool> ArchiveViewItemAsync(Guid itemId, CancellationToken ct = default) => LifecycleAsync(itemId, "archive", ct);
     public Task<bool> TrashViewItemAsync(Guid itemId, CancellationToken ct = default) => LifecycleAsync(itemId, "trash", ct);
     public Task<bool> RestoreViewItemAsync(Guid itemId, CancellationToken ct = default) => LifecycleAsync(itemId, "restore", ct);
-    public Task<LocalAssetDto?> UpdateViewItemDescriptionAsync(Guid itemId, string? description, CancellationToken ct = default) =>
-        PutViewItemAsync(itemId, "description", new UpdateLocalAssetDescriptionRequest(description), ct);
-    public Task<LocalAssetDto?> UpdateViewItemTagsAsync(Guid itemId, IReadOnlyCollection<string> tags, CancellationToken ct = default) =>
-        PutViewItemAsync(itemId, "tags", new UpdateLocalAssetTagsRequest(tags), ct);
-    public Task<LocalAssetDto?> UpdateViewItemPeopleAsync(Guid itemId, IReadOnlyCollection<string> people, CancellationToken ct = default) =>
-        PutViewItemAsync(itemId, "people", new UpdateLocalAssetPeopleRequest(people), ct);
-    public Task<LocalAssetDto?> UpdateViewItemLocationAsync(Guid itemId, UpdateLocalAssetLocationRequest request, CancellationToken ct = default) =>
-        PutViewItemAsync(itemId, "location", request, ct);
     public Task<ViewSharedContributionPreviewDto?> PreviewViewSharedContributionAsync(ViewSharedContributionPreviewRequest request, CancellationToken ct = default) =>
         PostAsync<ViewSharedContributionPreviewRequest, ViewSharedContributionPreviewDto>("POST /view/shared/contributions/preview", "/view/shared/contributions/preview", request, ct: ct);
     public Task<ViewSharedContributionDto?> SubmitViewSharedContributionAsync(ViewSharedContributionSubmitRequest request, CancellationToken ct = default) =>
@@ -541,28 +533,6 @@ public sealed partial class EngineApiClient
 
     private Task<bool> LifecycleAsync(Guid itemId, string action, CancellationToken ct) =>
         PostAsync("POST /view/items/{id}/lifecycle", $"/view/items/{itemId:D}/{action}", new { }, ct: ct);
-
-    private async Task<LocalAssetDto?> PutViewItemAsync<T>(Guid itemId, string field, T value, CancellationToken ct)
-    {
-        var endpoint = $"PUT /view/items/{{id}}/{field}";
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Put, $"/view/items/{itemId:D}/{field}")
-            {
-                Content = JsonContent.Create(value)
-            };
-            using var response = await _http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                await RecordHttpFailureAsync(endpoint, response, ct);
-                return null;
-            }
-            ClearFailure(endpoint);
-            return await response.Content.ReadFromJsonAsync<LocalAssetDto>(cancellationToken: ct);
-        }
-        catch (OperationCanceledException) { return null; }
-        catch (Exception exception) { RecordExceptionFailure(endpoint, exception, true); return null; }
-    }
 
     private Task<T?> GetViewDiscoveryAsync<T>(string resource, ViewDiscoveryQueryOptions options, CancellationToken ct)
     {

@@ -8,7 +8,7 @@ namespace MediaEngine.Domain.Contracts;
 /// Called from:
 /// <list type="bullet">
 ///   <item><c>HydrationPipelineService</c> after Stage 1 (auto-match) and Stage 2 (universe enrichment).</item>
-///   <item><c>MetadataEndpoints</c> after manual override (<c>PUT /metadata/{entityId}/override</c>).</item>
+///   <item>The editor's saved changes and the other manual edits, which queue the file write.</item>
 /// </list>
 /// </summary>
 public interface IWriteBackService

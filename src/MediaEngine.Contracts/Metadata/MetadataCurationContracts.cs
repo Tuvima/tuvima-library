@@ -49,19 +49,6 @@ public sealed class HydrateResponse
     [JsonPropertyName("message")] public string Message { get; init; } = string.Empty;
 }
 
-public sealed class MetadataOverrideRequest
-{
-    [JsonPropertyName("fields")]
-    public Dictionary<string, string> Fields { get; init; } = [];
-}
-
-public sealed class MetadataOverrideResponse
-{
-    [JsonPropertyName("entity_id")] public Guid EntityId { get; init; }
-    [JsonPropertyName("fields_updated")] public int FieldsUpdated { get; init; }
-    [JsonPropertyName("overridden_at")] public DateTimeOffset OverriddenAt { get; init; }
-}
-
 public sealed class ReclassifyRequest
 {
     [JsonPropertyName("media_type")]

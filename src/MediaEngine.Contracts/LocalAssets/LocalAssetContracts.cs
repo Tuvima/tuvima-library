@@ -200,17 +200,6 @@ public sealed record LibraryCapacityDto(
     [property: JsonPropertyName("locations")] IReadOnlyList<LibraryCapacityLocationDto> Locations,
     [property: JsonPropertyName("captured_at")] DateTimeOffset CapturedAt);
 
-public sealed record UpdateLocalAssetDescriptionRequest(
-    [property: JsonPropertyName("description")] string? Description);
-
-/// <summary>
-/// Replaces an item's tags. <c>tags</c> are names (an existing name is reused, a new one is added to the list);
-/// <c>tag_ids</c> are tags the person can already see.
-/// </summary>
-public sealed record UpdateLocalAssetTagsRequest(
-    [property: JsonPropertyName("tags")] IReadOnlyCollection<string> Tags,
-    [property: JsonPropertyName("tag_ids")] IReadOnlyCollection<Guid>? TagIds = null);
-
 public sealed record UpdateLocalAssetLocationRequest(
     [property: JsonPropertyName("latitude")] double? Latitude,
     [property: JsonPropertyName("longitude")] double? Longitude,
@@ -220,9 +209,6 @@ public sealed record UpdateLocalAssetLocationRequest(
     [property: JsonPropertyName("country")] string? Country = null,
     [property: JsonPropertyName("country_code")] string? CountryCode = null,
     [property: JsonPropertyName("reset_to_embedded")] bool ResetToEmbedded = false);
-
-public sealed record UpdateLocalAssetPeopleRequest(
-    [property: JsonPropertyName("people")] IReadOnlyCollection<string> People);
 
 public sealed record ViewGalleryRequest(
     [property: JsonPropertyName("name")] string Name,

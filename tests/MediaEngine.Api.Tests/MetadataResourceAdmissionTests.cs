@@ -100,7 +100,6 @@ public sealed class MetadataResourceAdmissionTests : IDisposable
 
         AssertEndpointGuard(metadata, "GetClaimHistory", "RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataRead)");
         AssertEndpointGuard(metadata, "HydrateEntity", "RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataEnrichmentRun)");
-        AssertEndpointGuard(metadata, "OverrideMetadata", "RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataWrite)");
         AssertEndpointGuard(metadata, "ReclassifyMediaType", "RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataWrite)");
         AssertEndpointGuard(metadata, "GetMediaEditorContext", "RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataRead)");
         AssertEndpointGuard(metadata, "GetScopedArtworkEditor", "RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataRead)");

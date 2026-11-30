@@ -84,17 +84,6 @@ public sealed class ManualSaveEndpointPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task OverridingMetadata_PublishesMetadataHarvested_WithTheItemIdAndChangedFields()
-    {
-        var itemId = AddWork();
-
-        var status = await SendAsync("PUT", $"/metadata/{itemId:D}/override", itemId, new { fields = new { rating = "4" } });
-
-        Assert.Equal(StatusCodes.Status200OK, status);
-        AssertPublishedManualSave(itemId, MetadataFieldConstants.Rating);
-    }
-
-    [Fact]
     public async Task LockingAClaim_PublishesMetadataHarvested_WithTheItemIdAndChangedField()
     {
         var itemId = AddWork();

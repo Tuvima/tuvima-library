@@ -437,28 +437,16 @@ public sealed class ApprovalEnforcementTests : IDisposable
     // ── Preview and list ─────────────────────────────────────────────────────
 
     [Fact]
-    public async Task PreviewEndpoint_DescribesAPluginAndRefusesUnknownKindsAndItems()
+    public void ThePreviewDescribesAPluginInPlainWords_AndNeverCarriesAWebhooksPath()
     {
         var catalog = Catalog(["media.read"]);
-        // Only a credential preview reads an application; the plugin and webhook previews here never touch this service.
-        ApplicationAdministrationService applications = null!;
 
-        async Task<(int Status, string Body)> Preview(ApprovalPreviewRequest request) => await Execute(
-            await ApprovalEndpoints.PreviewAsync(request, _kit.Http(), _kit.Service, _kit.Resolver, applications, catalog, default));
+        var plugin = System.Text.Json.JsonSerializer.Serialize(_kit.Service.PreviewPlugin(catalog.Get(PluginId)!));
+        var webhook = System.Text.Json.JsonSerializer.Serialize(
+            _kit.Service.PreviewWebhook(new Uri("https://hooks.example.com/secret-path"), ["a"], false, ""));
 
-        var ok = await Preview(new ApprovalPreviewRequest { Kind = "plugin", ItemId = PluginId });
-        Assert.Equal(200, ok.Status);
-        Assert.Contains("Reads your media files", ok.Body, StringComparison.Ordinal);
-        Assert.Equal(400, (await Preview(new ApprovalPreviewRequest { Kind = "nonsense" })).Status);
-        Assert.Equal(400, (await Preview(new ApprovalPreviewRequest { Kind = "plugin" })).Status);
-        Assert.Equal(404, (await Preview(new ApprovalPreviewRequest { Kind = "plugin", ItemId = "no.such.plugin" })).Status);
-        var webhook = await Preview(new ApprovalPreviewRequest
-        {
-            Kind = "webhook",
-            Webhook = new ApprovalWebhookInput { Url = "https://hooks.example.com/secret-path", EventTypes = ["a"] },
-        });
-        Assert.Equal(200, webhook.Status);
-        Assert.DoesNotContain("secret-path", webhook.Body, StringComparison.Ordinal);
+        Assert.Contains("Reads your media files", plugin, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret-path", webhook, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -492,10 +480,10 @@ public sealed class ApprovalEnforcementTests : IDisposable
             .OfType<RouteEndpoint>()
             .ToArray();
 
-        Assert.Equal(2, endpoints.Length);
-        Assert.All(endpoints, endpoint => Assert.Contains(
+        var endpoint = Assert.Single(endpoints);
+        Assert.Contains(
             endpoint.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>(),
-            data => data.Policy == MediaEngine.Api.Security.AuthPolicies.Administrator));
+            data => data.Policy == MediaEngine.Api.Security.AuthPolicies.Administrator);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
