@@ -53,11 +53,6 @@ public interface IPersonRepository
     Task AddRoleAsync(Guid personId, string role, CancellationToken ct = default);
 
     /// <summary>
-    /// Returns all roles for the given person from the <c>person_roles</c> junction table.
-    /// </summary>
-    Task<IReadOnlyList<string>> GetRolesAsync(Guid personId, CancellationToken ct = default);
-
-    /// <summary>
     /// Returns the count of distinct persons per role across all person_roles entries.
     /// </summary>
     Task<Dictionary<string, int>> GetRoleCountsAsync(CancellationToken ct = default);
@@ -186,15 +181,6 @@ public interface IPersonRepository
     /// </summary>
     Task<Person?> FindByIdAsync(
         Guid id,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns all persons linked to a given media asset.
-    /// </summary>
-    /// <param name="mediaAssetId">The media asset whose persons to retrieve.</param>
-    /// <param name="ct">Cancellation token.</param>
-    Task<IReadOnlyList<Person>> GetByMediaAssetAsync(
-        Guid mediaAssetId,
         CancellationToken ct = default);
 
     /// <summary>

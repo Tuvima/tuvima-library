@@ -128,22 +128,6 @@ public sealed class AiModelSelectionAdvisor
             warnings);
     }
 
-    public static bool HasCapability(AiModelCapabilities capabilities, string capability) => capability.ToLowerInvariant() switch
-    {
-        "text_input" => capabilities.TextInput,
-        "audio_input" => capabilities.AudioInput,
-        "image_input" => capabilities.ImageInput,
-        "text_output" => capabilities.TextOutput,
-        "structured_json" => capabilities.StructuredJson,
-        "gbnf" => capabilities.Gbnf,
-        "timestamp_segments" => capabilities.TimestampSegments,
-        "word_timestamps" => capabilities.WordTimestamps,
-        "sync_grade" => capabilities.SyncGrade,
-        "multilingual" => capabilities.Multilingual,
-        "cjk" => capabilities.Cjk,
-        _ => false,
-    };
-
     private static string Normalize(string? profile) => profile?.ToLowerInvariant() switch
     {
         AiResourceProfileNames.Essential => AiResourceProfileNames.Essential,

@@ -135,8 +135,6 @@ public sealed class TvdbShowIdentityInheritanceTests
         public Task DeleteByKeyAsync(Guid entityId, string key, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<Guid>> FindByValueAsync(string key, string value, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<Guid>>([]);
-        public Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(string key, string prefix, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<CanonicalValue>>([]);
         public Task<IReadOnlyList<Guid>> GetEntitiesNeedingEnrichmentAsync(string hasField, string missingField, int limit, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<Guid>>([]);
     }

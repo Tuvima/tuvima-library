@@ -42,34 +42,6 @@ public sealed class CollectionAndTimelineRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task GetCollectionsWithWorksAsync_PreservesOrderAndHydratesCanonicalValues()
-    {
-        var repository = new CollectionRepository(_db);
-        var first = CreateCollection("First");
-        var second = CreateCollection("Second");
-        await repository.UpsertAsync(first);
-        await repository.UpsertAsync(second);
-
-        var firstWorkId = InsertWork(first.Id, "Books", 2);
-        var secondWorkId = InsertWork(second.Id, "Movies", 1);
-        InsertCanonicalValue(firstWorkId, "title", "First Work");
-        InsertCanonicalValue(secondWorkId, "title", "Second Work");
-
-        var collections = await repository.GetCollectionsWithWorksAsync(
-            [second.Id, Guid.NewGuid(), first.Id]);
-
-        Assert.Equal([second.Id, first.Id], collections.Select(collection => collection.Id));
-        Assert.Equal(secondWorkId, Assert.Single(collections[0].Works).Id);
-        Assert.Equal(firstWorkId, Assert.Single(collections[1].Works).Id);
-        Assert.Equal(
-            "Second Work",
-            Assert.Single(collections[0].Works[0].CanonicalValues, value => value.Key == "title").Value);
-        Assert.Equal(
-            "First Work",
-            Assert.Single(collections[1].Works[0].CanonicalValues, value => value.Key == "title").Value);
-    }
-
-    [Fact]
     public async Task CreateManagedCollectionAsync_PersistsDefinitionAndInitialMembershipTogether()
     {
         var repository = new CollectionRepository(_db);

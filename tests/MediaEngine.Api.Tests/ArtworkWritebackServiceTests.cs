@@ -327,9 +327,6 @@ public sealed class ArtworkWritebackServiceTests : IDisposable
 
         public HashSet<Guid> Throwing { get; } = [];
 
-        public Task WriteMetadataAsync(Guid assetId, string trigger, CancellationToken ct = default) =>
-            WriteMetadataWithOutcomeAsync(assetId, trigger, ct);
-
         public Task<WriteBackOutcome> WriteMetadataWithOutcomeAsync(Guid assetId, string trigger, CancellationToken ct = default)
         {
             Asked.Add((assetId, trigger));

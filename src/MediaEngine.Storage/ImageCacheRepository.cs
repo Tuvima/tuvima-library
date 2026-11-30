@@ -90,21 +90,6 @@ public sealed class ImageCacheRepository : IImageCacheRepository
     }
 
     /// <inheritdoc/>
-    public Task<bool> IsUserOverrideAsync(string contentHash, CancellationToken ct = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(contentHash);
-
-        using var conn = _db.CreateConnection();
-        var result = conn.ExecuteScalar<long?>("""
-            SELECT is_user_override
-            FROM   image_cache
-            WHERE  content_hash = @contentHash;
-            """, new { contentHash });
-
-        return Task.FromResult(result.HasValue && result.Value != 0);
-    }
-
-    /// <inheritdoc/>
     public Task<string?> FindBySourceUrlAsync(string sourceUrl, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceUrl);
@@ -150,26 +135,6 @@ public sealed class ImageCacheRepository : IImageCacheRepository
         };
 
         return builder.Uri.AbsoluteUri;
-    }
-
-    /// <inheritdoc/>
-    public Task SetUserOverrideAsync(string contentHash, bool isOverride, CancellationToken ct = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(contentHash);
-
-        using var conn = _db.CreateConnection();
-        conn.Execute("""
-            UPDATE image_cache
-            SET    is_user_override = @isOverride
-            WHERE  content_hash = @contentHash;
-            """,
-            new
-            {
-                isOverride = isOverride ? 1 : 0,
-                contentHash,
-            });
-
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc/>

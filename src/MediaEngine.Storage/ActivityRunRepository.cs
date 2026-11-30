@@ -379,21 +379,6 @@ public sealed class ActivityRunRepository(IDatabaseConnection db) : IActivityRun
         return Task.FromResult<IReadOnlySet<Guid>>(result);
     }
 
-    public Task<IReadOnlySet<Guid>> ListNewWorkIdsAsync(DateTimeOffset newSince, int limit, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var connection = db.CreateConnection();
-        var ids = connection.Query<Guid>($"""
-            SELECT i.work_id
-            FROM activity_run_items i
-            INNER JOIN activity_runs r ON r.id = i.run_id
-            WHERE i.work_id IS NOT NULL AND {NewRunPredicate}
-            ORDER BY r.started_at DESC
-            LIMIT @limit;
-            """, new { newSince = Iso(newSince), limit = Math.Clamp(limit, 1, 5000) });
-        return Task.FromResult<IReadOnlySet<Guid>>(ids.ToHashSet());
-    }
-
     // D14: a later run (never a library's first) that added the item and finished, or is still going, within the New window.
     private const string NewRunPredicate =
         "r.kind = 'added' AND r.is_first_run = 0 AND COALESCE(r.ended_at, r.last_activity_at) >= @newSince";

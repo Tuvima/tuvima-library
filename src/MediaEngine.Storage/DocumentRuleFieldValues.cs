@@ -67,8 +67,4 @@ public static class DocumentRuleFieldValues
                 return null;
         }
     }
-
-    /// <summary>Writes an amount in the form <see cref="TryCreateWrite"/> reads.</summary>
-    public static string FormatMoney(double amount, string currency) =>
-        amount.ToString("0.00", CultureInfo.InvariantCulture) + " " + currency.ToUpperInvariant();
 }

@@ -11,8 +11,6 @@ public sealed record ModelStateChangedEvent(
     string OldState,
     string NewState);
 
-public sealed record AiReadyEvent(DateTimeOffset ReadyAt);
-
 public sealed record MediaOperationChangedEvent(
     Guid Id,
     string OperationType,

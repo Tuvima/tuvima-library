@@ -255,9 +255,6 @@ internal sealed partial class DetailCompositionOrchestrator
     }
 
 
-    private static IReadOnlyList<MetadataPill> MaybePill(string? value)
-        => string.IsNullOrWhiteSpace(value) ? [] : [new MetadataPill { Label = value }];
-
     private static string BuildPersonCreditEntityId(Guid? personId, string? qid, string name)
         => personId?.ToString("D")
             ?? NormalizeQid(qid)

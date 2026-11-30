@@ -159,19 +159,6 @@ public sealed class MediaAssetCoverageRepository : IMediaAssetCoverageRepository
         return Task.FromResult<IReadOnlyList<int>>(numbers);
     }
 
-    public Task DeleteForAssetAsync(Guid assetId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        return _db.ExecuteWriteAsync((conn, tx, _) =>
-        {
-            var affected = conn.Query<Guid>(
-                "SELECT work_id FROM media_asset_coverage WHERE asset_id = @assetId;",
-                new { assetId }, tx).ToList();
-            conn.Execute("DELETE FROM media_asset_coverage WHERE asset_id = @assetId;", new { assetId }, tx);
-            WorkOwnershipSync.Recompute(conn, tx, affected);
-        }, ct);
-    }
-
     private static void Validate(Guid assetId, IReadOnlyList<MediaAssetCoverage> coverage)
     {
         if (assetId == Guid.Empty)

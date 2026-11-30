@@ -127,11 +127,6 @@ public sealed class SeriesPlacementPersistenceTests : IDisposable
                     })
                     .ToList(),
             });
-
-        public async Task<IReadOnlyList<ScoringResult>> ScoreBatchAsync(
-            IEnumerable<ScoringContext> contexts,
-            CancellationToken ct = default) =>
-            await Task.WhenAll(contexts.Select(context => ScoreEntityAsync(context, ct)));
     }
 
     private sealed class MinimalConfigLoader : IConfigurationLoader

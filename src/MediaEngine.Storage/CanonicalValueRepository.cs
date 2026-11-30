@@ -299,33 +299,6 @@ public sealed class CanonicalValueRepository : ICanonicalValueRepository, IAiFea
     }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(
-        string key,
-        string prefix,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        ArgumentNullException.ThrowIfNull(prefix);
-
-        using var conn = _db.CreateConnection();
-        var rows = conn.Query<CanonicalValueRow>("""
-            SELECT entity_id           AS EntityId,
-                   key                 AS Key,
-                   value               AS Value,
-                   last_scored_at      AS LastScoredAt,
-                   is_conflicted       AS IsConflicted,
-                   winning_provider_id AS WinningProviderId,
-                   needs_review        AS NeedsReview
-            FROM   canonical_values
-            WHERE  key   = @key   COLLATE NOCASE
-              AND  value LIKE @prefix || '%';
-            """, new { key, prefix }).AsList();
-
-        return Task.FromResult<IReadOnlyList<CanonicalValue>>(rows.ConvertAll(MapRow));
-    }
-
-    /// <inheritdoc/>
     public Task<IReadOnlyList<Guid>> GetEntitiesNeedingEnrichmentAsync(
         string hasField,
         string missingField,

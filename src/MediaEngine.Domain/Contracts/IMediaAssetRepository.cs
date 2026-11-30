@@ -228,20 +228,6 @@ public interface IMediaAssetRepository
     /// </summary>
     Task SetLibraryIdAsync(Guid id, string? libraryId, CancellationToken ct = default);
 
-    /// <summary>
-    /// Marks an asset as orphaned (file disappeared from disk). Sets
-    /// <c>is_orphaned = 1</c> and stamps <c>orphaned_at</c> with the current
-    /// UTC time. Side-by-side-with-Plex plan §L.
-    /// </summary>
-    Task MarkOrphanedAsync(Guid id, CancellationToken ct = default);
-
-    /// <summary>
-    /// Clears the orphan flag on an asset — used by the reconciler when the
-    /// same content hash reappears within the grace window. Side-by-side-with-Plex
-    /// plan §L.
-    /// </summary>
-    Task ClearOrphanedAsync(Guid id, CancellationToken ct = default);
-
     /// <summary>Returns every physical rendition owned by one Edition.</summary>
     Task<IReadOnlyList<MediaAsset>> ListByEditionAsync(Guid editionId, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<MediaAsset>>([]);

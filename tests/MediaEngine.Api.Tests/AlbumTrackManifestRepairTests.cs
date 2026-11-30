@@ -405,12 +405,6 @@ public sealed class AlbumTrackManifestRepairTests
             CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);
 
-        public Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(
-            string key,
-            string prefix,
-            CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<CanonicalValue>>([]);
-
         public Task<IReadOnlyList<Guid>> GetEntitiesNeedingEnrichmentAsync(
             string hasField,
             string missingField,

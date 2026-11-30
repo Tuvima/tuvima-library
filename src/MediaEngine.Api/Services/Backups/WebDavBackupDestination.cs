@@ -147,30 +147,6 @@ internal sealed class WebDavBackupDestination(ConfiguredDestination settings, st
         }
     }
 
-    public async Task<long?> FreeSpaceAsync(CancellationToken ct)
-    {
-        try
-        {
-            using var request = Build(PropFind, UrlFor(null), "0");
-            request.Content = new StringContent(
-                "<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:quota-available-bytes/></d:prop></d:propfind>", Encoding.UTF8, "application/xml");
-            using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode && (int)response.StatusCode != 207)
-            {
-                return null;
-            }
-
-            var value = (await BackupDestinationRules.ReadXmlAsync(response, ct).ConfigureAwait(false))
-                .Descendants(Dav + "quota-available-bytes").FirstOrDefault()?.Value;
-            return long.TryParse(value, CultureInfo.InvariantCulture, out var bytes) && bytes >= 0 ? bytes : null;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or System.Xml.XmlException or BackupDestinationException or TaskCanceledException)
-        {
-            // Not every server reports free space; the answer is simply unknown.
-            return null;
-        }
-    }
-
     private static HttpContent Octets(Stream stream, long length)
     {
         var content = new StreamContent(new LeaveOpenStream(stream));

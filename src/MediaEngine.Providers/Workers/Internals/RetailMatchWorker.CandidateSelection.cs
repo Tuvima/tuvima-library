@@ -160,23 +160,6 @@ public sealed partial class RetailMatchWorker
             || string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool TitleContainsSeriesAnchor(string? title, string? series)
-    {
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(series))
-        {
-            return false;
-        }
-
-        var normalizedTitle = RetailTextSimilarity.NormalizeComparableText(title);
-        var normalizedSeries = RetailTextSimilarity.NormalizeComparableText(series);
-        if (string.IsNullOrWhiteSpace(normalizedTitle) || string.IsNullOrWhiteSpace(normalizedSeries))
-        {
-            return false;
-        }
-
-        return normalizedTitle.Contains(normalizedSeries, StringComparison.Ordinal);
-    }
-
     private static bool TryGetDurationSeconds(IReadOnlyDictionary<string, string> fileHints, out double seconds)
     {
         if (TryGetNumericSeconds(fileHints.GetValueOrDefault("duration_sec"), false, out seconds))

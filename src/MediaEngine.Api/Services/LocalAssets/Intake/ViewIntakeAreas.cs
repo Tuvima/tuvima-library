@@ -154,20 +154,6 @@ public sealed class ViewIntakeAreas(
         return profile is null ? null : Path.Combine(section, PersonFolderName(profile));
     }
 
-    /// <summary>The section kind a path is in, or null when the path is not in a section.</summary>
-    public string? KindOfPath(string path)
-    {
-        foreach (var kind in new[] { ViewContentKinds.Photos, ViewContentKinds.PersonalVideos })
-        {
-            if (SectionPath(kind) is { } section && IsInside(section, path))
-            {
-                return kind;
-            }
-        }
-
-        return null;
-    }
-
     public bool IsInRejectedArea(string path) =>
         ImportRoot() is { } root && IsInside(Path.Combine(root, ImportFolderRules.WorkingFolderName, RejectedFolderName), path);
 

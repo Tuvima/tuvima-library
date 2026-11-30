@@ -30,9 +30,6 @@ public interface IModelDownloadManager
     /// <summary>Get download status for all model roles.</summary>
     IReadOnlyList<AiModelStatus> GetAllStatuses();
 
-    /// <summary>Check if all required models are downloaded and verified.</summary>
-    bool AreAllModelsReady();
-
     /// <summary>Delete a downloaded model file.</summary>
     Task DeleteModelAsync(AiModelRole role, CancellationToken ct = default);
 }

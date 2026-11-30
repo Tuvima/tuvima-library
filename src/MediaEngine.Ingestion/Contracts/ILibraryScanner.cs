@@ -29,15 +29,4 @@ public interface ILibraryScanner
     Task<LibraryScanResult> ScanAsync(
         string libraryRoot,
         CancellationToken ct = default);
-
-    /// <summary>
-    /// Retired compatibility hook. Person recovery from filesystem sidecars is disabled;
-    /// people are sourced from the database and canonical headshot assets.
-    /// </summary>
-    /// <param name="libraryRoot">Absolute path to the Library Root directory.</param>
-    /// <param name="ct">Cancellation token; checked between files.</param>
-    /// <returns>Number of person records upserted.</returns>
-    Task<int> ScanPeopleAsync(
-        string libraryRoot,
-        CancellationToken ct = default);
 }

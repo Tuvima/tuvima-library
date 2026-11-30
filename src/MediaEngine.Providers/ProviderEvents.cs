@@ -9,14 +9,3 @@ public sealed record FictionalEntityEnrichedEvent(
     string EntitySubType,
     string? UniverseQid);
 
-public sealed record RelationshipDiscoveredEvent(
-    string SubjectQid,
-    string ObjectQid,
-    string RelationshipType,
-    string? UniverseQid);
-
-public sealed record UniverseGraphUpdatedEvent(
-    string UniverseQid,
-    string Label,
-    int EntityCount,
-    int EdgeCount);

@@ -84,7 +84,5 @@ public sealed class DuplicateResolverTests
         public Task ScheduleRetagRetryAsync(Guid assetId, long nextRetryAtEpochSeconds, string error, CancellationToken ct = default) => throw new NotSupportedException();
         public Task MarkRetagFailedAsync(Guid assetId, string error, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SetLibraryIdAsync(Guid id, string? libraryId, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task MarkOrphanedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task ClearOrphanedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

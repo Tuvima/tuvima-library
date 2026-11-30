@@ -588,35 +588,6 @@ public sealed partial class IngestionEngine
     }
 
 
-    /// <summary>
-    /// Extracts author and narrator person references from resolved metadata.
-    /// Returns an empty list if neither field is present.
-    /// </summary>
-    private static IReadOnlyList<PersonReference> ExtractPersonReferences(
-        IReadOnlyDictionary<string, string>? metadata)
-    {
-        if (metadata is null or { Count: 0 })
-        {
-            return [];
-        }
-
-        var refs = new List<PersonReference>();
-
-        if (metadata.TryGetValue(MetadataFieldConstants.Author, out var author) &&
-            !string.IsNullOrWhiteSpace(author))
-        {
-            refs.Add(new PersonReference("Author", author.Trim()));
-        }
-
-        if (metadata.TryGetValue(MetadataFieldConstants.Narrator, out var narrator) &&
-            !string.IsNullOrWhiteSpace(narrator))
-        {
-            refs.Add(new PersonReference("Narrator", narrator.Trim()));
-        }
-
-        return refs;
-    }
-
     /// <summary>True when the entity is a file in a Vault library. Such a file never gets a review item (Videos spec D32).</summary>
     private async Task<bool> IsVaultEntityAsync(Guid entityId, CancellationToken ct) =>
         _vaultHook is not null && await _vaultHook.IsVaultAssetAsync(entityId, ct).ConfigureAwait(false);

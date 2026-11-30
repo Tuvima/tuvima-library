@@ -16,6 +16,4 @@ internal sealed class AlwaysUsableAdministrators : IUsableAdministratorService
 
     public Task<UsableAdministratorStatus> EvaluateForRemoteAsync(CancellationToken ct) =>
         Task.FromResult(new UsableAdministratorStatus(true, true));
-
-    public Task<bool> OnlyThisComputerAdministratorsAsync(CancellationToken ct) => Task.FromResult(false);
 }

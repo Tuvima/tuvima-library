@@ -25,8 +25,6 @@ internal static class PlacementNumbers
 
     internal static readonly string[] Keys = [.. WorkKeys, .. PartKeys];
 
-    internal static bool IsNumberKey(string key) => Keys.Contains(key, StringComparer.OrdinalIgnoreCase);
-
     internal static bool IsWorkKey(string key) => WorkKeys.Contains(key, StringComparer.OrdinalIgnoreCase);
 
     internal static bool IsPartKey(string key) => PartKeys.Contains(key, StringComparer.OrdinalIgnoreCase);

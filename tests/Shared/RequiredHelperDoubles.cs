@@ -158,8 +158,6 @@ internal sealed class NotExportingAssetExportService : IAssetExportService
     public Task ReconcileArtworkAsync(string entityId, string entityType, string assetType, CancellationToken ct = default, bool replaceExistingFile = false) => Task.CompletedTask;
 
     public Task ClearArtworkExportAsync(string entityId, string entityType, string assetType, CancellationToken ct = default) => Task.CompletedTask;
-
-    public Task ReconcileAllArtworkAsync(CancellationToken ct = default) => Task.CompletedTask;
 }
 
 /// <summary>The image lookup finds no extra pictures.</summary>

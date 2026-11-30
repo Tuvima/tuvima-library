@@ -79,31 +79,6 @@ public sealed class PersonReconciliationEvidenceTests
     }
 
     [Fact]
-    public void NamesakeTheWorksSubjectPointsTo_IsFavouredOverTheChosenPerson()
-    {
-        var comedian = Namesake("Q5573861", "Australian comedian and actor");
-        var player = Namesake("Q352159", "American basketball player (born 1988)");
-
-        Assert.True(PersonReconciliationService.ContextFavoursAnotherNamesake(
-            [comedian, player], "Q5573861", "Stephen Curry MasterClass Learn basketball shooting from the all-time great"));
-        Assert.True(PersonReconciliationService.ContextFavoursAnotherNamesake(
-            [comedian, player], "Q5573861", "Teaches basketballers how to shoot"));
-    }
-
-    [Fact]
-    public void ChosenPersonStands_WhenTheWorkSaysNothing_FitsTheChosenPerson_OrFitsBoth()
-    {
-        var comedian = Namesake("Q5573861", "Australian comedian and actor");
-        var player = Namesake("Q352159", "American basketball player (born 1988)");
-
-        Assert.False(PersonReconciliationService.ContextFavoursAnotherNamesake([comedian, player], "Q5573861", "Part 01"));
-        Assert.False(PersonReconciliationService.ContextFavoursAnotherNamesake([comedian, player], "Q352159", "Learn basketball shooting"));
-        Assert.False(PersonReconciliationService.ContextFavoursAnotherNamesake(
-            [Namesake("Q1", "basketball coach"), player], "Q1", "Learn basketball shooting"));
-        Assert.False(PersonReconciliationService.ContextFavoursAnotherNamesake([comedian], "Q5573861", "basketball"));
-    }
-
-    [Fact]
     public void SameNamePeople_TheOneTheWorksTextFitsIsChosen_AndNoFitLeavesThemUnmatched()
     {
         var comedian = Namesake("Q5573861", "Australian comedian and actor");

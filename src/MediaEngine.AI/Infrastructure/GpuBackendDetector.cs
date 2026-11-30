@@ -90,43 +90,6 @@ public sealed class GpuBackendDetector
     }
 
     /// <summary>
-    /// Detect if the system only has an integrated GPU (no dedicated).
-    /// Integrated GPUs should not be used for AI — only for transcoding.
-    /// </summary>
-    public bool IsIntegratedGpuOnly()
-    {
-        // If CUDA is available, it's a dedicated NVIDIA GPU.
-        if (TryDetectCuda(out _))
-        {
-            return false;
-        }
-
-        // Check nvidia-smi — if it works, dedicated NVIDIA present.
-        if (QueryNvidiaSmi() is not null)
-        {
-            return false;
-        }
-
-        // If only Vulkan detected, check if it's Intel integrated.
-        if (TryDetectVulkan(out var name))
-        {
-            if (name is not null && (
-                name.Contains("Intel", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("UHD", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("Iris", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("HD Graphics", StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-
-            // Non-Intel Vulkan GPU — treat as dedicated.
-            return false;
-        }
-
-        return true; // No GPU detected at all.
-    }
-
-    /// <summary>
     /// Query nvidia-smi for the real GPU name. Returns null if unavailable.
     /// </summary>
     private string? QueryNvidiaSmi()

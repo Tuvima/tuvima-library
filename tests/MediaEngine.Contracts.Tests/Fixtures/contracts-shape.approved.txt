@@ -663,11 +663,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AddHou
   Pin: System.String | nullability=nullable | accessors=get,init
   AvatarIcon: System.String | nullability=nullable | accessors=get,init
 
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AdministratorElevationResponse
-  Elevated: System.Boolean | nullability=not-null | accessors=get,init
-  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
-  Error: System.String | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ApplicationCredentialIssuedResponse
   Credential: MediaEngine.Contracts.Authentication.ApplicationCredentialResponse | nullability=not-null | accessors=get,init
   PlaintextCredential: System.String | nullability=not-null | accessors=get,init
@@ -796,16 +791,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AuthSe
   ProfilePending: System.Boolean | nullability=not-null | accessors=get,init
   PasswordChangeRequired: System.Boolean | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AuthorizationAuditEntryResponse
-  EventType: System.String | nullability=not-null | accessors=get,init
-  OccurredAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
-  ActorAccountId: System.Guid? | nullability=nullable | accessors=get,init
-  ActorProfileId: System.Guid? | nullability=nullable | accessors=get,init
-  ActorApplicationId: System.Guid? | nullability=nullable | accessors=get,init
-  SubjectType: System.String | nullability=not-null | accessors=get,init
-  SubjectId: System.String | nullability=not-null | accessors=get,init
-  Changes: System.Collections.Generic.IReadOnlyDictionary<System.String, System.String> | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginExternalIdentityTransactionRequest
   Purpose: System.String | nullability=not-null | accessors=get,init
   Provider: System.String | nullability=not-null | accessors=get,init
@@ -830,14 +815,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginP
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginPasswordResetResponse
   Token: System.String | nullability=nullable | accessors=get,init
-
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BootstrapAdministratorRequest
-  Email: System.String | nullability=not-null | accessors=get,init
-  Password: System.String | nullability=not-null | accessors=get,init
-  DisplayName: System.String | nullability=not-null | accessors=get,init
-  DeviceId: System.String | nullability=not-null | accessors=get,init
-  DeviceName: System.String | nullability=not-null | accessors=get,init
-  Client: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ChangeAccountEmailRequest
   Email: System.String | nullability=not-null | accessors=get,init
@@ -889,10 +866,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Client
   BackupProfileId: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ClientIngressValues
-
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.CompletePasskeyElevationRequest
-  CredentialJson: System.String | nullability=not-null | accessors=get,init
-  State: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.CompletePasskeyLoginRequest
   CredentialJson: System.String | nullability=not-null | accessors=get,init
@@ -1016,9 +989,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Device
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.DisableTwoStepRequest
   Code: System.String | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ElevateAdministratorRequest
-  Secret: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.EnableTwoStepRequest
   Code: System.String | nullability=not-null | accessors=get,init
@@ -6307,10 +6277,6 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewSharedTr
   SourceCleanupRequired: System.Boolean | nullability=not-null | accessors=get,init
   AlreadyShared: System.Boolean | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewSharedTransferRequest
-  DestinationKind: System.String | nullability=not-null | accessors=get,init
-  FolderName: System.String | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewSharedTransferResultDto
   ItemId: System.Guid | nullability=not-null | accessors=get,init
   State: System.String | nullability=not-null | accessors=get,init
@@ -8959,17 +8925,6 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.QueueEncodeRequest
   ProfileKey: System.String | nullability=not-null | accessors=get,init
   ScheduledFor: System.DateTimeOffset? | nullability=nullable | accessors=get,init
 
-MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReaderManifestDto
-  AssetId: System.Guid | nullability=not-null | accessors=get,init
-  Client: System.String | nullability=not-null | accessors=get,init
-  MediaType: System.String | nullability=not-null | accessors=get,init
-  ReaderKind: System.String | nullability=not-null | accessors=get,init
-  ResourceBaseUrl: System.String | nullability=nullable | accessors=get,init
-  PageCount: System.Int32? | nullability=nullable | accessors=get,init
-  Chapters: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.PlaybackChapterDto> | nullability=not-null | accessors=get,init
-  Resume: MediaEngine.Contracts.Playback.PlaybackResumeDto | nullability=nullable | accessors=get,init
-  Warnings: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingPreferenceValues
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSettingsDto
@@ -10109,16 +10064,6 @@ MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.UserStateResponse
   ExtendedProperties: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,init
   Revision: System.Int64 | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.AlignmentJobDto
-  Id: System.Guid | nullability=not-null | accessors=get,set
-  EbookAssetId: System.Guid | nullability=not-null | accessors=get,set
-  AudiobookAssetId: System.Guid | nullability=not-null | accessors=get,set
-  Status: MediaEngine.Domain.Enums.AlignmentJobStatus | nullability=not-null | accessors=get,set
-  AlignmentData: System.String | nullability=nullable | accessors=get,set
-  ErrorMessage: System.String | nullability=nullable | accessors=get,set
-  CreatedAt: System.DateTime | nullability=not-null | accessors=get,set
-  CompletedAt: System.DateTime? | nullability=nullable | accessors=get,set
-
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.ComicPageDto
   Number: System.Int32 | nullability=not-null | accessors=get,init
   Width: System.Int32 | nullability=not-null | accessors=get,init
@@ -10129,9 +10074,6 @@ MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.ComicPageListDto
   RightToLeft: System.Boolean | nullability=not-null | accessors=get,init
   Widths: System.Collections.Generic.IReadOnlyList<System.Int32> | nullability=not-null | accessors=get,init
   Pages: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Reading.ComicPageDto> | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.CreateAlignmentRequestDto
-  AudiobookAssetId: System.Guid | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.CreatePageBookmarkRequestDto
   Page: System.Int32 | nullability=not-null | accessors=get,init
@@ -10243,9 +10185,6 @@ MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.UpdateReaderStatisti
   WordsRead: System.Int64 | nullability=not-null | accessors=get,init
   SessionsCount: System.Int32 | nullability=not-null | accessors=get,init
   AvgWordsPerMinute: System.Double | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.AiReadyEvent
-  ReadyAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.AutoOrganizedIngestionCompletedEvent
   Path: System.String | nullability=not-null | accessors=get,init

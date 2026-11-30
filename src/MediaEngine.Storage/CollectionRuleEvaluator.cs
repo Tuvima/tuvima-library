@@ -350,9 +350,6 @@ public sealed class CollectionRuleEvaluator
         }
     }
 
-    public static IReadOnlyList<CollectionRulePredicate> ParseRules(string? ruleJson) =>
-        ParseDefinition(ruleJson).AllConditions;
-
     private (string? sql, List<(string name, object value)> parameters) TranslatePredicate(
         CollectionRulePredicate pred, ref int paramIdx, Guid? viewerProfileId)
     {

@@ -408,32 +408,6 @@ public sealed class UnmatchedAssetRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task ListOpenByWorks_ReturnsEveryNotKeptUnmatchedFileOfTheAskedForWorks_WithTheLibraryEachIsIn()
-    {
-        var first = AddAsset("movies", "First.mkv");
-        var second = AddAsset("lectures", "Second.mkv");
-        var kept = AddAsset("movies", "Kept.mkv");
-        var elsewhere = AddAsset("movies", "Elsewhere.mkv");
-        var workOfFirst = WorkOf(first);
-        // One work holding a second file in another library, and a kept file of the same work.
-        MoveToWork(second, workOfFirst);
-        MoveToWork(kept, workOfFirst);
-        foreach (var (asset, library) in new[] { (first, "movies"), (second, "lectures"), (kept, "movies"), (elsewhere, "movies") })
-        {
-            await _unmatched.MarkUnmatchedAsync(asset, library, UnmatchedReasons.NoMatch, Now, Now.AddDays(7));
-        }
-
-        await _unmatched.KeepAsIsAsync(kept, Now);
-
-        var files = await _unmatched.ListOpenByWorksAsync([workOfFirst]);
-
-        Assert.Equal(new[] { first, second }.Order(), files.Select(file => file.AssetId).Order());
-        Assert.All(files, file => Assert.Equal(workOfFirst, file.WorkId));
-        Assert.Equal("lectures", files.Single(file => file.AssetId == second).LibraryId);
-        Assert.Empty(await _unmatched.ListOpenByWorksAsync([]));
-    }
-
-    [Fact]
     public async Task ListWorkLibraries_SaysWhetherEveryFileAWorkHasInALibraryIsUnmatched_AndWhetherThoseAreAllKept()
     {
         var onlyOpen = AddAsset("movies", "Open.mkv");

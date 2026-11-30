@@ -107,25 +107,6 @@ public sealed class UserStateRepository : IUserStateStore
     }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<UserState>> FindByContentHashAsync(
-        string contentHash, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        ArgumentException.ThrowIfNullOrWhiteSpace(contentHash);
-
-        using var conn = _db.CreateConnection();
-        var rows = conn.Query<UserStateRow>("""
-            SELECT user_id AS UserId, asset_id AS AssetId, content_hash AS ContentHash,
-                   progress_pct AS ProgressPct, last_accessed AS LastAccessed,
-                   extended_properties AS ExtendedProperties, revision AS Revision
-            FROM   user_states
-            WHERE  content_hash = @contentHash
-            """, new { contentHash }).AsList();
-
-        return Task.FromResult<IReadOnlyList<UserState>>(rows.Select(MapRow).ToList());
-    }
-
-    /// <inheritdoc/>
     public Task<IReadOnlyList<UserState>> GetRecentAsync(
         Guid userId, int limit = 50, CancellationToken ct = default) => GetRecentAuthorizedAsync(userId, null, limit, ct);
 

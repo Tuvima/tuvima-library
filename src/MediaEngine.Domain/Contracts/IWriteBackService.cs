@@ -13,14 +13,6 @@ namespace MediaEngine.Domain.Contracts;
 /// </summary>
 public interface IWriteBackService
 {
-    /// <summary>
-    /// Writes current canonical metadata into the physical file for the given asset.
-    /// No-op if write-back is disabled or no tagger supports the file format.
-    /// </summary>
-    /// <param name="assetId">The <c>media_assets.id</c> identifying the file.</param>
-    /// <param name="trigger">The write-back trigger (e.g. "auto_match", "manual_override", "universe_enrichment").</param>
-    /// <param name="ct">Cancellation token.</param>
-    Task WriteMetadataAsync(Guid assetId, string trigger, CancellationToken ct = default);
 }
 
 /// <summary>Outcome-bearing contract for durable write-back dispatch.</summary>

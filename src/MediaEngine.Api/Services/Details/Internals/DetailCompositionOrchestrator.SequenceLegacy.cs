@@ -80,51 +80,6 @@ internal sealed partial class DetailCompositionOrchestrator
             .ToList();
     }
 
-    private static List<SequenceItemViewModel> AddMissingSequencePlaceholders(
-        IReadOnlyList<SequenceItemViewModel> items,
-        DetailEntityType entityType)
-    {
-        var numbered = items
-            .Where(item => item.PositionNumber.HasValue && item.PositionNumber.Value > 0)
-            .GroupBy(item => item.PositionNumber!.Value)
-            .ToDictionary(group => group.Key, group => group.First());
-        var unnumbered = items
-            .Where(item => !item.PositionNumber.HasValue || item.PositionNumber.Value <= 0)
-            .OrderBy(item => item.Title, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        if (numbered.Count == 0)
-        {
-            return unnumbered;
-        }
-
-        var max = numbered.Keys.Max();
-        var filled = new List<SequenceItemViewModel>(max);
-        for (var position = 1; position <= max; position++)
-        {
-            if (numbered.TryGetValue(position, out var existing))
-            {
-                filled.Add(existing);
-                continue;
-            }
-
-            filled.Add(new SequenceItemViewModel
-            {
-                Id = $"missing-{position}",
-                EntityType = entityType,
-                Title = "Missing from library",
-                PositionNumber = position,
-                PositionSort = position,
-                PositionLabel = position.ToString(),
-                IsOwned = false,
-                ProgressState = LibraryProgressState.Unknown,
-            });
-        }
-
-        filled.AddRange(unnumbered);
-        return filled;
-    }
-
     private static List<SequenceItemViewModel> SortSequenceItems(IEnumerable<SequenceItemViewModel> items)
         => items
             .OrderBy(item => SequenceScopeSort(item.MembershipScope))
@@ -157,28 +112,6 @@ internal sealed partial class DetailCompositionOrchestrator
             .ToArray());
 
         return string.Join(' ', normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-    }
-
-    private static string? NormalizeSequenceContainerTitleForOptionMatch(string? value)
-    {
-        var normalized = NormalizeSeriesTitle(value);
-        if (string.IsNullOrWhiteSpace(normalized))
-        {
-            return normalized;
-        }
-
-        var words = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
-        if (words.Count > 1 && string.Equals(words[0], "the", StringComparison.OrdinalIgnoreCase))
-        {
-            words.RemoveAt(0);
-        }
-
-        while (words.Count > 1 && IsGenericSequenceContainerWord(words[^1]))
-        {
-            words.RemoveAt(words.Count - 1);
-        }
-
-        return words.Count == 0 ? normalized : string.Join(' ', words);
     }
 
     private static bool IsGenericSequenceContainerWord(string value)

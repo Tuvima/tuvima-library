@@ -2278,9 +2278,6 @@ public static partial class MetadataEndpoints
                    ct).ConfigureAwait(false) == CatalogueResourceAccess.Allowed;
     }
 
-    private static bool IsContainerEditorMediaType(string? mediaType) =>
-        NormalizeEditorMediaType(mediaType) is "TV" or "Music" or "Books" or "Audiobooks" or "Comics";
-
     private static bool IsContainerEditorLaunch(EditorLaunchContext launch) =>
         NormalizeEditorMediaType(launch.MediaType) switch
         {
@@ -3092,34 +3089,6 @@ public static partial class MetadataEndpoints
             "" => "Books",
             var value => value,
         };
-
-    private static Guid? TryParseGuid(string? value) =>
-        Guid.TryParse(value, out var parsed) ? parsed : null;
-
-    private static void AddParsedGuid(List<Guid> ids, string? value)
-    {
-        if (Guid.TryParse(value, out var parsed) && !ids.Contains(parsed))
-        {
-            ids.Add(parsed);
-        }
-    }
-
-    private static async Task<string?> ResolveAssetWikidataQidAsync(
-        Guid entityId,
-        IWorkRepository workRepo,
-        ICanonicalValueRepository canonicalRepo,
-        CancellationToken ct)
-    {
-        var lineage = await workRepo.GetLineageByAssetAsync(entityId, ct);
-        var qidEntityId = lineage?.WorkId ?? entityId;
-        var canonicals = await canonicalRepo.GetByEntityAsync(qidEntityId, ct);
-
-        return canonicals
-            .FirstOrDefault(c => c.Key is "wikidata_qid"
-                && !string.IsNullOrEmpty(c.Value)
-                && !c.Value.StartsWith("NF", StringComparison.OrdinalIgnoreCase))
-            ?.Value;
-    }
 
     internal static string BuildArtworkVariantStreamUrl(Guid variantId) =>
         $"/stream/artwork/{variantId}";

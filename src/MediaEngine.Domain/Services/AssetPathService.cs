@@ -319,9 +319,6 @@ public sealed class AssetPathService
     public static string GetMediaFileLogoPath(string mediaFilePath) =>
         BuildSiblingPath(mediaFilePath, "logo", ".png");
 
-    public static string GetMediaFileHeroPath(string mediaFilePath) =>
-        BuildSiblingPath(mediaFilePath, "hero", ".jpg");
-
     public static string GetMediaFileThumbPath(string mediaFilePath) =>
         BuildSiblingPath(mediaFilePath, "poster-thumb", ".jpg");
 
@@ -357,40 +354,6 @@ public sealed class AssetPathService
 
         var normalizedExtension = NormalizeExtension(extension);
         return BuildSiblingPath(mediaFilePath, $"{artKind}-{variantId:N}", normalizedExtension);
-    }
-
-    public static string GetFolderArtworkVariantPath(
-        string folderPath,
-        string assetType,
-        Guid variantId,
-        string extension)
-    {
-        if (string.IsNullOrWhiteSpace(folderPath))
-        {
-            throw new ArgumentException("Folder path is required.", nameof(folderPath));
-        }
-
-        if (variantId == Guid.Empty)
-        {
-            throw new ArgumentException("Variant id is required.", nameof(variantId));
-        }
-
-        if (string.IsNullOrWhiteSpace(extension))
-        {
-            throw new ArgumentException("File extension is required.", nameof(extension));
-        }
-
-        var artKind = assetType.Trim() switch
-        {
-            "CoverArt" => "poster",
-            "Background" => "fanart",
-            "Logo" => "logo",
-            "SeasonPoster" => "poster",
-            "SeasonThumb" => "thumb",
-            _ => throw new ArgumentOutOfRangeException(nameof(assetType), assetType, "Unsupported folder artwork type."),
-        };
-
-        return Path.Combine(folderPath, $"{artKind}-{variantId:N}{NormalizeExtension(extension)}");
     }
 
     private static string BuildSiblingPath(string mediaFilePath, string artKind, string extension)

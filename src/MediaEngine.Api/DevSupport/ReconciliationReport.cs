@@ -62,27 +62,6 @@ public sealed class ReconciliationReport
                       && !string.IsNullOrWhiteSpace(i.ActualTrigger)
                       && !string.Equals(i.ExpectedTrigger, i.ActualTrigger, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// Renders the report as a basic HTML fragment with a summary header
-    /// and one table per status group. Designed to be embedded inside the
-    /// existing integration test HTML report — no &lt;html&gt; wrapper.
-    /// </summary>
-    public string ToHtml()
-    {
-        var sb = new StringBuilder();
-        sb.Append("<section class=\"reconciliation\">");
-        sb.Append("<h2>Reconciliation</h2>");
-        sb.Append($"<p><strong>{Matched}</strong>/<strong>{Total}</strong> seed fixtures matched their expected outcome ({Mismatched} mismatch{(Mismatched == 1 ? "" : "es")}).</p>");
-
-        AppendGroup(sb, "Matched", MatchedExpected());
-        AppendGroup(sb, "Unexpected Review", UnexpectedReview());
-        AppendGroup(sb, "Unexpected Identified", UnexpectedIdentified());
-        AppendGroup(sb, "Wrong Trigger", WrongTrigger());
-
-        sb.Append("</section>");
-        return sb.ToString();
-    }
-
     /// <summary>Returns the report as a JSON document for API responses.</summary>
     public string ToJson() => JsonSerializer.Serialize(new
     {

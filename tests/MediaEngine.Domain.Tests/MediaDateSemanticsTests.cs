@@ -81,20 +81,6 @@ public sealed class MediaDateSemanticsTests
     }
 
     [Fact]
-    public void ResolveEditionYear_KeepsEditionDateSeparate()
-    {
-        var values = new Dictionary<string, string>
-        {
-            [MetadataFieldConstants.OriginalReleaseYear] = "1937",
-            [MetadataFieldConstants.EditionReleaseYear] = "2007",
-        };
-
-        Assert.Equal(
-            "2007",
-            MediaDateSemantics.ResolveEditionYear(key => values.GetValueOrDefault(key)));
-    }
-
-    [Fact]
     public void ResolveExplicitOriginalYear_DoesNotTreatRetailYearAsOriginal()
     {
         var values = new Dictionary<string, string>

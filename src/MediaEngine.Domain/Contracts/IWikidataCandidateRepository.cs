@@ -17,9 +17,6 @@ public interface IWikidataCandidateRepository
     /// <summary>Returns all candidates for a given job, ordered by score descending.</summary>
     Task<IReadOnlyList<WikidataBridgeCandidate>> GetByJobAsync(Guid jobId, CancellationToken ct = default);
 
-    /// <summary>Returns the accepted candidate for a job (outcome = "AutoAccepted").</summary>
-    Task<WikidataBridgeCandidate?> GetSelectedAsync(Guid jobId, CancellationToken ct = default);
-
     /// <summary>Returns a single candidate by its primary key.</summary>
     Task<WikidataBridgeCandidate?> GetByIdAsync(Guid candidateId, CancellationToken ct = default);
 }

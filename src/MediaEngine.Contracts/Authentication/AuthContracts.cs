@@ -15,16 +15,6 @@ public sealed record SignInMethodsResponse(
     [property: JsonPropertyName("external_providers")] IReadOnlyList<AccountExternalProviderResponse> ExternalProviders,
     [property: JsonPropertyName("invitation_code")] bool InvitationCode);
 
-public sealed class BootstrapAdministratorRequest
-{
-    [JsonPropertyName("email")] public string Email { get; init; } = string.Empty;
-    [JsonPropertyName("password")] public string Password { get; init; } = string.Empty;
-    [JsonPropertyName("display_name")] public string DisplayName { get; init; } = "Administrator";
-    [JsonPropertyName("device_id")] public string DeviceId { get; init; } = string.Empty;
-    [JsonPropertyName("device_name")] public string DeviceName { get; init; } = string.Empty;
-    [JsonPropertyName("client")] public string Client { get; init; } = "Dashboard";
-}
-
 /// <summary>Asks the Engine to sign in the account that works only on this computer (no password).</summary>
 public sealed class ThisComputerSignInRequest
 {
@@ -267,24 +257,11 @@ public sealed record CompletePasskeyRegistrationRequest(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("original_client_ingress")] string OriginalClientIngress = ClientIngressValues.Remote,
     [property: JsonPropertyName("original_client_is_https")] bool OriginalClientIsHttps = false);
-public sealed record CompletePasskeyElevationRequest(
-    [property: JsonPropertyName("credential_json")] string CredentialJson,
-    [property: JsonPropertyName("state")] string State);
 public sealed record PasskeyCredentialResponse(
     [property: JsonPropertyName("credential_id")] string CredentialId,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt,
     [property: JsonPropertyName("backed_up")] bool BackedUp);
-
-public sealed class ElevateAdministratorRequest
-{
-    [JsonPropertyName("secret")] public string Secret { get; init; } = string.Empty;
-}
-
-public sealed record AdministratorElevationResponse(
-    [property: JsonPropertyName("elevated")] bool Elevated,
-    [property: JsonPropertyName("expires_at")] DateTimeOffset? ExpiresAt,
-    [property: JsonPropertyName("error")] string? Error = null);
 
 /// <summary>
 /// A new invitation. <c>code</c> is shown as <c>XXXXX-XXXXX</c> and is never available again. <c>public_address</c>

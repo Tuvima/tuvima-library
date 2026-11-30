@@ -34,9 +34,3 @@ public static class WorkWikidataMatchSource
     public const string User = "user";
 }
 
-public static class WorkIdentityMatchLevel
-{
-    public const string Work = "work";
-    public const string Edition = "edition";
-    public const string RetailOnly = "retail_only";
-}

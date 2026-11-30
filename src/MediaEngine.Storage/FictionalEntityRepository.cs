@@ -632,21 +632,6 @@ public sealed class FictionalEntityRepository : IFictionalEntityRepository
     }
 
     /// <inheritdoc/>
-    public Task UpdateRevisionAsync(Guid entityId, long revisionId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        conn.Execute("""
-            UPDATE fictional_entities
-            SET    wikidata_revision_id = @revisionId
-            WHERE  id = @entityId;
-            """,
-            new { entityId, revisionId });
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc/>
     public Task<IReadOnlyList<FictionalEntity>> GetStaleEntitiesAsync(
         int staleAfterDays, int limit, CancellationToken ct = default)
     {

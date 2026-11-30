@@ -529,7 +529,6 @@ public sealed class LibrarySaveKindRulesEndpointTests : IDisposable
 
         public Task MarkUnmatchedAsync(Guid assetId, string libraryId, string reason, DateTimeOffset now, DateTimeOffset nextRetryAt, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<MediaEngine.Domain.Models.UnmatchedWorkLibrary>> ListWorkLibrariesAsync(IReadOnlyCollection<Guid> workIds, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<MediaEngine.Domain.Models.UnmatchedWorkFile>> ListOpenByWorksAsync(IReadOnlyCollection<Guid> workIds, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<MediaEngine.Domain.Models.UnmatchedAsset>> ListByAssetsAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<MediaEngine.Domain.Models.UnmatchedAsset?> GetAsync(Guid assetId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> ClearAsync(Guid assetId, CancellationToken ct = default) => throw new NotSupportedException();

@@ -488,13 +488,6 @@ public static class CollectionResponseFormatting
         string? AccentColor,
         List<string> DominantColors);
 
-    public sealed class AssetPaletteRow
-    {
-        public string? PrimaryHex { get; init; }
-        public string? SecondaryHex { get; init; }
-        public string? AccentHex { get; init; }
-    }
-
     public static IReadOnlyList<ContentGroupDto> NormalizeSystemViewGroups(
         IReadOnlyList<ContentGroupDto> groups,
         string? mediaType,
@@ -607,19 +600,6 @@ public static class CollectionResponseFormatting
         => string.Equals(mediaType, "Music", StringComparison.OrdinalIgnoreCase)
            && string.Equals(groupField, "album", StringComparison.OrdinalIgnoreCase);
 
-    public sealed class MusicSystemViewGroupRow
-    {
-        public string GroupName { get; init; } = string.Empty;
-        public string? Creator { get; init; }
-        public int WorkCount { get; init; }
-        public int DistinctTitleCount { get; init; }
-        public int AlbumCount { get; init; }
-        public Guid? FirstAssetId { get; init; }
-        public string? Year { get; init; }
-        public string? Description { get; init; }
-        public string? CoverAspectClass { get; init; }
-    }
-
     public static int CountDistinctWorkTitles(IEnumerable<Work> works)
     {
         var titles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -669,8 +649,6 @@ public static class CollectionResponseFormatting
         score += string.IsNullOrWhiteSpace(group.Creator) ? 0 : 2;
         return score + group.WorkCount;
     }
-
-    public static Guid CreateDeterministicSystemViewGroupId(string value) => Hashing.DeterministicGuid(value);
 
     /// <summary>
     /// Lineage-aware variant of <see cref="ResolveEntityMetadata"/> used by the

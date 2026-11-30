@@ -162,12 +162,6 @@ public sealed class AiSettings
         return ModelCatalog.Values.FirstOrDefault(entry =>
             string.Equals(entry.File, definition.File, StringComparison.OrdinalIgnoreCase));
     }
-
-    public AiRoleRequirement? GetRequirementForRole(Domain.Enums.AiModelRole role)
-    {
-        var key = AiModelDefinitions.ToRoleKey(role);
-        return RoleRequirements.TryGetValue(key, out var requirement) ? requirement : null;
-    }
 }
 
 /// <summary>Model definitions by role (text_fast, text_quality, audio).</summary>

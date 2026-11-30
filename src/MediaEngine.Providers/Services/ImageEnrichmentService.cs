@@ -1602,16 +1602,6 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         }
     }
 
-    private static void MergeCounts(Dictionary<string, int> target, IReadOnlyDictionary<string, int> source)
-    {
-        foreach (var (type, count) in source)
-        {
-            if (count > 0)
-            {
-                target[type] = target.GetValueOrDefault(type) + count;
-            }
-        }
-    }
     private static void AddDiagnostic(List<CanonicalValue> values, Guid id, string key, string? value, DateTimeOffset now, Guid providerId)
     {
         if (!string.IsNullOrWhiteSpace(value))

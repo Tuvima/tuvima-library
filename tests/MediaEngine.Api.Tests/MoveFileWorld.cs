@@ -245,9 +245,6 @@ internal sealed class MoveFileWorld : IDisposable
 
         public Func<Guid, string>? PathOf { get; set; }
 
-        public Task WriteMetadataAsync(Guid assetId, string trigger, CancellationToken ct = default) =>
-            WriteMetadataWithOutcomeAsync(assetId, trigger, ct);
-
         public Task<WriteBackOutcome> WriteMetadataWithOutcomeAsync(Guid assetId, string trigger, CancellationToken ct = default)
         {
             Calls.Add((assetId, trigger, PathOf?.Invoke(assetId) ?? string.Empty));

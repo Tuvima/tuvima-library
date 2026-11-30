@@ -59,11 +59,6 @@ public interface IEntityRelationshipRepository
         string value,
         CancellationToken ct = default);
 
-    /// <summary>Load normalized qualifiers for one fact.</summary>
-    Task<IReadOnlyList<EntityRelationshipQualifier>> GetQualifiersAsync(
-        Guid relationshipId,
-        CancellationToken ct = default);
-
     /// <summary>
     /// Delete the facts with the given statement keys, with their qualifiers. Returns how many facts were removed.
     /// </summary>
