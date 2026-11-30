@@ -754,9 +754,6 @@ public sealed class UIOrchestratorService : IAsyncDisposable
     /// </summary>
     public event Action<LibraryItemsRemovedEvent>? OnLibraryItemsRemoved;
 
-    /// <summary>The Engine finished a step of its follow-up work on an item (a provider's details arrived); the saved ribbon names it.</summary>
-    public event Action<HydrationStageCompletedEvent>? OnHydrationStageCompleted;
-
     /// <summary>Fires on every re-tag sweep progress tick broadcast by the Engine.</summary>
     public event Action<RetagSweepProgressEvent>? OnRetagSweepProgress;
 
@@ -1540,17 +1537,6 @@ public sealed class UIOrchestratorService : IAsyncDisposable
             RaiseLibraryItemsRemoved(ev);
         });
 
-        // -- "WatchFolderActive" -----------------------------------------------
-        // The Watch Folder has been updated; notify state container so interested
-        // components (e.g. Settings page connection indicator) can react.
-        _hubConnection.On<WatchFolderActiveEvent>(SignalREvents.WatchFolderActive, ev =>
-        {
-            _logger.LogInformation(
-                "Intercom ? WatchFolderActive: Dir={Dir} At={At}",
-                ev.WatchDirectory, ev.ActivatedAt);
-            _state.PushWatchFolderActive(ev);
-        });
-
         // -- "ReviewItemCreated" ----------------------------------------------
         // A new review item was created by the hydration pipeline.
         _hubConnection.On<ReviewItemCreatedEvent>(SignalREvents.ReviewItemCreated, ev =>
@@ -1570,17 +1556,6 @@ public sealed class UIOrchestratorService : IAsyncDisposable
                 ev.ReviewItemId, ev.Status);
             _ = RefreshReviewCountSnapshotAsync();
             _state.Invalidate();
-        });
-
-        // -- "HydrationStageCompleted" ----------------------------------------
-        // A pipeline stage completed  -  metadata may have changed.
-        _hubConnection.On<HydrationStageCompletedEvent>(SignalREvents.HydrationStageCompleted, ev =>
-        {
-            _logger.LogDebug(
-                "Intercom ? HydrationStageCompleted: EntityId={Id} Stage={Stage} Claims={Claims}",
-                ev.EntityId, ev.Stage, ev.ClaimsAdded);
-            _state.Invalidate();
-            RaiseHydrationStageCompleted(ev);
         });
 
         // -- "FolderHealthChanged" -------------------------------------------
@@ -1715,8 +1690,6 @@ public sealed class UIOrchestratorService : IAsyncDisposable
 
     /// <summary>Tells every open screen that titles were deleted; the live handler and tests share this one way to raise the event.</summary>
     internal void RaiseLibraryItemsRemoved(LibraryItemsRemovedEvent removed) => OnLibraryItemsRemoved?.Invoke(removed);
-
-    internal void RaiseHydrationStageCompleted(HydrationStageCompletedEvent stage) => OnHydrationStageCompleted?.Invoke(stage);
 
     internal void SetEngineConnectionState(EngineConnectionState state)
     {

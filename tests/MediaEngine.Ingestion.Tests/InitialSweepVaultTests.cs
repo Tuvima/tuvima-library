@@ -46,8 +46,6 @@ public sealed class InitialSweepVaultTests : IDisposable
 
         Assert.Equal(1, result.FilesDiscovered);
         Assert.Equal([Path.Combine(_ordinaryFolder, "Dune.mkv")], hasher.Paths);
-        var started = Assert.Single(publisher.Payloads.OfType<InitialSweepStartedEvent>());
-        Assert.Equal([_ordinaryFolder], started.Roots);
         Assert.DoesNotContain(logger.Lines, line => line.Contains("private", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(logger.Lines, line => line.Contains("one.mkv", StringComparison.OrdinalIgnoreCase));
     }

@@ -125,14 +125,6 @@ builder.Services.AddResponseCompression(options =>
     options.Providers.Add<BrotliCompressionProvider>();
     options.Providers.Add<GzipCompressionProvider>();
 });
-builder.Services.AddOutputCache(options =>
-{
-    options.AddPolicy("display-read", policy => policy
-        .Expire(TimeSpan.FromSeconds(5))
-        .SetVaryByQuery("*")
-        .SetVaryByHeader("Authorization", TuvimaAuthDefaults.SessionHeader)
-        .Tag("display"));
-});
 ConfigurationManager config = builder.Configuration;
 string configDirectory =
     Environment.GetEnvironmentVariable("TUVIMA_CONFIG_DIR")
@@ -475,7 +467,6 @@ builder.Services.AddScoped<IAccountAccessDecisionService, AccountAccessDecisionS
 builder.Services.AddScoped<ISelfServiceAuthorizationService>(sp => (AccountAccessDecisionService)sp.GetRequiredService<IAccountAccessDecisionService>());
 builder.Services.AddScoped<MediaEngine.Domain.Contracts.IAuthorizationEvaluator, MediaEngine.Api.Security.AuthorizationEvaluator>();
 builder.Services.AddScoped<CatalogueResourceAuthorizationService>();
-builder.Services.AddSingleton<IAuthorizationInvalidationService, AuthorizationInvalidationService>();
 builder.Services.AddSingleton<IAuthorizationAuditWriter, AuthorizationAuditWriter>();
 builder.Services.AddSingleton(new DashboardServiceCredentialOptions(configDirectory));
 builder.Services.AddSingleton<DashboardServiceCredentialRecognizer>();
@@ -649,7 +640,6 @@ if (realMediaRun is not null)
     app.UseRealMediaProtection();
 }
 #endif
-app.UseOutputCache();
 app.UseMiddleware<IntercomTokenAuthenticationMiddleware>();
 app.UseMiddleware<InteractiveRequestTrackingMiddleware>();
 // Vault routes answer "not found" to a locked caller before any query value or body is read (Videos spec D17).

@@ -69,7 +69,6 @@ public sealed class ApplicationEventProjectionPublisher(
             (SignalREvents.MediaRemoved, MediaRemovedEvent e) => await LibraryDraftAsync(
                 "library.item_removed", e.AssetId, null, "removed", now, ct, provenance: EmbeddedProvenance(e)).ConfigureAwait(false),
             (SignalREvents.MetadataHarvested, MetadataHarvestedEvent e) => await MetadataDraftAsync(e.EntityId, e.ProviderName, e.UpdatedFields, now, ct).ConfigureAwait(false),
-            (SignalREvents.HydrationStageCompleted, HydrationStageCompletedEvent e) => await MetadataDraftAsync(e.EntityId, e.ProviderName, [], now, ct, e.Stage).ConfigureAwait(false),
             (SignalREvents.ReviewItemCreated, ReviewItemCreatedEvent e) => await ReviewDraftAsync(e.ReviewItemId, e.EntityId, e.Trigger, now, ct).ConfigureAwait(false),
             _ => null,
         };
@@ -78,7 +77,6 @@ public sealed class ApplicationEventProjectionPublisher(
     private static string? EventPath<T>(T value) where T : notnull => value switch
     {
         IngestionStartedEvent e => e.FilePath,
-        IngestionHashedEvent e => e.FilePath,
         IngestionCompletedEvent e => e.FilePath,
         AutoOrganizedIngestionCompletedEvent e => e.Path,
         IngestionFailedEvent e => e.FilePath,

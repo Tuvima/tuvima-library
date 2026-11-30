@@ -698,7 +698,7 @@ public sealed class UserDeletionTests
             world.Mutations = AccountSetupKit.Attach(new AccountAccessMutationService(
                 world.Accounts,
                 world.Access, identities, world.Profiles, world._configuration,
-                new RealDecisions(), new AllowEvaluator(), new NoOpInvalidation(), world.Audit,
+                new RealDecisions(), new AllowEvaluator(), world.Audit,
                 identity, world.Photos, TimeProvider.System, new AlwaysUsableAdministrators(), gate ?? new AuthenticationPolicyMutationGate(), world.Log,
                 world.Households),
                 world.Accounts, world.Access, identity);
@@ -917,13 +917,5 @@ public sealed class UserDeletionTests
         public ValueTask<AuthorizationDecision> EvaluateAsync(RequestAuthority authority,
             AuthorizationRequirement requirement, ResourceAuthorizationContext? resource,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(AuthorizationDecision.Allow());
-    }
-
-    private sealed class NoOpInvalidation : IAuthorizationInvalidationService
-    {
-        public ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateGrantAsync(Guid accountId, Guid profileId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 }
