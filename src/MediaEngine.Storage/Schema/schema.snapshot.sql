@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0094 drop_unused_tables).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0095 drop_deferred_enrichment_queue).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -685,17 +685,6 @@ CREATE TABLE data_store_upgrades (
     applied_at     TEXT    NOT NULL,
     engine_version TEXT    NOT NULL
 );
-
-CREATE TABLE deferred_enrichment_queue (
-    id           BLOB NOT NULL PRIMARY KEY,
-    entity_id    BLOB NOT NULL,
-    wikidata_qid TEXT,
-    media_type   TEXT NOT NULL,
-    hints_json   TEXT,
-    created_at   TEXT NOT NULL,
-    status       TEXT NOT NULL DEFAULT 'Pending',
-    processed_at TEXT
-, failure_type TEXT, failed_provider_name TEXT);
 
 CREATE TABLE device_downloads (
     device_id    BLOB NOT NULL REFERENCES client_devices(id) ON DELETE CASCADE,
@@ -3465,16 +3454,6 @@ CREATE INDEX idx_collections_universe_qid ON collections(universe_qid);
 
 CREATE INDEX idx_cva_key_qid
     ON canonical_value_arrays(key, value_qid);
-
-CREATE INDEX idx_deferred_queue_created
-    ON deferred_enrichment_queue(created_at);
-
-CREATE INDEX idx_deferred_queue_failure_type
-    ON deferred_enrichment_queue(failure_type)
-    WHERE failure_type IS NOT NULL;
-
-CREATE INDEX idx_deferred_queue_status
-    ON deferred_enrichment_queue(status);
 
 CREATE INDEX idx_device_downloads_device_profile
     ON device_downloads(device_id, profile_id, stored_at);
