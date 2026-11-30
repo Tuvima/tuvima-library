@@ -1,0 +1,87 @@
+# The plugin contract: the assembly plugins reference and its public types (kind and full name).
+# Manifest keys that name a plugin's own entry point (entry_assembly, entry_type) are in PluginManifest.
+# Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
+assembly MediaEngine.Plugins
+# 82 public types
+class MediaEngine.Plugins.PluginAiOptions
+class MediaEngine.Plugins.PluginAiPermission
+class MediaEngine.Plugins.PluginCapabilityDescriptor
+class MediaEngine.Plugins.PluginCredential
+class MediaEngine.Plugins.PluginCredentialSet
+class MediaEngine.Plugins.PluginDeclaredAction
+class MediaEngine.Plugins.PluginDeliveryResult
+class MediaEngine.Plugins.PluginDeviceSignIn
+class MediaEngine.Plugins.PluginDisplayContribution
+class MediaEngine.Plugins.PluginEvent
+class MediaEngine.Plugins.PluginGroupListDefinition
+class MediaEngine.Plugins.PluginHealthResult
+class MediaEngine.Plugins.PluginLimitExceededException
+class MediaEngine.Plugins.PluginLinks
+class MediaEngine.Plugins.PluginLoreEntity
+class MediaEngine.Plugins.PluginLoreRelationship
+class MediaEngine.Plugins.PluginLoreSource
+class MediaEngine.Plugins.PluginLoreSourceCandidate
+class MediaEngine.Plugins.PluginManifest
+class MediaEngine.Plugins.PluginManifestLinks
+class MediaEngine.Plugins.PluginMediaAssetContext
+class MediaEngine.Plugins.PluginNetworkDestination
+class MediaEngine.Plugins.PluginOutboxItem
+class MediaEngine.Plugins.PluginPlaybackSegment
+class MediaEngine.Plugins.PluginPlayedTrack
+class MediaEngine.Plugins.PluginRecord
+class MediaEngine.Plugins.PluginSchedule
+class MediaEngine.Plugins.PluginSecretDeclaration
+class MediaEngine.Plugins.PluginSettingChoice
+class MediaEngine.Plugins.PluginSettingDefinition
+class MediaEngine.Plugins.PluginSettingRequirement
+class MediaEngine.Plugins.PluginSettingShowWhen
+class MediaEngine.Plugins.PluginSettingsDescription
+class MediaEngine.Plugins.PluginSettingsNote
+class MediaEngine.Plugins.PluginStringTable
+class MediaEngine.Plugins.PluginToolPlatform
+class MediaEngine.Plugins.PluginToolRequirement
+class MediaEngine.Plugins.PluginToolResolution
+class MediaEngine.Plugins.PluginToolRunResult
+class MediaEngine.Plugins.PluginUniverseLoreContext
+class MediaEngine.Plugins.PluginUniverseLoreResult
+class MediaEngine.Plugins.ToolRequirementHealthCheck
+enum MediaEngine.Plugins.PluginDeliveryOutcome
+enum MediaEngine.Plugins.PluginDisplaySlot
+enum MediaEngine.Plugins.PluginKind
+enum MediaEngine.Plugins.PluginTrustLevel
+interface MediaEngine.Plugins.IPlaybackSegmentDetector
+interface MediaEngine.Plugins.IPluginAiClient
+interface MediaEngine.Plugins.IPluginBackgroundService
+interface MediaEngine.Plugins.IPluginCapability
+interface MediaEngine.Plugins.IPluginDisplay
+interface MediaEngine.Plugins.IPluginEventSubscriber
+interface MediaEngine.Plugins.IPluginExecutionContext
+interface MediaEngine.Plugins.IPluginHealthCheck
+interface MediaEngine.Plugins.IPluginHttpClient
+interface MediaEngine.Plugins.IPluginMediaAccess
+interface MediaEngine.Plugins.IPluginOutbox
+interface MediaEngine.Plugins.IPluginOutboxDelivery
+interface MediaEngine.Plugins.IPluginPlayDetails
+interface MediaEngine.Plugins.IPluginProfileLinks
+interface MediaEngine.Plugins.IPluginRecordStore
+interface MediaEngine.Plugins.IPluginScheduledJob
+interface MediaEngine.Plugins.IPluginSecrets
+interface MediaEngine.Plugins.IPluginSettingsSchemaProvider
+interface MediaEngine.Plugins.IPluginStorage
+interface MediaEngine.Plugins.IPluginToolRuntime
+interface MediaEngine.Plugins.ITuvimaPlugin
+interface MediaEngine.Plugins.IUniverseLoreProvider
+static class MediaEngine.Plugins.PluginCapabilityKinds
+static class MediaEngine.Plugins.PluginCredentialMapper
+static class MediaEngine.Plugins.PluginDeclaredActions
+static class MediaEngine.Plugins.PluginDeviceSignInMethods
+static class MediaEngine.Plugins.PluginDeviceSignInRules
+static class MediaEngine.Plugins.PluginMediaExtensions
+static class MediaEngine.Plugins.PluginNetworkRules
+static class MediaEngine.Plugins.PluginPermissionIds
+static class MediaEngine.Plugins.PluginRowActions
+static class MediaEngine.Plugins.PluginSettingControls
+static class MediaEngine.Plugins.PluginSettingRequirementKinds
+static class MediaEngine.Plugins.PluginSettingScopes
+static class MediaEngine.Plugins.PluginSettingsDescriptionReader
+static class MediaEngine.Plugins.ShippedPluginSettings
