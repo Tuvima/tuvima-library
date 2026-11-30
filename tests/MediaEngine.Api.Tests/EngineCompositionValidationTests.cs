@@ -12,7 +12,9 @@ using MediaEngine.Storage;
 using MediaEngine.Storage.Configuration;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Secrets;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -110,13 +112,39 @@ public sealed class EngineCompositionValidationTests
     {
     };
 
+    // Services Program.cs registers only in some runs, so the test composition does not hold them. Each is named with the
+    // reason; the test below fails when one is registered here after all, or when Program.cs no longer mentions it.
+    private static readonly Dictionary<string, string> RegisteredByProgramOnlyInSomeRuns = new(StringComparer.Ordinal)
+    {
+        ["RealMediaProtectionService"] = "Debug builds only, and only when config/real-media-harness.json names a protected development corpus",
+        ["DevHarnessResetService"] = "Debug builds only (Development tools harness)",
+        ["DevelopmentTestService"] = "Debug builds only (Development tools harness)",
+        ["ViewPhotoHarnessService"] = "Debug builds only (Development tools harness)",
+        ["ProviderAnswerStore"] = "Development ingestion baseline only: registered when --run-baseline sets its environment variables",
+    };
+
     [Fact]
-    public async Task EveryRegisteredService_IsActuallyConstructed()
+    public async Task EveryServiceInTheTestComposition_IsActuallyConstructed_ExceptTheNamedRunOnlyOnes()
     {
         var services = BuildFullComposition();
         await using var provider = services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         await using var scope = provider.CreateAsyncScope();
+
+        // The Engine's sign-in handler is not a registered service: the authentication system builds it on the first request.
+        var handler = await scope.ServiceProvider.GetRequiredService<IAuthenticationHandlerProvider>()
+            .GetHandlerAsync(new DefaultHttpContext { RequestServices = scope.ServiceProvider }, TuvimaAuthDefaults.Scheme);
+        Assert.IsType<TuvimaAuthenticationHandler>(handler);
+
+        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Program.cs"));
+        foreach (var (name, reason) in RegisteredByProgramOnlyInSomeRuns)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(reason));
+            Assert.Contains(name, program, StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                services,
+                descriptor => descriptor.ServiceType.Name == name || descriptor.ImplementationType?.Name == name);
+        }
 
         var failures = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var constructed = 0;
@@ -152,6 +180,28 @@ public sealed class EngineCompositionValidationTests
             "These NotConstructibleInTests entries are stale (the service constructs now, or is no longer registered); remove them:\n"
             + string.Join('\n', stale));
         Assert.All(NotConstructibleInTests.Values, reason => Assert.False(string.IsNullOrWhiteSpace(reason)));
+    }
+
+    [Fact]
+    public void ProgramAndTestCompositionCallTheSameModulesInTheSameOrder()
+    {
+        // The ingredient-list and background-service snapshots come from BuildFullComposition, a hand-kept copy of Program.cs's
+        // registrations. Hosted services start in registration order, so the module calls must follow Program.cs.
+        var moduleCall = new System.Text.RegularExpressions.Regex(
+            @"\.(?<name>Add(?:Tuvima\w+|MediaEngineIngestion|PluginApplicationServices|ApplicationEvents|ApplicationWebhooks))\(");
+        var repoRoot = FindRepoRoot();
+        var program = moduleCall.Matches(File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Api", "Program.cs")))
+            .Select(match => match.Groups["name"].Value).ToList();
+        var testSource = File.ReadAllText(Path.Combine(repoRoot, "tests", "MediaEngine.Api.Tests", "EngineCompositionValidationTests.cs"));
+        var start = testSource.IndexOf("internal static ServiceCollection Build" + "FullComposition()", StringComparison.Ordinal);
+        var end = testSource.IndexOf("return services;", start, StringComparison.Ordinal);
+        var copy = moduleCall.Matches(testSource[start..end]).Select(match => match.Groups["name"].Value).ToList();
+
+        Assert.True(program.SequenceEqual(copy),
+            "Program.cs and BuildFullComposition (tests/MediaEngine.Api.Tests/EngineCompositionValidationTests.cs) call different modules or in a different order. "
+            + "Update BuildFullComposition to match Program.cs, then refresh the ingredient-list and background-service snapshots "
+            + "(tools/Update-EngineSnapshots.ps1).\nProgram.cs:  " + string.Join(", ", program)
+            + "\nTest copy:   " + string.Join(", ", copy));
     }
 
     [Fact]
@@ -215,15 +265,26 @@ public sealed class EngineCompositionValidationTests
         services.AddScoped<IAuthorizationHandler, ApplicationPermissionHandler>();
         services.AddScoped<IAuthorizationHandler, AdministratorOrApplicationHandler>();
         services.AddScoped<IAuthorizationHandler, HumanOrApplicationPermissionHandler>();
-        // Program.cs's own registrations that sit between the modules, in the same order (the hosted-service start order depends on it).
+        // Program.cs's own registrations that sit between the modules. The AddTuvima* module calls below follow Program.cs's order
+        // (ProgramAndTestCompositionCallTheSameModulesInTheSameOrder checks it), because hosted services start in registration order;
+        // the single registrations between them sit near their Program.cs position, but their order cannot change any start order.
         services.AddSingleton(new DashboardServiceCredentialOptions(Path.Combine(repoRoot, "config")));
         services.AddSingleton<DashboardServiceCredentialRecognizer>();
         services.AddSingleton<DashboardServiceCredentialBootstrapper>();
         services.AddSingleton<IntercomTokenService>();
         services.AddSingleton<IntercomConnectionLimiter>();
+        services.AddAuthentication(TuvimaAuthDefaults.Scheme)
+            .AddScheme<AuthenticationSchemeOptions, TuvimaAuthenticationHandler>(TuvimaAuthDefaults.Scheme, _ => { });
         services.AddTuvimaPlayback();
         services.AddTuvimaNetworking();
         services.AddMediaEngineIngestion(configuration, configLoader);
+        services.AddSingleton(sp => new DatabaseBackupService(sp.GetRequiredService<MediaEngine.Storage.Backup.PersonalStateBackupRepository>(), Path.GetTempPath()));
+        services.AddSingleton<MediaEngine.Api.Services.Backups.IPendingRestoreImportService>(sp => new MediaEngine.Api.Services.Backups.PendingRestoreImportService(
+            sp.GetRequiredService<MediaEngine.Storage.Backup.BackupRestoreRepository>(),
+            sp.GetRequiredService<MediaEngine.Storage.Backup.IBackupPortableValueCodec>(),
+            Path.GetTempPath(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Api.Services.Backups.PendingRestoreImportService>>()));
         services.AddSingleton(sp => new SystemResourcesService(sp.GetRequiredService<MediaEngine.AI.Infrastructure.ResourceMonitorService>(),
             sp.GetRequiredService<IOptions<MediaEngine.Ingestion.Models.IngestionOptions>>(), Path.Combine(Path.GetTempPath(), "tuvima_di_resources.db")));
         services.AddTuvimaDisplay();
@@ -244,13 +305,6 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaBackupDestinations();
         services.AddHealthChecks();
         services.AddSingleton<StartupReadinessService>();
-        services.AddSingleton(sp => new DatabaseBackupService(sp.GetRequiredService<MediaEngine.Storage.Backup.PersonalStateBackupRepository>(), Path.GetTempPath()));
-        services.AddSingleton<MediaEngine.Api.Services.Backups.IPendingRestoreImportService>(sp => new MediaEngine.Api.Services.Backups.PendingRestoreImportService(
-            sp.GetRequiredService<MediaEngine.Storage.Backup.BackupRestoreRepository>(),
-            sp.GetRequiredService<MediaEngine.Storage.Backup.IBackupPortableValueCodec>(),
-            Path.GetTempPath(),
-            sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Api.Services.Backups.PendingRestoreImportService>>()));
 
         return services;
     }

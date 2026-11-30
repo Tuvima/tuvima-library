@@ -18,9 +18,35 @@ $project = Join-Path $repo 'tests/MediaEngine.Api.Tests'
 $fixtures = Join-Path $project 'Fixtures'
 $filter = 'FullyQualifiedName~EngineSnapshotTests|FullyQualifiedName~StoredNamesTests'
 
+# The only tests whose failure means "a snapshot differs". Any other failing test is a real failure, and nothing is accepted then.
+$snapshotTests = @(
+    'TheAppsIngredientList_MatchesTheApprovedSnapshot',
+    'EveryEngineAction_KeepsItsVerbAddressPermissionRuleAndRateLimit',
+    'TheBackgroundServices_StartInTheApprovedOrder',
+    'EveryLoggerCategoryTheEngineNamesAfterABlueprint_KeepsItsLogArea',
+    'ThePluginContractAssembly_KeepsItsNameAndPublicTypeNames'
+)
+$results = Join-Path ([IO.Path]::GetTempPath()) ("engine-snapshots-" + [Guid]::NewGuid().ToString('N'))
+
 # First run: a mismatch is expected and writes the .received.txt files, so its exit code is not an error.
-dotnet test $project --filter $filter
+dotnet test $project --filter $filter --logger "trx;LogFileName=first.trx" --results-directory $results
 $firstExit = $LASTEXITCODE
+
+$trx = Join-Path $results 'first.trx'
+if (Test-Path -LiteralPath $trx) {
+    [xml]$report = Get-Content -LiteralPath $trx -Raw
+    $ns = New-Object System.Xml.XmlNamespaceManager($report.NameTable)
+    $ns.AddNamespace('t', 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010')
+    $others = @($report.SelectNodes("//t:UnitTestResult[@outcome='Failed']", $ns) |
+        ForEach-Object { $_.testName } |
+        Where-Object { $name = $_; -not ($snapshotTests | Where-Object { $name -like "*$_" }) })
+    if ($others.Count -gt 0) {
+        throw ("These tests failed for a reason other than a snapshot difference, so no snapshot was accepted. Fix them first:`n" + ($others -join "`n"))
+    }
+}
+elseif ($firstExit -ne 0) {
+    throw "Snapshot tests failed (exit $firstExit) and left no test report, so no snapshot was accepted."
+}
 
 $received = @(Get-ChildItem -Path $fixtures -Filter 'engine-*.received.txt' -ErrorAction SilentlyContinue)
 foreach ($file in $received) {

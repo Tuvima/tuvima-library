@@ -1,15 +1,21 @@
 # Health pass WP16: the cloud baseline
 
-WP16 (f) of `engineering/specs/engine-and-dashboard-health-pass.md`. Gate C item 11 ("from wave 4 on, the cloud ingestion baseline on the generated sample library equals the one recorded by WP16") and WP30 read this file. The Windows "before" (L0, real media) is in `health-pass-L0-baseline.md`; this file is the cloud counterpart.
+WP16 (f) of `engineering/specs/engine-and-dashboard-health-pass.md`. The Windows "before" (L0, real media, with provider keys) is in `health-pass-L0-baseline.md` and is the equality reference for Gate C item 11 and WP30; this file is the cloud counterpart, a timing and health reference (see below).
 
 Two records are saved beside this file in `health-pass-WP16-cloud-baseline/`: `live-record.json` (the run that recorded the outside answers) and `replay-record.json` (a run of the same build that answered every outside request from that recording). Both were exported by the repository's own tool and have the machine path replaced by `<checkout>`.
 
-## Read this first: what this baseline can and cannot prove
+## Read this first: what this baseline is for
 
-- The **live** run does not settle in the cloud. Every provider answer goes out through the session's proxy, and Wikidata answers slowly (279 requests, 32 retry-policy warnings and 1 error in the log). After 40 minutes 20 identity jobs were still waiting in the Wikidata step, so the live record is a snapshot of a run that was cut off. It is useful for counts and timings of the Engine's own work, not as an equality target.
-- The **replay** run settled (17 min 15 s) and is the repeatable form: it never touches the network. But 232 requests were not in the recording (the cut-off live run never got as far as asking for them, or asked differently), and they were answered "not found". A replay is therefore a deterministic target only when the same recording is replayed again. **Two replays of one build were not compared in this packet** (the one-Engine rule allows one run per turn and the replay was the second). WP30 or the first wave-4 gate must run that comparison once to prove the replay is repeatable before relying on it.
-- The recording itself (`provider-answers/`, 72 MB, 314 answers) is not committed (too large for the repository). It is on the machine that ran this packet in the worktree's ignored `.tmp/ingestion-baseline/20261130-184713-cloud-wp16/provider-answers`. **Open decision for the coordinator:** keep the recording somewhere that survives (a CI artifact or a release asset), or re-record it in a cloud session with a settled run. Without it Gate C item 11 cannot be run exactly as worded.
-- No provider keys exist in a cloud session, so the three kinds that need a key are held and not registered: movies (7 files), TV (8) and comics (7). The cloud baseline covers books (14), audiobooks (8), music (6) and four videos in the View library, plus the 14 View items. Movies, TV and comics are covered only by the Windows L0 run.
+**Decision (coordinator, after review of PR 1465): this cloud baseline is a timing and health reference only.** Equality comparisons for Gate C item 11 and for WP30 use the desktop L0 baseline (`health-pass-L0-baseline.md`), run with the same ingestion baseline tool (`tools/Run-IngestionBaseline.ps1`) on the real media folder. Nothing in this file is an equality target.
+
+Why the cloud run cannot be one:
+
+- The **live** run does not settle in the cloud. Every provider answer goes out through the session's proxy, and Wikidata answers slowly (279 requests, 32 retry-policy warnings and 1 error in the log). After 40 minutes 20 identity jobs were still waiting in the Wikidata step, so the live record is a snapshot of a run that was cut off.
+- The **replay** run settled (17 min 15 s), but 232 requests were not in the recording, so it answered them "not found". Two replays of one build were not compared.
+- The provider recording (`provider-answers/`, 72 MB, 314 answers) is **not committed**: this is a public repository and the recording holds full provider descriptions. It stays in the ignored `.tmp/` of the worktree that ran this packet.
+- The two record JSON files saved beside this file have the long publisher description text replaced by `[publisher description removed: N characters]` (19 values each); the structure, counts and timings are unchanged.
+
+**Coverage gap: Movies, TV and Comics.** A cloud session has no provider keys, so the three kinds that need a key are held and never registered: movies (7 files), TV (8) and comics (7), 22 of the 54 generated catalogue files. The cloud run covers only books (14), audiobooks (8), music (6) and four videos in the View library, plus the 14 View items. Those three kinds are covered only by the L0 run on the desktop with the real keys.
 
 ## Setup
 
@@ -79,8 +85,8 @@ The replay still waited about 10 minutes on 12 jobs in the Wikidata step before 
 
 The six Windows-only failures recorded in L0 did not occur on Linux. Tests added by WP16: 19 (Api 14, Storage 1, Web 4), none removed or changed. Project times run in parallel, so they do not add up to the wall time.
 
-## How a later gate compares
+## How the numbers here are used
 
-1. Build, then run the replay command above against the same recording (`--replay-from`), with a new label.
-2. `--compare-baseline replay-record.json <new record>.json report.md`. Exit code 0 means no comparable difference; timings never count.
-3. For the cloud numbers in the table (start-up, build, tests), compare against the rows above; a change beyond noise is reported, not blocked.
+- Build, test and format times above are the cloud reference: a later wave that is much slower is reported, not blocked.
+- Start-up time and the identification counts of the generated library are a health check: a cloud run should still register 32 catalogue files and 14 View items and reach the same kinds of states.
+- To repeat a cloud run: use the commands in Setup. Compare two records with `--compare-baseline <before.json> <after.json> <report.md>` (exit 0 means no comparable difference; timings never count), knowing that a live cloud run is not repeatable (see above).

@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1103 registrations
+# 1104 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -47,6 +47,7 @@ Scoped    MediaEngine.Api.Security.ManagedClientDeviceService -> MediaEngine.Api
 Scoped    MediaEngine.Api.Security.ManagedSessionService -> MediaEngine.Api.Security.ManagedSessionService
 Scoped    MediaEngine.Api.Security.PhoneBackupProfileService -> MediaEngine.Api.Security.PhoneBackupProfileService
 Singleton MediaEngine.Api.Security.PlayerCatalogueScope -> MediaEngine.Api.Security.PlayerCatalogueScope
+Transient MediaEngine.Api.Security.TuvimaAuthenticationHandler -> MediaEngine.Api.Security.TuvimaAuthenticationHandler
 Singleton MediaEngine.Api.Security.VaultAccessResolver -> MediaEngine.Api.Security.VaultAccessResolver
 Scoped    MediaEngine.Api.Services.AccountNoticeService -> MediaEngine.Api.Services.AccountNoticeService
 Singleton MediaEngine.Api.Services.Activity.PersonalActivityArtworkService -> MediaEngine.Api.Services.Activity.PersonalActivityArtworkService
