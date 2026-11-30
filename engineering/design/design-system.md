@@ -481,8 +481,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppDetailColumns` - the main column and slim side column of a plugin or integration page.
 - `AppDetailPageFrame` - the frame of every plugin and integration page: title, status, actions, tabs and body.
 - `AppListPageHeader` - the header of a list page: title, one line and the one main button.
-- `AppPageHeader` - the eyebrow, title, status and actions header of a page; used by one page.
-- `SidebarPageHeader` - the same style of header for a page drawn inside a sidebar shell.
+- `SidebarPageHeader` - the eyebrow, title, status and actions header of a page drawn inside a sidebar shell.
 - `ContextSidebarShell` - the resizable side panel that holds contextual content beside the main page.
 - `AppSectionRow` - the heading row of a details page's sections with a title, summary and controls; it never collapses.
 - `AppExpansionPanel` - one section that expands and collapses on press.
