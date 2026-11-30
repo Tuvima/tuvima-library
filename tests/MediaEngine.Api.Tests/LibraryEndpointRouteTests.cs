@@ -18,11 +18,11 @@ public sealed class LibraryEndpointRouteTests
     public void LibraryOverview_DelegatesOperationalAggregatesToReadService()
     {
         var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/LibraryEndpoints.cs"));
-        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/LibraryOverviewReadService.cs"));
+        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/LibraryOverviewReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/LibraryOverviewReadRepository.cs"));
 
         Assert.Contains("ILibraryOverviewReadService overviewReadService", source, StringComparison.Ordinal);
         Assert.Contains("overviewReadService.GetOverviewAggregatesAsync(ct)", source, StringComparison.Ordinal);
-        Assert.Contains("RecentlyAddedSql", serviceSource, StringComparison.Ordinal);
+        Assert.Contains("CountWorksAddedSince", serviceSource, StringComparison.Ordinal);
         Assert.Contains("FROM identity_jobs", serviceSource, StringComparison.Ordinal);
         Assert.Contains("PipelineSuccessRate = overview.PipelineSuccessRate", source, StringComparison.Ordinal);
     }
@@ -31,7 +31,7 @@ public sealed class LibraryEndpointRouteTests
     public void LibraryEndpoints_HomeFeedUsesSharedVisibilityPredicateAndRichArtworkFields()
     {
         var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/LibraryEndpoints.cs"));
-        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/LibraryWorkFeedReadService.cs"));
+        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/LibraryWorkFeedReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/LibraryWorkFeedReadRepository.cs"));
 
         Assert.Contains("ILibraryWorkFeedReadService workFeedReadService", source, StringComparison.Ordinal);
         Assert.Contains("workFeedReadService.GetWorksAsync(page, ct, allowedWorkIds)", source, StringComparison.Ordinal);
@@ -55,7 +55,7 @@ public sealed class LibraryEndpointRouteTests
     {
         var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/LibraryEndpoints.cs"));
         var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/BatchEdit/LibraryBatchEditService.cs"));
-        var readSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/LibraryCurationReadService.cs"));
+        var readSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/LibraryCurationReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/LibraryCurationReadRepository.cs"));
 
         Assert.Contains("batchEdit.ApplyAsync(request.EntityIds, changes, refusals, ct)", source, StringComparison.Ordinal);
         Assert.Contains("batchEdit.PreviewAsync(request.EntityIds, fieldKeys, refusals, ct)", source, StringComparison.Ordinal);

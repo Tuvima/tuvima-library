@@ -2,13 +2,13 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Persons;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.ReadServices;
 
@@ -16,11 +16,13 @@ public sealed class PersonEditorReadService
 {
     private readonly IDatabaseConnection _db;
     private readonly IPersonRepository _persons;
+    private readonly PersonEditorDataRepository _reads;
 
     public PersonEditorReadService(IDatabaseConnection db, IPersonRepository persons)
     {
         _db = db;
         _persons = persons;
+        _reads = new PersonEditorDataRepository(db);
     }
 
     public async Task<PersonEditorStateResponse?> GetAsync(Guid personId, Guid? profileId, CancellationToken ct)
@@ -32,25 +34,9 @@ public sealed class PersonEditorReadService
         }
 
         ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var state = conn.QueryFirstOrDefault<PersonEditorStateRow>("""
-            SELECT p.display_overrides_json AS DisplayOverridesJson,
-                   COALESCE((SELECT MAX(activity.occurred_at)
-                      FROM system_activity activity
-                     WHERE activity.entity_id=p.id AND activity.entity_type='Person'), '') AS UpdatedAt
-            FROM persons p
-            WHERE p.id = @personId
-            LIMIT 1;
-            """, new { personId });
+        var state = _reads.ReadState(personId);
 
-        var history = conn.Query<PersonHistoryRow>("""
-            SELECT id AS Id, occurred_at AS OccurredAt, action_type AS ActionType,
-                   detail AS Detail, profile_id AS ProfileId
-            FROM system_activity
-            WHERE entity_id = @personId AND entity_type = 'Person'
-            ORDER BY occurred_at DESC
-            LIMIT 200;
-            """, new { personId })
+        var history = _reads.ReadHistory(personId)
             .Select(row => new LibraryItemHistoryDto
             {
                 Id = row.Id.ToString(),
@@ -88,20 +74,14 @@ public sealed class PersonEditorReadService
     public IReadOnlyDictionary<string, string> GetDisplayOverrides(Guid personId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var json = conn.QueryFirstOrDefault<string?>(
-            "SELECT display_overrides_json FROM persons WHERE id = @personId LIMIT 1;",
-            new { personId });
-        return DeserializeStringMap(json);
+        return DeserializeStringMap(_reads.ReadDisplayOverridesJson(personId));
     }
 
     public Task<PersonEditorWriteResult> SaveAsync(Guid personId, PersonEditorSaveRequest request, CancellationToken ct) =>
         _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
             innerCt.ThrowIfCancellationRequested();
-            var currentJson = conn.QueryFirstOrDefault<string?>("""
-                SELECT display_overrides_json FROM persons WHERE id=@personId LIMIT 1;
-                """, new { personId }, tx);
+            var currentJson = PersonEditorDataRepository.ReadDisplayOverridesJson(conn, tx, personId);
             var revision = Revision(currentJson);
             if (revision != request.ExpectedRevision)
             {
@@ -119,29 +99,21 @@ public sealed class PersonEditorReadService
             normalizedOverrides["custom_tags"] = string.Join("; ", tags);
 
             var nextJson = normalizedOverrides.Count == 0 ? null : JsonSerializer.Serialize(normalizedOverrides);
-            var updated = conn.Execute("""
-                UPDATE persons SET display_overrides_json=@json
-                WHERE id=@personId AND display_overrides_json IS @currentJson;
-                """, new { personId, json = nextJson, currentJson }, tx);
+            var updated = PersonEditorDataRepository.UpdateDisplayOverrides(conn, tx, personId, nextJson, currentJson);
             if (updated == 0)
             {
-                var latestJson = conn.QueryFirstOrDefault<string?>("""
-                    SELECT display_overrides_json FROM persons WHERE id=@personId LIMIT 1;
-                    """, new { personId }, tx);
+                var latestJson = PersonEditorDataRepository.ReadDisplayOverridesJson(conn, tx, personId);
                 return new PersonEditorWriteResult(false, Revision(latestJson));
             }
 
-            conn.Execute("""
-                INSERT INTO system_activity (action_type, entity_id, entity_type, profile_id, changes_json, detail)
-                VALUES (@actionType, @personId, 'Person', @profileId, @changes, @detail);
-                """, new
-            {
-                actionType = SystemActionType.MetadataManualOverride,
+            PersonEditorDataRepository.InsertManualOverrideActivity(
+                conn,
+                tx,
+                SystemActionType.MetadataManualOverride,
                 personId,
-                profileId = request.ProfileId,
-                changes = JsonSerializer.Serialize(new { display_overrides = normalizedOverrides.Keys, library_tags = tags.Count }),
-                detail = "Person details and local library fields updated",
-            }, tx);
+                request.ProfileId,
+                JsonSerializer.Serialize(new { display_overrides = normalizedOverrides.Keys, library_tags = tags.Count }),
+                "Person details and local library fields updated");
 
             return new PersonEditorWriteResult(true, Revision(nextJson));
         }, ct);
@@ -190,8 +162,6 @@ public sealed class PersonEditorReadService
         _ => "metadata",
     };
 
-    private sealed record PersonEditorStateRow(string? DisplayOverridesJson, string? UpdatedAt);
-    private sealed record PersonHistoryRow(long Id, string OccurredAt, string ActionType, string? Detail, Guid? ProfileId);
 }
 
 public sealed record PersonEditorWriteResult(bool Saved, long Revision);

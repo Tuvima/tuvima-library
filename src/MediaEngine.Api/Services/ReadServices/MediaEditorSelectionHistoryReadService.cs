@@ -1,6 +1,5 @@
-using Dapper;
-using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.ReadServices;
 
@@ -35,42 +34,18 @@ public sealed class MediaEditorSelectionHistoryReadService(IDatabaseConnection d
         return database.ExecuteReadAsync<MediaEditorSelectionHistoryResult?>(
             (connection, transaction, token) =>
         {
-            var routeWorkId = connection.QueryFirstOrDefault<Guid?>("""
-            SELECT id FROM works WHERE id=@parentEntityId
-            UNION ALL
-            SELECT e.work_id FROM media_assets a JOIN editions e ON e.id=a.edition_id
-            WHERE a.id=@parentEntityId LIMIT 1;
-            """, new { parentEntityId }, transaction);
-            var routeCollection = connection.ExecuteScalar<int>("""
-            SELECT COUNT(*) FROM collections WHERE id=@parentEntityId;
-            """, new { parentEntityId }, transaction) > 0;
+            var routeWorkId = MediaEditorSelectionHistoryReadRepository.FindRouteWorkId(connection, transaction, parentEntityId);
+            var routeCollection = MediaEditorSelectionHistoryReadRepository.IsCollection(connection, transaction, parentEntityId);
             if (routeWorkId is null && !routeCollection)
             {
                 return null;
             }
 
-            var lineage = new List<LineageRow>(selectedAssetIds.Count * 3);
+            var lineage = new List<EditorHistoryLineageRow>(selectedAssetIds.Count * 3);
             foreach (var batch in selectedAssetIds.Chunk(350))
             {
                 ct.ThrowIfCancellationRequested();
-                lineage.AddRange(connection.Query<LineageRow>(new CommandDefinition("""
-                WITH RECURSIVE lineage AS (
-                    SELECT a.id AS AssetId, e.id AS EditionId,
-                           w.id AS WorkId, w.parent_work_id AS ParentWorkId,
-                           w.collection_id AS CollectionId, 0 AS Depth
-                    FROM media_assets a JOIN editions e ON e.id=a.edition_id
-                    JOIN works w ON w.id=e.work_id
-                    WHERE a.id IN @assetIds AND a.status='Normal'
-                      AND a.is_orphaned=0 AND w.ownership='Owned'
-                    UNION ALL
-                    SELECT lineage.AssetId, lineage.EditionId,
-                           parent.id, parent.parent_work_id,
-                           parent.collection_id, lineage.Depth+1
-                    FROM lineage JOIN works parent ON parent.id=lineage.ParentWorkId
-                    WHERE lineage.Depth < 8
-                ) SELECT * FROM lineage;
-                """, new { assetIds = batch.Select(GuidSql.ToBlob).ToArray() },
-                    transaction, cancellationToken: ct)));
+                lineage.AddRange(MediaEditorSelectionHistoryReadRepository.ReadLineage(connection, transaction, batch, ct));
             }
             var byAsset = lineage.GroupBy(row => row.AssetId).ToDictionary(group => group.Key);
             if (byAsset.Count != selectedAssetIds.Count
@@ -95,18 +70,11 @@ public sealed class MediaEditorSelectionHistoryReadService(IDatabaseConnection d
                 }
             }
 
-            var activity = new List<ActivityRow>();
+            var activity = new List<EditorHistoryActivityRow>();
             foreach (var batch in related.Keys.Chunk(350))
             {
                 ct.ThrowIfCancellationRequested();
-                activity.AddRange(connection.Query<ActivityRow>(new CommandDefinition("""
-                SELECT id AS Id, occurred_at AS OccurredAt,
-                       action_type AS EventType, entity_id AS EntityId,
-                       profile_id AS ProfileId, detail AS Detail
-                FROM system_activity WHERE entity_id IN @entityIds
-                ORDER BY occurred_at DESC, id DESC LIMIT 200;
-                """, new { entityIds = batch.Select(GuidSql.ToBlob).ToArray() },
-                    transaction, cancellationToken: ct)));
+                activity.AddRange(MediaEditorSelectionHistoryReadRepository.ReadActivity(connection, transaction, batch, ct));
             }
             var events = activity.DistinctBy(row => row.Id)
                 .Where(row => row.EntityId is { } entityId && related.ContainsKey(entityId))
@@ -129,17 +97,7 @@ public sealed class MediaEditorSelectionHistoryReadService(IDatabaseConnection d
             foreach (var batch in selectedAssetIds.Chunk(350))
             {
                 ct.ThrowIfCancellationRequested();
-                var receipts = connection.Query<PairingReceiptRow>(new CommandDefinition("""
-                SELECT item.asset_id AS AssetId, item.source_work_id AS SourceWorkId,
-                       item.target_work_id AS TargetWorkId,
-                       receipt.operation_token AS OperationToken,
-                       receipt.committed_at AS CommittedAt
-                FROM media_editor_commit_items item
-                JOIN media_editor_commits receipt ON receipt.operation_token=item.operation_token
-                WHERE item.asset_id IN @assetIds
-                ORDER BY receipt.committed_at DESC LIMIT 200;
-                """, new { assetIds = batch.Select(GuidSql.ToBlob).ToArray() },
-                    transaction, cancellationToken: ct));
+                var receipts = MediaEditorSelectionHistoryReadRepository.ReadPairingReceipts(connection, transaction, batch, ct);
                 events.AddRange(receipts.Select(row => new MediaEditorSelectionHistoryEntry(
                     $"pairing:{row.OperationToken}:{row.AssetId:D}", row.AssetId, row.CommittedAt,
                     "MediaEditorPairingCommitted", "Episode match saved",
@@ -182,30 +140,4 @@ public sealed class MediaEditorSelectionHistoryReadService(IDatabaseConnection d
     };
 
     private sealed record RelatedEntity(string Scope, HashSet<Guid> AssetIds);
-    private sealed class LineageRow
-    {
-        public Guid AssetId { get; set; }
-        public Guid EditionId { get; set; }
-        public Guid WorkId { get; set; }
-        public Guid? ParentWorkId { get; set; }
-        public Guid? CollectionId { get; set; }
-        public int Depth { get; set; }
-    }
-    private sealed class ActivityRow
-    {
-        public long Id { get; set; }
-        public DateTimeOffset OccurredAt { get; set; }
-        public string EventType { get; set; } = "";
-        public Guid? EntityId { get; set; }
-        public Guid? ProfileId { get; set; }
-        public string? Detail { get; set; }
-    }
-    private sealed class PairingReceiptRow
-    {
-        public Guid AssetId { get; set; }
-        public Guid SourceWorkId { get; set; }
-        public Guid TargetWorkId { get; set; }
-        public string OperationToken { get; set; } = "";
-        public DateTimeOffset CommittedAt { get; set; }
-    }
 }

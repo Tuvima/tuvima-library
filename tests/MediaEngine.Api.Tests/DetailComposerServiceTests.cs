@@ -653,12 +653,12 @@ public sealed class DetailComposerServiceTests
     [Fact]
     public void MediaEditorNavigator_UsesSettableRowsForSqliteMaterialization()
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs"));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs")) + File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs"));
 
-        Assert.Contains("private sealed class NavigatorTreeRow", source);
+        Assert.Contains("public sealed class NavigatorTreeRow", source);
         Assert.Contains("public long? Ordinal { get; init; }", source);
         Assert.Contains("public long IsCatalogOnly { get; init; }", source);
-        Assert.Contains("private sealed class NavigatorValueRow", source);
+        Assert.Contains("public sealed class NavigatorValueRow", source);
         Assert.Contains("MIN(ma.id) AS AssetId", source);
         Assert.DoesNotContain("CAST(MIN(ma.id) AS TEXT) AS AssetId", source);
     }
@@ -689,7 +689,7 @@ public sealed class DetailComposerServiceTests
     public void DetailComposer_PopulatesCastForCollectionSurfacesAndNoCharacterOrRelationshipGroups()
     {
         var source = ReadDetailComposerSource();
-        var creditSource = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs"));
+        var creditSource = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs")) + File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Storage/ReadServices/PersonCreditReadRepository.cs"));
 
         Assert.Contains("BuildCollectionCreditsAsync(collectionId, rootWorkId, works, entityType, values, ct)", source);
         Assert.Contains("IReadOnlyList<CreditGroupViewModel> contributorGroups = IsStructuralContainer(entityType)", source);
@@ -1402,7 +1402,7 @@ public sealed class DetailComposerServiceTests
     public void DetailComposer_UsesRootShowTitlesAndClaimFallbacksForPeople()
     {
         var source = ReadDetailComposerSource();
-        var creditSource = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs"));
+        var creditSource = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs")) + File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Storage/ReadServices/PersonCreditReadRepository.cs"));
         var scoringSource = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Providers/Services/ScoringHelper.cs"));
         var retailWorker = ReadProviderWorkerSource("RetailMatchWorker");
         var bridgeWorker = ReadProviderWorkerSource("WikidataBridgeWorker");
