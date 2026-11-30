@@ -4,6 +4,7 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.PersonalMedia;
+using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -493,6 +494,7 @@ public sealed class DocumentOcrTests
         ManualPlaybackProbe probe,
         InMemoryUsageRepository? usage = null) => new(
             fixture.Operations,
+            new WorkSignal(),
             new DocumentOcrService(fixture.Repository, fixture.Configuration, ocr, OcrEngineRoom.For(ocr, fixture.Configuration, usage), NullLogger<DocumentOcrService>.Instance),
             fixture.OcrQueue!,
             probe,

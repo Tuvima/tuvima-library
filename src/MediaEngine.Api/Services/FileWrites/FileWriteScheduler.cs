@@ -10,7 +10,7 @@ namespace MediaEngine.Api.Services.FileWrites;
 /// <summary>
 /// Works through the durable file write list (batched write-back D2, D3, D10).
 /// <list type="bullet">
-///   <item>The <b>move lane</b> runs every couple of seconds: a file whose library move was requested is renamed and moved at once,
+///   <item>The <b>move lane</b> runs as soon as a move is asked for: a file whose library move was requested is renamed and moved at once,
 ///   through the organiser's re-file (which asks the shared mutation policy again and leaves As-is, protected and read-only files where
 ///   they are). Each step is written on the row before and after it happens, and a move cut short by a stop is finished or undone from
 ///   what is on disk when the Engine starts. Its tags are not written here; the row goes back to waiting for the scheduled run.</item>
@@ -25,6 +25,12 @@ namespace MediaEngine.Api.Services.FileWrites;
 /// in the same run (Library setup D62). A file that is in use when its turn comes is left untouched and waits for the next run.
 /// Filing does not depend on the tag-writing switch: it runs on the schedule even when write-back is off.
 /// Both lanes are safe to repeat: a row that was being worked on when the Engine stopped is claimed again once its lease runs out.
+/// <para>
+/// The scheduler does not look on a short timer. It wakes when a move is asked for or Write now is chosen
+/// (<see cref="WorkSignalKeys.FileWrites"/>), when the next scheduled run or a failed move's retry comes due, and otherwise after
+/// <see cref="SafetyNet"/>, so an idle Engine reads the data store only that often. A queued write or filing does not wake it: it
+/// waits for the scheduled run, and an ingestion queues several rows for each file.
+/// </para>
 /// </summary>
 public sealed class FileWriteScheduler(
     MediaFileWriteIntentRepository intents,
@@ -32,10 +38,19 @@ public sealed class FileWriteScheduler(
     LibraryMoveRunner mover,
     IConfigurationLoader configuration,
     TimeProvider clock,
+    WorkSignal signals,
     ILogger<FileWriteScheduler> logger) : BackgroundService
 {
     internal static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
-    internal static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(2);
+
+    /// <summary>The default of <see cref="SafetyNet"/>.</summary>
+    internal static readonly TimeSpan DefaultSafetyNet = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// How long an idle scheduler sleeps with no signal before it looks again. It is also how late a part-way move's retry can be
+    /// looked at (those retry times are kept in the data store, not announced). Tests shorten it.
+    /// </summary>
+    internal TimeSpan SafetyNet { get; init; } = DefaultSafetyNet;
 
     /// <summary>A run that was already due when the Engine started waits this long, so start-up finishes first.</summary>
     internal static readonly TimeSpan StartupGrace = TimeSpan.FromSeconds(30);
@@ -46,6 +61,9 @@ public sealed class FileWriteScheduler(
     private readonly Lock _stateLock = new();
     private readonly HashSet<string> _warnedKinds = [];
     private DateTimeOffset? _startedAt;
+    private static readonly string[] WakeOn = [WorkSignalKeys.FileWrites];
+
+    private DateTimeOffset? _nextSlot;
     private bool _runRequested;
     private bool _running;
     private int _runTotal;
@@ -70,8 +88,10 @@ public sealed class FileWriteScheduler(
         {
             try
             {
+                // Taken before the pass, so a file queued while it runs ends the wait at once.
+                var watch = signals.Watch(WakeOn);
                 await TickAsync(stoppingToken);
-                await Task.Delay(TickInterval, clock, stoppingToken);
+                await watch.WaitAsync(WaitBeforeNextPass(), stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -90,6 +110,21 @@ public sealed class FileWriteScheduler(
                 }
             }
         }
+    }
+
+    /// <summary>The safety timer, shortened to the moment the next scheduled run comes due when a run is waiting for its slot.</summary>
+    private TimeSpan WaitBeforeNextPass()
+    {
+        if (_nextSlot is { } slot)
+        {
+            var until = slot - clock.GetUtcNow();
+            if (until < SafetyNet)
+            {
+                return until > TimeSpan.Zero ? until : TimeSpan.Zero;
+            }
+        }
+
+        return SafetyNet;
     }
 
     /// <summary>
@@ -139,8 +174,10 @@ public sealed class FileWriteScheduler(
                 return false;
             }
             _runRequested = true;
-            return true;
         }
+
+        signals.Raise(WorkSignalKeys.FileWrites);
+        return true;
     }
 
     /// <summary>True when a file is waiting to be filed. Filing does not depend on the tag-writing switch, so Write now may run for it.</summary>
@@ -215,6 +252,7 @@ public sealed class FileWriteScheduler(
         bool requested;
         lock (_stateLock)
         {
+            _nextSlot = null;
             if (_running)
             {
                 return false;
@@ -243,8 +281,20 @@ public sealed class FileWriteScheduler(
         // With write-back off no tags are queued and the schedule stays quiet for them (what is waiting is written once it is turned back
         // on), but a file waiting to be filed is still filed on the schedule.
         var settings = LoadSettings();
-        return (settings.Enabled || counts.FilingWaiting > 0)
-            && clock.GetUtcNow() >= ComputeNextRun(await intents.GetRunStateAsync(ct), settings.RunInterval);
+        if (!(settings.Enabled || counts.FilingWaiting > 0))
+        {
+            return false;
+        }
+
+        var next = ComputeNextRun(await intents.GetRunStateAsync(ct), settings.RunInterval);
+        if (clock.GetUtcNow() >= next)
+        {
+            return true;
+        }
+
+        // Something is waiting for its slot: look again when the slot comes.
+        _nextSlot = next;
+        return false;
     }
 
     /// <summary>
@@ -347,6 +397,11 @@ public sealed class FileWriteScheduler(
 
                     var wait = FileWriteBackoff.After(intent.Attempts);
                     await intents.FailMoveAsync(intent.Id, wait is null ? "failed" : "pending", result.Reason, wait, ct);
+                    if (wait is { } retryAfter)
+                    {
+                        signals.WakeAt(WorkSignalKeys.FileWrites, clock.GetUtcNow() + retryAfter);
+                    }
+
                     break;
                 case LibraryMoveRunner.MoveResultKind.Lost:
                     logger.LogWarning("The file of asset {AssetId} was lost mid-move; it is on the failed list.", intent.AssetId);

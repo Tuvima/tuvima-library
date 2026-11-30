@@ -6,6 +6,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Ingestion;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Contracts;
 using MediaEngine.TestSupport;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -44,13 +45,14 @@ public sealed class FileWriteSchedulerTests : IDisposable
             new LibraryMoveRunner(
                 Intents, _organizer, new MediaAssetRepository(_database), new AssetHasher(), _configuration,
                 NullLogger<LibraryMoveRunner>.Instance),
-            _configuration, _clock, NullLogger<FileWriteScheduler>.Instance);
+            _configuration, _clock, Signals, NullLogger<FileWriteScheduler>.Instance);
         var work = Guid.NewGuid();
         using var connection = _database.CreateConnection();
         connection.Execute("INSERT INTO works(id,media_type,work_kind) VALUES(@work,'Music','child');", new { work });
         connection.Execute("INSERT INTO editions(id,work_id) VALUES(@edition,@work);", new { edition = _edition, work });
     }
 
+    private WorkSignal Signals { get; } = new();
     private MediaFileWriteIntentRepository Intents { get; }
     private FileWriteQueue Queue { get; }
     private FileWriteScheduler Scheduler { get; }
@@ -732,7 +734,7 @@ public sealed class FileWriteSchedulerTests : IDisposable
         for (var pass = 0; pass < 20; pass++)
         {
             await Scheduler.RunMoveLaneAsync(CancellationToken.None);
-            _clock.Advance(FileWriteScheduler.TickInterval);
+            _clock.Advance(TimeSpan.FromSeconds(2));
         }
 
         Assert.Single(_organizer.Refiled);
@@ -771,6 +773,102 @@ public sealed class FileWriteSchedulerTests : IDisposable
         Assert.Equal(assets.Count, _writer.Written.Count(write => assets.Contains(write.AssetId)));
     }
 
+    // ----- signals instead of a two-second timer (health pass WP21) --------------------------------------------------------------
+
+    [Fact]
+    public async Task WriteNow_StartsTheRunAtOnce_EvenWithASixtySecondSafetyTimer()
+    {
+        var asset = AddAsset();
+        await Queue.EnqueueAssetAsync(asset, "manual_override");
+        var scheduler = NewLoopScheduler(Intents, TimeSpan.FromSeconds(60));
+        await scheduler.StartAsync(CancellationToken.None);
+        await Task.Delay(800);
+        Assert.Empty(_writer.Written);
+
+        Assert.True(scheduler.RequestRun());
+
+        Assert.True(await WaitUntilAsync(() => _writer.Written.Count == 1));
+        await scheduler.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task GivenNoSignal_ARunThatCameDue_StartsOnTheSafetyTimer()
+    {
+        var asset = AddAsset();
+        await Queue.EnqueueAssetAsync(asset, "auto_match");
+        var scheduler = NewLoopScheduler(Intents, TimeSpan.FromMilliseconds(300));
+        await scheduler.StartAsync(CancellationToken.None);
+        await Task.Delay(800);
+        Assert.Empty(_writer.Written);
+
+        _clock.Advance(TimeSpan.FromHours(2));
+
+        Assert.True(await WaitUntilAsync(() => _writer.Written.Count == 1));
+        await scheduler.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AnIdleScheduler_ReadsNothing_BetweenSafetyTicks_AndLooksAgainWhenWorkIsAnnounced()
+    {
+        var counter = new OpenCounter(_database);
+        var scheduler = NewLoopScheduler(new MediaFileWriteIntentRepository(counter, _clock), TimeSpan.FromSeconds(60));
+
+        await scheduler.StartAsync(CancellationToken.None);
+        Assert.True(await WaitUntilAsync(() => counter.Opened > 0));
+        await Task.Delay(500);
+        var settled = counter.Opened;
+        await Task.Delay(1500);
+
+        Assert.Equal(settled, counter.Opened);
+        Signals.Raise(WorkSignalKeys.FileWrites);
+        Assert.True(await WaitUntilAsync(() => counter.Opened > settled));
+        await scheduler.StopAsync(CancellationToken.None);
+    }
+
+    private FileWriteScheduler NewLoopScheduler(MediaFileWriteIntentRepository intents, TimeSpan safetyNet) => new(
+        intents, [_writer],
+        new LibraryMoveRunner(
+            intents, _organizer, new MediaAssetRepository(_database), new AssetHasher(), _configuration,
+            NullLogger<LibraryMoveRunner>.Instance),
+        _configuration, _clock, Signals, NullLogger<FileWriteScheduler>.Instance)
+    { SafetyNet = safetyNet };
+
+    private static async Task<bool> WaitUntilAsync(Func<bool> condition)
+    {
+        var stop = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (!condition() && DateTime.UtcNow < stop)
+        {
+            await Task.Delay(20);
+        }
+
+        return condition();
+    }
+
+    /// <summary>Counts how many connections the data store hands out, so a test can tell when a worker reads it.</summary>
+    private sealed class OpenCounter(IDatabaseConnection inner) : IDatabaseConnection
+    {
+        private int _opened;
+
+        public int Opened => Volatile.Read(ref _opened);
+
+        public Microsoft.Data.Sqlite.SqliteConnection CreateConnection()
+        {
+            Interlocked.Increment(ref _opened);
+            return inner.CreateConnection();
+        }
+
+        public Microsoft.Data.Sqlite.SqliteConnection Open() => inner.Open();
+        public Task<T> ExecuteReadAsync<T>(Func<Microsoft.Data.Sqlite.SqliteConnection, Microsoft.Data.Sqlite.SqliteTransaction, CancellationToken, T> body, CancellationToken ct = default) => inner.ExecuteReadAsync(body, ct);
+        public void InitializeSchema() => inner.InitializeSchema();
+        public void RunStartupChecks() => inner.RunStartupChecks();
+        public Task AcquireWriteLockAsync(CancellationToken ct = default, string holderFile = "", string holderMember = "") => inner.AcquireWriteLockAsync(ct, holderFile, holderMember);
+        public void ReleaseWriteLock() => inner.ReleaseWriteLock();
+        public string? DescribeWriteLockHolder() => inner.DescribeWriteLockHolder();
+        public Task<T> ExecuteWriteAsync<T>(Func<Microsoft.Data.Sqlite.SqliteConnection, Microsoft.Data.Sqlite.SqliteTransaction, CancellationToken, T> body, CancellationToken ct = default, string holderFile = "", string holderMember = "") => inner.ExecuteWriteAsync(body, ct, holderFile, holderMember);
+        public Task ExecuteWriteAsync(Action<Microsoft.Data.Sqlite.SqliteConnection, Microsoft.Data.Sqlite.SqliteTransaction, CancellationToken> body, CancellationToken ct = default, string holderFile = "", string holderMember = "") => inner.ExecuteWriteAsync(body, ct, holderFile, holderMember);
+        public void Dispose() { }
+    }
+
     // ----- a run that has nothing to take ---------------------------------------------------------------------------------------
 
     [Fact]
@@ -787,7 +885,7 @@ public sealed class FileWriteSchedulerTests : IDisposable
         for (var pass = 0; pass < 10; pass++)
         {
             await Scheduler.TickAsync();
-            _clock.Advance(FileWriteScheduler.TickInterval);
+            _clock.Advance(TimeSpan.FromSeconds(2));
         }
 
         Assert.Empty(_writer.Written);

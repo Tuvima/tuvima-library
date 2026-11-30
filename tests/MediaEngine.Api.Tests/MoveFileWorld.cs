@@ -82,7 +82,7 @@ internal sealed class MoveFileWorld : IDisposable
         CreateMover(organizer),
         Configuration,
         TimeProvider.System,
-        NullLogger<FileWriteScheduler>.Instance);
+        new WorkSignal(), NullLogger<FileWriteScheduler>.Instance);
 
     /// <summary>The crash-safe mover of the move lane over the given organiser.</summary>
     public LibraryMoveRunner CreateMover(IAutoOrganizeService organizer) => new(

@@ -140,8 +140,9 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
         string trigger,
         string token,
         DateTimeOffset now,
-        bool requestMove = false) =>
-        connection.Execute(UpsertAssetSql, new
+        bool requestMove = false)
+    {
+        var changed = connection.Execute(UpsertAssetSql, new
         {
             id = Guid.NewGuid(),
             assetId,
@@ -150,6 +151,15 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
             now = Iso(now),
             moveStep = requestMove ? "requested" : null,
         }, transaction) > 0;
+        if (changed && requestMove)
+        {
+            // A move asked for is done at once: the scheduler wakes when the write that holds this commits. A queued write waits for
+            // the scheduled run, so it announces nothing (many assets are queued during an ingestion).
+            PostCommitWakes.Note(WorkSignalKeys.FileWrites);
+        }
+
+        return changed;
+    }
 
     /// <summary>Puts media assets on the list. Returns how many are now waiting because of this call.</summary>
     public Task<int> EnqueueAssetsAsync(IReadOnlyCollection<Guid> assetIds, string trigger, CancellationToken ct = default) =>

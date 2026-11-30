@@ -38,7 +38,7 @@ internal sealed class ScrubPreviewWorld : IDisposable
         Store = new ScrubPreviewCache(AssetPaths);
         Ffmpeg = ffmpeg ?? (IFFmpegService?)RealFfmpeg.Find() ?? new MissingFfmpeg();
         Assets = new MediaAssetRepository(Database);
-        Operations = new MediaOperationRepository(Database);
+        Operations = new MediaOperationRepository(Database, new WorkSignal());
         Generator = new ScrubPreviewGenerator(
             Assets, Ffmpeg, new VideoFrameExtractor(Ffmpeg), Store, Configuration, NullLogger<ScrubPreviewGenerator>.Instance);
         Queue = new ScrubPreviewQueue(Operations, Store);

@@ -128,7 +128,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var shape = await SeedVaultAsync(administrator: true, hasAStaleHiddenRowOnTheVaultLibrary: true);
         await InsertReviewAsync(shape.Secret.AssetId, ReviewStatus.Pending);
         await InsertReviewAsync(shape.Normal.AssetId, ReviewStatus.Pending);
-        var operations = new MediaOperationRepository(_database);
+        var operations = new MediaOperationRepository(_database, new WorkSignal());
         await operations.EnsureAsync(OperationAbout(shape.Secret.AssetId, "/watch/secret.mkv", "presentation-vault"));
         await operations.EnsureAsync(OperationAbout(shape.Normal.AssetId, "/watch/ordinary.mkv", "presentation-ordinary"));
         var older = DateTimeOffset.UtcNow.AddHours(-3);

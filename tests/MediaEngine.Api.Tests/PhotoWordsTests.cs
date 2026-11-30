@@ -39,7 +39,7 @@ public sealed class PhotoWordsTests
         Assert.Equal(0, await fixture.OcrQueue!.QueuePhotoWordsAsync(Guid.NewGuid(), CancellationToken.None));
         Assert.Equal(1, await fixture.OcrQueue.QueuePhotoWordsAsync(fixture.PersonalLibraryId, CancellationToken.None));
         var worker = new DocumentOcrOperationWorker(
-            fixture.Operations,
+            fixture.Operations, new WorkSignal(),
             new DocumentOcrService(fixture.Repository, fixture.Configuration, ocr, OcrEngineRoom.For(ocr, fixture.Configuration, null), NullLogger<DocumentOcrService>.Instance),
             fixture.OcrQueue, new ManualPlaybackProbe(), fixture.Configuration, NullLogger<DocumentOcrOperationWorker>.Instance, FastTiming);
         while (await worker.RunOnceAsync(CancellationToken.None) == DocumentOcrOperationWorker.WorkerStep.Worked)

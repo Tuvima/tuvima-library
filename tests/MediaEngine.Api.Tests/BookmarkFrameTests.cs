@@ -40,7 +40,7 @@ public sealed class BookmarkFrameTests : IDisposable
     {
         world ??= _world;
         return new BookmarkFrameOperationWorker(
-            world.Operations, new AudiobookBookmarkRepository(world.Database), world.Assets, new VideoFrameExtractor(world.Ffmpeg),
+            world.Operations, new WorkSignal(), new AudiobookBookmarkRepository(world.Database), world.Assets, new VideoFrameExtractor(world.Ffmpeg),
             new BookmarkFrameCache(world.AssetPaths), logger ?? NullLogger<BookmarkFrameOperationWorker>.Instance);
     }
 

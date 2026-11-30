@@ -124,7 +124,7 @@ public static class ContributorEditionRepair
             return 0;
         });
         var merged = await new WorkIdentityReconciliationService(db).MergeDuplicateReadWorksByQidAsync();
-        var operations = new MediaOperationRepository(db);
+        var operations = new MediaOperationRepository(db, new WorkSignal());
         foreach (var assetId in contributorAssets)
         {
             await operations.EnsureAsync(new MediaOperation

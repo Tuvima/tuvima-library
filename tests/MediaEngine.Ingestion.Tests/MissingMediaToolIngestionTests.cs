@@ -341,7 +341,7 @@ public sealed class MissingMediaToolIngestionTests : IDisposable
         var db = h.Db.Connection;
         var publisher = new StubEventPublisher();
         var workRepo = new WorkRepository(db);
-        var operationRepo = new MediaOperationRepository(db);
+        var operationRepo = new MediaOperationRepository(db, new WorkSignal());
         var tracker = new MediaOperationTracker(
             operationRepo,
             new MediaOperationEventRepository(db),

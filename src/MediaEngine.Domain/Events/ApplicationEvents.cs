@@ -36,6 +36,15 @@ public interface IApplicationEventRepository
     Task<long?> FindSequenceAsync(Guid eventId, CancellationToken ct = default);
     Task<ApplicationEventBounds> GetBoundsAsync(CancellationToken ct = default);
     Task<int> PruneAsync(DateTimeOffset olderThan, int retainNewest, CancellationToken ct = default);
+
+    /// <summary>
+    /// The sequence of the newest event the live-event forwarder has already handed on, kept in the data store so a restart carries on
+    /// from there instead of from the newest event. <see langword="null"/> before the forwarder has ever run.
+    /// </summary>
+    Task<long?> GetForwardedSequenceAsync(CancellationToken ct = default);
+
+    /// <summary>Records how far the live-event forwarder has got (see <see cref="GetForwardedSequenceAsync"/>).</summary>
+    Task SaveForwardedSequenceAsync(long sequence, CancellationToken ct = default);
 }
 
 public interface IApplicationEventProducer
