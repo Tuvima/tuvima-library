@@ -72,5 +72,20 @@ public interface IMediaOperationRepository
     /// <summary>Puts a paused job back in the queue. Returns <see langword="false"/> when it was not paused.</summary>
     Task<bool> ResumePausedAsync(Guid id, CancellationToken ct = default);
     Task<int> ReclaimStuckAsync(TimeSpan stuckThreshold, CancellationToken ct = default);
+
+    /// <summary>
+    /// Hands back, while the Engine keeps running, a job a worker claimed and then lost: its lease has run out and its
+    /// heartbeat is older than <paramref name="heartbeatGrace"/>. A job whose lease is still valid, or whose worker has
+    /// reported in recently, is never touched, and neither is work that holds no worker lease. Returns how many were handed back.
+    /// </summary>
+    Task<int> ReclaimLapsedLeasesAsync(TimeSpan heartbeatGrace, CancellationToken ct = default);
+
+    /// <summary>
+    /// Keeps the claim a worker holds on these jobs alive: the lease runs <paramref name="leaseDuration"/> from now and the
+    /// heartbeat is fresh. Only jobs still claimed by <paramref name="leaseOwner"/> are touched, so a job that finished, was
+    /// paused or was handed to another worker is never revived. Returns how many were renewed.
+    /// </summary>
+    Task<int> RenewLeasesAsync(string leaseOwner, IReadOnlyCollection<Guid> ids, TimeSpan leaseDuration, CancellationToken ct = default);
+
     Task<IReadOnlyDictionary<string, int>> GetSummaryAsync(CancellationToken ct = default);
 }

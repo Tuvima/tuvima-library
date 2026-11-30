@@ -40,16 +40,11 @@ public sealed class DocumentApplyRulesOperationWorker(
     /// <summary>Leases and processes one batch. Returns how many operations were handled.</summary>
     public async Task<int> RunBatchAsync(CancellationToken ct)
     {
-        var leased = await operations.LeaseNextAsync(
-            Environment.MachineName + ":document-rules",
-            OperationTypes,
-            batchSize: 8,
-            leaseDuration: TimeSpan.FromMinutes(2),
-            ct).ConfigureAwait(false);
-        foreach (var operation in leased)
-        {
-            await ProcessAsync(operation, ct).ConfigureAwait(false);
-        }
+        var workerName = Environment.MachineName + ":document-rules";
+        var leaseDuration = TimeSpan.FromMinutes(2);
+        var leased = await operations.LeaseNextAsync(workerName, OperationTypes, batchSize: 8, leaseDuration, ct).ConfigureAwait(false);
+        await LeasedBatchRunner.RunAsync(
+            operations, logger, workerName, leased, leaseDuration, operation => ProcessAsync(operation, ct), ct).ConfigureAwait(false);
 
         return leased.Count;
     }
