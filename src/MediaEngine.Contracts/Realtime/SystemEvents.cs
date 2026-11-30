@@ -28,8 +28,3 @@ public sealed record ProviderStatusChangedEvent(
     string ProviderId,
     string Status,
     string Message);
-
-public sealed record ProviderRecoveryFlushEvent(
-    string ProviderId,
-    int ItemCount,
-    string Message);

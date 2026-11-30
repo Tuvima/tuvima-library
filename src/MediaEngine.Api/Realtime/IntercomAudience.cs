@@ -49,19 +49,15 @@ public sealed class IntercomAudienceAuthorizer(
     public static readonly IReadOnlySet<string> ClassifiedEvents = new HashSet<string>(StringComparer.Ordinal)
     {
         SignalREvents.IngestionStarted,
-        SignalREvents.IngestionHashed,
         SignalREvents.IngestionCompleted,
         SignalREvents.IngestionFailed,
         SignalREvents.IngestionItemProgress,
         SignalREvents.MediaAdded,
         SignalREvents.MediaRemoved,
         SignalREvents.MetadataHarvested,
-        SignalREvents.HydrationStageCompleted,
         SignalREvents.ReviewItemCreated,
         SignalREvents.ReviewItemResolved,
         SignalREvents.FolderHealthChanged,
-        SignalREvents.WatchFolderActive,
-        SignalREvents.InitialSweepStarted,
         SignalREvents.LibraryItemsRemoved,
         SignalREvents.PersonEnriched,
     };
@@ -71,15 +67,11 @@ public sealed class IntercomAudienceAuthorizer(
     {
         [SignalREvents.IngestionQueueProgress] = "Totals and state only; no file or title. Vault files in the totals are an open item for the ingestion packets.",
         [SignalREvents.MediaOperationChanged] = "An operation kind, status and counts; no file or title.",
-        [SignalREvents.CapabilityStateChanged] = "A capability kind and state by id; no file or title.",
-        [SignalREvents.FictionalEntityEnriched] = "Universe lore only; a Vault work never joins a Universe.",
         [SignalREvents.ProviderStatusChanged] = "A provider's health.",
-        [SignalREvents.ProviderRecoveryFlush] = "A provider's queued retries as a count.",
         [SignalREvents.ProviderActivity] = "Provider request counters.",
         [SignalREvents.ModelStateChanged] = "A Local AI model's state.",
         [SignalREvents.ModelDownloadProgress] = "A model download's progress.",
         [SignalREvents.UniverseEnrichmentProgress] = "Universe numbers; a Vault work never joins a Universe.",
-        [SignalREvents.WritebackConfigChanged] = "A setting changed; no item.",
         [SignalREvents.RetagSweepProgress] = "Counts only.",
         [SignalREvents.RetagSweepCompleted] = "Counts only.",
         [SignalREvents.InitialSweepProgress] = "Counts only.",
@@ -241,21 +233,12 @@ public sealed class IntercomAudienceAuthorizer(
         switch (payload)
         {
             case IngestionStartedEvent value: yield return value.FilePath; break;
-            case IngestionHashedEvent value: yield return value.FilePath; break;
             case IngestionCompletedEvent value: yield return value.FilePath; break;
             case AutoOrganizedIngestionCompletedEvent value: yield return value.Path; break;
             case IngestionFailedEvent value: yield return value.FilePath; break;
             case IngestionItemProgressEvent value: yield return value.FilePath; break;
             case MediaRemovedEvent value: yield return value.FilePath; break;
             case FolderHealthChangedEvent value: yield return value.Path; break;
-            case WatchFolderActiveEvent value: yield return value.WatchDirectory; break;
-            case InitialSweepStartedEvent value:
-                foreach (var root in value.Roots)
-                {
-                    yield return root;
-                }
-
-                break;
         }
     }
 
@@ -264,7 +247,6 @@ public sealed class IntercomAudienceAuthorizer(
         (SignalREvents.MediaAdded, MediaAddedEvent value) => value.AssetId ?? value.WorkId,
         (SignalREvents.MediaRemoved, MediaRemovedEvent value) => value.AssetId,
         (SignalREvents.MetadataHarvested, MetadataHarvestedEvent value) => value.EntityId,
-        (SignalREvents.HydrationStageCompleted, HydrationStageCompletedEvent value) => value.EntityId,
         _ => null,
     };
 }

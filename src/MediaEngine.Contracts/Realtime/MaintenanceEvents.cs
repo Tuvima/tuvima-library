@@ -22,10 +22,6 @@ public sealed record RetagSweepCompletedEvent(
     int Transient,
     int Terminal);
 
-public sealed record InitialSweepStartedEvent(
-    [property: JsonPropertyName("roots")] IReadOnlyList<string> Roots,
-    [property: JsonPropertyName("started_at")] DateTimeOffset StartedAt);
-
 public sealed record InitialSweepProgressEvent(
     [property: JsonPropertyName("discovered")] int Discovered,
     [property: JsonPropertyName("processed")] int Processed,
