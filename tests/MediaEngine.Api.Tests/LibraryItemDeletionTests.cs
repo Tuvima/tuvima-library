@@ -885,7 +885,6 @@ public sealed class LibraryItemDeletionTests : IDisposable
             "INSERT INTO entity_capability_states (id, entity_id, entity_kind, capability_id, capability_kind, status, created_at, updated_at) VALUES (randomblob(16), @assetId, 'MediaAsset', 'c', 'k', 'done', @now, @now);",
             "INSERT INTO entity_events (id, entity_id, entity_type, event_type, trigger) VALUES (@eventId, @workId, 'Work', 'x', 'y');",
             "INSERT INTO entity_field_changes (id, event_id, entity_id, field) VALUES (randomblob(16), @eventId, @workId, 'title');",
-            "INSERT INTO pending_person_signals (id, entity_id, name, role, source, media_type, created_at) VALUES (randomblob(16), @workId, 'n', 'Author', 's', 'Books', @now);",
             "INSERT INTO search_results_cache (entity_id, results_json, searched_at) VALUES (@workId, '[]', @now);",
             "INSERT INTO transaction_log (event_type, entity_type, entity_id) VALUES ('X', 'Work', @workId);",
             "INSERT INTO media_operations (id, operation_type, operation_kind, entity_id, status, position_key, created_at, updated_at, idempotency_key) VALUES (@operationId, 't', 'k', @assetId, 'Queued', 1, @now, @now, @commit);",
@@ -901,7 +900,6 @@ public sealed class LibraryItemDeletionTests : IDisposable
             "INSERT INTO personal_status_commands (id, profile_id, target_id, media_type, command, changed_at, snapshot_json) VALUES (randomblob(16), @profileId, @workId, 'Movies', 'watched', @now, '{}');",
             "INSERT INTO system_activity (action_type, entity_id, entity_type, collection_name) VALUES ('MediaAdded', @workId, 'Work', 'Dune');",
             "INSERT INTO system_activity (action_type, entity_id, entity_type, collection_name) VALUES ('FileHashed', @assetId, 'MediaAsset', 'Dune');",
-            "INSERT INTO audio_fingerprints (asset_id, fingerprint) VALUES (@assetId, randomblob(8));",
             // The media editor's receipts.
             "INSERT INTO media_editor_commits (operation_token, request_hash, asset_id, source_work_id, target_work_id, target_tvdb_episode_id, committed_at) VALUES (@commit, 'h', @assetId, @workId, randomblob(16), 'e', @now);",
             "INSERT INTO media_editor_commit_items (operation_token, asset_id, source_edition_id, source_work_id, target_work_id, source_season_work_id, target_season_work_id) VALUES (@commit, @assetId, @editionId, @workId, @workId, @workId, @workId);",

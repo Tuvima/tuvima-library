@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0093 encode_job_lease).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0094 drop_unused_tables).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -155,18 +155,6 @@ CREATE TABLE ai_usage_records (
     message      TEXT    NULL        -- plain-English result or reason; never the prompt or the text read
 );
 
-CREATE TABLE alignment_jobs (
-    id                  BLOB NOT NULL PRIMARY KEY,
-    ebook_asset_id      BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
-    audiobook_asset_id  BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
-    status              TEXT NOT NULL DEFAULT 'Pending'
-                            CHECK (status IN ('Pending', 'Processing', 'Completed', 'Failed')),
-    alignment_data      TEXT,
-    error_message       TEXT,
-    created_at          TEXT NOT NULL DEFAULT (datetime('now')),
-    completed_at        TEXT
-);
-
 CREATE TABLE application_client_bindings (
     application_id BLOB NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
     client_id TEXT NOT NULL PRIMARY KEY COLLATE BINARY,
@@ -315,14 +303,6 @@ CREATE TABLE artwork_assets (
     perceptual_hash     INTEGER,
     created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     updated_at          TEXT
-);
-
-CREATE TABLE audio_fingerprints (
-    asset_id      BLOB NOT NULL PRIMARY KEY,
-    fingerprint   BLOB NOT NULL,
-    duration_sec  REAL NOT NULL DEFAULT 0,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    FOREIGN KEY (asset_id) REFERENCES media_assets(id)
 );
 
 CREATE TABLE audiobook_bookmarks (
@@ -1861,17 +1841,6 @@ CREATE TABLE password_reset_challenges (
     consumed_at TEXT
 );
 
-CREATE TABLE pending_person_signals (
-    id          BLOB NOT NULL PRIMARY KEY,
-    entity_id   BLOB NOT NULL,
-    name        TEXT NOT NULL,
-    role        TEXT NOT NULL,
-    source      TEXT NOT NULL,
-    pattern     TEXT,
-    media_type  TEXT NOT NULL,
-    created_at  TEXT NOT NULL
-);
-
 CREATE TABLE person_aliases (
     pseudonym_person_id BLOB NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
     real_person_id      BLOB NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
@@ -2483,17 +2452,6 @@ CREATE TABLE recycle_bin_personal_state (
     table_name   TEXT NOT NULL,
     row_json     TEXT NOT NULL,
     kept_at      TEXT NOT NULL
-);
-
-CREATE TABLE resolver_cache (
-    cache_key        TEXT NOT NULL PRIMARY KEY,
-    normalized_title TEXT NOT NULL,
-    media_type       TEXT NOT NULL,
-    wikidata_qid     TEXT,
-    confidence       REAL,
-    entity_label     TEXT,
-    created_at       TEXT NOT NULL,
-    expires_at       TEXT NOT NULL
 );
 
 CREATE TABLE retail_match_candidates (
@@ -3730,9 +3688,6 @@ CREATE INDEX idx_offline_variants_native_owner
 CREATE INDEX idx_onboarding_sessions_active
     ON onboarding_sessions(workflow_version, expires_at, revoked_at);
 
-CREATE INDEX idx_pending_person_signals_name_role
-    ON pending_person_signals (name, role);
-
 CREATE INDEX idx_person_aliases_real ON person_aliases (real_person_id);
 
 CREATE INDEX idx_person_group_members_member
@@ -3820,9 +3775,6 @@ CREATE INDEX idx_reader_highlights_user_asset
     ON reader_highlights (user_id, asset_id);
 
 CREATE INDEX idx_recycle_bin_personal_state_hash ON recycle_bin_personal_state (content_hash);
-
-CREATE INDEX idx_resolver_cache_expires
-    ON resolver_cache(expires_at);
 
 CREATE INDEX idx_retail_candidates_job_id ON retail_match_candidates (job_id);
 

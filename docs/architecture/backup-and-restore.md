@@ -222,7 +222,6 @@ The rows a rescan rebuilds are not kept; the tables below say where a person's o
 | `media_inspection_holds` | Inspection holds on files. |
 | `playback_inspection_cache` | Cached file inspection results. |
 | `playback_segments` | Intro, credits and recap segments found in files. |
-| `audio_fingerprints` | Audio fingerprints computed from files. |
 | `file_hash_cache` | Cached file hashes. |
 | `canonical_values` | Winning metadata values, rebuilt from claims. |
 | `canonical_value_arrays` | Winning list-type metadata values, rebuilt from claims. |
@@ -240,7 +239,6 @@ The rows a rescan rebuilds are not kept; the tables below say where a person's o
 | `deferred_enrichment_queue` | Titles waiting for enrichment. |
 | `enrichment_refresh_schedule` | When each title is next refreshed. |
 | `ai_feature_artifacts` | Results of optional AI features. |
-| `pending_person_signals` | People spotted in files, waiting to be matched. |
 | `review_queue` | Needs Review items; a rescan raises them again. |
 | `artwork_assets` | Artwork files known to the Library. |
 | `artwork_asset_context` | Where each artwork file is used. |
@@ -283,7 +281,6 @@ The rows a rescan rebuilds are not kept; the tables below say where a person's o
 | `view_shared_assets` | View items promoted to the shared library. |
 | `personal_activity_artwork` | Cached pictures for the activity feed. |
 | `provider_response_cache` | Cached provider answers. |
-| `resolver_cache` | Cached identification answers. |
 | `search_results_cache` | Cached search answers. |
 | `qid_labels` | Cached Wikidata labels. |
 | `search_index` | Search index over titles. |
@@ -323,7 +320,6 @@ None of these are kept.
 | `folder_first_check_files` | The files counted in a folder's first check. |
 | `file_write_runs` | When the file write-back schedule last ran. |
 | `encode_jobs` | Encode job queue. |
-| `alignment_jobs` | Book and audiobook alignment job queue. |
 | `adaptive_hls_packages` | Streaming copies prepared for playback. |
 | `offline_variants` | Offline copies prepared for devices. |
 | `device_downloads` | What each device has downloaded. |

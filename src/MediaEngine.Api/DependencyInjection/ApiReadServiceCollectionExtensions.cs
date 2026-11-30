@@ -31,7 +31,6 @@ public static class ApiReadServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>().CreateLogger<MediaEngine.Api.Services.Display.SharedListCache>()));
         services.AddSingleton<IPersonAssetScopeReadService, PersonAssetScopeReadService>();
-        services.AddSingleton<IOrphanImageReferenceReadService, OrphanImageReferenceReadService>();
         services.AddSingleton<IProfileOverviewReadService, ProfileOverviewReadService>();
         services.AddSingleton<IPersonCreditReadService, PersonCreditReadService>();
         services.AddSingleton<IWorkDetailReadService, WorkDetailReadService>();
