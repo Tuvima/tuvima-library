@@ -10,6 +10,7 @@ using MediaEngine.Ingestion.Organise;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Intelligence.Models;
 using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Ingestion.Tests.Helpers;
@@ -120,7 +121,7 @@ internal sealed class FolderMergeHarness : IDisposable
         var mover = new ScriptedMover();
         var organizer = new FileOrganizer(NullLogger<FileOrganizer>.Instance);
         var sidecars = new SidecarMover(mover, NullLogger<SidecarMover>.Instance);
-        var auto = new AutoOrganizeService(
+        var auto = AutoOrganizeFactory.Create(
             Assets,
             Canonicals,
             organizer,
@@ -318,7 +319,7 @@ internal sealed class FolderMergeHarness : IDisposable
         var mover = new ScriptedMover();
         var organizer = new FileOrganizer(NullLogger<FileOrganizer>.Instance);
         var sidecars = new SidecarMover(mover, NullLogger<SidecarMover>.Instance);
-        var auto = new AutoOrganizeService(
+        var auto = AutoOrganizeFactory.Create(
             assets, Canonicals, organizer, Activity, Reviews, new StubEventPublisher(),
             new OrganizationGate(new ScoringConfiguration()),
             Microsoft.Extensions.Options.Options.Create(Options), NullLogger<AutoOrganizeService>.Instance,

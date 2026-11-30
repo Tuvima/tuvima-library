@@ -11,6 +11,7 @@ using MediaEngine.Ingestion.Organise;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Intelligence.Models;
 using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -92,7 +93,7 @@ internal sealed class MoveFileWorld : IDisposable
     public AutoOrganizeService CreateFilingOrganizer(IFilingHold? hold = null) =>
         CreateOrganizer(new FileOrganizer(NullLogger<FileOrganizer>.Instance, HashCache), Intents, hold);
 
-    public AutoOrganizeService CreateOrganizer(IFileOrganizer fileOrganizer, IFilingQueue? filingQueue = null, IFilingHold? filingHold = null) => new(
+    public AutoOrganizeService CreateOrganizer(IFileOrganizer fileOrganizer, IFilingQueue? filingQueue = null, IFilingHold? filingHold = null) => AutoOrganizeFactory.Create(
         new MediaAssetRepository(Database),
         new CanonicalValueRepository(Database),
         fileOrganizer,

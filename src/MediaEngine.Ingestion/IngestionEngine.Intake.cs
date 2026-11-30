@@ -26,7 +26,7 @@ public sealed partial class IngestionEngine
 
         var destination = string.IsNullOrWhiteSpace(request.DestinationLibraryId)
             ? null
-            : _libraryFolderResolver?.ResolveById(request.DestinationLibraryId);
+            : _libraryFolderResolver.ResolveById(request.DestinationLibraryId);
         if (!string.IsNullOrWhiteSpace(request.DestinationLibraryId) && destination is null)
         {
             throw new InvalidOperationException(

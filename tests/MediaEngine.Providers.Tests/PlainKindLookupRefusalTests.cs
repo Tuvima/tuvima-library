@@ -19,6 +19,7 @@ using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
 using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tuvima.Wikidata;
 using ProviderConfiguration = MediaEngine.Domain.Configuration.ProviderConfiguration;
@@ -143,7 +144,7 @@ public sealed class PlainKindLookupRefusalTests : IDisposable
         var bookJob = await QueueJobAsync(book, "Books", IdentityJobState.Queued);
         var provider = new RecordingRetailProvider();
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             _jobs,
             new RetailCandidateRepository(_db),
             _outcomes,
@@ -415,7 +416,7 @@ public sealed class PlainKindLookupRefusalTests : IDisposable
             new NoOpAutoOrganizeService(),
             NullLogger<PostPipelineService>.Instance);
 
-        return new WikidataBridgeWorker(
+        return PipelineWorkerFactory.WikidataBridge(
             _jobs,
             new WikidataCandidateRepository(_db),
             _outcomes,

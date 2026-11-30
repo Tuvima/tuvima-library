@@ -33,11 +33,6 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task<IReadOnlySet<string>> LoadMovePathsAsync(CancellationToken ct)
     {
-        if (_moveInProgress is null)
-        {
-            return EmptyPaths;
-        }
-
         try
         {
             return await _moveInProgress.GetPathsAsync(ct).ConfigureAwait(false);

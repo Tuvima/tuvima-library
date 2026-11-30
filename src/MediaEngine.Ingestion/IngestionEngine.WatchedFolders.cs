@@ -167,7 +167,7 @@ public sealed partial class IngestionEngine
     {
         var desired = new Dictionary<string, WatchFolderSpec>(StringComparer.OrdinalIgnoreCase);
         var folderOptions = _folderOptions;
-        var importPath = _importFolders?.GetImportPath() ?? folderOptions.ImportFolderPath;
+        var importPath = _importFolders.GetImportPath() ?? folderOptions.ImportFolderPath;
 
         foreach (var target in GetConfiguredScanTargets(folderOptions))
         {

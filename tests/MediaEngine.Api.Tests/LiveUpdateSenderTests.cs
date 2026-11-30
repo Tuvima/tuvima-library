@@ -20,7 +20,7 @@ public sealed class LiveUpdateSenderTests
         var clients = new SpyHubClients();
         var gate = clients.Hold("slow");
         await using var sender = Sender(clients, audiences, new SpyAuthorizer());
-        var publisher = new SignalREventPublisher(sender, null, NullLogger<SignalREventPublisher>.Instance);
+        var publisher = new SignalREventPublisher(sender, new CountingProjection().Publisher, NullLogger<SignalREventPublisher>.Instance, new RecordingActivityRunRecorder());
 
         var publish = publisher.PublishAsync(SignalREvents.IngestionStarted, Started("/media/a.mkv"));
         var finished = await Task.WhenAny(publish, Task.Delay(TimeSpan.FromSeconds(3)));
@@ -195,7 +195,7 @@ public sealed class LiveUpdateSenderTests
         clients.Hold("busy");
         var producer = new CountingProjection();
         await using var sender = Sender(clients, audiences, new SpyAuthorizer(), capacity: 1);
-        var publisher = new SignalREventPublisher(sender, producer.Publisher, NullLogger<SignalREventPublisher>.Instance);
+        var publisher = new SignalREventPublisher(sender, producer.Publisher, NullLogger<SignalREventPublisher>.Instance, new RecordingActivityRunRecorder());
 
         for (var i = 0; i < 20; i++)
         {

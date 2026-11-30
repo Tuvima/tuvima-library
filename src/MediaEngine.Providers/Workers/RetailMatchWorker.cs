@@ -41,36 +41,35 @@ public sealed partial class RetailMatchWorker
     private readonly IRetailMatchScoringService _retailScoring;
     private readonly IMetadataClaimRepository _claimRepo;
     private readonly ICanonicalValueRepository _canonicalRepo;
-    private readonly ICanonicalValueArrayRepository? _arrayRepo;
+    private readonly ICanonicalValueArrayRepository _arrayRepo;
     private readonly IScoringEngine _scoringEngine;
     private readonly IConfigurationLoader _configLoader;
-    private readonly IPipelineExecutionSnapshotProvider? _configurationSnapshots;
+    private readonly IPipelineExecutionSnapshotProvider _configurationSnapshots;
     private readonly IBridgeIdRepository _bridgeIdRepo;
     private readonly IWorkRepository _workRepo;
-    private readonly ITvEpisodeCreditRepository? _episodeCredits;
-    private readonly IMediaAssetCoverageRepository? _coverageRepo;
-    private readonly ITvEpisodeRangeCatalogue? _rangeCatalogue;
+    private readonly ITvEpisodeCreditRepository _episodeCredits;
+    private readonly IMediaAssetCoverageRepository _coverageRepo;
+    private readonly ITvEpisodeRangeCatalogue _rangeCatalogue;
     private readonly WorkClaimRouter _claimRouter;
     private readonly IHttpClientFactory _httpFactory;
     private readonly PostPipelineService _postPipeline;
     private readonly IEnrichmentConcurrencyLimiter _concurrency;
-    private readonly IEntityAssetRepository? _entityAssetRepo;
-    private readonly IImageCacheRepository? _imageCache;
-    private readonly AssetPathService? _assetPaths;
-    private readonly IAssetExportService? _assetExportService;
+    private readonly IEntityAssetRepository _entityAssetRepo;
+    private readonly IImageCacheRepository _imageCache;
+    private readonly AssetPathService _assetPaths;
+    private readonly IAssetExportService _assetExportService;
     private readonly AppleRetailClient _appleClient;
     private readonly TmdbRetailClient _tmdbClient;
-    private readonly ProviderApiClient? _tvdbClient;
-    private readonly TmdbTvSuggestionService? _tvSuggestions;
+    private readonly ProviderApiClient _tvdbClient;
+    private readonly TmdbTvSuggestionService _tvSuggestions;
     private readonly RetailCandidateScorer _candidateScorer;
-    private readonly CoverArtWorker? _coverArtWorker;
-    private readonly MusicBrainzReleaseClient? _musicBrainzReleaseClient;
-    private readonly PersonEnrichmentWorker? _personEnrichment;
-    private readonly IMediaOperationRepository? _operations;
+    private readonly CoverArtWorker _coverArtWorker;
+    private readonly MusicBrainzReleaseClient _musicBrainzReleaseClient;
+    private readonly IMediaOperationRepository _operations;
     private readonly ImageDownloadCoordinator _imageDownloadCoordinator;
     private readonly ILogger<RetailMatchWorker> _logger;
-    private readonly IExternalLookupGuard? _lookupGuard;
-    private readonly IPinnedMatchGuard? _pinnedGuard;
+    private readonly IExternalLookupGuard _lookupGuard;
+    private readonly IPinnedMatchGuard _pinnedGuard;
 
     private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
 
@@ -99,29 +98,30 @@ public sealed partial class RetailMatchWorker
         IHttpClientFactory httpFactory,
         PostPipelineService postPipeline,
         ILogger<RetailMatchWorker> logger,
-        IEnrichmentConcurrencyLimiter? concurrencyLimiter = null,
-        IEntityAssetRepository? entityAssetRepo = null,
-        IImageCacheRepository? imageCache = null,
-        AssetPathService? assetPaths = null,
-        IAssetExportService? assetExportService = null,
-        ICanonicalValueArrayRepository? arrayRepo = null,
-        AppleRetailClient? appleClient = null,
-        TmdbRetailClient? tmdbClient = null,
-        RetailCandidateScorer? candidateScorer = null,
-        CoverArtWorker? coverArtWorker = null,
-        IPipelineExecutionSnapshotProvider? configurationSnapshots = null,
-        MusicBrainzReleaseClient? musicBrainzReleaseClient = null,
-        PersonEnrichmentWorker? personEnrichment = null,
-        ImageDownloadCoordinator? imageDownloadCoordinator = null,
-        ITvEpisodeCreditRepository? episodeCredits = null,
-        IMediaOperationRepository? operations = null,
-        ProviderApiClient? tvdbClient = null,
-        TmdbTvSuggestionService? tvSuggestions = null,
-        IMediaAssetCoverageRepository? coverageRepo = null,
-        ITvEpisodeRangeCatalogue? rangeCatalogue = null,
-        IExternalLookupGuard? lookupGuard = null,
-        IPinnedMatchGuard? pinnedGuard = null)
+        IEnrichmentConcurrencyLimiter concurrencyLimiter,
+        IEntityAssetRepository entityAssetRepo,
+        IImageCacheRepository imageCache,
+        AssetPathService assetPaths,
+        IAssetExportService assetExportService,
+        ICanonicalValueArrayRepository arrayRepo,
+        AppleRetailClient appleClient,
+        TmdbRetailClient tmdbClient,
+        RetailCandidateScorer candidateScorer,
+        CoverArtWorker coverArtWorker,
+        IPipelineExecutionSnapshotProvider configurationSnapshots,
+        MusicBrainzReleaseClient musicBrainzReleaseClient,
+        ImageDownloadCoordinator imageDownloadCoordinator,
+        ITvEpisodeCreditRepository episodeCredits,
+        IMediaOperationRepository operations,
+        ProviderApiClient tvdbClient,
+        TmdbTvSuggestionService tvSuggestions,
+        IMediaAssetCoverageRepository coverageRepo,
+        ITvEpisodeRangeCatalogue rangeCatalogue,
+        IExternalLookupGuard lookupGuard,
+        IPinnedMatchGuard pinnedGuard)
     {
+        // Every helper is required (health pass WP5): a missing one fails when the Engine starts instead of this worker quietly
+        // skipping cover art, people, episode coverage or the outside-lookup guard.
         _lookupGuard = lookupGuard;
         _pinnedGuard = pinnedGuard;
         _jobRepo = jobRepo;
@@ -142,31 +142,22 @@ public sealed partial class RetailMatchWorker
         _claimRouter = claimRouter;
         _httpFactory = httpFactory;
         _postPipeline = postPipeline;
-        _concurrency = concurrencyLimiter ?? NoopEnrichmentConcurrencyLimiter.Instance;
+        _concurrency = concurrencyLimiter;
         _entityAssetRepo = entityAssetRepo;
         _imageCache = imageCache;
         _assetPaths = assetPaths;
         _assetExportService = assetExportService;
-        _appleClient = appleClient ?? new AppleRetailClient(
-            _httpFactory,
-            new RetailRequestBuilder(),
-            new ProviderRateLimiterCoordinator(),
-            NullLogger<AppleRetailClient>.Instance);
-        _tmdbClient = tmdbClient ?? new TmdbRetailClient(
-            _httpFactory,
-            new RetailRequestBuilder(),
-            new ProviderRateLimiterCoordinator(),
-            NullLogger<TmdbRetailClient>.Instance);
+        _appleClient = appleClient;
+        _tmdbClient = tmdbClient;
         _tvdbClient = tvdbClient;
         _tvSuggestions = tvSuggestions;
         _coverageRepo = coverageRepo;
-        _rangeCatalogue = rangeCatalogue ?? (tvdbClient is null ? null : new TvdbEpisodeRangeCatalogue(tvdbClient));
-        _candidateScorer = candidateScorer ?? new RetailCandidateScorer();
+        _rangeCatalogue = rangeCatalogue;
+        _candidateScorer = candidateScorer;
         _coverArtWorker = coverArtWorker;
         _musicBrainzReleaseClient = musicBrainzReleaseClient;
-        _personEnrichment = personEnrichment;
         _operations = operations;
-        _imageDownloadCoordinator = imageDownloadCoordinator ?? ImageDownloadCoordinator.Shared;
+        _imageDownloadCoordinator = imageDownloadCoordinator;
         _logger = logger;
 
         // Lease size is read once at construction. A restart applies any
@@ -174,56 +165,22 @@ public sealed partial class RetailMatchWorker
     }
 
     private PipelineExecutionSnapshot GetExecutionSnapshot() =>
-        _configurationSnapshots?.Current
-        ?? new PipelineExecutionSnapshot(
-            0,
-            DateTimeOffset.UtcNow,
-            _configLoader.LoadCore(),
-            _configLoader.LoadHydration(),
-            _configLoader.LoadPipelines(),
-            _configLoader.LoadAllProviders());
+        _configurationSnapshots.Current;
 
     private async Task EnrichPeopleWithoutMediaMatchAsync(Guid entityId, CancellationToken ct)
     {
-        if (_operations is not null)
+        // People enrichment always goes through the durable operation list; the in-line path that ran when the list was missing
+        // is gone now that the list is a required helper (health pass WP5).
+        await _operations.EnsureAsync(new MediaOperation
         {
-            var identityJob = await _jobRepo.GetByEntityAsync(entityId, ct).ConfigureAwait(false);
-            await _operations.EnsureAsync(new MediaOperation
-            {
-                OperationType = "enrichment.people",
-                OperationKind = "enrichment",
-                EntityId = entityId,
-                EntityKind = "media_asset",
-                QueueName = "people",
-                Status = MediaOperationStatus.Queued,
-                IdempotencyKey = $"people:retail:{entityId}:v1",
-            }, ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (_personEnrichment is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await _concurrency.RunAsync(
-                EnrichmentWorkKind.Wikidata,
-                token => _personEnrichment.EnrichFromClaimsAsync(entityId, token),
-                ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Contributor enrichment was partial after media matching found no result for entity {EntityId}",
-                entityId);
-        }
+            OperationType = "enrichment.people",
+            OperationKind = "enrichment",
+            EntityId = entityId,
+            EntityKind = "media_asset",
+            QueueName = "people",
+            Status = MediaOperationStatus.Queued,
+            IdempotencyKey = $"people:retail:{entityId}:v1",
+        }, ct).ConfigureAwait(false);
     }
 
     /// <summary>Media types worked in their own lane because their provider allows only a few requests a minute.</summary>

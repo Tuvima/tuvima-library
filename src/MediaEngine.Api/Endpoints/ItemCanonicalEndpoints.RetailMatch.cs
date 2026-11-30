@@ -625,7 +625,7 @@ public static partial class ItemCanonicalEndpoints
         }
 
         // History is read by people: the source is named as a product ("Apple Books"), never by its key ("apple_api"; universal editor v7 D4).
-        var providerText = writer.ProviderNames?.NameForHistory(request.ProviderName, policy.TargetFieldGroup) ?? EditorProviderNames.UnknownProviderText;
+        var providerText = writer.ProviderNames.NameForHistory(request.ProviderName, policy.TargetFieldGroup);
         await activityRepo.LogAsync(new SystemActivityEntry
         {
             OccurredAt = now,

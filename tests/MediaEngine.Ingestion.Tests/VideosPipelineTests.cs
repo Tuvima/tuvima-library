@@ -435,7 +435,7 @@ public sealed class VideosPipelineTests : IDisposable
 
         var reader = new VideoLibraryReader(
             new VideoNamingConfigurationProvider(() => null), workRepo, _h.Canonicals);
-        using var engine = new IngestionEngine(
+        using var engine = IngestionEngineFactory.Create(
             new StubFileWatcher(), debounce, new TestAssetHasher(), processors,
             new PriorityCascadeEngine(new StubConfigurationLoader(), NullLogger<PriorityCascadeEngine>.Instance),
             new StubFileOrganizer(), Enumerable.Empty<IMetadataTagger>(), _h.Assets, new InlineBackgroundWorker(), publisher,

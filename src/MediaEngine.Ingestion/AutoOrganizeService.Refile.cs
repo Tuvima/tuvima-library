@@ -32,7 +32,7 @@ public sealed partial class AutoOrganizeService
         }
 
         // A file waiting in the Import folder is filed by the import flow, never by a move in the library.
-        var resolved = _importFolders?.IsInImportFolder(current) == true ? null : _libraryResolver?.ResolveSourceForPath(current);
+        var resolved = _importFolders.IsInImportFolder(current) ? null : _libraryResolver.ResolveSourceForPath(current);
         if (resolved is null)
         {
             return AssetRefilePlan.Of(AssetRefileDisposition.Unavailable, current, "The file is not in a library folder.");
@@ -113,7 +113,7 @@ public sealed partial class AutoOrganizeService
             return AssetRefilePlan.Of(AssetRefileDisposition.Unavailable, current ?? string.Empty, "The file is not on disk.");
         }
 
-        var resolved = _importFolders?.IsInImportFolder(current) == true ? null : _libraryResolver?.ResolveSourceForPath(current);
+        var resolved = _importFolders.IsInImportFolder(current) ? null : _libraryResolver.ResolveSourceForPath(current);
         if (resolved is null)
         {
             return AssetRefilePlan.Of(AssetRefileDisposition.Unavailable, current, "The file is not in a library folder.");
@@ -288,7 +288,7 @@ public sealed partial class AutoOrganizeService
         }
 
         // A file waiting in the Import folder is filed out of it by the import flow, which keeps its own journal for a stop part-way.
-        if (_importFolders is not null && _importMover is not null && _importFolders.IsInImportFolder(asset.FilePathRoot))
+        if (_importFolders.IsInImportFolder(asset.FilePathRoot))
         {
             await _importFilingGate.WaitAsync(ct).ConfigureAwait(false);
             try
@@ -382,7 +382,7 @@ public sealed partial class AutoOrganizeService
         }
 
         var metadata = canonicals.ToDictionary(c => c.Key, c => c.Value, StringComparer.OrdinalIgnoreCase);
-        var lineage = _workRepo is null ? null : await _workRepo.GetLineageByAssetAsync(assetId, ct).ConfigureAwait(false);
+        var lineage = await _workRepo.GetLineageByAssetAsync(assetId, ct).ConfigureAwait(false);
         if (lineage is not null)
         {
             if (placement is not null)

@@ -10,6 +10,12 @@ public interface ITvEpisodeRangeCatalogue
         CancellationToken ct = default);
 }
 
+/// <summary>The season list the Engine uses: read from the provider API client, so registration code never names the provider.</summary>
+public static class TvEpisodeRangeCatalogues
+{
+    public static ITvEpisodeRangeCatalogue FromProviderClient(ProviderApiClient client) => new TvdbEpisodeRangeCatalogue(client);
+}
+
 /// <summary>TheTVDB-backed season list; reuses the client's cached default-order episode pages.</summary>
 public sealed class TvdbEpisodeRangeCatalogue(ProviderApiClient client) : ITvEpisodeRangeCatalogue
 {

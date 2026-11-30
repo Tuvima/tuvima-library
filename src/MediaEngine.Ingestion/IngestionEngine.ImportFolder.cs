@@ -31,7 +31,7 @@ public sealed partial class IngestionEngine
     /// <summary>The import folder as configured now (so one set after startup is included), or nothing when none is set.</summary>
     private IEnumerable<IngestionScanTarget> GetImportScanTargets(IngestionOptions? folderOptions = null)
     {
-        var path = _importFolders?.GetImportPath() ?? (folderOptions ?? _folderOptions).ImportFolderPath;
+        var path = _importFolders.GetImportPath() ?? (folderOptions ?? _folderOptions).ImportFolderPath;
         return string.IsNullOrWhiteSpace(path) ? [] : [new IngestionScanTarget(path)];
     }
 
@@ -40,7 +40,7 @@ public sealed partial class IngestionEngine
     {
         ct.ThrowIfCancellationRequested();
 
-        var importPath = _importFolders?.GetImportPath();
+        var importPath = _importFolders.GetImportPath();
         if (string.IsNullOrWhiteSpace(importPath) || !Directory.Exists(importPath))
         {
             return Task.CompletedTask;
@@ -56,14 +56,11 @@ public sealed partial class IngestionEngine
         try
         {
             // The folder may have been set after startup: make sure it is watched, then look at what is already in it.
-            _importFolders!.EnsureSubfolders();
+            _importFolders.EnsureSubfolders();
             EnsureImportFolderWatched(importPath);
             await ScanExistingFilesAsync([new IngestionScanTarget(importPath)], ct).ConfigureAwait(false);
 
-            if (_importFiler is not null)
-            {
-                await _importFiler.FilePendingAsync(ct).ConfigureAwait(false);
-            }
+            await _importFiler.FilePendingAsync(ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -99,18 +96,13 @@ public sealed partial class IngestionEngine
     /// <summary>The library folder a Videos file sits in (its series and sections are read from there), or null for any other file.</summary>
     private string? ResolveVideosRoot(LibraryFolderEntry? library, string path)
     {
-        if (_videoReader is null)
-        {
-            return null;
-        }
-
         if (library?.MediaTypes.Contains(MediaType.Videos) == true
-            && _libraryFolderResolver?.ResolveSourcePath(path) is { } source)
+            && _libraryFolderResolver.ResolveSourcePath(path) is { } source)
         {
             return source;
         }
 
-        return _importFolders?.ResolveTypePrior(path) == MediaType.Videos
+        return _importFolders.ResolveTypePrior(path) == MediaType.Videos
             ? _importFolders.ResolveTypeFolder(path)
             : null;
     }
@@ -118,12 +110,12 @@ public sealed partial class IngestionEngine
     private string? ResolveAudiobookHintRoot(LibraryFolderEntry? library, string path)
     {
         if (library?.MediaTypes.Contains(MediaType.Audiobooks) == true
-            && _libraryFolderResolver?.ResolveSourcePath(path) is { } source)
+            && _libraryFolderResolver.ResolveSourcePath(path) is { } source)
         {
             return source;
         }
 
-        return _importFolders?.ResolveTypePrior(path) == MediaType.Audiobooks
+        return _importFolders.ResolveTypePrior(path) == MediaType.Audiobooks
             ? _importFolders.ResolveTypeFolder(path)
             : null;
     }
@@ -139,17 +131,17 @@ public sealed partial class IngestionEngine
         string contentHash,
         CancellationToken ct)
     {
-        var importFolders = _importFolders!;
+        var importFolders = _importFolders;
         if (MediaEngine.Domain.Configuration.LibraryDuplicatePolicies.DeletesIncomingDuplicate(importFolders.ResolveDuplicatePolicy(existing.FilePathRoot)))
         {
             var policy = importFolders.CreateImportPolicy(allowDelete: true);
             var deleteAllowed = policy is not null
-                && _sourceMutationPolicyGate?.Evaluate(new SourceMutationRequest
+                && _sourceMutationPolicyGate.Evaluate(new SourceMutationRequest
                 {
                     Source = policy,
                     Mutation = SourceMutationKind.Delete,
                     Path = candidate.Path,
-                }).Allowed == true;
+                }).Allowed;
 
             // The copy already held must still be there and still match, read fresh, before the import copy is removed.
             if (deleteAllowed
@@ -182,9 +174,7 @@ public sealed partial class IngestionEngine
             return true;
         }
 
-        var filedTo = _importFiler is null
-            ? null
-            : await _importFiler.FileDuplicateCopyAsync(candidate.Path, existing.Id, contentHash, ct).ConfigureAwait(false);
+        var filedTo = await _importFiler.FileDuplicateCopyAsync(candidate.Path, existing.Id, contentHash, ct).ConfigureAwait(false);
         if (filedTo is null)
         {
             return false;
@@ -227,11 +217,6 @@ public sealed partial class IngestionEngine
 
     private async Task RecoverInterruptedImportFilingsAsync(CancellationToken ct)
     {
-        if (_importFiler is null)
-        {
-            return;
-        }
-
         try
         {
             await _importFiler.RecoverInterruptedFilingsAsync(ct).ConfigureAwait(false);
@@ -248,18 +233,13 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task SweepImportFolderAsync(CancellationToken ct)
     {
-        if (_importFolders?.GetImportPath() is not { } importPath || !Directory.Exists(importPath))
+        if (_importFolders.GetImportPath() is not { } importPath || !Directory.Exists(importPath))
         {
             return;
         }
 
         _importFolders.EnsureSubfolders();
         EnsureImportFolderWatched(importPath);
-
-        if (_importFiler is null)
-        {
-            return;
-        }
 
         try
         {
@@ -277,7 +257,7 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task<LibraryFolderEntry?> ResolveImportLibraryAsync(MediaType mediaType, CancellationToken ct)
     {
-        foreach (var library in _importFolders!.ResolveLibrariesForType(mediaType))
+        foreach (var library in _importFolders.ResolveLibrariesForType(mediaType))
         {
             if (_vaultHook is null || !await _vaultHook.IsVaultLibraryAsync(library.Id, ct).ConfigureAwait(false))
             {

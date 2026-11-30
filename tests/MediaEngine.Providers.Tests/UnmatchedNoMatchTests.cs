@@ -16,6 +16,7 @@ using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
 using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using ProviderConfiguration = MediaEngine.Domain.Configuration.ProviderConfiguration;
 
@@ -244,7 +245,7 @@ public sealed class UnmatchedNoMatchTests : IDisposable
 
     private async Task RunWorkerAsync(StubRetailProvider provider, IRetailMatchScoringService scoring)
     {
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             _jobs,
             new RetailCandidateRepository(_db),
             _outcomes,

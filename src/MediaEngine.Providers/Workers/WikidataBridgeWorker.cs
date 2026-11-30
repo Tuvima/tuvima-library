@@ -32,7 +32,7 @@ namespace MediaEngine.Providers.Workers;
 public sealed partial class WikidataBridgeWorker
 {
     private readonly IIdentityJobRepository _jobRepo;
-    private readonly IExternalLookupGuard? _lookupGuard;
+    private readonly IExternalLookupGuard _lookupGuard;
     private readonly IWikidataCandidateRepository _candidateRepo;
     private readonly StageOutcomeFactory _outcomeFactory;
     private readonly TimelineRecorder _timeline;
@@ -41,25 +41,25 @@ public sealed partial class WikidataBridgeWorker
     private readonly IBridgeIdRepository _bridgeIdRepo;
     private readonly IMetadataClaimRepository _claimRepo;
     private readonly ICanonicalValueRepository _canonicalRepo;
-    private readonly ICanonicalValueArrayRepository? _arrayRepo;
+    private readonly ICanonicalValueArrayRepository _arrayRepo;
     private readonly IScoringEngine _scoringEngine;
     private readonly IConfigurationLoader _configLoader;
-    private readonly IPipelineExecutionSnapshotProvider? _configurationSnapshots;
+    private readonly IPipelineExecutionSnapshotProvider _configurationSnapshots;
     private readonly IWorkRepository _workRepo;
     private readonly WorkClaimRouter _claimRouter;
     private readonly CatalogUpsertService _catalogUpsert;
     private readonly PostPipelineService _postPipeline;
-    private readonly PersonEnrichmentWorker? _personEnrichment;
-    private readonly WikidataSeriesManifestHydrationService? _seriesManifestHydration;
+    private readonly PersonEnrichmentWorker _personEnrichment;
+    private readonly WikidataSeriesManifestHydrationService _seriesManifestHydration;
     private readonly CoverArtWorker _coverArt;
-    private readonly CollectionFinalizationService? _collectionFinalization;
-    private readonly IWorkIdentityReconciliationService? _workIdentityReconciliation;
+    private readonly CollectionFinalizationService _collectionFinalization;
+    private readonly IWorkIdentityReconciliationService _workIdentityReconciliation;
     private readonly IEnrichmentConcurrencyLimiter _concurrency;
-    private readonly IMediaOperationTracker? _operationTracker;
-    private readonly IEntityCapabilityStateRepository? _capabilityStates;
-    private readonly IRetailMatchScoringService? _retailMatchScoring;
-    private readonly IImageEnrichmentService? _imageEnrichment;
-    private readonly IItemCanonicalRepository? _itemCanonical;
+    private readonly IMediaOperationTracker _operationTracker;
+    private readonly IEntityCapabilityStateRepository _capabilityStates;
+    private readonly IRetailMatchScoringService _retailMatchScoring;
+    private readonly IImageEnrichmentService _imageEnrichment;
+    private readonly IItemCanonicalRepository _itemCanonical;
     private readonly ILogger<WikidataBridgeWorker> _logger;
 
     /// <summary>
@@ -95,20 +95,22 @@ public sealed partial class WikidataBridgeWorker
         PostPipelineService postPipeline,
         CoverArtWorker coverArt,
         ILogger<WikidataBridgeWorker> logger,
-        IEnrichmentConcurrencyLimiter? concurrencyLimiter = null,
-        ICanonicalValueArrayRepository? arrayRepo = null,
-        WikidataSeriesManifestHydrationService? seriesManifestHydration = null,
-        PersonEnrichmentWorker? personEnrichment = null,
-        IMediaOperationTracker? operationTracker = null,
-        IEntityCapabilityStateRepository? capabilityStates = null,
-        CollectionFinalizationService? collectionFinalization = null,
-        IWorkIdentityReconciliationService? workIdentityReconciliation = null,
-        IPipelineExecutionSnapshotProvider? configurationSnapshots = null,
-        IRetailMatchScoringService? retailMatchScoring = null,
-        IImageEnrichmentService? imageEnrichment = null,
-        IExternalLookupGuard? lookupGuard = null,
-        IItemCanonicalRepository? itemCanonical = null)
+        IEnrichmentConcurrencyLimiter concurrencyLimiter,
+        ICanonicalValueArrayRepository arrayRepo,
+        WikidataSeriesManifestHydrationService seriesManifestHydration,
+        PersonEnrichmentWorker personEnrichment,
+        IMediaOperationTracker operationTracker,
+        IEntityCapabilityStateRepository capabilityStates,
+        CollectionFinalizationService collectionFinalization,
+        IWorkIdentityReconciliationService workIdentityReconciliation,
+        IPipelineExecutionSnapshotProvider configurationSnapshots,
+        IRetailMatchScoringService retailMatchScoring,
+        IImageEnrichmentService imageEnrichment,
+        IExternalLookupGuard lookupGuard,
+        IItemCanonicalRepository itemCanonical)
     {
+        // Every helper is required (health pass WP5): a missing one fails when the Engine starts instead of this worker quietly
+        // skipping people, artwork, collections, operation tracking or the outside-lookup guard.
         _lookupGuard = lookupGuard;
         _itemCanonical = itemCanonical;
         _jobRepo = jobRepo;
@@ -134,7 +136,7 @@ public sealed partial class WikidataBridgeWorker
         _collectionFinalization = collectionFinalization;
         _workIdentityReconciliation = workIdentityReconciliation;
         _logger = logger;
-        _concurrency = concurrencyLimiter ?? NoopEnrichmentConcurrencyLimiter.Instance;
+        _concurrency = concurrencyLimiter;
         _operationTracker = operationTracker;
         _capabilityStates = capabilityStates;
         _retailMatchScoring = retailMatchScoring;
@@ -178,14 +180,7 @@ public sealed partial class WikidataBridgeWorker
         exception is not OperationCanceledException || !ct.IsCancellationRequested;
 
     private PipelineExecutionSnapshot GetExecutionSnapshot() =>
-        _configurationSnapshots?.Current
-        ?? new PipelineExecutionSnapshot(
-            0,
-            DateTimeOffset.UtcNow,
-            _configLoader.LoadCore(),
-            _configLoader.LoadHydration(),
-            _configLoader.LoadPipelines(),
-            _configLoader.LoadAllProviders());
+        _configurationSnapshots.Current;
 
     private int GetBatchSize() =>
         Math.Max(1, GetExecutionSnapshot().Core.Pipeline.LeaseSizes.Wikidata);

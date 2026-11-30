@@ -22,6 +22,7 @@ using MediaEngine.Providers.Workers;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Services;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 // Disambiguate ProviderConfiguration — the IConfigurationLoader uses the Storage.Models one
@@ -170,7 +171,7 @@ public sealed class WorkerPipelineTests
         var outcomeFactory = CreateStubStageOutcomeFactory();
         var timeline = CreateStubTimelineRecorder();
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             outcomeFactory,
@@ -246,7 +247,7 @@ public sealed class WorkerPipelineTests
             FailInsertWith = new InvalidOperationException("FOREIGN KEY constraint failed"),
         };
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -341,7 +342,7 @@ public sealed class WorkerPipelineTests
         var outcomeFactory = CreateStubStageOutcomeFactory();
         var timeline = CreateStubTimelineRecorder();
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             outcomeFactory,
@@ -437,7 +438,7 @@ public sealed class WorkerPipelineTests
                 new() { Name = "apple_api", Enabled = true, ProviderId = provider.ProviderId.ToString(), Weight = 0.9 },
             ],
         };
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -527,7 +528,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.SeriesPosition, Value = "1", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -614,7 +615,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.SeriesPosition, Value = "404", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -691,7 +692,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.SeriesPosition, Value = "404", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -769,7 +770,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.SeriesPosition, Value = "2", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -911,7 +912,7 @@ public sealed class WorkerPipelineTests
 
         var configLoader = CreateAppleMusicIdentityConfig();
         var metadataClaims = new StubMetadataClaimRepository();
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -1054,7 +1055,7 @@ public sealed class WorkerPipelineTests
             """;
 
         var configLoader = CreateAppleMusicIdentityConfig();
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -1170,7 +1171,7 @@ public sealed class WorkerPipelineTests
             """;
 
         var configLoader = CreateAppleMusicIdentityConfig();
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -1333,7 +1334,7 @@ public sealed class WorkerPipelineTests
 
         var requests = new List<string>();
         var configLoader = CreateAppleMusicIdentityConfig();
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -1472,7 +1473,7 @@ public sealed class WorkerPipelineTests
 
         var requests = new List<string>();
         var configLoader = CreateAppleMusicIdentityConfig();
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -1733,7 +1734,7 @@ public sealed class WorkerPipelineTests
 
         var requests = new List<string>();
         var configLoader = CreateAppleMusicIdentityConfig();
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -1910,7 +1911,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.Album, Value = "A Night at the Opera", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -2076,7 +2077,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.Album, Value = "Example Album", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -2226,7 +2227,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.Artist, Value = "Example Artist", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -2329,7 +2330,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.Artist, Value = "Unknown Artist", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             new StubRetailCandidateRepository(),
             CreateStubStageOutcomeFactory(),
@@ -2454,7 +2455,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.Album, Value = "Raw Album", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -2521,7 +2522,7 @@ public sealed class WorkerPipelineTests
         var provider = new StubExternalMetadataProvider { Name = "tmdb", ProviderId = Guid.NewGuid(), Claims = [] };
         var requests = new List<string>();
         var assets = new StubEntityAssetRepository();
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobs, new StubRetailCandidateRepository(), CreateStubStageOutcomeFactory(), CreateStubTimelineRecorder(),
             [provider], new RetailMatchScoringService(new ExactMatchFuzzyMatchingService(), loader, coverArtHash: null, logger: null),
             new StubMetadataClaimRepository(), canonical, new StubScoringEngine(), loader,
@@ -2617,7 +2618,7 @@ public sealed class WorkerPipelineTests
             new CanonicalValue { EntityId = entityId, Key = MetadataFieldConstants.Author, Value = "Frank Herbert", LastScoredAt = DateTimeOffset.UtcNow },
         ]);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             CreateStubStageOutcomeFactory(),
@@ -2734,7 +2735,7 @@ public sealed class WorkerPipelineTests
             new StubEventPublisher(),
             new StubCanonicalValueRepository(),
             NullLogger<StageOutcomeFactory>.Instance);
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             factory,
@@ -2787,7 +2788,7 @@ public sealed class WorkerPipelineTests
             Failure = failure,
         };
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             new StubRetailCandidateRepository(),
             CreateStubStageOutcomeFactory(),
@@ -2909,7 +2910,7 @@ public sealed class WorkerPipelineTests
             canonicals,
             NullLogger<StageOutcomeFactory>.Instance);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             new StubRetailCandidateRepository(),
             outcomeFactory,
@@ -3040,7 +3041,7 @@ public sealed class WorkerPipelineTests
                 NullLogger<TmdbRetailClient>.Instance),
             NullLogger<TmdbTvSuggestionService>.Instance);
 
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             new StubRetailCandidateRepository(),
             outcomeFactory,
@@ -3221,7 +3222,7 @@ public sealed class WorkerPipelineTests
         var outcomeFactory = CreateStubStageOutcomeFactory();
         var timeline = CreateStubTimelineRecorder();
 
-        var retailWorker = new RetailMatchWorker(
+        var retailWorker = PipelineWorkerFactory.RetailMatch(
             jobRepo,
             candidateRepo,
             outcomeFactory,
@@ -3248,7 +3249,7 @@ public sealed class WorkerPipelineTests
         // Now try WikidataBridgeWorker — it should find 0 jobs because it only
         // leases RetailMatched/RetailMatchedNeedsReview, never RetailNoMatch.
         var bridgeIdHelper = new BridgeIdHelper(configLoader);
-        var bridgeWorker = new WikidataBridgeWorker(
+        var bridgeWorker = PipelineWorkerFactory.WikidataBridge(
             jobRepo,
             wikidataCandidateRepo,
             outcomeFactory,
@@ -3310,7 +3311,7 @@ public sealed class WorkerPipelineTests
             Claims = [],
         };
 
-        var worker = new WikidataBridgeWorker(
+        var worker = PipelineWorkerFactory.WikidataBridge(
             jobRepo,
             wikidataCandidateRepo,
             outcomeFactory,
@@ -4893,7 +4894,7 @@ public sealed class WorkerPipelineTests
             Lineage = new WorkLineage(assetId, Guid.NewGuid(), firstEpisodeWorkId, seasonWorkId, seasonWorkId, WorkKind.Child, MediaType.TV),
         };
         workRepo.Children[1] = firstEpisodeMismatch ? Guid.NewGuid() : firstEpisodeWorkId;
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             jobs, new StubRetailCandidateRepository(), CreateStubStageOutcomeFactory(), CreateStubTimelineRecorder(),
             [provider],
             new StubRetailMatchScoringService { Result = new FieldMatchScores { TitleScore = compositeScore, AuthorScore = compositeScore, FormatScore = 1.0, CompositeScore = compositeScore } },

@@ -205,7 +205,7 @@ public sealed partial class WikidataBridgeWorker
                 MediaTypeMetadata = fields,
             };
 
-            if (_retailMatchScoring is not null && !string.IsNullOrWhiteSpace(title))
+            if (!string.IsNullOrWhiteSpace(title))
             {
                 universe.MatchScores = ToPreviewFieldMatches(
                     _retailMatchScoring.ScoreCandidate(

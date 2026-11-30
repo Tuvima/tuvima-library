@@ -172,9 +172,7 @@ public sealed partial class RetailMatchWorker
         }
 
         var canonicalBatch = await _canonicalRepo.GetByEntitiesAsync(ids, ct).ConfigureAwait(false);
-        var arrayBatch = _arrayRepo is null
-            ? new Dictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<CanonicalArrayEntry>>>()
-            : await _arrayRepo.GetAllByEntitiesAsync(ids, ct).ConfigureAwait(false);
+        var arrayBatch = await _arrayRepo.GetAllByEntitiesAsync(ids, ct).ConfigureAwait(false);
         var claimBatch = await _claimRepo.GetByEntitiesAsync(ids, ct).ConfigureAwait(false);
 
         var result = new Dictionary<Guid, Dictionary<string, string>>();
@@ -878,11 +876,8 @@ public sealed partial class RetailMatchWorker
                 await _postPipeline.EvaluateAndOrganizeAsync(
                     job.EntityId, job.Id, wikidataQid: null, ct)
                     .ConfigureAwait(false);
-                if (_coverArtWorker is not null)
-                {
-                    await _coverArtWorker.DownloadAndPersistAsync(job.EntityId, wikidataQid: null, ct)
-                        .ConfigureAwait(false);
-                }
+                await _coverArtWorker.DownloadAndPersistAsync(job.EntityId, wikidataQid: null, ct)
+                    .ConfigureAwait(false);
             }
             catch (Exception orgEx) when (orgEx is not OperationCanceledException)
             {
@@ -1010,8 +1005,7 @@ public sealed partial class RetailMatchWorker
         IReadOnlyCollection<string> enabledProviders,
         CancellationToken ct)
     {
-        if (_tvSuggestions is null
-            || !enabledProviders.Contains("tmdb", StringComparer.OrdinalIgnoreCase))
+        if (!enabledProviders.Contains("tmdb", StringComparer.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -1060,8 +1054,7 @@ public sealed partial class RetailMatchWorker
     /// </summary>
     private async Task ClearFilenameCoverageAsync(IdentityJob job, CancellationToken ct)
     {
-        if (_coverageRepo is null
-            || !string.Equals(job.EntityType, "MediaAsset", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(job.EntityType, "MediaAsset", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -1126,8 +1119,7 @@ public sealed partial class RetailMatchWorker
         IReadOnlySet<int>? providerEpisodes = null;
         if (first.HasValue
             && int.TryParse(seasonText, out var season)
-            && tvdbSeriesId is { Length: > 0 } seriesId
-            && _rangeCatalogue is not null)
+            && tvdbSeriesId is { Length: > 0 } seriesId)
         {
             try
             {
@@ -1160,8 +1152,7 @@ public sealed partial class RetailMatchWorker
             return decision.Reason;
         }
 
-        if (_coverageRepo is null
-            || lineage is null
+        if (lineage is null
             || lineage.ParentWorkId is not { } seasonWorkId
             || !string.Equals(job.EntityType, "MediaAsset", StringComparison.OrdinalIgnoreCase))
         {
@@ -1267,11 +1258,6 @@ public sealed partial class RetailMatchWorker
                 LastScoredAt = DateTimeOffset.UtcNow,
             },
         ], ct).ConfigureAwait(false);
-
-        if (_arrayRepo is null)
-        {
-            return;
-        }
 
         var entries = enrichmentProviders
             .OrderBy(provider => provider, StringComparer.OrdinalIgnoreCase)

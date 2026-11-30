@@ -42,7 +42,7 @@ public sealed partial class WikidataBridgeWorker
     /// </summary>
     internal async Task<PersonWikidataDecision> ReadPersonDecisionAsync(MediaType mediaType, WorkLineage? lineage, CancellationToken ct)
     {
-        if (_itemCanonical is null || lineage is null)
+        if (lineage is null)
         {
             return PersonWikidataDecision.None;
         }

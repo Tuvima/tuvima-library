@@ -8,6 +8,7 @@ using MediaEngine.Ingestion.Organise;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Intelligence.Models;
 using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -110,7 +111,7 @@ internal sealed class FolderConversionHarness : IDisposable
         Mover = new ScriptedMover();
         var organizer = new FileOrganizer(NullLogger<FileOrganizer>.Instance);
         var sidecars = new SidecarMover(Mover, NullLogger<SidecarMover>.Instance);
-        Auto = new AutoOrganizeService(
+        Auto = AutoOrganizeFactory.Create(
             Assets,
             Canonicals,
             organizer,
