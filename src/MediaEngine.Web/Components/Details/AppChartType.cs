@@ -1,4 +1,4 @@
-namespace MediaEngine.Web.Components.Shared;
+namespace MediaEngine.Web.Components.Details;
 
 public enum AppChartType
 {

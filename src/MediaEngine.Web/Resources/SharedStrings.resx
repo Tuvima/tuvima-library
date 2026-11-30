@@ -3797,9 +3797,6 @@
   <data name="BackupRecoveryPanel_ValidateAndSchedule" xml:space="preserve">
     <value>Validate and schedule</value>
   </data>
-  <data name="Common_ToolsAndRequirements" xml:space="preserve">
-    <value>Tools and requirements</value>
-  </data>
   <data name="Common_Notifications" xml:space="preserve">
     <value>Notifications</value>
   </data>
@@ -4222,9 +4219,6 @@
   </data>
   <data name="HouseholdsTab_AddAHouseholdToGive" xml:space="preserve">
     <value>Add a household to give a group of people their own library space.</value>
-  </data>
-  <data name="IngestionFacetIndicators_EnrichmentStatus" xml:space="preserve">
-    <value>Enrichment status</value>
   </data>
   <data name="IngestionFlowEditor_NoProviderIsSetFor" xml:space="preserve">
     <value>No provider is set for this kind of media.</value>
@@ -5473,9 +5467,6 @@
   </data>
   <data name="ManualPortForwardingDialog_IVeConfiguredThisTest" xml:space="preserve">
     <value>I've configured this — Test Again</value>
-  </data>
-  <data name="MediaToolsWaitingNotice_SomeFilesAreWaitingFor" xml:space="preserve">
-    <value>Some files are waiting for media tools. See</value>
   </data>
   <data name="MergeFolderDialog_ThereIsNoManagedFolder" xml:space="preserve">
     <value>There is no managed folder to merge into yet. Add a managed folder to this library first.</value>

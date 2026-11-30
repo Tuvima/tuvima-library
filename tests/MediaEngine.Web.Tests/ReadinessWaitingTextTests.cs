@@ -1,27 +1,14 @@
-using Bunit;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Web.Components.Settings;
-using MediaEngine.Web.Components.Shared;
-using MediaEngine.Web.Services.Integration;
-using MediaEngine.Web.Tests.Support;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaEngine.Web.Tests;
 
 /// <summary>
-/// A row that is not Ready yet says what it is waiting for, and the words are identical in the Status column, its
-/// tooltip, the open button's accessible name and the details drawer.
+/// A row that is not Ready yet says what it is waiting for, and the words come from one helper so every place that
+/// shows the row (the Activity log, the details drawer) says the same thing.
 /// </summary>
-public sealed class ReadinessWaitingTextTests : AsyncBunitContext
+public sealed class ReadinessWaitingTextTests
 {
-    public ReadinessWaitingTextTests()
-    {
-        Services.AddNativeUiServices();
-        Services.AddSingleton(EngineApiClientStub.Create(_ => { }));
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Render<AppPopoverHost>();
-    }
-
     [Theory]
     [InlineData("Movies", new[] { "matching" }, "Waiting for matching")]
     [InlineData("Movies", new[] { "matching", "artwork" }, "Waiting for matching and artwork")]
@@ -44,85 +31,26 @@ public sealed class ReadinessWaitingTextTests : AsyncBunitContext
         Assert.Null(ReadinessWaitingText.Text(mediaType, keys));
     }
 
-    [Fact]
-    public void NotReadyRow_ShowsWhatItWaitsForInTheStatusColumnItsTooltipAndItsOpenButtonName()
+    [Theory]
+    [InlineData("Movies", "adding", new[] { "matching", "artwork" }, "Waiting for matching and artwork")]
+    [InlineData("TV", "adding", new[] { "placing" }, "Waiting for its show")]
+    [InlineData("Music", "adding", new[] { "placing" }, "Waiting for its album")]
+    [InlineData("TV", "finishing", new[] { "matching", "placing" }, "Waiting for matching and its show")]
+    public void NotReadyRow_SaysWhatItWaitsFor(string mediaType, string availability, string[] waitingFor, string expected)
     {
-        var item = Item("Movies", "adding", ["matching", "artwork"]);
-
-        var cut = Render<IngestionMediaCard>(parameters => parameters.Add(component => component.Item, item));
-
-        var status = cut.Find(".ingestion-media-list-row__status");
-        Assert.Equal("Waiting for matching and artwork", status.TextContent.Trim());
-        Assert.Equal("Waiting for matching and artwork", status.GetAttribute("data-overflow-tooltip"));
-        Assert.Contains("Waiting for matching and artwork", cut.Find("button.ingestion-media-list-row__open").GetAttribute("aria-label"));
-    }
-
-    [Fact]
-    public void TvRowWaitingForPlacing_SaysItsShow_AndMusicSaysItsAlbum()
-    {
-        var tv = Render<IngestionMediaCard>(parameters => parameters.Add(component => component.Item, Item("TV", "adding", ["placing"])));
-        var music = Render<IngestionMediaCard>(parameters => parameters.Add(component => component.Item, Item("Music", "adding", ["placing"])));
-
-        Assert.Equal("Waiting for its show", tv.Find(".ingestion-media-list-row__status").TextContent.Trim());
-        Assert.Equal("Waiting for its album", music.Find(".ingestion-media-list-row__status").TextContent.Trim());
+        Assert.Equal(expected, ReadinessWaitingText.StatusFor(Item(mediaType, availability, waitingFor)));
     }
 
     [Fact]
     public void ReadyRow_ShowsNoWaitingText()
     {
-        var cut = Render<IngestionMediaCard>(parameters => parameters.Add(component => component.Item, Item("Movies", "ready", [])));
-
-        Assert.DoesNotContain("Waiting for", cut.Markup, StringComparison.Ordinal);
-        Assert.Equal("Ready to browse", cut.Find(".ingestion-media-list-row__status").TextContent.Trim());
+        Assert.Equal("Ready", ReadinessWaitingText.StatusFor(Item("Movies", "ready", [])));
     }
 
     [Fact]
     public void RowInReview_KeepsItsOwnStatusEvenIfReasonsArrive()
     {
-        var cut = Render<IngestionMediaCard>(parameters => parameters.Add(component => component.Item, Item("Movies", "review", ["matching"])));
-
-        Assert.Equal("Adding", cut.Find(".ingestion-media-list-row__status").TextContent.Trim());
-        Assert.DoesNotContain("Waiting for matching", cut.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Row_SaysWhatItIsWaitingFor()
-    {
-        var item = Item("TV", "adding", ["matching", "placing"]);
-
-        var row = Render<IngestionMediaCard>(parameters => parameters.Add(component => component.Item, item));
-
-        var text = row.Find(".ingestion-media-list-row__status").TextContent.Trim();
-        Assert.Equal("Waiting for matching and its show", text);
-    }
-
-    [Fact]
-    public void FacetDash_ComesOnlyFromNotApplicable()
-    {
-        var item = Item("Movies", "adding", ["matching"]);
-        item.People = IngestionFacetStateDto.NotApplicable("People");
-        item.TextTracks = new() { State = "pending", Label = "Subtitles queued" };
-
-        var cut = Render<IngestionMediaCard>(parameters => parameters.Add(component => component.Item, item));
-
-        var slots = cut.FindAll(".ingestion-media-list-row__details .ingestion-facets__slot");
-        Assert.NotNull(slots[2].QuerySelector(".ingestion-facet.is-none"));
-        Assert.Null(slots[4].QuerySelector(".ingestion-facet.is-none"));
-        Assert.Equal("Subtitles queued", slots[4].QuerySelector(".ingestion-facet")!.GetAttribute("aria-label"));
-    }
-
-    [Fact]
-    public void ArtworkSearchThatFoundNothing_ShowsItsLabelAsASettledSymbol()
-    {
-        var item = Item("Movies", "adding", ["matching"]);
-        item.Artwork = new() { State = "complete", Label = "No artwork found" };
-
-        var cut = Render<IngestionMediaCard>(parameters => parameters.Add(component => component.Item, item));
-
-        var artwork = cut.FindAll(".ingestion-media-list-row__details .ingestion-facets__slot")[0];
-        Assert.Null(artwork.QuerySelector(".is-none"));
-        Assert.Equal("No artwork found", artwork.QuerySelector(".ingestion-facet")!.GetAttribute("aria-label"));
-        Assert.Equal("No artwork found", artwork.QuerySelector("[data-playback-tooltip]")!.GetAttribute("data-playback-tooltip"));
+        Assert.Equal("Adding", ReadinessWaitingText.StatusFor(Item("Movies", "review", ["matching"])));
     }
 
     private static IngestionMediaGroupDto Item(string mediaType, string availability, string[] waitingFor) => new()

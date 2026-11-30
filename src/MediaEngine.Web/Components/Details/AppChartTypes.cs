@@ -1,4 +1,4 @@
-namespace MediaEngine.Web.Components.Shared;
+namespace MediaEngine.Web.Components.Details;
 
 /// <summary>A bounded numeric series supplied to the native coverage chart.</summary>
 public sealed class AppChartSeries<T>
