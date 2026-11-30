@@ -98,7 +98,7 @@
 }
 
 .playback-app-frame__content--lane ::deep #main-content,
-.playback-app-frame__content--lane ::deep .tl-container {
+.playback-app-frame__content--lane ::deep .layout-shell__container {
     box-sizing: border-box;
     flex: 1 1 auto;
     height: 100%;
@@ -112,7 +112,7 @@
     overflow: hidden;
 }
 
-.playback-app-frame__content--lane ::deep .tl-container {
+.playback-app-frame__content--lane ::deep .layout-shell__container {
     display: flex;
     flex-direction: column;
     min-width: 0;

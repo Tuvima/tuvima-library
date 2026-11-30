@@ -77,6 +77,7 @@ strong,b { font-weight:600; }
 .tl-list-item:has(> .tl-list-item-button) { padding:0; }
 .tl-list-item-button { width:100%;padding:8px 16px;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer; }
 .tl-list-item-button:hover { background:var(--tl-wash-light-2); }
+.tl-list-item-button:disabled { opacity:1; }
 .tl-list-dense .tl-list-item,.tl-list-dense .tl-list-item-button { padding-block:4px; }
 .tl-chart { display:block;overflow:visible; }
 .tl-layout { position:relative;min-height:100vh;min-height:100dvh; }
