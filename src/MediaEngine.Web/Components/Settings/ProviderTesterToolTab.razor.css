@@ -13,6 +13,11 @@
     gap: 24px;
 }
 
+/* With no field picked the grid is empty; it still pulls the panel's bottom edge up by one gap, as it always did. */
+.pt-grid--empty {
+    margin-top: -24px;
+}
+
 .pt-cell {
     grid-column: span 12;
     min-width: 0;

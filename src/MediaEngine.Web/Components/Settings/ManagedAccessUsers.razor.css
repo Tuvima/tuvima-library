@@ -98,10 +98,6 @@
     border-bottom: 1px solid var(--tl-border-default);
 }
 
-.access-drawer__header .tl-typography-overline {
-    color: var(--tl-text-muted);
-}
-
 .access-drawer__body {
     display: grid;
     flex: 1 1 auto;

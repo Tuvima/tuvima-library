@@ -728,7 +728,7 @@
             </div>
             <AppDrawer Open="@_drawerOpen" OpenChanged="@((bool value) => _drawerOpen = value)" Anchor="AppAnchor.End" Width="360px" Overlay="true" Variant="AppDrawerVariant.Temporary" Label="Sample drawer">
                 <AppFocusTrap DefaultFocus="true">
-                    <h6 class="tl-typography tl-typography-h6 design-system-preview__window-body">Drawer</h6>
+                    <div class="design-system-preview__drawer-header"><h6 class="tl-typography tl-typography-h6">Drawer</h6></div>
                     <div class="design-system-preview__window-body">A side panel that slides in from an edge.</div>
                     <AppActionBar><AppButton Label="Close" OnClick="@(() => _drawerOpen = false)" /></AppActionBar>
                 </AppFocusTrap>

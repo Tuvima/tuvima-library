@@ -98,7 +98,7 @@
         </div>
 
         @* Active field inputs *@
-        <div class="pt-grid">
+        <div class="pt-grid @(_searchableFields.Any(f => _activeFields.Contains(f.FieldKey)) ? "" : "pt-grid--empty")">
             @foreach (var field in _searchableFields.Where(f => _activeFields.Contains(f.FieldKey)))
             {
                 <div class="pt-cell">
