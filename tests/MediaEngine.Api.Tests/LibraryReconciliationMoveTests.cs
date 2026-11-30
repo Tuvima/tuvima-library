@@ -113,6 +113,7 @@ public sealed class LibraryReconciliationMoveTests : IDisposable
             collections, canonicals, new WorkRepository(_database), NullLogger<CollectionAssignmentService>.Instance);
         var finalization = new CollectionFinalizationService(
             assignment, new NoParentResolver(), activity, NullLogger<CollectionFinalizationService>.Instance);
+        var importFolders = new AutoOrganizeFactory.NoImportFolder();
         return new LibraryReconciliationService(
             new MediaAssetRepository(_database),
             new MetadataClaimRepository(_database),
@@ -131,7 +132,9 @@ public sealed class LibraryReconciliationMoveTests : IDisposable
             new NoLibraries(),
             new ScheduledTaskRunner(new ScheduledTaskRunRepository(_database), NullLogger<ScheduledTaskRunner>.Instance),
             NullLogger<LibraryReconciliationService>.Instance,
-            moveInProgress: _intents);
+            importFolders,
+            new MediaEngine.Ingestion.Services.ImportFilingJournal(importFolders, NullLogger<MediaEngine.Ingestion.Services.ImportFilingJournal>.Instance),
+            _intents);
     }
 
     private sealed class NoParentResolver : IParentCollectionResolver

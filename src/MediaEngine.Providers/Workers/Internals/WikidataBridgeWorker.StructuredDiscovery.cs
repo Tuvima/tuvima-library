@@ -16,11 +16,6 @@ public sealed partial class WikidataBridgeWorker
         IReadOnlyList<ProviderClaim> claims,
         CancellationToken ct)
     {
-        if (_capabilityStates is null)
-        {
-            return;
-        }
-
         foreach (var field in StructuredDiscoveryFieldCatalog.Fields
             .Where(field => field.Source == DiscoveryFactSource.StructuredProvider && field.IsApplicable(mediaType)))
         {

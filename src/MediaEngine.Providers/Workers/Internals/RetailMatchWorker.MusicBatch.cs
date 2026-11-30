@@ -632,11 +632,8 @@ public sealed partial class RetailMatchWorker
                 await _postPipeline.EvaluateAndOrganizeAsync(
                     job.EntityId, job.Id, wikidataQid: null, ct)
                     .ConfigureAwait(false);
-                if (_coverArtWorker is not null)
-                {
-                    await _coverArtWorker.DownloadAndPersistAsync(job.EntityId, wikidataQid: null, ct)
-                        .ConfigureAwait(false);
-                }
+                await _coverArtWorker.DownloadAndPersistAsync(job.EntityId, wikidataQid: null, ct)
+                    .ConfigureAwait(false);
             }
             catch (Exception orgEx) when (orgEx is not OperationCanceledException)
             {

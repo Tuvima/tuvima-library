@@ -52,10 +52,10 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     private readonly AssetPathService _assetPaths;
     private readonly IDatabaseConnection _db;
     private readonly ILibraryFolderResolver _libraryFolderResolver;
-    private readonly MediaEngine.Ingestion.Contracts.IImportFolderService? _importFolders;
-    private readonly MediaEngine.Ingestion.Services.ImportFilingJournal? _importJournal;
+    private readonly MediaEngine.Ingestion.Contracts.IImportFolderService _importFolders;
+    private readonly MediaEngine.Ingestion.Services.ImportFilingJournal _importJournal;
     private readonly ScheduledTaskRunner _runner;
-    private readonly IFileMoveInProgress? _moveInProgress;
+    private readonly IFileMoveInProgress _moveInProgress;
     private readonly MediaEngine.Ingestion.Services.AssetMissingFileGuard _missingFileGuard;
     private readonly ILogger<LibraryReconciliationService> _logger;
 
@@ -80,9 +80,9 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
         ILibraryFolderResolver libraryFolderResolver,
         ScheduledTaskRunner runner,
         ILogger<LibraryReconciliationService> logger,
-        MediaEngine.Ingestion.Contracts.IImportFolderService? importFolders = null,
-        MediaEngine.Ingestion.Services.ImportFilingJournal? importJournal = null,
-        IFileMoveInProgress? moveInProgress = null)
+        MediaEngine.Ingestion.Contracts.IImportFolderService importFolders,
+        MediaEngine.Ingestion.Services.ImportFilingJournal importJournal,
+        IFileMoveInProgress moveInProgress)
     {
         _moveInProgress = moveInProgress;
         _missingFileGuard = new MediaEngine.Ingestion.Services.AssetMissingFileGuard(
@@ -455,7 +455,7 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     }
 
     private async Task<bool> HasMoveInProgressAsync(Guid assetId, CancellationToken ct) =>
-        _moveInProgress is not null && await _moveInProgress.HasMoveForAssetAsync(assetId, ct).ConfigureAwait(false);
+        await _moveInProgress.HasMoveForAssetAsync(assetId, ct).ConfigureAwait(false);
 
     internal static bool IsConfiguredSourceAvailable(string sourcePath) =>
         MediaEngine.Ingestion.Services.AssetMissingFileGuard.IsSourceAvailable(sourcePath);

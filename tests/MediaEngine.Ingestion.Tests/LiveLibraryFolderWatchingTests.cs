@@ -855,7 +855,7 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
         });
         var monitor = new ReloadableOptionsMonitor<IngestionOptions>(options);
 
-        var engine = new IngestionEngine(
+        var engine = IngestionEngineFactory.Create(
             watcher,
             debounce,
             new TestAssetHasher(),

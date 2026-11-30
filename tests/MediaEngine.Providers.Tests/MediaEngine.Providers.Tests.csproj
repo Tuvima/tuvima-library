@@ -24,6 +24,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\RequiredHelperDoubles.cs" Link="Shared\RequiredHelperDoubles.cs" />
+    <Compile Include="..\Shared\PipelineWorkerFactory.cs" Link="Shared\PipelineWorkerFactory.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 

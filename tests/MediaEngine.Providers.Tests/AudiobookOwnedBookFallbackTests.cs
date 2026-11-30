@@ -20,6 +20,7 @@ using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
 using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tuvima.Wikidata;
 
@@ -489,7 +490,7 @@ public sealed class AudiobookOwnedBookFallbackTests : IDisposable
 
     private async Task RunRetailAsync(IExternalMetadataProvider? provider = null)
     {
-        var worker = new RetailMatchWorker(
+        var worker = PipelineWorkerFactory.RetailMatch(
             _jobs,
             new RetailCandidateRepository(_db),
             _outcomes,
@@ -543,7 +544,7 @@ public sealed class AudiobookOwnedBookFallbackTests : IDisposable
             new NoOpAutoOrganizeService(),
             NullLogger<PostPipelineService>.Instance);
 
-        return new WikidataBridgeWorker(
+        return PipelineWorkerFactory.WikidataBridge(
             _jobs,
             new WikidataCandidateRepository(_db),
             _outcomes,
