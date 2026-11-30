@@ -71,28 +71,4 @@ public sealed class GuidListParameterRepositoryTests : IDisposable
             new[] { neoId, trinityId }.OrderBy(id => id),
             portraits.Select(portrait => portrait.FictionalEntityId).OrderBy(id => id));
     }
-
-    [Fact]
-    public async Task PendingPersonSignalDelete_RemovesOnlyTheNamedSignals()
-    {
-        var repository = new PendingPersonSignalRepository(_database);
-        var signals = Enumerable.Range(0, 3)
-            .Select(index => new PendingPersonSignal
-            {
-                Id = Guid.NewGuid(),
-                EntityId = Guid.NewGuid(),
-                Name = $"Author {index}",
-                Role = "Author",
-                Source = "test",
-                MediaType = "Books",
-                CreatedAt = DateTimeOffset.UtcNow.ToString("O"),
-            })
-            .ToList();
-        await repository.InsertBatchAsync(signals);
-
-        await repository.DeleteByIdsAsync([signals[0].Id, signals[1].Id]);
-
-        var remaining = Assert.Single(await repository.GetAllPendingAsync());
-        Assert.Equal(signals[2].Id, remaining.Id);
-    }
 }

@@ -22,7 +22,6 @@ public sealed class WorkReadinessGuardrailTests
         ["MediaEditorNavigationReadService.cs"] = "Editor navigation between the parts of one item the administrator opened.",
         ["MediaEditorOwnedChildReadService.cs"] = "Editor listing of the children of one item the administrator opened.",
         ["MediaEditorSelectionHistoryReadService.cs"] = "Editor selection history for one item the administrator opened.",
-        ["OrphanImageReferenceReadService.cs"] = "Maintenance that finds image references with no owner.",
         ["ReviewQueueReadService.cs"] = "Needs Review: lists items that are by definition not ready.",
     };
 
