@@ -35,6 +35,8 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddSingleton<ILogExportService, LogExportService>();
         services.AddSingleton<ActivityRetentionPruner>();
         services.AddHostedService<LogFileRetentionService>();
+        // Write queue measurements (health pass D18): a summary of waits and holds per caller, only when writes happened.
+        services.AddHostedService<WriteQueueSummaryService>();
 
         // IHostedService.StartAsync methods are awaited sequentially before Kestrel
         // accepts requests. Keep the two startup data repairs first.

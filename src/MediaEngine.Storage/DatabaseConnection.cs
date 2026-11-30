@@ -26,6 +26,9 @@ public sealed class DatabaseConnection : IDatabaseConnection
     private readonly Func<string, long>? _freeSpaceLookup;
     private SqliteConnection? _connection;
 
+    /// <summary>Where each write's wait and hold are recorded (health pass D18). Tests give their own.</summary>
+    internal WriteQueueMeasurements WriteQueue { get; init; } = WriteQueueMeasurements.Shared;
+
     /// <param name="databasePath">
     /// Absolute or relative path to the <c>.db</c> file.
     /// Typically sourced from <c>config/core.json</c>.
@@ -192,10 +195,16 @@ public sealed class DatabaseConnection : IDatabaseConnection
         [CallerFilePath] string holderFile = "",
         [CallerMemberName] string holderMember = "")
     {
+        var queuedAt = WriteQueueMeasurements.Now();
         await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        var acquiredAt = WriteQueueMeasurements.Now();
         Volatile.Write(
             ref _writeLockHolder,
-            new WriteLockHolder($"{SourceFileName(holderFile)}.{holderMember}", DateTimeOffset.UtcNow));
+            new WriteLockHolder(
+                $"{SourceFileName(holderFile)}.{holderMember}",
+                DateTimeOffset.UtcNow,
+                acquiredAt,
+                WriteQueueMeasurements.Between(queuedAt, acquiredAt)));
     }
 
     // The caller's path was captured where the Engine was built, so either separator can appear in it.
@@ -209,8 +218,16 @@ public sealed class DatabaseConnection : IDatabaseConnection
     /// <inheritdoc/>
     public void ReleaseWriteLock()
     {
+        var holder = Volatile.Read(ref _writeLockHolder);
+        var hold = holder is null ? TimeSpan.Zero : WriteQueueMeasurements.Since(holder.AcquiredAt);
         Volatile.Write(ref _writeLockHolder, null);
         _writeLock.Release();
+
+        // Measurement only, and after the turn is handed on, so it never lengthens the hold.
+        if (holder is not null)
+        {
+            WriteQueue.Record(holder.Name, holder.Wait, hold);
+        }
     }
 
     /// <inheritdoc/>
@@ -306,5 +323,5 @@ public sealed class DatabaseConnection : IDatabaseConnection
         _writeLock.Dispose();
     }
 
-    private sealed record WriteLockHolder(string Name, DateTimeOffset Since);
+    private sealed record WriteLockHolder(string Name, DateTimeOffset Since, long AcquiredAt, TimeSpan Wait);
 }
