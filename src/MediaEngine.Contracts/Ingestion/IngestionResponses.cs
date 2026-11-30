@@ -27,11 +27,6 @@ public sealed class ReconciliationResultResponse
     public int AudiobookAuthorsAligned { get; set; }
 }
 
-/// <summary>
-/// Wire shape for <c>POST /ingestion/upload</c>.
-/// </summary>
-public sealed record UploadMediaResponse(string path, string mediaType, string destinationLibraryId);
-
 /// <summary>Wire shape for <c>POST /ingestion/rescan</c>.</summary>
 public sealed record RescanAcceptedResponse(string message, int paths_scanned);
 

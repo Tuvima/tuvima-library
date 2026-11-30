@@ -39,17 +39,9 @@ public sealed class CatalogueEndpointPolicyTests
         Require(routes, "/persons/{id:guid}/headshot", HttpMethods.Get)
             .HasApplicationPermission(ApplicationPermissionIds.ArtworkRead)
             .HasEntityResource(ApplicationPermissionIds.ArtworkRead);
-        Require(routes, "/persons/{id:guid}/editor", HttpMethods.Put)
-            .HasAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite)
-            .HasEntityResource(ApplicationPermissionIds.MetadataWrite);
-        Require(routes, "/timeline/{entityId:guid}/rematch", HttpMethods.Post)
-            .HasAdministratorOrApplication(ApplicationPermissionIds.MetadataMatch)
-            .HasAssetResource(ApplicationPermissionIds.MetadataMatch);
         Require(routes, "/library/portraits/{portraitId:guid}", HttpMethods.Get)
             .HasApplicationPermission(ApplicationPermissionIds.ArtworkRead)
             .HasCharacterPortraitResource(ApplicationPermissionIds.ArtworkRead);
-        Require(routes, "/library/enrichment/universe/trigger", HttpMethods.Post)
-            .HasAdministratorOrApplication(ApplicationPermissionIds.MetadataEnrichmentRun);
 
         Assert.DoesNotContain(routes.SelectMany(route => route.Metadata.OfType<AuthorityRequirementMetadata>()),
             metadata => metadata.Requirement is "authenticated" or "enabled_human");
@@ -80,7 +72,6 @@ public sealed class CatalogueEndpointPolicyTests
         var app = builder.Build();
         app.MapCollectionEndpoints();
         app.MapPersonEndpoints();
-        app.MapTimelineEndpoints();
         app.MapCharacterEndpoints();
         return app;
     }

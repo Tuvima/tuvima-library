@@ -18,7 +18,6 @@ public sealed class SeriesEndpointGuardTests
 
     [Theory]
     [InlineData("ItemCanonicalEndpoints.cs", "group.MapPut(\"/{entityId:guid}/display-overrides\"", "IsSeriesAsync(entityId, ct)", "SeriesIsReadOnly")]
-    [InlineData("MetadataEndpoints.cs", "group.MapPut(\"/{entityId:guid}/override\"", "IsSeriesAsync(entityId, ct)", "SeriesIsReadOnly")]
     [InlineData("CollectionEndpoints.cs", "group.MapPut(\"/{id:guid}/display-overrides\"", "CollectionType.Series or CollectionType.ContentGroup", "SeriesIsReadOnly")]
     public void AWriteRoute_RefusesASeries_WithThePlainReason(string file, string marker, string check, string reason)
     {

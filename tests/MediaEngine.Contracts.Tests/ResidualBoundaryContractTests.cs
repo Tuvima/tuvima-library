@@ -3,7 +3,6 @@ using MediaEngine.Application.ReadModels;
 using MediaEngine.Contracts.Development;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Contracts.Progress;
-using MediaEngine.Contracts.Timeline;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;

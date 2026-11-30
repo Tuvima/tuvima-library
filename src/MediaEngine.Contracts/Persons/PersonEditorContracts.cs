@@ -22,7 +22,3 @@ public sealed class PersonEditorSaveRequest
     [JsonPropertyName("display_overrides")] public Dictionary<string, string> DisplayOverrides { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     [JsonPropertyName("local_tags")] public List<string> LocalTags { get; init; } = [];
 }
-
-public sealed record PersonEditorSaveResponse(
-    [property: JsonPropertyName("person_id")] Guid PersonId,
-    [property: JsonPropertyName("revision")] long Revision);

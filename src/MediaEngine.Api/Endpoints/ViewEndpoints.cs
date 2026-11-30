@@ -674,36 +674,6 @@ public static partial class ViewEndpoints
         MapLifecycle(group, "trash", LocalAssetLifecycleState.Trashed);
         MapLifecycle(group, "restore", LocalAssetLifecycleState.Active);
 
-        group.MapPut("/items/{id:guid}/description", async (Guid id,
-            UpdateLocalAssetDescriptionRequest request, IViewRequestProfileContext identity,
-            IViewProfileRepository preferences,
-            IViewResourceAuthorizationService authorization, ILocalAssetRepository assets, CancellationToken ct) =>
-        {
-            var decision = await AuthorizeOwnedItemAsync(id, identity, authorization, ct);
-            if (!decision.IsAllowed)
-            {
-                return Access(decision.Outcome);
-            }
-            if (await DocumentsBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-
-            if (await OtherKindBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-            try
-            {
-                if (!await assets.UpdateDescriptionAsync(id, request.Description, ct))
-                {
-                    return Missing();
-                }
-                return Results.Ok(assets.Find(id, ct));
-            }
-            catch (ArgumentException exception) { return ApiErrors.BadRequest(exception.Message); }
-        }).WithName("UpdateViewItemDescription").Produces<LocalAssetDto>();
-
         MapDocumentOrganisation(group);
         MapDocumentFiling(group);
         MapDocumentBulk(group);
@@ -713,80 +683,6 @@ public static partial class ViewEndpoints
         MapItemsEdit(group);
         MapTrash(group);
         MapIntake(group);
-
-        group.MapPut("/items/{id:guid}/people", async (Guid id,
-            UpdateLocalAssetPeopleRequest request, IViewRequestProfileContext identity,
-            IViewProfileRepository preferences,
-            IViewResourceAuthorizationService authorization, ILocalAssetRepository assets,
-            ViewDiscoveryService discovery, CancellationToken ct) =>
-        {
-            var decision = await AuthorizeOwnedItemAsync(id, identity, authorization, ct);
-            if (!decision.IsAllowed)
-            {
-                return Access(decision.Outcome);
-            }
-            if (await DocumentsBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-
-            if (await OtherKindBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-            try
-            {
-                var selected = (request.People ?? []).Where(value => !string.IsNullOrWhiteSpace(value))
-                    .Select(value => value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                foreach (var person in selected)
-                {
-                    var candidates = await discovery.GetPeopleAsync(
-                        new ViewDiscoveryRequest(ViewScopeRequest.Mine, 100, person), ct);
-                    if (candidates.Page?.Items.Any(candidate =>
-                            string.Equals(candidate.DisplayName, person, StringComparison.OrdinalIgnoreCase)) != true)
-                    {
-                        return ApiErrors.BadRequest($"'{person}' is not an identified person in this View library.");
-                    }
-                }
-                await assets.ReplacePeopleAsync(id, selected, ct);
-                return Results.Ok(assets.Find(id, ct));
-            }
-            catch (ArgumentException exception) { return ApiErrors.BadRequest(exception.Message); }
-            catch (InvalidOperationException) { return Missing(); }
-        }).WithName("UpdateViewItemPeople").Produces<LocalAssetDto>();
-
-        group.MapPut("/items/{id:guid}/location", async (Guid id,
-            UpdateLocalAssetLocationRequest request, IViewRequestProfileContext identity,
-            IViewProfileRepository preferences,
-            IViewResourceAuthorizationService authorization, ILocalAssetRepository assets, CancellationToken ct) =>
-        {
-            var decision = await AuthorizeOwnedItemAsync(id, identity, authorization, ct);
-            if (!decision.IsAllowed)
-            {
-                return Access(decision.Outcome);
-            }
-            if (await DocumentsBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-
-            if (await OtherKindBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-            try
-            {
-                var update = new LocalAssetLocationUpdate(request.Latitude, request.Longitude,
-                    request.Name, request.City, request.Region, request.Country,
-                    request.CountryCode, request.ResetToEmbedded);
-                if (!await assets.UpdateLocationAsync(id, update, ct))
-                {
-                    return Missing();
-                }
-                return Results.Ok(assets.Find(id, ct));
-            }
-            catch (ArgumentException exception) { return ApiErrors.BadRequest(exception.Message); }
-        }).WithName("UpdateViewItemLocation").Produces<LocalAssetDto>();
 
         group.MapPost("/shared/contributions/preview", async (ViewSharedContributionPreviewRequest request,
             IViewRequestProfileContext identity, ViewSharedContributionService contributions, CancellationToken ct) =>
@@ -1281,18 +1177,6 @@ public static partial class ViewEndpoints
         })
         .WithName("DeleteViewSharedSource")
         .Produces(StatusCodes.Status204NoContent)
-        .RequireEffectiveAdministrator();
-
-        group.MapPost("/admin/shared/reconcile", async (
-            IViewSharedLibraryRepository shared, ViewLibraryService service, CancellationToken ct) =>
-        {
-            var library = await shared.GetAsync(ct);
-            return await service.ScanAsync(library.LibraryId, ct) is { } result
-                ? Results.Ok(result)
-                : Missing();
-        })
-        .WithName("ReconcileViewSharedLibrary")
-        .Produces<LocalAssetScanResultDto>()
         .RequireEffectiveAdministrator();
 
         return app;
