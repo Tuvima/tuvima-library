@@ -836,7 +836,6 @@ public sealed partial class IngestionEngine
         && payload switch
         {
             IngestionStartedEvent e => _vaultCandidatePaths.ContainsKey(e.FilePath),
-            IngestionHashedEvent e => _vaultCandidatePaths.ContainsKey(e.FilePath),
             IngestionCompletedEvent e => _vaultCandidatePaths.ContainsKey(e.FilePath),
             IngestionFailedEvent e => _vaultCandidatePaths.ContainsKey(e.FilePath),
             IngestionItemProgressEvent e => _vaultCandidatePaths.ContainsKey(e.FilePath),

@@ -64,22 +64,6 @@ public sealed class RequestAuthorityResolver(
         Guid.TryParse(user.FindFirstValue(type), out var id) && id != Guid.Empty ? id : null;
 }
 
-/// <summary>
-/// P02 authority reads are intentionally uncached. Mutations increment the applicable
-/// authorization version in their transaction, so the next resolution observes the change.
-/// </summary>
-public sealed class AuthorizationInvalidationService : IAuthorizationInvalidationService
-{
-    public ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
-    public ValueTask InvalidateGrantAsync(Guid accountId, Guid profileId, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
-    public ValueTask InvalidateApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
-    public ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
-}
-
 public sealed class AuthorizationAuditWriter(IAccountRepository repository) : IAuthorizationAuditWriter
 {
     public ValueTask WriteAsync(

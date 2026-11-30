@@ -706,7 +706,7 @@ public sealed class PermissionsGroundworkTests
             var audit = new AuthorizationAuditWriter(world.Accounts);
             world.Mutations = AccountSetupKit.Attach(new AccountAccessMutationService(
                 world.Accounts, new ProfileAccessRepository(world._database), identities, profiles, world._configuration, world.Decisions, new AllowEvaluator(),
-                new NoOpInvalidation(), new NoOpAudit(), world.Identity,
+                new NoOpAudit(), world.Identity,
                 new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate()),
                 world.Accounts, new ProfileAccessRepository(world._database), world.Identity);
             world.Management = new HouseholdManagementService(
@@ -959,14 +959,6 @@ public sealed class PermissionsGroundworkTests
         public ValueTask<AuthorizationDecision> EvaluateAsync(RequestAuthority authority,
             AuthorizationRequirement requirement, ResourceAuthorizationContext? resource,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(AuthorizationDecision.Allow());
-    }
-
-    private sealed class NoOpInvalidation : IAuthorizationInvalidationService
-    {
-        public ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateGrantAsync(Guid accountId, Guid profileId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 
     /// <summary>People are set up by a bootstrap actor that is not stored, so setup writes no audit rows.</summary>

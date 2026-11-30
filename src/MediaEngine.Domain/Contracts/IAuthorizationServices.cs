@@ -102,14 +102,6 @@ public interface IGrantAdminUnlockService
         CancellationToken cancellationToken = default);
 }
 
-public interface IAuthorizationInvalidationService
-{
-    ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default);
-    ValueTask InvalidateGrantAsync(Guid accountId, Guid profileId, CancellationToken cancellationToken = default);
-    ValueTask InvalidateApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default);
-    ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default);
-}
-
 public interface IAuthorizationAuditWriter
 {
     ValueTask WriteAsync(AuthorizationAuditEvent auditEvent, CancellationToken cancellationToken = default);
