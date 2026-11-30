@@ -54,7 +54,7 @@
             <li @key="@("proposed:" + tag)">
                 @if (CanFile)
                 {
-                    <AppNativeButton Type="button" Class="@("view-inbox-chip " + (off ? "is-off" : "is-suggested"))" AriaLabel="@($"Tag {tag}, {(off ? "left out" : "added when filed")}")" aria-pressed="@(off ? "false" : "true")" Disabled="Busy" OnClick="@(_ => ToggleTag(tag))">@tag</AppNativeButton>
+                    <AppRowButton Bare Type="button" Class="@("view-inbox-chip " + (off ? "is-off" : "is-suggested"))" AriaLabel="@($"Tag {tag}, {(off ? "left out" : "added when filed")}")" aria-pressed="@(off ? "false" : "true")" Disabled="Busy" OnClick="@(_ => ToggleTag(tag))">@tag</AppRowButton>
                 }
                 else
                 {
@@ -161,7 +161,7 @@
     private RenderFragment Chip(string text, string label, Func<Task> edit, string state) => @<text>
         @if (CanFile)
         {
-            <AppNativeButton Type="button" Class="@("view-inbox-chip " + state)" AriaLabel="@label" Disabled="Busy" OnClick="@(_ => edit())">@text</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="@("view-inbox-chip " + state)" AriaLabel="@label" Disabled="Busy" OnClick="@(_ => edit())">@text</AppRowButton>
         }
         else
         {

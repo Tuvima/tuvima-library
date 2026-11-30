@@ -72,33 +72,33 @@
                 <li @key="profile.Id">
                     @if (PreselectedProfile?.Id == profile.Id)
                     {
-                        <AppNativeButton @ref="_preselectedCard"
+                        <AppRowButton Bare @ref="_preselectedCard"
                                          Type="button"
                                          Class="who-card"
                                          Disabled="@_busy"
                                          AriaLabel="@CardLabel(profile)"
-                                         OnClick="@(() => PickAsync(profile))">@cardBody</AppNativeButton>
+                                         OnClick="@(() => PickAsync(profile))">@cardBody</AppRowButton>
                     }
                     else
                     {
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="who-card"
                                          Disabled="@_busy"
                                          AriaLabel="@CardLabel(profile)"
-                                         OnClick="@(() => PickAsync(profile))">@cardBody</AppNativeButton>
+                                         OnClick="@(() => PickAsync(profile))">@cardBody</AppRowButton>
                     }
                 </li>
             }
             @if (_managing && ShowAddTile)
             {
                 <li>
-                    <AppNativeButton Type="button" Class="who-card who-card--add" Disabled="@_busy" AriaLabel="@L["Common_AddProfile"].Value" OnClick="OpenAdd">
+                    <AppRowButton Bare Type="button" Class="who-card who-card--add" Disabled="@_busy" AriaLabel="@L["Common_AddProfile"].Value" OnClick="OpenAdd">
                         <span class="who-card__picture who-card__picture--add" aria-hidden="true">
                             <svg viewBox="0 0 24 24" focusable="false"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
                         </span>
                         <span class="who-card__name">@L["Common_AddProfile"]</span>
                         <span class="who-card__tags"></span>
-                    </AppNativeButton>
+                    </AppRowButton>
                 </li>
             }
         </ul>
@@ -228,7 +228,7 @@
 
     private string Destination => ProfilePickerRoute.SafeReturnUrl(ReturnUrl) ?? "/";
 
-    private AppNativeButton? _preselectedCard;
+    private AppRowButton? _preselectedCard;
     private bool _focusPreselected;
 
     // Signing in leaves no profile in use yet: the sign-in's own profile (the session's starting profile) is only pre-selected

@@ -7,7 +7,7 @@
     @foreach (var option in Options)
     {
         var selected = string.Equals(Value, option.Value, StringComparison.OrdinalIgnoreCase);
-        <AppNativeButton Type="button"
+        <AppRowButton Bare Type="button"
                          @key="option.Value"
                          Class="@OptionClass(selected)"
                          Disabled="@option.Disabled"
@@ -17,7 +17,7 @@
                          OnClick="@(() => SelectAsync(option.Value))">
             <AppMaterialIcon Icon="@option.Icon" Size="AppIconSize.Control20" />
             <span>@option.Label</span>
-        </AppNativeButton>
+        </AppRowButton>
     }
 </div>
 

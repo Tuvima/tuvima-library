@@ -13,10 +13,10 @@
             @foreach (var group in Groups)
             {
                 <li @key="group.PersonId">
-                    <AppNativeButton Type="button" Class="view-face-tile" AriaLabel="@($"{ViewPeopleText.NamePrompt}: {ViewPeopleText.Photos(group.PhotoCount)}")" OnClick="@(_ => OnOpen.InvokeAsync(group))">
+                    <AppRowButton Bare Type="button" Class="view-face-tile" AriaLabel="@($"{ViewPeopleText.NamePrompt}: {ViewPeopleText.Photos(group.PhotoCount)}")" OnClick="@(_ => OnOpen.InvokeAsync(group))">
                         <ViewFaceImage FaceId="@(group.CoverFaceId ?? group.SampleFaceIds.FirstOrDefault())" ProfileId="@ProfileId" />
                         <span>@ViewPeopleText.Photos(group.PhotoCount)</span>
-                    </AppNativeButton>
+                    </AppRowButton>
                 </li>
             }
         </ul>

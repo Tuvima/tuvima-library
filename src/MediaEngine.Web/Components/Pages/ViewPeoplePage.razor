@@ -61,7 +61,7 @@ else if (_person is not null)
         @if (_media.HasMore) { <AppButton Label="@L["ViewPeoplePage_LoadMorePhotos"].Value" Disabled="@_mediaLoadingMore" OnClick="LoadMoreMediaAsync" /> }
     }
 }
-else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroupTitle"].Value">@foreach (var person in _page.Items) { <AppNativeButton Class="view-discovery-card" AriaLabel="@($"View photos of {person.DisplayName}")" OnClick="@(_ => OpenPersonAsync(person))"><img src="@Thumbnail(person.RepresentativeLibraryId, person.RepresentativeAssetId)" alt="" loading="lazy" /><strong>@person.DisplayName</strong><span>@L["ViewPeoplePage_MediaItems", person.AssetCount]</span>@if (person.HasReviewedEvidence) { <small>@L["ViewPeoplePage_ReviewedIdentity"]</small> }</AppNativeButton> }</section>@if (_page.HasMore) { <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="LoadMoreAsync">@L["Common_LoadMore"]</AppButton> } }
+else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroupTitle"].Value">@foreach (var person in _page.Items) { <AppRowButton Bare Class="view-discovery-card" AriaLabel="@($"View photos of {person.DisplayName}")" OnClick="@(_ => OpenPersonAsync(person))"><img src="@Thumbnail(person.RepresentativeLibraryId, person.RepresentativeAssetId)" alt="" loading="lazy" /><strong>@person.DisplayName</strong><span>@L["ViewPeoplePage_MediaItems", person.AssetCount]</span>@if (person.HasReviewedEvidence) { <small>@L["ViewPeoplePage_ReviewedIdentity"]</small> }</AppRowButton> }</section>@if (_page.HasMore) { <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="LoadMoreAsync">@L["Common_LoadMore"]</AppButton> } }
 @if (_person is null && _hiddenGroups.Count > 0)
 {
     <div class="view-people-hidden">
@@ -72,10 +72,10 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
                 @foreach (var hidden in _hiddenGroups)
                 {
                     <li @key="hidden.PersonId">
-                        <AppNativeButton Type="button" Class="view-face-tile" AriaLabel="@ViewPeopleText.Unhide" OnClick="@(_ => UnhideAsync(hidden))">
+                        <AppRowButton Bare Type="button" Class="view-face-tile" AriaLabel="@ViewPeopleText.Unhide" OnClick="@(_ => UnhideAsync(hidden))">
                             <ViewFaceImage FaceId="@hidden.CoverFaceId" ProfileId="@_profileId" />
                             <span>@hidden.Name</span>
-                        </AppNativeButton>
+                        </AppRowButton>
                     </li>
                 }
             </ul>

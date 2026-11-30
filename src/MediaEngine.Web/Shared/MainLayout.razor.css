@@ -554,7 +554,7 @@ html[data-form-factor="phone"] .layout-shell__desktop-nav {
     display: none;
 }
 
-/* The icon-only logo: a 48 px link target in the 56 px bar. The hamburger is an AppNativeButton, so its rules are in wwwroot/app.css. */
+/* The icon-only logo: a 48 px link target in the 56 px bar. The hamburger is an AppRowButton, so its rules are in wwwroot/app.css. */
 .layout-shell__brand-icon-shell {
     display: inline-flex;
     align-items: center;

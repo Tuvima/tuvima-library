@@ -84,13 +84,13 @@
                     @foreach (var mark in ShownBookmarks)
                     {
                         <li class="rf-item" @key="mark.Id">
-                            <AppNativeButton Class="rf-row rf-row--grow pr-bm-row" OnClick="@(() => OpenPageFromPanelAsync(mark.Page))">
+                            <AppRowButton Bare Class="rf-row rf-row--grow pr-bm-row" OnClick="@(() => OpenPageFromPanelAsync(mark.Page))">
                                 <span class="pr-bm-pic pr-page--loading" data-page="@mark.Page" aria-hidden="true"></span>
                                 <span class="pr-bm-text">
                                     <span class="rf-row-main">@L["PageReader_OnPage", mark.Page]</span>
                                     <span class="rf-row-sub">@BookmarkSub(mark)</span>
                                 </span>
-                            </AppNativeButton>
+                            </AppRowButton>
                             @if (mark.IsYours && !mark.IsGlobal)
                             {
                                 <AppIconButton Icon="@AppMaterialIcons.Outlined.DeleteOutline" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => DeleteBookmarkAsync(mark))" Tooltip="@L["PageReader_DeleteBookmark"].Value" AriaLabel="@L["PageReader_DeleteBookmark"].Value" />
@@ -106,10 +106,10 @@
                 @foreach (var item in _outline)
                 {
                     <li>
-                        <AppNativeButton Class="@($"rf-row rf-row--level{Math.Min(item.Level, 3)} {(IsCurrentOutline(item) ? "rf-row--current" : "")}")"
+                        <AppRowButton Bare Class="@($"rf-row rf-row--level{Math.Min(item.Level, 3)} {(IsCurrentOutline(item) ? "rf-row--current" : "")}")"
                                          OnClick="@(() => OpenPageFromPanelAsync(item.Page))" AriaLabel="@item.Title">
                             @item.Title
-                        </AppNativeButton>
+                        </AppRowButton>
                     </li>
                 }
             </ul>
@@ -144,10 +144,10 @@
                     @foreach (var hit in _searchHits)
                     {
                         <li>
-                            <AppNativeButton Class="rf-row" OnClick="@(() => OpenPageFromPanelAsync(hit.Page))">
+                            <AppRowButton Bare Class="rf-row" OnClick="@(() => OpenPageFromPanelAsync(hit.Page))">
                                 <span class="rf-row-main">@hit.Before<mark class="rf-search-match">@hit.Match</mark>@hit.After</span>
                                 <span class="rf-row-sub">@L["PageReader_OnPage", hit.Page]</span>
-                            </AppNativeButton>
+                            </AppRowButton>
                         </li>
                     }
                 </ul>

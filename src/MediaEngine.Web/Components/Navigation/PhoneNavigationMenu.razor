@@ -92,10 +92,10 @@
                     <li>
                         <form method="post" action="/auth/logout" class="phone-nav-menu__signout-form">
                             <AntiforgeryToken />
-                            <AppNativeButton Type="submit" Class="@ItemClass(false)">
+                            <AppRowButton Bare Type="submit" Class="@ItemClass(false)">
                                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Logout" />
                                 <span>@L["TopBar_SignOut"]</span>
-                            </AppNativeButton>
+                            </AppRowButton>
                         </form>
                     </li>
                 }

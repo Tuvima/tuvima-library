@@ -4,9 +4,9 @@
 <span class="media-rate-control @(_open ? "is-open" : "") @(Bare ? "media-rate-control--bare" : "")" @ref="_root" @onpointerenter="PointerEnterAsync" @onpointerleave="PointerLeaveAsync" @onfocusout="BlurAsync" @onkeydown="KeyAsync">
     @if (PlaybackAppearance)
     {
-        <AppTooltip Text="@L["MediaRateControl_Rate"].Value"><AppNativeButton Type="button" Class="playback-song-action" AriaLabel="@L["MediaRateControl_Rate"].Value" data-rated="@(Positive || Negative ? "true" : null)" aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")" OnClick="Toggle">
+        <AppTooltip Text="@L["MediaRateControl_Rate"].Value"><AppRowButton Bare Type="button" Class="playback-song-action" AriaLabel="@L["MediaRateControl_Rate"].Value" data-rated="@(Positive || Negative ? "true" : null)" aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")" OnClick="Toggle">
             <PlaybackUtilityGlyph Glyph="@(Negative ? PlaybackUtilityGlyphKind.Dislike : PlaybackUtilityGlyphKind.Like)" />
-        </AppNativeButton></AppTooltip>
+        </AppRowButton></AppTooltip>
     }
     else
     {

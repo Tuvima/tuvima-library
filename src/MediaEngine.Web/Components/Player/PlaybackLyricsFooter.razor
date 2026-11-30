@@ -27,10 +27,10 @@
     }
     <PlaybackLyricsFilePicker @ref="_picker" />
     <AppTooltip Text="@L["PlaybackLyrics_LyricsOptions"].Value" Suppressed="@_menuOpen">
-        <AppNativeButton @ref="_more" Type="button" Class="playback-lyrics-footer__more" AriaLabel="@L["PlaybackLyrics_LyricsOptions"].Value"
+        <AppRowButton Bare @ref="_more" Type="button" Class="playback-lyrics-footer__more" AriaLabel="@L["PlaybackLyrics_LyricsOptions"].Value"
                          aria-haspopup="menu" aria-expanded="@(_menuOpen ? "true" : "false")">
             <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.More" />
-        </AppNativeButton>
+        </AppRowButton>
     </AppTooltip>
     <PlaybackPanel @ref="_menu" Kind="menu" Title="@L["PlaybackLyrics_LyricsOptions"].Value" ToolId="@_menuId" ShowHeading="false" Surface="dock"
                    Trigger="@_more?.Element" OpenChanged="@(open => { _menuOpen = open; return Task.CompletedTask; })">
@@ -44,7 +44,7 @@
     private readonly string _menuId = $"lyrics-options-{Guid.NewGuid():N}";
     private PlaybackLyricsFilePicker? _picker;
     private PlaybackPanel? _menu;
-    private AppNativeButton? _more;
+    private AppRowButton? _more;
     private bool _menuOpen, _disposed;
 
     /// <summary>The playing song, for Edit lyrics. Without it the footer reads the live player.</summary>

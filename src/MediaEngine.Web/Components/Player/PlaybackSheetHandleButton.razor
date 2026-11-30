@@ -3,14 +3,14 @@
 @using Microsoft.AspNetCore.Components.Web
 
 <span class="playback-sheet-handle-button-shell">
-    <AppNativeButton Type="button"
+    <AppRowButton Bare Type="button"
                      Class="@ButtonClass"
                      OnClick="@HandleClickAsync"
                      AriaLabel="@Label"
                      Tooltip="@Label"
                      @attributes="AdditionalAttributes">
         <span class="playback-sheet-handle-button__bar"></span>
-    </AppNativeButton>
+    </AppRowButton>
 </span>
 
 @code {

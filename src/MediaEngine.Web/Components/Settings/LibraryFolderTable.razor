@@ -98,7 +98,7 @@
                 else
                 {
                     <div class="folder-table__radio-group" role="radiogroup" aria-label="@($"Where new {PluralLabel} go")">
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          Class="folder-table__radio"
                                          role="radio"
                                          aria-checked="@(marked ? "true" : "false")"
@@ -110,7 +110,7 @@
                             {
                                 <span class="folder-table__radio-text">@L["LibraryFolderTable_NewMediaGoesHere"]</span>
                             }
-                        </AppNativeButton>
+                        </AppRowButton>
                     </div>
                 }
             </div>
@@ -119,13 +119,13 @@
                 <small class="folder-table__files-hint">@L["LibraryFolderTable_ChangeInFileHandling"]</small>
             </div>
             <div class="folder-table__actions" role="cell">
-                <AppNativeButton Type="button"
+                <AppRowButton Bare Type="button"
                                  Class="folder-table__expand"
                                  AriaLabel="@($"Show details for {name}")"
                                  aria-expanded="@(IsExpanded(source) ? "true" : "false")"
                                  OnClick="@(_ => Toggle(source))">
                     <AppMaterialIcon Icon="@(IsExpanded(source) ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)" />
-                </AppNativeButton>
+                </AppRowButton>
                 @if (!ReadOnly)
                 {
                     <AppOverflowMenu AriaLabel="@($"Actions for {name}")" Disabled="@Busy" Class="folder-table__menu" TriggerClass="folder-table__menu-trigger">

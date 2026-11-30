@@ -1,7 +1,7 @@
 @namespace MediaEngine.Web.Components.Browse
 
 <span class="app-quick-filter-host">
-    <AppNativeButton Type="button"
+    <AppRowButton Bare Type="button"
                      Class="@RootClass"
                      aria-pressed="@(Selected ? "true" : "false")"
                      AriaLabel="@Label"
@@ -16,7 +16,7 @@
         {
             <span class="app-quick-filter__count">@Count</span>
         }
-    </AppNativeButton>
+    </AppRowButton>
 </span>
 
 @code {

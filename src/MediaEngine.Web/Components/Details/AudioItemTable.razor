@@ -113,13 +113,13 @@
                                 }
                                 else if (item.IsOwned)
                                 {
-                                    <AppNativeButton Type="button"
+                                    <AppRowButton Bare Type="button"
                                                      Class="tl-embedded-audio__row-play"
                                                      AriaLabel="@($"Play {item.Title}")"
                                                      StopPropagation="true"
                                                      OnClick="@(() => PlayItemAsync(item))">
                                         <AppMaterialIcon Icon="@AppMaterialIcons.Filled.PlayArrow" Size="AppIconSize.Control20" />
-                                    </AppNativeButton>
+                                    </AppRowButton>
                                 }
                             </div>
                             <div class="tl-embedded-audio__ordinal" role="cell">@DisplayOrdinal(item, index)</div>

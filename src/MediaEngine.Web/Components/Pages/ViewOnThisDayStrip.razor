@@ -10,11 +10,11 @@
             @foreach (var entry in Years)
             {
                 <li>
-                    <AppNativeButton Type="button" Class="view-on-this-day__card" InlineStyle="display: grid; gap: 4px; width: 9rem; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;" AriaLabel="@Label(entry)" OnClick="@(_ => OnOpenYear.InvokeAsync(entry.Year))">
+                    <AppRowButton Bare Type="button" Class="view-on-this-day__card" InlineStyle="display: grid; gap: 4px; width: 9rem; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;" AriaLabel="@Label(entry)" OnClick="@(_ => OnOpenYear.InvokeAsync(entry.Year))">
                         <img src="@ThumbnailUrl(entry.Cover)" alt="" loading="lazy" />
                         <strong>@YearsAgo(entry.Year)</strong>
                         <small>@Count(entry)</small>
-                    </AppNativeButton>
+                    </AppRowButton>
                 </li>
             }
         </ul>

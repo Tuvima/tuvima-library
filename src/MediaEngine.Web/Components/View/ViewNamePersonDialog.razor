@@ -30,9 +30,9 @@
                 {
                     var ticked = !_unticked.Contains(face.FaceId);
                     <li @key="face.FaceId">
-                        <AppNativeButton Type="button" Class="@("view-face-tile view-face-tile--check" + (ticked ? " view-face-tile--on" : string.Empty))" AriaLabel="@_name" aria-pressed="@(ticked ? "true" : "false")" OnClick="@(_ => Toggle(face.FaceId))">
+                        <AppRowButton Bare Type="button" Class="@("view-face-tile view-face-tile--check" + (ticked ? " view-face-tile--on" : string.Empty))" AriaLabel="@_name" aria-pressed="@(ticked ? "true" : "false")" OnClick="@(_ => Toggle(face.FaceId))">
                             <ViewFaceImage FaceId="@face.FaceId" ProfileId="@ProfileId" />
-                        </AppNativeButton>
+                        </AppRowButton>
                     </li>
                 }
             </ul>

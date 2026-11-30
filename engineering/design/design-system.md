@@ -406,8 +406,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 
 - `AppButton` - the labelled action button (filled, outlined or text); pick it for any action with a visible word, and `AppIconButton` when there is only an icon.
 - `AppIconButton` - an icon-only button in five looks (outlined, text, filled, over artwork, soft); always give it a tooltip and an accessible name.
-- `AppRowButton` - a button with no look of its own whose whole face is the caller's markup (a dropdown trigger, one row of a picker); use it instead of a raw button, and `AppButton` when the control is a plain labelled action.
-- `AppNativeButton` - the bare button escape hatch for controls that need their own class and markup (tiles, transport controls); prefer `AppRowButton` or `AppButton` first.
+- `AppRowButton` - a button with no look of its own whose whole face is the caller's markup (a dropdown trigger, one row of a picker); use it instead of a raw button, and `AppButton` when the control is a plain labelled action. It is the one escape hatch: with `Bare` it also drops the shared reset, so the caller's own class draws everything (tiles, transport controls); prefer `AppButton` first.
 - `AppCopyButton` - a button that copies a text and says "Copied" on its own face for a moment; use it rather than a button plus a notice.
 - `AppActionBar` - the row that holds a footer or toolbar's buttons, aligned left, centre or right.
 - `AppLink` - a text link; use it for navigation inside a sentence, never as a button.

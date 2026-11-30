@@ -25,7 +25,7 @@
                     <h2>@(string.IsNullOrWhiteSpace(Title) ? AriaLabel : Title)</h2>
                     @if (OnClose.HasDelegate)
                     {
-                        <AppNativeButton Type="button" Class="context-sidebar-shell__close playback-tool-sheet__close" AriaLabel="@($"Close {AriaLabel}")"
+                        <AppRowButton Bare Type="button" Class="context-sidebar-shell__close playback-tool-sheet__close" AriaLabel="@($"Close {AriaLabel}")"
                                          Tooltip="@($"Close {AriaLabel}")" OnClick="@(_ => CloseAsync())">
                             @if (IsPlaybackAppearance)
                             {
@@ -35,7 +35,7 @@
                             {
                                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Close" aria-hidden="true" />
                             }
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                 </header>
             }

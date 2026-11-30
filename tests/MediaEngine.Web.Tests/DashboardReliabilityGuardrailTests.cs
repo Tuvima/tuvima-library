@@ -150,7 +150,7 @@ public sealed class DashboardReliabilityGuardrailTests
 
         Assert.Contains("cinematic-hero-carousel__timeline", source, StringComparison.Ordinal);
         Assert.Contains("cinematic-hero-carousel__dash-fill", source, StringComparison.Ordinal);
-        Assert.Contains("<AppNativeButton Type=\"button\"", source, StringComparison.Ordinal);
+        Assert.Contains("<AppRowButton Bare Type=\"button\"", source, StringComparison.Ordinal);
         Assert.Contains("SelectSlideAsync(slideIndex)", source, StringComparison.Ordinal);
         Assert.Contains("aria-current=\"@(isActive ? \"true\" : null)\"", source, StringComparison.Ordinal);
         Assert.Contains("--cinematic-hero-rotation-duration: 8s", styles, StringComparison.Ordinal);

@@ -46,9 +46,9 @@
 
     private RenderFragment? HeaderActionContent => !OnOpenNowPlaying.HasDelegate ? null :
         @<AppTooltip Text="@L["PlaybackLyrics_OpenNowPlaying"].Value">
-            <AppNativeButton Type="button" Class="playback-panel__icon-button" AriaLabel="@L["PlaybackLyrics_OpenNowPlaying"].Value" OnClick="OpenNowPlayingAsync">
+            <AppRowButton Bare Type="button" Class="playback-panel__icon-button" AriaLabel="@L["PlaybackLyrics_OpenNowPlaying"].Value" OnClick="OpenNowPlayingAsync">
                 <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.OpenExternal" />
-            </AppNativeButton>
+            </AppRowButton>
         </AppTooltip>;
 
     private RenderFragment FooterContent => @<PlaybackLyricsFooter Snapshot="@CurrentSnapshot" />;

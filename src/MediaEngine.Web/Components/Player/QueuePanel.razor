@@ -243,8 +243,8 @@
                 </PlaybackListRow>
                 <div class="qp__heading">
                     <span data-queue-heading>@L["QueuePanel_UpNextHeading", upcoming.Count]</span>
-                    <AppNativeButton Type="button" Class="qp__clear" Disabled="@(upcoming.Count == 0)" AriaLabel="@L["QueuePanel_ClearLabel"].Value" data-queue-clear
-                                     OnClick="@(() => ClearUpcomingAsync(snapshot))">@L["Activity_Clear"]</AppNativeButton>
+                    <AppRowButton Bare Type="button" Class="qp__clear" Disabled="@(upcoming.Count == 0)" AriaLabel="@L["QueuePanel_ClearLabel"].Value" data-queue-clear
+                                     OnClick="@(() => ClearUpcomingAsync(snapshot))">@L["Activity_Clear"]</AppRowButton>
                 </div>
                 <QueueSavePlaylist Snapshot="@snapshot" />
                 @if (upcoming.Count == 0)
@@ -267,12 +267,12 @@
                 <Leading>
                     @* A finger drags by this handle (touch-action: none on it alone, pointer events in playback-queue-drag.js), so the list still scrolls
                        under a finger on the rest of the row; the mouse keeps the browser's drag and the keyboard keeps Alt+Arrow. *@
-                    <AppNativeButton Type="button" Class="qp__handle" draggable="true" data-playback-queue-drag="@row.Item.QueueEntryId" AriaLabel="@L["QueuePanel_ReorderLabel", row.Item.Title].Value"
+                    <AppRowButton Bare Type="button" Class="qp__handle" draggable="true" data-playback-queue-drag="@row.Item.QueueEntryId" AriaLabel="@L["QueuePanel_ReorderLabel", row.Item.Title].Value"
                                      Tooltip="@L["QueuePanel_DragHint"].Value"
                                      @ondragstart="@(() => BeginDrag(shown, row.Item.QueueEntryId))" @ondragend="@(() => _dragOccurrence = null)"
                                      @onkeydown="@(args => ReorderKeyAsync(args, shown, row.Item.QueueEntryId, row.Index))">
                         <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Drag" />
-                    </AppNativeButton>
+                    </AppRowButton>
                 </Leading>
                 <Trailing>
                     <PlaybackRowMenu Title="@L["QueuePanel_RowMenu", row.Item.Title].Value" HeaderLine="@row.Item.Title" Items="@QueueMenu(row.Item, row.Index, count)"
@@ -446,8 +446,8 @@
             @{ var history = MusicHistory; var snapshot = Snapshot; }
             <div class="qp__heading">
                 <span data-queue-heading>@L["QueuePanel_HistoryHeading", history.Count]</span>
-                <AppNativeButton Type="button" Class="qp__clear" Disabled="@(history.Count == 0)" AriaLabel="@L["QueuePanel_ClearHistory"].Value" data-history-clear
-                                 OnClick="@(() => _historyConfirmation = snapshot)">@L["Activity_Clear"]</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="qp__clear" Disabled="@(history.Count == 0)" AriaLabel="@L["QueuePanel_ClearHistory"].Value" data-history-clear
+                                 OnClick="@(() => _historyConfirmation = snapshot)">@L["Activity_Clear"]</AppRowButton>
             </div>
             @if (history.Count == 0)
             {

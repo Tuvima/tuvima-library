@@ -190,7 +190,7 @@
                             <li class="view-document-card@(_selected.Contains(item.Id) ? " is-selected" : string.Empty)" @key="item.Id"
                                 @onpointerdown="@(() => PressStarted(item))" @onpointerup="PressEnded" @onpointercancel="PressEnded" @onpointerleave="PressEnded"
                                 @oncontextmenu="PressEnded" @oncontextmenu:preventDefault="@(Device.IsPhone && CanSelect)">
-                                <AppNativeButton Type="button" Class="view-document-card__open" AriaLabel="@OpenLabel(item)" OnClick="@(args => Activate(item, args))">
+                                <AppRowButton Bare Type="button" Class="view-document-card__open" AriaLabel="@OpenLabel(item)" OnClick="@(args => Activate(item, args))">
                                     <span class="view-document-card__thumb">
                                         @if (ViewDocumentPresentation.HasPicture(item) && !_brokenThumbnails.Contains(item.Id))
                                         {
@@ -223,7 +223,7 @@
                                             }
                                         </span>
                                     </span>
-                                </AppNativeButton>
+                                </AppRowButton>
                                 @if (TrashNote(item) is { } trashNote)
                                 {
                                     <small class="view-document-card__note" role="note">@trashNote</small>

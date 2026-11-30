@@ -14,12 +14,12 @@
     @if (IsSheet)
     {
         <div class="asv__tabs" role="tablist" aria-label="@L["AudioSubtitles_Title"].Value" @onkeydown="HandleTabKeyAsync">
-            <AppNativeButton @ref="_audioTab" Type="button" Class="@TabClass("audio")" role="tab" id="@TabId("audio")" aria-controls="@(_tab == "audio" ? PanelId("audio") : null)"
+            <AppRowButton Bare @ref="_audioTab" Type="button" Class="@TabClass("audio")" role="tab" id="@TabId("audio")" aria-controls="@(_tab == "audio" ? PanelId("audio") : null)"
                              aria-selected="@(_tab == "audio" ? "true" : "false")" tabindex="@(_tab == "audio" ? 0 : -1)" data-asv-tab="audio"
-                             OnClick="@(() => _tab = "audio")">@L["AudioSubtitles_Audio"]</AppNativeButton>
-            <AppNativeButton @ref="_subtitlesTab" Type="button" Class="@TabClass("subtitles")" role="tab" id="@TabId("subtitles")" aria-controls="@(_tab == "subtitles" ? PanelId("subtitles") : null)"
+                             OnClick="@(() => _tab = "audio")">@L["AudioSubtitles_Audio"]</AppRowButton>
+            <AppRowButton Bare @ref="_subtitlesTab" Type="button" Class="@TabClass("subtitles")" role="tab" id="@TabId("subtitles")" aria-controls="@(_tab == "subtitles" ? PanelId("subtitles") : null)"
                              aria-selected="@(_tab == "subtitles" ? "true" : "false")" tabindex="@(_tab == "subtitles" ? 0 : -1)" data-asv-tab="subtitles"
-                             OnClick="@(() => _tab = "subtitles")">@L["Common_Subtitles"]</AppNativeButton>
+                             OnClick="@(() => _tab = "subtitles")">@L["Common_Subtitles"]</AppRowButton>
         </div>
     }
     <div class="asv__columns">
@@ -33,7 +33,7 @@
                     {
                         var choice = row;
                         var note = !choice.Selected && !choice.Switchable && Audio.Count > 1 ? L["AudioSubtitles_NotSwitchable"].Value : null;
-                        <AppNativeButton Type="button" Class="@RowClass(choice.Selected, choice.Switchable || choice.Selected)" role="radio" aria-checked="@(choice.Selected ? "true" : "false")"
+                        <AppRowButton Bare Type="button" Class="@RowClass(choice.Selected, choice.Switchable || choice.Selected)" role="radio" aria-checked="@(choice.Selected ? "true" : "false")"
                                          tabindex="@(choice.Index == AudioTabStop ? 0 : -1)" Disabled="@(!choice.Switchable)" data-asv-audio="@choice.Index" data-asv-purpose="@choice.Purpose.ToString().ToLowerInvariant()"
                                          OnClick="@(() => ChooseAudioAsync(choice))">
                             <span class="asv__label" data-overflow-tooltip="@choice.Label">@choice.Label</span>
@@ -47,7 +47,7 @@
                             {
                                 <span class="asv__sub asv__sub--note" data-overflow-tooltip="@note">@note</span>
                             }
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                     @if (Audio.Count == 0)
                     {
@@ -85,7 +85,7 @@
     private RenderFragment SubtitleRow(SubtitleChoice row) => __builder =>
     {
         var choice = row;
-        <AppNativeButton Type="button" Class="@RowClass(choice.Selected, true)" role="radio" aria-checked="@(choice.Selected ? "true" : "false")"
+        <AppRowButton Bare Type="button" Class="@RowClass(choice.Selected, true)" role="radio" aria-checked="@(choice.Selected ? "true" : "false")"
                          tabindex="@(choice.Key == SubtitleTabStop ? 0 : -1)" data-asv-subtitle="@(choice.Key ?? "off")" data-asv-picture="@(choice.IsPicture ? "true" : null)"
                          OnClick="@(() => ChooseSubtitleAsync(choice))">
             <span class="asv__label" data-overflow-tooltip="@choice.Label">@choice.Label</span>
@@ -94,7 +94,7 @@
             {
                 <span class="asv__sub" data-overflow-tooltip="@L["AudioSubtitles_PictureNote"].Value">@L["AudioSubtitles_PictureNote"]</span>
             }
-        </AppNativeButton>
+        </AppRowButton>
     };
 
     /// <summary>The Audio rows, already ordered (commentary and audio description last).</summary>
@@ -116,7 +116,7 @@
 
     private string _tab = "subtitles";
     private readonly string _id = $"asv-{Guid.NewGuid().ToString("N")[..8]}";
-    private AppNativeButton? _audioTab, _subtitlesTab;
+    private AppRowButton? _audioTab, _subtitlesTab;
     private ElementReference _audioGroup, _subtitleGroup;
     private IJSObjectReference? _roving;
     private bool _disposed;

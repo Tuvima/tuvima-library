@@ -789,9 +789,9 @@
             @foreach (var role in DraftArtworkRoles)
             {
                 var active = string.Equals(role.Slot, _activeArtworkSlot, StringComparison.OrdinalIgnoreCase);
-                <AppNativeButton Type="button" role="tab" aria-selected="@active" Class="@(active ? "is-active" : string.Empty)" OnClick="@(() => SelectDraftArtworkRole(role.Slot))">
+                <AppRowButton Bare Type="button" role="tab" aria-selected="@active" Class="@(active ? "is-active" : string.Empty)" OnClick="@(() => SelectDraftArtworkRole(role.Slot))">
                     <AppMaterialIcon Icon="@role.Icon" /><span><strong>@role.Label</strong><small>@(_artworkFiles.ContainsKey(role.Slot) ? "1 staged variant" : role.Slot == "poster" && AutomaticArtworkItems.Count > 0 ? "Automatic" : "No artwork")</small></span><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" />
-                </AppNativeButton>
+                </AppRowButton>
             }
         </div>
         <div class="collection-editor-artwork-grid">

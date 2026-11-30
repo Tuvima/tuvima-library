@@ -58,19 +58,19 @@ else
         <QuickFilters>
             @foreach (var filter in PrimaryFilters)
             {
-                <AppNativeButton Type="button" role="tab" aria-selected="@(_filter == filter.Key ? "true" : "false")" Class="@TabClass(filter.Key)" AriaLabel="@filter.Value" OnClick="@(_ => SetFilterAsync(filter.Key))"><AppMaterialIcon Icon="@FilterIcon(filter.Key)" Size="AppIconSize.Control20" /><span>@filter.Value</span></AppNativeButton>
+                <AppRowButton Bare Type="button" role="tab" aria-selected="@(_filter == filter.Key ? "true" : "false")" Class="@TabClass(filter.Key)" AriaLabel="@filter.Value" OnClick="@(_ => SetFilterAsync(filter.Key))"><AppMaterialIcon Icon="@FilterIcon(filter.Key)" Size="AppIconSize.Control20" /><span>@filter.Value</span></AppRowButton>
             }
         </QuickFilters>
         <AdvancedFilters>
-            <AppNativeButton Type="button" Class="@FilterClass("hidden")" OnClick="@(_ => SetFilterAsync("hidden"))">@L["ViewPage_Hidden"]</AppNativeButton>
-            <AppNativeButton Type="button" Class="@FilterClass("trash")" OnClick="@(_ => SetFilterAsync("trash"))">@L["Common_Trash"]</AppNativeButton>
+            <AppRowButton Bare Type="button" Class="@FilterClass("hidden")" OnClick="@(_ => SetFilterAsync("hidden"))">@L["ViewPage_Hidden"]</AppRowButton>
+            <AppRowButton Bare Type="button" Class="@FilterClass("trash")" OnClick="@(_ => SetFilterAsync("trash"))">@L["Common_Trash"]</AppRowButton>
             @if (Workspace.CanViewDocuments)
             {
-                <AppNativeButton Type="button" Class="@FilterClass("documents")" OnClick="@(_ => SetFilterAsync("documents"))">@L["Common_Documents"]</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="@FilterClass("documents")" OnClick="@(_ => SetFilterAsync("documents"))">@L["Common_Documents"]</AppRowButton>
             }
             @if (!string.IsNullOrWhiteSpace(EffectiveSearch))
             {
-                <AppNativeButton Type="button" Class="@FilterClass(_includeMissing ? _filter : string.Empty)" aria-pressed="@(_includeMissing ? "true" : "false")" OnClick="@(_ => ToggleMissingAsync())">@L["ViewPage_IncludeMissingFiles"]</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="@FilterClass(_includeMissing ? _filter : string.Empty)" aria-pressed="@(_includeMissing ? "true" : "false")" OnClick="@(_ => ToggleMissingAsync())">@L["ViewPage_IncludeMissingFiles"]</AppRowButton>
             }
             @if (!_initializing && Workspace.Scopes is not null && Workspace.CanViewPhotoTimeline)
             {
@@ -99,7 +99,7 @@ else
         @if (_day is { } day)
         {
             <div class="view-day-chip">
-                <AppNativeButton Type="button" Class="app-discovery-filter__tab is-active" AriaLabel="@L["ViewPage_ClearDay"].Value" OnClick="@(_ => ClearDayAsync())">@L["ViewPage_DayChipLabel", day.ToString("D")] ✕</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="app-discovery-filter__tab is-active" AriaLabel="@L["ViewPage_ClearDay"].Value" OnClick="@(_ => ClearDayAsync())">@L["ViewPage_DayChipLabel", day.ToString("D")] ✕</AppRowButton>
             </div>
         }
         else if (_filter == "all" && string.IsNullOrWhiteSpace(EffectiveSearch) && !_chips.Any(chip => chip.Kind == "year") && Workspace.ScopeKind == ViewScopeKind.Mine && _onThisDay is { Years.Count: > 0 })

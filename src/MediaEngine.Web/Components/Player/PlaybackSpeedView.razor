@@ -18,11 +18,11 @@
         {
             var value = preset;
             var chosen = PlaybackSpeedChoices.Matches(Rate, value);
-            <AppNativeButton Type="button" Class="@(chosen ? "psv__preset is-selected" : "psv__preset")" role="radio" aria-checked="@(chosen ? "true" : "false")"
+            <AppRowButton Bare Type="button" Class="@(chosen ? "psv__preset is-selected" : "psv__preset")" role="radio" aria-checked="@(chosen ? "true" : "false")"
                              tabindex="@(value == TabStop ? 0 : -1)" data-speed-preset="@PlaybackSpeedChoices.Format(value)" OnClick="@(() => RateChanged.InvokeAsync(value))">
                 <span>@PlaybackSpeedChoices.Format(value)</span>
                 @if (chosen) { <span class="psv__tick" aria-hidden="true"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Check" /></span> }
-            </AppNativeButton>
+            </AppRowButton>
         }
     </div>
     <div class="psv__slider">

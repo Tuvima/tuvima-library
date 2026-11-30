@@ -25,14 +25,14 @@
         </div>
         @if (AdvancedFilters is not null)
         {
-            <AppNativeButton Type="button"
+            <AppRowButton Bare Type="button"
                              Class="@AdvancedButtonClass"
                              AriaLabel="@AdvancedFilterAriaLabel"
                              aria-expanded="@_expanded"
                              OnClick="@(_ => _expanded = !_expanded)">
                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Tune" />
                 @L["Common_Filters"]
-            </AppNativeButton>
+            </AppRowButton>
         }
     </div>
     @if (_expanded && AdvancedFilters is not null)

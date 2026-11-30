@@ -70,12 +70,12 @@
             @if (IsPhoneShell && IsPhoneBackBarPage)
             {
                 @* Settings, details, My List and Search: the bar is a back arrow and the page name, then the avatar (Look v3.2 D4). *@
-                <AppNativeButton Type="button"
+                <AppRowButton Bare Type="button"
                                  Class="layout-shell__menu-button"
                                  AriaLabel="@L["Common_Back"].Value"
                                  OnClick="GoBackAsync">
                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ArrowBack" />
-                </AppNativeButton>
+                </AppRowButton>
                 @if (PhoneBackBarTitle is { } backBarTitle)
                 {
                     <span class="layout-shell__back-title">@backBarTitle</span>
@@ -84,14 +84,14 @@
             else if (IsPhoneShell)
             {
                 @* Phone only: the hamburger opens the full-screen menu, generated from the same catalogue as the desktop top bar. *@
-                <AppNativeButton Type="button"
+                <AppRowButton Bare Type="button"
                                  Class="layout-shell__menu-button"
                                  AriaLabel="@L["Nav_OpenNavigation"]"
                                  aria-haspopup="dialog"
                                  aria-expanded="@(_menuOpen ? "true" : "false")"
                                  OnClick="OpenMenu">
                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Menu" />
-                </AppNativeButton>
+                </AppRowButton>
             }
             @if (!(IsPhoneShell && IsPhoneBackBarPage))
             {
@@ -146,14 +146,14 @@
             {
                 <span class="layout-shell__search-action-slot">
                     <AppTooltip Text="@L["Nav_Search"]" Placement="AppPlacement.Bottom">
-                        <AppNativeButton Type="button"
+                        <AppRowButton Bare Type="button"
                                          @ref="_searchButton"
                                          Class="layout-shell__search-action"
                                          AriaLabel="@L["Nav_Search"]"
                                          OnClick="@(_ => OpenSearch())">
                             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Search"
                                      Class="layout-shell__search-action-icon" />
-                        </AppNativeButton>
+                        </AppRowButton>
                     </AppTooltip>
                 </span>
             }
@@ -163,13 +163,13 @@
                 @* My List is in the bottom dock on a phone, not the top bar (Look v3.2 D5). *@
             <span class="layout-shell__my-list-slot@(IsMyListOpen ? " is-open" : string.Empty)">
                 <AppTooltip Text="@L["TopBar_MyList"]" Placement="AppPlacement.Bottom">
-                    <AppNativeButton Type="button"
+                    <AppRowButton Bare Type="button"
                                      Class="layout-shell__my-list"
                                      AriaLabel="@L["TopBar_MyList"]"
                                      OnClick="@(_ => OpenMyList())">
                         <AppMaterialIcon Icon="@(IsMyListOpen ? AppMaterialIcons.Filled.Bookmark : AppMaterialIcons.Outlined.BookmarkBorder)"
                                  Class="layout-shell__my-list-icon" />
-                    </AppNativeButton>
+                    </AppRowButton>
                 </AppTooltip>
             </span>
             }
@@ -343,7 +343,7 @@
 
 @code {
     private UniversalSearchOverlay? _searchOverlay;
-    private AppNativeButton? _searchButton;
+    private AppRowButton? _searchButton;
     private string _avatarColor = "var(--tl-accent-primary)";
     private string? _avatarImageUrl;
     private string _avatarInitial = string.Empty;

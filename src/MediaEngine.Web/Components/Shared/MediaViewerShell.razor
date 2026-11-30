@@ -37,7 +37,7 @@
                             <PlaybackPrimaryButton Appearance="video" IsPlaying="@_videoIsPlaying" Size="standard" Class="media-viewer__video-play" OnClick="ToggleVideoAsync" AriaLabel="@(_videoIsPlaying ? "Pause" : "Play")" />
                             <PlaybackRelativeSkipButton Seconds="@_videoSkipForwardSeconds" Direction="forward" Size="compact" Class="media-viewer__video-skip" OnClick="@(() => SkipVideoAsync(_videoSkipForwardSeconds))" />
 
-                            <span class="playback-video-controls__volume"><AppNativeButton Type="button" OnClick="ToggleVideoMuteAsync" AriaLabel="@(_videoIsMuted ? "Unmute" : "Mute")"><PlaybackUtilityGlyph Glyph="@(_videoIsMuted ? PlaybackUtilityGlyphKind.Mute : PlaybackUtilityGlyphKind.Volume)" /></AppNativeButton>
+                            <span class="playback-video-controls__volume"><AppRowButton Bare Type="button" OnClick="ToggleVideoMuteAsync" AriaLabel="@(_videoIsMuted ? "Unmute" : "Mute")"><PlaybackUtilityGlyph Glyph="@(_videoIsMuted ? PlaybackUtilityGlyphKind.Mute : PlaybackUtilityGlyphKind.Volume)" /></AppRowButton>
                             <AppRangeSlider Value="@_videoVolume" Min="0" Max="1" Step="0.05" ShowTicks="false" AriaLabel="@L["Common_Volume"].Value" ValueChanged="SetVideoVolumeAsync" /></span></div>
                             <div class="playback-video-controls__identity">@Item.Title</div>
                             <div class="playback-video-controls__right">
@@ -67,11 +67,11 @@
                             }
                             @if (_videoCanPiP)
                             {
-                                <AppNativeButton Type="button" OnClick="ToggleVideoPiPAsync" AriaLabel="@L["MediaViewerShell_PictureInPicture"].Value"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.PictureInPicture" /></AppNativeButton>
+                                <AppRowButton Bare Type="button" OnClick="ToggleVideoPiPAsync" AriaLabel="@L["MediaViewerShell_PictureInPicture"].Value"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.PictureInPicture" /></AppRowButton>
                             }
                             @if (_videoCanFullscreen)
                             {
-                                <AppNativeButton Type="button" OnClick="FullscreenAsync" AriaLabel="@L["MediaViewerShell_Fullscreen"].Value"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Fullscreen" /></AppNativeButton>
+                                <AppRowButton Bare Type="button" OnClick="FullscreenAsync" AriaLabel="@L["MediaViewerShell_Fullscreen"].Value"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Fullscreen" /></AppRowButton>
                             }
                             </div></div>
 </BottomContent>

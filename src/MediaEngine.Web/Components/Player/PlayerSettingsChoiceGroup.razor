@@ -10,11 +10,11 @@
         {
             var selected = string.Equals(Current, option.Value, StringComparison.OrdinalIgnoreCase);
             var rgb = SubtitleStyleCss.Rgb(option.Value);
-            <AppNativeButton Type="button"
+            <AppRowButton Bare Type="button"
                              Class="@(Swatches ? (selected ? "player-settings-menu__swatch is-selected" : "player-settings-menu__swatch") : (selected ? "player-settings-menu__choice is-selected" : "player-settings-menu__choice"))"
                              Css="@(Swatches ? $"--swatch:rgb({rgb.R} {rgb.G} {rgb.B})" : null)"
                              AriaLabel="@($"{Title}: {option.Label}")" aria-pressed="@(selected ? "true" : "false")"
-                             OnClick="@(() => ValueSelected.InvokeAsync(option.Value))">@(Swatches ? null : option.Label)</AppNativeButton>
+                             OnClick="@(() => ValueSelected.InvokeAsync(option.Value))">@(Swatches ? null : option.Label)</AppRowButton>
         }
     </div>
 </div>

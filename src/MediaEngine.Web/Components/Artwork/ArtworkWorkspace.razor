@@ -28,7 +28,7 @@
             @foreach (var section in UniverseSections)
             {
                 var count = section.Value == "Overview" ? 1 : _hierarchyItems.Count(item => string.Equals(item.GroupKind, section.Value, StringComparison.OrdinalIgnoreCase));
-                <AppNativeButton Type="button" Class="@HierarchyClass(section.Value)" Disabled="@(count == 0)" OnClick="@(() => SelectHierarchySectionAsync(section.Value))">@section.Label@if (section.Value != "Overview") { <span>@count</span> }</AppNativeButton>
+                <AppRowButton Bare Type="button" Class="@HierarchyClass(section.Value)" Disabled="@(count == 0)" OnClick="@(() => SelectHierarchySectionAsync(section.Value))">@section.Label@if (section.Value != "Overview") { <span>@count</span> }</AppRowButton>
             }
         </nav>
         @if (!string.Equals(_hierarchySection, "Overview", StringComparison.OrdinalIgnoreCase))
@@ -36,10 +36,10 @@
             <div class="artwork-workspace-core__entities" aria-label="@_hierarchySection">
                 @foreach (var entity in FilteredHierarchyItems)
                 {
-                    <AppNativeButton Type="button" Class="@(entity.EntityId == ActiveItem.EntityId ? "is-active" : string.Empty)" OnClick="@(() => SelectHierarchyEntityAsync(entity))">
+                    <AppRowButton Bare Type="button" Class="@(entity.EntityId == ActiveItem.EntityId ? "is-active" : string.Empty)" OnClick="@(() => SelectHierarchyEntityAsync(entity))">
                         <span>@if (!string.IsNullOrWhiteSpace(entity.ImageUrl)) { <img src="@MediaTileArtworkUrl.ForDrawnSize(entity.ImageUrl, 64)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(entity.ImageUrl, 64)" alt="" loading="lazy" decoding="async" data-image-display="artwork-hierarchy-thumbnail" /> } else { <AppMaterialIcon Icon="@HierarchyPlaceholderIcon(entity)" /> }</span>
                         <strong>@entity.DisplayTitle</strong>
-                    </AppNativeButton>
+                    </AppRowButton>
                 }
             </div>
         }
@@ -50,7 +50,7 @@
             @foreach (var role in AvailableRoles)
             {
                 var preferred = PreferredVariant(role);
-                <AppNativeButton Type="button" Class="@RoleCardClass(role)" role="tab" aria-selected="@(IsActiveRole(role) ? "true" : "false")" Disabled="@_busy" OnClick="@(() => SelectRole(role))">
+                <AppRowButton Bare Type="button" Class="@RoleCardClass(role)" role="tab" aria-selected="@(IsActiveRole(role) ? "true" : "false")" Disabled="@_busy" OnClick="@(() => SelectRole(role))">
                     <span class="artwork-workspace-core__role-preview">
                         @if (preferred is not null)
                         {
@@ -74,7 +74,7 @@
                         }
                     </span>
                     <span class="artwork-workspace-core__role-copy"><strong>@role.Label</strong><span>@RoleState(role)</span></span>
-                </AppNativeButton>
+                </AppRowButton>
             }
         </div>
         @if (AllowEdit)
@@ -163,10 +163,10 @@
                     @foreach (var variant in RoleVariants)
                     {
                         <div class="@VariantTileClass(variant)">
-                            <AppNativeButton Type="button" Class="artwork-workspace-core__variant-choice" Disabled="@_busy" aria-pressed="@(variant.IsPreferred ? "true" : "false")" OnClick="(() => SelectPreferredVariantAsync(variant))" AriaLabel="@VariantActionLabel(variant)">
+                            <AppRowButton Bare Type="button" Class="artwork-workspace-core__variant-choice" Disabled="@_busy" aria-pressed="@(variant.IsPreferred ? "true" : "false")" OnClick="(() => SelectPreferredVariantAsync(variant))" AriaLabel="@VariantActionLabel(variant)">
                                 <img src="@MediaTileArtworkUrl.ForDrawnSize(variant.ThumbnailUrl, 320)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(variant.ThumbnailUrl, 320)" alt="" loading="lazy" decoding="async" data-image-display="artwork-variant-thumbnail" />
                                 @if (variant.IsPreferred) { <span>@L["ArtworkWorkspace_Preferred"]</span> }
-                            </AppNativeButton>
+                            </AppRowButton>
                             @if (AllowEdit)
                             {
                                 <AppIconButton Class="artwork-workspace-core__variant-delete" Tone="AppUiTone.Error" Icon="@AppMaterialIcons.Outlined.DeleteOutline" Tooltip="@L["Common_RemoveArtwork"].Value" AriaLabel="@($"Remove {ActiveRole.Label} artwork variant")" Disabled="@_busy" OnClick="@(() => BeginDelete(variant))" />

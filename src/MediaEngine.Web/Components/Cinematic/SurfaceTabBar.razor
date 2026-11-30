@@ -7,7 +7,7 @@
     <div class="tl-tabs-toolbar surface-tab-bar__items" role="tablist" aria-label="@AriaLabel" @ref="_strip">
         @foreach (var item in Items)
         {
-            <AppNativeButton Type="button"
+            <AppRowButton Bare Type="button"
                              role="tab"
                              Class="@ItemClassFor(item)"
                              aria-selected="@(string.Equals(item.Key, ActiveKey, StringComparison.OrdinalIgnoreCase) ? "true" : "false")"
@@ -18,7 +18,7 @@
                 {
                     <span class="tl-tab__count">@item.Count</span>
                 }
-            </AppNativeButton>
+            </AppRowButton>
         }
     </div>
 

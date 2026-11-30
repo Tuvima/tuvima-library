@@ -6,7 +6,7 @@
     list-style: none;
 }
 
-/* The frame belongs to the list item. The row inside it (a link, or a button made by AppNativeButton) takes its padding,
+/* The frame belongs to the list item. The row inside it (a link, or a button made by AppRowButton) takes its padding,
    hover and focus ring from the shared list-row button class, so nothing here has to reach into the button. */
 .universe-cast__item {
     min-width: 0;

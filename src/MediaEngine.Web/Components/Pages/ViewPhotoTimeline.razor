@@ -17,24 +17,24 @@
         var ids = day.Select(item => item.Id).ToList();
         var selectedCount = ids.Count(Selected.Contains);
         var groupState = selectedCount == 0 ? "false" : selectedCount == ids.Count ? "true" : "mixed";
-        <section class="view-date-group" aria-labelledby="@DayId(day.Key)"><div class="view-date-group__heading"><AppNativeButton Type="button" Class="@($"view-date-group__select is-{groupState}")" role="checkbox" aria-checked="@groupState" AriaLabel="@($"{(selectedCount == ids.Count ? "Clear" : "Select")} all {(SelectEntireDate ? "matching" : $"{ids.Count} loaded")} items from {day.Key:MMMM d}")" OnClick="@(_ => OnSelectDateGroup.InvokeAsync(ids))"><span aria-hidden="true"></span></AppNativeButton><h3 id="@DayId(day.Key)">@day.Key.ToString("dddd, MMM d", CultureInfo.CurrentCulture)</h3></div><div class="view-grid"><JustifiedGalleryLayout />
+        <section class="view-date-group" aria-labelledby="@DayId(day.Key)"><div class="view-date-group__heading"><AppRowButton Bare Type="button" Class="@($"view-date-group__select is-{groupState}")" role="checkbox" aria-checked="@groupState" AriaLabel="@($"{(selectedCount == ids.Count ? "Clear" : "Select")} all {(SelectEntireDate ? "matching" : $"{ids.Count} loaded")} items from {day.Key:MMMM d}")" OnClick="@(_ => OnSelectDateGroup.InvokeAsync(ids))"><span aria-hidden="true"></span></AppRowButton><h3 id="@DayId(day.Key)">@day.Key.ToString("dddd, MMM d", CultureInfo.CurrentCulture)</h3></div><div class="view-grid"><JustifiedGalleryLayout />
         @foreach (var item in day)
         {
             <article @key="item.Id" class="@TileClass(item)" @attributes="@TileAttributes(item)" @ondragstart="@(_ => OnDragStarted.InvokeAsync(item.Id))" @ondragend="@(_ => OnDragEnded.InvokeAsync())">
                 @if (SelectMode)
                 {
                     @* Select mode: the whole tile is the control. A tap toggles it and Space does the same on the focused tile, because it is a native button. *@
-                    <AppNativeButton Type="button" Class="view-tile__surface" aria-pressed="@(Selected.Contains(item.Id) ? "true" : "false")" AriaLabel="@($"Select {Title(item)}")" OnClick="@(args => ToggleAsync(item.Id, args))">
+                    <AppRowButton Bare Type="button" Class="view-tile__surface" aria-pressed="@(Selected.Contains(item.Id) ? "true" : "false")" AriaLabel="@($"Select {Title(item)}")" OnClick="@(args => ToggleAsync(item.Id, args))">
                         @TileFace(item)
                         <span class="view-tile__check" aria-hidden="true"><AppMaterialIcon Icon="@AppMaterialIcons.Filled.Check" Size="AppIconSize.Control20" /></span>
-                    </AppNativeButton>
+                    </AppRowButton>
                 }
                 else
                 {
-                <AppNativeButton Type="button" Class="view-tile__select-control" role="checkbox" aria-checked="@(Selected.Contains(item.Id) ? "true" : "false")" AriaLabel="@($"Select {Title(item)}")" OnClick="@(args => ToggleAsync(item.Id, args))" StopPropagation="true"><span aria-hidden="true"></span></AppNativeButton>
-                <AppNativeButton Type="button" Class="view-tile__surface" AriaLabel="@($"Open {Title(item)}")" OnClick="@(_ => OnOpen.InvokeAsync(item))">
+                <AppRowButton Bare Type="button" Class="view-tile__select-control" role="checkbox" aria-checked="@(Selected.Contains(item.Id) ? "true" : "false")" AriaLabel="@($"Select {Title(item)}")" OnClick="@(args => ToggleAsync(item.Id, args))" StopPropagation="true"><span aria-hidden="true"></span></AppRowButton>
+                <AppRowButton Bare Type="button" Class="view-tile__surface" AriaLabel="@($"Open {Title(item)}")" OnClick="@(_ => OnOpen.InvokeAsync(item))">
                     @TileFace(item)
-                </AppNativeButton>
+                </AppRowButton>
                 }
                 @if (!SelectMode && ActionsFor(item) is var actions && actions != ViewActions.None)
                 {

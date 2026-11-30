@@ -43,11 +43,11 @@
                 <section class="view-contributions-list" aria-label="@L["ViewContributionsPage_SharedLibraryContributions"].Value">
                     @foreach (var contribution in _page.Items)
                     {
-                        <AppNativeButton Type="button" Class="view-contribution-card" OnClick="@(_ => Open(contribution.Id))">
+                        <AppRowButton Bare Type="button" Class="view-contribution-card" OnClick="@(_ => Open(contribution.Id))">
                             <span class="view-contribution-card__identity"><strong>@contribution.SubmittedByName</strong><small>@contribution.Items.Count item@(contribution.Items.Count == 1 ? "" : "s") · @Destination(contribution)</small>@if (contribution.IncludesHiddenItems) { <small>@HiddenItemsNote</small> }</span>
                             <span><AppStatusBadge Text="@StatusLabel(contribution.Status)" Tone="@StatusTone(contribution.Status)" /><small>@contribution.SubmittedAt.ToLocalTime().ToString("MMM d, yyyy · h:mm tt")</small></span>
                             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" />
-                        </AppNativeButton>
+                        </AppRowButton>
                     }
                 </section>
             }

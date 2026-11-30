@@ -80,8 +80,8 @@
             {
                 <div class="video-playback-host__skip-segment">
                     <span>@SegmentDescription(segment.Kind)</span>
-                    <AppTooltip Text="@SkipLabel(segment.Kind)"><AppNativeButton Type="button" Class="video-playback-host__icon"
-                        AriaLabel="@SkipLabel(segment.Kind)" OnClick="@(() => SeekOnHostAsync(segment.EndSeconds!.Value))"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Next" /></AppNativeButton></AppTooltip>
+                    <AppTooltip Text="@SkipLabel(segment.Kind)"><AppRowButton Bare Type="button" Class="video-playback-host__icon"
+                        AriaLabel="@SkipLabel(segment.Kind)" OnClick="@(() => SeekOnHostAsync(segment.EndSeconds!.Value))"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Next" /></AppRowButton></AppTooltip>
                 </div>
             }
             @* What the "..." menu's Mark as watched or unwatched said, with Undo: in place above the bar, since the menu has closed. *@
@@ -156,9 +156,9 @@
         <div class="sr-only" role="status" aria-live="polite" data-video-touch-announce></div>
         <div class="video-touch-hint" data-video-touch-hint hidden>
             <span>@L["VideoPlaybackHost_TurnYourPhoneForFull"]</span>
-            <AppTooltip Text="@L["VideoPlaybackHost_DismissHint"].Value"><AppNativeButton Type="button" Class="video-playback-host__icon" AriaLabel="@L["VideoPlaybackHost_DismissHint"].Value" data-video-touch-hint-dismiss="true">
+            <AppTooltip Text="@L["VideoPlaybackHost_DismissHint"].Value"><AppRowButton Bare Type="button" Class="video-playback-host__icon" AriaLabel="@L["VideoPlaybackHost_DismissHint"].Value" data-video-touch-hint-dismiss="true">
                 <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Close" />
-            </AppNativeButton></AppTooltip>
+            </AppRowButton></AppTooltip>
         </div>
         @if (_endCard.Visible && (EligibleNextEpisode is not null || HomeworkFiles.Count > 0))
         {
@@ -177,12 +177,12 @@
         {
             <small role="status">@_continuationStatus</small>
         }
-        <AppTooltip Text="@L["VideoPlaybackHost_RestoreVideoPlayer"].Value"><AppNativeButton Type="button" Class="video-playback-restore__button" OnClick="RestoreVideoAsync" AriaLabel="@L["VideoPlaybackHost_RestoreVideoPlayer"].Value">
+        <AppTooltip Text="@L["VideoPlaybackHost_RestoreVideoPlayer"].Value"><AppRowButton Bare Type="button" Class="video-playback-restore__button" OnClick="RestoreVideoAsync" AriaLabel="@L["VideoPlaybackHost_RestoreVideoPlayer"].Value">
             <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Expand" />
-        </AppNativeButton></AppTooltip>
-        <AppNativeButton Type="button" Class="video-playback-restore__button" OnClick="ClosePlayerAsync" AriaLabel="@L["VideoPlaybackHost_StopVideoPlayback"].Value">
+        </AppRowButton></AppTooltip>
+        <AppRowButton Bare Type="button" Class="video-playback-restore__button" OnClick="ClosePlayerAsync" AriaLabel="@L["VideoPlaybackHost_StopVideoPlayback"].Value">
             <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Close" />
-        </AppNativeButton>
+        </AppRowButton>
     </section>
 }
 
