@@ -285,7 +285,6 @@ GET	/api/v1/view/timeline	apps
 ANY	/application-events	signalr
 ANY	/application-events/negotiate	signalr
 GET	/approvals/	dashboard
-POST	/approvals/preview	unreferenced	plugin-architecture and developer-tools specs (approval statement); no Dashboard caller, removal candidate
 GET	/assets/{id:guid}/capabilities	dashboard
 POST	/auth/account/secure	dashboard
 GET	/auth/bootstrap/status	dashboard
@@ -440,7 +439,6 @@ GET	/ingestion/refresh-schedule/	dashboard
 GET	/ingestion/refresh-schedule/{entityType}/{entityId:guid}	dashboard
 POST	/ingestion/refresh-schedule/{entityType}/{entityId:guid}/run-now	dashboard
 POST	/ingestion/rescan	dashboard
-POST	/ingestion/upload	unreferenced	library-setup-groups D44 (drag and drop adds files); no Dashboard caller found, removal candidate
 GET	/ingestion/watch-folder	dashboard
 ANY	/intercom	signalr
 ANY	/intercom/negotiate	signalr
@@ -459,7 +457,6 @@ GET	/library/editor-subjects/universes/{qid}/things	dashboard
 GET	/library/editor-subjects/{id:guid}	dashboard
 GET	/library/editor-subjects/{id:guid}/history	dashboard
 GET	/library/editor-subjects/{id:guid}/series-titles	dashboard
-POST	/library/enrichment/universe/trigger	unreferenced	policy test only (CatalogueEndpointPolicyTests), removal candidate
 GET	/library/excluded-files/	dashboard
 POST	/library/excluded-files/{id:guid}/add-back	dashboard
 GET	/library/first-checks/	dashboard
@@ -528,7 +525,6 @@ PUT	/metadata/artwork/{variantId:guid}/preferred	dashboard
 GET	/metadata/assets/{assetId:guid}/artwork-writeback	dashboard
 POST	/metadata/assets/{assetId:guid}/artwork-writeback/retry	dashboard
 GET	/metadata/assets/{assetId:guid}/file-write	dashboard
-PUT	/metadata/assets/{assetId:guid}/rendition	unreferenced	AssetRenditionEndpointRouteTests names it; no Dashboard caller, removal candidate
 GET	/metadata/canonical/{entityId:guid}	dashboard
 GET	/metadata/claims/{entityId:guid}	dashboard
 GET	/metadata/conflicts	dashboard
@@ -570,7 +566,6 @@ GET	/metadata/{entityId:guid}/match-siblings	dashboard
 POST	/metadata/{entityId:guid}/match-verdict	dashboard
 POST	/metadata/{entityId:guid}/membership-preview	dashboard
 GET	/metadata/{entityId:guid}/navigator	dashboard
-PUT	/metadata/{entityId:guid}/override	unreferenced	policy tests only (MetadataResourceAdmissionTests, ManualSaveEndpointPublishTests), removal candidate
 GET	/metadata/{entityId:guid}/owned-children	dashboard
 POST	/metadata/{entityId:guid}/owned-children/history	dashboard
 GET	/metadata/{entityId:guid}/owned-children/selection-snapshot	dashboard
@@ -643,10 +638,6 @@ GET	/persons/presence	dashboard
 GET	/persons/role-counts	dashboard
 GET	/persons/{id:guid}	dashboard,tool
 GET	/persons/{id:guid}/aliases	dashboard
-GET	/persons/{id:guid}/artwork	unreferenced	ViewerAccessGuardrailTests reviews it route by route; no Dashboard caller, removal candidate
-POST	/persons/{id:guid}/artwork/{assetType}	unreferenced	ViewerAccessGuardrailTests reviews it route by route; no Dashboard caller, removal candidate
-GET	/persons/{id:guid}/editor	unreferenced	policy tests only (CatalogueEndpointPolicyTests, NativeApiForwarderTests), removal candidate
-PUT	/persons/{id:guid}/editor	unreferenced	policy tests only (CatalogueEndpointPolicyTests, NativeApiForwarderTests), removal candidate
 GET	/persons/{id:guid}/headshot	dashboard
 GET	/persons/{id:guid}/library-credits	dashboard,tool
 GET	/persons/{id:guid}/works	dashboard
@@ -674,7 +665,7 @@ PUT	/plugins/directory/settings	dashboard
 POST	/plugins/directory/{pluginId}/approval-preview	dashboard
 POST	/plugins/directory/{pluginId}/install	dashboard
 POST	/plugins/jobs/segment-detection/run	dashboard
-GET	/plugins/people-actions	unreferenced	plugin-architecture C25/C26 (People-action log); health pass A6 lists it for removal, no Dashboard caller, removal candidate
+GET	/plugins/people-actions	unreferenced	plugin-architecture C25 (Built): the People-action log ships a filter by person, plugin and action, and this action is that filter; no Dashboard caller yet
 POST	/plugins/restore	dashboard
 GET	/plugins/restore-preview	dashboard
 POST	/plugins/upload	dashboard
@@ -684,7 +675,6 @@ GET	/plugins/{pluginId}/activity	dashboard
 PUT	/plugins/{pluginId}/activity-cap	dashboard
 POST	/plugins/{pluginId}/ai-steps/{stepKey}/run	unreferenced	plugin contract: developer-tools spec and PluginEndpointAuthorizationTests
 POST	/plugins/{pluginId}/check-now	dashboard
-GET	/plugins/{pluginId}/connection	unreferenced	PluginProfileConnectionTests (a credential is never in the status answer); Dashboard has no caller, removal candidate
 DELETE	/plugins/{pluginId}/connection/{name}	dashboard
 PUT	/plugins/{pluginId}/connection/{name}	dashboard
 POST	/plugins/{pluginId}/connection/{name}/sign-in	dashboard
@@ -936,7 +926,6 @@ GET	/system/readiness	dashboard
 GET	/system/resources	dashboard
 GET	/system/scheduled-tasks	dashboard
 GET	/system/status	dashboard,tool
-POST	/timeline/{entityId:guid}/rematch	unreferenced	policy test only (CatalogueEndpointPolicyTests), removal candidate
 GET	/universe/{qid}	dashboard,apps
 GET	/universe/{qid}/adaptations	dashboard
 GET	/universe/{qid}/also-appears-in	dashboard
@@ -971,7 +960,6 @@ GET	/view/admin/profiles/{profileId:guid}/sources	dashboard
 POST	/view/admin/profiles/{profileId:guid}/sources	dashboard
 DELETE	/view/admin/profiles/{profileId:guid}/sources/{sourceId:guid}	dashboard
 PUT	/view/admin/profiles/{profileId:guid}/sources/{sourceId:guid}	dashboard
-POST	/view/admin/shared/reconcile	unreferenced	policy test only (ViewDocumentOrganisationEndpointTests), removal candidate
 GET	/view/admin/shared/sources	dashboard
 POST	/view/admin/shared/sources	dashboard
 DELETE	/view/admin/shared/sources/{sourceId:guid}	dashboard
@@ -1033,17 +1021,13 @@ POST	/view/items/edit	dashboard
 GET	/view/items/{id:guid}	dashboard,apps
 POST	/view/items/{id:guid}/archive	dashboard
 GET	/view/items/{id:guid}/content	engine-issued
-PUT	/view/items/{id:guid}/description	unreferenced	document-privacy policy tests only; Dashboard wrapper has no UI caller, removal candidate
 GET	/view/items/{id:guid}/document-details	dashboard
 PUT	/view/items/{id:guid}/document-details	dashboard
 PUT	/view/items/{id:guid}/favorite	dashboard
 PUT	/view/items/{id:guid}/hidden	dashboard
 POST	/view/items/{id:guid}/inbox/file	dashboard
-PUT	/view/items/{id:guid}/location	unreferenced	document-privacy policy tests only; Dashboard wrapper has no UI caller, removal candidate
-PUT	/view/items/{id:guid}/people	unreferenced	document-privacy policy tests only; Dashboard wrapper has no UI caller, removal candidate
 GET	/view/items/{id:guid}/preview	apps
 POST	/view/items/{id:guid}/restore	dashboard
-PUT	/view/items/{id:guid}/tags	unreferenced	document-privacy policy tests only; Dashboard wrapper has no UI caller, removal candidate
 GET	/view/items/{id:guid}/text	dashboard
 GET	/view/items/{id:guid}/thumbnail	apps
 POST	/view/items/{id:guid}/trash	dashboard

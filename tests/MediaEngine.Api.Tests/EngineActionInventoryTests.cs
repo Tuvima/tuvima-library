@@ -13,7 +13,7 @@ public sealed class EngineActionInventoryTests
 {
     // Actions with no first-party caller found (Dashboard, phone and TV apps, plugins, tools, cast receiver).
     // Lower this when one is removed or gets a caller; never raise it to make a new action pass.
-    private const int MaxUnreferencedActions = 54;
+    private const int MaxUnreferencedActions = 38;
 
     // The health checks are mapped in Program.cs, after MapEngineEndpoints, so the registration-only host the
     // inventory builds never sees them. They are listed here and in the file so they are not invisible, and

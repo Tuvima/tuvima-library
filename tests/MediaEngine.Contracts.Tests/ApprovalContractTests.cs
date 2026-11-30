@@ -85,21 +85,4 @@ public sealed class ApprovalContractTests
         Assert.Contains("\"needs_approval\":true", plugin, StringComparison.Ordinal);
         Assert.Equal("application", ApprovalKinds.Application);
     }
-
-    [Fact]
-    public void PreviewRequest_RoundTripsAWebhookAndACredential()
-    {
-        var request = new ApprovalPreviewRequest
-        {
-            Kind = ApprovalKinds.Webhook,
-            Webhook = new ApprovalWebhookInput { Url = "https://a.example/x", EventTypes = ["a"], AllowLocalNetwork = true },
-            Credential = new ApprovalCredentialInput { ApplicationId = Guid.Parse("11111111-2222-3333-4444-555555555555") },
-        };
-
-        var round = JsonSerializer.Deserialize<ApprovalPreviewRequest>(JsonSerializer.Serialize(request))!;
-
-        Assert.Equal("webhook", round.Kind);
-        Assert.True(round.Webhook!.AllowLocalNetwork);
-        Assert.Equal(request.Credential.ApplicationId, round.Credential!.ApplicationId);
-    }
 }

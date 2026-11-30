@@ -95,9 +95,10 @@ public sealed class PluginProfileConnectionTests : IDisposable
     [Fact]
     public async Task TheStatusAnswer_NeverCarriesTheValue()
     {
+        _catalog.SetEnabled(PluginId, true);
         await _service.LinkAsync(PluginId, _ana, "user_token", Token, default);
 
-        var outcome = await Execute(await PluginEndpoints.GetPluginConnectionAsync(PluginId, _kit.Http(), _service, _signIn, ResolverFor(_ana), default));
+        var outcome = await Execute(await PluginEndpoints.ListPluginConnectionsAsync(_kit.Http(), _catalog, _service, _signIn, ResolverFor(_ana), default));
 
         Assert.Equal(200, outcome.Status);
         Assert.DoesNotContain(Token, outcome.Body, StringComparison.Ordinal);
@@ -142,7 +143,7 @@ public sealed class PluginProfileConnectionTests : IDisposable
     [Fact]
     public async Task SomeoneNotInAProfile_CannotLinkAnything()
     {
-        var outcome = await Execute(await PluginEndpoints.GetPluginConnectionAsync(PluginId, _kit.Http(), _service, _signIn, ResolverFor(null), default));
+        var outcome = await Execute(await PluginEndpoints.ListPluginConnectionsAsync(_kit.Http(), _catalog, _service, _signIn, ResolverFor(null), default));
 
         Assert.Equal(400, outcome.Status);
     }
@@ -157,14 +158,6 @@ public sealed class PluginProfileConnectionTests : IDisposable
         Assert.Equal(400, outcome.Status);
         Assert.DoesNotContain(Token, outcome.Body, StringComparison.Ordinal);
         Assert.Empty(await secrets.ListNamesAsync(MediaEngine.Domain.Contracts.SecretOwner.Plugin(PluginId)));
-    }
-
-    [Fact]
-    public async Task AnUnknownPlugin_IsNotFound()
-    {
-        var outcome = await Execute(await PluginEndpoints.GetPluginConnectionAsync("tuvima.test.nope", _kit.Http(), _service, _signIn, ResolverFor(_ana), default));
-
-        Assert.Equal(404, outcome.Status);
     }
 
     [Fact]

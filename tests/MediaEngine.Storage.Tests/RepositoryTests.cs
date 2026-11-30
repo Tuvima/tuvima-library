@@ -310,48 +310,6 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(original.ContentHash, saved.SourceFingerprint);
     }
 
-    [Fact]
-    public async Task MediaAsset_UpdateRendition_CoLocatesExplicitSourceAndRejectsCycle()
-    {
-        var repo = new MediaAssetRepository(_db);
-        var editionId = await CreateTestEditionAsync();
-        var otherEditionId = await CreateTestEditionAsync();
-        var source = new MediaAsset
-        {
-            Id = Guid.NewGuid(),
-            EditionId = editionId,
-            ContentHash = $"source_{Guid.NewGuid():N}",
-            FilePathRoot = "/source.mkv"
-        };
-        var derived = new MediaAsset
-        {
-            Id = Guid.NewGuid(),
-            EditionId = editionId,
-            ContentHash = $"derived_{Guid.NewGuid():N}",
-            FilePathRoot = "/derived.mp4"
-        };
-        var other = new MediaAsset
-        {
-            Id = Guid.NewGuid(),
-            EditionId = otherEditionId,
-            ContentHash = $"other_{Guid.NewGuid():N}",
-            FilePathRoot = "/other.mkv"
-        };
-        await repo.InsertAsync(source);
-        await repo.InsertAsync(derived);
-        await repo.InsertAsync(other);
-
-        derived.RenditionPurpose = RenditionPurpose.Compatibility;
-        derived.DerivedFromAssetId = other.Id;
-        Assert.True(await repo.UpdateRenditionAsync(derived));
-        Assert.Equal(otherEditionId, derived.EditionId);
-        Assert.Equal(otherEditionId, (await repo.FindByIdAsync(derived.Id))!.EditionId);
-
-        other.RenditionPurpose = RenditionPurpose.Other;
-        other.DerivedFromAssetId = derived.Id;
-        Assert.False(await repo.UpdateRenditionAsync(other));
-    }
-
     // ════════════════════════════════════════════════════════════════════════
     //  MetadataClaimRepository
     // ════════════════════════════════════════════════════════════════════════
