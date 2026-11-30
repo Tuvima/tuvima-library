@@ -63,16 +63,6 @@ public sealed class WikidataCandidateRepository : IWikidataCandidateRepository
         return Task.FromResult(result);
     }
 
-    public Task<WikidataBridgeCandidate?> GetSelectedAsync(Guid jobId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var row = conn.QueryFirstOrDefault<WikidataCandidateRow>(
-            SelectSql + " WHERE job_id = @jobId AND outcome = 'AutoAccepted' ORDER BY score_total DESC LIMIT 1;",
-            new { jobId });
-        return Task.FromResult(row is null ? null : MapRow(row));
-    }
-
     public Task<WikidataBridgeCandidate?> GetByIdAsync(Guid candidateId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

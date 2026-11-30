@@ -62,27 +62,6 @@ public static class LrcParser
         return sb.ToString();
     }
 
-    public static LrcLine? GetActiveLine(IReadOnlyList<LrcLine> lines, double playbackSeconds)
-    {
-        if (lines.Count == 0)
-        {
-            return null;
-        }
-
-        LrcLine? active = null;
-        foreach (var line in lines)
-        {
-            if (line.StartSeconds > playbackSeconds)
-            {
-                break;
-            }
-
-            active = line;
-        }
-
-        return active;
-    }
-
     private static bool TryParseTimestamp(Match match, out double seconds)
     {
         seconds = 0;

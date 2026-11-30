@@ -264,16 +264,6 @@ public sealed class PriorityCascadeEngine : IScoringEngine
         return Task.FromResult(result);
     }
 
-    public async Task<IReadOnlyList<ScoringResult>> ScoreBatchAsync(
-        IEnumerable<ScoringContext> contexts,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(contexts);
-        var tasks = contexts.Select(ctx => ScoreEntityAsync(ctx, ct));
-        ScoringResult[] results = await Task.WhenAll(tasks).ConfigureAwait(false);
-        return results;
-    }
-
     /// <summary>
     /// Walks the per-field provider priority list. Returns the first provider's
     /// claim that exists, or <c>null</c> if none of the listed providers have a claim.

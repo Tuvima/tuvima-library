@@ -43,17 +43,13 @@ internal static class CoverArtWorkerTestFactory
         public Task ScheduleRetagRetryAsync(Guid assetId, long nextRetryAtEpochSeconds, string error, CancellationToken ct = default) => Task.CompletedTask;
         public Task MarkRetagFailedAsync(Guid assetId, string error, CancellationToken ct = default) => Task.CompletedTask;
         public Task SetLibraryIdAsync(Guid id, string? libraryId, CancellationToken ct = default) => Task.CompletedTask;
-        public Task MarkOrphanedAsync(Guid id, CancellationToken ct = default) => Task.CompletedTask;
-        public Task ClearOrphanedAsync(Guid id, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class NoOpImageCacheRepository : IImageCacheRepository
     {
         public Task<string?> FindByHashAsync(string contentHash, CancellationToken ct = default) => Task.FromResult<string?>(null);
         public Task InsertAsync(string contentHash, string filePath, string? sourceUrl = null, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<bool> IsUserOverrideAsync(string contentHash, CancellationToken ct = default) => Task.FromResult(false);
         public Task<string?> FindBySourceUrlAsync(string sourceUrl, CancellationToken ct = default) => Task.FromResult<string?>(null);
-        public Task SetUserOverrideAsync(string contentHash, bool isOverride, CancellationToken ct = default) => Task.CompletedTask;
         public Task SetPerceptualHashAsync(string contentHash, ulong phash, CancellationToken ct = default) => Task.CompletedTask;
         public Task<ulong?> GetPerceptualHashAsync(string contentHash, CancellationToken ct = default) => Task.FromResult<ulong?>(null);
     }

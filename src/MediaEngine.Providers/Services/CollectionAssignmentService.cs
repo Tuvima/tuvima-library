@@ -885,23 +885,6 @@ public sealed class CollectionAssignmentService
     }
 
     /// <summary>
-    /// Extracts the immediate shelf QID from canonical values.
-    /// Series (P179) drives lane shelves; franchise/universe values are rollup relationships.
-    /// Returns the QID and human-readable label.
-    /// </summary>
-    private static (string? Qid, string? Label) ResolveParentQid(
-        Dictionary<string, string> lookup)
-    {
-        // Try series first (most specific: album, TV show, book series)
-        if (TryGetQid(lookup, "series", out var qid, out var label))
-        {
-            return (qid, label);
-        }
-
-        return (null, null);
-    }
-
-    /// <summary>
     /// Extracts a clean QID and label from canonical values for a given claim key.
     /// Handles URI prefixes and :: suffixes.
     /// </summary>

@@ -192,16 +192,6 @@ public sealed class ViewIntakeRepository(IDatabaseConnection database) : IViewIn
             return 0;
         }, ct);
 
-    public Task ClearTargetAsync(Guid id, CancellationToken ct = default) =>
-        database.ExecuteWriteAsync((connection, transaction, token) =>
-        {
-            token.ThrowIfCancellationRequested();
-            connection.Execute(new CommandDefinition(
-                "UPDATE view_intake_files SET target_path = NULL, updated_at = @now WHERE id = @id;",
-                new { id, now = DateTimeOffset.UtcNow.ToUniversalTime().ToString("o") }, transaction, cancellationToken: token));
-            return 0;
-        }, ct);
-
     public Task DeleteAsync(Guid id, CancellationToken ct = default) =>
         database.ExecuteWriteAsync((connection, transaction, token) =>
         {

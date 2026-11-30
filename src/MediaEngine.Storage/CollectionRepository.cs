@@ -475,48 +475,6 @@ public sealed class CollectionRepository : ICollectionRepository
     // -------------------------------------------------------------------------
 
     /// <inheritdoc/>
-    public Task<Collection?> FindByRelationshipQidAsync(string relType, string qid, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-
-        // Find the collection that owns a relationship matching (rel_type, rel_qid).
-        var collectionId = conn.ExecuteScalar<Guid?>("""
-            SELECT collection_id FROM collection_relationships
-            WHERE  rel_type = @relType AND rel_qid = @qid
-            LIMIT  1;
-            """, new { relType, qid });
-
-        if (collectionId is null)
-        {
-            return Task.FromResult<Collection?>(null);
-        }
-
-        var collection = conn.QueryFirstOrDefault<Collection>($"""
-            SELECT {CollectionSelectColumns}
-            FROM   collections WHERE id = @id;
-            """, new { id = collectionId.Value });
-
-        if (collection is null)
-        {
-            return Task.FromResult<Collection?>(null);
-        }
-
-        NormalizeCollection(collection);
-
-        // Load relationships for this collection.
-        var rels = conn.Query<CollectionRelationship>($"""
-            SELECT {RelSelectColumns}
-            FROM   collection_relationships WHERE collection_id = @hid;
-            """, new { hid = collectionId.Value }).AsList();
-
-        collection.AddRelationships(rels);
-
-        return Task.FromResult<Collection?>(collection);
-    }
-
-    /// <inheritdoc/>
     public Task InsertRelationshipsAsync(IReadOnlyList<CollectionRelationship> relationships, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -595,24 +553,6 @@ public sealed class CollectionRepository : ICollectionRepository
         return Task.FromResult<IReadOnlyList<Guid>>(ids
             .Distinct()
             .ToList());
-    }
-
-    /// <inheritdoc/>
-    public Task<string?> FindCollectionNameByWorkIdAsync(Guid workId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        var result = conn.ExecuteScalar<string>("""
-            -- readiness: collection name of one work, looked up by id
-            SELECT h.display_name
-            FROM   works w
-            JOIN   collections h ON h.id = w.collection_id
-            WHERE  w.id = @workId
-            LIMIT  1;
-            """, new { workId });
-
-        return Task.FromResult(result);
     }
 
     /// <inheritdoc/>
@@ -1588,38 +1528,6 @@ public sealed class CollectionRepository : ICollectionRepository
     }
 
     /// <inheritdoc/>
-    public Task<Edition?> FindEditionByQidAsync(string wikidataQid, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, work_id, format_label, wikidata_qid
-            FROM   editions
-            WHERE  wikidata_qid = @qid
-            LIMIT  1;
-            """;
-        cmd.Parameters.AddWithValue("@qid", wikidataQid);
-
-        using var reader = cmd.ExecuteReader();
-        if (!reader.Read())
-        {
-            return Task.FromResult<Edition?>(null);
-        }
-
-        var edition = new Edition
-        {
-            Id = ReadGuid(reader, 0),
-            WorkId = ReadGuid(reader, 1),
-            FormatLabel = reader.IsDBNull(2) ? null : reader.GetString(2),
-            WikidataQid = reader.IsDBNull(3) ? null : reader.GetString(3),
-        };
-
-        return Task.FromResult<Edition?>(edition);
-    }
-
-    /// <inheritdoc/>
     public Task<Edition> CreateEditionAsync(Guid workId, string? formatLabel, string? wikidataQid, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -1694,16 +1602,6 @@ public sealed class CollectionRepository : ICollectionRepository
     }
 
     /// <inheritdoc/>
-    public Task<Dictionary<string, int>> GetCountsByTypeAsync(CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var rows = conn.Query<(string CollectionType, int Count)>(
-            "SELECT collection_type AS CollectionType, COUNT(*) AS Count FROM collections WHERE collection_type IN ('Custom', 'Playlist') GROUP BY collection_type");
-        return Task.FromResult(rows.ToDictionary(r => r.CollectionType, r => r.Count));
-    }
-
-    /// <inheritdoc/>
     public Task<IReadOnlyList<CollectionItem>> GetCollectionItemsAsync(Guid collectionId, int limit = 20, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -1719,17 +1617,6 @@ public sealed class CollectionRepository : ICollectionRepository
             """,
             new { CollectionId = collectionId, Limit = limit });
         return Task.FromResult<IReadOnlyList<CollectionItem>>(items.ToList());
-    }
-
-    /// <inheritdoc/>
-    public Task<int> GetCollectionItemCountAsync(Guid collectionId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var count = conn.ExecuteScalar<int>(
-            $"SELECT COUNT(*) FROM collection_items WHERE collection_id = @CollectionId AND {VaultSql.NotVaultEntity("collection_items.work_id")}",
-            new { CollectionId = collectionId });
-        return Task.FromResult(count);
     }
 
     /// <inheritdoc/>
@@ -1968,25 +1855,6 @@ public sealed class CollectionRepository : ICollectionRepository
         return Task.FromResult<Collection?>(collections.Count == 0 ? null : collections[0]);
     }
 
-    /// <inheritdoc/>
-    public Task<IReadOnlyList<Collection>> GetCollectionsWithWorksAsync(
-        IEnumerable<Guid> collectionIds,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        ArgumentNullException.ThrowIfNull(collectionIds);
-
-        var orderedIds = collectionIds.Distinct().ToList();
-        if (orderedIds.Count == 0)
-        {
-            return Task.FromResult<IReadOnlyList<Collection>>([]);
-        }
-
-        using var conn = _db.CreateConnection();
-        var collections = LoadCollectionsWithWorks(conn, orderedIds, ct);
-        return Task.FromResult<IReadOnlyList<Collection>>(collections);
-    }
-
     private static List<Collection> LoadCollectionsWithWorks(
         SqliteConnection conn,
         IReadOnlyList<Guid> orderedIds,
@@ -2137,15 +2005,5 @@ public sealed class CollectionRepository : ICollectionRepository
             new { Limit = limit, AfterWorkIdHex = afterWorkId?.ToString("N").ToUpperInvariant() });
 
         return Task.FromResult<IReadOnlyList<CollectionBackfillCandidate>>(rows.AsList());
-    }
-
-    /// <inheritdoc/>
-    public Task<IReadOnlyList<Collection>> GetAllCollectionsForLocationAsync(CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var collections = conn.Query<Collection>(
-            $"SELECT {CollectionSelectColumns} FROM collections WHERE is_enabled = 1 ORDER BY display_name");
-        return Task.FromResult<IReadOnlyList<Collection>>(collections.Select(NormalizeCollection).ToList());
     }
 }

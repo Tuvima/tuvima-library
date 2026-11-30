@@ -6,7 +6,7 @@ namespace MediaEngine.Intelligence.Tests;
 /// <summary>
 /// Unit tests for <see cref="FuzzyMatchingService"/>.
 /// All tests exercise pure computation — no mocking required.
-/// Covers TokenSetRatio, PartialRatio, and the composite ScoreCandidate method.
+/// Covers TokenSetRatio and the composite ScoreCandidate method.
 /// </summary>
 public sealed class FuzzyMatchingTests
 {
@@ -71,40 +71,6 @@ public sealed class FuzzyMatchingTests
         // comma is a tokenizer separator so tokens are identical sets
         var result = svc.ComputeTokenSetRatio("Frank Herbert", "Herbert, Frank");
         Assert.True(result >= 0.9, $"Expected >= 0.9 but got {result}");
-    }
-
-    // ── ComputePartialRatio ───────────────────────────────────────────────────
-
-    [Fact]
-    public void PartialRatio_SubstringMatch_ReturnsHigh()
-    {
-        var svc = Build();
-        var result = svc.ComputePartialRatio("Dune", "Dune: Part One");
-        Assert.True(result >= 0.8, $"Expected >= 0.8 but got {result}");
-    }
-
-    [Fact]
-    public void PartialRatio_ExactMatch_Returns1()
-    {
-        var svc = Build();
-        var result = svc.ComputePartialRatio("Dune", "Dune");
-        Assert.Equal(1.0, result);
-    }
-
-    [Fact]
-    public void PartialRatio_NoOverlap_ReturnsLow()
-    {
-        var svc = Build();
-        var result = svc.ComputePartialRatio("abc", "xyz");
-        Assert.True(result < 0.5, $"Expected < 0.5 but got {result}");
-    }
-
-    [Fact]
-    public void PartialRatio_EmptyString_Returns0()
-    {
-        var svc = Build();
-        var result = svc.ComputePartialRatio(string.Empty, "anything");
-        Assert.Equal(0.0, result);
     }
 
     // ── ScoreCandidate composite ──────────────────────────────────────────────

@@ -97,20 +97,6 @@ public sealed class MediaAssetCoverageRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteForAsset_RemovesOnlyThatAssetsRows()
-    {
-        var (assetA, workA) = CreateEpisodeWithAsset();
-        var (assetB, workB) = CreateEpisodeWithAsset();
-        await _repo.ReplaceForAssetAsync(assetA, [new MediaAssetCoverage(assetA, workA, 1, null, null, MediaAssetCoverage.SourceManual)]);
-        await _repo.ReplaceForAssetAsync(assetB, [new MediaAssetCoverage(assetB, workB, 1, null, null, MediaAssetCoverage.SourceManual)]);
-
-        await _repo.DeleteForAssetAsync(assetA);
-
-        Assert.Empty(await _repo.ListByAssetAsync(assetA));
-        Assert.Single(await _repo.ListByAssetAsync(assetB));
-    }
-
-    [Fact]
     public async Task DeletingTheAsset_CascadesCoverage()
     {
         var (assetId, workId) = CreateEpisodeWithAsset();

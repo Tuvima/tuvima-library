@@ -16,8 +16,6 @@ public interface ICollectionListRepository
 
     Task<IReadOnlyList<CollectionListEntry>> GetEntriesAsync(Guid collectionId, CancellationToken ct = default);
 
-    Task<CollectionListEntry?> GetEntryAsync(Guid collectionId, Guid entryId, CancellationToken ct = default);
-
     /// <summary>Every item of the collection with who added it, in the collection's order.</summary>
     Task<IReadOnlyList<ListCollectionItem>> GetItemsAsync(Guid collectionId, CancellationToken ct = default);
 
@@ -37,7 +35,4 @@ public interface ICollectionListRepository
 
     /// <summary>The collections whose refresh is due: a refresh choice other than never and a due time that has passed.</summary>
     Task<IReadOnlyList<Guid>> GetDueAsync(DateTimeOffset now, int limit, CancellationToken ct = default);
-
-    /// <summary>True when the collection is a list collection.</summary>
-    Task<bool> IsListCollectionAsync(Guid collectionId, CancellationToken ct = default);
 }

@@ -185,9 +185,6 @@ public sealed class MediaEditorNavigationReadService(
             var value => value,
         };
 
-    private static Guid? TryParseGuid(string? value) =>
-        Guid.TryParse(value, out var parsed) ? parsed : null;
-
     private sealed record EditorAssetSample(Guid AssetIdValue, string? FilePath, string? WritebackStatus)
     {
         public Guid? AssetId => AssetIdValue;

@@ -284,8 +284,6 @@ public sealed class LastAdministratorGuardTests : IAsyncDisposable
             inner.HasUsableAdministratorSignInAsync(policy, ct);
 
         public Task<UsableAdministratorStatus> EvaluateForRemoteAsync(CancellationToken ct) => inner.EvaluateForRemoteAsync(ct);
-
-        public Task<bool> OnlyThisComputerAdministratorsAsync(CancellationToken ct) => inner.OnlyThisComputerAdministratorsAsync(ct);
     }
 
     private sealed class AllowAdministratorDecisions : IAccountAccessDecisionService

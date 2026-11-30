@@ -30,24 +30,6 @@ public sealed class BridgeIdHelper
     }
 
     /// <summary>
-    /// Returns the claim key for a given Wikidata P-code (e.g. "P212" → "isbn_13"),
-    /// or the P-code itself if no mapping is found.
-    /// </summary>
-    public string GetClaimKey(string pCode)
-    {
-        var reconConfig = _configLoader
-            .LoadConfig<ReconciliationProviderConfig>("providers", "wikidata_reconciliation");
-
-        if (reconConfig?.DataExtension?.PropertyLabels is not null &&
-            reconConfig.DataExtension.PropertyLabels.TryGetValue(pCode, out var claimKey))
-        {
-            return claimKey;
-        }
-
-        return pCode;
-    }
-
-    /// <summary>
     /// Returns true if the claim key represents a bridge identifier that should be
     /// stored in the bridge_ids table for Stage 2 Wikidata resolution.
     /// </summary>

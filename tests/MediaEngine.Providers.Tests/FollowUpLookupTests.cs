@@ -328,8 +328,6 @@ public sealed class FollowUpLookupTests
 
         public Task<string?> FindExpiredEtagAsync(string key, CancellationToken ct = default) => Task.FromResult<string?>(null);
         public Task RefreshExpiryAsync(string key, int ttl, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<int> PurgeExpiredAsync(CancellationToken ct = default) => Task.FromResult(0);
-        public Task<int> ClearAllAsync(CancellationToken ct = default) => Task.FromResult(0);
         public Task<CacheStats> GetStatsAsync(CancellationToken ct = default) => Task.FromResult(new CacheStats(0, 0, null));
     }
 }

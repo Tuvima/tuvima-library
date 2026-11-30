@@ -202,33 +202,5 @@ public sealed class LanguagePreferences
     /// </summary>
     [JsonPropertyName("accept_any")]
     public bool AcceptAny { get; set; } = true;
-
-    /// <summary>
-    /// Returns true if the given BCP-47 language code is accepted by these preferences.
-    /// A language is accepted if <see cref="AcceptAny"/> is true, or if it matches
-    /// <see cref="Metadata"/> or any entry in <see cref="Additional"/>.
-    /// </summary>
-    public bool IsLanguageAccepted(string? languageCode)
-    {
-        if (AcceptAny || string.IsNullOrWhiteSpace(languageCode))
-        {
-            return true;
-        }
-
-        var normalized = languageCode.Split('-', '_')[0].ToLowerInvariant().Trim();
-        if (string.IsNullOrEmpty(normalized))
-        {
-            return true;
-        }
-
-        var metaNorm = Metadata.Split('-', '_')[0].ToLowerInvariant().Trim();
-        if (string.Equals(normalized, metaNorm, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return Additional.Any(a =>
-            string.Equals(a.Split('-', '_')[0].ToLowerInvariant().Trim(), normalized, StringComparison.OrdinalIgnoreCase));
-    }
 }
 

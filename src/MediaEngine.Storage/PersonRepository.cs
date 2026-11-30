@@ -343,51 +343,6 @@ public sealed class PersonRepository : IPersonRepository
     }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<Person>> GetByMediaAssetAsync(
-        Guid mediaAssetId,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        var p = new DynamicParameters();
-        p.Add("mediaAssetId", mediaAssetId);
-        var rows = conn.Query<PersonWithRolesCsv>($"""
-            SELECT p.id                  AS Id,
-                   COALESCE(NULLIF(TRIM(json_extract(p.display_overrides_json, '$.name')), ''), p.name) AS Name,
-                   p.wikidata_qid        AS WikidataQid,
-                   p.headshot_url        AS HeadshotUrl,
-                   COALESCE(NULLIF(TRIM(json_extract(p.display_overrides_json, '$.biography')), ''), p.biography) AS Biography,
-                   p.created_at          AS CreatedAt,
-                   p.enriched_at         AS EnrichedAt,
-                   p.occupation          AS Occupation,
-                   p.instagram           AS Instagram,
-                   p.twitter             AS Twitter,
-                   p.tiktok              AS TikTok,
-                   p.mastodon            AS Mastodon,
-                   p.website             AS Website,
-                   p.local_headshot_path AS LocalHeadshotPath,
-                   p.date_of_birth       AS DateOfBirth,
-                   p.date_of_death       AS DateOfDeath,
-                   p.place_of_birth      AS PlaceOfBirth,
-                   p.place_of_death      AS PlaceOfDeath,
-                   p.nationality         AS Nationality,
-                   p.is_pseudonym        AS IsPseudonym,
-                   p.is_group            AS IsGroup,
-                   GROUP_CONCAT(pr.role, ',') AS RolesCsv
-            FROM   persons p
-            JOIN   primary_person_media_credits l ON l.person_id = p.id
-            LEFT JOIN person_roles pr ON pr.person_id = p.id
-            WHERE  l.media_asset_id = @mediaAssetId
-            GROUP  BY p.id
-            ORDER  BY COALESCE(NULLIF(TRIM(json_extract(p.display_overrides_json, '$.sort_name')), ''), NULLIF(TRIM(json_extract(p.display_overrides_json, '$.name')), ''), p.name) ASC;
-            """, p).AsList();
-
-        var results = rows.Select(MapFromCsvRow).ToList();
-        return Task.FromResult<IReadOnlyList<Person>>(results);
-    }
-
-    /// <inheritdoc/>
     public Task<IReadOnlyList<Person>> GetByMediaAssetsAsync(
         IEnumerable<Guid> mediaAssetIds,
         CancellationToken ct = default)
@@ -816,21 +771,6 @@ public sealed class PersonRepository : IPersonRepository
             """, p);
 
         return Task.CompletedTask;
-    }
-
-    /// <inheritdoc/>
-    public Task<IReadOnlyList<string>> GetRolesAsync(Guid personId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        var p = new DynamicParameters();
-        p.Add("id", personId);
-        var roles = conn.Query<string>("""
-            SELECT role FROM person_roles WHERE person_id = @id ORDER BY role;
-            """, p).AsList();
-
-        return Task.FromResult<IReadOnlyList<string>>(roles);
     }
 
     /// <inheritdoc/>

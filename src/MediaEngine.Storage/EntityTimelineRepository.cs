@@ -113,33 +113,6 @@ public sealed class EntityTimelineRepository : IEntityTimelineRepository
         return Task.FromResult<IReadOnlyList<EntityEvent>>(ReadEvents(cmd, ct));
     }
 
-    public Task<EntityEvent?> GetLatestEventAsync(
-        Guid entityId,
-        int stage,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        const string sql = """
-            SELECT id, entity_id, entity_type, event_type, stage, trigger,
-                   provider_id, provider_name, bridge_id_type, bridge_id_value,
-                   resolved_qid, confidence,
-                   score_title, score_author, score_year, score_format,
-                   score_cross_field, score_cover_art, score_composite,
-                   occurred_at, detail
-            FROM entity_events
-            WHERE entity_id = @entity_id AND stage = @stage
-            ORDER BY occurred_at DESC
-            LIMIT 1
-            """;
-
-        using var cmd = new SqliteCommand(sql, conn);
-        cmd.Parameters.Add("@entity_id", SqliteType.Blob).Value = GuidSql.ToBlob(entityId);
-        cmd.Parameters.AddWithValue("@stage", stage);
-        var results = ReadEvents(cmd, ct);
-        return Task.FromResult<EntityEvent?>(results.Count > 0 ? results[0] : null);
-    }
-
     public Task<IReadOnlyList<EntityEvent>> GetCurrentPipelineStateAsync(
         Guid entityId,
         CancellationToken ct = default)
@@ -166,27 +139,6 @@ public sealed class EntityTimelineRepository : IEntityTimelineRepository
         using var cmd = new SqliteCommand(sql, conn);
         cmd.Parameters.Add("@entity_id", SqliteType.Blob).Value = GuidSql.ToBlob(entityId);
         return Task.FromResult<IReadOnlyList<EntityEvent>>(ReadEvents(cmd, ct));
-    }
-
-    public Task<EntityEvent?> GetEventByIdAsync(Guid eventId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        const string sql = """
-            SELECT id, entity_id, entity_type, event_type, stage, trigger,
-                   provider_id, provider_name, bridge_id_type, bridge_id_value,
-                   resolved_qid, confidence,
-                   score_title, score_author, score_year, score_format,
-                   score_cross_field, score_cover_art, score_composite,
-                   occurred_at, detail
-            FROM entity_events
-            WHERE id = @id
-            """;
-
-        using var cmd = new SqliteCommand(sql, conn);
-        cmd.Parameters.Add("@id", SqliteType.Blob).Value = GuidSql.ToBlob(eventId);
-        var results = ReadEvents(cmd, ct);
-        return Task.FromResult<EntityEvent?>(results.Count > 0 ? results[0] : null);
     }
 
     public Task InsertFieldChangesAsync(
@@ -244,70 +196,6 @@ public sealed class EntityTimelineRepository : IEntityTimelineRepository
                    confidence, is_file_original
             FROM entity_field_changes
             WHERE event_id = @event_id
-            ORDER BY field ASC
-            """;
-
-        using var cmd = new SqliteCommand(sql, conn);
-        cmd.Parameters.Add("@event_id", SqliteType.Blob).Value = GuidSql.ToBlob(eventId);
-        return Task.FromResult<IReadOnlyList<EntityFieldChange>>(ReadFieldChanges(cmd, ct));
-    }
-
-    public Task<IReadOnlyList<EntityFieldChange>> GetFieldHistoryAsync(
-        Guid entityId,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        const string sql = """
-            SELECT fc.id, fc.event_id, fc.entity_id, fc.field,
-                   fc.old_value, fc.new_value, fc.old_provider_id, fc.new_provider_id,
-                   fc.confidence, fc.is_file_original
-            FROM entity_field_changes fc
-            INNER JOIN entity_events e ON e.id = fc.event_id
-            WHERE fc.entity_id = @entity_id
-            ORDER BY e.occurred_at DESC, fc.field ASC
-            """;
-
-        using var cmd = new SqliteCommand(sql, conn);
-        cmd.Parameters.Add("@entity_id", SqliteType.Blob).Value = GuidSql.ToBlob(entityId);
-        return Task.FromResult<IReadOnlyList<EntityFieldChange>>(ReadFieldChanges(cmd, ct));
-    }
-
-    public Task<IReadOnlyList<EntityFieldChange>> GetFieldHistoryAsync(
-        Guid entityId,
-        string field,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        const string sql = """
-            SELECT fc.id, fc.event_id, fc.entity_id, fc.field,
-                   fc.old_value, fc.new_value, fc.old_provider_id, fc.new_provider_id,
-                   fc.confidence, fc.is_file_original
-            FROM entity_field_changes fc
-            INNER JOIN entity_events e ON e.id = fc.event_id
-            WHERE fc.entity_id = @entity_id AND fc.field = @field
-            ORDER BY e.occurred_at DESC
-            """;
-
-        using var cmd = new SqliteCommand(sql, conn);
-        cmd.Parameters.Add("@entity_id", SqliteType.Blob).Value = GuidSql.ToBlob(entityId);
-        cmd.Parameters.AddWithValue("@field", field);
-        return Task.FromResult<IReadOnlyList<EntityFieldChange>>(ReadFieldChanges(cmd, ct));
-    }
-
-    public Task<IReadOnlyList<EntityFieldChange>> GetFileOriginalsForEventAsync(
-        Guid eventId,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        const string sql = """
-            SELECT id, event_id, entity_id, field,
-                   old_value, new_value, old_provider_id, new_provider_id,
-                   confidence, is_file_original
-            FROM entity_field_changes
-            WHERE event_id = @event_id AND is_file_original = 1
             ORDER BY field ASC
             """;
 

@@ -166,8 +166,6 @@ public sealed class ReconciliationAdapterBookIdentityTests
             return (double)left.Intersect(right).Count() / Math.Min(left.Count, right.Count);
         }
 
-        public double ComputePartialRatio(string a, string b) => 0;
-
         public FieldMatchResult ScoreCandidate(LocalMetadata local, CandidateMetadata candidate) => new();
 
         private static HashSet<string> Tokens(string value) =>

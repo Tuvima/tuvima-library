@@ -354,36 +354,6 @@ public sealed class CatalogUpsertService
 
         [JsonPropertyName("issues")]
         public List<ChildEntity>? Issues { get; set; }
-
-        public List<ChildEntity>? GetTvEpisodes()
-        {
-            if (Episodes is { Count: > 0 })
-            {
-                return Episodes;
-            }
-
-            if (Seasons is not { Count: > 0 })
-            {
-                return null;
-            }
-
-            var result = new List<ChildEntity>();
-            foreach (var season in Seasons)
-            {
-                if (season.Episodes is not { Count: > 0 })
-                {
-                    continue;
-                }
-
-                foreach (var episode in season.Episodes)
-                {
-                    episode.SeasonNumber ??= season.SeasonNumber ?? season.Ordinal;
-                    result.Add(episode);
-                }
-            }
-
-            return result;
-        }
     }
 
     private sealed class SeasonEntity

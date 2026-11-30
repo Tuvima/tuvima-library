@@ -521,12 +521,6 @@ public sealed class PlainKindLookupRefusalTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task RunUniversePassAsync(Guid entityId, string qid, CancellationToken ct = default)
-        {
-            Calls++;
-            return Task.CompletedTask;
-        }
-
         public Task RunUniverseCorePassAsync(Guid entityId, string qid, CancellationToken ct = default)
         {
             Calls++;
@@ -615,19 +609,6 @@ public sealed class PlainKindLookupRefusalTests : IDisposable
                 ScoredAt = DateTimeOffset.UtcNow,
                 FieldScores = [],
             });
-
-        public async Task<IReadOnlyList<ScoringResult>> ScoreBatchAsync(
-            IEnumerable<ScoringContext> contexts,
-            CancellationToken ct = default)
-        {
-            var results = new List<ScoringResult>();
-            foreach (var context in contexts)
-            {
-                results.Add(await ScoreEntityAsync(context, ct));
-            }
-
-            return results;
-        }
     }
 
     private sealed class LibrariesOnlyLoader : IConfigurationLoader

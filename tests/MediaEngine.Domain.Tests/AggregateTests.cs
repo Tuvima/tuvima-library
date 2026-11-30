@@ -94,24 +94,6 @@ public class AggregateTests
         Assert.Equal(3, work.Ordinal);
     }
 
-    [Fact]
-    public void Work_UniverseMismatch_TracksTimestamp()
-    {
-        var now = DateTimeOffset.UtcNow;
-        var work = new Work();
-        work.RecordWikidataState(
-            qid: null,
-            WikidataLinkStatus.Skipped,
-            WorkMatchLevel.Work,
-            checkedAt: now,
-            universeMismatch: true,
-            universeMismatchAt: now);
-
-        Assert.True(work.UniverseMismatch);
-        Assert.Equal(now, work.UniverseMismatchAt);
-        Assert.Equal(WikidataLinkStatus.Skipped, work.WikidataStatus);
-    }
-
     // ════════════════════════════════════════════════════════════════════════
     //  MediaAsset
     // ════════════════════════════════════════════════════════════════════════

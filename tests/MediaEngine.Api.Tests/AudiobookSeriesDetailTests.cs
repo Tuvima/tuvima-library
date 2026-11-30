@@ -206,8 +206,6 @@ public sealed class AudiobookSeriesDetailTests : IDisposable
             Guid? viewerProfileId = null) =>
             [];
 
-        public int CountRuleMatches(CollectionRuleDefinition definition, string? query = null, Guid? viewerProfileId = null) => 0;
-
         public Task<IReadOnlyList<string>> GetFieldValuesAsync(
             string field,
             string? query,

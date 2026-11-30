@@ -34,10 +34,6 @@ public sealed class ConcurrencyGuard
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _personLocks = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _artworkOwnerLocks = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Acquires (or creates) the folder-level lock for the given folder key.</summary>
-    public SemaphoreSlim GetFolderLock(string folderKey)
-        => _folderLocks.GetOrAdd(folderKey, _ => new SemaphoreSlim(1, 1));
-
     /// <summary>
     /// Acquires the folder lock and returns a releaser. If <see cref="Cleanup"/> evicted the
     /// semaphore between lookup and acquisition, the acquisition is retried on the current instance
@@ -95,21 +91,6 @@ public sealed class ConcurrencyGuard
     /// <summary>Releases and removes the hash lock entry after processing completes.</summary>
     public void ReleaseHashLock(string hashHex)
         => _hashLocks.TryRemove(hashHex, out _);
-
-    /// <summary>Acquires (or creates) the QID-level lock for person merge operations.</summary>
-    public SemaphoreSlim GetQidLock(string qid)
-        => _qidLocks.GetOrAdd(qid, _ => new SemaphoreSlim(1, 1));
-
-    /// <summary>Acquires (or creates) the person-level lock for find-or-create operations.</summary>
-    public SemaphoreSlim GetPersonLock(string personKey)
-        => _personLocks.GetOrAdd(personKey, _ => new SemaphoreSlim(1, 1));
-
-    /// <summary>
-    /// Returns (creating if needed) the lock that serializes artwork persistence for one owner entity.
-    /// Prefer <see cref="AcquireArtworkOwnerLockAsync"/>, which also survives a concurrent <see cref="Cleanup"/>.
-    /// </summary>
-    public SemaphoreSlim GetArtworkOwnerLock(Guid ownerEntityId)
-        => _artworkOwnerLocks.GetOrAdd(ownerEntityId.ToString("N"), _ => new SemaphoreSlim(1, 1));
 
     /// <summary>
     /// Acquires the artwork-owner lock and returns a releaser. If <see cref="Cleanup"/> evicted the

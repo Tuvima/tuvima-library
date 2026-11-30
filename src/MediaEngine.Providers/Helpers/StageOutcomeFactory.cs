@@ -297,53 +297,6 @@ public sealed class StageOutcomeFactory
     }
 
     /// <summary>
-    /// Creates a <see cref="ReviewTrigger.MultipleQidMatches"/> review item when
-    /// multiple Wikidata QID candidates were returned and could not be disambiguated.
-    /// </summary>
-    /// <param name="entityId">The entity with ambiguous QID candidates.</param>
-    /// <param name="candidatesJson">Serialized JSON array of QID candidates.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The review entry ID, or <c>null</c> if a duplicate pending review already exists.</returns>
-    public async Task<Guid?> CreateMultipleQidMatchesAsync(
-        Guid entityId,
-        string candidatesJson,
-        CancellationToken ct = default)
-    {
-        // Dedup check.
-        var existing = await _reviewRepo.GetByEntityAsync(entityId, ct).ConfigureAwait(false);
-        if (existing.Any(r => r.Status == ReviewStatus.Pending
-                              && r.Trigger == ReviewTrigger.MultipleQidMatches))
-        {
-            _logger.LogDebug(
-                "Review item '{Trigger}' already exists for entity {Id} \u2014 skipping duplicate",
-                ReviewTrigger.MultipleQidMatches, entityId);
-            return null;
-        }
-
-        var entry = new ReviewQueueEntry
-        {
-            Id = Guid.NewGuid(),
-            EntityId = entityId,
-            EntityType = "MediaAsset",
-            Trigger = ReviewTrigger.MultipleQidMatches,
-            ConfidenceScore = 0.0,
-            Detail = $"Multiple Wikidata QID candidates found \u2014 manual disambiguation required",
-            CandidatesJson = candidatesJson,
-            ReviewReadyAt = DateTimeOffset.UtcNow,
-            AutomationCompletedAt = DateTimeOffset.UtcNow,
-        };
-
-        await _reviewRepo.InsertAsync(entry, ct).ConfigureAwait(false);
-
-        _logger.LogInformation(
-            "Pipeline: entity {EntityId} sent to review \u2014 trigger={Trigger}",
-            entityId, ReviewTrigger.MultipleQidMatches);
-        await LogActivityAndPublishAsync(entry, ct).ConfigureAwait(false);
-
-        return entry.Id;
-    }
-
-    /// <summary>
     /// Creates a <see cref="ReviewTrigger.PlaceholderTitle"/> review item when
     /// the file's title looks like a placeholder ("Unknown", "Untitled", "Track 01")
     /// and there are no bridge IDs to fall back on.

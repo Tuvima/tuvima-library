@@ -2139,35 +2139,6 @@ public static partial class ItemCanonicalEndpoints
             "movie_identity" or
             "album";
 
-    private static async Task ReplaceScopedExternalIdentifiersAsync(
-        WorkLineage lineage,
-        CanonicalTargetPolicy policy,
-        IReadOnlyCollection<string> staleKeys,
-        IReadOnlyDictionary<string, string> replacements,
-        IItemCanonicalRepository itemCanonicalData,
-        CancellationToken ct)
-    {
-        var targetWorkIds = policy.BridgeIdKeys
-            .Concat(replacements.Keys)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .GroupBy(key => ResolvePolicyWorkTarget(lineage, policy, key));
-
-        foreach (var target in targetWorkIds)
-        {
-            var keysForTarget = staleKeys
-                .Where(key => ResolvePolicyWorkTarget(lineage, policy, key) == target.Key)
-                .ToList();
-            var replacementsForTarget = replacements
-                .Where(pair => ResolvePolicyWorkTarget(lineage, policy, pair.Key) == target.Key)
-                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
-            await itemCanonicalData.ReplaceExternalIdentifiersAsync(
-                target.Key,
-                keysForTarget,
-                replacementsForTarget,
-                ct);
-        }
-    }
-
     private static bool IsMarkedExplicit(IReadOnlyList<CanonicalValue> values) =>
         values.Any(v => string.Equals(v.Key, MetadataFieldConstants.Explicit, StringComparison.OrdinalIgnoreCase)
             && string.Equals(v.Value, "true", StringComparison.OrdinalIgnoreCase));

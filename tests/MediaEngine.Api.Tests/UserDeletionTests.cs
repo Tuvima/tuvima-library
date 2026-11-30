@@ -699,8 +699,7 @@ public sealed class UserDeletionTests
                 world.Accounts,
                 world.Access, identities, world.Profiles, world._configuration,
                 new RealDecisions(), new AllowEvaluator(), world.Audit,
-                identity, world.Photos, TimeProvider.System, new AlwaysUsableAdministrators(), gate ?? new AuthenticationPolicyMutationGate(), world.Log,
-                world.Households),
+                identity, world.Photos, TimeProvider.System, new AlwaysUsableAdministrators(), gate ?? new AuthenticationPolicyMutationGate(), world.Log),
                 world.Accounts, world.Access, identity);
             var households = world.Households;
             world.Management = new HouseholdManagementService(

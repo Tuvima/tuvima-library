@@ -71,25 +71,6 @@ public sealed class ActivityRunRecorder(
         }
     }
 
-    public async Task RecordTouchedAsync(
-        string kind, Guid libraryId, Guid workId, string mediaType, string title, string? groupTitle, Guid? groupWorkId, CancellationToken ct = default)
-    {
-        try
-        {
-            if (!ActivityRunKinds.IsKnown(kind))
-            {
-                return;
-            }
-
-            await AddAsync(kind, libraryId.ToString("D"), workId, assetId: null, mediaType, title, groupTitle, groupWorkId, filePath: null, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "The activity run for {Kind} work {WorkId} could not be recorded.", kind, workId);
-        }
-    }
-
     public async Task<int> CloseQuietRunsAsync(TimeSpan quiet, CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);

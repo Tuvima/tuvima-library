@@ -60,27 +60,6 @@ public static class MediaDateSemantics
         return ResolveOriginalYear(mediaType, valueForKey);
     }
 
-    public static string? ResolveEditionYear(Func<string, string?> valueForKey)
-    {
-        ArgumentNullException.ThrowIfNull(valueForKey);
-
-        foreach (var key in new[]
-                 {
-                     MetadataFieldConstants.EditionReleaseYear,
-                     MetadataFieldConstants.EditionReleaseDate,
-                     "release_date",
-                     MetadataFieldConstants.Year,
-                 })
-        {
-            if (TryExtractYear(valueForKey(key), out var year))
-            {
-                return year.ToString("0000", CultureInfo.InvariantCulture);
-            }
-        }
-
-        return null;
-    }
-
     public static IReadOnlyList<string> OriginalYearKeys(string? mediaType)
     {
         var normalized = mediaType?.Trim().ToLowerInvariant() ?? string.Empty;

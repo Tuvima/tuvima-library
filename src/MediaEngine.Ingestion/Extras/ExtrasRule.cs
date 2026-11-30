@@ -370,8 +370,6 @@ public static class ExtrasRule
         }
     }
 
-    public static bool IsHintFolder(string name) => ExtrasRuleBook.For(ExtrasConfigurationProvider.Active).HintFolders.Contains(name);
-
     /// <summary>
     /// Whether the library reads this kind of file as a title of its own. A PDF counts for books and comics even though the
     /// extension list does not name it, because Library reads a PDF in those libraries as a book or an issue.

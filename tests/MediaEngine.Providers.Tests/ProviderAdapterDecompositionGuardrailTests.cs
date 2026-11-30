@@ -52,7 +52,6 @@ public sealed class ProviderAdapterDecompositionGuardrailTests
         Assert.Equal(
             [
                 "CanHandle",
-                "CheckEntityStalenessAsync",
                 "DiscoverAudiobookEditionsAsync",
                 "ExtendAsync",
                 "FetchAsync",

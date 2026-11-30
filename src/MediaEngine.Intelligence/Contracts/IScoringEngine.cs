@@ -35,13 +35,4 @@ public interface IScoringEngine
     /// All claims for the entity, plus provider weights and scoring configuration.
     /// </param>
     Task<ScoringResult> ScoreEntityAsync(ScoringContext context, CancellationToken ct = default);
-
-    /// <summary>
-    /// Convenience overload for batch scoring.
-    /// Implementations SHOULD process contexts concurrently up to the system's
-    /// configured parallelism limit.
-    /// </summary>
-    Task<IReadOnlyList<ScoringResult>> ScoreBatchAsync(
-        IEnumerable<ScoringContext> contexts,
-        CancellationToken ct = default);
 }

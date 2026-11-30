@@ -906,9 +906,6 @@ internal sealed partial class DetailCompositionOrchestrator
         return normalized.Length == 0 ? "0" : normalized;
     }
 
-    private static string NormalizeTextKey(string? value)
-        => string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim().ToLowerInvariant();
-
     private static MediaGroupingItemViewModel ToMediaItem(CollectionWorkSummary work, IReadOnlySet<Guid> favoriteWorkIds)
     {
         var entityType = InferMediaItemEntityType(work);

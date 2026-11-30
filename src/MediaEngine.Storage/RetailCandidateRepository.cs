@@ -69,16 +69,6 @@ public sealed class RetailCandidateRepository : IRetailCandidateRepository
         return Task.FromResult(result);
     }
 
-    public Task<RetailMatchCandidate?> GetSelectedAsync(Guid jobId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var row = conn.QueryFirstOrDefault<RetailCandidateRow>(
-            SelectSql + " WHERE job_id = @jobId AND outcome IN ('AutoAccepted', 'Ambiguous') ORDER BY score_total DESC LIMIT 1;",
-            new { jobId });
-        return Task.FromResult(row is null ? null : MapRow(row));
-    }
-
     public Task<RetailMatchCandidate?> GetByIdAsync(Guid candidateId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

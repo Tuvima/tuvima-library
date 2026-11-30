@@ -47,13 +47,6 @@ public sealed class UsableAdministratorService(
         return false;
     }
 
-    public async Task<bool> OnlyThisComputerAdministratorsAsync(CancellationToken ct)
-    {
-        var administrators = (await EnabledAdministratorsAsync(ct).ConfigureAwait(false)).ToArray();
-        return administrators.Any(account => account.IsThisComputerOnly)
-            && administrators.All(account => account.IsThisComputerOnly);
-    }
-
     public Task<UsableAdministratorStatus> EvaluateForRemoteAsync(CancellationToken ct) =>
         EvaluateForRemoteAsync(providerConfiguration.LoadWithSecrets(), ct);
 

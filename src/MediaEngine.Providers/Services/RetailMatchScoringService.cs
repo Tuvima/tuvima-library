@@ -371,33 +371,6 @@ public sealed class RetailMatchScoringService : IRetailMatchScoringService
         _ => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(key.Replace('_', ' ')),
     };
 
-    private static bool IsExactComicIssueIdentity(
-        IReadOnlyDictionary<string, string> fileHints,
-        CandidateExtendedMetadata? extendedMetadata)
-    {
-        if (extendedMetadata is null)
-        {
-            return false;
-        }
-
-        var fileSeries = fileHints.GetValueOrDefault(MetadataFieldConstants.Series);
-        var candidateSeries = extendedMetadata.Series;
-        if (string.IsNullOrWhiteSpace(fileSeries) || string.IsNullOrWhiteSpace(candidateSeries))
-        {
-            return false;
-        }
-
-        var fileIssue = GetComicIssueHint(fileHints);
-        var candidateIssue = extendedMetadata.IssueNumber;
-        if (string.IsNullOrWhiteSpace(fileIssue) || string.IsNullOrWhiteSpace(candidateIssue))
-        {
-            return false;
-        }
-
-        return AreEquivalentComparableText(fileSeries, candidateSeries)
-            && RetailHints.AreEquivalentOrdinals(fileIssue, candidateIssue);
-    }
-
     private static string? GetComicIssueHint(IReadOnlyDictionary<string, string> fileHints)
         => fileHints.GetValueOrDefault("issue_number")
             ?? fileHints.GetValueOrDefault(MetadataFieldConstants.SeriesPosition)

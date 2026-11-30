@@ -86,15 +86,6 @@ public interface IPersonalScopeAuthorizer
     bool CanEditTaste(RequestAuthority authority, Guid profileId);
 }
 
-public interface IPrivateResourceAuthorizationService
-{
-    ValueTask<AuthorizationDecision> EvaluateAsync(
-        RequestAuthority authority,
-        PrivateResourceAction action,
-        ResourceAuthorizationContext resource,
-        CancellationToken cancellationToken = default);
-}
-
 public interface IGrantAdminUnlockService
 {
     ValueTask<GrantAdminUnlockState> GetStateAsync(

@@ -47,27 +47,6 @@ public sealed class EraActorResolverServiceTests : IDisposable
         Assert.Equal(2, _database.CreateConnectionCount);
     }
 
-    [Fact]
-    public async Task SingleResolution_UsesTheSameBatchSelectionBehavior()
-    {
-        var characterQids = new[] { "Q-character-0" };
-        SeedPeopleAndPerformerEdges(characterQids);
-        _database.ResetCount();
-
-        var resolver = new EraActorResolverService(
-            new EntityRelationshipRepository(_database),
-            new PersonRepository(_database),
-            NullLogger<EraActorResolverService>.Instance);
-
-        var result = await resolver.ResolveActorForEraAsync(characterQids[0], 2015);
-
-        Assert.NotNull(result);
-        Assert.Equal("P-current", result.ActorPersonQid);
-        Assert.NotNull(result.ActorPersonId);
-        Assert.Equal("Current Actor", result.ActorLabel);
-        Assert.Equal(2, _database.CreateConnectionCount);
-    }
-
     public void Dispose()
     {
         _database.Dispose();

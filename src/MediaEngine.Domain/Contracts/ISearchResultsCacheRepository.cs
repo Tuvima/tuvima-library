@@ -22,10 +22,4 @@ public interface ISearchResultsCacheRepository
     /// <param name="resultsJson">Serialized JSON of the search results list.</param>
     /// <param name="ct">Cancellation token.</param>
     Task UpsertAsync(Guid entityId, string resultsJson, CancellationToken ct = default);
-
-    /// <summary>
-    /// Deletes entries older than the specified number of days.
-    /// Returns the count of deleted entries.
-    /// </summary>
-    Task<int> PurgeExpiredAsync(int maxAgeDays = 30, CancellationToken ct = default);
 }

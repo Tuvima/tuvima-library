@@ -765,9 +765,6 @@ public sealed class LibraryItemRepository : ILibraryItemRepository
     public async Task<LibraryItemProjectionSummary> GetProjectionSummaryAsync(CancellationToken ct = default)
         => (await GetOverviewCountsAsync(ct).ConfigureAwait(false)).Projection;
 
-    public async Task<LibraryItemLifecycleCounts> GetFourStateCountsAsync(CancellationToken ct = default)
-        => (await GetOverviewCountsAsync(ct).ConfigureAwait(false)).Lifecycle;
-
     // The projection builds every display field of every item, so it is built once here and every count is read from that
     // one pass (it was built three times: about 0.9 s per pass at 4,000 works, B17). Only the columns the counts need are kept.
     public Task<LibraryItemOverviewCounts> GetOverviewCountsAsync(CancellationToken ct = default)

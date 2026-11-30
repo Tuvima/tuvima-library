@@ -46,9 +46,6 @@ public interface IViewIntakeRepository
     /// <summary>Records the size a waiting file had when it was last looked at, and when. A file whose size keeps changing is still being copied.</summary>
     Task SetSizeAsync(Guid id, long byteSize, CancellationToken ct = default);
 
-    /// <summary>Clears the target path of a row (a move that never started is put back to waiting).</summary>
-    Task ClearTargetAsync(Guid id, CancellationToken ct = default);
-
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>Removes filed and duplicate rows older than <paramref name="olderThan"/>; they are only a short trail for the summary.</summary>

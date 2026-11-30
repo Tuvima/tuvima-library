@@ -13,10 +13,6 @@ public interface IActivityRunRecorder
     /// <summary>A file left the library: it joins this library's open "removed" run, or opens one.</summary>
     Task RecordRemovedAsync(Guid assetId, Guid? libraryId, string filePath, CancellationToken ct = default);
 
-    /// <summary>A title was refreshed or fixed: it joins this library's open run of that kind, or opens one.</summary>
-    Task RecordTouchedAsync(
-        string kind, Guid libraryId, Guid workId, string mediaType, string title, string? groupTitle, Guid? groupWorkId, CancellationToken ct = default);
-
     /// <summary>Closes every run whose newest item joined more than <paramref name="quiet"/> ago; returns how many closed.</summary>
     Task<int> CloseQuietRunsAsync(TimeSpan quiet, CancellationToken ct = default);
 

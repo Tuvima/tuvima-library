@@ -119,16 +119,6 @@ public static class PersonReferenceExtractor
     }
 
     /// <summary>
-    /// Extracts person references from canonical values (post-scoring).
-    /// When a <c>*_qid</c> companion canonical is present, each QID::Label pair
-    /// is parsed and the Wikidata QID is forwarded to the PersonReference.
-    /// </summary>
-    public static IReadOnlyList<PersonReference> FromCanonicals(
-        IReadOnlyList<CanonicalValue> canonicals,
-        MediaType mediaType = MediaType.Unknown)
-        => [];
-
-    /// <summary>
     /// Extracts person references from canonical array rows. Multi-valued person
     /// metadata is stored here, not in scalar canonical values.
     /// </summary>
