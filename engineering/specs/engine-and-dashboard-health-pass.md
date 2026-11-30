@@ -1,0 +1,553 @@
+# Spec: Engine and Dashboard health pass
+
+> **Status:** Locked · **Version:** 2 · **Last updated:** 2026-11-29 · **Related docs:** findings report "Architecture, UI components and stale code review" (https://claude.ai/artifact/JCxxtMXfi13U9WtGkCkdL1), `engineering/architecture/overview.md`, `engineering/design/design-system.md`, `src/MediaEngine.Web/CLAUDE.md`, `.claude/rules/architecture-boundaries.md`, ADR 0014 (one scheduled list for every file write)
+
+Locked by Shy on 2026-11-29, with the go-ahead to build all six waves as one run. Written from a read of main at save point `23b6bcd4`; nothing was run for the review, which is why wave 1 proves each finding with a failing test first.
+
+**Version 2 (2026-11-29).** Shy answered the six open questions: 1A, 2B, 3B, 4A, 5A, 6A, and added: "for the larger and deeper effort, make sure to do checks and validations before finishing." Compared with version 1: all waves are now in one run; the Engine reorganising goes the deeper way (services move out of the shell module into the Application module), which adds a wave; every Engine action with no caller is removed, including those under the public app address; and a set of validation gates now decides when the work counts as finished. The plan grew from 21 packets in 5 waves to 30 packets in 6 waves.
+
+## 1. Goal
+
+Library's Engine keeps its work safe across restarts and has a strong net of automatic checks, but three things have slipped: a few kinds of background work can get stuck or go unannounced until the app is restarted, about half of the Engine's code has piled up in one module, and a noticeable amount of code, five data tables and around forty Engine actions are no longer used by anything. The Dashboard's shared parts are disciplined, but the set has grown to 134, about a quarter of it left over from the old component library or duplicating another part, and most of it is not written down.
+
+This pass fixes the stuck-work problems, removes what is unused, brings the shared parts down to a documented set, and reorganises the Engine so the shell module only receives requests and wires things together while the logic lives in its own module. Automatic "ratchet" checks stop the numbers growing back. Nobody using Library should see a screen change, except that stuck work now recovers by itself and three old-style screens are rebuilt from current parts.
+
+Business goals served: **Reliability** (waves 1 and 4), **Maintenance** (waves 2 to 6), **Performance** (WP4, WP21), **Extensibility** (wave 5: logic that can be tested and reused without starting the whole Engine), **Privacy and security** (WP9 removes Engine actions nobody uses, which shrinks what can be attacked).
+
+## 2. Scope
+
+**In scope**
+
+- Engine background work that can stall or go unannounced (five reliability fixes).
+- Engine code, data tables, live messages, settings and tools that nothing uses.
+- Every Engine action having a named caller, and removal of every action with none.
+- The Dashboard's shared `App*` parts: a written catalog, removal of leftovers, merged near-copies, removed ignored options.
+- Reorganising the Engine: one worker loop and retry rule, query text in the data store module, thinner connection points, smaller pipeline parts, and the shell module's services moved into the Application module.
+- Validation gates and a final verification run before the work counts as finished.
+- Updating the architecture overview and rules so they match the code.
+
+**Out of scope**
+
+- Any change to what a screen shows or does, beyond the three rebuilt screens looking the same on current parts.
+- The Dashboard's playback controller (4,084 lines), its Engine client (849 routines used from 360 files) and its page coordinator (1,834 lines). Splitting them is its own spec with its own visual checks.
+- The Dashboard reading Engine-internal blueprints directly (201 files). Noted in section 9.
+- The global style sheet (`app.css`, 6,556 lines). Look v3 owns shared styling.
+- The developer-only support code (16,938 lines, already left out of release builds). It stays in the shell.
+- The phone and TV apps' own code, the public docs site platform and the Wikidata library.
+- New features of any kind.
+
+## 3. Decisions made
+
+**Shy's decisions (2026-11-29)**
+
+- **D1. All waves, one run (Q1 A).** The waves run in order, one after another, as one handoff run end to end.
+- **D2. The deeper reorganising (Q2 B).** The shell module's services move into the Application module. The shell keeps only what is bound to receiving requests and live connections.
+- **D3. Remove every Engine action with no caller (Q3 B).** This includes actions under the public app address (`/api/v1`) that no first-party app, plugin, cast receiver or tool calls. An outside app that needs one later asks for it back.
+- **D4. Remove live messages with no listener or no sender (Q4 A).**
+- **D5. One escape-hatch button (Q5 A).** The two bare buttons become one, and any look used three or more times becomes a named style.
+- **D6. Rebuild the three old-style screens on current parts (Q6 A).**
+- **D7. Checks and validations before finishing.** The larger and deeper effort (waves 4 and 5) is not finished until every validation gate in section 6 has passed and the final verification run (WP30) is reported. Passing tests alone is not "finished".
+
+**Working rules for the build**
+
+- **D8. Prove before fixing.** Every wave 1 packet starts by writing a test that fails on today's code. Four of the reliability findings were read in the code and not reproduced, so the test is the proof. If the test cannot be made to fail, the packet stops and reports.
+- **D9. Moves change nothing.** Wave 4 and 5 packets move and split code. They do not change behavior, names on the wire, addresses, permissions, data structure or settings. A move change contains moves only; any edit to what the code does is a separate change.
+- **D10. Ratchets, not targets.** Each reorganising packet adds an automatic check that records today's number and fails if it gets worse.
+- **D11. Pre-release rules apply.** No compatibility layers, no forwarding names left behind after a move, no keeping of unused tables "in case" (CLAUDE.md Never 6).
+- **D12. Fix the code, not the guardrail.** A guardrail is edited only to follow a file that moved or to drop a thing this spec deliberately removed. Every such edit is listed in the proposed change.
+- **D13. Nothing on a removal list is deleted without a second check.** The appendix lists came from a word search. Each packet re-checks its own items (framework callers, plugins, addresses built at run time) and reports anything it kept and why.
+- **D14. What the Application module may lean on (planner's technical choice, recorded in the new decision record).** Today it leans only on Domain and Contracts. After this pass it may also lean on the data store, providers, ingestion, intelligence, processors, AI, identity and plugin modules, because 223 of the 794 service files use the data store module directly and wrapping each in a new interface would add cost with no benefit to anyone using Library. It may never lean on web hosting. A guardrail enforces that.
+- **D15. One area moves at a time.** While a move packet for an area is open, no other build thread changes that area. The coordinator sequences other builds around it. Each move packet lands as one or more small proposed changes, each a pure move that can be undone by itself.
+
+## 4. UI behaviour
+
+No screen gains or loses a feature. The observable differences are:
+
+| # | Where | Today | After |
+|---|---|---|---|
+| U1 | Any background task shown on Activity (preview frames, bookmark frames, subtitles refresh, document reading, folder tidy, people enrichment) | If the worker dies mid-task, the task stays "working" until the Engine is restarted | The task is picked up again within a few minutes without a restart |
+| U2 | A video or audio conversion in progress when the Engine restarts | Read as staying "running" forever; playback that needs it waits | The conversion restarts, or is marked failed with the normal retry |
+| U3 | An item open on a second device or tab while someone saves a manual edit | Read as not refreshing reliably; outside apps and plugins are never told | The open page refreshes; webhooks and plugins receive the "metadata changed" notice |
+| U4 | Ingestion with several Dashboard screens or apps connected | Each progress message waits for every connected screen in turn before the work continues | Work continues at once; screens still receive every message in order |
+| U5 | Chronicle explorer, Provider tester, Enrichment tester | Built from old-style layout parts | Built from current parts; same content, same places, checked side by side (L3) |
+| U6 | Buttons that used the bare escape hatch | 236 buttons, 145 hand-made looks | Same looks; one escape hatch, and looks used three or more times become named styles |
+| U7 | Design proof page | Shows part of the shared set | Shows every shared part, each with a one-line "use this when" |
+
+Everything else must look and behave exactly as before. Any visible difference outside this table is a defect.
+
+## 5. Data / model changes
+
+- **Dropped tables (WP6, WP10):** `alignment_jobs`, `audio_fingerprints`, `pending_person_signals`, `resolver_cache`, and `deferred_enrichment_queue`. None has a writer in use today. Dropped by new numbered upgrade steps in `src/MediaEngine.Storage/Schema/Upgrades/`; released steps are not edited. Builder to confirm whether dropping empty tables needs a storage epoch change (expected: no, because no kept data changes shape).
+- **Backup list:** the dropped tables leave `BackupTableClassification`. The public Backup and restore page lists every backup-classified table and is checked by `PublicDocsDriftTests`, so the `tuvima-docs` change lands first.
+- **Conversion jobs (WP2):** the job row gains what it needs to tell "still being worked on" from "abandoned" (an owner and a lease time, or reuse of the media-operations pattern); a new numbered upgrade step.
+- **Wire shapes:** WP3 makes manual edits use the same "metadata changed" message shape as automatic ones; Contracts tests and fixtures are updated in the same change (`tools/Update-ContractFixtures.ps1`). WP7 removes wire types nothing sends or reads. Waves 4 and 5 change no wire shape.
+- **Engine actions (WP9):** removed actions leave `reference/api-endpoints.md` in `tuvima-docs` in a companion change. Public app address actions that are removed are named in that change so the public reference stays honest.
+- **Stored names (WP16, wave 5):** moving a blueprint changes its module name. Anything that writes a blueprint or module name into the data store, a settings file, a log filter or a plugin contract is found first and given a fixed text name, so no stored value changes when code moves.
+- **Projects:** `MediaEngine.Application` gains references to the modules in D14. A new test project `tests/MediaEngine.Application.Tests` is added (one test project per source project).
+- **Settings:** none added. WP8 removes one unused cache rule from start-up.
+- **Tools and libraries:** two declared but unused libraries are removed (`Xabe.FFmpeg`, `LLamaSharp.Backend.Vulkan`). None is added.
+
+## 6. Work packets
+
+Waves run one after another. Within a wave, packets with no "depends on" link may run two at a time when they touch different files. This spec is one thread that chains its waves (`.claude/rules/end-to-end-runs.md`).
+
+### Validation gates
+
+These apply on top of each packet's own "done when". They are how D7 is met.
+
+**Gate A, every proposed change in every wave**
+
+1. CI-strength build is clean (0 errors, 0 warnings) and the affected test projects pass in the cloud session; the whole suite is green in CI.
+2. Format check passes.
+3. No test is skipped, disabled, weakened or deleted, except a test removed together with the unused code it covered in wave 2. The proposed change states the test count before and after.
+4. Every guardrail edit is listed with its reason (D12).
+
+**Gate B, every proposed change in waves 4 and 5 (added to Gate A)**
+
+5. The five snapshots set up by WP16 are unchanged, or differ only in the one way that packet allows (stated in the packet): wire shapes, data structure, the Engine action list (verb, address, permission rule, rate limit), the app's ingredient list (what is registered, how long it lives, what implements it), and the background-service list in start order.
+6. The start-up check that builds the whole ingredient list and constructs every service passes (`EngineCompositionValidationTests`, extended by WP16).
+7. For a move: the diff shows files as moved, with changes limited to the module name line and the lines that import other modules. Any other changed line is listed and justified, or taken out into its own change.
+8. An independent reviewer pass (the `reviewer` agent, fresh context) confirms items 5 to 7 by reading the diff, not the builder's summary.
+
+**Gate C, end of every wave**
+
+9. Reviewer pass against this spec; every must-fix is fixed before the next wave starts.
+10. The removal ledger is up to date: each removed item, the second check that was done, and anything kept with the reason.
+11. From wave 4 on: the cloud ingestion baseline on the generated sample library equals the one recorded by WP16.
+
+**Gate D, before the spec may be called finished (WP30)**
+
+12. The Local checks in section 7 are run on SHY-DESKTOP by a Claude session through Remote Control, on a fresh start with the real media folder, and compared with the baseline taken before wave 4.
+13. A verification report lists every gate and every Local check with pass or fail, the evidence, and anything that could not be verified. A failed or unverified item keeps the spec at "In progress" and becomes a fix brief.
+
+Status wording: "In progress" until Gate D passes; then "Built, awaiting your Local checks" only for checks that need a device the session cannot reach (TV, real phone); "Complete" when none remain.
+
+### Wave 1: Reliability
+
+### WP1 — Rescue stuck background tasks while the Engine is running
+
+- **What it does:** Tasks in the shared media-operations list that were claimed by a worker which then died are only handed back at start-up. Add a periodic rescue (every few minutes) so they recover without a restart. Start with a test that claims a task, lets its lease lapse, and shows nothing picks it up today.
+- **Files likely touched:** `src/MediaEngine.Api/Services/MediaOperationRecoveryHostedService.cs`, `src/MediaEngine.Storage/MediaOperationRepository.cs` (`ReclaimStuckAsync`, line 494), a developer-only hook under `src/MediaEngine.Api/DevSupport/` to abandon a claimed task (for L1), tests in `tests/MediaEngine.Api.Tests` and `tests/MediaEngine.Storage.Tests`.
+- **Depends on:** nothing.
+- **Size:** Standard
+- **Done when:** the new test fails before and passes after; a task whose lease lapsed is reclaimed within one rescue interval while the Engine keeps running; a task still being worked on is never reclaimed; the interval is a named constant, not a new setting.
+
+### WP2 — Conversions recover after a restart
+
+- **What it does:** Claiming a conversion job marks it "running" with no owner or lease, and no start-up step was found that puts abandoned ones back. Give conversion jobs the same claim, lease and rescue behavior as other background tasks. Start with a test that claims a job, simulates a restart, and shows it is never offered again.
+- **Files likely touched:** `src/MediaEngine.Storage/Playback/PlaybackStateRepository.cs` (`LeaseNextEncodeJobAsync`, lines 397 to 430), `src/MediaEngine.Api/Services/Playback/EncodeQueueService.cs`, a new numbered step in `src/MediaEngine.Storage/Schema/Upgrades/`, the schema snapshot, tests in `tests/MediaEngine.Storage.Tests` and `tests/MediaEngine.Api.Tests`.
+- **Depends on:** nothing. Runs after WP1 only if it reuses WP1's rescue loop.
+- **Size:** Standard
+- **Done when:** the new test fails before and passes after (or the packet stops under D8 and reports the recovery step that was missed); a job abandoned by a restart is offered again or failed with the normal retry; a job being worked on is not offered twice; partial output from the abandoned attempt is cleaned up.
+
+### WP3 — Manual edits are announced like automatic ones
+
+- **What it does:** A manual save sends its own message type. The step that forwards changes to webhooks and plugins handles the automatic type only, so outside apps and plugins never hear about manual edits. The Dashboard also listens for the automatic type under the same message name while the manual type spells its fields differently, so it likely reads empty values. Use one message shape for both, and forward both.
+- **Files likely touched:** `src/MediaEngine.Contracts/Realtime/EnrichmentEvents.cs`, `src/MediaEngine.Api/Services/Events/ApplicationEventProjectionPublisher.cs`, `src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs` (lines 194, 912), `src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs` (lines 182, 452), `src/MediaEngine.Web/Services/Integration/UIOrchestratorService.cs` (line 1515), Contracts tests and fixtures.
+- **Depends on:** nothing.
+- **Size:** Standard
+- **Done when:** a test shows a manual save produces a webhook delivery and a plugin event; a Dashboard test shows the handler receives the item id and changed fields from a manual save; one message shape remains; wire fixtures are refreshed; native apps that listen for this message are checked and listed in the report.
+
+### WP4 — Live updates stop holding up the work
+
+- **What it does:** Sending a live update currently writes the lasting event record, records the activity run, then visits every connected screen one at a time, checking permission and sending, each with up to 10 seconds allowed, before the caller continues. Ingestion and saves therefore wait on the slowest screen. Hand the fan-out to a background sender with a bounded, ordered list per connection, check permission once per connection and topic rather than per message, and keep the lasting event record on the caller's path so nothing is lost.
+- **Files likely touched:** `src/MediaEngine.Api/Services/SignalREventPublisher.cs` (lines 31 to 80), the audience and authorization helpers it uses, a new sender service registered in `src/MediaEngine.Api/DependencyInjection/`, tests in `tests/MediaEngine.Api.Tests`.
+- **Depends on:** WP3 (same publisher path).
+- **Size:** Complex
+- **Done when:** a test with one deliberately slow connection shows the caller returns without waiting for it; messages to any one connection arrive in the order sent; a connection that loses permission stops receiving at the next message; when a connection's list is full the oldest progress messages are dropped and counted, never the lasting event record; publishing during shutdown neither hangs nor throws.
+
+### WP5 — No silent switch-offs
+
+- **What it does:** About 245 blueprints accept helpers as optional, and quietly do less when one is missing. The live-update sender is the sharpest case: with its permission checker missing it sends nothing at all, with no error. Make the helpers required for the live-update sender and the top pipeline parts, so a wiring mistake fails at start-up instead of silently in use, and add a ratchet so no new optional service helper appears.
+- **Files likely touched:** `src/MediaEngine.Api/Services/SignalREventPublisher.cs`, `src/MediaEngine.Ingestion/IngestionEngine.cs` (constructor at line 177, 21 optional helpers), `RetailMatchWorker`, `WikidataBridgeWorker`, `RetailMatchWriter`, `AutoOrganizeService`, `LibraryReconciliationService`, their test set-ups, a new guardrail suite in `tests/MediaEngine.Api.Tests`.
+- **Depends on:** WP4.
+- **Size:** Standard
+- **Done when:** the named blueprints have no optional service helpers; the Engine fails at start-up with a clear message if one is not registered; the new guardrail records today's count of optional service helpers and fails if it rises; all existing tests pass with explicit test doubles in place of "leave it empty".
+
+### Wave 2: Stale Engine code
+
+### WP6 — Remove services and tables nothing uses
+
+- **What it does:** Ten services are registered at start-up but nothing ever asks for them, and four data tables have no writer in use. Remove the services, their registrations, their tests, and drop the tables. Remove two more parts that only tests use.
+- **Files likely touched:** the items in appendix A1 and A2; their registrations in `src/MediaEngine.Api/DependencyInjection/`; `src/MediaEngine.Storage/Backup/BackupTableClassification.cs`; `src/MediaEngine.Storage/LibraryItemDeletionRepository.cs` and `src/MediaEngine.Api/Services/StorageMaintenanceService.cs` (which still clean these tables); a new numbered upgrade step; the schema snapshot; companion change in `tuvima-docs` (Backup and restore page, database schema reference).
+- **Depends on:** nothing.
+- **Size:** Standard
+- **Done when:** each item is re-checked under D13 and either removed or reported as kept with the caller found; the four tables are gone from a fresh data store and from an upgraded one; backup, restore and item deletion tests pass; `PublicDocsDriftTests` passes against the updated docs.
+
+### WP7 — Remove blueprints and routines nothing calls
+
+- **What it does:** Delete the unused blueprints in appendix A3 and the routines in `appendix-a-uncalled-routines.tsv`, after the D13 re-check. Routines that only tests call (`appendix-b-routines-only-tests-call.tsv`) are reviewed: a routine kept alive only by its own test is removed with that test; a routine a test uses as set-up stays.
+- **Files likely touched:** the files named in the two appendix lists (131 declaration sites with no caller; 232 that only tests call).
+- **Depends on:** WP6 (removes several of the same files).
+- **Size:** Mechanical
+- **Done when:** every listed item is removed or reported as kept with the reason; the known framework-called items in appendix A4 are untouched; no test was deleted that covered behavior still in the app.
+
+### WP8 — Messages, settings and tools nothing uses
+
+- **What it does:** Remove the seven live messages nothing listens for, the two listeners nothing sends to, the message names never used, the notification id with no sender, the unused page-cache rule at start-up, the do-nothing "access changed" notifier, and the two unused libraries (D4).
+- **Files likely touched:** the items in appendix A5; `src/MediaEngine.Api/Program.cs` (lines 128 and 652); `src/MediaEngine.Api/Security/RequestAuthorityServices.cs` (lines 71 to 80); `Directory.Packages.props` (lines 43 and 60); `AGENTS.md` (line 31); `src/MediaEngine.Web/Services/Integration/UIOrchestratorService.cs` (lines 1556, 1587).
+- **Depends on:** WP3 (touches the same message list).
+- **Size:** Mechanical
+- **Done when:** each removed message is confirmed to have no listener in the Dashboard, the phone and TV apps, the plugin event list and the webhook event list; third-party notices and the tools rule no longer mention the removed libraries.
+
+### WP9 — Every Engine action names its caller, and the rest go
+
+- **What it does:** Of 1,115 Engine actions, 112 had no caller found by search and about 40 were confirmed by a second check (appendix A6). Build an inventory test that lists every action with who calls it: Dashboard, phone and TV apps, plugin, cast receiver, tool, or developer-only. Then remove every action with no caller, including those under the public app address (D3), and the services and data store routines that become unused once their action is gone.
+- **Files likely touched:** a new inventory test and data file in `tests/MediaEngine.Api.Tests`; the connection-point files named in appendix A6 and `appendix-c-engine-action-candidates.tsv`; `tests/MediaEngine.Api.Tests/ClientApiV1GuardrailTests.cs` only if it names a removed address; companion change to `reference/api-endpoints.md` in `tuvima-docs`.
+- **Depends on:** WP7.
+- **Size:** Standard
+- **Done when:** the inventory test fails when an action is added without a named caller; every candidate is removed or reported as kept with the caller found; sign-in, pairing and token actions the phone and TV apps use are untouched; the phone and TV apps' own test suites still pass; the plugin host description file (`docs/reference/plugin-host-v1.openapi.json`) and its test still agree; the public reference no longer lists removed actions.
+
+### WP10 — Retire the deferred enrichment list
+
+- **What it does:** The deferred enrichment list has a reader and a nightly sweep but nothing has added to it since an earlier redesign. Remove the list, its table and the reading half of the service, and keep the two things the service still does that matter: the nightly sweep and the retry of missing stills.
+- **Files likely touched:** `src/MediaEngine.Providers/Services/DeferredEnrichmentService.cs` (489 lines), `src/MediaEngine.Storage/DeferredEnrichmentRepository.cs`, `src/MediaEngine.Domain/Contracts/IDeferredEnrichmentRepository.cs`, `src/MediaEngine.Domain/Models/DeferredEnrichmentRequest.cs`, the backup list, a numbered upgrade step, the public pipeline page in `tuvima-docs` if it describes the list.
+- **Depends on:** WP6 (shares the upgrade step and backup list changes).
+- **Size:** Standard
+- **Done when:** the builder first confirms nothing adds to the list (including plugins and developer support); the sweep and stills retry still run on their schedule, shown by a test; the table is gone; the service is renamed for what it now does.
+
+### Wave 3: Dashboard shared parts
+
+### WP11 — A catalog of every shared part
+
+- **What it does:** Only 38 of 134 shared parts are described anywhere. Add a catalog to the design system doc: one line per part saying what it is for and when to pick it over its neighbors, grouped by family (buttons, inputs, choices, notes and states, layout, lists and rows, dialogs and overlays, browser, timeline). Show every part on the design proof page. Add a guardrail that fails when a shared part is added without a catalog line.
+- **Files likely touched:** `engineering/design/design-system.md`, `src/MediaEngine.Web/CLAUDE.md`, the design proof page (`src/MediaEngine.Web/Components/Pages/DesignSystemPreview.razor`), a new guardrail in `tests/MediaEngine.Web.Tests`.
+- **Depends on:** nothing. Its catalog lines for parts retired by WP12 to WP15 are removed by those packets.
+- **Size:** Standard
+- **Done when:** every part in `src/MediaEngine.Web/Components/Shared` has a catalog line; the guardrail fails when one is missing or when a line names a part that no longer exists; the proof page shows each part in its main states.
+
+### WP12 — Retire the old-library layout parts
+
+- **What it does:** Sixteen parts are thin copies of the old component library's layout pieces (appendix B1). Most of their use sits in three screens. Rebuild those screens and the main layout on current parts, then delete the leftovers (D6).
+- **Files likely touched:** `src/MediaEngine.Web/Components/Pages/ChronicleExplorer.razor`, `src/MediaEngine.Web/Components/Settings/ProviderTesterToolTab.razor`, `src/MediaEngine.Web/Components/Settings/EnrichmentTesterToolTab.razor`, `src/MediaEngine.Web/Components/Shared/MainLayout.razor`, the sixteen parts and their styles, the other call sites of `AppText` (123 uses in 21 files) and `AppPanel` (24 uses).
+- **Depends on:** WP11.
+- **Size:** Standard
+- **Done when:** none of the sixteen parts exists; the three screens and the main layout match their before captures at 1024, 1280, 1440 and phone width (L3); Dashboard tests and the visual checks in `src/MediaEngine.Web/CLAUDE.md` pass; no raw page elements were introduced.
+
+### WP13 — Remove options that do nothing
+
+- **What it does:** About 25 options on shared parts are accepted and ignored, left from the old library (variant, margin, dense, elevation, rounded, color and similar), and are still set at about 111 places. Remove the options and every place that sets them. Give the five loosely typed "size" options a proper list of allowed sizes. Add a guardrail that fails when a shared part declares an option it never reads.
+- **Files likely touched:** the parts in appendix B2 and their call sites across `src/MediaEngine.Web/Components`; a new guardrail in `tests/MediaEngine.Web.Tests`.
+- **Depends on:** WP12 (so removed parts are not edited first).
+- **Size:** Mechanical
+- **Done when:** the guardrail produces the exact list first and it is empty at the end; no screen changes appearance (the options did nothing); the five size options accept only named sizes and every call site compiles.
+
+### WP14 — Merge the near-copies
+
+- **What it does:** Fold each duplicate into the part that already does the job (appendix B3): the bare button into the row button as the single escape hatch (D5), the number-only select into the select, the choice card into the choice tile, the quick filter toggle into the toggle chip, the search filter row into the filter row, the slider into the range slider, the page header into its one user, and rename the "collapsible row" that never collapses. Looks that the bare button carries three or more times become named styles.
+- **Files likely touched:** `AppNativeButton` (236 uses), `AppRowButton`, `AppIntSelect`, `AppSelect`, `AppChoiceCard`, `AppChoiceTile`, `AppQuickFilterToggle`, `AppToggleChip`, `AppSearchFilterRow`, `AppFilterRow`, `AppSlider`, `AppRangeSlider`, `AppPageHeader`, `AppCollapsibleRow`, and their call sites.
+- **Depends on:** WP13.
+- **Size:** Standard
+- **Done when:** each retired part is gone and its catalog line removed; every former call site looks the same at the four widths (L3); the escape hatch has one name; a look used three or more times is a named style and the count of distinct hand-made looks is recorded as a ratchet.
+
+### WP15 — Parts that are never drawn or serve one screen
+
+- **What it does:** Two feature parts are never drawn and exist only for a helper each (their helpers move to plain blueprints). Five shared parts serve a single screen and move beside it, and the step indicator shown only on the proof page is removed (appendix B4).
+- **Files likely touched:** `src/MediaEngine.Web/Components/Settings/IngestionMediaCard.razor`, `src/MediaEngine.Web/Components/Settings/MediaToolsWaitingNotice.razor`, the parts in appendix B4 and their one caller each.
+- **Depends on:** WP11.
+- **Size:** Mechanical
+- **Done when:** the two never-drawn parts are gone and their helpers still work from their new home; each moved part sits in its screen's folder; the shared folder holds only parts used from more than one feature or listed as primitives in the catalog.
+
+### Wave 4: Engine reorganising in place (no behavior change)
+
+### WP16 — Safety nets before any code moves
+
+- **What it does:** Set up the comparisons Gate B relies on, and record the "before" for each. (a) A snapshot of the app's ingredient list: every registered service, how long it lives and what implements it. (b) A snapshot of every Engine action: verb, address, permission rule and rate limit, built on WP9's inventory. (c) A snapshot of the background services in start order. (d) Extend the existing start-up check so every registered service is actually constructed, not only the ones it asks for today. (e) A stored-names audit: find every place a blueprint or module name is written to the data store, a settings file, a log filter or a plugin contract, and give each a fixed text name. (f) Record the cloud ingestion baseline on the generated sample library and the timings of start-up and of the test suite. The existing wire and data structure snapshots are reused as they are.
+- **Files likely touched:** new snapshot tests and fixtures in `tests/MediaEngine.Api.Tests`; `tests/MediaEngine.Api.Tests/EngineCompositionValidationTests.cs`; the places the audit finds (52 uses of a blueprint's own name were counted in the shell's services and the data store module; most are log lines and are harmless, each is classified); `tools/` for a script that refreshes the snapshots on purpose.
+- **Depends on:** waves 1 to 3 (so the snapshots record the cleaned state).
+- **Size:** Standard
+- **Done when:** the three new snapshots exist and fail on an unplanned difference; the start-up check constructs every registered service; the audit report lists each stored name found and its fixed text name, or states none were found; the baseline and timings are saved where WP30 will read them.
+
+### WP17 — One worker loop and one retry rule
+
+- **What it does:** Eight background workers each hand-write the same loop over the shared task list (claim, work, renew, finish, wait), and file writes, webhooks and the plugin outbox each carry their own retry timing table. Provide one shared worker base and one retry policy, and move the workers onto them, the way the identity pipeline already does with its own base.
+- **Files likely touched:** `ScrubPreviewOperationWorker`, `BookmarkFrameOperationWorker`, `TextTrackRefreshOperationWorker`, `DocumentTextReadOperationWorker`, `DocumentApplyRulesOperationWorker`, `DocumentOcrOperationWorker`, `FolderOrganiseJobWorker`, `PeopleEnrichmentHostedService`, `src/MediaEngine.Api/Services/FileWrites/FileWriteBackoff.cs`, `src/MediaEngine.Api/Services/Plugins/PluginOutboxWorker.cs`, the webhook delivery worker, a new base and policy.
+- **Depends on:** WP1, WP2, WP16.
+- **Size:** Complex
+- **Done when:** the eight workers contain only their own work, not the loop; retry timings are identical to today's for each list, shown by tests written before the move; a guardrail fails when a new worker over the shared task list does not use the base. Allowed snapshot difference: the ingredient list gains the base's helpers.
+
+### WP18 — Query text lives in the data store module
+
+- **What it does:** 90 files in the Engine shell hold query text (about 2,340 lines, against 4,735 in the data store module). Move it into read blueprints in the data store module, group by group, starting with the largest (read services, details, display). Add a shrinking allow-list guardrail: the files allowed to hold query text are listed, and the list may only get shorter. It must reach zero for every area before that area moves in wave 5.
+- **Files likely touched:** `src/MediaEngine.Api/Services/ReadServices/` (23 files), `Services/Details/Internals/` (20), `Services/Display/` (7), `Services/EditSession/` (5), `Services/View/` (4), `Services/Playback/` (4), others; new read blueprints in `src/MediaEngine.Storage/`; a new guardrail.
+- **Depends on:** WP9, WP10, WP16.
+- **Size:** Complex
+- **Done when:** the allow-list is empty outside developer support; each moved query returns the same rows, shown by tests on a real temporary data store written before the move; no connection handling rule is broken (`IDatabaseConnection.Open()` stays start-up only); lands as one proposed change per group. Allowed snapshot difference: the ingredient list gains the new read blueprints.
+
+### WP19 — Thin the largest connection points
+
+- **What it does:** Five connection-point files hold between 2,000 and 3,300 lines each, with 550 private helper routines across the folder and 77 files reaching the data store directly. Move the logic of the five largest into services so the connection point only reads the request, calls one service and shapes the answer. Untangle the 44 service files that lean back on types declared inside connection-point files. Add a ratchet on file size and on direct data store use from connection points.
+- **Files likely touched:** `src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs` (3,279), `CollectionEndpoints.cs` (3,033), `ItemCanonicalEndpoints.cs` (2,442), `ViewEndpoints.cs` (2,117), `SettingsEndpoints.cs` (2,035); new services; the 44 service files; a new guardrail.
+- **Depends on:** WP9, WP18.
+- **Size:** Complex
+- **Done when:** none of the five files exceeds 800 lines; no service file imports the connection-point module; the Engine action snapshot is unchanged; the ratchet records the new largest size and the count of connection points that touch the data store. Allowed snapshot difference: the ingredient list gains the new services.
+
+### WP20 — Split the three largest pipeline parts
+
+- **What it does:** The ingestion engine takes 55 helpers and spans 11 files and 6,025 lines; the retail matcher takes 38 and the Wikidata matcher 30. Split each into stage parts that own one step and take only what that step needs. Remove the ingestion "simulate" path if WP9 confirmed nothing calls it (902 lines).
+- **Files likely touched:** `src/MediaEngine.Ingestion/IngestionEngine*.cs`, `src/MediaEngine.Providers/Workers/RetailMatchWorker*` and `Internals/`, `src/MediaEngine.Providers/Workers/WikidataBridgeWorker*` and `Internals/`, their registrations and tests; a new guardrail on constructor size.
+- **Depends on:** WP5, WP9, WP16.
+- **Size:** Complex
+- **Done when:** no blueprint in the three takes more than 15 helpers; the ratchet records the largest constructor in the Engine and fails if it grows; the cloud ingestion baseline equals WP16's; each of the three lands as its own proposed change. Allowed snapshot difference: the ingredient list gains the stage parts.
+
+### WP21 — Signals instead of fast timers
+
+- **What it does:** Several workers wake on a short timer whether or not there is work: the outside-app event forwarder every 250 ms, file writes every 2 seconds, others every second. The forwarder also keeps its place in memory and starts from the newest event, so events recorded while the Engine was stopping are skipped. Wake workers on a signal when work arrives, keep a slow timer as a safety net, and store the forwarder's place so nothing is skipped.
+- **Files likely touched:** `src/MediaEngine.Api/Services/Events/ApplicationEventDispatchWorker.cs` (line 17), `src/MediaEngine.Api/Services/FileWrites/FileWriteScheduler.cs`, the workers moved by WP17.
+- **Depends on:** WP17.
+- **Size:** Standard
+- **Done when:** an idle Engine performs no data store reads from these workers between safety-net ticks, shown by a test; work added is picked up within one second; an event recorded just before a restart is forwarded after it. This packet changes behavior on purpose and is reviewed as such, not as a move.
+
+### Wave 5: Move the logic into the Application module (no behavior change)
+
+Facts the wave is planned on, as of `23b6bcd4`: the shell's services folder holds 794 files and 169,347 lines. 36 of those files use web hosting types. 223 use the data store module directly, 80 hold query text (gone after WP18), 44 lean on connection-point types (gone after WP19), 33 lean on the shell's security module. 539 test files import the shell's services by module name, and 51 test files name 105 service file paths as text. 53 engineering and rules documents name those paths.
+
+**What stays in the shell:** connection points, live-connection hubs, request middleware, request-bound security, start-up wiring, developer support, and the web-bound service files (the 36, fewer after WP19), each behind an interface the Application module owns.
+
+**Allowed snapshot difference for WP23 to WP28:** in the ingredient list and the background-service list, only the module part of a name changes. Nothing is added, removed, reordered or given a different lifetime.
+
+### WP22 — Prepare the Application module
+
+- **What it does:** Give the Application module the references in D14, create its test project, and add three guardrails: the Application module never uses web hosting; the shell's services folder may only shrink (a list of what is still there, which may only get shorter); the shell's security and request types are reached from the Application module only through interfaces it owns. Define those interfaces for the 33 files that lean on the shell's security module and for the web-bound files. Move one small area (activity, 4 files) end to end as the pattern, including its registration module and tests, and write the move recipe the next six packets follow.
+- **Files likely touched:** `src/MediaEngine.Application/MediaEngine.Application.csproj`, new `tests/MediaEngine.Application.Tests/`, `MediaEngine.slnx`, CI test lanes, `src/MediaEngine.Api/Services/Activity/`, `src/MediaEngine.Api/DependencyInjection/`, `.claude/rules/architecture-boundaries.md` ("where new code goes" table), new guardrails.
+- **Depends on:** WP16, WP18, WP19.
+- **Size:** Complex
+- **Done when:** the three guardrails exist and pass; the pilot area lives in the Application module with its tests in the new test project and Gate B passes for it; CI runs the new test project; the recipe is written into the spec's work notes; the rules table says new Engine services go in the Application module.
+
+### WP23 — Move the read side
+
+- **What it does:** Move the read services, display and details areas (141 files, about 45,900 lines today) into the Application module, following the recipe. Their tests that do not need a running Engine move to the Application test project.
+- **Files likely touched:** `src/MediaEngine.Api/Services/ReadServices/`, `Services/Display/`, `Services/Details/`, their registration modules, tests and guardrail paths that name them.
+- **Depends on:** WP22.
+- **Size:** Complex
+- **Done when:** the three folders are gone from the shell; Gate B passes for each proposed change; the shrinking list is shorter by these areas; one proposed change per area.
+
+### WP24 — Move library, collections and files
+
+- **What it does:** Move libraries, collections, local assets, View, Vault, extras, import, unmatched, faces and taste (180 files, about 39,100 lines) into the Application module.
+- **Files likely touched:** the ten folders under `src/MediaEngine.Api/Services/`, their registration modules, tests and guardrail paths.
+- **Depends on:** WP23.
+- **Size:** Complex
+- **Done when:** as WP23, for these areas. Access rules for private spaces and the Vault are unchanged, shown by the existing security suites passing without edits other than paths.
+
+### WP25 — Move editing and matching
+
+- **What it does:** Move the edit session, matching, batch edit, review, canonical, metadata, approvals and artwork areas (98 files, about 17,900 lines).
+- **Files likely touched:** the eight folders, their registration modules, tests and guardrail paths.
+- **Depends on:** WP24.
+- **Size:** Complex
+- **Done when:** as WP23, for these areas. The editor's save, Review changes, rematch and delete paths pass their existing tests unchanged.
+
+### WP26 — Move playback and reading
+
+- **What it does:** Move playback and reading (69 files, about 14,600 lines). Eight playback files use web hosting types; those stay in the shell behind interfaces or have the web-bound part split off.
+- **Files likely touched:** `src/MediaEngine.Api/Services/Playback/`, `Services/Reading/`, their registration modules, tests and guardrail paths.
+- **Depends on:** WP25.
+- **Size:** Complex
+- **Done when:** as WP23, for these areas. Streaming, conversion, resume and cast paths pass their existing tests unchanged.
+
+### WP27 — Move plugins
+
+- **What it does:** Move the plugin host services (99 files, about 17,500 lines). The plugin kit's public surface and the plugin host description file must not change.
+- **Files likely touched:** `src/MediaEngine.Api/Services/Plugins/`, its registration modules, tests and guardrail paths.
+- **Depends on:** WP26.
+- **Size:** Complex
+- **Done when:** as WP23, for this area. The plugin kit's public surface is identical before and after, shown by a fingerprint test; the bundled plugins load and run their tests; the plugin host description file test passes unchanged.
+
+### WP28 — Move the platform services
+
+- **What it does:** Move what remains (207 files, about 34,400 lines): the services at the folder's top level, tools, networking, backups, settings, notifications, file writes, Engine logs, local AI, events, webhooks, scheduled tasks and health checks. The live-update sender and other web-bound files stay in the shell behind their interfaces.
+- **Files likely touched:** the remaining folders under `src/MediaEngine.Api/Services/`, their registration modules, tests and guardrail paths.
+- **Depends on:** WP27.
+- **Size:** Complex
+- **Done when:** as WP23, for these areas. The shell's services folder holds only web-bound files, each listed with its reason; the shrinking list is final and becomes a fixed allow-list. Backup and restore, and start-up recovery of a pending restore, pass their existing tests unchanged.
+
+### Wave 6: Close out and verify
+
+### WP29 — Thin the start-up files and update the architecture record
+
+- **What it does:** The Engine's start-up file is 708 lines against a rule that it stays thin (about 130 lines of rate limiting and the security registrations sit inline although a security module exists). The Dashboard's is 861. Move both into focused modules. Update the architecture overview so its numbers and module map are true, add a decision record on where Engine logic lives and what the Application module may lean on (D2, D14), refresh the developer code tour and every engineering and rules document that names a moved path.
+- **Files likely touched:** `src/MediaEngine.Api/Program.cs`, `src/MediaEngine.Api/DependencyInjection/TuvimaSecurityServiceCollectionExtensions.cs` and a new rate-limiting module, `src/MediaEngine.Web/Program.cs`, `engineering/architecture/overview.md`, a new ADR `0016` in `engineering/architecture/decisions/`, `AGENTS.md`, `CLAUDE.md` (code map and conventions), `.claude/rules/`, `engineering/README.md`, the architecture pages in `tuvima-docs`.
+- **Depends on:** WP28.
+- **Size:** Standard
+- **Done when:** the Engine start-up file is under 250 lines and a ratchet holds it there; the request pipeline's order is unchanged, shown by the existing start-up and security tests and the Engine action snapshot; the overview's numbers match a count made in the same change; no engineering or rules document names a path that no longer exists (a link check proves it).
+
+### WP30 — Final verification run and report
+
+- **What it does:** Run Gate D. A Claude session on SHY-DESKTOP through Remote Control pulls main, runs the CI-strength build and the whole test suite on Windows, claims the Engine slot, and runs every Local check in section 7 on a fresh start, comparing ingestion against the baseline taken before wave 4. It writes the verification report.
+- **Files likely touched:** `engineering/validation/batch.md`, a report under `engineering/validation/`, fix briefs for anything that fails.
+- **Depends on:** WP29.
+- **Size:** Standard
+- **Done when:** the report lists every gate and Local check with pass or fail and its evidence; ingestion results match the baseline (same counts of Works, Editions, Series, Universes, people, matches and Needs Review items per media type; any difference explained by a change outside this spec or treated as a defect); start-up time and full ingestion time are no more than 10% slower than the baseline; every failure has a fix brief and the spec stays "In progress" until those pass.
+
+## 7. Local checks
+
+Run by a Claude session on SHY-DESKTOP through Remote Control (WP30), on a fresh start. Only L6's TV and real-phone parts need Shy.
+
+- **L0 (baseline, before wave 4 starts).** One full ingestion of the real media folder on the main save point just before WP16, with results and timings saved. This is an ingestion run under the one-Engine rule.
+- **L1 (WP1).** On a small test library, start a document-reading task and use the developer-only hook to abandon it mid-task. Confirm it is picked up again and finishes within a few minutes, with no restart.
+- **L2 (WP2).** Start playback that needs a conversion, restart the Engine mid-conversion, and confirm playback of the same title works afterwards without clearing anything.
+- **L3 (WP12, WP14).** Side-by-side before and after of the Chronicle explorer, the Provider tester, the Enrichment tester, the main layout, and a sample of rows and tiles that used the bare button, at 1024, 1280, 1440 and phone width.
+- **L4 (WP3, WP4).** With an item open in two browser windows, save a manual edit in one and confirm the other refreshes. Then run ingestion with three Dashboard tabs connected and confirm progress keeps moving and no tab freezes.
+- **L5 (waves 4 and 5).** One full ingestion of the real media folder after WP29, compared with L0. Then restart the Engine in the middle of a second ingestion and confirm it resumes and settles to the same result.
+- **L6 (WP9, wave 5).** A pass through what people do: browse each library type, open a details page, play a film, an episode, a song and an audiobook, read a book and a comic, resume, edit an item and save through Review changes, rematch an item, create a collection, move an item to the Vault and back, make a backup and restore it, load a plugin and see its event arrive, send a test webhook. On the phone app, TV app and cast (Shy, or the emulators where they exist): sign in, browse, play, resume, download.
+- **L7 (WP6, WP10).** Start the app on the existing data store after the upgrade steps and confirm it opens with nothing missing, then back up and restore.
+
+## 8. Risks and open questions
+
+**Risks**
+
+- **Collisions with open builds.** Waves 4 and 5 move code that ingestion, editor and people builds also touch, and wave 5 changes the module name imported by 539 test files. Mitigation: D15 (one area at a time, small pure-move changes, coordinator sequences other builds), and moves use the code history's "move" so other work can follow a file to its new home.
+- **A move that quietly changes behavior.** Mitigation: Gate B, especially the ingredient-list and action snapshots and the reviewer reading the diff.
+- **A stored name changing when code moves.** Mitigation: the stored-names audit in WP16 before anything moves.
+- **Removing something a search could not see.** Mitigation: D13, the inventory test in WP9, L6.
+- **Removing a public app action someone outside already uses.** Accepted under D3; pre-release, no outside app is known. The removed list is published in the docs change.
+- **A reliability finding that is not real.** Mitigation: D8.
+- **Guardrails weakened along the way.** 141 suites exist and many name files by path. Mitigation: D12 and Gate A item 4.
+- **Size of the effort.** Wave 5 alone moves about 169,000 lines. It uses a large share of the plan's usage limits and takes many proposed changes. Mitigation: it is last, each change stands alone, and stopping between areas leaves the app working.
+
+**Open questions**
+
+None. Q1 to Q6 were answered on 2026-11-29 (D1 to D6).
+
+## 9. Gaps and drift
+
+- `engineering/architecture/overview.md` says about 50 background services and about 50 guardrail suites; the code has 88 and 141. It says the start-up file is thin and connection points stay thin; neither holds today. WP19 and WP29 correct the code; WP29 corrects the document.
+- `.claude/rules/architecture-boundaries.md` sends new Engine services to the shell. WP22 changes that line.
+- `AGENTS.md` line 31 lists `Xabe.FFmpeg` as in use; no project references it. Its licence, as far as the reviewer recalls, is non-commercial, which would not fit AGPLv3; `Directory.Packages.props` describes it as MIT. Not checked against the licence text. Removing it (WP8) settles it.
+- `src/MediaEngine.Web/CLAUDE.md` and the design system doc name 38 of the 134 shared parts.
+- The Dashboard reads Engine-internal blueprints directly in 201 files. `src/MediaEngine.Contracts/` is meant to be the only shared surface. Not addressed here; worth its own spec.
+- Several in-memory lists lose their contents on restart (notifications: 256 entries, oldest dropped; artwork renditions; metadata harvest: 500). The notifications one is user-visible. Not addressed here; noted for the notifications work.
+- The Universe graph answer is kept in memory with no expiry and one clearing call. Whether edits elsewhere leave it stale was not tested. Suggested as a small bug issue rather than a packet.
+
+## Appendix: exact lists
+
+Data files in `engineering/specs/engine-and-dashboard-health-pass-lists/`: `appendix-a-uncalled-routines.tsv`, `appendix-b-routines-only-tests-call.tsv`, `appendix-c-engine-action-candidates.tsv`, `appendix-d-shared-parts-usage.tsv`. They move with this spec when it is archived.
+
+### A1. Services registered but never asked for (WP6)
+
+| Service | Where | Lines |
+|---|---|---|
+| `LocalMatchService` / `ILocalMatchService` | `src/MediaEngine.Providers/Services` | 128 |
+| `QidLabelResolver` / `IQidLabelResolver` | `src/MediaEngine.Providers/Services` | 59 |
+| `IdentityDecisionService` | `src/MediaEngine.Intelligence/Services` | 266 |
+| `ReviewQueueRouter` / `IReviewQueueRouter` | `src/MediaEngine.Api/Services` | 121 |
+| `OrphanImageReferenceReadService` | `src/MediaEngine.Api/Services/ReadServices` | 74 |
+| `AudioPreprocessor` | `src/MediaEngine.AI/Whisper` | 71 |
+| `AlignmentJobRepository` | `src/MediaEngine.Storage` | 171 |
+| `AudioFingerprintRepository` | `src/MediaEngine.Storage` | 80 |
+| `PendingPersonSignalRepository` | `src/MediaEngine.Storage` | 192 |
+| `ResolverCacheRepository` | `src/MediaEngine.Storage` | 99 |
+
+Used only by tests: `MusicEditionReleaseEvidenceRepository`, `BoundedChannelExecutor<T>`.
+
+Note on `LocalMatchService`: this is the "do I already own this?" check. The ingestion review of 2026-11-27 flagged it as unused and suggested a future spec might switch it on. No spec in `engineering/specs/` names it today. Before removal, confirm that is still true; if a Locked spec plans to use it, it stays and is reported.
+
+### A2. Tables with no writer in use (WP6, WP10)
+
+`alignment_jobs`, `audio_fingerprints`, `pending_person_signals`, `resolver_cache` (WP6); `deferred_enrichment_queue` (WP10).
+
+### A3. Blueprints nothing refers to (WP7)
+
+- Engine shell: `ReviewResolveRequest`, `ViewerAccessStages`, `AssetPaletteRow`, `MusicSystemViewGroupRow`, `SequencePlacementItems`, `UnavailableFaceEngine`, `SqliteBackupTarget`, `LegacyCollectionContractMapper`.
+- Contracts: `AuthorizationAuditEntryResponse`, `BootstrapAdministratorRequest`, `CompletePasskeyElevationRequest`, `ElevateAdministratorRequest`, `AdministratorElevationResponse`, `ViewSharedTransferRequest`, `ReaderManifestDto`, `CreateAlignmentRequestDto`, `AiReadyEvent`.
+- Domain: `CollectionResolutionNames`, `CollectionScopeNames`, `CollectionUniverseStatusNames`, `ReviewCategory`, `WorkIdentityMatchLevel`, `IPrivateResourceAuthorizationService`, `VaultSectionOnlineLookupOff`, `AssetClassification`, `HydrationStage`, `AlignmentSegment`, `ExtractedPersonSignal`, `ProviderCatalogueEntry`, `RetailMatchResult`, `ResolveCandidate`.
+- Ingestion: `FolderHint`, `IngestionState`, `NullEventPublisher`.
+- Intelligence: `IdNormalization`.
+- Providers: `RelationshipDiscoveredEvent`, `UniverseGraphUpdatedEvent`, `ExternalLookupGuardJobs`, `PinnedMatchGuardJobs`, `Stage2PollMetrics`.
+- Storage: `ParentRow`, `FixedSecretsRootKey`, `ViewKindSql`.
+
+### A4. On the routine list but must stay (WP7)
+
+`AccountPasskeyStore` members (called by the sign-in framework), `IntercomAuthFilter` members (called by the live-connection framework), and record declarations the search counted as routines (`ExtractedPersonSignal`, `AlignmentSegment` and the Contracts records, which are handled as blueprints in A3).
+
+### A5. Messages and settings (WP8)
+
+- Sent, nothing listens: `IngestionStarted`, `IngestionHashed`, `IngestionFailed`, `FictionalEntityEnriched`, `ProviderStatusChanged`, `ProviderRecoveryFlush`, `InitialSweepStarted`.
+- Listened for, nothing sends: `HydrationStageCompleted`, `WatchFolderActive`.
+- Names never used: `CapabilityStateChanged`, `WritebackConfigChanged`. Notification id with no sender: `IngestionCompleted`.
+- Unused start-up rule: the "display-read" page-cache rule (no action opts in, nothing clears it).
+- Does nothing: `IAuthorizationInvalidationService`.
+- Libraries declared, referenced by no project: `Xabe.FFmpeg`, `LLamaSharp.Backend.Vulkan`.
+
+### A6. Engine actions with no caller found by two checks (WP9)
+
+Checked against the Dashboard, the phone and TV apps, the tools folder and the plugin kit. Each is re-checked before removal.
+
+| Action | File |
+|---|---|
+| `GET /metadata/wikidata-test` | `MetadataEndpoints.cs:1584` |
+| `GET, POST detect, PUT, DELETE /playback/{assetId}/segments…` (4) | `PlaybackSegmentEndpoints.cs:17–72` |
+| `GET /system/watcher-status` | `SystemEndpoints.cs:112` |
+| `POST /maintenance/sweep-orphan-assets` | `SystemEndpoints.cs:129` |
+| `GET /timeline/{entityId}`, `…/pipeline`, `…/event/{eventId}/changes` (3) | `TimelineEndpoints.cs:29–59` |
+| `GET, PUT /settings/ui/global` (2) | `UISettingsEndpoints.cs:60, 73` |
+| `GET, PUT /settings/ui/device/{deviceClass}` (2) | `UISettingsEndpoints.cs:90, 116` |
+| `PUT /view/items/{id}/captured-at` | `ViewEndpoints.cs:707` |
+| `PUT /view/galleries/{id}/items/{itemId}/position` | `ViewEndpoints.cs:1576` |
+| `POST /settings/tools/{id}/run-installer` | `ToolRequirementsEndpoints.cs:95` |
+| `GET …/metadata/{entityId}/canon-discrepancies` | `CanonEndpoints.cs:21` |
+| `GET, PUT or POST, DELETE /admin/provider-configs/…` (3) | `AdminEndpoints.cs:14–17` |
+| `POST /settings/libraries/{libraryId}/reorganization/plan`, `…/execute` (2) | `LibraryReorganizationEndpoints.cs:16, 40` |
+| `GET /plugins/people-actions` | `PluginEndpoints.cs:236` |
+| `GET /collections/{collectionId}/series-manifest` | `CollectionEndpoints.cs:108` |
+| `GET /collections/resolve/by-name` | `CollectionEndpoints.cs:2021` |
+| `GET /collections/by-location/{location}` | `CollectionEndpoints.cs:2069` |
+| `GET /assets/{assetId}/renditions` | `MetadataEndpoints.AssetRenditions.cs:14` |
+| `GET /library/unmatched/counts` | `UnmatchedEndpoints.cs:26` |
+| The ingestion "simulate" action | `IngestionEndpoints.cs:213` |
+| `GET /entity-editor/universes/{qid}/relationships`, `…/entities/{id}/relationships`, `…/entities/{id}/appearances` (3) | `SharedEntityEditorEndpoints.cs:44, 55, 56` (the Dashboard builds these addresses in pieces, so check with care) |
+
+Public app address candidates, removed under D3 if the second check confirms no caller: `GET /api/v1/analytics/playback`, `GET /api/v1/playback/sessions`, `GET /api/v1/playback/history`, and any other `/api/v1` row in the data file that the inventory finds no caller for. Several `/api/v1` rows in the data file do have callers in the phone and TV apps (devices, downloads, progress, shelves, player queue) and stay.
+
+Known false alarms in the 112-row data file: the other `/entity-editor/*` rows, `grid-preferences`, `imports/uploads`, the TVDB preview image address (handed out by the Engine itself), `/plugin-services/*` (called by plugins), `/debug/lookup` (developer-only), `/cast/v1/*` (called by the cast receiver).
+
+### B1. Old-library layout parts (WP12)
+
+`AppStack` (15 uses), `AppGrid` (7), `AppItem` (15), `AppContainer` (3), `AppSpacer` (2), `AppDivider` (2), `AppList` (3), `AppListItem` (3), `AppLayout` (1), `AppMainContent` (1), `AppAppBar` (1), `AppDrawer` (3), `AppDrawerHeader` (1), `AppThemeProvider` (4), `AppText` (123, in 21 files), `AppPanel` (24).
+
+### B2. Options accepted and ignored (WP13)
+
+Names: Variant, Margin, Dense, Elevation, Rounded, Color, SliderColor, ApplyEffectsToContainer, KeepPanelsAlive, Underline, Arrow, Fixed, ChartType, RowKind, Label, Title. Most-set: `AppSelect` Variant (32 places), `AppTextField` Variant (18), `AppSelect` Dense (11), `AppCheckbox` Dense (8), `AppSwitchRow` Color (6). About 25 options and 111 places in total; WP13's guardrail produces the exact list before anything is removed.
+
+Loosely typed size options: `AppButton`, `AppIconButton`, `AppChip`, `AppCopyButton`, `AppAvatar`.
+
+### B3. Near-copies (WP14)
+
+| Retire | Into | Uses today |
+|---|---|---|
+| `AppNativeButton` | `AppRowButton` (the one escape hatch) | 236 and 32 |
+| `AppIntSelect` | `AppSelect` | 2 |
+| `AppChoiceCard` | `AppChoiceTile` | 1 |
+| `AppQuickFilterToggle` | `AppToggleChip` | 2 screens |
+| `AppSearchFilterRow` | `AppFilterRow` | 2 |
+| `AppSlider` | `AppRangeSlider` | 3 |
+| `AppPageHeader` | its one user | 1 |
+| `AppCollapsibleRow` | renamed (it never collapses) | 3 |
+
+Families looked at and left alone because each member has a distinct job: dialog frame and dialog shell, text field and bare input, select and bare select, page state and its empty, error and loading parts, the four note parts.
+
+### B4. Never drawn, or one screen only (WP15)
+
+- Never drawn (feature parts, outside the shared set): `IngestionMediaCard` (keep `DisplayTitleFor` and `MediaIcon` as plain helpers), `MediaToolsWaitingNotice` (keep its constant).
+- Shared but used by one screen, move beside it: `AppChart`, `AppLetterStrip`, `AppStateCard`, `AppMetricCard`, `AppTickMenu`.
+- Shown only on the proof page, remove: `AppStepIndicator`.
+- Used once directly but opened through a service elsewhere, stay shared: `AppConfirmDialog`, `AppMessageBox`. Browser rows (`AppBrowserItemRow`, `AppBrowserRowDetail`) stay with the browser family.
+
+### C1. The shell's services folder by area, as of `23b6bcd4` (wave 5)
+
+| Packet | Areas | Files | Lines | Files using web hosting types |
+|---|---|---|---|---|
+| WP23 | ReadServices, Display, Details | 141 | 45,897 | 4 |
+| WP24 | Libraries, Collections, LocalAssets, View, Vault, Extras, Import, Unmatched, Faces, Taste | 180 | 39,077 | 2 |
+| WP25 | EditSession, Matching, BatchEdit, Review, Canonical, Metadata, Approvals, Artwork | 98 | 17,888 | 11 |
+| WP26 | Playback, Reading | 69 | 14,583 | 10 |
+| WP27 | Plugins | 99 | 17,512 | 0 |
+| WP28 | Top-level services, Tools, Networking, Backups, Settings, Notifications, FileWrites, EngineLogs, LocalAi, Activity (pilot in WP22), Events, Webhooks, ScheduledTasks, HealthChecks, Security | 207 | 34,390 | 9 |
+| Total | | 794 | 169,347 | 36 |
+
+Sizes will differ by the time wave 5 starts: WP18 takes query text out, WP19 brings connection-point logic in, and wave 2 removes unused code.
+
+## Plain English summary
+
+This plan does five things in order, as one run. First it fixes five ways background work can get stuck, go unannounced or slow everything down, each proven with a failing test before it is touched. Second it removes Engine code, tables, messages and actions that nothing uses, after a second check of each. Third it brings the Dashboard's shared parts from 134 down to about 105, all written down, with the old-library leftovers gone. Fourth it reorganises the Engine in place and then moves its logic out of the crowded shell into its own module, about 169,000 lines in 794 files, one area at a time. Fifth it proves nothing changed: every move is compared against snapshots of what the Engine exposes and wires together, an independent reviewer reads each one, and at the end the whole app is run on the real media folder and compared with a run taken before the moves began. No screen gains or loses a feature. The work is not called finished until that final check passes.
