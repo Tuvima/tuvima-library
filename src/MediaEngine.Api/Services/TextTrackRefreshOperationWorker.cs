@@ -13,13 +13,13 @@ namespace MediaEngine.Api.Services;
 public sealed class TextTrackRefreshOperationWorker(
     IMediaOperationRepository operations,
     TextTrackEnrichmentWorker textTracks,
-    ILogger<TextTrackRefreshOperationWorker> logger) : BackgroundService
+    ILogger<TextTrackRefreshOperationWorker> logger) : MediaOperationWorker(operations, logger)
 {
-    private static readonly string[] OperationTypes =
-    [
-        MediaOperationType.TextTrackLyrics,
-        MediaOperationType.TextTrackSubtitles,
-    ];
+    private static readonly OperationClaim Claim = new(
+        OperationClaim.OwnerFor("text-tracks"),
+        [MediaOperationType.TextTrackLyrics, MediaOperationType.TextTrackSubtitles],
+        BatchSize: 4,
+        Lease: TimeSpan.FromMinutes(2));
 
     /// <summary>
     /// A lookup whose source could not be reached is tried at most this many times in all, so an offline Library does not keep every song's
@@ -30,49 +30,38 @@ public sealed class TextTrackRefreshOperationWorker(
     internal const int MaxUnreachableAttempts = 3;
 
     /// <summary>The wait after the first failed attempt, then after the second. There is no wait after the last attempt: it gives up.</summary>
-    internal static readonly TimeSpan[] UnreachableRetryDelays = [TimeSpan.FromMinutes(15), TimeSpan.FromHours(2)];
+    internal static readonly RetrySchedule UnreachableRetry = new(TimeSpan.FromMinutes(15), TimeSpan.FromHours(2));
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>The wait after any other failure of a lookup.</summary>
+    private static readonly TimeSpan FailureRetryWait = TimeSpan.FromMinutes(5);
+
+    protected override TimeSpan FailureWait => TimeSpan.FromSeconds(2);
+
+    protected override async Task<TimeSpan> PollAsync(CancellationToken ct)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        var leased = await ClaimAsync(Claim, ct).ConfigureAwait(false);
+        if (leased.Count == 0)
         {
-            try
-            {
-                var workerName = Environment.MachineName + ":text-tracks";
-                var leaseDuration = TimeSpan.FromMinutes(2);
-                var leased = await operations.LeaseNextAsync(workerName, OperationTypes, batchSize: 4, leaseDuration, stoppingToken).ConfigureAwait(false);
-                if (leased.Count == 0)
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken).ConfigureAwait(false);
-                    continue;
-                }
-
-                await LeasedBatchRunner.RunAsync(
-                    operations, logger, workerName, leased, leaseDuration, operation => ProcessAsync(operation, stoppingToken), stoppingToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Text-track operation worker failed; queued work will be retried.");
-                await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken).ConfigureAwait(false);
-            }
+            return TimeSpan.FromSeconds(1);
         }
+
+        await WorkBatchAsync(Claim, leased, operation => ProcessAsync(operation, ct), ct).ConfigureAwait(false);
+        return TimeSpan.Zero;
     }
+
+    protected override void LogPollFailure(Exception exception) =>
+        Logger.LogError(exception, "Text-track operation worker failed; queued work will be retried.");
 
     internal async Task ProcessAsync(MediaOperation operation, CancellationToken ct)
     {
-        if (operation.EntityId is not { } assetId)
+        if (await TargetOrFailAsync(operation, "The queued operation has no media asset target.", ct) is not { } assetId)
         {
-            await operations.MarkFailedTerminalAsync(operation.Id, "The queued operation has no media asset target.", ct);
             return;
         }
 
         try
         {
-            await operations.UpdateStageAsync(operation.Id, MediaOperationStage.ProviderLookup, 10, ct);
+            await Operations.UpdateStageAsync(operation.Id, MediaOperationStage.ProviderLookup, 10, ct);
             var kind = operation.OperationType == MediaOperationType.TextTrackLyrics
                 ? TextTrackKind.Lyrics
                 : TextTrackKind.Subtitles;
@@ -86,7 +75,7 @@ public sealed class TextTrackRefreshOperationWorker(
             {
                 case "Updated":
                 case "PreservedUserOwned":
-                    await operations.MarkSucceededAsync(operation.Id, result.Message, ct);
+                    await Operations.MarkSucceededAsync(operation.Id, result.Message, ct);
                     break;
                 case "ProviderUnavailable":
                     await RetryOrGiveUpAsync(operation, result.Message, ct);
@@ -95,13 +84,13 @@ public sealed class TextTrackRefreshOperationWorker(
                 case "Disabled":
                 case "ExternalLookupBlocked":
                 case "NotAllowed":
-                    await operations.MarkBlockedAsync(operation.Id, result.Message, ct);
+                    await Operations.MarkBlockedAsync(operation.Id, result.Message, ct);
                     break;
                 case "AssetMissing":
-                    await operations.MarkFailedTerminalAsync(operation.Id, result.Message, ct);
+                    await Operations.MarkFailedTerminalAsync(operation.Id, result.Message, ct);
                     break;
                 default:
-                    await operations.MarkNoResultAsync(operation.Id, result.Status, result.Message, ct);
+                    await Operations.MarkNoResultAsync(operation.Id, result.Status, result.Message, ct);
                     break;
             }
         }
@@ -111,12 +100,8 @@ public sealed class TextTrackRefreshOperationWorker(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Text-track refresh {OperationId} failed for asset {AssetId}.", operation.Id, assetId);
-            await operations.MarkFailedRetryableAsync(
-                operation.Id,
-                ex.Message,
-                DateTimeOffset.UtcNow.AddMinutes(5),
-                ct);
+            Logger.LogWarning(ex, "Text-track refresh {OperationId} failed for asset {AssetId}.", operation.Id, assetId);
+            await RetryLaterAsync(operation, ex.Message, FailureRetryWait, ct);
         }
     }
 
@@ -127,14 +112,13 @@ public sealed class TextTrackRefreshOperationWorker(
         var attemptsMade = operation.PoisonAttemptCount + 1;
         if (attemptsMade >= MaxUnreachableAttempts)
         {
-            logger.LogInformation(
+            Logger.LogInformation(
                 "Text-track lookup {OperationId} for asset {AssetId} gave up after {Attempts} attempts because its source could not be reached.",
                 operation.Id, operation.EntityId, attemptsMade);
-            await operations.MarkDeadLetteredAsync(operation.Id, error, ct);
+            await Operations.MarkDeadLetteredAsync(operation.Id, error, ct);
             return;
         }
 
-        var delay = UnreachableRetryDelays[Math.Min(attemptsMade - 1, UnreachableRetryDelays.Length - 1)];
-        await operations.MarkFailedRetryableAsync(operation.Id, error, DateTimeOffset.UtcNow.Add(delay), ct);
+        await RetryLaterAsync(operation, error, UnreachableRetry.Repeating(attemptsMade), ct);
     }
 }

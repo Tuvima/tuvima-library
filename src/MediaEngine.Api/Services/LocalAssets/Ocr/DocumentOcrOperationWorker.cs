@@ -26,41 +26,32 @@ public sealed class DocumentOcrOperationWorker(
     IPlaybackActivityProbe playback,
     IConfigurationLoader configuration,
     ILogger<DocumentOcrOperationWorker> logger,
-    DocumentOcrWorkerTiming? timing = null) : BackgroundService
+    DocumentOcrWorkerTiming? timing = null) : MediaOperationWorker(operations, logger)
 {
     private static readonly string[] OperationTypes = [MediaOperationType.ViewDocumentOcr];
+    private static readonly TimeSpan FailedFileRetryWait = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan UnavailableRetryWait = TimeSpan.FromMinutes(5);
 
     private readonly DocumentOcrWorkerTiming _timing = timing ?? DocumentOcrWorkerTiming.Default;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override TimeSpan FailureWait => TimeSpan.FromSeconds(5);
+
+    protected override Task StartingAsync(CancellationToken ct)
     {
         reader.CleanTemporaryFolders();
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                var delay = await RunOnceAsync(stoppingToken).ConfigureAwait(false) switch
-                {
-                    WorkerStep.Worked => TimeSpan.Zero,
-                    WorkerStep.Unavailable => _timing.UnavailableDelay,
-                    _ => _timing.IdleDelay,
-                };
-                if (delay > TimeSpan.Zero)
-                {
-                    await Task.Delay(delay, stoppingToken).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Text recognition worker failed; queued work will be retried.");
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken).ConfigureAwait(false);
-            }
-        }
+        return Task.CompletedTask;
     }
+
+    protected override async Task<TimeSpan> PollAsync(CancellationToken ct) =>
+        await RunOnceAsync(ct).ConfigureAwait(false) switch
+        {
+            WorkerStep.Worked => TimeSpan.Zero,
+            WorkerStep.Unavailable => _timing.UnavailableDelay,
+            _ => _timing.IdleDelay,
+        };
+
+    protected override void LogPollFailure(Exception exception) =>
+        Logger.LogError(exception, "Text recognition worker failed; queued work will be retried.");
 
     public enum WorkerStep
     {
@@ -84,11 +75,12 @@ public sealed class DocumentOcrOperationWorker(
 
         await WaitWhilePlayingAsync(ct).ConfigureAwait(false);
         var settings = configuration.LoadOcr();
-        var leased = await operations.LeaseNextAsync(
-            Environment.MachineName + ":document-ocr",
-            OperationTypes,
-            batchSize: 1,
-            leaseDuration: TimeSpan.FromSeconds(Math.Max(60, settings.PerFileTimeoutSeconds) + 120),
+        var leased = await ClaimAsync(
+            new OperationClaim(
+                OperationClaim.OwnerFor("document-ocr"),
+                OperationTypes,
+                BatchSize: 1,
+                Lease: TimeSpan.FromSeconds(Math.Max(60, settings.PerFileTimeoutSeconds) + 120)),
             ct).ConfigureAwait(false);
         if (leased.Count == 0)
         {
@@ -114,36 +106,34 @@ public sealed class DocumentOcrOperationWorker(
 
     private async Task ProcessAsync(MediaOperation operation, CancellationToken ct)
     {
-        if (operation.EntityId is not { } itemId)
+        if (await TargetOrFailAsync(operation, "The queued operation has no document target.", ct).ConfigureAwait(false) is not { } itemId)
         {
-            await operations.MarkFailedTerminalAsync(operation.Id, "The queued operation has no document target.", ct).ConfigureAwait(false);
             return;
         }
 
         try
         {
-            await operations.UpdateStageAsync(operation.Id, MediaOperationStage.Analyzing, 5, ct).ConfigureAwait(false);
+            await Operations.UpdateStageAsync(operation.Id, MediaOperationStage.Analyzing, 5, ct).ConfigureAwait(false);
             var outcome = await reader.ReadItemAsync(
                 itemId,
-                (percent, token) => operations.HeartbeatAsync(operation.Id, Math.Clamp(percent, 5, 95), token),
+                (percent, token) => Operations.HeartbeatAsync(operation.Id, Math.Clamp(percent, 5, 95), token),
                 ct).ConfigureAwait(false);
             switch (outcome.Status)
             {
                 case DocumentOcrStatus.Read:
-                    await operations.MarkSucceededAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
+                    await Operations.MarkSucceededAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
                     break;
                 case DocumentOcrStatus.NoText:
-                    await operations.MarkNoResultAsync(operation.Id, "no_text", outcome.Summary, ct).ConfigureAwait(false);
+                    await Operations.MarkNoResultAsync(operation.Id, "no_text", outcome.Summary, ct).ConfigureAwait(false);
                     break;
                 case DocumentOcrStatus.Missing:
-                    await operations.MarkMissingConfirmedAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
+                    await Operations.MarkMissingConfirmedAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
                     break;
                 case DocumentOcrStatus.Unavailable:
-                    await operations.MarkFailedRetryableAsync(operation.Id, outcome.Summary, DateTimeOffset.UtcNow.AddMinutes(5), ct)
-                        .ConfigureAwait(false);
+                    await RetryLaterAsync(operation, outcome.Summary, UnavailableRetryWait, ct).ConfigureAwait(false);
                     break;
                 default:
-                    await operations.MarkFailedTerminalAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
+                    await Operations.MarkFailedTerminalAsync(operation.Id, outcome.Summary, ct).ConfigureAwait(false);
                     break;
             }
         }
@@ -154,9 +144,8 @@ public sealed class DocumentOcrOperationWorker(
         catch (Exception ex)
         {
             // One bad file must not stop the rest of the queue; the job is retried later.
-            logger.LogWarning(ex, "Text recognition {OperationId} failed for item {ItemId}.", operation.Id, itemId);
-            await operations.MarkFailedRetryableAsync(operation.Id, ex.GetType().Name, DateTimeOffset.UtcNow.AddMinutes(10), ct)
-                .ConfigureAwait(false);
+            Logger.LogWarning(ex, "Text recognition {OperationId} failed for item {ItemId}.", operation.Id, itemId);
+            await RetryLaterAsync(operation, ex.GetType().Name, FailedFileRetryWait, ct).ConfigureAwait(false);
         }
     }
 }
