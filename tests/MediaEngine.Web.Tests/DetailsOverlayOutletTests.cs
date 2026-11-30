@@ -117,6 +117,17 @@ public sealed class DetailsOverlayOutletTests : AsyncBunitContext
     }
 
     [Fact]
+    public void ThePageBoxCarriesTheClassTheLaneScrollRulesTarget_SoListsAndSettingsCanScroll()
+    {
+        var layout = File.ReadAllText(Path.Combine(FindWebRoot(), "Shared", "MainLayout.razor"));
+        var css = File.ReadAllText(Path.Combine(FindWebRoot(), "Shared", "MainLayout.razor.css"));
+
+        Assert.Contains("<div class=\"layout-shell__container @MainContainerClass\">", layout, StringComparison.Ordinal);
+        Assert.Contains(".playback-app-frame__content--lane ::deep .layout-shell__container {", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("tl-container", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheShellDrawsTheOutletOutsideThePageBox_ButInsideTheAppFrame_SoThePhoneDockRuleStillSeesTheWindow()
     {
         var layout = File.ReadAllText(Path.Combine(FindWebRoot(), "Shared", "MainLayout.razor")).Replace("\r\n", "\n");
@@ -124,7 +135,7 @@ public sealed class DetailsOverlayOutletTests : AsyncBunitContext
         Assert.Contains("@implements IDetailsOverlayOutletLayout", layout, StringComparison.Ordinal);
         var frame = layout.IndexOf("<div class=\"@(IsPhoneShell && !ShowPhoneSectionChips ? \"playback-app-frame playback-app-frame--no-chips\" : \"playback-app-frame\")\">", StringComparison.Ordinal);
         var content = layout.IndexOf("<div class=\"playback-app-frame__content ", StringComparison.Ordinal);
-        var layoutEnd = layout.IndexOf("</AppLayout>", StringComparison.Ordinal);
+        var layoutEnd = layout.IndexOf("@* end of the page box *@", StringComparison.Ordinal);
         var outlet = layout.IndexOf("<DetailsOverlayOutlet />", StringComparison.Ordinal);
         var dock = layout.IndexOf("<div class=\"playback-app-frame__audio-dock\"", StringComparison.Ordinal);
         var frameEnd = layout.IndexOf("</AppCssElement>\n</div>\n</AppCssElement>", StringComparison.Ordinal);

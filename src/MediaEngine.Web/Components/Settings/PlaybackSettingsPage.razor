@@ -48,7 +48,7 @@ else if (_settings is not null)
                 <span class="playback-profile-heading__avatar">
                     <ProfileAvatar DisplayName="@_target.DisplayName" ImageUrl="@_target.AvatarImageUrl" Color="@_target.AvatarColor" Icon="@_target.AvatarIcon" />
                 </span>
-                <AppText Typo="AppTypo.h6">@L["PlaybackSettingsPage_HowWatches", _target.DisplayName]</AppText>
+                <h6 class="tl-typography tl-typography-h6">@L["PlaybackSettingsPage_HowWatches", _target.DisplayName]</h6>
                 <a class="playback-profile-heading__back" href="@($"/settings/household/{ProfileId}")">@L["Common_BackTo", _target.DisplayName]</a>
             </div>
         }

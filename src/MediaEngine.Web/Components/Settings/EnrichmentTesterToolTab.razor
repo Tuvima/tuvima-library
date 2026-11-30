@@ -8,18 +8,16 @@
 
 <div class="settings-internal-tool" data-temporary-tool="enrichment-tester">
 
-    <AppText Typo="AppTypo.h4" GutterBottom="true"
-             Class="tl-u-color-tl-text-primary tl-u-font-family-app-font-sans tl-u-font-weight-700">
+    <h4 class="tl-typography tl-typography-h4 tl-typography-gutterbottom tl-u-color-tl-text-primary tl-u-font-family-app-font-sans tl-u-font-weight-700">
         Enrichment Tester
-    </AppText>
-    <AppText Typo="AppTypo.body2" Class="tl-sp-mb-6 tl-u-color-tl-text-secondary"
-             >
+    </h4>
+    <p class="tl-typography tl-typography-body2 tl-sp-mb-6 tl-u-color-tl-text-secondary">
         Enter a title, ISBN, or identifier to search Wikidata. Select a result to see full enrichment data.
-    </AppText>
-<AppPanel Class="tl-sp-pa-4 tl-sp-mb-6 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px"
+    </p>
+<div class="enr-panel tl-sp-pa-4 tl-sp-mb-6 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-12px"
               >
-        <AppGrid>
-            <AppItem xs="12" sm="5">
+        <div class="enr-grid">
+            <div class="enr-cell enr-cell--title">
                 <AppTextField @bind-Value="_title"
                               Label="Title"
                               Placeholder="e.g. Dune"
@@ -27,14 +25,14 @@
                               Adornment="AppAdornment.Start"
                               AdornmentIcon="@AppMaterialIcons.Outlined.Search"
                               OnKeyUp="@OnKeyUp" />
-            </AppItem>
-            <AppItem xs="12" sm="3">
+            </div>
+            <div class="enr-cell enr-cell--author">
                 <AppTextField @bind-Value="_author"
                               Label="Author (optional)"
                               Placeholder="e.g. Frank Herbert"
                               Variant="AppVariant.Outlined" />
-            </AppItem>
-            <AppItem xs="12" sm="2">
+            </div>
+            <div class="enr-cell enr-cell--type">
                 <AppSelect @bind-Value="_mediaType"
                            Label="Media type"
                            Variant="AppVariant.Outlined">
@@ -43,8 +41,8 @@
                         <AppSelectItem Value="@mt">@mt</AppSelectItem>
                     }
                 </AppSelect>
-            </AppItem>
-            <AppItem xs="12" sm="2" Class="tl-flex tl-items-center">
+            </div>
+            <div class="enr-cell enr-cell--action tl-flex tl-items-center">
                 <AppButton ButtonStyle="AppButtonStyle.Filled"
                            Tone="AppUiTone.Primary"
                            FullWidth="true"
@@ -53,24 +51,24 @@
                            StartIcon="@AppMaterialIcons.Outlined.Bolt">
                     Search
                 </AppButton>
-            </AppItem>
-        </AppGrid>
-    </AppPanel>
+            </div>
+        </div>
+    </div>
 @if (_loading)
     {
         <AppProgressBar Indeterminate="true" Color="AppColor.Primary" Class="tl-sp-mb-4 tl-u-border-radius-4px"
                             />
-        <AppText Typo="AppTypo.body2" Class="tl-sp-mb-4 tl-u-color-tl-text-secondary" >
+        <p class="tl-typography tl-typography-body2 tl-sp-mb-4 tl-u-color-tl-text-secondary">
             Searching Wikidata...
-        </AppText>
+        </p>
     }
 @if (_enriching)
     {
         <AppProgressBar Indeterminate="true" Color="AppColor.Secondary" Class="tl-sp-mb-4 tl-u-border-radius-4px"
                             />
-        <AppText Typo="AppTypo.body2" Class="tl-sp-mb-4 tl-u-color-tl-text-secondary" >
+        <p class="tl-typography tl-typography-body2 tl-sp-mb-4 tl-u-color-tl-text-secondary">
             Running full enrichment...
-        </AppText>
+        </p>
     }
 @if (_error is not null)
     {
@@ -89,24 +87,24 @@
     {
         @if (_candidates.Count == 0)
         {
-            <AppPanel Class="tl-sp-pa-4 tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+            <div class="enr-panel tl-sp-pa-4 tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                       >
-                <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-muted">
+                <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">
                     No candidates found. Try a different title or media type.
-                </AppText>
-            </AppPanel>
+                </p>
+            </div>
         }
         else
         {
-            <AppText Typo="AppTypo.body2" Class="tl-sp-mb-3 tl-u-color-tl-text-secondary" >
+            <p class="tl-typography tl-typography-body2 tl-sp-mb-3 tl-u-color-tl-text-secondary">
                 @_candidates.Count candidate(s) found - click one to run full enrichment.
-            </AppText>
+            </p>
 
-            <AppGrid Class="tl-sp-mb-4">
+            <div class="enr-grid tl-sp-mb-4">
                 @foreach (var candidate in _candidates)
                 {
-                    <AppItem xs="12" sm="6" md="4">
-                        <AppPanel Class="tl-sp-pa-3 tl-pointer tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px tl-u-transition-border-color-0-2s"
+                    <div class="enr-cell enr-cell--tile">
+                        <div class="enr-panel tl-sp-pa-3 tl-pointer tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px tl-u-transition-border-color-0-2s"
                                   
                                   @onclick="() => SelectCandidate(candidate)">
                             <div class="tl-flex tl-items-center tl-gap-2 tl-sp-mb-2">
@@ -122,14 +120,14 @@
                                     </AppChip>
                                 }
                             </div>
-                            <AppText Typo="AppTypo.body1" Class="tl-u-color-tl-text-primary tl-u-font-weight-600">
+                            <p class="tl-typography tl-typography-body1 tl-u-color-tl-text-primary tl-u-font-weight-600">
                                 @candidate.Label
-                            </AppText>
+                            </p>
                             @if (!string.IsNullOrEmpty(candidate.Description))
                             {
-                                <AppText Typo="AppTypo.body2"  Class="tl-sp-mt-1 tl-u-color-tl-text-secondary tl-u-font-size-0-8rem">
+                                <p class="tl-typography tl-typography-body2 tl-sp-mt-1 tl-u-color-tl-text-secondary tl-u-font-size-0-8rem">
                                     @candidate.Description
-                                </AppText>
+                                </p>
                             }
                             @if (!string.IsNullOrEmpty(candidate.WikidataUrl))
                             {
@@ -141,13 +139,13 @@
                             }
                             <AppProgressBar Value="@(candidate.Score * 100)" Color="AppColor.Primary"
                                                Class="tl-sp-mt-2 tl-u-border-radius-4px tl-u-height-4px"  />
-                            <AppText Typo="AppTypo.caption"  Class="tl-sp-mt-1 tl-u-color-tl-text-muted">
+                            <p class="tl-typography tl-typography-caption tl-sp-mt-1 tl-u-color-tl-text-muted">
                                 Score: @candidate.Score.ToString("P0")
-                            </AppText>
-                        </AppPanel>
-                    </AppItem>
+                            </p>
+                        </div>
+                    </div>
                 }
-            </AppGrid>
+            </div>
         }
     }
 @if (_selectedCandidate is not null && !_enriching)
@@ -160,10 +158,10 @@
             <AppChip T="string" Color="AppColor.Primary" Size="AppSize.Small">
                 @_selectedCandidate.Qid
             </AppChip>
-            <AppText Typo="AppTypo.h6" Class="tl-u-color-tl-text-primary tl-u-font-weight-600">
+            <h6 class="tl-typography tl-typography-h6 tl-u-color-tl-text-primary tl-u-font-weight-600">
                 @_selectedCandidate.Label
-            </AppText>
-            <AppSpacer />
+            </h6>
+            <div class="enr-spacer" aria-hidden="true"></div>
             <AppButton ButtonStyle="AppButtonStyle.Outlined"
                        Tone="AppUiTone.Info"
                        OnClick="@EnrichUniverse"
@@ -183,11 +181,10 @@
         </div>
 @if (_result is not null)
         {
-<AppText Typo="AppTypo.h6" Class="tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600"
-                     >
+<h6 class="tl-typography tl-typography-h6 tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">
                 Identity
-            </AppText>
-            <AppPanel Class="tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+            </h6>
+            <div class="enr-panel tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                       >
                 <div class="tl-flex tl-items-center tl-gap-4 tl-sp-mb-3">
                     @* Cover art *@
@@ -218,12 +215,12 @@
                                 No QID resolved
                             </AppChip>
                         }
-                        <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-secondary">
+                        <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-secondary">
                             @_result.ClaimGroups.Count claim group(s) &bull;
                             @_result.Persons.Count person(s) &bull;
                             @_result.FictionalEntities.Count fictional entity(ies) &bull;
                             @_result.Relationships.Count relationship(s)
-                        </AppText>
+                        </p>
                     </div>
                 </div>
 
@@ -284,51 +281,46 @@
                 }
                 else
                 {
-                    <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-muted">No claims returned.</AppText>
+                    <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">No claims returned.</p>
                 }
-            </AppPanel>
+            </div>
 @if (GetBridgeClaims(_result).Count > 0)
             {
-                <AppText Typo="AppTypo.h6" Class="tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600"
-                         >
+                <h6 class="tl-typography tl-typography-h6 tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">
                     Bridge IDs (@GetBridgeClaims(_result).Count)
-                </AppText>
-                <AppPanel Class="tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+                </h6>
+                <div class="enr-panel tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                           >
-                    <AppGrid>
+                    <div class="enr-grid">
                         @foreach (var group in GetBridgeClaims(_result))
                         {
                             @foreach (var claim in group.Claims)
                             {
-                                <AppItem xs="12" sm="6" md="4">
+                                <div class="enr-cell enr-cell--tile">
                                     <div>
-                                        <AppText Typo="AppTypo.caption"
-                                                 Class="tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-font-size-xs tl-u-letter-spacing-0-05em">
+                                        <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted tl-u-text-transform-uppercase tl-u-font-size-xs tl-u-letter-spacing-0-05em">
                                             @group.FieldKey
-                                        </AppText>
-                                        <AppText Typo="AppTypo.body2"
-                                                 Class="tl-u-color-tl-text-primary tl-u-font-family-monospace tl-u-font-size-0-85rem">
+                                        </p>
+                                        <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-primary tl-u-font-family-monospace tl-u-font-size-0-85rem">
                                             @claim.Value
-                                        </AppText>
+                                        </p>
                                     </div>
-                                </AppItem>
+                                </div>
                             }
                         }
-                    </AppGrid>
-                </AppPanel>
+                    </div>
+                </div>
             }
-<AppText Typo="AppTypo.h6" Class="tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600"
-                     >
+<h6 class="tl-typography tl-typography-h6 tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">
                 Bridge Hint Preview (@(_result.BridgeHintPreview?.Count ?? 0))
-            </AppText>
+            </h6>
             @if (_result.BridgeHintPreview is { Count: > 0 })
             {
-                <AppPanel Class="tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+                <div class="enr-panel tl-sp-pa-4 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                           >
-                    <AppText Typo="AppTypo.caption" Class="tl-sp-mb-3 tl-u-color-tl-text-muted tl-u-font-size-xs"
-                             >
+                    <p class="tl-typography tl-typography-caption tl-sp-mb-3 tl-u-color-tl-text-muted tl-u-font-size-xs">
                         These bridge IDs would flow to Stage 2 retail providers for precise lookups (cover art, ratings).
-                    </AppText>
+                    </p>
                     <AppTable Dense="true" Striped="true" Hover="true" CardsOn="AppTableCardsMode.Phone"
                                     Class="tl-u-background-transparent tl-u-font-size-0-8rem">
                         <thead>
@@ -365,25 +357,24 @@
                             }
                         </tbody>
                     </AppTable>
-                </AppPanel>
+                </div>
             }
             else
             {
-                <AppPanel Class="tl-sp-pa-3 tl-sp-mb-4 tl-u-background-rgba-249-115-22-0-08 tl-u-border-1px-solid-rgba-249-115-22-0-25 tl-u-border-radius-10px"
+                <div class="enr-panel tl-sp-pa-3 tl-sp-mb-4 tl-u-background-rgba-249-115-22-0-08 tl-u-border-1px-solid-rgba-249-115-22-0-25 tl-u-border-radius-10px"
                           >
                     <div class="tl-flex tl-items-center tl-gap-2">
                         <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Warning" Size="AppIconSize.Control20"
                                  Class="tl-u-color-hex-f97316" />
-                        <AppText Typo="AppTypo.body2" Class="tl-u-color-rgba-248-248-248-0-65 tl-u-font-size-0-8rem">
+                        <p class="tl-typography tl-typography-body2 tl-u-color-rgba-248-248-248-0-65 tl-u-font-size-0-8rem">
                             No bridge hints would flow to Stage 2 - cover art would rely on text search
-                        </AppText>
+                        </p>
                     </div>
-                </AppPanel>
+                </div>
             }
-<AppText Typo="AppTypo.h6" Class="tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600"
-                     >
+<h6 class="tl-typography tl-typography-h6 tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">
                 People (@_result.Persons.Count)
-            </AppText>
+            </h6>
 
             @if (_result.Persons.Count > 0)
             {
@@ -407,9 +398,9 @@
                                         </AppAvatar>
                                     }
                                     <div>
-                                        <AppText Typo="AppTypo.body1" Class="tl-u-color-tl-text-primary tl-u-font-weight-600 tl-u-line-height-1-2">
+                                        <p class="tl-typography tl-typography-body1 tl-u-color-tl-text-primary tl-u-font-weight-600 tl-u-line-height-1-2">
                                             @person.Name
-                                        </AppText>
+                                        </p>
                                         <div class="tl-flex tl-gap-2">
                                             <AppChip T="string" Size="AppSize.Small" Color="AppColor.Default"
                                                      Class="tl-u-height-18px tl-u-font-size-xs">
@@ -438,7 +429,7 @@
                                     @if (!string.IsNullOrEmpty(person.HeadshotUrl))
                                     {
                                         <div class="tl-sp-mb-3">
-                                            <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted">HEADSHOT URL</AppText>
+                                            <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted">HEADSHOT URL</p>
                                             <a href="@person.HeadshotUrl" target="_blank"
                                                class="tl-u-color-tl-status-info tl-u-font-size-0-75rem tl-u-word-break-break-all tl-u-text-decoration-none">
                                                 @person.HeadshotUrl
@@ -448,17 +439,17 @@
                                     @if (!string.IsNullOrEmpty(person.Biography))
                                     {
                                         <div class="tl-sp-mb-2">
-                                            <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-text-muted">BIOGRAPHY</AppText>
-                                            <AppText Typo="AppTypo.body2" Class="tl-u-color-rgba-248-248-248-0-80">
+                                            <p class="tl-typography tl-typography-caption tl-u-color-tl-text-muted">BIOGRAPHY</p>
+                                            <p class="tl-typography tl-typography-body2 tl-u-color-rgba-248-248-248-0-80">
                                                 @person.Biography
-                                            </AppText>
+                                            </p>
                                         </div>
                                     }
                                     @if (string.IsNullOrEmpty(person.Biography) && string.IsNullOrEmpty(person.HeadshotUrl))
                                     {
-                                        <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-muted">
+                                        <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">
                                             No additional detail available.
-                                        </AppText>
+                                        </p>
                                     }
                                 </div>
                             </ChildContent>
@@ -468,19 +459,18 @@
             }
             else
             {
-                <AppPanel Class="tl-sp-pa-3 tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+                <div class="enr-panel tl-sp-pa-3 tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                           >
-                    <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-muted">No people returned.</AppText>
-                </AppPanel>
+                    <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">No people returned.</p>
+                </div>
             }
-<AppText Typo="AppTypo.h6" Class="tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600"
-                     >
+<h6 class="tl-typography tl-typography-h6 tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">
                 Fictional Entities (@_result.FictionalEntities.Count)
-            </AppText>
+            </h6>
 
             @if (_result.FictionalEntities.Count > 0)
             {
-                <AppPanel Class="tl-sp-pa-3 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+                <div class="enr-panel tl-sp-pa-3 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                           >
                     <AppTable Dense="true" Striped="true" Hover="true" CardsOn="AppTableCardsMode.Phone"
                                     Class="tl-u-background-transparent tl-u-font-size-0-8rem">
@@ -511,23 +501,22 @@
                             }
                         </tbody>
                     </AppTable>
-                </AppPanel>
+                </div>
             }
             else
             {
-                <AppPanel Class="tl-sp-pa-3 tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+                <div class="enr-panel tl-sp-pa-3 tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                           >
-                    <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-muted">No fictional entities returned.</AppText>
-                </AppPanel>
+                    <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">No fictional entities returned.</p>
+                </div>
             }
-<AppText Typo="AppTypo.h6" Class="tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600"
-                     >
+<h6 class="tl-typography tl-typography-h6 tl-sp-mb-2 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">
                 Relationships (@_result.Relationships.Count)
-            </AppText>
+            </h6>
 
             @if (_result.Relationships.Count > 0)
             {
-                <AppPanel Class="tl-sp-pa-3 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+                <div class="enr-panel tl-sp-pa-3 tl-sp-mb-4 tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                           >
                     <AppTable Dense="true" Striped="true" Hover="true" CardsOn="AppTableCardsMode.Phone"
                                     Class="tl-u-background-transparent tl-u-font-size-0-8rem">
@@ -578,23 +567,22 @@
                             }
                         </tbody>
                     </AppTable>
-                </AppPanel>
+                </div>
             }
             else
             {
-                <AppPanel Class="tl-sp-pa-3 tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
+                <div class="enr-panel tl-sp-pa-3 tl-sp-mb-4 tl-u-background-rgba-255-255-255-0-03 tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px"
                           >
-                    <AppText Typo="AppTypo.body2" Class="tl-u-color-tl-text-muted">No relationships returned.</AppText>
-                </AppPanel>
+                    <p class="tl-typography tl-typography-body2 tl-u-color-tl-text-muted">No relationships returned.</p>
+                </div>
             }
 <AppExpansionPanels Class="tl-sp-mb-6" Elevation="0">
                 <AppExpansionPanel Class="tl-u-background-tl-divider tl-u-border-1px-solid-tl-border-subtle tl-u-border-radius-10px">
                     <TitleContent>
-                        <AppText Typo="AppTypo.h6"
-                                 Class="tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">
+                        <h6 class="tl-typography tl-typography-h6 tl-u-color-tl-accent-primary tl-u-font-family-app-font-sans tl-u-font-weight-600">
                             Raw Claims -
                             @(_result.ClaimGroups.Sum(g => g.Claims.Count)) total
-                        </AppText>
+                        </h6>
                     </TitleContent>
                     <ChildContent>
                         <AppTable Dense="true" Striped="true" Hover="true" CardsOn="AppTableCardsMode.Phone"

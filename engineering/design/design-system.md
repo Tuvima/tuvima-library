@@ -474,20 +474,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 ### Layout
 
 - `AppCard` - a titled surface with an optional description; for an object or a grouped block, never for a whole settings group.
-- `AppPanel` - a plain bordered surface without a header; a leftover layout piece.
-- `AppContainer` - limits content to a maximum width; a leftover layout piece.
-- `AppStack` - lays children in a row or column with a gap; a leftover layout piece.
-- `AppGrid` - a twelve-column grid container; a leftover layout piece, with `AppItem` as its cell.
-- `AppItem` - one cell of `AppGrid` with a column span per screen size.
-- `AppSpacer` - a flexible gap that pushes neighbors apart in a row.
-- `AppDivider` - a hairline between blocks, horizontal or vertical.
-- `AppLayout` - the outer frame of an old-style page; a leftover layout piece.
-- `AppMainContent` - the main area of an old-style page; a leftover layout piece.
-- `AppAppBar` - the top bar of an old-style page; a leftover layout piece.
 - `AppDrawer` - a side panel that slides in from an edge over or beside the page.
-- `AppDrawerHeader` - the heading area at the top of an `AppDrawer`.
-- `AppThemeProvider` - mounted once by each layout to apply the theme; never placed on a page.
-- `AppText` - text in a named typographic role; a leftover wrapper, since pages use the type jobs directly.
 - `AppDefinitionList` - label and value pairs in a definition list.
 - `AppSettingsGroup` - a settings group: heading, helper line and rows on the page background.
 - `AppSettingRow` - one settings row with label and helper left, control right, and a reserved status line.
@@ -509,8 +496,6 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 
 ### Lists and rows
 
-- `AppList` - a plain list container; a leftover layout piece.
-- `AppListItem` - one row of `AppList`; a leftover layout piece.
 - `AppListCard` - the card of a card grid with icon, name, one line, badges and a footer.
 - `AppTable` - a table that stacks its rows as cards on phones; use it for tabular data.
 - `AppPager` - page buttons shown only when a list is longer than one page.

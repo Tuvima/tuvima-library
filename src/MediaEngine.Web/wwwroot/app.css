@@ -1837,17 +1837,12 @@ input.app-control.tl-input-slot,
 }
 
 .app-card,
-.app-panel,
 .app-table-shell {
     min-width: 0;
     color: var(--tl-text-primary);
     background: var(--tl-bg-surface);
     border: 1px solid var(--tl-border-subtle);
     border-radius: var(--tl-radius-lg);
-}
-
-.app-panel {
-    padding: var(--tl-card-padding);
 }
 
 /* Inside the Settings page frame, --settings-card-padding is set once and every card reads it, whatever its density. */
@@ -1859,16 +1854,8 @@ input.app-control.tl-input-slot,
     padding: var(--settings-card-padding, var(--tl-space-3));
 }
 
-.app-panel--compact {
-    padding: var(--tl-space-3);
-}
-
 .app-card--comfortable {
     padding: var(--settings-card-padding, var(--tl-space-6));
-}
-
-.app-panel--comfortable {
-    padding: var(--tl-space-6);
 }
 
 .app-card--raised {
@@ -2778,8 +2765,8 @@ input.app-control.tl-input-slot,
 /* -- End inline-style utility classes ---------------------------------- */
 
 /* Full-viewport cinematic routes begin behind the fixed application bar.
-   These selectors are global because AppMainContent and AppAppBar render
-   their own component roots outside MainLayout's CSS-isolation scope. */
+   These selectors stay global so they keep the weight they had when the main
+   region and the top bar were drawn outside MainLayout's CSS-isolation scope. */
 .main-content-with-topbar--cinematic.tl-main-content {
     padding-top: 0 !important;
     background: var(--tl-bg-root) !important;

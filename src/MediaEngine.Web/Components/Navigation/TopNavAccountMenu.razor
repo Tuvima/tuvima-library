@@ -63,7 +63,7 @@
                     <TopNavProfileSwitcher ActiveProfileId="@ActiveProfileId" Profiles="@Profiles" />
                 }
 
-                <AppDivider Class="top-nav-account-menu__divider" />
+                <hr class="top-nav-account-menu__divider" />
 
                 @if (CanManageProfiles && !IsKids)
                 {
@@ -143,7 +143,7 @@
 
                 @if (ShowSignOut)
                 {
-                    <AppDivider Class="top-nav-account-menu__divider" />
+                    <hr class="top-nav-account-menu__divider" />
                     <form method="post" action="/auth/logout" class="top-nav-account-menu__signout-form">
                         <AntiforgeryToken />
                         <AppNativeButton Type="submit"

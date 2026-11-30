@@ -96,7 +96,7 @@
     <AppFocusTrap DefaultFocus="true">
     <div class="access-drawer__shell" @onkeydown="HandleDrawerKeyDown">
         <header class="access-drawer__header">
-            <div><AppText Typo="AppTypo.overline">@L["ManagedAccessUsers_UsersAndSignIn"]</AppText><AppText Typo="AppTypo.h6">@DrawerTitle</AppText></div>
+            <div><p class="tl-typography tl-typography-overline">@L["ManagedAccessUsers_UsersAndSignIn"]</p><h6 class="tl-typography tl-typography-h6">@DrawerTitle</h6></div>
             <AppIconButton Icon="@AppMaterialIcons.Filled.Close" AriaLabel="@L["ManagedAccessUsers_CloseUserDrawer"].Value" OnClick="Close" />
         </header>
         <div class="access-drawer__body">
@@ -123,7 +123,7 @@
             else if (_mode == UserDrawerMode.Email && _editing is not null)
             {
                 <section class="access-form-section">
-                    <AppText Typo="AppTypo.subtitle1">@L["ManagedAccessUsers_ChangeEmail"]</AppText>
+                    <p class="tl-typography tl-typography-subtitle1">@L["ManagedAccessUsers_ChangeEmail"]</p>
                     <small>@L["ManagedAccessUsers_ThisIsTheEmailSigns", UserLabel(_editing)]</small>
                     <AppTextField @bind-Value="_email" Label="@L["Common_Email"].Value" FullWidth="true" />
                 </section>
@@ -142,7 +142,7 @@
                 else
                 {
                     <section class="access-form-section">
-                        <AppText Typo="AppTypo.subtitle1">@L["ManagedAccessUsers_SetATemporaryPassword"]</AppText>
+                        <p class="tl-typography tl-typography-subtitle1">@L["ManagedAccessUsers_SetATemporaryPassword"]</p>
                         <small>@L["ManagedAccessUsers_ThisSignsOutEverywhereThey", UserLabel(_editing)]</small>
                         <AppTextField @bind-Value="_temporaryPassword" Label="@L["Common_TemporaryPassword"].Value" HelpText="At least 12 characters, not a common password." FullWidth="true" />
                         <AppButton Label="@L["ApiKeys_Generate"].Value" Size="AppControlSize.Compact" StartIcon="@AppMaterialIcons.Outlined.AutoAwesome" OnClick="GeneratePassword" />

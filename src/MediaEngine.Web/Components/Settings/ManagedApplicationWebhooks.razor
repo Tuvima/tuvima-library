@@ -11,7 +11,7 @@
 <section class="access-form-section application-webhooks">
     <div class="application-webhooks__heading">
         <div>
-            <AppText Typo="AppTypo.subtitle1">@L["ManagedApplicationWebhooks_Webhooks"]</AppText>
+            <p class="tl-typography tl-typography-subtitle1">@L["ManagedApplicationWebhooks_Webhooks"]</p>
             <small>@L["ManagedApplicationWebhooks_SendSignedApplicationEventsTo"]</small>
         </div>
         <AppButton Label="@L["ManagedApplicationWebhooks_AddWebhook"].Value" Size="AppControlSize.Compact" Disabled="@(_loading || _busy || _editing)" OnClick="NewWebhook" />
@@ -95,7 +95,7 @@
     @if (_editing)
     {
         <div class="application-webhook-editor">
-            <AppText Typo="AppTypo.subtitle2">@(_editingId.HasValue ? "Edit webhook" : "New webhook")</AppText>
+            <p class="tl-typography tl-typography-subtitle2">@(_editingId.HasValue ? "Edit webhook" : "New webhook")</p>
             <AppTextField @bind-Value="_url" Label="@L["ManagedApplicationWebhooks_DestinationURL"].Value" HelpText="Use HTTPS. Credentials, query parameters, fragments, loopback addresses, host-local metadata addresses, and link-local addresses are blocked." FullWidth="true" Disabled="@(_loading || _busy)" />
             <div class="application-webhook-events" role="group" aria-label="@L["ManagedApplicationWebhooks_WebhookEventTypes"].Value">
                 <strong>@L["ManagedApplicationWebhooks_EventTypes"]</strong>

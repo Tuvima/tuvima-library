@@ -11,13 +11,6 @@
         gap: 12px;
         margin-bottom: 4px;
     }
-    .gen-label {
-        min-width: 90px;
-        color: var(--tl-text-muted);
-        padding-top: 6px;
-        font-size: var(--tl-type-caption-size);
-        text-align: right;
-    }
     .gen-members {
         display: flex;
         flex-wrap: wrap;

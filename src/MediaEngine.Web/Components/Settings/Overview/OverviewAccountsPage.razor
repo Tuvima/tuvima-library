@@ -23,7 +23,7 @@
     }
     else
     {
-        <AppText Typo="AppTypo.body2">@L["Accounts_Intro"]</AppText>
+        <p class="tl-typography tl-typography-body2">@L["Accounts_Intro"]</p>
         @foreach (var plugin in _plugins)
         {
             @foreach (var connection in plugin.Connections)
@@ -31,11 +31,11 @@
                 var key = KeyOf(plugin.PluginId, connection.Name);
                 <section class="accounts-page__item @_glow.Class(key)" data-account-item="@key" aria-label="@connection.Label">
                     <div class="accounts-page__heading">
-                        <AppText Typo="AppTypo.subtitle1">@connection.Label</AppText>
+                        <p class="tl-typography tl-typography-subtitle1">@connection.Label</p>
                         <AppStatusBadge Text="@(connection.Linked ? L["Accounts_Linked"].Value : L["Accounts_NotLinked"].Value)"
                                         Tone="@(connection.Linked ? AppUiTone.Success : AppUiTone.Neutral)" />
                     </div>
-                    <AppText Typo="AppTypo.body2">@connection.Description</AppText>
+                    <p class="tl-typography tl-typography-body2">@connection.Description</p>
 
                     @if (connection.Linked)
                     {
@@ -47,10 +47,10 @@
                     else if (_codes.TryGetValue(key, out var pending))
                     {
                         <div class="accounts-page__code" data-account-code>
-                            <AppText Typo="AppTypo.body2">@L["Accounts_CodeIntro", pending.VerificationUrl]</AppText>
+                            <p class="tl-typography tl-typography-body2">@L["Accounts_CodeIntro", pending.VerificationUrl]</p>
                             <strong class="accounts-page__user-code" data-account-user-code>@pending.UserCode</strong>
-                            <AppText Typo="AppTypo.caption">@L["Accounts_CodeWaiting"]</AppText>
-                            <AppText Typo="AppTypo.caption">@L["Accounts_CodeExpires", Math.Max(1, pending.ExpiresInSeconds / 60)]</AppText>
+                            <p class="tl-typography tl-typography-caption">@L["Accounts_CodeWaiting"]</p>
+                            <p class="tl-typography tl-typography-caption">@L["Accounts_CodeExpires", Math.Max(1, pending.ExpiresInSeconds / 60)]</p>
                         </div>
                         <div class="accounts-page__actions">
                             <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" OnClick="@(() => CancelSignIn(key))">@L["Accounts_Cancel"]</AppButton>

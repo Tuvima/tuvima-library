@@ -19,8 +19,8 @@
 
         @* Work info *@
         <div class="adapt-info">
-            <AppText Typo="AppTypo.subtitle2" Class="tl-u-font-weight-600">@Node.label</AppText>
-            <AppStack Row="true" AlignItems="AppAlignItems.Center" Spacing="1">
+            <p class="tl-typography tl-typography-subtitle2 tl-u-font-weight-600">@Node.label</p>
+            <div class="tl-flex tl-items-center tl-gap-1">
                 @if (Node.year.HasValue)
                 {
                     <AppChip T="string" Size="AppSize.Small" Variant="AppVariant.Outlined"
@@ -38,11 +38,11 @@
                 }
                 @if (!string.IsNullOrWhiteSpace(Node.relationship_to_parent))
                 {
-                    <AppText Typo="AppTypo.caption" Class="tl-u-color-hex-888 tl-u-font-size-xs">
+                    <p class="tl-typography tl-typography-caption tl-u-color-hex-888 tl-u-font-size-xs">
                         (@RelationshipText)
-                    </AppText>
+                    </p>
                 }
-            </AppStack>
+            </div>
         </div>
     </div>
 @if (Node.children.Count > 0)

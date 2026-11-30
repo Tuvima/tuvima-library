@@ -21,7 +21,7 @@
             <SettingsSaveBar @ref="_saveBar" Saving="@_saving" Disabled="@(!IsValid)" Error="@_saveError" OnSave="SaveAsync" />
             @if (_overrideCount > 0)
             {
-                <AppText Typo="AppTypo.caption" Color="AppColor.Secondary" Class="tl-sp-mt-2">@OverrideNote()</AppText>
+                <p class="tl-typography tl-typography-caption tl-color-secondary tl-sp-mt-2">@OverrideNote()</p>
             }
         }
     </AppSettingsGroup>

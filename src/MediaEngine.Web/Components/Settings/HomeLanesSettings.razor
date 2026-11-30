@@ -48,7 +48,7 @@
                                       Description="@L["HomeLanesSettings_CollectionsShownHereForEveryone"].Value">
                     @if (_settings.Shared.Count == 0)
                     {
-                        <AppText Typo="AppTypo.body2" Color="AppColor.Secondary">@L["HomeLanesSettings_NoSharedLaneIsShown"]</AppText>
+                        <p class="tl-typography tl-typography-body2 tl-color-secondary">@L["HomeLanesSettings_NoSharedLaneIsShown"]</p>
                     }
                     @for (var index = 0; index < _settings.Shared.Count; index++)
                     {

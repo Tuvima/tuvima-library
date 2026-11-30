@@ -1,35 +1,5 @@
 namespace MediaEngine.Web.Components.Shared;
 
-public enum AppAlignItems
-{
-    Baseline = 0,
-    Center = 1,
-    Start = 2,
-    End = 3,
-    Stretch = 4,
-}
-
-public enum AppJustify
-{
-    FlexStart = 0,
-    Center = 1,
-    FlexEnd = 2,
-    SpaceBetween = 3,
-    SpaceAround = 4,
-    SpaceEvenly = 5,
-}
-
-public enum AppAlign
-{
-    Inherit = 0,
-    Left = 1,
-    Center = 2,
-    Right = 3,
-    Justify = 4,
-    Start = 5,
-    End = 6,
-}
-
 public enum AppPosition
 {
     Bottom = 0,
