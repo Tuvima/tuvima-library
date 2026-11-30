@@ -10329,11 +10329,6 @@ MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.LibraryItemsRemove
   AssetIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
   GroupIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=nullable | accessors=get,init
 
-MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.ManualMetadataHarvestedEvent
-  EntityId: System.Guid | nullability=not-null | accessors=get,init
-  ProviderName: System.String | nullability=not-null | accessors=get,init
-  UpdatedFields: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.MediaAddedEvent
   WorkId: System.Guid | nullability=not-null | accessors=get,init
   CollectionId: System.Guid? | nullability=nullable | accessors=get,init
