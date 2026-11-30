@@ -1,0 +1,1074 @@
+# Every Engine action: verb, address as mapped, permission rule, rate limit (tab separated).
+# Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
+# Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
+# Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
+# 1069 actions
+ANY	/application-events	policy authenticated_user	application-events
+ANY	/application-events/negotiate	policy authenticated_user	application-events
+ANY	/health	policy administrator	-
+ANY	/health/live	anonymous	-
+ANY	/health/ready	policy administrator	-
+ANY	/intercom	anonymous	intercom
+ANY	/intercom/negotiate	anonymous	intercom
+DELETE	/access/admin-unlock	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=False)	-
+DELETE	/access/applications/{applicationId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+DELETE	/access/applications/{applicationId:guid}/credentials/{credentialId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+DELETE	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+DELETE	/access/devices/{deviceId:guid}	policy human_self_service	-
+DELETE	/access/devices/{deviceId:guid}/learned-limits	policy human_self_service	-
+DELETE	/access/households/{householdId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+DELETE	/access/profiles/{profileId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+DELETE	/access/profiles/{profileId:guid}/avatar	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+DELETE	/access/self-service/external-logins/{loginId:guid}	policy human_self_service	-
+DELETE	/access/sessions/{sessionId:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
+DELETE	/access/users/{userId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+DELETE	/ai/benchmark	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+DELETE	/ai/models/{role}/download	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+DELETE	/api/v1/activity/	policy human_self_service	-
+DELETE	/api/v1/companion/session	policy authenticated_user	-
+DELETE	/api/v1/devices/current/downloads/photos/{itemId:guid}	policy authenticated_user + policy authenticated_user	-
+DELETE	/api/v1/devices/current/downloads/{variantId:guid}	policy authenticated_user + policy authenticated_user	-
+DELETE	/api/v1/devices/{deviceId:guid}	policy authenticated_user	-
+DELETE	/api/v1/display/artwork/links/{linkId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+DELETE	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
+DELETE	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides/{assetId:guid}/{chapterIndex:int}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+DELETE	/api/v1/player/queue/items/{queueItemId:guid}	policy authenticated_user	-
+DELETE	/api/v1/profile-state/reactions/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
+DELETE	/api/v1/profile-state/saved/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
+DELETE	/api/v1/taste/items/{group}/{**value}	policy human_self_service	-
+DELETE	/api/v1/vault/images/galleries/{galleryId:guid}	policy authenticated_user	-
+DELETE	/auth/passkeys/{credentialId}	policy human_self_service	-
+DELETE	/auth/sessions/others	policy human_self_service	-
+DELETE	/auth/sessions/{sessionId:guid}	policy human_self_service	-
+DELETE	/backup/destinations/{destinationId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+DELETE	/collections/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+DELETE	/collections/{id:guid}/artwork/{slot}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+DELETE	/collections/{id:guid}/items/{itemId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+DELETE	/collections/{id:guid}/personal-media/{sourceId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+DELETE	/collections/{id:guid}/set	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+DELETE	/imports/uploads/{uploadId:guid}	policy administrator	-
+DELETE	/library/editor-subjects/things/{id:guid}	policy administrator	-
+DELETE	/library/items/recycle-bin/{id:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+DELETE	/metadata/artwork/{variantId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+DELETE	/notifications/channels/{channelId}	policy administrator	-
+DELETE	/plugins/{pluginId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+DELETE	/plugins/{pluginId}/connection/{name}	policy human_self_service	-
+DELETE	/plugins/{pluginId}/page/items/{key}/{itemId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+DELETE	/plugins/{pluginId}/secrets/{name}	policy administrator	-
+DELETE	/profiles/{id:guid}/avatar	policy human_self_service	-
+DELETE	/reader/bookmarks/{id:guid}	policy authenticated_user	-
+DELETE	/reader/highlights/{id:guid}	policy authenticated_user	-
+DELETE	/reader/page-bookmarks/{id:guid}	policy authenticated_user	-
+DELETE	/settings/media-types/{key}	policy administrator	-
+DELETE	/settings/providers/{name}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+DELETE	/settings/providers/{name}/credentials	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+DELETE	/settings/security/auth/providers/{providerId}	policy administrator	-
+DELETE	/settings/stashbox/servers/{serverId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+DELETE	/settings/stashbox/servers/{serverId}/key	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+DELETE	/settings/tools/{id}/install	policy administrator	-
+DELETE	/view/admin/intake/rejected/{id:guid}	policy authenticated_user + policy administrator	-
+DELETE	/view/admin/profiles/{profileId:guid}/sources/{sourceId:guid}	policy authenticated_user + policy administrator	-
+DELETE	/view/admin/shared/sources/{sourceId:guid}	policy authenticated_user + policy administrator	-
+DELETE	/view/correspondents/{id:guid}	policy authenticated_user	-
+DELETE	/view/document-fields/{id:guid}	policy authenticated_user	-
+DELETE	/view/document-rules/{id:guid}	policy authenticated_user	-
+DELETE	/view/document-types/{id:guid}	policy authenticated_user	-
+DELETE	/view/faces/	policy authenticated_user	-
+DELETE	/view/faces/groups/{personId:guid}	policy authenticated_user	-
+DELETE	/view/faces/{faceId:guid}	policy authenticated_user	-
+DELETE	/view/galleries/{id:guid}	policy authenticated_user	-
+DELETE	/view/galleries/{id:guid}/items	policy authenticated_user	-
+DELETE	/view/tags/{id:guid}	policy authenticated_user	-
+GET	/access/admin-unlock	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=False)	-
+GET	/access/applications/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/applications/integration-health	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/applications/permissions	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/applications/presets	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/applications/{applicationId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/applications/{applicationId:guid}/webhooks/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/applications/{applicationId:guid}/webhooks/event-types	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}/attempts	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/devices/	policy human_self_service	-
+GET	/access/devices/{deviceId:guid}/video-options	policy human_self_service	-
+GET	/access/households	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.read)	-
+GET	/access/households/{householdId:guid}/kid-settings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.read)	-
+GET	/access/households/{householdId:guid}/libraries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.read)	-
+GET	/access/libraries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.read)	-
+GET	/access/profiles/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.read)	-
+GET	/access/profiles/{profileId:guid}/admin-protection	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.read)	-
+GET	/access/self-service/	policy human_self_service	-
+GET	/access/self-service/external-logins	policy human_self_service	-
+GET	/access/self-service/notices	policy human_self_service	-
+GET	/access/sessions/	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
+GET	/access/users/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.read)	-
+GET	/access/users/{userId:guid}/deletion-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+GET	/activity/by-types	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=system.activity.read)	-
+GET	/activity/log	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=system.activity.read)	-
+GET	/activity/recent	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=system.activity.read)	-
+GET	/activity/stats	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=system.activity.read)	-
+GET	/activity/summary	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.history.read)	-
+GET	/ai/config	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+GET	/ai/enrichment/progress	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
+GET	/ai/models	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
+GET	/ai/profile	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
+GET	/ai/resources	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
+GET	/ai/status	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
+GET	/ai/usage	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
+GET	/api/v1/activity/	policy authenticated_user	-
+GET	/api/v1/activity/artwork/{key}	policy authenticated_user	-
+GET	/api/v1/activity/delete-preview	policy human_self_service	-
+GET	/api/v1/activity/export.csv	policy human_self_service	-
+GET	/api/v1/activity/periods	policy authenticated_user	-
+GET	/api/v1/activity/recent	policy authenticated_user	-
+GET	/api/v1/activity/summary	policy authenticated_user	-
+GET	/api/v1/collections/	policy authenticated_user	-
+GET	/api/v1/collections/playlists	policy authenticated_user	-
+GET	/api/v1/collections/{id:guid}	policy authenticated_user	-
+GET	/api/v1/collections/{id:guid}/items	policy authenticated_user	-
+GET	/api/v1/companion/context	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/companion/devices	policy authenticated_user	-
+GET	/api/v1/companion/session	policy authenticated_user	-
+GET	/api/v1/details/show/{id:guid}/next-episodes	policy authenticated_user	-
+GET	/api/v1/details/{entityType}/{id:guid}	policy authenticated_user	-
+GET	/api/v1/devices/	policy authenticated_user	-
+GET	/api/v1/devices/current/downloads	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/devices/current/playback-preferences	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/devices/current/profiles	policy authenticated_user	-
+GET	/api/v1/display/artwork	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=artwork.read)	-
+GET	/api/v1/display/artwork/assets	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=artwork.read)	-
+GET	/api/v1/display/artwork/assets/{assetId:guid}/content	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=artwork.read)	-
+GET	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=artwork.read)	-
+GET	/api/v1/display/artwork/media-assets/{assetId:guid}/effective-cover	policy authenticated_user	-
+GET	/api/v1/display/artwork/universes/{collectionId:guid}/entities	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=artwork.read)	-
+GET	/api/v1/display/artwork/works/{workId:guid}/effective	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=artwork.read)	-
+GET	/api/v1/display/browse	policy authenticated_user	-
+GET	/api/v1/display/browse/libraries	policy authenticated_user	-
+GET	/api/v1/display/continue	policy authenticated_user	-
+GET	/api/v1/display/contributor-shelves	policy authenticated_user	-
+GET	/api/v1/display/grid-preferences/	policy authenticated_user	-
+GET	/api/v1/display/grids/{lane}/{shelfKey}	policy authenticated_user	-
+GET	/api/v1/display/groups/{groupId:guid}	policy authenticated_user	-
+GET	/api/v1/display/hero-settings/	policy authenticated_user	-
+GET	/api/v1/display/home	policy authenticated_user	-
+GET	/api/v1/display/lanes/{place}	policy authenticated_user	-
+GET	/api/v1/display/recent	policy authenticated_user	-
+GET	/api/v1/display/search	policy authenticated_user	-
+GET	/api/v1/display/shelves/{shelfKey}	policy authenticated_user	-
+GET	/api/v1/editor-bookmarks/families/{workId:guid}	policy administrator	-
+GET	/api/v1/editor-bookmarks/titles/{workId:guid}	policy administrator	-
+GET	/api/v1/extras/{id:guid}	policy authenticated_user	-
+GET	/api/v1/extras/{id:guid}/file	policy authenticated_user	streaming
+GET	/api/v1/extras/{id:guid}/thumbnail	policy authenticated_user	-
+GET	/api/v1/nsfw/status	policy human_self_service	-
+GET	/api/v1/pairing/review/{userCode}	policy dashboard_interactive	-
+GET	/api/v1/playback/diagnostics	policy authenticated_user	-
+GET	/api/v1/playback/encode/jobs	policy authenticated_user	-
+GET	/api/v1/playback/video-options	policy authenticated_user	-
+GET	/api/v1/playback/{assetId:guid}/manifest	policy authenticated_user	-
+GET	/api/v1/playback/{assetId:guid}/offline/{variantId:guid}	policy authenticated_user	streaming
+GET	/api/v1/player/audiobooks/{workId:guid}/bookmarks	policy authenticated_user	-
+GET	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides	policy authenticated_user	-
+GET	/api/v1/player/audiobooks/{workId:guid}/history	policy authenticated_user	-
+GET	/api/v1/player/bookmarks/{bookmarkId:guid}/frame	policy authenticated_user	-
+GET	/api/v1/player/capabilities	policy authenticated_user	-
+GET	/api/v1/player/state	policy authenticated_user	-
+GET	/api/v1/profile-state/reactions	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/profile-state/reactions/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/profile-state/saved	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/profile-state/saved/finished	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/profile-state/saved/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/profiles/{profileId:guid}/vault-sections	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+GET	/api/v1/progress/journey	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/progress/status/{entityType}/{targetId:guid}	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/progress/status/{entityType}/{targetId:guid}/history	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/progress/{assetId:guid}	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/supporting-files/titles/{titleId:guid}	policy authenticated_user	-
+GET	/api/v1/taste/	policy authenticated_user	-
+GET	/api/v1/universe/{qid}	policy authenticated_user	-
+GET	/api/v1/vault/activity	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+GET	/api/v1/vault/artwork/{artworkId:guid}	policy authenticated_user	-
+GET	/api/v1/vault/folders	policy authenticated_user	-
+GET	/api/v1/vault/images/	policy authenticated_user	-
+GET	/api/v1/vault/images/galleries	policy authenticated_user	-
+GET	/api/v1/vault/images/galleries/{galleryId:guid}	policy authenticated_user	-
+GET	/api/v1/vault/images/tags	policy authenticated_user	-
+GET	/api/v1/vault/images/trash	policy authenticated_user	-
+GET	/api/v1/vault/images/{imageId:guid}	policy authenticated_user	-
+GET	/api/v1/vault/images/{imageId:guid}/preview	policy authenticated_user	view_images
+GET	/api/v1/vault/images/{imageId:guid}/thumbnail	policy authenticated_user	view_images
+GET	/api/v1/vault/items/{assetId:guid}/match	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/api/v1/vault/libraries/	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+GET	/api/v1/vault/performers	policy authenticated_user	-
+GET	/api/v1/vault/restored-bookmarks	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+GET	/api/v1/vault/scenes	policy authenticated_user	-
+GET	/api/v1/vault/scenes/{assetId:guid}	policy authenticated_user	-
+GET	/api/v1/vault/studios	policy authenticated_user	-
+GET	/api/v1/vault/tags	policy authenticated_user	-
+GET	/api/v1/view/galleries	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/galleries/{id:guid}/items	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/items/{id:guid}	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/items/{id:guid}/original	policy authenticated_user + policy authenticated_user	streaming
+GET	/api/v1/view/items/{id:guid}/playback	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/items/{id:guid}/preview	policy authenticated_user + policy authenticated_user	view_images
+GET	/api/v1/view/items/{id:guid}/thumbnail	policy authenticated_user + policy authenticated_user	view_images
+GET	/api/v1/view/people	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/people/{key}/items	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/places	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/places/{key}/items	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/timeline	policy authenticated_user + policy authenticated_user	-
+GET	/approvals/	policy administrator	-
+GET	/assets/{id:guid}/capabilities	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
+GET	/auth/bootstrap/status	policy dashboard_service	-
+GET	/auth/confirm/recent	policy human_self_service	-
+GET	/auth/passkeys	policy human_self_service	-
+GET	/auth/sessions	policy human_self_service	-
+GET	/auth/sign-in-methods	policy dashboard_service	-
+GET	/auth/this-computer	policy dashboard_service	-
+GET	/backup/destinations/{destinationId}/backups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
+GET	/backup/settings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
+GET	/capabilities/summary	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
+GET	/cast/v1/{grant}/hls/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
+GET	/cast/v1/{grant}/media	anonymous	streaming
+GET	/cast/v1/{grant}/poster	anonymous	streaming
+GET	/cast/v1/{grant}/text/{trackId:guid}	anonymous	streaming
+GET	/collections/	policy authenticated_user	-
+GET	/collections/artist-detail-by-name	policy authenticated_user	-
+GET	/collections/catalog	policy authenticated_user	-
+GET	/collections/content-groups	policy authenticated_user	-
+GET	/collections/entity-field-values/{field}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/field-values/{field}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/managed	policy authenticated_user	-
+GET	/collections/media-lookup	policy authenticated_user	-
+GET	/collections/packs	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/parents	policy authenticated_user	-
+GET	/collections/personal-media/galleries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/search	policy authenticated_user	-
+GET	/collections/system-view-detail	policy authenticated_user	-
+GET	/collections/system-views	policy authenticated_user	-
+GET	/collections/{collectionId:guid}/group-detail	policy authenticated_user	-
+GET	/collections/{id:guid}/artwork/{slot}	policy authenticated_user	-
+GET	/collections/{id:guid}/children	policy authenticated_user	-
+GET	/collections/{id:guid}/items	policy authenticated_user	-
+GET	/collections/{id:guid}/list	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/{id:guid}/pack-file	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/{id:guid}/parent	policy authenticated_user	-
+GET	/collections/{id:guid}/personal-media	policy authenticated_user	-
+GET	/collections/{id:guid}/placements	policy authenticated_user	-
+GET	/collections/{id:guid}/related	policy authenticated_user	-
+GET	/collections/{id:guid}/summary	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/artwork	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/categories	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/context	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/details	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/enrichment	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/entities	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/artwork	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/context	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/details	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/enrichment	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/history	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/sources	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/entities/{id:guid}/timeline	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/history	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/sources	policy authenticated_user	-
+GET	/entity-editor/universes/{qid}/timeline	policy authenticated_user	-
+GET	/imports/uploads/{uploadId:guid}	policy administrator	-
+GET	/ingestion/import-folder/waiting	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
+GET	/ingestion/media-groups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
+GET	/ingestion/media-groups/{groupId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.history.read)	-
+GET	/ingestion/media-groups/{groupId:guid}/children	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.history.read)	-
+GET	/ingestion/presentation	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
+GET	/ingestion/queue-progress	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
+GET	/ingestion/recent-additions	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.history.read)	-
+GET	/ingestion/refresh-schedule/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
+GET	/ingestion/refresh-schedule/{entityType}/{entityId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
+GET	/ingestion/watch-folder	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
+GET	/library/activity/runs	policy administrator	-
+GET	/library/activity/runs/{entryId:guid}/groups	policy administrator	-
+GET	/library/activity/titles	policy administrator	-
+GET	/library/areas/{area}/readiness	policy authenticated_user	-
+GET	/library/editor-quick-facts/{id:guid}	policy administrator	-
+GET	/library/editor-subjects/universes/{qid}	policy administrator	-
+GET	/library/editor-subjects/universes/{qid}/things	policy administrator	-
+GET	/library/editor-subjects/{id:guid}	policy administrator	-
+GET	/library/editor-subjects/{id:guid}/history	policy administrator	-
+GET	/library/editor-subjects/{id:guid}/series-titles	policy administrator	-
+GET	/library/excluded-files/	policy administrator	-
+GET	/library/first-checks/	policy administrator	-
+GET	/library/items/editor-suggestions/{field}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/library/items/recycle-bin/summary	policy human_self_service	-
+GET	/library/items/{entityId:guid}/editor-preferences/{profileId:guid}	policy authenticated_user	-
+GET	/library/items/{entityId:guid}/explicit	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+GET	/library/items/{entityId:guid}/history	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
+GET	/library/items/{entityId:guid}/video-identify	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+GET	/library/items/{entityId:guid}/video-order	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+GET	/library/items/{entityId:guid}/video-series	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+GET	/library/items/{entityId}/detail	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
+GET	/library/items/{id:guid}/move-destinations	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+GET	/library/libraries/{libraryId:guid}/activity	policy administrator	-
+GET	/library/libraries/{libraryId}/folder-titles	policy administrator	-
+GET	/library/overview	policy administrator	-
+GET	/library/portraits/{portraitId:guid}	policy authenticated_user	-
+GET	/library/unmatched/libraries/{libraryId}	policy administrator	-
+GET	/library/works	policy authenticated_user	-
+GET	/logs/retention	policy administrator	-
+GET	/logs/technical	policy administrator	-
+GET	/maintenance/retag-sweep/state	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
+GET	/metadata/assets/{assetId:guid}/artwork-writeback	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/assets/{assetId:guid}/file-write	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/canonical/{entityId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/claims/{entityId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/conflicts	policy administrator	-
+GET	/metadata/editor-config	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/artwork	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/artwork/{scopeId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/artwork/{scopeId}/provider-candidates/{role}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
+GET	/metadata/{entityId:guid}/artwork/{scopeId}/video-frames	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+GET	/metadata/{entityId:guid}/current-match	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/current-wikidata	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/editor-context	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/editor-nav/level	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/file-coverage	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/file-sorting	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/folder-tree	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/match-context	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/match-music/releases	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+GET	/metadata/{entityId:guid}/match-music/releases/{releaseId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+GET	/metadata/{entityId:guid}/match-setup	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/match-siblings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/navigator	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/owned-children	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/owned-children/selection-snapshot	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/rematch-children	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/search-cache	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/series-placement	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/supporting-files/{supportingFileId:guid}/editor	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/supporting-files/{supportingFileId:guid}/history	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/supporting-files/{supportingFileId:guid}/suggest-details	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/tv-match-browser/shows	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/tv-match-browser/shows/{seriesId}/absolute/{absoluteNumber:int}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/tv-match-browser/shows/{seriesId}/seasons	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/tv-match-browser/shows/{seriesId}/seasons/{seasonNumber:int}/episodes	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/tvdb-match/order-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/tvdb-match/previews/{token}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/tvdb-match/{scopeId}/candidates	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/video-frames/{scopeId}/{index:int}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/work-versions	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{qid}/aliases	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/network/app-addresses	policy human_self_service	-
+GET	/network/outside-address	policy dashboard_service	-
+GET	/network/outside-sign-ins	policy administrator	-
+GET	/network/remote-check	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.status.read)	-
+GET	/network/status	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.status.read)	-
+GET	/notifications/	policy administrator	-
+GET	/notifications/channel-types	policy administrator	-
+GET	/notifications/channels/{channelId}	policy administrator	-
+GET	/notifications/mail-server	policy administrator	-
+GET	/notifications/settings	policy administrator	-
+GET	/operations/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
+GET	/operations/summary	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
+GET	/operations/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.history.read)	-
+GET	/persons/	policy authenticated_user	-
+GET	/persons/by-collection/{collectionId:guid}	policy authenticated_user	-
+GET	/persons/by-work/{workId:guid}	policy authenticated_user	-
+GET	/persons/presence	policy authenticated_user	-
+GET	/persons/role-counts	policy authenticated_user	-
+GET	/persons/{id:guid}	policy authenticated_user	-
+GET	/persons/{id:guid}/aliases	policy authenticated_user	-
+GET	/persons/{id:guid}/headshot	policy authenticated_user	-
+GET	/persons/{id:guid}/library-credits	policy authenticated_user	-
+GET	/persons/{id:guid}/works	policy authenticated_user	-
+GET	/playback/playing-now/	policy administrator	-
+GET	/plugin-host/v1/records/{collection}/{key}	anonymous	-
+GET	/plugin-host/v1/whoami	anonymous	-
+GET	/plugin-pages/menu	policy human_self_service	-
+GET	/plugin-pages/{pluginId}/{pageKey}	policy human_self_service	-
+GET	/plugin-services/operations	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugin-sources/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/plugin-sources/compare	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/plugin-sources/{name}/switch-off-impact	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/plugins/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/connections	policy human_self_service	-
+GET	/plugins/directory	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/people-actions	policy administrator	-
+GET	/plugins/restore-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}/activity	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}/dependencies	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}/file	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}/jobs	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.jobs.read)	-
+GET	/plugins/{pluginId}/libraries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}/manifest	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}/page	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}/removal-impact	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/plugins/{pluginId}/removal-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+GET	/plugins/{pluginId}/secrets	policy administrator	-
+GET	/profiles/	policy human_self_service	-
+GET	/profiles/{id:guid}	policy human_self_service	-
+GET	/profiles/{id:guid}/avatar	policy human_self_service	-
+GET	/profiles/{id:guid}/overview	policy human_self_service	-
+GET	/profiles/{id:guid}/sequence-preferences/missing-items	policy human_self_service	-
+GET	/profiles/{id:guid}/settings/playback	policy human_self_service	-
+GET	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
+GET	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
+GET	/providers/catalogue	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/read/resolve/{workId:guid}	policy authenticated_user	-
+GET	/read/{assetId:guid}/file	policy authenticated_user	reader_files
+GET	/read/{assetId:guid}/format	policy authenticated_user	-
+GET	/read/{assetId:guid}/metadata	policy authenticated_user	-
+GET	/read/{assetId:guid}/next	policy authenticated_user	-
+GET	/read/{assetId:guid}/pages	policy authenticated_user	reader_files
+GET	/read/{assetId:guid}/pages/{page:int}	policy authenticated_user	reader_files
+GET	/read/{assetId:guid}/search	policy authenticated_user	-
+GET	/read/{assetId:guid}/toc	policy authenticated_user	-
+GET	/reader/{assetId:guid}/bookmarks	policy authenticated_user	-
+GET	/reader/{assetId:guid}/highlights	policy authenticated_user	-
+GET	/reader/{assetId:guid}/page-bookmarks	policy authenticated_user	-
+GET	/reader/{assetId:guid}/statistics	policy authenticated_user	-
+GET	/review/count	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
+GET	/review/pending	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
+GET	/review/queue	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
+GET	/review/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
+GET	/settings/hydration	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
+GET	/settings/libraries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.status.read)	-
+GET	/settings/libraries/folders/jobs	policy administrator	-
+GET	/settings/libraries/folders/jobs/{operationId:guid}	policy administrator	-
+GET	/settings/libraries/folders/jobs/{operationId:guid}/log/export	policy administrator	-
+GET	/settings/libraries/view-summary	policy administrator	-
+GET	/settings/library-kinds	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.status.read)	-
+GET	/settings/media-types	policy human_self_service	-
+GET	/settings/network/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.status.read)	-
+GET	/settings/notices/	policy administrator	-
+GET	/settings/ocr/	policy administrator	-
+GET	/settings/organization-template	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.status.read)	-
+GET	/settings/pipelines	policy administrator	-
+GET	/settings/pipelines/defaults	policy administrator	-
+GET	/settings/pipelines/options	policy administrator	-
+GET	/settings/playback/capacity	policy administrator	-
+GET	/settings/playback/hardware	policy administrator	-
+GET	/settings/playback/scrub-previews/	policy administrator	-
+GET	/settings/providers	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/settings/providers/health	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.status.read)	-
+GET	/settings/providers/{name}/icon	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.status.read)	-
+GET	/settings/security/auth	policy administrator	-
+GET	/settings/server-folders/roots	policy administrator	-
+GET	/settings/server-general	policy administrator	-
+GET	/settings/server-identity	policy administrator	-
+GET	/settings/stashbox/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/settings/tools/	policy administrator	-
+GET	/settings/transcoding	policy administrator	-
+GET	/settings/ui/library-preferences	policy human_self_service	-
+GET	/settings/ui/profile/{profileId}	policy human_self_service	-
+GET	/settings/ui/resolved	policy human_self_service	-
+GET	/settings/vault-libraries/	policy authenticated_user	-
+GET	/settings/vault-libraries/destination	policy authenticated_user	-
+GET	/settings/vault-moves/	policy authenticated_user	-
+GET	/settings/vault-moves/{id:guid}	policy authenticated_user	-
+GET	/settings/writeback/artwork	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.status.read)	-
+GET	/settings/writeback/failed	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.status.read)	-
+GET	/settings/writeback/schedule	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.status.read)	-
+GET	/setup/v1/libraries	policy dashboard_service	-
+GET	/setup/v1/library-kinds	policy dashboard_service	-
+GET	/setup/v1/locale	policy dashboard_service	-
+GET	/setup/v1/readiness	policy dashboard_service	-
+GET	/setup/v1/server-folders/roots	policy dashboard_service	-
+GET	/setup/v1/server-identity	policy dashboard_service	-
+GET	/setup/v1/status	policy dashboard_service	-
+GET	/setup/v1/tools	policy dashboard_service	-
+GET	/stream/artwork/{variantId:guid}	policy authenticated_user	-
+GET	/stream/entity/{entityType}/{entityId:guid}/cover	policy authenticated_user	-
+GET	/stream/hls/{grant}/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
+GET	/stream/{assetId:guid}	policy authenticated_user	streaming
+GET	/stream/{assetId:guid}/background	policy authenticated_user	-
+GET	/stream/{assetId:guid}/cover	policy authenticated_user	-
+GET	/stream/{assetId:guid}/cover-thumb	policy authenticated_user	-
+GET	/stream/{assetId:guid}/logo	policy authenticated_user	-
+GET	/stream/{assetId:guid}/lyrics	policy authenticated_user	-
+GET	/stream/{assetId:guid}/plugin-actions	policy authenticated_user	-
+GET	/stream/{assetId:guid}/scrub/index.json	policy authenticated_user	streaming
+GET	/stream/{assetId:guid}/scrub/{sheet}	policy authenticated_user	streaming
+GET	/stream/{assetId:guid}/subtitles	policy authenticated_user	-
+GET	/stream/{assetId:guid}/subtitles/embedded/{streamIndex:int}	policy authenticated_user	-
+GET	/stream/{assetId:guid}/text-tracks	policy authenticated_user	-
+GET	/stream/{assetId:guid}/text-tracks/alternatives	policy authenticated_user	-
+GET	/stream/{assetId:guid}/text-tracks/alternatives/preview	policy authenticated_user	-
+GET	/stream/{assetId:guid}/text-tracks/refresh	policy authenticated_user	-
+GET	/stream/{assetId:guid}/text-tracks/refresh/{operationId:guid}	policy authenticated_user	-
+GET	/stream/{assetId:guid}/text-tracks/sources	policy authenticated_user	-
+GET	/stream/{assetId:guid}/text-tracks/{trackId:guid}	policy authenticated_user	-
+GET	/system/activity-status	DenyAnonymousAuthorization + HumanOrApplicationPermission(Permission=system.activity.read)	-
+GET	/system/backups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
+GET	/system/backups/state	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
+GET	/system/backups/{fileName}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
+GET	/system/data-store-version	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
+GET	/system/development-tools	policy effective_administrator	-
+GET	/system/readiness	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=system.status.read)	-
+GET	/system/resources	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=system.status.read)	-
+GET	/system/scheduled-tasks	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=system.status.read)	-
+GET	/system/status	anonymous	-
+GET	/universe/{qid}	policy authenticated_user	-
+GET	/universe/{qid}/adaptations	policy authenticated_user	-
+GET	/universe/{qid}/also-appears-in	policy authenticated_user	-
+GET	/universe/{qid}/cast	policy authenticated_user	-
+GET	/universe/{qid}/family-tree	policy authenticated_user	-
+GET	/universe/{qid}/graph	policy authenticated_user	-
+GET	/universe/{qid}/lore-delta	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
+GET	/universe/{qid}/lore-sources	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+GET	/universe/{qid}/overview	policy authenticated_user	-
+GET	/universe/{qid}/paths	policy authenticated_user	-
+GET	/universe/{qid}/things/{id:guid}	policy authenticated_user	-
+GET	/universes	policy authenticated_user	-
+GET	/view/admin/duplicates	policy authenticated_user + policy administrator	-
+GET	/view/admin/intake/layout	policy authenticated_user + policy administrator	-
+GET	/view/admin/intake/{kind}	policy authenticated_user + policy administrator	-
+GET	/view/admin/intake/{kind}/activity	policy authenticated_user + policy administrator	-
+GET	/view/admin/missing-files	policy authenticated_user + policy administrator	-
+GET	/view/admin/profiles/{profileId:guid}/sources	policy authenticated_user + policy administrator	-
+GET	/view/admin/shared/sources	policy authenticated_user + policy administrator	-
+GET	/view/admin/tidy/{sourceId:guid}	policy authenticated_user + policy administrator	-
+GET	/view/assets	policy authenticated_user	-
+GET	/view/assets/added-by	policy authenticated_user	-
+GET	/view/assets/on-this-day	policy authenticated_user	-
+GET	/view/assets/timeline-index	policy authenticated_user	-
+GET	/view/catalogue	policy authenticated_user	-
+GET	/view/document-rules	policy authenticated_user	-
+GET	/view/documents/export	policy authenticated_user	-
+GET	/view/documents/inbox-summary	policy authenticated_user	-
+GET	/view/faces/groups	policy authenticated_user	-
+GET	/view/faces/groups/{personId:guid}	policy authenticated_user	-
+GET	/view/faces/groups/{personId:guid}/faces	policy authenticated_user	-
+GET	/view/faces/groups/{personId:guid}/suggestions	policy authenticated_user	-
+GET	/view/faces/items/{itemId:guid}	policy authenticated_user	-
+GET	/view/faces/progress	policy authenticated_user	-
+GET	/view/faces/{faceId:guid}/crop	policy authenticated_user	-
+GET	/view/galleries	policy authenticated_user	-
+GET	/view/galleries/{id:guid}	policy authenticated_user	-
+GET	/view/galleries/{id:guid}/items	policy authenticated_user	-
+GET	/view/galleries/{id:guid}/shares	policy authenticated_user	-
+GET	/view/items/{id:guid}	policy authenticated_user	-
+GET	/view/items/{id:guid}/content	policy authenticated_user	streaming
+GET	/view/items/{id:guid}/document-details	policy authenticated_user	-
+GET	/view/items/{id:guid}/preview	policy authenticated_user	view_images
+GET	/view/items/{id:guid}/text	policy authenticated_user	-
+GET	/view/items/{id:guid}/thumbnail	policy authenticated_user	view_images
+GET	/view/library-capacity	policy authenticated_user	-
+GET	/view/other-people	policy authenticated_user + policy administrator	-
+GET	/view/people	policy authenticated_user	-
+GET	/view/photo-views	policy authenticated_user	-
+GET	/view/places	policy authenticated_user	-
+GET	/view/places/atlas	policy authenticated_user	-
+GET	/view/places/media	policy authenticated_user	-
+GET	/view/preferences	policy authenticated_user	-
+GET	/view/preferences/documents-pictures	policy authenticated_user	-
+GET	/view/preferences/documents-sort	policy authenticated_user	-
+GET	/view/preferences/map	policy authenticated_user	-
+GET	/view/preferences/photo-words	policy authenticated_user	-
+GET	/view/preferences/recognize-people	policy authenticated_user	-
+GET	/view/scopes	policy authenticated_user	-
+GET	/view/search-suggestions	policy authenticated_user	-
+GET	/view/share-targets	policy authenticated_user	-
+GET	/view/shared/contributions	policy authenticated_user	-
+GET	/view/shared/contributions/{id:guid}	policy authenticated_user	-
+GET	/view/tag-suggestions	policy authenticated_user	-
+GET	/view/trash/summary	policy authenticated_user	-
+GET	/works/{workId:guid}	policy authenticated_user	-
+GET	/works/{workId:guid}/cast	policy authenticated_user	-
+GET	/works/{workId:guid}/editions	policy authenticated_user	-
+HEAD	/api/v1/extras/{id:guid}/file	policy authenticated_user	streaming
+HEAD	/cast/v1/{grant}/hls/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
+HEAD	/cast/v1/{grant}/media	anonymous	streaming
+HEAD	/cast/v1/{grant}/poster	anonymous	streaming
+HEAD	/cast/v1/{grant}/text/{trackId:guid}	anonymous	streaming
+HEAD	/stream/hls/{grant}/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
+OPTIONS	/cast/v1/{grant}/hls/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
+OPTIONS	/cast/v1/{grant}/media	anonymous	streaming
+OPTIONS	/cast/v1/{grant}/poster	anonymous	streaming
+OPTIONS	/cast/v1/{grant}/text/{trackId:guid}	anonymous	streaming
+PATCH	/metadata/lock-claim	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/access/accounts/{accountId:guid}/temporary-password	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+POST	/access/accounts/{accountId:guid}/two-step/reset	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+POST	/access/admin-unlock	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=False)	authentication
+POST	/access/applications/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+POST	/access/applications/{applicationId:guid}/credentials	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+POST	/access/applications/{applicationId:guid}/credentials/{credentialId:guid}/rotate	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+POST	/access/applications/{applicationId:guid}/webhooks/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+POST	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}/rotate	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+POST	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}/test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+POST	/access/households	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+POST	/access/households/{householdId:guid}/people	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+POST	/access/profiles/{profileId:guid}/avatar	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+POST	/access/self-service/notices/{key}/dismiss	policy human_self_service	-
+POST	/access/users/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+POST	/access/visibility-after-move	policy administrator	-
+POST	/activity/prune	policy administrator	-
+POST	/ai/benchmark	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+POST	/ai/models/{role}/download	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+POST	/ai/models/{role}/load	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+POST	/ai/models/{role}/unload	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+POST	/api/v1/devices/current/downloads	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/devices/current/switch-profile	policy authenticated_user	-
+POST	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}/from-url	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}/links	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}/upload	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/api/v1/display/items	policy authenticated_user	-
+POST	/api/v1/editor-bookmarks/families/{workId:guid}/compare	policy administrator	-
+POST	/api/v1/editor-bookmarks/families/{workId:guid}/export	policy administrator	-
+POST	/api/v1/editor-bookmarks/titles/{workId:guid}/compare	policy administrator	-
+POST	/api/v1/editor-bookmarks/titles/{workId:guid}/export	policy administrator	-
+POST	/api/v1/nsfw/keepalive	policy human_self_service	-
+POST	/api/v1/nsfw/lock	policy human_self_service	-
+POST	/api/v1/nsfw/unlock	policy human_self_service	-
+POST	/api/v1/oauth/device_authorization	anonymous	authentication
+POST	/api/v1/oauth/token	anonymous	authentication
+POST	/api/v1/pairing/decision	policy dashboard_interactive	-
+POST	/api/v1/playback/encode/jobs/{jobId:guid}/cancel	policy authenticated_user	-
+POST	/api/v1/playback/{assetId:guid}/cast	policy authenticated_user	cast_grants
+POST	/api/v1/playback/{assetId:guid}/encode	policy authenticated_user	-
+POST	/api/v1/playback/{assetId:guid}/failure	policy authenticated_user	-
+POST	/api/v1/player/audiobooks/{workId:guid}/bookmarks	policy authenticated_user	-
+POST	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/api/v1/player/command	policy authenticated_user	-
+POST	/api/v1/player/heartbeat	policy authenticated_user	-
+POST	/api/v1/player/queue/items	policy authenticated_user	-
+POST	/api/v1/player/queue/order	policy authenticated_user	-
+POST	/api/v1/player/queue/replace	policy authenticated_user	-
+POST	/api/v1/player/session/takeover	policy authenticated_user	-
+POST	/api/v1/profile-state/favorites/songs/{entityId:guid}/move	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/profile-state/saved/remove	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/profile-state/saved/restore	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/progress/status	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/progress/status/{commandId:guid}/undo	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/supporting-files/titles/{titleId:guid}/bulk-delete	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/api/v1/supporting-files/titles/{titleId:guid}/preview	policy administrator	-
+POST	/api/v1/taste/items	policy human_self_service	-
+POST	/api/v1/vault/images/galleries	policy authenticated_user	-
+POST	/api/v1/vault/images/galleries/{galleryId:guid}/items	policy authenticated_user	-
+POST	/api/v1/vault/images/galleries/{galleryId:guid}/items/remove	policy authenticated_user	-
+POST	/api/v1/vault/images/scan	policy authenticated_user	-
+POST	/api/v1/vault/images/search	policy authenticated_user	-
+POST	/api/v1/vault/images/trash/empty	policy authenticated_user	-
+POST	/api/v1/vault/images/{imageId:guid}/delete	policy authenticated_user	-
+POST	/api/v1/vault/images/{imageId:guid}/restore	policy authenticated_user	-
+POST	/api/v1/vault/items/{assetId:guid}/identify/apply	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/api/v1/vault/items/{assetId:guid}/identify/preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/api/v1/vault/items/{assetId:guid}/identify/search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/api/v1/vault/libraries/	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/api/v1/vault/libraries/{libraryId}/folders	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/api/v1/vault/libraries/{libraryId}/remove	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/api/v1/vault/search	policy authenticated_user	-
+POST	/auth/account/secure	policy human_self_service	authentication
+POST	/auth/confirm	policy human_self_service	authentication
+POST	/auth/confirm/passkey-options	policy human_self_service	authentication
+POST	/auth/external-link	policy dashboard_service	authentication
+POST	/auth/external-session	policy dashboard_service	-
+POST	/auth/external-transactions	policy dashboard_service	authentication
+POST	/auth/intercom-token	policy human_self_service	intercom-token
+POST	/auth/invitations/accept	policy dashboard_service	authentication
+POST	/auth/invitations/preview	policy dashboard_service	authentication
+POST	/auth/login	policy dashboard_service	authentication
+POST	/auth/passkeys/login/complete	policy dashboard_service	authentication
+POST	/auth/passkeys/login/options	policy dashboard_service	authentication
+POST	/auth/passkeys/registration/complete	policy human_self_service	-
+POST	/auth/passkeys/registration/options	policy human_self_service	-
+POST	/auth/password/change	policy human_self_service	authentication
+POST	/auth/password/change-temporary	policy human_self_service	authentication
+POST	/auth/password/recover	policy dashboard_service	authentication
+POST	/auth/password/recovery-codes	policy human_self_service	authentication
+POST	/auth/password/reset/begin	policy dashboard_service	authentication
+POST	/auth/password/reset/complete	policy dashboard_service	authentication
+POST	/auth/session/switch-profile	policy human_self_service	authentication-session
+POST	/auth/session/validate	policy dashboard_service	-
+POST	/auth/this-computer	policy dashboard_service	authentication
+POST	/auth/two-step/disable	policy human_self_service	authentication
+POST	/auth/two-step/enable	policy human_self_service	authentication
+POST	/auth/two-step/setup	policy human_self_service	authentication
+POST	/auth/two-step/verify	policy dashboard_service	authentication
+POST	/backup/destinations	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/backup/destinations/{destinationId}/test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.run)	-
+POST	/backup/restore-from-destination	policy administrator	-
+POST	/backup/run	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.run)	-
+POST	/collections/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/packs	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/packs/preview-file	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/preview-list	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/{id:guid}/artwork/{slot}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/{id:guid}/duplicate	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/{id:guid}/items	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/{id:guid}/list	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/{id:guid}/list/refresh	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/{id:guid}/personal-media	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/entity-editor/universes/{qid}/artwork/{assetType}/upload	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/entity-editor/universes/{qid}/entities/{id:guid}/artwork/{assetType}/upload	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/entity-editor/universes/{qid}/entities/{id:guid}/refresh	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
+POST	/entity-editor/universes/{qid}/refresh	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
+POST	/import/apply	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/import/recognise	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/imports/uploads/	policy administrator	-
+POST	/imports/uploads/{uploadId:guid}/complete	policy administrator	-
+POST	/ingestion/assets/{assetId:guid}/reread-metadata	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.retry)	-
+POST	/ingestion/reconcile	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.run)	-
+POST	/ingestion/refresh-schedule/{entityType}/{entityId:guid}/run-now	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
+POST	/ingestion/rescan	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.run)	-
+POST	/library/activity/purge	policy administrator	-
+POST	/library/batch-edit	policy administrator	-
+POST	/library/batch-edit/preview	policy administrator	-
+POST	/library/edit-session	policy administrator	-
+POST	/library/excluded-files/{id:guid}/add-back	policy administrator	-
+POST	/library/first-checks/{sourceId}/keep-going	policy administrator	-
+POST	/library/items/delete	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/library/items/deletion-preview	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/library/items/group-delete	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/library/items/group-deletion-preview	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/library/items/move	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/library/items/move-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/library/items/recycle-bin/empty	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/library/items/recycle-bin/{id:guid}/ask-to-keep	policy human_self_service	-
+POST	/library/items/recycle-bin/{id:guid}/restore	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/library/items/{entityId:guid}/canonical-apply	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/library/items/{entityId:guid}/canonical-search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/library/items/{entityId:guid}/retail-match	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/library/items/{entityId:guid}/retail-match-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/library/items/{entityId:guid}/video-identify	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/library/items/{entityId:guid}/video-rename	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/library/items/{entityId:guid}/video-series/remove	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/library/items/{entityId:guid}/wikidata-match	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/library/libraries/{libraryId}/add-files	policy administrator	-
+POST	/library/libraries/{libraryId}/scan	policy administrator	-
+POST	/library/unmatched/items/{assetId:guid}/keep	policy administrator	-
+POST	/library/unmatched/items/{assetId:guid}/look-up-again	policy administrator	-
+POST	/library/unmatched/items/{assetId:guid}/retry	policy administrator	-
+POST	/library/unmatched/items/{assetId:guid}/unkeep	policy administrator	-
+POST	/library/unmatched/libraries/{libraryId}/keep	policy administrator	-
+POST	/library/unmatched/libraries/{libraryId}/retry	policy administrator	-
+POST	/logs/export	policy administrator	-
+POST	/logs/export/preview	policy administrator	-
+POST	/maintenance/initial-sweep/run	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.run)	-
+POST	/maintenance/retag-sweep/apply	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/maintenance/retag-sweep/retry/{assetId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/maintenance/retag-sweep/run-now	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/artwork-writeback/statuses	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+POST	/metadata/assets/{assetId:guid}/artwork-writeback/retry	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/hydrate/{entityId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
+POST	/metadata/search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/metadata/search-all	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/metadata/{entityId:guid}/artwork/{assetType}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/artwork/{scopeId}/provider-candidates/{role}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/artwork/{scopeId}/refresh-provider	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
+POST	/metadata/{entityId:guid}/artwork/{scopeId}/video-frames/{index:int}/{slot}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/artwork/{scopeId}/{assetType}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/artwork/{scopeId}/{assetType}/from-url	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/cover	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/cover-from-url	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/edition-cover	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/edition-cover-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/match-group	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/metadata/{entityId:guid}/match-placement	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/metadata/{entityId:guid}/match-search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/metadata/{entityId:guid}/match-verdict	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/metadata/{entityId:guid}/membership-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+POST	/metadata/{entityId:guid}/owned-children/history	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
+POST	/metadata/{entityId:guid}/pairing-artwork-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/pairing-children	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+POST	/metadata/{entityId:guid}/pairing-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+POST	/metadata/{entityId:guid}/pairing-save	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/metadata/{entityId:guid}/pairing-shared-artwork-preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/reclassify	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/tvdb-match/order	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/tvdb-match/{scopeId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/video-series-placement	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/{entityId:guid}/wikidata-conflict	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/metadata/{entityId:guid}/wikidata-search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/network/bandwidth-test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/network/port-change/apply	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/network/port-change/check	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/network/remote-fix/trust-proxy	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/network/remote-off	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/network/reset	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/network/router/renew	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/network/tests/local	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/network/tests/remote	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/notifications/channels	policy administrator	-
+POST	/notifications/channels/{channelId}/enable	policy administrator	-
+POST	/notifications/channels/{channelId}/test	policy administrator	-
+POST	/notifications/mail-server/test	policy administrator	-
+POST	/notifications/read	policy administrator	-
+POST	/operations/{id:guid}/cancel	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.cancel)	-
+POST	/operations/{id:guid}/retry	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.retry)	-
+POST	/playback/playing-now/stop-unwatched	policy administrator	-
+POST	/playback/playing-now/{id:guid}/stop	policy administrator	-
+POST	/plugin-host/v1/ai/text	anonymous	-
+POST	/plugin-pages/{pluginId}/{pageKey}/submit	policy human_self_service	-
+POST	/plugin-services/{operationId}	policy authenticated_user	-
+POST	/plugins/directory/check	policy administrator	-
+POST	/plugins/directory/seen	policy administrator	-
+POST	/plugins/directory/{pluginId}/approval-preview	policy administrator	-
+POST	/plugins/directory/{pluginId}/install	policy administrator	-
+POST	/plugins/jobs/segment-detection/run	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.jobs.run)	-
+POST	/plugins/restore	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/plugins/upload	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/plugins/{pluginId}/ai-steps/{stepKey}/run	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/plugins/{pluginId}/check-now	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+POST	/plugins/{pluginId}/connection/{name}/sign-in	policy human_self_service	-
+POST	/plugins/{pluginId}/connection/{name}/sign-in/check	policy human_self_service	-
+POST	/plugins/{pluginId}/disable	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/plugins/{pluginId}/enable	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/plugins/{pluginId}/file/check	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/plugins/{pluginId}/file/reset	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/plugins/{pluginId}/health	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.read)	-
+POST	/plugins/{pluginId}/page/items/{key}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/plugins/{pluginId}/page/items/{key}/{itemId}/test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/plugins/{pluginId}/service/lookup	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/profiles/{id:guid}/avatar	policy human_self_service	-
+POST	/reader/{assetId:guid}/bookmarks	policy authenticated_user	-
+POST	/reader/{assetId:guid}/highlights	policy authenticated_user	-
+POST	/reader/{assetId:guid}/page-bookmarks	policy authenticated_user	-
+POST	/review/{id:guid}/choose	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
+POST	/review/{id:guid}/dismiss	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
+POST	/review/{id:guid}/move-to-tv	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
+POST	/review/{id:guid}/reopen	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
+POST	/review/{id:guid}/resolve	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
+POST	/review/{id:guid}/skip-universe	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
+POST	/search/resolve	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/search/retail	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/search/retail/detail	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/search/universe	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/settings/libraries/folders/conversion/preview	policy administrator	-
+POST	/settings/libraries/folders/convert	policy administrator	-
+POST	/settings/libraries/folders/jobs/{operationId:guid}/control	policy administrator	-
+POST	/settings/libraries/folders/merge	policy administrator	-
+POST	/settings/libraries/folders/merge/preview	policy administrator	-
+POST	/settings/libraries/folders/{sourceId}/change-kind	policy administrator	-
+POST	/settings/libraries/folders/{sourceId}/change-kind/preview	policy administrator	-
+POST	/settings/libraries/mutations	policy administrator	-
+POST	/settings/media-types/add	policy administrator	-
+POST	/settings/network/firewall-answered	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+POST	/settings/notices/{key}/dismiss	policy administrator	-
+POST	/settings/ocr/languages/{code}	policy administrator	-
+POST	/settings/ocr/reread	policy administrator	-
+POST	/settings/organization-template/preview	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-
+POST	/settings/playback/test-capacity	policy administrator	-
+POST	/settings/playback/test-hardware	policy administrator	-
+POST	/settings/providers/{name}/credentials/test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+POST	/settings/providers/{name}/icon	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+POST	/settings/providers/{name}/sample	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+POST	/settings/providers/{name}/test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+POST	/settings/server-folders/browse	policy administrator	-
+POST	/settings/server-folders/validate	policy administrator	-
+POST	/settings/stashbox/servers	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+POST	/settings/stashbox/test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+POST	/settings/test-path	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-
+POST	/settings/tools/check	policy administrator	-
+POST	/settings/tools/{id}/install	policy administrator	-
+POST	/settings/tools/{id}/run-installer	policy administrator	-
+POST	/settings/vault-libraries/	policy authenticated_user	-
+POST	/settings/vault-libraries/folders	policy authenticated_user	-
+POST	/settings/vault-moves/	policy authenticated_user	-
+POST	/settings/vault-moves/preview	policy authenticated_user	-
+POST	/settings/writeback/run	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-
+POST	/setup/v1/administrator	policy dashboard_service	authentication
+POST	/setup/v1/begin	policy dashboard_service	authentication
+POST	/setup/v1/complete	policy dashboard_service	-
+POST	/setup/v1/media-locations/validate	policy dashboard_service	-
+POST	/setup/v1/preflight	policy dashboard_service	-
+POST	/setup/v1/providers/{name}/credentials/test	policy dashboard_service	-
+POST	/setup/v1/restore/upload	policy dashboard_service	-
+POST	/setup/v1/restore/{operationId:guid}/confirm	policy dashboard_service	-
+POST	/setup/v1/server-folders/browse	policy dashboard_service	-
+POST	/setup/v1/server-folders/validate	policy dashboard_service	-
+POST	/setup/v1/steps/{stepKey}	policy dashboard_service	-
+POST	/setup/v1/system-check	policy dashboard_service	-
+POST	/setup/v1/tools/graphics-hardware	policy dashboard_service	-
+POST	/stream/{assetId:guid}/text-tracks/alternatives/choose	policy authenticated_user	-
+POST	/stream/{assetId:guid}/text-tracks/import	policy authenticated_user	-
+POST	/stream/{assetId:guid}/text-tracks/refresh	policy authenticated_user	-
+POST	/stream/{assetId:guid}/text-tracks/{trackId:guid}/preferred	policy authenticated_user	-
+POST	/stream/{assetId:guid}/text-tracks/{trackId:guid}/wrong	policy authenticated_user	-
+POST	/system/backups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.run)	-
+POST	/system/backups/restore	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.restore)	-
+POST	/system/backups/validate	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
+POST	/universe/{qid}/lore-sources/discover	policy administrator	-
+POST	/universe/{qid}/lore-sources/manual	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/universe/{qid}/lore-sources/{sourceId:guid}/approve	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/universe/{qid}/lore-sources/{sourceId:guid}/reject	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+POST	/universe/{qid}/lore/enrich	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.jobs.run)	-
+POST	/view/admin/duplicates/scan	policy authenticated_user + policy administrator	-
+POST	/view/admin/duplicates/{id:guid}/dismiss	policy authenticated_user + policy administrator	-
+POST	/view/admin/duplicates/{id:guid}/keep	policy authenticated_user + policy administrator	-
+POST	/view/admin/intake/scan	policy authenticated_user + policy administrator	-
+POST	/view/admin/profiles/{profileId:guid}/reconcile	policy authenticated_user + policy administrator	-
+POST	/view/admin/profiles/{profileId:guid}/sources	policy authenticated_user + policy administrator	-
+POST	/view/admin/shared/sources	policy authenticated_user + policy administrator	-
+POST	/view/admin/tidy/{sourceId:guid}/run	policy authenticated_user + policy administrator	-
+POST	/view/correspondents	policy authenticated_user	-
+POST	/view/document-fields	policy authenticated_user	-
+POST	/view/document-rules	policy authenticated_user	-
+POST	/view/document-rules/apply	policy authenticated_user	-
+POST	/view/document-rules/test	policy authenticated_user	-
+POST	/view/document-types	policy authenticated_user	-
+POST	/view/documents/bulk	policy authenticated_user	-
+POST	/view/faces/groups/{personId:guid}/confirm	policy authenticated_user	-
+POST	/view/faces/groups/{personId:guid}/merge	policy authenticated_user	-
+POST	/view/faces/groups/{personId:guid}/name	policy authenticated_user	-
+POST	/view/faces/groups/{personId:guid}/reject	policy authenticated_user	-
+POST	/view/galleries	policy authenticated_user	-
+POST	/view/galleries/{id:guid}/items	policy authenticated_user	-
+POST	/view/items/edit	policy authenticated_user	-
+POST	/view/items/{id:guid}/archive	policy authenticated_user	-
+POST	/view/items/{id:guid}/inbox/file	policy authenticated_user	-
+POST	/view/items/{id:guid}/restore	policy authenticated_user	-
+POST	/view/items/{id:guid}/trash	policy authenticated_user	-
+POST	/view/shared/contributions	policy authenticated_user	-
+POST	/view/shared/contributions/preview	policy authenticated_user	-
+POST	/view/shared/contributions/{id:guid}/cancel	policy authenticated_user	-
+POST	/view/shared/contributions/{id:guid}/decision	policy authenticated_user	-
+POST	/view/shared/contributions/{id:guid}/retry	policy authenticated_user	-
+POST	/view/shared/items/direct	policy authenticated_user	-
+POST	/view/tags	policy authenticated_user	-
+POST	/view/trash/empty	policy authenticated_user	-
+POST	/view/trash/empty-preview	policy authenticated_user	-
+POST	/view/uploads	policy authenticated_user	-
+PUT	/access/applications/{applicationId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+PUT	/access/applications/{applicationId:guid}/client-bindings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+PUT	/access/applications/{applicationId:guid}/permissions	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+PUT	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+PUT	/access/devices/{deviceId:guid}/backup-profile	policy human_self_service	-
+PUT	/access/devices/{deviceId:guid}/video-options	policy human_self_service	-
+PUT	/access/households/{householdId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+PUT	/access/households/{householdId:guid}/kid-settings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+PUT	/access/households/{householdId:guid}/libraries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+PUT	/access/households/{householdId:guid}/people/order	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+PUT	/access/profiles/{profileId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+PUT	/access/profiles/{profileId:guid}/admin-protection	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+PUT	/access/profiles/{profileId:guid}/roles	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
+PUT	/access/users/{userId:guid}/email	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+PUT	/ai/config	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+PUT	/api/v1/companion/session/follow	policy authenticated_user	-
+PUT	/api/v1/companion/session/manual	policy authenticated_user	-
+PUT	/api/v1/details/{entityType}/{id:guid}/sequence-default	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/api/v1/devices/current/capabilities	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/display/grid-preferences/{gridKey}	policy authenticated_user	-
+PUT	/api/v1/display/hero-settings/	policy authenticated_user	-
+PUT	/api/v1/display/hero-settings/plugins/{pluginId}	policy authenticated_user	-
+PUT	/api/v1/display/lanes/{place}/hidden/{collectionId:guid}	policy authenticated_user	-
+PUT	/api/v1/display/lanes/{place}/mine	policy authenticated_user	-
+PUT	/api/v1/display/lanes/{place}/shared	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/api/v1/nsfw/idle	policy human_self_service	-
+PUT	/api/v1/nsfw/navigation	policy human_self_service	-
+PUT	/api/v1/playback/browser-capabilities	policy authenticated_user	-
+PUT	/api/v1/playback/video-options	policy authenticated_user	-
+PUT	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
+PUT	/api/v1/player/queue/order	policy authenticated_user	-
+PUT	/api/v1/profile-state/reactions/{entityKind}/{entityId:guid}/{reaction}	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/profile-state/saved/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/profiles/{profileId:guid}/nsfw-access	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+PUT	/api/v1/profiles/{profileId:guid}/vault-sections	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+PUT	/api/v1/progress/{assetId:guid}	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/vault/images/galleries/{galleryId:guid}	policy authenticated_user	-
+PUT	/api/v1/vault/images/{imageId:guid}/favorite	policy authenticated_user	-
+PUT	/api/v1/vault/images/{imageId:guid}/tags	policy authenticated_user	-
+PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+PUT	/auth/profiles/{profileId:guid}/pin	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
+PUT	/backup/settings	policy administrator	-
+PUT	/collections/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/display-overrides	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/enabled	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/featured	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/items/{itemId:guid}/move	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/list	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/list/entries/{entryId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/personal-media/{sourceId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/pinned	policy authenticated_user	-
+PUT	/collections/{id:guid}/placements	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/entity-editor/universes/{qid}/artwork	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/entity-editor/universes/{qid}/details	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/entity-editor/universes/{qid}/entities/{id:guid}/artwork	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/entity-editor/universes/{qid}/entities/{id:guid}/details	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/imports/uploads/{uploadId:guid}/pieces/{index:int}	policy administrator	-
+PUT	/library/items/{entityId:guid}/display-overrides	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/library/items/{entityId:guid}/editor-preferences/{profileId:guid}	policy authenticated_user	-
+PUT	/library/items/{entityId:guid}/explicit	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/library/items/{entityId:guid}/preferences	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/library/items/{entityId:guid}/video-order	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/library/items/{entityId:guid}/video-series	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/logs/retention	policy administrator	-
+PUT	/metadata/artwork/{variantId:guid}/preferred	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/metadata/{entityId:guid}/file-coverage	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/metadata/{entityId:guid}/search-cache	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+PUT	/metadata/{entityId:guid}/series-placement	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/notifications/channels/{channelId}	policy administrator	-
+PUT	/notifications/mail-server	policy administrator	-
+PUT	/notifications/settings	policy administrator	-
+PUT	/plugin-host/v1/records/{collection}/{key}	anonymous	-
+PUT	/plugins/directory/settings	policy administrator	-
+PUT	/plugins/{pluginId}/activity-cap	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+PUT	/plugins/{pluginId}/connection/{name}	policy human_self_service	-
+PUT	/plugins/{pluginId}/file	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+PUT	/plugins/{pluginId}/libraries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+PUT	/plugins/{pluginId}/manifest	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+PUT	/plugins/{pluginId}/page/items/{key}/{itemId}/secret/{field}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+PUT	/plugins/{pluginId}/page/values/{key}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+PUT	/plugins/{pluginId}/secrets/{name}	policy administrator	-
+PUT	/plugins/{pluginId}/settings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
+PUT	/profiles/{id:guid}/experience	policy human_self_service	-
+PUT	/profiles/{id:guid}/sequence-preferences/missing-items	policy human_self_service	-
+PUT	/profiles/{id:guid}/settings/playback	policy human_self_service	-
+PUT	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
+PUT	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
+PUT	/reader/highlights/{id:guid}	policy authenticated_user	-
+PUT	/reader/{assetId:guid}/statistics	policy authenticated_user	-
+PUT	/settings/hydration	policy administrator	-
+PUT	/settings/libraries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-
+PUT	/settings/media-types	policy administrator	-
+PUT	/settings/network/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+PUT	/settings/ocr/	policy administrator	-
+PUT	/settings/organization-template	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-
+PUT	/settings/pipelines	policy administrator	-
+PUT	/settings/pipelines/flow	policy administrator	-
+PUT	/settings/playback/scrub-previews/	policy administrator	-
+PUT	/settings/providers/{name}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+PUT	/settings/providers/{name}/config	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+PUT	/settings/providers/{name}/credentials	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+PUT	/settings/security/auth	policy administrator	-
+PUT	/settings/security/auth/providers/{providerId}	policy administrator	-
+PUT	/settings/server-general	policy administrator	-
+PUT	/settings/server-identity	policy administrator	-
+PUT	/settings/stashbox/fingerprint-permission	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+PUT	/settings/stashbox/servers/order	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+PUT	/settings/stashbox/servers/{serverId}/key	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.write)	-
+PUT	/settings/tools/{id}/location	policy administrator	-
+PUT	/settings/transcoding	policy administrator	-
+PUT	/settings/ui/library-preferences	policy administrator	-
+PUT	/settings/ui/profile/{profileId}	policy human_self_service	-
+PUT	/settings/vault-libraries/{libraryId:guid}/online-lookup	policy authenticated_user	-
+PUT	/settings/writeback/artwork	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-
+PUT	/settings/writeback/schedule	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-
+PUT	/setup/v1/libraries	policy dashboard_service	-
+PUT	/setup/v1/locale	policy dashboard_service	-
+PUT	/setup/v1/providers/{name}/credentials	policy dashboard_service	-
+PUT	/setup/v1/server-identity	policy dashboard_service	-
+PUT	/system/backups/waiting-period	policy administrator	-
+PUT	/view/admin/intake/layout	policy authenticated_user + policy administrator	-
+PUT	/view/admin/missing-files	policy authenticated_user + policy administrator	-
+PUT	/view/admin/profiles/{profileId:guid}/sources/{sourceId:guid}	policy authenticated_user + policy administrator	-
+PUT	/view/admin/shared/sources/{sourceId:guid}	policy authenticated_user + policy administrator	-
+PUT	/view/admin/tidy/{sourceId:guid}/schedule	policy authenticated_user + policy administrator	-
+PUT	/view/correspondents/{id:guid}	policy authenticated_user	-
+PUT	/view/document-fields/{id:guid}	policy authenticated_user	-
+PUT	/view/document-rules/order	policy authenticated_user	-
+PUT	/view/document-rules/{id:guid}	policy authenticated_user	-
+PUT	/view/document-types/{id:guid}	policy authenticated_user	-
+PUT	/view/faces/groups/{personId:guid}/cover	policy authenticated_user	-
+PUT	/view/faces/groups/{personId:guid}/hidden	policy authenticated_user	-
+PUT	/view/galleries/{id:guid}	policy authenticated_user	-
+PUT	/view/galleries/{id:guid}/shares	policy authenticated_user	-
+PUT	/view/items/{id:guid}/document-details	policy authenticated_user	-
+PUT	/view/items/{id:guid}/favorite	policy authenticated_user	-
+PUT	/view/items/{id:guid}/hidden	policy authenticated_user	-
+PUT	/view/preferences	policy authenticated_user	-
+PUT	/view/preferences/documents-pictures	policy authenticated_user	-
+PUT	/view/preferences/documents-sort	policy authenticated_user	-
+PUT	/view/preferences/map	policy authenticated_user	-
+PUT	/view/preferences/photo-words	policy authenticated_user	-
+PUT	/view/preferences/recognize-people	policy authenticated_user	-
+PUT	/view/tags/{id:guid}	policy authenticated_user	-

@@ -15,6 +15,9 @@ public sealed class PeopleEnrichmentHostedService(
     // How many titles' contributors are looked up side by side.
     internal const int TitlesAtOnce = 3;
 
+    // Written to media_operations.lease_owner. Fixed text, not nameof(...): it stays this value if the blueprint is renamed or moved (health pass WP16).
+    internal const string LeaseOwner = "PeopleEnrichmentHostedService";
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -35,12 +38,12 @@ public sealed class PeopleEnrichmentHostedService(
                         await repository.RequeueAsync(pending.Id, ct);
                     }
                 }
-                var jobs = await repository.LeaseNextAsync(nameof(PeopleEnrichmentHostedService),
+                var jobs = await repository.LeaseNextAsync(LeaseOwner,
                     [MediaOperationType.EnrichmentPeople], TitlesAtOnce, TimeSpan.FromMinutes(6), ct);
                 if (jobs.Count == 0)
                 {
                     // The cast beyond the first billed actors is looked up only when no first-pass contributor work is waiting.
-                    jobs = await repository.LeaseNextAsync(nameof(PeopleEnrichmentHostedService),
+                    jobs = await repository.LeaseNextAsync(LeaseOwner,
                         [MediaOperationType.EnrichmentPeopleRemainder], TitlesAtOnce, TimeSpan.FromMinutes(6), ct);
                 }
                 // Titles are looked up side by side: one title at a time left most of the Wikidata request allowance unused

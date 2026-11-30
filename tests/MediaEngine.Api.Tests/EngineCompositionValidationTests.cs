@@ -104,6 +104,56 @@ public sealed class EngineCompositionValidationTests
             descriptor => descriptor.ServiceType == typeof(IHostedService));
     }
 
+    // Registered services that cannot be constructed in a test, each with the reason. A reason is required, the list is
+    // kept as short as it can be, and the test below fails when an entry is stale (not registered, or constructs fine now).
+    private static readonly Dictionary<string, string> NotConstructibleInTests = new(StringComparer.Ordinal)
+    {
+    };
+
+    [Fact]
+    public async Task EveryRegisteredService_IsActuallyConstructed()
+    {
+        var services = BuildFullComposition();
+        await using var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        await using var scope = provider.CreateAsyncScope();
+
+        var failures = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var constructed = 0;
+        foreach (var descriptor in services.Where(candidate => !candidate.ServiceType.IsGenericTypeDefinition))
+        {
+            var name = descriptor.IsKeyedService
+                ? $"{descriptor.ServiceType.FullName} [key {descriptor.ServiceKey}]"
+                : descriptor.ServiceType.FullName ?? descriptor.ServiceType.Name;
+            try
+            {
+                // Every registration of the service type (not only the last one) is built.
+                _ = descriptor.IsKeyedService
+                    ? scope.ServiceProvider.GetKeyedServices(descriptor.ServiceType, descriptor.ServiceKey).ToArray()
+                    : scope.ServiceProvider.GetServices(descriptor.ServiceType).ToArray();
+                constructed++;
+            }
+            catch (Exception exception)
+            {
+                failures.TryAdd(name, exception.GetBaseException().Message);
+            }
+        }
+
+        Assert.True(constructed > 1000, $"Only {constructed} registrations were constructed; the composition looks incomplete.");
+
+        var unexpected = failures.Where(failure => !NotConstructibleInTests.ContainsKey(failure.Key)).ToList();
+        Assert.True(unexpected.Count == 0,
+            "These registered services could not be constructed (fix the registration, or, if a test genuinely cannot build one, "
+            + "add it to NotConstructibleInTests with the reason):\n"
+            + string.Join('\n', unexpected.Select(failure => $"{failure.Key}: {failure.Value}")));
+
+        var stale = NotConstructibleInTests.Keys.Where(name => !failures.ContainsKey(name)).ToList();
+        Assert.True(stale.Count == 0,
+            "These NotConstructibleInTests entries are stale (the service constructs now, or is no longer registered); remove them:\n"
+            + string.Join('\n', stale));
+        Assert.All(NotConstructibleInTests.Values, reason => Assert.False(string.IsNullOrWhiteSpace(reason)));
+    }
+
     [Fact]
     public void RestoreServices_AreInTheEngineGraph()
     {
@@ -165,13 +215,24 @@ public sealed class EngineCompositionValidationTests
         services.AddScoped<IAuthorizationHandler, ApplicationPermissionHandler>();
         services.AddScoped<IAuthorizationHandler, AdministratorOrApplicationHandler>();
         services.AddScoped<IAuthorizationHandler, HumanOrApplicationPermissionHandler>();
+        // Program.cs's own registrations that sit between the modules, in the same order (the hosted-service start order depends on it).
+        services.AddSingleton(new DashboardServiceCredentialOptions(Path.Combine(repoRoot, "config")));
+        services.AddSingleton<DashboardServiceCredentialRecognizer>();
+        services.AddSingleton<DashboardServiceCredentialBootstrapper>();
+        services.AddSingleton<IntercomTokenService>();
+        services.AddSingleton<IntercomConnectionLimiter>();
         services.AddTuvimaPlayback();
+        services.AddTuvimaNetworking();
         services.AddMediaEngineIngestion(configuration, configLoader);
+        services.AddSingleton(sp => new SystemResourcesService(sp.GetRequiredService<MediaEngine.AI.Infrastructure.ResourceMonitorService>(),
+            sp.GetRequiredService<IOptions<MediaEngine.Ingestion.Models.IngestionOptions>>(), Path.Combine(Path.GetTempPath(), "tuvima_di_resources.db")));
         services.AddTuvimaDisplay();
+        services.AddTuvimaLibraryMoves();
         services.AddTuvimaIntelligence();
         services.AddTuvimaProviders(configLoader);
         services.AddTuvimaAi(configLoader);
         services.AddTuvimaPlugins();
+        services.AddTuvimaImport();
         services.AddTuvimaScheduledTasks();
         services.AddPluginApplicationServices();
         services.AddApplicationEvents();
@@ -181,6 +242,8 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaToolRequirements();
         services.AddTuvimaNotifications();
         services.AddTuvimaBackupDestinations();
+        services.AddHealthChecks();
+        services.AddSingleton<StartupReadinessService>();
         services.AddSingleton(sp => new DatabaseBackupService(sp.GetRequiredService<MediaEngine.Storage.Backup.PersonalStateBackupRepository>(), Path.GetTempPath()));
         services.AddSingleton<MediaEngine.Api.Services.Backups.IPendingRestoreImportService>(sp => new MediaEngine.Api.Services.Backups.PendingRestoreImportService(
             sp.GetRequiredService<MediaEngine.Storage.Backup.BackupRestoreRepository>(),
