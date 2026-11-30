@@ -23,13 +23,21 @@ public sealed class ApplicationEventAcceptanceTests
         audiences.Add(new("failed", Guid.NewGuid(), Guid.NewGuid()));
         audiences.Add(new("healthy", Guid.NewGuid(), Guid.NewGuid()));
         var clients = new RecordingHubClients(() => Assert.Single(producer.Values));
-        var publisher = new SignalREventPublisher(new RecordingHub(clients), audiences,
-            new AllowedAudience(), projection, NullLogger<SignalREventPublisher>.Instance);
+        await using var sender = new LiveUpdateSender(new RecordingHub(clients), audiences, new AllowedAudience(),
+            NullLogger<LiveUpdateSender>.Instance, new LiveUpdateSenderOptions());
+        var publisher = new SignalREventPublisher(sender, projection, NullLogger<SignalREventPublisher>.Instance);
 
         await publisher.PublishAsync(SignalREvents.IngestionStarted,
             new IngestionStartedEvent("private-path", DateTimeOffset.UtcNow));
 
         Assert.Equal("ingestion.started", Assert.Single(producer.Values).EventType);
+        // Delivery now happens in the background; wait for both connections to have been tried.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (clients.Attempts.Count < 2 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10);
+        }
+
         Assert.Equal(new[] { "failed", "healthy" }, clients.Attempts.Order(StringComparer.Ordinal));
     }
 
@@ -227,11 +235,11 @@ public sealed class ApplicationEventAcceptanceTests
 
     private sealed class RecordingHubClients(Action beforeSend) : IHubClients
     {
-        public List<string> Attempts { get; } = [];
+        public System.Collections.Concurrent.ConcurrentQueue<string> Attempts { get; } = new();
         public IClientProxy Client(string connectionId) => new RecordingClient(() =>
         {
             beforeSend();
-            Attempts.Add(connectionId);
+            Attempts.Enqueue(connectionId);
             if (connectionId == "failed")
             {
                 throw new IOException("Disconnected test client");
