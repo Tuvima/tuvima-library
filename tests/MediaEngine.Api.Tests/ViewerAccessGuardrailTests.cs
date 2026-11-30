@@ -49,13 +49,14 @@ public sealed class ViewerAccessGuardrailTests
     private static readonly Dictionary<string, (string Mechanism, string Why)> ReviewedReaders = new(StringComparer.Ordinal)
     {
         ["src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs"] = ("viewer-catalogue", "people and presence reads take the viewer's catalogue"),
+        ["src/MediaEngine.Storage/ReadServices/PersonLinkReadRepository.cs"] = ("caller-scoped", "raw primary credits for the people read services in PersonReadServices.cs, which take the viewer's catalogue and keep only credits it may see"),
         ["src/MediaEngine.Api/Services/ReadServices/LinkedPersonVisibility.cs"] = ("viewer-catalogue", "people reached through a link are shown only when the viewer could open them"),
         ["src/MediaEngine.Api/Endpoints/PersonEndpoints.cs"] = ("viewer-catalogue", "asks the access service for the catalogue and passes it on"),
         ["src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs"] = ("viewer-scoped", "credits are kept only for files of the authorized works list"),
-        ["src/MediaEngine.Api/Services/ReadServices/CollectionBrowseReadService.cs"] = ("vault-predicate", "raw reads carry the Vault predicate; grouped reads are scoped by the viewer's work ids"),
-        ["src/MediaEngine.Api/Services/ReadServices/ArtworkLibraryReadService.cs"] = ("vault-predicate", "artwork library (administrators): counts and people carry the Vault predicate"),
+        ["src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"] = ("vault-predicate", "raw reads carry the Vault predicate; grouped reads are scoped by the viewer's work ids"),
+        ["src/MediaEngine.Storage/ReadServices/ArtworkLibraryReadRepository.cs"] = ("vault-predicate", "artwork library (administrators): counts and people carry the Vault predicate"),
         ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.Collections.cs"] = ("vault-predicate", "the albums offered under an artist carry the Vault predicate"),
-        ["src/MediaEngine.Api/Services/ReadServices/IngestionPresentationReadService.cs"] = ("vault-predicate", "administrator operations: every count carries the Vault predicate"),
+        ["src/MediaEngine.Storage/ReadServices/IngestionPresentationReadRepository.cs"] = ("vault-predicate", "administrator operations: every count carries the Vault predicate"),
         ["src/MediaEngine.Api/Security/CatalogueResourceAuthorization.cs"] = ("resource-check", "asks which files credit a person, then authorizes each file for the caller"),
         ["src/MediaEngine.Api/Services/ArtworkAssetService.cs"] = ("administrator-only", "artwork library search, reached only from administrator routes (open item: Vault titles in related search)"),
         ["src/MediaEngine.Api/Services/Details/ContributorReadiness.cs"] = ("internal", "marks credits still updating for a detail page; reveals no name or count"),

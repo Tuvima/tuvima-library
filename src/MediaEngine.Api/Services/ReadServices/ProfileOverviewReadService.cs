@@ -5,9 +5,8 @@ using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Profiles;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Identity.Contracts;
-using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
-using Microsoft.Data.Sqlite;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.ReadServices;
 
@@ -18,6 +17,8 @@ public sealed class ProfileOverviewReadService(
     ITasteProfiler tasteProfiler,
     ITasteOverrideRepository tasteOverrides) : IProfileOverviewReadService
 {
+    private readonly ProfileOverviewReadRepository _reads = new(db);
+
     public async Task<ProfileOverviewResponseDto?> GetOverviewAsync(Guid profileId, CancellationToken ct)
     {
         var profile = await profiles.GetProfileAsync(profileId, ct);
@@ -83,61 +84,13 @@ public sealed class ProfileOverviewReadService(
 
     private List<ProfileOverviewItemDto> ReadProfileOverviewItems(Guid profileId, int limit)
     {
-        using var conn = db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"""
-            -- readiness: a profile's own progress rows; they exist only for items that were played
-            SELECT
-                us.asset_id,
-                w.id AS work_id,
-                w.media_type,
-                us.progress_pct,
-                us.last_accessed,
-                us.extended_properties,
-                h.display_name AS collection_name,
-                COALESCE(
-                    (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'title' LIMIT 1),
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key = 'title' LIMIT 1),
-                    NULLIF(ma.file_path_root, ''),
-                    'Untitled') AS title,
-                COALESCE(
-                    (SELECT value FROM canonical_value_arrays WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key IN ('author', 'album_artist', 'artist', 'narrator') ORDER BY ordinal LIMIT 1),
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key IN ('show_name', 'series') ORDER BY CASE key WHEN 'show_name' THEN 0 ELSE 1 END LIMIT 1),
-                    h.display_name) AS subtitle,
-                COALESCE(
-                    (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'media_type' LIMIT 1),
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key = 'media_type' LIMIT 1),
-                    w.media_type,
-                    'Media') AS media_type,
-                CASE WHEN w.media_type = 'TV' THEN
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key IN ('cover_url_s', 'poster_url_s', 'cover_url', 'poster_url') ORDER BY CASE WHEN key LIKE '%_s' THEN 0 ELSE 1 END LIMIT 1)
-                ELSE COALESCE(
-                    (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('cover_url', 'cover', 'image_url') ORDER BY CASE key WHEN 'cover_url' THEN 0 WHEN 'cover' THEN 1 ELSE 2 END LIMIT 1),
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key IN ('cover_url', 'cover', 'image_url') ORDER BY CASE key WHEN 'cover_url' THEN 0 WHEN 'cover' THEN 1 ELSE 2 END LIMIT 1)) END AS cover_url,
-                (SELECT value FROM canonical_value_arrays WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key = 'genre' ORDER BY ordinal LIMIT 1) AS genre
-            FROM user_states us
-            JOIN media_assets ma ON ma.id = us.asset_id
-            JOIN editions e ON e.id = ma.edition_id
-            JOIN works w ON w.id = e.work_id
-            LEFT JOIN works pw ON pw.id = w.parent_work_id
-            LEFT JOIN works gpw ON gpw.id = pw.parent_work_id
-            LEFT JOIN collections h ON h.id = w.collection_id
-            WHERE us.user_id = @profileId
-              AND {VaultSql.NotVaultAsset("ma.id")}
-            ORDER BY us.last_accessed DESC
-            LIMIT @limit;
-            """;
-        cmd.Parameters.Add("@profileId", SqliteType.Blob).Value = GuidSql.ToBlob(profileId);
-        cmd.Parameters.AddWithValue("@limit", limit);
-
-        using var reader = cmd.ExecuteReader();
         var items = new List<ProfileOverviewItemDto>();
-        while (reader.Read())
+        foreach (var row in _reads.ReadPlayedItems(profileId, limit))
         {
-            var assetId = GuidSql.FromDb(reader.GetValue(0));
-            var workId = GuidSql.FromDb(reader.GetValue(1));
-            var mediaType = ReadString(reader, 9) ?? ReadString(reader, 2) ?? "Media";
-            var ext = ReadExtendedProperties(ReadString(reader, 5));
+            var assetId = row.AssetId;
+            var workId = row.WorkId;
+            var mediaType = row.MediaType ?? row.WorkMediaType ?? "Media";
+            var ext = ReadExtendedProperties(row.ExtendedPropertiesJson);
             var positionSeconds = ReadDouble(ext, "position_seconds");
             var durationSeconds = ReadDouble(ext, "duration_seconds");
 
@@ -146,13 +99,13 @@ public sealed class ProfileOverviewReadService(
                 AssetId = assetId,
                 WorkId = workId,
                 MediaType = mediaType,
-                ProgressPct = Math.Clamp(ReadDouble(reader, 3) ?? 0d, 0d, 100d),
-                LastAccessed = ReadDateTimeOffset(reader, 4) ?? DateTimeOffset.UtcNow,
-                CollectionName = ReadString(reader, 6),
-                Title = NormalizeTitle(ReadString(reader, 7)),
-                Subtitle = ReadString(reader, 8),
-                CoverUrl = DisplayArtworkUrlResolver.Resolve(ReadString(reader, 10), assetId, "cover", state: null),
-                Genre = ReadString(reader, 11),
+                ProgressPct = Math.Clamp(row.ProgressPct ?? 0d, 0d, 100d),
+                LastAccessed = row.LastAccessed ?? DateTimeOffset.UtcNow,
+                CollectionName = row.CollectionName,
+                Title = NormalizeTitle(row.Title),
+                Subtitle = row.Subtitle,
+                CoverUrl = DisplayArtworkUrlResolver.Resolve(row.CoverUrl, assetId, "cover", state: null),
+                Genre = row.Genre,
                 PositionSeconds = positionSeconds,
                 DurationSeconds = durationSeconds,
                 Route = BuildItemRoute(mediaType, assetId, workId),
@@ -164,69 +117,24 @@ public sealed class ProfileOverviewReadService(
 
     private List<ProfileOverviewItemDto> ReadRecentlyAddedItems(int limit)
     {
-        using var conn = db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"""
-            SELECT
-                ma.id AS asset_id,
-                w.id AS work_id,
-                COALESCE(
-                    (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'media_type' LIMIT 1),
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key = 'media_type' LIMIT 1),
-                    w.media_type,
-                    'Media') AS media_type,
-                COALESCE(
-                    (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'title' LIMIT 1),
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key = 'title' LIMIT 1),
-                    NULLIF(ma.file_path_root, ''),
-                    'Untitled') AS title,
-                COALESCE(
-                    (SELECT value FROM canonical_value_arrays WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key IN ('author', 'album_artist', 'artist', 'narrator') ORDER BY ordinal LIMIT 1),
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key IN ('show_name', 'series') ORDER BY CASE key WHEN 'show_name' THEN 0 ELSE 1 END LIMIT 1),
-                    h.display_name) AS subtitle,
-                CASE WHEN w.media_type = 'TV' THEN
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key IN ('cover_url_s', 'poster_url_s', 'cover_url', 'poster_url') ORDER BY CASE WHEN key LIKE '%_s' THEN 0 ELSE 1 END LIMIT 1)
-                ELSE COALESCE(
-                    (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('cover_url', 'cover', 'image_url') ORDER BY CASE key WHEN 'cover_url' THEN 0 WHEN 'cover' THEN 1 ELSE 2 END LIMIT 1),
-                    (SELECT value FROM canonical_values WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key IN ('cover_url', 'cover', 'image_url') ORDER BY CASE key WHEN 'cover_url' THEN 0 WHEN 'cover' THEN 1 ELSE 2 END LIMIT 1)) END AS cover_url,
-                h.display_name AS collection_name,
-                (SELECT value FROM canonical_value_arrays WHERE entity_id = COALESCE(gpw.id, pw.id, w.id) AND key = 'genre' ORDER BY ordinal LIMIT 1) AS genre,
-                COALESCE(MAX(mc.claimed_at), datetime('now')) AS added_at
-            FROM media_assets ma
-            JOIN editions e ON e.id = ma.edition_id
-            JOIN works w ON w.id = e.work_id
-            LEFT JOIN works pw ON pw.id = w.parent_work_id
-            LEFT JOIN works gpw ON gpw.id = pw.parent_work_id
-            LEFT JOIN collections h ON h.id = w.collection_id
-            LEFT JOIN metadata_claims mc ON mc.entity_id IN (ma.id, e.id, w.id, COALESCE(gpw.id, pw.id, w.id))
-            WHERE COALESCE(w.ownership, 'Owned') = 'Owned'
-              AND {WorkReadinessSql.ReadyWorkPredicate("w")}
-              AND {VaultSql.NotVaultAsset("ma.id")}
-            GROUP BY ma.id, w.id, w.media_type, ma.file_path_root, h.display_name
-            ORDER BY added_at DESC
-            LIMIT @limit;
-            """;
-        cmd.Parameters.AddWithValue("@limit", limit);
-
-        using var reader = cmd.ExecuteReader();
         var items = new List<ProfileOverviewItemDto>();
-        while (reader.Read())
+        foreach (var row in _reads.ReadRecentlyAdded(limit))
         {
-            var assetId = GuidSql.FromDb(reader.GetValue(0));
-            var workId = GuidSql.FromDb(reader.GetValue(1));
-            var mediaType = ReadString(reader, 2) ?? "Media";
+            var assetId = row.AssetId;
+            var workId = row.WorkId;
+            var mediaType = row.MediaType ?? "Media";
             items.Add(new ProfileOverviewItemDto
             {
                 AssetId = assetId,
                 WorkId = workId,
                 MediaType = mediaType,
-                Title = NormalizeTitle(ReadString(reader, 3)),
-                Subtitle = ReadString(reader, 4),
-                CoverUrl = DisplayArtworkUrlResolver.Resolve(ReadString(reader, 5), assetId, "cover", state: null),
-                CollectionName = ReadString(reader, 6),
-                Genre = ReadString(reader, 7),
-                LastAccessed = ReadDateTimeOffset(reader, 8) ?? DateTimeOffset.UtcNow,
-                AddedAt = ReadDateTimeOffset(reader, 8),
+                Title = NormalizeTitle(row.Title),
+                Subtitle = row.Subtitle,
+                CoverUrl = DisplayArtworkUrlResolver.Resolve(row.CoverUrl, assetId, "cover", state: null),
+                CollectionName = row.CollectionName,
+                Genre = row.Genre,
+                LastAccessed = row.AddedAt ?? DateTimeOffset.UtcNow,
+                AddedAt = row.AddedAt,
                 Route = BuildItemRoute(mediaType, assetId, workId),
             });
         }
@@ -234,37 +142,7 @@ public sealed class ProfileOverviewReadService(
         return items;
     }
 
-    private Dictionary<string, int> ReadLibraryCounts()
-    {
-        using var conn = db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"""
-            SELECT COALESCE(
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'media_type' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'media_type' LIMIT 1),
-                       w.media_type,
-                       'Media') AS media_type,
-                   COUNT(DISTINCT ma.id) AS total
-            FROM media_assets ma
-            JOIN editions e ON e.id = ma.edition_id
-            JOIN works w ON w.id = e.work_id
-            WHERE COALESCE(w.ownership, 'Owned') = 'Owned'
-              AND {WorkReadinessSql.ReadyWorkPredicate("w")}
-              AND {VaultSql.NotVaultAsset("ma.id")}
-            GROUP BY media_type
-            ORDER BY total DESC;
-            """;
-
-        using var reader = cmd.ExecuteReader();
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        while (reader.Read())
-        {
-            var key = ReadString(reader, 0) ?? "Media";
-            counts[key] = reader.GetInt32(1);
-        }
-
-        return counts;
-    }
+    private Dictionary<string, int> ReadLibraryCounts() => _reads.ReadLibraryCounts();
 
     private static double EstimateConsumedSeconds(ProfileOverviewItemDto item)
     {
@@ -335,43 +213,10 @@ public sealed class ProfileOverviewReadService(
         return string.IsNullOrWhiteSpace(fileName) ? value.Trim() : fileName.Trim();
     }
 
-    private static string? ReadString(System.Data.IDataRecord reader, int ordinal) =>
-        reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
-
     private static double? ReadDouble(IReadOnlyDictionary<string, string> values, string key)
     {
         return values.TryGetValue(key, out var raw) && double.TryParse(raw, out var parsed)
             ? parsed
             : null;
-    }
-
-    private static double? ReadDouble(System.Data.IDataRecord reader, int ordinal)
-    {
-        if (reader.IsDBNull(ordinal))
-        {
-            return null;
-        }
-
-        var value = reader.GetValue(ordinal);
-        return value switch
-        {
-            double number => number,
-            float number => number,
-            int number => number,
-            long number => number,
-            string raw when double.TryParse(raw, out var parsed) => parsed,
-            _ => null,
-        };
-    }
-
-    private static DateTimeOffset? ReadDateTimeOffset(System.Data.IDataRecord reader, int ordinal)
-    {
-        if (reader.IsDBNull(ordinal))
-        {
-            return null;
-        }
-
-        var raw = reader.GetValue(ordinal)?.ToString();
-        return DateTimeOffset.TryParse(raw, out var parsed) ? parsed : null;
     }
 }

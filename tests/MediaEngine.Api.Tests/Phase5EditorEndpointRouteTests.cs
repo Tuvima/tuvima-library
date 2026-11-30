@@ -39,7 +39,7 @@ public sealed class Phase5EditorEndpointRouteTests
         var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs");
 
         var navigatorService =
-            ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs")
+            ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs")
             + ReadSource("src/MediaEngine.Application/ReadModels/MediaEditorReadModels.cs");
         Assert.Contains("IMediaEditorNavigationReadService navigationReadService", navigator, StringComparison.Ordinal);
         Assert.DoesNotContain("IMediaEditorMembershipReadService membershipReadService", navigator, StringComparison.Ordinal);
@@ -80,10 +80,10 @@ public sealed class Phase5EditorEndpointRouteTests
     public void EditorLaunchContext_ResolvesCollectionShelvesToCanonicalContainerWork()
     {
         var metadataData = ReadSource("src/MediaEngine.Storage/MetadataEditorRepository.cs");
-        var navigatorService = ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs");
+        var navigatorService = ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs");
 
         Assert.Contains("private sealed record EditorLaunchCollectionRow", metadataData, StringComparison.Ordinal);
-        Assert.Contains("private sealed record EditorLaunchCollectionRow", navigatorService, StringComparison.Ordinal);
+        Assert.Contains("public sealed record EditorLaunchCollectionRow", navigatorService, StringComparison.Ordinal);
         Assert.Contains("INNER JOIN works target ON target.id = COALESCE(gp.id, p.id, w.id)", metadataData, StringComparison.Ordinal);
         Assert.Contains("INNER JOIN works target ON target.id = COALESCE(gp.id, p.id, w.id)", navigatorService, StringComparison.Ordinal);
         Assert.Contains("\"Collection\",", metadataData, StringComparison.Ordinal);
