@@ -1,6 +1,6 @@
 # Spec: Engine and Dashboard health pass
 
-> **Status:** Locked · **Version:** 2 · **Last updated:** 2026-11-29 · **Related docs:** findings report "Architecture, UI components and stale code review" (https://claude.ai/artifact/JCxxtMXfi13U9WtGkCkdL1), `engineering/architecture/overview.md`, `engineering/design/design-system.md`, `src/MediaEngine.Web/CLAUDE.md`, `.claude/rules/architecture-boundaries.md`, ADR 0014 (one scheduled list for every file write)
+> **Status:** In progress · **Version:** 2 · **Last updated:** 2026-11-30 · **Related docs:** findings report "Architecture, UI components and stale code review" (https://claude.ai/artifact/JCxxtMXfi13U9WtGkCkdL1), `engineering/architecture/overview.md`, `engineering/design/design-system.md`, `src/MediaEngine.Web/CLAUDE.md`, `.claude/rules/architecture-boundaries.md`, ADR 0014 (one scheduled list for every file write)
 
 Locked by Shy on 2026-11-29, with the go-ahead to build all six waves as one run. Written from a read of main at save point `23b6bcd4`; nothing was run for the review, which is why wave 1 proves each finding with a failing test first.
 
