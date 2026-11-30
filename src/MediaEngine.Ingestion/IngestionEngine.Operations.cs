@@ -270,26 +270,6 @@ public sealed partial class IngestionEngine
         string.Equals(operation.Stage, MediaOperationStage.Discovered, StringComparison.Ordinal)
         || string.Equals(operation.Status, MediaOperationStatus.FailedRetryable, StringComparison.Ordinal);
 
-    private async Task MarkBlockedOperationAsync(
-        MediaOperation? operation,
-        string reason,
-        CancellationToken ct)
-    {
-        if (operation is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await _operationTracker.MarkBlockedAsync(operation.Id, reason, null, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogDebug(ex, "Durable operation blocked update failed for {OperationId}", operation.Id);
-        }
-    }
-
     private async Task MarkRetryableOperationAsync(
         MediaOperation? operation,
         string reason,
@@ -554,37 +534,6 @@ public sealed partial class IngestionEngine
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogDebug(ex, "Durable operation failure close failed for {Path}", candidate.Path);
-        }
-    }
-
-    private async Task RecordTerminalLogAsync(
-        IngestionCandidate candidate,
-        string status,
-        string detail,
-        CancellationToken ct)
-    {
-        try
-        {
-            var logEntryId = Guid.NewGuid();
-            await _ingestionLog.InsertAsync(new Domain.Entities.IngestionLogEntry
-            {
-                Id = logEntryId,
-                FilePath = candidate.Path,
-                Status = status,
-                ErrorDetail = detail,
-            }, ct).ConfigureAwait(false);
-
-            await PublishItemProgressAsync(
-                candidate,
-                logEntryId,
-                status,
-                100,
-                true,
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogDebug(ex, "Terminal ingestion log write failed for {Path}", candidate.Path);
         }
     }
 

@@ -63,10 +63,6 @@ public sealed partial class TextTrackProviderAdapter
         return values;
     }
 
-    /// <summary>The first request that fits the media type and has every value it needs; <c>null</c> when none does.</summary>
-    private TextTrackRequestConfiguration? SelectRequest(MediaType mediaType, IReadOnlyDictionary<string, string> values) =>
-        SelectRequests(mediaType, values).FirstOrDefault();
-
     /// <summary>Every request that fits the media type and has every value it needs, in the order the provider's file lists them.</summary>
     private List<TextTrackRequestConfiguration> SelectRequests(MediaType mediaType, IReadOnlyDictionary<string, string> values) =>
         _text.Search.Requests.Where(request =>

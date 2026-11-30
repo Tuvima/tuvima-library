@@ -61,16 +61,6 @@ public static class CollectionLanePolicy
         return true;
     }
 
-    /// <summary>The short key for a stored location ("area:read" becomes "read"); null for a location that is not a lane.</summary>
-    public static string? AreaKeyFor(string? location) => location switch
-    {
-        HomeLocation => "home",
-        WatchLocation => "watch",
-        ReadLocation => "read",
-        ListenLocation => "listen",
-        _ => null,
-    };
-
     /// <summary>The location of the lanes on the Watch, Read or Listen page.</summary>
     public static string AreaLocation(string lane) => $"area:{lane.Trim().ToLowerInvariant()}";
 

@@ -119,10 +119,6 @@ public static class VideoFolderWording
         return string.IsNullOrEmpty(parent) ? own : $"{parent} / {own}";
     }
 
-    /// <summary>One row of the section dropdown: the folder's title and how many videos it holds ("Week 1 · 12 videos"); no count is told for an empty folder.</summary>
-    public static string SectionOptionLabel(string title, int videoCount)
-        => videoCount > 0 ? $"{title} · {VideoCount(videoCount)}" : title;
-
     /// <summary>"1 section" or "14 sections".</summary>
     public static string SectionCount(int count)
         => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "section" : "sections")}");

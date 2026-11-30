@@ -12,10 +12,6 @@ public sealed record ViewSharedTransferPreviewDto(
     [property: JsonPropertyName("source_cleanup_required")] bool SourceCleanupRequired,
     [property: JsonPropertyName("already_shared")] bool AlreadyShared);
 
-public sealed record ViewSharedTransferRequest(
-    [property: JsonPropertyName("destination_kind")] string DestinationKind = "timeline",
-    [property: JsonPropertyName("folder_name")] string? FolderName = null);
-
 public sealed record ViewSharedTransferResultDto(
     [property: JsonPropertyName("item_id")] Guid ItemId,
     [property: JsonPropertyName("state")] string State,

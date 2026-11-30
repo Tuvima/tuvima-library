@@ -449,21 +449,6 @@ public static class IngestionEndpoints
         return app;
     }
 
-    /// <summary>The first folder that is not inside a Vault library, or null.</summary>
-    private static async Task<string?> FirstNonVaultDirectoryAsync(
-        IEnumerable<string> directories, IVaultPathClassifier vaultPaths, CancellationToken ct)
-    {
-        foreach (var directory in directories)
-        {
-            if (!await vaultPaths.IsVaultPathAsync(directory, ct).ConfigureAwait(false))
-            {
-                return directory;
-            }
-        }
-
-        return null;
-    }
-
     /// <summary>
     /// Handles a browser upload into a catalogued library's explicit destination. The destination must be a folder
     /// Tuvima manages, and both the destination and the final file path must pass the source-mutation gate; there is

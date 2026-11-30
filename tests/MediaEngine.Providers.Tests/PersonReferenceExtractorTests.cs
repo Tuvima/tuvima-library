@@ -428,20 +428,6 @@ public sealed class PersonReferenceExtractorTests
     }
 
     [Fact]
-    public void FromCanonicals_MultiValuedScalarCompatibilityReader_Removed()
-    {
-        var canonicals = new List<CanonicalValue>
-        {
-            new() { EntityId = TestEntity, Key = MetadataFieldConstants.Author, Value = "Neil Gaiman; Terry Pratchett" },
-            new() { EntityId = TestEntity, Key = "author_qid", Value = "Q210112::Neil Gaiman; Q46248::Terry Pratchett" },
-        };
-
-        var refs = PersonReferenceExtractor.FromCanonicals(canonicals);
-
-        Assert.Empty(refs);
-    }
-
-    [Fact]
     public void FromRawClaims_MismatchedAuthorNamesAndQids_UsesQidLabels()
     {
         var claims = new List<ProviderClaim>

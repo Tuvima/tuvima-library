@@ -195,14 +195,6 @@ public sealed class EntityRelationshipRepository : IEntityRelationshipRepository
             """, new { qualifierType, value }));
     }
 
-    public Task<IReadOnlyList<EntityRelationshipQualifier>> GetQualifiersAsync(Guid relationshipId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        return Task.FromResult<IReadOnlyList<EntityRelationshipQualifier>>(LoadQualifiers(conn, [relationshipId])
-            .GetValueOrDefault(relationshipId, []));
-    }
-
     public Task<int> CountAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

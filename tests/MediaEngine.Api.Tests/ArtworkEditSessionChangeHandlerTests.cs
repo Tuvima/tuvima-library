@@ -140,8 +140,6 @@ public sealed class ArtworkEditSessionChangeHandlerTests : IDisposable
         }
 
         public Task ClearArtworkExportAsync(string entityId, string entityType, string assetType, CancellationToken ct = default) => Task.CompletedTask;
-
-        public Task ReconcileAllArtworkAsync(CancellationToken ct = default) => Task.CompletedTask;
     }
 
     [Fact]

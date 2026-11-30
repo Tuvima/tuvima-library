@@ -20,14 +20,8 @@ public interface IEntityTimelineRepository
     /// <summary>Returns all events for an entity, newest first.</summary>
     Task<IReadOnlyList<EntityEvent>> GetEventsByEntityAsync(Guid entityId, CancellationToken ct = default);
 
-    /// <summary>Returns the most recent event for an entity at a specific pipeline stage.</summary>
-    Task<EntityEvent?> GetLatestEventAsync(Guid entityId, int stage, CancellationToken ct = default);
-
     /// <summary>Returns the most recent event per stage for an entity (up to 4 rows for pipeline stages 0-3).</summary>
     Task<IReadOnlyList<EntityEvent>> GetCurrentPipelineStateAsync(Guid entityId, CancellationToken ct = default);
-
-    /// <summary>Returns a single event by ID.</summary>
-    Task<EntityEvent?> GetEventByIdAsync(Guid eventId, CancellationToken ct = default);
 
     // ── Field Changes ──────────────────────────────────────────────────
 
@@ -36,18 +30,6 @@ public interface IEntityTimelineRepository
 
     /// <summary>Returns all field changes for an event.</summary>
     Task<IReadOnlyList<EntityFieldChange>> GetFieldChangesByEventAsync(Guid eventId, CancellationToken ct = default);
-
-    /// <summary>Returns the full field history for an entity (all changes across all events), newest first.</summary>
-    Task<IReadOnlyList<EntityFieldChange>> GetFieldHistoryAsync(Guid entityId, CancellationToken ct = default);
-
-    /// <summary>Returns field changes for a specific field on an entity, newest first.</summary>
-    Task<IReadOnlyList<EntityFieldChange>> GetFieldHistoryAsync(Guid entityId, string field, CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns field changes flagged as file originals for a specific sync writeback event.
-    /// Used by the revert feature to restore original file metadata.
-    /// </summary>
-    Task<IReadOnlyList<EntityFieldChange>> GetFileOriginalsForEventAsync(Guid eventId, CancellationToken ct = default);
 
     // ── Queries for library list surfaces ──────────────────────────────
 

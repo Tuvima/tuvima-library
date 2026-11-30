@@ -42,12 +42,6 @@ public static class MediaTypeFieldCatalog
     };
 
     /// <summary>
-    /// Returns the Wikidata search result display configuration.
-    /// Wikidata results have a fixed layout regardless of media type.
-    /// </summary>
-    public static SearchDisplayConfig GetWikidataSearchDisplay() => WikidataSearchDisplay;
-
-    /// <summary>
     /// Returns the list of fields available for the search field picker in the
     /// Metadata resolution overlays. These are the fields a user can search by
     /// when manually matching a retail provider.

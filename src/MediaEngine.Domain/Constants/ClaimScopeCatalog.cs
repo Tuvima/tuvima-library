@@ -256,56 +256,6 @@ public static class ClaimScopeCatalog
     }
 
     /// <summary>
-    /// Returns the set of claim keys that are <see cref="ClaimScope.Parent"/>
-    /// for the given media type. Used by reader queries (LibraryItemRepository,
-    /// SearchIndexRepository, CollectionRuleEvaluator) to know which canonical fields
-    /// must be looked up on the parent Work id rather than the asset id.
-    ///
-    /// The set is the union of <see cref="DefaultMap"/> Parent entries and
-    /// the per-media-type override Parent entries. Companion QID keys are
-    /// included automatically (e.g. if <c>genre</c> is parent-scoped, so is
-    /// <c>genre_qid</c>).
-    /// </summary>
-    public static IReadOnlySet<string> GetParentScopedKeys(MediaType mediaType)
-    {
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var (key, scope) in DefaultMap)
-        {
-            if (scope == ClaimScope.Parent)
-            {
-                set.Add(key);
-            }
-        }
-
-        if (Overrides.TryGetValue(mediaType, out var ovr))
-        {
-            foreach (var (key, scope) in ovr)
-            {
-                if (scope == ClaimScope.Parent)
-                {
-                    set.Add(key);
-                }
-                else
-                {
-                    set.Remove(key); // override demoted a default Parent → Self
-                }
-            }
-        }
-
-        // Mirror companion QID keys for any multi-valued parent key.
-        var withCompanions = new HashSet<string>(set, StringComparer.OrdinalIgnoreCase);
-        foreach (var key in set)
-        {
-            if (MetadataFieldConstants.MultiValuedKeys.Contains(key))
-            {
-                withCompanions.Add(key + MetadataFieldConstants.CompanionQidSuffix);
-            }
-        }
-        return withCompanions;
-    }
-
-    /// <summary>
     /// Convenience predicate equivalent to
     /// <c>GetScope(claimKey, mediaType) == ClaimScope.Parent</c>.
     /// </summary>

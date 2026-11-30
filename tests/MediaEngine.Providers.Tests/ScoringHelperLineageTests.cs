@@ -351,9 +351,6 @@ public sealed class ScoringHelperLineageTests
         public Task<IReadOnlyList<Guid>> FindByValueAsync(string key, string value, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);
 
-        public Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(string key, string prefix, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<CanonicalValue>>([]);
-
         public Task<IReadOnlyList<Guid>> GetEntitiesNeedingEnrichmentAsync(string hasField, string missingField, int limit, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);
     }
@@ -368,10 +365,6 @@ public sealed class ScoringHelperLineageTests
                 ScoredAt = DateTimeOffset.UtcNow,
                 FieldScores = [],
             });
-
-        public Task<IReadOnlyList<ScoringResult>> ScoreBatchAsync(IEnumerable<ScoringContext> contexts, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<ScoringResult>>(
-                contexts.Select(c => ScoreEntityAsync(c, ct).Result).ToList());
     }
 
     private sealed class MinimalConfigLoader : IConfigurationLoader

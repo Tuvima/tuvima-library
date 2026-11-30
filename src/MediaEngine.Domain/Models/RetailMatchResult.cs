@@ -3,53 +3,6 @@ using MediaEngine.Domain.Enums;
 namespace MediaEngine.Domain.Models;
 
 /// <summary>
-/// A scored retail provider candidate, ranked against file metadata.
-/// Produced by IRetailMatchScoringService during Stage 1 (Retail Identification).
-/// </summary>
-public sealed class RetailMatchResult
-{
-    /// <summary>Retail provider name (e.g. "apple_books", "tmdb").</summary>
-    public string ProviderName { get; init; } = "";
-
-    /// <summary>Provider-specific item identifier (e.g. Apple Books collectionId, TMDB movie ID).</summary>
-    public string? ProviderItemId { get; init; }
-
-    /// <summary>Resolved title from the retail result.</summary>
-    public string? Title { get; init; }
-
-    /// <summary>Author or creator name from the retail result.</summary>
-    public string? Author { get; init; }
-
-    /// <summary>Release year from the retail result.</summary>
-    public string? Year { get; init; }
-
-    /// <summary>Cover art URL from the retail result.</summary>
-    public string? CoverUrl { get; init; }
-
-    /// <summary>
-    /// Edition-specific description from the retail provider.
-    /// HTML-sanitized (basic formatting preserved: b, i, em, strong, p, br).
-    /// </summary>
-    public string? Description { get; init; }
-
-    /// <summary>
-    /// Bridge identifiers extracted from the retail result.
-    /// Keys are claim keys (e.g. "apple_books_id", "isbn", "tmdb_id").
-    /// Values are the identifier strings.
-    /// </summary>
-    public Dictionary<string, string> BridgeIds { get; init; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Per-field match scores against file metadata.</summary>
-    public FieldMatchScores Scores { get; init; } = new();
-
-    /// <summary>Composite confidence score (0.0–1.0). Weighted average of field scores.</summary>
-    public double Confidence { get; init; }
-
-    /// <summary>Whether this result was auto-accepted (confidence ≥ threshold).</summary>
-    public bool IsAutoAccepted { get; init; }
-}
-
-/// <summary>
 /// Per-field match scores comparing a retail result against file metadata.
 /// </summary>
 public sealed record RetailFieldScore(string Key, string Label, double? Score, double Weight, bool Missing,

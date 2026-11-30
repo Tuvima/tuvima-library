@@ -29,9 +29,6 @@ public sealed class BridgeAuthorFromListTests
             return Task.FromResult(result);
         }
 
-        public Task<IReadOnlyList<CanonicalArrayEntry>> FindValuesByKeyAsync(string key, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<CanonicalArrayEntry>>([]);
-
         public Task DeleteByEntityAsync(Guid entityId, CancellationToken ct = default) => Task.CompletedTask;
     }
 

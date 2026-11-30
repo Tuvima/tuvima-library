@@ -99,20 +99,6 @@ internal sealed class FolderBackupDestination(string id, string name, string pat
         }
     }
 
-    public Task<long?> FreeSpaceAsync(CancellationToken ct)
-    {
-        try
-        {
-            var root = Path.GetPathRoot(Path.GetFullPath(path));
-            return Task.FromResult<long?>(string.IsNullOrEmpty(root) ? null : new DriveInfo(root).AvailableFreeSpace);
-        }
-        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
-        {
-            // A network path often has no drive to ask; "unknown" is the honest answer.
-            return Task.FromResult<long?>(null);
-        }
-    }
-
     private string PathFor(string fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName) || !string.Equals(fileName, Path.GetFileName(fileName), StringComparison.Ordinal))

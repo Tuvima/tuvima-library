@@ -169,17 +169,6 @@ public sealed class LibraryScanner : ILibraryScanner
     // People scanning (Great Inhale person recovery)
     // -------------------------------------------------------------------------
 
-    /// <inheritdoc/>
-    public Task<int> ScanPeopleAsync(
-        string libraryRoot,
-        CancellationToken ct = default)
-    {
-        _ = libraryRoot;
-        _ = ct;
-        _logger.LogDebug("Great Inhale: legacy person sidecar recovery is disabled; people are sourced from the database and .data/assets.");
-        return Task.FromResult(0);
-    }
-
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------

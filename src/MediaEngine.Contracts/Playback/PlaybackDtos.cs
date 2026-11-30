@@ -144,19 +144,6 @@ public sealed record PlaybackTechnicalInfoDto
     };
 }
 
-public sealed record ReaderManifestDto
-{
-    public Guid AssetId { get; init; }
-    public string Client { get; init; } = "web";
-    public string MediaType { get; init; } = "Books";
-    public string ReaderKind { get; init; } = "epub";
-    public string? ResourceBaseUrl { get; init; }
-    public int? PageCount { get; init; }
-    public IReadOnlyList<PlaybackChapterDto> Chapters { get; init; } = [];
-    public PlaybackResumeDto? Resume { get; init; }
-    public IReadOnlyList<string> Warnings { get; init; } = [];
-}
-
 public sealed record PlaybackProfileDto
 {
     public string Key { get; init; } = "web";

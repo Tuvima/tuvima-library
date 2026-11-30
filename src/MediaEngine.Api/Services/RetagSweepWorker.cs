@@ -303,19 +303,6 @@ public sealed class RetagSweepWorker : BackgroundService
         }
     }
 
-    private async Task ResolveWritebackReviewsAsync(Guid assetId, CancellationToken ct)
-    {
-        var pending = await _reviewRepo.GetPendingByEntityAsync(assetId, ct);
-        foreach (var entry in pending.Where(item => item.Trigger == ReviewTrigger.WritebackFailed))
-        {
-            await _reviewRepo.UpdateStatusAsync(entry.Id, ReviewStatus.Resolved, "writeback worker", ct);
-            await _eventPublisher.PublishAsync(
-                SignalREvents.ReviewItemResolved,
-                new ReviewItemResolvedSupplementaryEvent(entry.Id, assetId, ReviewStatus.Resolved),
-                ct);
-        }
-    }
-
     private async Task InsertReviewItemAsync(StaleRetagAsset stale, string error, RetagFailureClassifier.Outcome outcome, CancellationToken ct)
     {
         var entry = new ReviewQueueEntry

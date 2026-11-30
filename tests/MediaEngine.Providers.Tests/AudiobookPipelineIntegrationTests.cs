@@ -690,7 +690,6 @@ public sealed class AudiobookPipelineIntegrationTests : IDisposable
     private sealed class PassThroughFuzzyMatchingService : IFuzzyMatchingService
     {
         public double ComputeTokenSetRatio(string a, string b) => 1.0;
-        public double ComputePartialRatio(string a, string b) => 1.0;
         public FieldMatchResult ScoreCandidate(LocalMetadata local, CandidateMetadata candidate) =>
             new() { TitleScore = 1.0, AuthorScore = 1.0, YearScore = 1.0, CompositeScore = 1.0 };
     }

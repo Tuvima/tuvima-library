@@ -42,10 +42,6 @@ internal sealed class RecordingActivityRunRecorder : IActivityRunRecorder
         return Task.CompletedTask;
     }
 
-    public Task RecordTouchedAsync(
-        string kind, Guid libraryId, Guid workId, string mediaType, string title, string? groupTitle, Guid? groupWorkId, CancellationToken ct = default) =>
-        Task.CompletedTask;
-
     public Task<int> CloseQuietRunsAsync(TimeSpan quiet, CancellationToken ct = default)
     {
         if (FailWith is not null)

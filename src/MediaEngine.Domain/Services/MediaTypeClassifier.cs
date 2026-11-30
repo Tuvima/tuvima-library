@@ -117,21 +117,4 @@ public static class MediaTypeClassifier
     /// <summary>Returns the user-facing display label from a raw format/type string.</summary>
     public static string GetDisplayLabel(string? formatOrType) =>
         GetDisplayLabel(Classify(formatOrType));
-
-    /// <summary>
-    /// Returns a Material Design icon name string for a media type.
-    /// These are plain icon NAME strings since the Domain layer
-    /// does not reference any UI library.
-    /// </summary>
-    public static string GetIconName(MediaType type) => type switch
-    {
-        MediaType.Books => "MenuBook",
-        MediaType.Audiobooks => "Headphones",
-        MediaType.Movies => "Movie",
-        MediaType.TV => "Tv",
-        MediaType.Music => "MusicNote",
-        MediaType.Comics => "AutoStories",
-        MediaType.Videos => "VideoLibrary",
-        _ => "InsertDriveFile",
-    };
 }

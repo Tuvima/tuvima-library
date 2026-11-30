@@ -132,18 +132,3 @@ public sealed record UpdateReaderStatisticsRequestDto(
     int SessionsCount,
     double AvgWordsPerMinute);
 
-/// <summary>Request body for creating an ebook-to-audiobook alignment job.</summary>
-public sealed record CreateAlignmentRequestDto(Guid AudiobookAssetId);
-
-/// <summary>Wire representation of an ebook-to-audiobook alignment job.</summary>
-public sealed class AlignmentJobDto
-{
-    public Guid Id { get; set; }
-    public Guid EbookAssetId { get; set; }
-    public Guid AudiobookAssetId { get; set; }
-    public AlignmentJobStatus Status { get; set; } = AlignmentJobStatus.Pending;
-    public string? AlignmentData { get; set; }
-    public string? ErrorMessage { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime? CompletedAt { get; set; }
-}

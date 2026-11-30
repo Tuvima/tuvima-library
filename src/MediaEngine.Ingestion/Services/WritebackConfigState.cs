@@ -121,20 +121,6 @@ public sealed class WritebackConfigState : IDisposable
         PendingApplied?.Invoke();
     }
 
-    /// <summary>
-    /// Computes the canonical hash for a media type's writable field list,
-    /// without consulting the cached state. Used by <see cref="WriteBackService"/>
-    /// when stamping a successful re-tag, since the asset's media type can be
-    /// resolved from its work lineage.
-    /// </summary>
-    public string ComputeHashFor(string mediaType)
-    {
-        var fields = _configLoader.LoadConfig<WritebackFieldsConfiguration>("", "writeback-fields")
-                     ?? new WritebackFieldsConfiguration();
-        var slice = fields.GetFieldsFor(mediaType);
-        return ComputeSliceHash(mediaType, slice);
-    }
-
     // ── Internals ──────────────────────────────────────────────────────────
 
     /// <summary>

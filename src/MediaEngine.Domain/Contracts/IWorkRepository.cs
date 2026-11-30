@@ -79,16 +79,6 @@ public interface IWorkRepository
         CancellationToken ct = default);
 
     /// <summary>
-    /// Finds any Work whose <c>external_identifiers</c> JSON blob contains
-    /// the given <paramref name="scheme"/> → <paramref name="value"/> pair.
-    /// Used by the resolver to promote catalog rows when their files arrive.
-    /// </summary>
-    Task<Guid?> FindByExternalIdentifierAsync(
-        string scheme,
-        string value,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Inserts a new parent Work. Sets <c>work_kind = 'parent'</c> and
     /// records the <paramref name="parentKey"/> for future find-or-create
     /// hits. Returns the new Work's id.

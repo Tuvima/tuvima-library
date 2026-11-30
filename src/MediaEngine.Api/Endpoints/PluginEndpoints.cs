@@ -1315,22 +1315,6 @@ internal static class PluginEndpoints
         return ApiErrors.Conflict("This plugin's keys and logins could not be read or saved. Check that the server's config folder is readable and writable, then try again.");
     }
 
-    private static async Task RemoveAllPluginSecretsAsync(string pluginId, IConfigSecretsStore secrets, CancellationToken ct)
-    {
-        SecretOwner owner;
-        try
-        {
-            owner = SecretOwner.Plugin(pluginId);
-        }
-        catch (ArgumentException)
-        {
-            // An id that cannot name a secrets file never had one.
-            return;
-        }
-
-        await secrets.RemoveAllAsync(owner, ct).ConfigureAwait(false);
-    }
-
     /// <summary>A plugin's id or a metadata source's name; anything else has no Activity list and no library limit.</summary>
     private static bool IsPluginOrSource(string id, PluginCatalog catalog, ProviderCapabilityCatalogue sources) =>
         catalog.Get(id) is not null || sources.Sources().Any(source => string.Equals(source.Name, id, StringComparison.OrdinalIgnoreCase));

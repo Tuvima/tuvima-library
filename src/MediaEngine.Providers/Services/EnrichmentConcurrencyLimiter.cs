@@ -70,8 +70,6 @@ public sealed class EnrichmentConcurrencyLimiter : IEnrichmentConcurrencyLimiter
         }
     }
 
-    public int GetAvailableSlots(EnrichmentWorkKind kind) => _limiters[kind].CurrentCount;
-
     public void Dispose()
     {
         foreach (var limiter in _limiters.Values)

@@ -39,38 +39,6 @@ public static class IdentifierNormalizationService
     }
 
     /// <summary>
-    /// Converts the identifier to Wikidata's expected format.
-    /// Returns null if the value is invalid or unrecognizable for the given property code.
-    /// For unrecognized property codes, returns the trimmed input unchanged.
-    /// </summary>
-    public static string? ToWikidataFormat(string propertyCode, string rawValue)
-    {
-        if (string.IsNullOrWhiteSpace(rawValue))
-        {
-            return null;
-        }
-
-        // For all currently supported identifiers, Wikidata format is the same as NormalizeRaw.
-        return NormalizeRaw(propertyCode, rawValue);
-    }
-
-    /// <summary>
-    /// Converts the identifier to a retail/API-ready format (for Apple, TMDB, etc.).
-    /// Returns null if the value is invalid or unrecognizable for the given property code.
-    /// For unrecognized property codes, returns the trimmed input unchanged.
-    /// </summary>
-    public static string? ToRetailFormat(string propertyCode, string rawValue)
-    {
-        if (string.IsNullOrWhiteSpace(rawValue))
-        {
-            return null;
-        }
-
-        // For all currently supported identifiers, retail format is the same as NormalizeRaw.
-        return NormalizeRaw(propertyCode, rawValue);
-    }
-
-    /// <summary>
     /// Returns the canonical claim key alias for a given claim key.
     /// For example, "isbn_13" and "isbn_10" both alias to "isbn".
     /// Returns null if no alias exists.
@@ -82,32 +50,6 @@ public static class IdentifierNormalizationService
             "isbn_13" => "isbn",
             "isbn_10" => "isbn",
             _ => null
-        };
-    }
-
-    /// <summary>
-    /// Normalizes the app-level language code for a specific provider's expected format.
-    /// Different providers use different language code formats:
-    /// - Wikidata, Wikipedia, and Open Library use ISO 639-1 two-letter codes ("en", "es", "fr").
-    /// - Apple API uses locale codes with underscore ("en_us", "es_mx").
-    /// </summary>
-    /// <param name="appLanguage">The configured app language (e.g. "en", "en-US", "es").</param>
-    /// <param name="providerName">The provider name as declared in its config file.</param>
-    /// <returns>The language code in the format expected by the target provider.</returns>
-    public static string NormalizeLanguageForProvider(string appLanguage, string providerName)
-    {
-        // Extract primary subtag (e.g. "en-US" → "en", "zh-Hant" → "zh").
-        var primary = appLanguage.Split('-', '_')[0].ToLowerInvariant();
-
-        return providerName.ToLowerInvariant() switch
-        {
-            // Apple API uses underscore locale codes: "en" → "en_us", "es" → "es_mx", "fr" → "fr_fr".
-            "apple_api" or "apple_books"
-                => $"{primary}_{primary}",
-
-            // All other providers (Wikidata, Wikipedia, Open Library, etc.)
-            // use the standard two-letter ISO 639-1 code.
-            _ => primary,
         };
     }
 

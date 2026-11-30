@@ -184,11 +184,6 @@ public sealed class MetadataHarvestingScalarEvidencePersistenceTests : IDisposab
                     })
                     .ToList(),
             });
-
-        public async Task<IReadOnlyList<ScoringResult>> ScoreBatchAsync(
-            IEnumerable<ScoringContext> contexts,
-            CancellationToken ct = default) =>
-            await Task.WhenAll(contexts.Select(context => ScoreEntityAsync(context, ct)));
     }
 
     private sealed class NoOpRelationshipPopulationService : IRelationshipPopulationService

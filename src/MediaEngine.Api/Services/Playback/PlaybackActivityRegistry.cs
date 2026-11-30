@@ -109,8 +109,6 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
 
     public IReadOnlyList<WatchEntry> Watches => [.. _watches.Values];
 
-    public EncodeEntry? FindEncode(Guid id) => _encodes.TryGetValue(id, out var entry) ? entry : null;
-
     /// <summary>True while a player is playing this video, is paused within the allowed time, or has just read its stream.</summary>
     public bool HasViewer(Guid assetId, DateTimeOffset now, TimeSpan pausedFor)
     {

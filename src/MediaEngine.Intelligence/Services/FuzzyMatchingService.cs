@@ -37,17 +37,6 @@ public sealed partial class FuzzyMatchingService : IFuzzyMatchingService
     }
 
     /// <inheritdoc/>
-    public double ComputePartialRatio(string a, string b)
-    {
-        if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b))
-        {
-            return 0.0;
-        }
-
-        return NativePartialRatio(a.Trim(), b.Trim());
-    }
-
-    /// <inheritdoc/>
     public FieldMatchResult ScoreCandidate(LocalMetadata local, CandidateMetadata candidate)
     {
         ArgumentNullException.ThrowIfNull(local);

@@ -52,55 +52,6 @@ public sealed class CharacterPortraitRepository : ICharacterPortraitRepository
     }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<CharacterPortrait>> GetByCharacterAsync(
-        Guid fictionalEntityId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        var results = conn.Query<CharacterPortrait>($"""
-            {SelectColumns}
-            WHERE  fictional_entity_id = @fictionalEntityId
-            ORDER BY is_default DESC, created_at;
-            """, new { fictionalEntityId }).AsList();
-
-        return Task.FromResult<IReadOnlyList<CharacterPortrait>>(results);
-    }
-
-    /// <inheritdoc/>
-    public Task<IReadOnlyList<CharacterPortrait>> GetByPersonAsync(
-        Guid personId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        var results = conn.Query<CharacterPortrait>($"""
-            {SelectColumns}
-            WHERE  person_id = @personId
-            ORDER BY is_default DESC, created_at;
-            """, new { personId }).AsList();
-
-        return Task.FromResult<IReadOnlyList<CharacterPortrait>>(results);
-    }
-
-    /// <inheritdoc/>
-    public Task<CharacterPortrait?> GetDefaultAsync(
-        Guid fictionalEntityId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        using var conn = _db.CreateConnection();
-        var result = conn.QueryFirstOrDefault<CharacterPortrait>($"""
-            {SelectColumns}
-            WHERE  fictional_entity_id = @fictionalEntityId
-              AND  is_default = 1
-            LIMIT  1;
-            """, new { fictionalEntityId });
-
-        return Task.FromResult(result);
-    }
-
-    /// <inheritdoc/>
     public Task UpsertAsync(CharacterPortrait portrait, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -135,46 +86,6 @@ public sealed class CharacterPortraitRepository : ICharacterPortraitRepository
             });
 
         return Task.CompletedTask;
-    }
-
-    /// <inheritdoc/>
-    public Task SetDefaultAsync(Guid portraitId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-
-        return _db.ExecuteWriteAsync((conn, transaction, innerCt) =>
-        {
-            // Look up the fictional_entity_id for this portrait.
-            var fictionalEntityId = conn.QueryFirstOrDefault<Guid?>("""
-                SELECT fictional_entity_id
-                FROM   character_portraits
-                WHERE  id = @portraitId
-                LIMIT  1;
-                """, new { portraitId }, transaction);
-
-            if (fictionalEntityId is null)
-            {
-                return;
-            }
-
-            // Clear default on all portraits for this character.
-            conn.Execute("""
-                UPDATE character_portraits
-                SET    is_default = 0,
-                       updated_at = @now
-                WHERE  fictional_entity_id = @fictionalEntityId
-                  AND  is_default = 1;
-                """, new { fictionalEntityId, now = DateTimeOffset.UtcNow }, transaction);
-
-            // Set the target portrait as default.
-            conn.Execute("""
-                UPDATE character_portraits
-                SET    is_default = 1,
-                       updated_at = @now
-                WHERE  id = @portraitId;
-                """, new { portraitId, now = DateTimeOffset.UtcNow }, transaction);
-
-        }, ct);
     }
 
     /// <inheritdoc/>

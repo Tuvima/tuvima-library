@@ -119,26 +119,6 @@ public sealed class ProviderResponseCacheRepository : IProviderResponseCacheRepo
     }
 
     /// <inheritdoc/>
-    public Task<int> PurgeExpiredAsync(CancellationToken ct = default)
-    {
-        using var conn = _db.CreateConnection();
-        var count = conn.Execute("""
-            DELETE FROM provider_response_cache
-            WHERE  expires_at <= @now;
-            """, new { now = DateTimeOffset.UtcNow.ToString("O") });
-
-        return Task.FromResult(count);
-    }
-
-    /// <inheritdoc/>
-    public Task<int> ClearAllAsync(CancellationToken ct = default)
-    {
-        using var conn = _db.CreateConnection();
-        var count = conn.Execute("DELETE FROM provider_response_cache;");
-        return Task.FromResult(count);
-    }
-
-    /// <inheritdoc/>
     public Task<CacheStats> GetStatsAsync(CancellationToken ct = default)
     {
         using var conn = _db.CreateConnection();

@@ -277,29 +277,6 @@ public sealed class ReviewItemDto
         };
 }
 
-public sealed class ReviewResolveRequest
-{
-    [JsonPropertyName("selected_qid")]
-    public string? SelectedQid { get; init; }
-
-    [JsonPropertyName("field_overrides")]
-    public List<FieldOverrideDto>? FieldOverrides { get; init; }
-
-    /// <summary>
-    /// When resolving via search results, the provider that produced the
-    /// selected match (e.g. "apple_books").
-    /// </summary>
-    [JsonPropertyName("provider_name")]
-    public string? ProviderName { get; init; }
-
-    /// <summary>
-    /// The provider-specific item identifier for the selected match.
-    /// Used to re-fetch full metadata from the provider.
-    /// </summary>
-    [JsonPropertyName("provider_item_id")]
-    public string? ProviderItemId { get; init; }
-}
-
 public sealed class FieldOverrideDto
 {
     [JsonPropertyName("key")]

@@ -34,9 +34,6 @@ public interface IBackupDestination
     Task<Stream> FetchAsync(string name, CancellationToken ct);
 
     Task DeleteAsync(string name, CancellationToken ct);
-
-    /// <summary>Free space in bytes, or null when the destination cannot say.</summary>
-    Task<long?> FreeSpaceAsync(CancellationToken ct);
 }
 
 /// <summary>A destination could not do what it was asked. The message is plain words and is shown to the person.</summary>

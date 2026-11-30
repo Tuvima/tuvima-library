@@ -1305,9 +1305,6 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
     /// <summary>The graph action asks for era actors only with a timeline year; none is known here.</summary>
     private sealed class NoEraActors : IEraActorResolverService
     {
-        public Task<ActorResolution?> ResolveActorForEraAsync(string characterQid, int? timelineYear = null, CancellationToken ct = default) =>
-            Task.FromResult<ActorResolution?>(null);
-
         public Task<IReadOnlyDictionary<string, ActorResolution>> ResolveActorsForEraAsync(
             IEnumerable<string> characterQids, int? timelineYear = null, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyDictionary<string, ActorResolution>>(new Dictionary<string, ActorResolution>());

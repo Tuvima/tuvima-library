@@ -108,15 +108,6 @@ public sealed class EnrichmentService : IEnrichmentService
         _logger.LogInformation("Quick pass completed for entity {Id}", entityId);
     }
 
-    public async Task RunUniversePassAsync(Guid entityId, string qid, CancellationToken ct = default)
-    {
-        _logger.LogInformation("Universe pass starting for entity {Id} (QID {Qid})", entityId, qid);
-        await RunWorkScopedPassAsync(entityId, qid, ct);
-        await RunUniverseCorePassAsync(entityId, qid, ct);
-        await RunUniverseEnhancerPassAsync(entityId, qid, ct);
-        _logger.LogInformation("Universe pass completed for entity {Id}", entityId);
-    }
-
     public async Task RunWorkScopedPassAsync(Guid entityId, string qid, CancellationToken ct = default)
     {
         await _concurrency.RunAsync(

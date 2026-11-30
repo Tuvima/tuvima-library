@@ -502,20 +502,6 @@ public sealed partial class ReconciliationAdapter
             JsonSerializer.Serialize(new { seasons = seasonNodes }));
     }
 
-    private static string? GetChildDescription(
-        string qid,
-        IReadOnlyDictionary<string, string>? descriptions)
-    {
-        if (descriptions is null || string.IsNullOrWhiteSpace(qid))
-        {
-            return null;
-        }
-
-        return descriptions.TryGetValue(qid, out var description)
-            ? description
-            : null;
-    }
-
     internal sealed record TvManifestProjection(
         int SeasonCount,
         int EpisodeCount,
@@ -972,36 +958,6 @@ public sealed partial class ReconciliationAdapter
         return request.MediaType == MediaType.Audiobooks
             ? BridgeRollupTarget.PreferEdition
             : BridgeRollupTarget.ReturnWorkAndEdition;
-    }
-
-    /// <summary>
-    /// Returns the per-media-type CirrusSearch P31 allow-list from
-    /// <c>instance_of_classes</c> in the reconciliation provider config.
-    /// Returns an empty list when the media type has no configured classes
-    /// (in which case text fallback is skipped entirely for this media type).
-    /// </summary>
-    private IReadOnlyList<string> GetCirrusTypesForMediaType(MediaType mediaType)
-    {
-        // For edition-aware media types (Books, Audiobooks, Music), use the narrow
-        // work_classes from edition_pivot — these are work-level P31 types only.
-        // The broad instance_of_classes list includes edition types, series types,
-        // and other adjacent classes that cause CirrusSearch to return false positives
-        // (e.g. a film adaptation instead of the novel).
-        var config = CurrentConfig;
-        var pivotRule = config.GetEditionPivotConfiguration().GetRuleFor(mediaType);
-        if (pivotRule is not null && pivotRule.WorkClasses.Count > 0)
-        {
-            return pivotRule.WorkClasses;
-        }
-
-        // Non-edition-aware types (Movies, TV, Comics) use instance_of_classes.
-        var mediaTypeKey = mediaType.ToString();
-        if (config.InstanceOfClasses.TryGetValue(mediaTypeKey, out var classes) && classes.Count > 0)
-        {
-            return classes;
-        }
-
-        return [];
     }
 
     /// <summary>

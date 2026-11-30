@@ -1242,32 +1242,6 @@ internal sealed partial class DetailCompositionOrchestrator
         return DetailEntityType.Book;
     }
 
-    private static DetailEntityType InferCollectionEntityType(IReadOnlyList<CollectionWorkSummary> works)
-    {
-        var mediaTypes = works.Select(w => w.MediaType).ToList();
-        if (mediaTypes.Any(m => m.Contains("TV", StringComparison.OrdinalIgnoreCase)) || works.Any(w => !string.IsNullOrWhiteSpace(w.Season)))
-        {
-            return DetailEntityType.TvShow;
-        }
-
-        if (mediaTypes.Any(m => m.Contains("movie", StringComparison.OrdinalIgnoreCase)))
-        {
-            return DetailEntityType.MovieSeries;
-        }
-
-        if (mediaTypes.Any(m => m.Contains("music", StringComparison.OrdinalIgnoreCase)))
-        {
-            return DetailEntityType.MusicAlbum;
-        }
-
-        if (mediaTypes.Any(m => m.Contains("comic", StringComparison.OrdinalIgnoreCase)))
-        {
-            return DetailEntityType.ComicSeries;
-        }
-
-        return DetailEntityType.Collection;
-    }
-
     private static MediaFormatType ToFormatType(string mediaType, string? formatLabel)
     {
         var value = $"{mediaType} {formatLabel}".ToLowerInvariant();

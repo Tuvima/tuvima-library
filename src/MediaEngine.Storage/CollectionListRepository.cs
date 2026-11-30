@@ -59,15 +59,6 @@ public sealed class CollectionListRepository : ICollectionListRepository
         return Task.FromResult<IReadOnlyList<CollectionListEntry>>(entries.ToList());
     }
 
-    public Task<CollectionListEntry?> GetEntryAsync(Guid collectionId, Guid entryId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var entry = conn.QuerySingleOrDefault<CollectionListEntry>(
-            SelectEntry + " WHERE collection_id = @collectionId AND id = @entryId", new { collectionId, entryId });
-        return Task.FromResult(entry);
-    }
-
     public Task<IReadOnlyList<ListCollectionItem>> GetItemsAsync(Guid collectionId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -167,15 +158,6 @@ public sealed class CollectionListRepository : ICollectionListRepository
             """,
             new { now = now.ToUniversalTime().ToString("o"), limit });
         return Task.FromResult<IReadOnlyList<Guid>>(due.ToList());
-    }
-
-    public Task<bool> IsListCollectionAsync(Guid collectionId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        var exists = conn.ExecuteScalar<long>(
-            "SELECT COUNT(*) FROM collection_list_sources WHERE collection_id = @collectionId", new { collectionId });
-        return Task.FromResult(exists > 0);
     }
 
     // Makes the collection's rows equal the wanted placements. A row that stays keeps its id and added_at.

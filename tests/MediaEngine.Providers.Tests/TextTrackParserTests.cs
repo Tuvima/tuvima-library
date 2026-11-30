@@ -23,21 +23,6 @@ public sealed class TextTrackParserTests
     }
 
     [Fact]
-    public void LrcParser_GetActiveLine_ReturnsLastLineAtOrBeforePlaybackTime()
-    {
-        var lines = LrcParser.Parse("""
-            [00:01.00]One
-            [00:04.00]Two
-            [00:08.00]Three
-            """);
-
-        Assert.Null(LrcParser.GetActiveLine(lines, 0.5));
-        Assert.Equal("One", LrcParser.GetActiveLine(lines, 1.0)?.Text);
-        Assert.Equal("Two", LrcParser.GetActiveLine(lines, 7.99)?.Text);
-        Assert.Equal("Three", LrcParser.GetActiveLine(lines, 10.0)?.Text);
-    }
-
-    [Fact]
     public void LrcParser_Normalize_ProducesStableTimestampFormatting()
     {
         const string content = "[0:01.5]First\r\n[01:02.034]Second";

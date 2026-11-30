@@ -287,9 +287,6 @@ public sealed class Collection
         SortDirection = sortDirection;
     }
 
-    public void RecordUniverseCoverage(CollectionUniverseStatus status) =>
-        UniverseStatus = status;
-
     public void AddWork(Work work)
     {
         ArgumentNullException.ThrowIfNull(work);
@@ -300,16 +297,6 @@ public sealed class Collection
         }
 
         _works.Add(work);
-    }
-
-    public void AddWorks(IEnumerable<Work> works)
-    {
-        ArgumentNullException.ThrowIfNull(works);
-
-        foreach (var work in works)
-        {
-            AddWork(work);
-        }
     }
 
     public void AddRelationship(CollectionRelationship relationship)
@@ -344,16 +331,6 @@ public sealed class Collection
         }
 
         _childCollections.Add(child);
-    }
-
-    public void AddChildCollections(IEnumerable<Collection> children)
-    {
-        ArgumentNullException.ThrowIfNull(children);
-
-        foreach (var child in children)
-        {
-            AddChildCollection(child);
-        }
     }
 
     private bool HasRelationship(CollectionRelationship relationship)

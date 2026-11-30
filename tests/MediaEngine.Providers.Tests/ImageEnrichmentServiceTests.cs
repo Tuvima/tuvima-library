@@ -1810,19 +1810,7 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         public Task<CharacterPortrait?> FindByIdAsync(Guid portraitId, CancellationToken ct = default)
             => Task.FromResult<CharacterPortrait?>(null);
 
-        public Task<IReadOnlyList<CharacterPortrait>> GetByCharacterAsync(Guid fictionalEntityId, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<CharacterPortrait>>([]);
-
-        public Task<IReadOnlyList<CharacterPortrait>> GetByPersonAsync(Guid personId, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<CharacterPortrait>>([]);
-
-        public Task<CharacterPortrait?> GetDefaultAsync(Guid fictionalEntityId, CancellationToken ct = default)
-            => Task.FromResult<CharacterPortrait?>(null);
-
         public Task UpsertAsync(CharacterPortrait portrait, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task SetDefaultAsync(Guid portraitId, CancellationToken ct = default)
             => Task.CompletedTask;
 
         public Task<IReadOnlyList<CharacterPortrait>> GetByCharacterBatchAsync(IEnumerable<Guid> fictionalEntityIds, CancellationToken ct = default)
@@ -1849,7 +1837,6 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         public Task<IReadOnlyList<FictionalEntityWorkLink>> GetWorkLinksAsync(Guid entityId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<FictionalEntityWorkLink>>([]);
         public Task<IReadOnlyList<FictionalEntityWorkLink>> GetWorkLinksAsync(IEnumerable<Guid> entityIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<FictionalEntityWorkLink>>([]);
         public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(0);
-        public Task UpdateRevisionAsync(Guid entityId, long revisionId, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<FictionalEntity>> GetStaleEntitiesAsync(int staleAfterDays, int limit, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<FictionalEntity>>([]);
         public Task<FictionalEntity> CreateUserEntityAsync(string label, string entitySubType, string universeQid, string? universeLabel, string? description, CancellationToken ct = default) => Task.FromResult(new FictionalEntity { Label = label, EntitySubType = entitySubType });
         public Task<bool> DeleteUserEntityAsync(Guid entityId, CancellationToken ct = default) => Task.FromResult(false);
@@ -1863,7 +1850,6 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         public Task<Person?> FindByNameAsync(string name, CancellationToken ct = default) => Task.FromResult<Person?>(null);
         public Task<IReadOnlyList<Person>> FindByNamesAsync(IEnumerable<string> names, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Person>>([]);
         public Task AddRoleAsync(Guid personId, string role, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<IReadOnlyList<string>> GetRolesAsync(Guid personId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
         public Task<Dictionary<string, int>> GetRoleCountsAsync(CancellationToken ct = default) => Task.FromResult(new Dictionary<string, int>());
         public Task<Dictionary<Guid, Dictionary<string, int>>> GetPresenceBatchAsync(IEnumerable<Guid> personIds, CancellationToken ct = default) => Task.FromResult(new Dictionary<Guid, Dictionary<string, int>>());
         public Task<IReadOnlyList<PersonPresenceCredit>> GetPresenceCreditsAsync(IEnumerable<Guid> personIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<PersonPresenceCredit>>([]);
@@ -1876,7 +1862,6 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         public Task UpdateLocalHeadshotPathAsync(Guid id, string path, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<Person>> GetWithLocalHeadshotWithoutManagedAssetAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Person>>([]);
         public Task<Person?> FindByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult<Person?>(null);
-        public Task<IReadOnlyList<Person>> GetByMediaAssetAsync(Guid mediaAssetId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Person>>([]);
         public Task<IReadOnlyList<Person>> GetByMediaAssetsAsync(IEnumerable<Guid> mediaAssetIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Person>>([]);
         public Task<IReadOnlyList<Person>> ListAllAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Person>>([]);
         public Task<IReadOnlyList<Person>> ListPagedAsync(string? role, int offset, int limit, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Person>>([]);
@@ -1899,7 +1884,6 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
 
     private sealed class StubAssetExportService : IAssetExportService
     {
-        public Task ReconcileAllArtworkAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task ReconcileArtworkAsync(string entityId, string entityType, string assetType, CancellationToken ct = default, bool replaceExistingFile = false) => Task.CompletedTask;
         public Task ClearArtworkExportAsync(string entityId, string entityType, string assetType, CancellationToken ct = default) => Task.CompletedTask;
     }
@@ -1907,7 +1891,6 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
     private sealed class StubFuzzyMatchingService : IFuzzyMatchingService
     {
         public double ComputeTokenSetRatio(string a, string b) => 0d;
-        public double ComputePartialRatio(string a, string b) => 0d;
         public FieldMatchResult ScoreCandidate(LocalMetadata local, CandidateMetadata candidate) => new();
     }
 }

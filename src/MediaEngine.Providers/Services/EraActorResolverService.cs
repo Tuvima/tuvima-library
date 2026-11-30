@@ -30,17 +30,6 @@ public sealed class EraActorResolverService : IEraActorResolverService
     }
 
     /// <inheritdoc/>
-    public async Task<ActorResolution?> ResolveActorForEraAsync(
-        string characterQid, int? timelineYear = null, CancellationToken ct = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(characterQid);
-
-        var resolutions = await ResolveActorsForEraAsync([characterQid], timelineYear, ct)
-            .ConfigureAwait(false);
-        return resolutions.GetValueOrDefault(characterQid);
-    }
-
-    /// <inheritdoc/>
     public async Task<IReadOnlyDictionary<string, ActorResolution>> ResolveActorsForEraAsync(
         IEnumerable<string> characterQids,
         int? timelineYear = null,

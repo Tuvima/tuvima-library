@@ -77,8 +77,6 @@ public sealed class DurableWikidataResponseCacheTests
         public Task UpsertAsync(string cacheKey, string providerId, string queryHash, string responseJson, string? etag, int ttlHours, CancellationToken ct = default) => throw new InvalidOperationException("database is locked");
         public Task<string?> FindExpiredEtagAsync(string cacheKey, CancellationToken ct = default) => Task.FromResult<string?>(null);
         public Task RefreshExpiryAsync(string cacheKey, int ttlHours, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<int> PurgeExpiredAsync(CancellationToken ct = default) => Task.FromResult(0);
-        public Task<int> ClearAllAsync(CancellationToken ct = default) => Task.FromResult(0);
         public Task<CacheStats> GetStatsAsync(CancellationToken ct = default) => Task.FromResult(new CacheStats(0, 0, null));
     }
 
@@ -100,8 +98,6 @@ public sealed class DurableWikidataResponseCacheTests
 
         public Task<string?> FindExpiredEtagAsync(string cacheKey, CancellationToken ct = default) => Task.FromResult<string?>(null);
         public Task RefreshExpiryAsync(string cacheKey, int ttlHours, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<int> PurgeExpiredAsync(CancellationToken ct = default) => Task.FromResult(0);
-        public Task<int> ClearAllAsync(CancellationToken ct = default) => Task.FromResult(0);
         public Task<CacheStats> GetStatsAsync(CancellationToken ct = default) => Task.FromResult(new CacheStats(0, 0, null));
     }
 }

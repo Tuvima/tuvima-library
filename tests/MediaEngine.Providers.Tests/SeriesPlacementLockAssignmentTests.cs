@@ -686,7 +686,6 @@ public sealed class SeriesPlacementLockAssignmentTests : IDisposable
         public Task DeleteByEntityAsync(Guid entityId, CancellationToken ct = default) => inner.DeleteByEntityAsync(entityId, ct);
         public Task DeleteByKeyAsync(Guid entityId, string key, CancellationToken ct = default) => inner.DeleteByKeyAsync(entityId, key, ct);
         public Task<IReadOnlyList<Guid>> FindByValueAsync(string key, string value, CancellationToken ct = default) => inner.FindByValueAsync(key, value, ct);
-        public Task<IReadOnlyList<CanonicalValue>> FindByKeyAndPrefixAsync(string key, string prefix, CancellationToken ct = default) => inner.FindByKeyAndPrefixAsync(key, prefix, ct);
         public Task<IReadOnlyList<Guid>> GetEntitiesNeedingEnrichmentAsync(string hasField, string missingField, int limit, CancellationToken ct = default)
             => inner.GetEntitiesNeedingEnrichmentAsync(hasField, missingField, limit, ct);
     }

@@ -510,38 +510,6 @@ public sealed class ScoringEngineTests
 
     // ── Batch scoring ────────────────────────────────────────────────────────
 
-    [Fact]
-    public async Task ScoreBatch_ScoresAllContexts()
-    {
-        var engine = CreateEngine();
-        var entity1 = Guid.NewGuid();
-        var entity2 = Guid.NewGuid();
-
-        var contexts = new[]
-        {
-            new ScoringContext
-            {
-                EntityId = entity1,
-                Claims = [MakeClaim("title", "Book 1", ProviderA, 0.9)],
-                ProviderWeights = new Dictionary<Guid, double> { [ProviderA] = 1.0 },
-                Configuration = DefaultConfig,
-            },
-            new ScoringContext
-            {
-                EntityId = entity2,
-                Claims = [MakeClaim("title", "Book 2", ProviderA, 0.9)],
-                ProviderWeights = new Dictionary<Guid, double> { [ProviderA] = 1.0 },
-                Configuration = DefaultConfig,
-            },
-        };
-
-        var results = await engine.ScoreBatchAsync(contexts);
-
-        Assert.Equal(2, results.Count);
-        Assert.Contains(results, r => r.EntityId == entity1);
-        Assert.Contains(results, r => r.EntityId == entity2);
-    }
-
     // ── Helper ───────────────────────────────────────────────────────────────
 
     private static MetadataClaim MakeClaim(
