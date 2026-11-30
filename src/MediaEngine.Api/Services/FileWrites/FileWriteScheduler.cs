@@ -26,9 +26,10 @@ namespace MediaEngine.Api.Services.FileWrites;
 /// Filing does not depend on the tag-writing switch: it runs on the schedule even when write-back is off.
 /// Both lanes are safe to repeat: a row that was being worked on when the Engine stopped is claimed again once its lease runs out.
 /// <para>
-/// The scheduler does not look on a short timer. It wakes when a file is queued, a move is asked for or Write now is chosen
+/// The scheduler does not look on a short timer. It wakes when a move is asked for or Write now is chosen
 /// (<see cref="WorkSignalKeys.FileWrites"/>), when the next scheduled run or a failed move's retry comes due, and otherwise after
-/// <see cref="SafetyNet"/>, so an idle Engine reads the data store only that often.
+/// <see cref="SafetyNet"/>, so an idle Engine reads the data store only that often. A queued write or filing does not wake it: it
+/// waits for the scheduled run, and an ingestion queues several rows for each file.
 /// </para>
 /// </summary>
 public sealed class FileWriteScheduler(
@@ -398,7 +399,7 @@ public sealed class FileWriteScheduler(
                     await intents.FailMoveAsync(intent.Id, wait is null ? "failed" : "pending", result.Reason, wait, ct);
                     if (wait is { } retryAfter)
                     {
-                        signals.WakeAt(clock.GetUtcNow() + retryAfter);
+                        signals.WakeAt(WorkSignalKeys.FileWrites, clock.GetUtcNow() + retryAfter);
                     }
 
                     break;

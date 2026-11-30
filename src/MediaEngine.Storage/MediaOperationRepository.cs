@@ -355,7 +355,11 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
                 now = DateTimeOffset.UtcNow.ToString("O"),
             });
         // Not claimable until the time it was set aside for: the workers wake then.
-        _signals.WakeAt(nextRetryAt);
+        if (conn.ExecuteScalar<string>("SELECT operation_type FROM media_operations WHERE id = @id;", new { id }) is { } type)
+        {
+            _signals.WakeAt(type, nextRetryAt);
+        }
+
         return Task.CompletedTask;
     }
 

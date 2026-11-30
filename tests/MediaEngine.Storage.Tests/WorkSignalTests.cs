@@ -103,17 +103,31 @@ public sealed class WorkSignalTests : IDisposable
         var started = DateTimeOffset.UtcNow;
         var waiting = watch.WaitAsync(Slow, CancellationToken.None);
 
-        _signal.WakeAt(started.AddSeconds(1));
+        _signal.WakeAt("a", started.AddSeconds(1));
 
         await waiting.WaitAsync(Prompt);
         Assert.InRange(DateTimeOffset.UtcNow - started, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(4));
     }
 
     [Fact]
+    public async Task ARetryScheduledForAnotherKind_DoesNotWakeTheWaiter_WhenItComesDue()
+    {
+        var watch = _signal.Watch(["a"]);
+        var waiting = watch.WaitAsync(Slow, CancellationToken.None);
+
+        _signal.WakeAt("b", DateTimeOffset.UtcNow.AddMilliseconds(300));
+        await Task.Delay(1500);
+
+        Assert.False(waiting.IsCompleted, "A retry of another kind must not wake this waiter.");
+        _signal.Raise("a");
+        await waiting.WaitAsync(Prompt);
+    }
+
+    [Fact]
     public async Task ARetryThatCameDueWhileTheWorkerWasLooking_EndsTheNextWaitAtOnce()
     {
         var watch = _signal.Watch(["a"]);
-        _signal.WakeAt(DateTimeOffset.UtcNow);
+        _signal.WakeAt("a", DateTimeOffset.UtcNow);
         await Task.Delay(1100);
 
         await watch.WaitAsync(Slow, CancellationToken.None).WaitAsync(Prompt);
@@ -122,7 +136,7 @@ public sealed class WorkSignalTests : IDisposable
     [Fact]
     public async Task ARetryThatWasDueBeforeTheLookBegan_DoesNotEndTheWait()
     {
-        _signal.WakeAt(DateTimeOffset.UtcNow);
+        _signal.WakeAt("a", DateTimeOffset.UtcNow);
         await Task.Delay(1100);
         var watch = _signal.Watch(["a"]);
 
@@ -185,13 +199,16 @@ public sealed class WorkSignalTests : IDisposable
         var repository = new MediaOperationRepository(_db, _signal);
         var task = await repository.EnsureAsync(Operation(MediaOperationType.TextTrackLyrics));
         var watch = _signal.Watch([MediaOperationType.TextTrackLyrics]);
+        var otherKind = _signal.Watch([MediaOperationType.PlaybackBookmarkFrame]);
         var started = DateTimeOffset.UtcNow;
         var waiting = watch.WaitAsync(Slow, CancellationToken.None);
+        var otherWaiting = otherKind.WaitAsync(TimeSpan.FromSeconds(3), CancellationToken.None);
 
         await repository.MarkFailedRetryableAsync(task.Id, "try again", started.AddSeconds(1));
 
         await waiting.WaitAsync(Prompt);
-        Assert.InRange(DateTimeOffset.UtcNow - started, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(4));
+        Assert.InRange(DateTimeOffset.UtcNow - started, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2.5));
+        Assert.False(otherWaiting.IsCompleted, "A retry of one kind of task must not wake the workers of another kind.");
     }
 
     [Fact]
@@ -266,15 +283,19 @@ public sealed class WorkSignalTests : IDisposable
     // ----- the file write list ---------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task QueueingAFileWrite_WakesTheScheduler()
+    public async Task QueueingAFileWrite_OrAFiling_DoesNotWakeTheScheduler_BecauseItWaitsForTheScheduledRun()
     {
         var intents = new MediaFileWriteIntentRepository(_db);
         var asset = AddAsset();
         var watch = _signal.Watch([WorkSignalKeys.FileWrites]);
 
         await intents.EnqueueAssetsAsync([asset], "auto_match");
+        await intents.RequestFilingAsync(asset, held: false);
 
-        await watch.WaitAsync(Slow, CancellationToken.None).WaitAsync(Prompt);
+        var waiting = watch.WaitAsync(TimeSpan.FromMilliseconds(400), CancellationToken.None);
+        var started = DateTimeOffset.UtcNow;
+        await waiting.WaitAsync(Prompt);
+        Assert.True(DateTimeOffset.UtcNow - started >= TimeSpan.FromMilliseconds(350), "Waiting writes must not wake the scheduler.");
     }
 
     [Fact]

@@ -268,6 +268,47 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
     }
 
     [Fact]
+    public async Task AStreamOfSingleEvents_SavesThePlaceAtMostEveryFewSeconds_NotOncePerEvent_AndOnceMoreAtStop()
+    {
+        var repository = new MemoryRepository([]);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30), saveEvery: TimeSpan.FromMinutes(5));
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.ReadCalls >= 1, TimeSpan.FromSeconds(5));
+        var savesAtStart = repository.SaveCalls;
+
+        for (var sequence = 1; sequence <= 6; sequence++)
+        {
+            var reads = repository.ReadCalls;
+            await repository.AppendAsync(Event(sequence, "ingestion.started"));
+            _signals.Raise(WorkSignalKeys.ApplicationEvents);
+            await WaitUntilAsync(() => repository.ReadCalls > reads, TimeSpan.FromSeconds(5));
+        }
+
+        Assert.True(repository.SaveCalls <= savesAtStart + 1, $"The place was saved {repository.SaveCalls - savesAtStart} times for 6 events.");
+        await worker.StopAsync(default);
+
+        Assert.Equal(6, repository.ForwardedSequence);
+    }
+
+    [Fact]
+    public async Task ThePlace_IsSavedAtStop_SoAnEventHandedOnJustBeforeAStopIsNotHandedOnAgain()
+    {
+        var repository = new MemoryRepository([]);
+        var dispatcher = await CreateDispatcherAsync(repository);
+        var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30), saveEvery: TimeSpan.FromMinutes(5));
+        await worker.StartAsync(default);
+        await WaitUntilAsync(() => repository.ReadCalls >= 1, TimeSpan.FromSeconds(5));
+
+        await repository.AppendAsync(Event(1, "ingestion.started"));
+        _signals.Raise(WorkSignalKeys.ApplicationEvents);
+        await WaitUntilAsync(() => repository.ReadCalls >= 2, TimeSpan.FromSeconds(5));
+        await worker.StopAsync(default);
+
+        Assert.Equal(1, repository.ForwardedSequence);
+    }
+
+    [Fact]
     public async Task TheFirstEverStart_BeginsAtTheNewestEvent_AndRecordsThatPlace()
     {
         var repository = new MemoryRepository([Event(1, "ingestion.started"), Event(2, "ingestion.started")]);
@@ -294,8 +335,13 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
     }
 
     private static ApplicationEventDispatchWorker Forwarder(
-        IApplicationEventRepository repository, ApplicationEventDispatcher dispatcher, WorkSignal signals, TimeSpan safetyNet) =>
-        new(repository, dispatcher, signals, NullLogger<ApplicationEventDispatchWorker>.Instance) { SafetyNet = safetyNet };
+        IApplicationEventRepository repository, ApplicationEventDispatcher dispatcher, WorkSignal signals, TimeSpan safetyNet,
+        TimeSpan? saveEvery = null) =>
+        new(repository, dispatcher, signals, NullLogger<ApplicationEventDispatchWorker>.Instance)
+        {
+            SafetyNet = safetyNet,
+            SaveEvery = saveEvery ?? TimeSpan.FromSeconds(5),
+        };
 
     private async Task<ApplicationEventDispatcher> CreateDispatcherAsync(IApplicationEventRepository repository)
     {
@@ -416,11 +462,13 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
         public Task<int> PruneAsync(DateTimeOffset olderThan, int retainNewest, CancellationToken ct = default) => Task.FromResult(0);
 
         public long? ForwardedSequence { get; set; }
+        public int SaveCalls { get; private set; }
 
         public Task<long?> GetForwardedSequenceAsync(CancellationToken ct = default) => Task.FromResult(ForwardedSequence);
 
         public Task SaveForwardedSequenceAsync(long sequence, CancellationToken ct = default)
         {
+            SaveCalls++;
             ForwardedSequence = sequence;
             return Task.CompletedTask;
         }
