@@ -84,20 +84,6 @@ public sealed class ViewDocumentsGuardrailTests
         var indexStart = endpoint.IndexOf("group.MapGet(\"/assets/timeline-index\"", StringComparison.Ordinal);
         var indexEnd = endpoint.IndexOf(".WithName(\"GetViewTimelineIndex\")", indexStart, StringComparison.Ordinal);
         Assert.Contains("KindsWithoutBlockedDocumentsAsync", endpoint[indexStart..indexEnd], StringComparison.Ordinal);
-
-        // Every action that answers with the whole item (notes, field values, suggestions) asks the permission first.
-        foreach (var route in new[]
-                 {
-                     "group.MapPut(\"/items/{id:guid}/description\"",
-                     "group.MapPut(\"/items/{id:guid}/people\"",
-                     "group.MapPut(\"/items/{id:guid}/location\"",
-                 })
-        {
-            var start = endpoint.IndexOf(route, StringComparison.Ordinal);
-            Assert.True(start >= 0, $"{route} is missing.");
-            var end = endpoint.IndexOf(".WithName(", start, StringComparison.Ordinal);
-            Assert.Contains("DocumentsBlockedAsync", endpoint[start..end], StringComparison.Ordinal);
-        }
     }
 
     [Fact]

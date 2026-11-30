@@ -268,19 +268,9 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.ResourceSnapshotDto
   CpuPressure: System.Double | nullability=not-null | accessors=get,set
   TranscodingActive: System.Boolean | nullability=not-null | accessors=get,set
 
-MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.ApprovalCredentialInput
-  ApplicationId: System.Guid | nullability=not-null | accessors=get,init
-  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.ApprovalErrorCodes
 
 MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.ApprovalKinds
-
-MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.ApprovalPreviewRequest
-  Kind: System.String | nullability=not-null | accessors=get,init
-  ItemId: System.String | nullability=nullable | accessors=get,init
-  Webhook: MediaEngine.Contracts.Approvals.ApprovalWebhookInput | nullability=nullable | accessors=get,init
-  Credential: MediaEngine.Contracts.Approvals.ApprovalCredentialInput | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.ApprovalPreviewResponse
   Kind: System.String | nullability=not-null | accessors=get,init
@@ -302,11 +292,6 @@ MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.ApprovalRecordRe
 MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.ApprovalRequiredResponse
   Error: System.String | nullability=not-null | accessors=get,init
   Approvals: System.Collections.Generic.List<MediaEngine.Contracts.Approvals.ApprovalPreviewResponse> | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.ApprovalWebhookInput
-  Url: System.String | nullability=not-null | accessors=get,init
-  EventTypes: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,init
-  AllowLocalNetwork: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Approvals.MediaEngine.Contracts.Approvals.PluginDisableRequest
   AlsoSwitchOffDependants: System.Boolean | nullability=not-null | accessors=get,init
@@ -1436,10 +1421,6 @@ MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.UpdateBackupSettings
   Schedule: MediaEngine.Contracts.Backups.BackupScheduleDto | nullability=nullable | accessors=get,set
   KeepLast: System.Int32? | nullability=nullable | accessors=get,set
   EnabledDestinations: System.Collections.Generic.List<System.String> | nullability=nullable | accessors=get,set
-
-MediaEngine.Contracts.Characters.MediaEngine.Contracts.Characters.UniverseEnrichmentTriggerResponse
-  triggered: System.Boolean | nullability=not-null | accessors=get,init
-  message: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CanonicalValueDto
   Key: System.String | nullability=not-null | accessors=get,init
@@ -4487,11 +4468,6 @@ MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.RescanRequest
   RootPath: System.String | nullability=nullable | accessors=get,init
   IncludeSubdirectories: System.Boolean? | nullability=nullable | accessors=get,init
 
-MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.UploadMediaResponse
-  path: System.String | nullability=not-null | accessors=get,init
-  mediaType: System.String | nullability=not-null | accessors=get,init
-  destinationLibraryId: System.String | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Ingestion.MediaEngine.Contracts.Ingestion.WatchFolderFileDto
   FileName: System.String | nullability=not-null | accessors=get,init
   RelativePath: System.String | nullability=not-null | accessors=get,init
@@ -5317,9 +5293,6 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.SaveViewDocu
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.SetLocalAssetFlagRequest
   Value: System.Boolean | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.UpdateLocalAssetDescriptionRequest
-  Description: System.String | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.UpdateLocalAssetLocationRequest
   Latitude: System.Double? | nullability=nullable | accessors=get,init
   Longitude: System.Double? | nullability=nullable | accessors=get,init
@@ -5329,13 +5302,6 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.UpdateLocalA
   Country: System.String | nullability=nullable | accessors=get,init
   CountryCode: System.String | nullability=nullable | accessors=get,init
   ResetToEmbedded: System.Boolean | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.UpdateLocalAssetPeopleRequest
-  People: System.Collections.Generic.IReadOnlyCollection<System.String> | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.UpdateLocalAssetTagsRequest
-  Tags: System.Collections.Generic.IReadOnlyCollection<System.String> | nullability=not-null | accessors=get,init
-  TagIds: System.Collections.Generic.IReadOnlyCollection<System.Guid> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.UpdateViewDocumentDetailsRequest
   Title: System.String | nullability=nullable | accessors=get,init
@@ -6538,22 +6504,6 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.LockClaimResponse
   ChosenValue: System.String | nullability=not-null | accessors=get,init
   LockedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MediaAssetRenditionDto
-  AssetId: System.Guid | nullability=not-null | accessors=get,init
-  EditionId: System.Guid | nullability=not-null | accessors=get,init
-  Purpose: System.String | nullability=not-null | accessors=get,init
-  DerivedFromAssetId: System.Guid? | nullability=nullable | accessors=get,init
-  EncoderProfileVersion: System.String | nullability=nullable | accessors=get,init
-  Width: System.Int32? | nullability=nullable | accessors=get,init
-  Height: System.Int32? | nullability=nullable | accessors=get,init
-  BitrateBitsPerSecond: System.Int64? | nullability=nullable | accessors=get,init
-  VideoCodec: System.String | nullability=nullable | accessors=get,init
-  AudioCodec: System.String | nullability=nullable | accessors=get,init
-  DynamicRange: System.String | nullability=nullable | accessors=get,init
-  AudioLayout: System.String | nullability=nullable | accessors=get,init
-  GeneratedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
-  SourceFingerprint: System.String | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MediaEditorAssetAudioTrackDto
   Language: System.String | nullability=nullable | accessors=get,set
   Codec: System.String | nullability=nullable | accessors=get,set
@@ -7210,20 +7160,6 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderResul
   NewRevision: System.String | nullability=not-null | accessors=get,init
   Message: System.String | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.UpdateMediaAssetRenditionRequestDto
-  Purpose: System.String | nullability=not-null | accessors=get,init
-  DerivedFromAssetId: System.Guid? | nullability=nullable | accessors=get,init
-  EncoderProfileVersion: System.String | nullability=nullable | accessors=get,init
-  Width: System.Int32? | nullability=nullable | accessors=get,init
-  Height: System.Int32? | nullability=nullable | accessors=get,init
-  BitrateBitsPerSecond: System.Int64? | nullability=nullable | accessors=get,init
-  VideoCodec: System.String | nullability=nullable | accessors=get,init
-  AudioCodec: System.String | nullability=nullable | accessors=get,init
-  DynamicRange: System.String | nullability=nullable | accessors=get,init
-  AudioLayout: System.String | nullability=nullable | accessors=get,init
-  GeneratedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
-  SourceFingerprint: System.String | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.WikidataAliasesResponse
   Qid: System.String | nullability=not-null | accessors=get,init
   Label: System.String | nullability=nullable | accessors=get,init
@@ -7543,10 +7479,6 @@ MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonEditorSaveRequ
   ExpectedRevision: System.Int64 | nullability=not-null | accessors=get,init
   DisplayOverrides: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,init
   LocalTags: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonEditorSaveResponse
-  PersonId: System.Guid | nullability=not-null | accessors=get,init
-  Revision: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonEditorStateResponse
   PersonId: System.Guid | nullability=not-null | accessors=get,init
@@ -11913,10 +11845,6 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TasteViewDto
   IncludesOthers: System.Boolean | nullability=not-null | accessors=get,set
   People: System.Collections.Generic.List<MediaEngine.Contracts.Taste.TastePersonDto> | nullability=not-null | accessors=get,set
   Suggestions: MediaEngine.Contracts.Taste.TasteSuggestionsDto | nullability=not-null | accessors=get,set
-
-MediaEngine.Contracts.Timeline.MediaEngine.Contracts.Timeline.RematchEntityResponse
-  queued: System.Boolean | nullability=not-null | accessors=get,init
-  entityId: System.Guid | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.EntityAppearanceGroupDto
   MediaKind: System.String | nullability=not-null | accessors=get,init

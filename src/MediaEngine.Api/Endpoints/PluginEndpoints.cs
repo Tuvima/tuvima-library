@@ -775,13 +775,6 @@ internal static class PluginEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .RequireHumanSelfService();
 
-        group.MapGet("/{pluginId}/connection", GetPluginConnectionAsync)
-        .WithName("GetPluginConnection")
-        .WithSummary("What the signed-in profile has linked for this plugin: its own credentials, never a value.")
-        .Produces<PluginConnectionsResponse>(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .RequireHumanSelfService();
-
         group.MapPut("/{pluginId}/connection/{name}", LinkPluginConnectionAsync)
         .WithName("LinkPluginConnection")
         .WithSummary("Links the signed-in profile's own account for a plugin. The value is encrypted on this machine and only that profile can unlink it.")
@@ -935,35 +928,6 @@ internal static class PluginEndpoints
     }
 
     private const string NoProfileMessage = "Choose a profile first. Accounts are linked to a profile.";
-
-    internal static async Task<IResult> GetPluginConnectionAsync(
-        string pluginId,
-        HttpContext http,
-        [FromServices] PluginProfileConnectionService connections,
-        [FromServices] PluginDeviceSignInService signIn,
-        [FromServices] IRequestAuthorityResolver authorityResolver,
-        CancellationToken ct)
-    {
-        var authority = await authorityResolver.ResolveAsync(http, ct).ConfigureAwait(false);
-        if (authority.ActiveProfileId is not { } profileId)
-        {
-            return ApiErrors.BadRequest(NoProfileMessage);
-        }
-
-        var status = await connections.StatusAsync(pluginId, profileId, ct).ConfigureAwait(false);
-        if (status is null)
-        {
-            return ApiErrors.NotFound($"Plugin '{pluginId}' not found.");
-        }
-
-        foreach (var connection in status.Connections)
-        {
-            connection.CanSignIn = signIn.SignInFor(pluginId, connection.Name) is not null;
-            connection.SignInNeedsSetup = connection.CanSignIn && await signIn.NeedsSetupAsync(pluginId, connection.Name, ct).ConfigureAwait(false);
-        }
-
-        return Results.Ok(status);
-    }
 
     internal static async Task<IResult> ListPluginConnectionsAsync(
         HttpContext http,

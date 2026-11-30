@@ -119,7 +119,7 @@ public sealed class ViewerAccessGuardrailTests
 
     private static readonly string[] PersonRoutesThatReturnNoOtherPerson =
     [
-        "/{id:guid}/editor", "/{id:guid}/artwork", "/{id:guid}/headshot",
+        "/{id:guid}/headshot",
     ];
 
     [Fact]

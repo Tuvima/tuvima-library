@@ -199,11 +199,6 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
             (HttpMethod.Get, $"{itemRoute}/text?scope=mine", null),
             (HttpMethod.Get, $"{itemRoute}/document-details?scope=mine", null),
             (HttpMethod.Put, $"{itemRoute}/document-details", body),
-            (HttpMethod.Put, $"{itemRoute}/tags", JsonContent.Create(new UpdateLocalAssetTagsRequest(["Sneaky"]))),
-            // Every other action that answers with the item (and so its notes, fields and suggestions) is closed too.
-            (HttpMethod.Put, $"{itemRoute}/description", JsonContent.Create(new UpdateLocalAssetDescriptionRequest("Sneaky"))),
-            (HttpMethod.Put, $"{itemRoute}/people", JsonContent.Create(new UpdateLocalAssetPeopleRequest([]))),
-            (HttpMethod.Put, $"{itemRoute}/location", JsonContent.Create(new UpdateLocalAssetLocationRequest(1, 1))),
             (HttpMethod.Get, "/view/catalogue", null),
             (HttpMethod.Get, "/view/catalogue?scope=mine&kind=document", null),
             (HttpMethod.Post, "/view/tags", JsonContent.Create(new ViewCatalogueEntryRequest("Tag"))),
@@ -506,8 +501,10 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         async Task Use(Person person, string name)
         {
             _actor.Current = person.Authority;
-            using var response = await _client.PutAsJsonAsync($"/view/items/{person.Document:D}/tags", new UpdateLocalAssetTagsRequest([name]));
+            using var response = await _client.PostAsJsonAsync("/view/items/edit",
+                new ViewItemsEditSetRequest([new ViewItemsEditRequest([person.Document], TagsAdd: [name])]));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True((await response.Content.ReadFromJsonAsync<ViewItemsEditResultDto>())!.Saved);
         }
 
         async Task<HttpStatusCode> Delete(Person person, Guid id)
@@ -549,9 +546,6 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         using var hidden = await _client.GetAsync("/view/catalogue");
         var seen = await hidden.Content.ReadFromJsonAsync<ViewDocumentCatalogueDto>();
         Assert.DoesNotContain(seen!.Tags, tag => tag.Name == "Fourth");
-        using var attach = await _client.PutAsJsonAsync($"/view/items/{bob.Document:D}/tags",
-            new UpdateLocalAssetTagsRequest([], [fourth]));
-        Assert.Equal(HttpStatusCode.NotFound, attach.StatusCode);
     }
 
     private static string DocumentViewRule(params (string Field, string Op, string Value)[] more) =>
@@ -811,8 +805,14 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         async Task<HttpStatusCode> TagAsync(Person person, Guid id, string tag)
         {
             _actor.Current = person.Authority;
-            using var response = await _client.PutAsJsonAsync($"/view/items/{id:D}/tags", new UpdateLocalAssetTagsRequest([tag]));
-            return response.StatusCode;
+            using var response = await _client.PostAsJsonAsync("/view/items/edit",
+                new ViewItemsEditSetRequest([new ViewItemsEditRequest([id], TagsAdd: [tag])]));
+            if (!response.IsSuccessStatusCode)
+            {
+                return response.StatusCode;
+            }
+
+            return (await response.Content.ReadFromJsonAsync<ViewItemsEditResultDto>())!.Saved ? HttpStatusCode.OK : HttpStatusCode.Forbidden;
         }
 
         async Task<HttpStatusCode> EditAsync(Person person, string title)
@@ -1052,21 +1052,16 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
 
         // A profile without Documents still edits its photos, and the answer carries no document details.
         _actor.Current = blocked.Authority;
-        using var described = await _client.PutAsJsonAsync($"/view/items/{photo:D}/description", new UpdateLocalAssetDescriptionRequest("Beach"));
-        Assert.Equal(HttpStatusCode.OK, described.StatusCode);
-        var asset = await described.Content.ReadFromJsonAsync<LocalAssetDto>();
-        Assert.Equal("Beach", asset!.Description);
+        Assert.True((await SaveEdit(new ViewItemsEditRequest([photo], SetDescription: true, Description: "Beach"))).Saved);
+        var asset = _assets.Find(photo)!;
+        Assert.Equal("Beach", asset.Description);
         Assert.Null(asset.DocumentInfo);
-        using var located = await _client.PutAsJsonAsync($"/view/items/{photo:D}/location", new UpdateLocalAssetLocationRequest(10, 20));
-        Assert.Equal(HttpStatusCode.OK, located.StatusCode);
-        using var people = await _client.PutAsJsonAsync($"/view/items/{photo:D}/people", new UpdateLocalAssetPeopleRequest([]));
-        Assert.Equal(HttpStatusCode.OK, people.StatusCode);
+        Assert.True((await SaveEdit(new ViewItemsEditRequest([photo], Location: new UpdateLocalAssetLocationRequest(10, 20)))).Saved);
 
         // A person with Documents still edits a document and gets its details back.
         _actor.Current = alice.Authority;
-        using var documentDescribed = await _client.PutAsJsonAsync($"/view/items/{document:D}/description", new UpdateLocalAssetDescriptionRequest("Scanned"));
-        Assert.Equal(HttpStatusCode.OK, documentDescribed.StatusCode);
-        Assert.NotNull((await documentDescribed.Content.ReadFromJsonAsync<LocalAssetDto>())!.DocumentInfo);
+        Assert.True((await SaveEdit(new ViewItemsEditRequest([document], SetDescription: true, Description: "Scanned"))).Saved);
+        Assert.NotNull(_assets.Find(document)!.DocumentInfo);
     }
 
     [Fact]
@@ -1362,7 +1357,6 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
             (HttpMethod.Delete, $"/view/document-rules/{created.Id:D}", null),
             (HttpMethod.Post, $"{itemRoute}/inbox/file", JsonContent.Create(new FileViewDocumentFromInboxRequest(AcceptSuggestions: true))),
             (HttpMethod.Put, $"{itemRoute}/document-details", JsonContent.Create(new UpdateViewDocumentDetailsRequest(Title: "Sneaky"))),
-            (HttpMethod.Put, $"{itemRoute}/tags", JsonContent.Create(new UpdateLocalAssetTagsRequest(["Sneaky"]))),
             (HttpMethod.Post, "/view/documents/bulk", JsonContent.Create(new ViewDocumentBulkRequest([document], ViewDocumentBulkOperations.AddTags, Tags: ["Sneaky"]))),
             (HttpMethod.Post, "/view/documents/bulk", JsonContent.Create(new ViewDocumentBulkRequest([document], ViewDocumentBulkOperations.MoveToTrash))),
         };
@@ -1796,7 +1790,6 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["PUT /view/admin/tidy/{sourceId:guid}/schedule"] = NoItems + "administrator Tidy schedule of a photos or videos folder, no items",
         ["POST /view/admin/profiles/{profileId:guid}/reconcile"] = NoItems + "administrator scan, file totals only, no item data",
         ["POST /view/admin/profiles/{profileId:guid}/sources"] = NoItems + "administrator source settings, no items",
-        ["POST /view/admin/shared/reconcile"] = NoItems + "administrator scan, file totals only, no item data",
         ["POST /view/admin/shared/sources"] = NoItems + "administrator source settings, no items",
         ["POST /view/correspondents"] = Refused,
         ["POST /view/document-fields"] = Refused,
@@ -1831,13 +1824,9 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["PUT /view/document-types/{id:guid}"] = Refused,
         ["PUT /view/galleries/{id:guid}"] = Refused,
         ["PUT /view/galleries/{id:guid}/shares"] = Refused,
-        ["PUT /view/items/{id:guid}/description"] = Refused,
         ["PUT /view/items/{id:guid}/document-details"] = Refused,
         ["PUT /view/items/{id:guid}/favorite"] = Covers(Lifecycle, "/favorite"),
         ["PUT /view/items/{id:guid}/hidden"] = Covers(Lifecycle, "/hidden"),
-        ["PUT /view/items/{id:guid}/location"] = Refused,
-        ["PUT /view/items/{id:guid}/people"] = Refused,
-        ["PUT /view/items/{id:guid}/tags"] = Refused,
         ["PUT /view/preferences"] = NoItems + "the person's own settings",
         ["PUT /view/preferences/map"] = NoItems + "the person's own map choice",
         ["PUT /view/preferences/photo-words"] = NoItems + "the person's own words-in-photos choice",

@@ -142,47 +142,6 @@ public static partial class ViewEndpoints
             }
         }).WithName("UpdateViewDocumentDetails").Produces<LocalAssetDocumentInfoDto>();
 
-        group.MapPut("/items/{id:guid}/tags", async (Guid id,
-            UpdateLocalAssetTagsRequest request, IViewRequestProfileContext identity,
-            IViewProfileRepository preferences, IViewScopeResolver resolver,
-            IViewResourceAuthorizationService authorization, IViewCatalogueRepository catalogue,
-            ILocalAssetRepository assets, CancellationToken ct) =>
-        {
-            var decision = await AuthorizeDocumentEditAsync(id, identity, preferences, authorization, assets, ct);
-            if (!decision.IsAllowed)
-            {
-                return Access(decision.Outcome);
-            }
-
-            if (await DocumentsBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-
-            if (await OtherKindBlockedAsync(id, assets, identity, preferences, ct))
-            {
-                return Missing();
-            }
-
-            try
-            {
-                var (access, refusal) = await ResolveCatalogueChangeAccessAsync(
-                    false, identity, preferences, resolver, authorization, ct);
-                if (access is null)
-                {
-                    return refusal!;
-                }
-
-                await catalogue.ReplaceItemTagsAsync(access.Viewer, id, request.Tags ?? [], request.TagIds ?? [], ct);
-                return Results.Ok(assets.Find(id, ct));
-            }
-            catch (Exception exception) when (exception is ViewCatalogueConflictException or ViewCatalogueAccessException
-                or ArgumentException)
-            {
-                return CatalogueFailure(exception);
-            }
-        }).WithName("UpdateViewItemTags").Produces<LocalAssetDto>();
-
         group.MapGet("/tag-suggestions", async (string? q, int? limit,
             IViewRequestProfileContext identity, IViewProfileRepository preferences, IViewScopeResolver resolver,
             IViewResourceAuthorizationService authorization, IViewCatalogueRepository catalogue,
