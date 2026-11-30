@@ -94,7 +94,6 @@ public sealed class IntercomAudienceVaultEventsTests : IDisposable
         yield return Case(SignalREvents.MediaAdded, new MediaAddedEvent(work, null, "Videos", "Secret", null));
         yield return Case(SignalREvents.MediaRemoved, new MediaRemovedEvent(Guid.NewGuid(), VaultFile, "Missing"));
         yield return Case(SignalREvents.MetadataHarvested, new MetadataHarvestedEvent(asset, "stash", ["title"]));
-        yield return Case(SignalREvents.MetadataHarvested, new ManualMetadataHarvestedEvent(asset, "stash", ["title"]));
         yield return Case(SignalREvents.MetadataHarvested, new RetailMetadataHarvestedEvent(asset, "scope", "group", "stash", "id", ["title"]));
         yield return Case(SignalREvents.MetadataHarvested, new WikidataMetadataHarvestedEvent(asset, "scope", "group", "wikidata", ["title"]));
         yield return Case(SignalREvents.MetadataHarvested, new ReclassifiedMetadataHarvestedEvent(asset, "Videos"));
@@ -349,7 +348,6 @@ public sealed class IntercomAudienceVaultEventsTests : IDisposable
         MediaAddedEvent value => value with { WorkId = _vaultWork },
         MediaRemovedEvent value => value with { AssetId = _vaultAsset },
         MetadataHarvestedEvent value => value with { EntityId = _vaultAsset },
-        ManualMetadataHarvestedEvent value => value with { EntityId = _vaultAsset },
         RetailMetadataHarvestedEvent value => value with { EntityId = _vaultAsset },
         WikidataMetadataHarvestedEvent value => value with { EntityId = _vaultAsset },
         ReclassifiedMetadataHarvestedEvent value => value with { EntityId = _vaultAsset },

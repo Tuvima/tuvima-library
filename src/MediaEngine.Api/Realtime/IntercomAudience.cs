@@ -224,7 +224,6 @@ public sealed class IntercomAudienceAuthorizer(
             ReviewItemResolvedEvent value => value.EntityId,
             ReviewItemResolvedSupplementaryEvent value => value.EntityId,
             EntityReviewResolvedEvent value => value.EntityId,
-            ManualMetadataHarvestedEvent value => value.EntityId,
             RetailMetadataHarvestedEvent value => value.EntityId,
             WikidataMetadataHarvestedEvent value => value.EntityId,
             ReclassifiedMetadataHarvestedEvent value => value.EntityId,
