@@ -607,12 +607,6 @@
 
         <AppCard Title="Catalog: inputs" Description="Dropdown, typed, combo, tag, bare, file, slider and PIN inputs next to the fields shown above." data-testid="design-system-catalog-inputs">
             <div class="design-system-preview__form-grid">
-                <AppIntSelect Value="@_slideCount" ValueChanged="@((int value) => _slideCount = value)" aria-label="Number of slides">
-                    @for (var count = 1; count <= 5; count++)
-                    {
-                        <AppSelectItem T="int" Value="@count">@(count == 1 ? "1 slide" : $"{count} slides")</AppSelectItem>
-                    }
-                </AppIntSelect>
                 <AppTypedSelect TValue="int" Value="@_slideCount" ValueChanged="@((int value) => _slideCount = value)" aria-label="Typed number of slides">
                     @for (var count = 1; count <= 5; count++)
                     {
