@@ -15,6 +15,7 @@ using MediaEngine.Ingestion.Organise;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Intelligence.Models;
 using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -1056,7 +1057,7 @@ public sealed class FolderJobServiceTests : IDisposable
             var organizer = new FileOrganizer(NullLogger<FileOrganizer>.Instance);
             var hasher = new Sha256Hasher();
             var sidecars = new SidecarMover(Mover, NullLogger<SidecarMover>.Instance);
-            var auto = new AutoOrganizeService(
+            var auto = AutoOrganizeFactory.Create(
                 _assets,
                 _canonicals,
                 organizer,

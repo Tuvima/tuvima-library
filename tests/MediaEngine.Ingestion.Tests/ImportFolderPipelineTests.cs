@@ -409,7 +409,7 @@ public sealed class ImportFolderPipelineTests : IDisposable
         // The running Engine's gate reads the merge ledger; the Import tests keep the plain gate they always had.
         var gate = new SourceMutationPolicyGate(withMergeLedger ? new FolderOrganiseLogRepository(db) : null);
 
-        using var engine = new IngestionEngine(
+        using var engine = IngestionEngineFactory.Create(
             new StubFileWatcher(),
             debounce,
             assetHasher,

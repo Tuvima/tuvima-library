@@ -9,6 +9,7 @@ using MediaEngine.Ingestion.Services;
 using MediaEngine.Intelligence.Models;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Services;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -117,7 +118,7 @@ internal sealed class ImportFolderHarness : IDisposable
         Importer = new ImportFolderService(Config, NullLogger<ImportFolderService>.Instance);
         Mover = new ImportFileMover(Hasher, NullLogger<ImportFileMover>.Instance) { AlwaysCopyAndVerify = alwaysCopyAndVerify };
         Journal = new ImportFilingJournal(Importer, NullLogger<ImportFilingJournal>.Instance);
-        Organizer = new AutoOrganizeService(
+        Organizer = AutoOrganizeFactory.Create(
             Assets,
             Canonicals,
             new FileOrganizer(NullLogger<FileOrganizer>.Instance),

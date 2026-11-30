@@ -31,7 +31,7 @@ namespace MediaEngine.Ingestion;
 public sealed partial class IngestionEngine
 {
     // Finds the Extras beside titles (Extras spec); null when the host registers no scanner.
-    private readonly IItemExtrasScanner? _extrasScanner;
+    private readonly IItemExtrasScanner _extrasScanner;
 
     // =========================================================================
     // Live pipeline
@@ -64,11 +64,6 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task InspectPlaybackAsync(MediaAsset asset, CancellationToken ct)
     {
-        if (_playbackInspection is null)
-        {
-            return;
-        }
-
         var outcome = await _playbackInspection.InspectAsync(asset, ct).ConfigureAwait(false);
         if (outcome != PlaybackInspectionOutcome.Failed)
         {
@@ -81,19 +76,7 @@ public sealed partial class IngestionEngine
             return;
         }
 
-        if (_inspectionReviews is not null)
-        {
-            await _inspectionReviews.RecordFailureAsync(asset.Id, ct).ConfigureAwait(false);
-        }
-        else
-        {
-            await CreateIngestionReviewItemAsync(
-                asset.Id,
-                ReviewTrigger.MediaInspectionFailed,
-                0.0,
-                MediaInspectionReviewRecorder.UnreadableFileDetail,
-                ct).ConfigureAwait(false);
-        }
+        await _inspectionReviews.RecordFailureAsync(asset.Id, ct).ConfigureAwait(false);
     }
 
     private async Task ProcessCandidateCoreAsync(IngestionCandidate candidate, CancellationToken ct)
@@ -110,11 +93,11 @@ public sealed partial class IngestionEngine
 
         var context = new IngestionPipelineContext(candidate);
         context.Library = candidate.Intake?.HasDestinationHint == true
-            ? _libraryFolderResolver?.ResolveById(candidate.Intake.DestinationLibraryId!)
-            : _libraryFolderResolver?.ResolveForPath(candidate.Path);
+            ? _libraryFolderResolver.ResolveById(candidate.Intake.DestinationLibraryId!)
+            : _libraryFolderResolver.ResolveForPath(candidate.Path);
 
         // A file in one of the Import folder's per-type folders belongs to that type's library from the start.
-        if (context.Library is null && _importFolders?.ResolveTypePrior(candidate.Path) is { } importType)
+        if (context.Library is null && _importFolders.ResolveTypePrior(candidate.Path) is { } importType)
         {
             context.Library = await ResolveImportLibraryAsync(importType, ct).ConfigureAwait(false);
         }
@@ -141,7 +124,7 @@ public sealed partial class IngestionEngine
 
         // A document, picture or clip beside a title's own files is an Extra of that title (Extras spec D5): it is stored by the
         // Extras scan, never enters the episode pipeline, and never goes to Needs Review.
-        if (_extrasScanner is not null && !context.IsVault)
+        if (!context.IsVault)
         {
             if (candidate.EventType == FileEventType.Deleted)
             {
@@ -380,7 +363,7 @@ public sealed partial class IngestionEngine
                     var retryImportCopyLater = false;
                     try
                     {
-                        if (_importFolders?.IsInImportFolder(candidate.Path) == true)
+                        if (_importFolders.IsInImportFolder(candidate.Path) == true)
                         {
                             // The Import folder follows the same global duplicate rule, and only its own copy is ever removed.
                             retryImportCopyLater = !await HandleImportDuplicateAsync(candidate, existing, hash.Hex, ct)
@@ -388,7 +371,7 @@ public sealed partial class IngestionEngine
                         }
                         else
                         {
-                            var resolvedSource = _libraryFolderResolver?.ResolveSourceForPath(candidate.Path);
+                            var resolvedSource = _libraryFolderResolver.ResolveSourceForPath(candidate.Path);
                             // Never remove a duplicate unless the copy that stays is really there, and never from a folder that is
                             // being merged into another one (its originals are the merge's to keep or remove, not this rule's).
                             var deleteAllowed = resolvedSource is not null
@@ -397,7 +380,7 @@ public sealed partial class IngestionEngine
                                 && !string.Equals(Path.GetFullPath(candidate.Path), Path.GetFullPath(existing.FilePathRoot), StringComparison.OrdinalIgnoreCase)
                                 && !MediaEngine.Ingestion.Organise.FileIdentity.AreSameFile(candidate.Path, existing.FilePathRoot)
                                 && MediaEngine.Domain.Configuration.LibraryDuplicatePolicies.DeletesIncomingDuplicate(resolvedSource.Library.ResolveDuplicatePolicy(resolvedSource.Source, _options.DuplicatePolicy))
-                                && _sourceMutationPolicyGate?.Evaluate(new SourceMutationRequest
+                                && _sourceMutationPolicyGate.Evaluate(new SourceMutationRequest
                                 {
                                     Source = FileSourceMutationPolicyFactory.Create(
                                         resolvedSource.Library,
@@ -405,7 +388,7 @@ public sealed partial class IngestionEngine
                                         allowDelete: true),
                                     Mutation = SourceMutationKind.Delete,
                                     Path = candidate.Path,
-                                }).Allowed == true;
+                                }).Allowed;
 
                             // The copy that stays is read again right now; the stored fingerprint alone never authorizes a delete.
                             if (deleteAllowed
@@ -559,13 +542,12 @@ public sealed partial class IngestionEngine
         }
         if (ResolveVideosRoot(context.Library, candidate.Path) is { } videosRoot)
         {
-            result = context.ProcessorResult = _videoReader!.Apply(result, videosRoot);
+            result = context.ProcessorResult = _videoReader.Apply(result, videosRoot);
             // Stage 1 lookup (D7): only the YouTube ID leaves the machine, and only in a YouTube library (or a library with no kind
             // whose own switch is on). A plain kind (Other videos) never asks, whatever its youtube_lookup field says (Library setup D38).
-            if (_videoLookup is not null
-                && context.Library?.AsksYoutube == true
+            if (context.Library?.AsksYoutube == true
                 // YouTube is never asked about a Vault file, whatever the library's own switch says (Videos spec D21, D26).
-                && (_audienceGate is null || await _audienceGate.MayAskAboutLibraryAsync("youtube", context.Library.Id, ct).ConfigureAwait(false))
+                && await _audienceGate.MayAskAboutLibraryAsync("youtube", context.Library.Id, ct).ConfigureAwait(false)
                 && result.Claims.FirstOrDefault(claim => claim.Key == MetadataFieldConstants.YoutubeVideoId)?.Value is { } youtubeId
                 && await _videoLookup.LookupAsync(youtubeId, ct).ConfigureAwait(false) is { } online)
             {
@@ -706,7 +688,7 @@ public sealed partial class IngestionEngine
         var resolvedMediaType = context.ResolvedMediaType = mediaTypeResolution.MediaType;
 
         // A file dropped at the root of the Import folder is attributed to its type's library once the type is known.
-        if (_importFolders?.IsInImportFolder(candidate.Path) == true
+        if (_importFolders.IsInImportFolder(candidate.Path) == true
             && (context.Library is null || !context.Library.MediaTypes.Contains(resolvedMediaType)))
         {
             context.Library = resolvedMediaType == MediaType.Unknown
@@ -755,7 +737,7 @@ public sealed partial class IngestionEngine
             context.FolderCover = context.LookupThumbnail;
         }
 
-        if (context.FolderCover is null && !hasEmbeddedCover && resolvedMediaType == MediaType.Videos && _videoFrames is not null)
+        if (context.FolderCover is null && !hasEmbeddedCover && resolvedMediaType == MediaType.Videos)
         {
             context.FolderCover = await _videoFrames.GetOrCreateAsync(candidate.Path, ct).ConfigureAwait(false);
             context.FolderCoverIsGeneratedFrame = context.FolderCover is not null;
@@ -916,7 +898,7 @@ public sealed partial class IngestionEngine
 
         await InspectPlaybackAsync(asset, ct).ConfigureAwait(false);
 
-        if (resolvedMediaType == MediaType.Videos && _videoReader is not null)
+        if (resolvedMediaType == MediaType.Videos)
         {
             await _videoReader.RecordPlacementAsync(assetId, candidate.Metadata, ct).ConfigureAwait(false);
         }
@@ -1052,7 +1034,7 @@ public sealed partial class IngestionEngine
         if (gateResult.ReviewTrigger is not null && !context.IsVault && context.Library?.BypassesExternalIdentity != true
             && !(gateResult.ReviewTrigger == ReviewTrigger.LowConfidence && !mediaTypeNeedsReview
                 && (candidateCanonicals.ContainsKey("audiobook_recording_key")
-                    || _libraryFolderResolver?.ResolveSourceForPath(candidate.Path)?.Source.ManagementMode
+                    || _libraryFolderResolver.ResolveSourceForPath(candidate.Path)?.Source.ManagementMode
                         == MediaEngine.Domain.Configuration.LibrarySourceManagementModes.ExistingLibrary)))
         {
             await CreateIngestionReviewItemAsync(
@@ -1244,16 +1226,16 @@ public sealed partial class IngestionEngine
         bool coverWritten = context.CoverWritten = false;
         try
         {
-            var resolvedSource = _libraryFolderResolver?.ResolveSourceForPath(currentPath);
+            var resolvedSource = _libraryFolderResolver.ResolveSourceForPath(currentPath);
             var writebackAllowed = resolvedSource is not null
-                && _sourceMutationPolicyGate?.Evaluate(new SourceMutationRequest
+                && _sourceMutationPolicyGate.Evaluate(new SourceMutationRequest
                 {
                     Source = FileSourceMutationPolicyFactory.Create(
                         resolvedSource.Library,
                         resolvedSource.Source),
                     Mutation = SourceMutationKind.MetadataWriteback,
                     Path = currentPath,
-                }).Allowed == true;
+                }).Allowed;
 
             if (_options.WriteBack && fileIsInLibrary && writebackAllowed && candidate.Metadata is not null
                 && _writeBackStageDependencies.FileWriteQueue is { } fileWrites)

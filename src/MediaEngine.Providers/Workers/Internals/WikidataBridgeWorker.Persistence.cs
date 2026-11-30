@@ -25,19 +25,16 @@ public sealed partial class WikidataBridgeWorker
     {
         try
         {
-            if (_personEnrichment is not null)
+            try
             {
-                try
-                {
-                    await _personEnrichment.EnrichFromClaimsAsync(job.EntityId, ct).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _logger.LogWarning(
-                        ex,
-                        "Retained retail identity person enrichment failed for {EntityId}; continuing with artwork and organization",
-                        job.EntityId);
-                }
+                await _personEnrichment.EnrichFromClaimsAsync(job.EntityId, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Retained retail identity person enrichment failed for {EntityId}; continuing with artwork and organization",
+                    job.EntityId);
             }
 
             // Retained retail identity still deserves the same cover-art sidecars
@@ -49,26 +46,20 @@ public sealed partial class WikidataBridgeWorker
             // A retained TMDB identity still owns show, season, and episode
             // artwork even when Wikidata has no matching QID. Keep this in the
             // normal ingestion path so a clean ingest produces complete art.
-            if (_imageEnrichment is not null)
-            {
-                await _concurrency.RunAsync(
-                    EnrichmentWorkKind.TmdbArtwork,
-                    token => _imageEnrichment.EnrichWorkImagesAsync(job.EntityId, workQid: null, token),
-                    ct).ConfigureAwait(false);
-            }
+            await _concurrency.RunAsync(
+                EnrichmentWorkKind.TmdbArtwork,
+                token => _imageEnrichment.EnrichWorkImagesAsync(job.EntityId, workQid: null, token),
+                ct).ConfigureAwait(false);
 
             var organized = await _postPipeline.EvaluateAndOrganizeAsync(
                 job.EntityId, job.Id, wikidataQid: null, ct,
                 retainedRetailIdentity: true);
             if (organized)
             {
-                if (_collectionFinalization is not null)
-                {
-                    await _collectionFinalization.FinalizeAsync(
-                        job.EntityId,
-                        CollectionFinalizationReason.RetainedRetailIdentity,
-                        ct).ConfigureAwait(false);
-                }
+                await _collectionFinalization.FinalizeAsync(
+                    job.EntityId,
+                    CollectionFinalizationReason.RetainedRetailIdentity,
+                    ct).ConfigureAwait(false);
 
                 await _jobRepo.UpdateStateAsync(job.Id, IdentityJobState.ReadyWithoutUniverse, ct: ct);
             }
@@ -161,11 +152,6 @@ public sealed partial class WikidataBridgeWorker
 
     private async Task<MediaOperation?> EnsureBridgeOperationAsync(IdentityJob job, string stage, CancellationToken ct)
     {
-        if (_operationTracker is null)
-        {
-            return null;
-        }
-
         try
         {
             return await _operationTracker.EnsureQueuedAsync(new MediaOperation
@@ -198,7 +184,7 @@ public sealed partial class WikidataBridgeWorker
         CancellationToken ct,
         object? detail = null)
     {
-        if (_operationTracker is null || operation is null)
+        if (operation is null)
         {
             return;
         }
@@ -215,7 +201,7 @@ public sealed partial class WikidataBridgeWorker
 
     private async Task MarkBridgeSucceededAsync(MediaOperation? operation, IdentityJob job, string qid, CancellationToken ct)
     {
-        if (_operationTracker is not null && operation is not null)
+        if (operation is not null)
         {
             try
             {
@@ -227,22 +213,19 @@ public sealed partial class WikidataBridgeWorker
             }
         }
 
-        if (_capabilityStates is not null)
-        {
-            await _capabilityStates.MarkSucceededAsync(job.EntityId, CapabilityId.IdentityWikidataBridge, null,
-                new CapabilityStateResult(
-                    Source: "wikidata",
-                    Confidence: 1.0,
-                    ArtifactCount: 1,
-                    ArtifactSummary: qid,
-                    ResultSummary: $"Resolved QID {qid}",
-                    OperationId: operation?.Id), ct).ConfigureAwait(false);
-        }
+        await _capabilityStates.MarkSucceededAsync(job.EntityId, CapabilityId.IdentityWikidataBridge, null,
+            new CapabilityStateResult(
+                Source: "wikidata",
+                Confidence: 1.0,
+                ArtifactCount: 1,
+                ArtifactSummary: qid,
+                ResultSummary: $"Resolved QID {qid}",
+                OperationId: operation?.Id), ct).ConfigureAwait(false);
     }
 
     private async Task MarkBridgeNoResultAsync(MediaOperation? operation, IdentityJob job, string reason, CancellationToken ct)
     {
-        if (_operationTracker is not null && operation is not null)
+        if (operation is not null)
         {
             try { await _operationTracker.MarkNoResultAsync(operation.Id, reason, null, ct).ConfigureAwait(false); }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -251,15 +234,12 @@ public sealed partial class WikidataBridgeWorker
             }
         }
 
-        if (_capabilityStates is not null)
-        {
-            await _capabilityStates.MarkNoResultAsync(job.EntityId, CapabilityId.IdentityWikidataBridge, null, reason, ct).ConfigureAwait(false);
-        }
+        await _capabilityStates.MarkNoResultAsync(job.EntityId, CapabilityId.IdentityWikidataBridge, null, reason, ct).ConfigureAwait(false);
     }
 
     private async Task MarkBridgeBlockedAsync(MediaOperation? operation, IdentityJob job, string reason, CancellationToken ct)
     {
-        if (_operationTracker is not null && operation is not null)
+        if (operation is not null)
         {
             try { await _operationTracker.MarkBlockedAsync(operation.Id, reason, null, ct).ConfigureAwait(false); }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -268,10 +248,7 @@ public sealed partial class WikidataBridgeWorker
             }
         }
 
-        if (_capabilityStates is not null)
-        {
-            await _capabilityStates.MarkBlockedAsync(job.EntityId, CapabilityId.IdentityWikidataBridge, null, reason, ct).ConfigureAwait(false);
-        }
+        await _capabilityStates.MarkBlockedAsync(job.EntityId, CapabilityId.IdentityWikidataBridge, null, reason, ct).ConfigureAwait(false);
     }
 
     private async Task MarkBridgeFailedAsync(MediaOperation? operation, IdentityJob job, Exception exception, bool terminal, CancellationToken ct)
@@ -279,7 +256,7 @@ public sealed partial class WikidataBridgeWorker
         var category = BackgroundJobOutcomeClassifier.Classify(exception, ct);
         var policy = BackgroundJobOutcomePolicy.For(category);
         var effectiveTerminal = policy.IsTerminal || (terminal && policy.ConsumesPoisonBudget);
-        if (_operationTracker is not null && operation is not null)
+        if (operation is not null)
         {
             try
             {
@@ -291,27 +268,19 @@ public sealed partial class WikidataBridgeWorker
             }
         }
 
-        if (_capabilityStates is not null)
-        {
-            await _capabilityStates.MarkFailedForOutcomeAsync(
-                    job.EntityId,
-                    CapabilityId.IdentityWikidataBridge,
-                    null,
-                    exception.Message,
-                    effectiveTerminal,
-                    category,
-                    ct)
-                .ConfigureAwait(false);
-        }
+        await _capabilityStates.MarkFailedForOutcomeAsync(
+                job.EntityId,
+                CapabilityId.IdentityWikidataBridge,
+                null,
+                exception.Message,
+                effectiveTerminal,
+                category,
+                ct)
+            .ConfigureAwait(false);
     }
 
     private async Task MarkBridgeCapabilityQueuedAsync(IdentityJob job, MediaOperation? operation, CancellationToken ct)
     {
-        if (_capabilityStates is null)
-        {
-            return;
-        }
-
         await _capabilityStates.EnsureAsync(new EntityCapabilityState
         {
             EntityId = job.EntityId,
@@ -333,7 +302,7 @@ public sealed partial class WikidataBridgeWorker
 
     private async Task MarkBridgeCapabilityRunningAsync(IdentityJob job, MediaOperation? operation, CancellationToken ct)
     {
-        if (_capabilityStates is not null && operation is not null)
+        if (operation is not null)
         {
             await _capabilityStates.MarkRunningAsync(job.EntityId, CapabilityId.IdentityWikidataBridge, null, operation.Id, ct).ConfigureAwait(false);
         }
@@ -481,11 +450,6 @@ public sealed partial class WikidataBridgeWorker
 
     private async Task RunPostIdentityPersonPassAsync(Guid entityId, string qid, CancellationToken ct)
     {
-        if (_personEnrichment is null)
-        {
-            return;
-        }
-
         try
         {
             await _personEnrichment.EnrichFromClaimsAsync(entityId, ct)

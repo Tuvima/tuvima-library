@@ -16,17 +16,21 @@ namespace MediaEngine.Api.Services;
 public sealed class SignalREventPublisher : IEventPublisher
 {
     private readonly LiveUpdateSender _sender;
-    private readonly ApplicationEventProjectionPublisher? _external;
-    private readonly ILogger<SignalREventPublisher>? _logger;
-    private readonly IActivityRunRecorder? _runs;
+    private readonly ApplicationEventProjectionPublisher _external;
+    private readonly ILogger<SignalREventPublisher> _logger;
+    private readonly IActivityRunRecorder _runs;
 
     public SignalREventPublisher(
         LiveUpdateSender sender,
-        ApplicationEventProjectionPublisher? external = null,
-        ILogger<SignalREventPublisher>? logger = null,
-        IActivityRunRecorder? runs = null)
+        ApplicationEventProjectionPublisher external,
+        ILogger<SignalREventPublisher> logger,
+        IActivityRunRecorder runs)
     {
+        // Every helper is required: a missing one used to mean the lasting event record or the activity run was skipped without a word.
         ArgumentNullException.ThrowIfNull(sender);
+        ArgumentNullException.ThrowIfNull(external);
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(runs);
         _sender = sender;
         _runs = runs;
         _external = external;
@@ -42,10 +46,7 @@ public sealed class SignalREventPublisher : IEventPublisher
     {
         // Persist the external fact before attempting delivery to an ephemeral Dashboard circuit. This stays on the caller's path
         // so a lasting record is never lost; only the live fan-out below is handed to the background sender.
-        if (_external is not null)
-        {
-            await _external.ProjectAsync(eventName, payload, ct).ConfigureAwait(false);
-        }
+        await _external.ProjectAsync(eventName, payload, ct).ConfigureAwait(false);
 
         await RecordRunAsync(payload, ct).ConfigureAwait(false);
 
@@ -56,11 +57,6 @@ public sealed class SignalREventPublisher : IEventPublisher
     // idle the runs that were being filled close after a short quiet minute instead of waiting out the full five. Never throws.
     private async Task RecordRunAsync<TPayload>(TPayload payload, CancellationToken ct) where TPayload : notnull
     {
-        if (_runs is null)
-        {
-            return;
-        }
-
         try
         {
             switch (payload)
@@ -75,7 +71,7 @@ public sealed class SignalREventPublisher : IEventPublisher
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _logger?.LogWarning(exception, "The activity run could not be recorded for {PayloadType}.", typeof(TPayload).Name);
+            _logger.LogWarning(exception, "The activity run could not be recorded for {PayloadType}.", typeof(TPayload).Name);
         }
     }
 }

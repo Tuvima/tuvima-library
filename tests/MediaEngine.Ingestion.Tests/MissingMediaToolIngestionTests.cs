@@ -357,7 +357,7 @@ public sealed class MissingMediaToolIngestionTests : IDisposable
         _disposables.Add(debounce);
         var monitor = new ReloadableOptionsMonitor<IngestionOptions>(result.Options);
 
-        var engine = new IngestionEngine(
+        var engine = IngestionEngineFactory.Create(
             new RecordingFileWatcher(),
             debounce,
             new TestAssetHasher(),

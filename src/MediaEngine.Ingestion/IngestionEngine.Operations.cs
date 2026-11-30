@@ -32,7 +32,7 @@ public sealed partial class IngestionEngine
 
     private async Task RequeueTrackedIngestionOperationAsync(MediaOperation operation, CancellationToken ct)
     {
-        if (_operationRepository is null || IsTerminalMediaOperation(operation))
+        if (IsTerminalMediaOperation(operation))
         {
             return;
         }
@@ -54,11 +54,6 @@ public sealed partial class IngestionEngine
         string stage,
         CancellationToken ct)
     {
-        if (_operationTracker is null)
-        {
-            return null;
-        }
-
         try
         {
             // No work row is made for a file in a Vault library: such rows feed the live ingestion numbers and the activity strip,
@@ -91,11 +86,6 @@ public sealed partial class IngestionEngine
         string stage,
         CancellationToken ct)
     {
-        if (_operationTracker is null)
-        {
-            return null;
-        }
-
         try
         {
             if (await IsVaultPathAsync(candidate, ct).ConfigureAwait(false))
@@ -129,7 +119,7 @@ public sealed partial class IngestionEngine
         CancellationToken ct,
         object? detail = null)
     {
-        if (_operationTracker is null || operation is null)
+        if (operation is null)
         {
             return;
         }
@@ -151,7 +141,7 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task AttachOperationAssetAsync(MediaOperation? operation, Guid assetId, CancellationToken ct)
     {
-        if (_operationRepository is null || operation is null)
+        if (operation is null)
         {
             return;
         }
@@ -170,7 +160,7 @@ public sealed partial class IngestionEngine
 
     private async Task CompleteOperationAsync(MediaOperation? operation, string? summary, CancellationToken ct)
     {
-        if (_operationTracker is null || operation is null)
+        if (operation is null)
         {
             return;
         }
@@ -187,7 +177,7 @@ public sealed partial class IngestionEngine
 
     private async Task NoResultOperationAsync(MediaOperation? operation, string reason, CancellationToken ct)
     {
-        if (_operationTracker is null || operation is null)
+        if (operation is null)
         {
             return;
         }
@@ -256,11 +246,6 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task<bool> CloseWaitingFileOperationAsync(string path, CancellationToken ct)
     {
-        if (_operationTracker is null || _operationRepository is null)
-        {
-            return false;
-        }
-
         try
         {
             var open = await _operationRepository
@@ -290,7 +275,7 @@ public sealed partial class IngestionEngine
         string reason,
         CancellationToken ct)
     {
-        if (_operationTracker is null || operation is null)
+        if (operation is null)
         {
             return;
         }
@@ -311,7 +296,7 @@ public sealed partial class IngestionEngine
         DateTimeOffset nextRetryAt,
         CancellationToken ct)
     {
-        if (_operationRepository is null || operation is null)
+        if (operation is null)
         {
             return;
         }
@@ -332,7 +317,7 @@ public sealed partial class IngestionEngine
         string reason,
         CancellationToken ct)
     {
-        if (_operationRepository is null || operation is null)
+        if (operation is null)
         {
             return;
         }
@@ -556,11 +541,6 @@ public sealed partial class IngestionEngine
     /// </summary>
     private async Task CloseFailedOperationAsync(IngestionCandidate candidate, string reason, CancellationToken ct)
     {
-        if (_operationRepository is null)
-        {
-            return;
-        }
-
         try
         {
             var operation = await _operationRepository

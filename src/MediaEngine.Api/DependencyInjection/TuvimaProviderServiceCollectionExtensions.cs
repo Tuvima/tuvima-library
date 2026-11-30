@@ -100,6 +100,8 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddSingleton<ITmdbSeasonEpisodeCatalogue, TmdbSeasonEpisodeCatalogue>();
         services.AddSingleton<ITvEpisodeCrosswalk, TvEpisodeCrosswalk>();
         services.AddSingleton<ProviderApiClient>();
+        // The TV episode list the retail worker checks a multi-episode file against.
+        services.AddSingleton<ITvEpisodeRangeCatalogue>(sp => TvEpisodeRangeCatalogues.FromProviderClient(sp.GetRequiredService<ProviderApiClient>()));
         AddOrderedProviders(services, configLoader);
         services.AddSingleton<RetailCandidateScorer>();
         services.AddSingleton<RetailMatchWorker>();

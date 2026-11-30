@@ -18,6 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\RequiredHelperDoubles.cs" Link="Shared\RequiredHelperDoubles.cs" />
+    <Compile Include="..\Shared\AutoOrganizeFactory.cs" Link="Shared\AutoOrganizeFactory.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 
