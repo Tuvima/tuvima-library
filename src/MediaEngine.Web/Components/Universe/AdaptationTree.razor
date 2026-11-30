@@ -2,12 +2,12 @@
 @inject IEngineApiClient ApiClient
 @inject IStringLocalizer<SharedStrings> L
 <div class="adaptation-panel">
-    <AppText Typo="AppTypo.subtitle1" Class="tl-sp-mb-1 tl-u-color-tl-accent-primary tl-u-font-weight-600" >
+    <p class="tl-typography tl-typography-subtitle1 tl-sp-mb-1 tl-u-color-tl-accent-primary tl-u-font-weight-600">
         @L["AdaptationTree_AdaptationTree"]
-    </AppText>
-    <AppText Typo="AppTypo.body2" Class="tl-sp-mb-4 tl-u-color-hex-888" >
+    </p>
+    <p class="tl-typography tl-typography-body2 tl-sp-mb-4 tl-u-color-hex-888">
         @L["AdaptationTree_WorksConnectedByBasedOn"]
-    </AppText>
+    </p>
 
     @if (_loading)
     {

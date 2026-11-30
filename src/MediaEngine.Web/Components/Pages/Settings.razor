@@ -930,10 +930,10 @@ else
         var componentType = typeof(Settings).Assembly.GetType(typeName, throwOnError: false);
         if (componentType is null)
         {
-            builder.OpenComponent<AppText>(0);
-            builder.AddAttribute(1, nameof(AppText.Typo), AppTypo.body1);
+            builder.OpenElement(0, "p");
+            builder.AddAttribute(1, "class", "tl-typography tl-typography-body1");
             builder.AddContent(2, "This internal tool is not included in this build.");
-            builder.CloseComponent();
+            builder.CloseElement();
             return;
         }
 

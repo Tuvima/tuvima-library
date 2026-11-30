@@ -646,3 +646,19 @@ html[data-form-factor="phone"] .layout-shell__activity-slot ::deep .tl-icon-root
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* The top bar's left group and its action group: one line, centered (the app.css shell rules fix the height and alignment). */
+.layout-shell__left-rail {
+    display: flex;
+    gap: 8px;
+}
+
+.layout-shell__actions {
+    display: flex;
+    gap: 4px;
+}
+
+/* The page box: the full width of the main region, with no side padding of its own. */
+.layout-shell__container {
+    width: 100%;
+}

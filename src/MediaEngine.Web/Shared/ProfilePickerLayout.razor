@@ -2,7 +2,7 @@
 @inherits LayoutComponentBase
 @inject ThemeService ThemeService
 
-<AppThemeProvider />
+<HeadContent>@((MarkupString)AppThemeStyles.Dashboard)</HeadContent>
 <MediaEngine.Web.Components.Navigation.SessionEndedRedirect />
 <AppPopoverHost />
 <AppDialogHost />

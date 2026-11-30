@@ -211,6 +211,13 @@
     text-align: center;
 }
 
+.top-nav-account-menu__divider {
+    flex-shrink: 0;
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--tl-divider);
+}
+
 .top-nav-account-menu__panel ::deep .top-nav-account-menu__divider {
     margin: var(--tl-menu-padding) 0 !important;
     border-color: var(--tl-border-default) !important;

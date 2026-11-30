@@ -13,13 +13,6 @@ public sealed partial class SettingsCardGuardrailTests
     private static readonly string SettingsFolder = Path.Combine(RepoRoot, "src", "MediaEngine.Web", "Components", "Settings");
     private static readonly string FrameCss = Path.Combine(SettingsFolder, "Frame", "SettingsPageFrame.razor.css");
 
-    /// <summary>Settings components that may still use <c>AppPanel</c>, each with the reason it is not a page content block.</summary>
-    private static readonly IReadOnlyDictionary<string, string> AppPanelAllowlist = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["EnrichmentTesterToolTab.razor"] = "Developer tool; the Developer tools spec replaces it.",
-        ["ProviderTesterToolTab.razor"] = "Developer tool; the Developer tools spec replaces it.",
-    };
-
     /// <summary>
     /// Style rules that pad something named like a card or panel but are not a page content block. A selector is
     /// excused when it contains one of these fragments.
@@ -71,10 +64,9 @@ public sealed partial class SettingsCardGuardrailTests
     }
 
     [Fact]
-    public void SettingsPageComponents_DoNotUseAppPanelForContentBlocks_ExceptTheListedOnes()
+    public void SettingsPageComponents_DoNotUseAppPanelForContentBlocks()
     {
         var offenders = Directory.EnumerateFiles(SettingsFolder, "*.razor", SearchOption.AllDirectories)
-            .Where(path => !AppPanelAllowlist.ContainsKey(Path.GetFileName(path)))
             .Where(path => File.ReadAllText(path).Contains("<AppPanel", StringComparison.Ordinal))
             .Select(path => Path.GetRelativePath(RepoRoot, path))
             .ToList();
@@ -82,17 +74,6 @@ public sealed partial class SettingsCardGuardrailTests
         Assert.True(
             offenders.Count == 0,
             "Settings content blocks are SettingsSectionPanel or AppCard, not AppPanel: " + string.Join("; ", offenders));
-    }
-
-    [Fact]
-    public void AppPanelAllowlist_NamesRealComponents_SoItCannotQuietlyGoStale()
-    {
-        foreach (var file in AppPanelAllowlist.Keys)
-        {
-            Assert.True(
-                Directory.EnumerateFiles(SettingsFolder, file, SearchOption.AllDirectories).Any(),
-                $"{file} is in the AppPanel allowlist but no longer exists; remove the entry.");
-        }
     }
 
     [Fact]

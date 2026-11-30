@@ -3,10 +3,10 @@
 @inject IJSRuntime JS
 @inject IStringLocalizer<SharedStrings> L
 <div class="cast-panel">
-    <AppStack Row="true" AlignItems="AppAlignItems.Center" Spacing="2" Class="tl-sp-mb-4">
-        <AppText Typo="AppTypo.subtitle1" Class="tl-u-color-tl-accent-primary tl-u-font-weight-600 tl-u-flex-1">
+    <div class="tl-flex tl-items-center tl-gap-2 tl-sp-mb-4">
+        <p class="tl-typography tl-typography-subtitle1 tl-u-color-tl-accent-primary tl-u-font-weight-600 tl-u-flex-1">
             @L["CastComparison_CastComparison"]
-        </AppText>
+        </p>
         <AppSwitchRow T="bool" @bind-Value="_multiActorOnly" Label="@L["Universe_CastMultiActorOnly"].Value"
                    Color="AppColor.Warning" />
         <AppTextField T="string" @bind-Value="_search" Placeholder="@L["CastComparison_SearchCharacters"].Value"
@@ -14,7 +14,7 @@
                       Adornment="AppAdornment.Start"
                       AdornmentIcon="@AppMaterialIcons.Filled.Search"
                       Immediate="true" />
-    </AppStack>
+    </div>
 
     @if (_loading)
     {
@@ -44,24 +44,23 @@
                     </div>
 
                     @* Character name *@
-                    <AppText Typo="AppTypo.subtitle2" Class="tl-sp-mt-2 tl-sp-mb-1 tl-u-font-weight-600 tl-u-white-space-nowrap tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-max-width-160px"
-                             >
+                    <p class="tl-typography tl-typography-subtitle2 tl-sp-mt-2 tl-sp-mb-1 tl-u-font-weight-600 tl-u-white-space-nowrap tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-max-width-160px">
                         @character.label
-                    </AppText>
+                    </p>
                     @if (!string.IsNullOrWhiteSpace(character.description))
                     {
-                        <AppText Typo="AppTypo.caption" Class="tl-u-color-hex-888 tl-u-font-size-xs tl-u-overflow-hidden tl-u-display-webkit-box tl-u-webkit-line-clamp-2 tl-u-webkit-box-orient-vertical tl-u-max-width-160px">
+                        <p class="tl-typography tl-typography-caption tl-u-color-hex-888 tl-u-font-size-xs tl-u-overflow-hidden tl-u-display-webkit-box tl-u-webkit-line-clamp-2 tl-u-webkit-box-orient-vertical tl-u-max-width-160px">
                             @character.description
-                        </AppText>
+                        </p>
                     }
 
                     @* Performer chips *@
                     @if (character.performers.Any())
                     {
                         var performers = character.performers.ToList();
-                        <AppText Typo="AppTypo.caption" Class="tl-u-color-tl-accent-primary tl-u-margin-top-8px tl-u-margin-bottom-4px tl-u-font-size-xs tl-u-font-weight-600">
+                        <p class="tl-typography tl-typography-caption tl-u-color-tl-accent-primary tl-u-margin-top-8px tl-u-margin-bottom-4px tl-u-font-size-xs tl-u-font-weight-600">
                             @L["CastComparison_PERFORMERS", performers.Count]
-                        </AppText>
+                        </p>
                         <div class="performer-row">
                             @foreach (var performer in performers)
                             {
@@ -78,18 +77,18 @@
                                             @(performerName.Length > 0 ? performerName[0].ToString() : "?")
                                         </AppAvatar>
                                     }
-                                    <AppText Typo="AppTypo.caption" Class="tl-u-font-size-xs tl-u-white-space-nowrap tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-max-width-80px">
+                                    <p class="tl-typography tl-typography-caption tl-u-font-size-xs tl-u-white-space-nowrap tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-max-width-80px">
                                         @performerName
-                                    </AppText>
+                                    </p>
                                 </div>
                             }
                         </div>
                     }
                     else
                     {
-                        <AppText Typo="AppTypo.caption" Class="tl-u-color-hex-444 tl-u-margin-top-8px tl-u-font-size-xs">
+                        <p class="tl-typography tl-typography-caption tl-u-color-hex-444 tl-u-margin-top-8px tl-u-font-size-xs">
                             @L["CastComparison_NoPerformersLinked"]
-                        </AppText>
+                        </p>
                     }
                 </div>
             }
@@ -97,9 +96,9 @@
 
         @if (!FilteredCharacters.Any())
         {
-            <AppText Typo="AppTypo.body2" Class="tl-u-color-hex-555 tl-u-text-align-center tl-u-padding-32px-0">
+            <p class="tl-typography tl-typography-body2 tl-u-color-hex-555 tl-u-text-align-center tl-u-padding-32px-0">
                 @L["CastComparison_NoCharactersMatchTheCurrent"]
-            </AppText>
+            </p>
         }
     }
     else if (!_loading)

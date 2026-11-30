@@ -3,27 +3,27 @@
 @inject IJSRuntime JS
 @inject IStringLocalizer<SharedStrings> L
 <div class="pathfinder-panel">
-    <AppText Typo="AppTypo.subtitle1" Class="tl-sp-mb-3 tl-u-color-tl-accent-primary tl-u-font-weight-600" >
+    <p class="tl-typography tl-typography-subtitle1 tl-sp-mb-3 tl-u-color-tl-accent-primary tl-u-font-weight-600">
         @L["PathFinderPanel_SixDegrees"]
-    </AppText>
-    <AppText Typo="AppTypo.body2" Class="tl-sp-mb-4 tl-u-color-hex-888" >
+    </p>
+    <p class="tl-typography tl-typography-body2 tl-sp-mb-4 tl-u-color-hex-888">
         @L["PathFinderPanel_ClickNodesInTheGraph"]
-    </AppText>
+    </p>
 
     @* Slot pair *@
-    <AppStack Row="true" AlignItems="AppAlignItems.Center" Spacing="3" Class="tl-sp-mb-4">
+    <div class="tl-flex tl-items-center tl-gap-3 tl-sp-mb-4">
         <div class="slot @(_startQid is null ? "slot-empty" : "slot-filled")">
             @if (_startQid is null)
             {
                 <AppMaterialIcon Icon="@AppMaterialIcons.Filled.RadioButtonUnchecked" Class="tl-u-color-hex-555" />
-                <AppText Typo="AppTypo.caption" Class="tl-u-color-hex-555">@L["Universe_PathStart"]</AppText>
+                <p class="tl-typography tl-typography-caption tl-u-color-hex-555">@L["Universe_PathStart"]</p>
             }
             else
             {
                 <AppMaterialIcon Icon="@AppMaterialIcons.Filled.Circle" Class="tl-u-color-tl-accent-primary" />
-                <AppText Typo="AppTypo.caption" Class="tl-u-color-hex-e0e0e0 tl-u-max-width-100px tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-white-space-nowrap">
+                <p class="tl-typography tl-typography-caption tl-u-color-hex-e0e0e0 tl-u-max-width-100px tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-white-space-nowrap">
                     @_startLabel
-                </AppText>
+                </p>
                 <AppIconButton Icon="@AppMaterialIcons.Filled.Close" Size="AppControlSize.Compact"
                                Class="tl-u-color-hex-888" Tooltip="@L["PathFinderPanel_ClearStart"].Value" OnClick="ClearStart" />
             }
@@ -35,22 +35,22 @@
             @if (_endQid is null)
             {
                 <AppMaterialIcon Icon="@AppMaterialIcons.Filled.RadioButtonUnchecked" Class="tl-u-color-hex-555" />
-                <AppText Typo="AppTypo.caption" Class="tl-u-color-hex-555">@L["Universe_PathEnd"]</AppText>
+                <p class="tl-typography tl-typography-caption tl-u-color-hex-555">@L["Universe_PathEnd"]</p>
             }
             else
             {
                 <AppMaterialIcon Icon="@AppMaterialIcons.Filled.Circle" Class="tl-u-color-tl-status-info" />
-                <AppText Typo="AppTypo.caption" Class="tl-u-color-hex-e0e0e0 tl-u-max-width-100px tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-white-space-nowrap">
+                <p class="tl-typography tl-typography-caption tl-u-color-hex-e0e0e0 tl-u-max-width-100px tl-u-overflow-hidden tl-u-text-overflow-ellipsis tl-u-white-space-nowrap">
                     @_endLabel
-                </AppText>
+                </p>
                 <AppIconButton Icon="@AppMaterialIcons.Filled.Close" Size="AppControlSize.Compact"
                                Class="tl-u-color-hex-888" Tooltip="@L["PathFinderPanel_ClearEnd"].Value" OnClick="ClearEnd" />
             }
         </div>
-    </AppStack>
+    </div>
 
     @* Controls *@
-    <AppStack Row="true" Spacing="2" Class="tl-sp-mb-4">
+    <div class="tl-flex tl-gap-2 tl-sp-mb-4">
         <AppButton ButtonStyle="AppButtonStyle.Filled"
                    Tone="AppUiTone.Warning"
                    Disabled="@(_startQid is null || _endQid is null || _loading)"
@@ -67,7 +67,7 @@
         </AppButton>
         <AppNumericField T="int" @bind-Value="_maxHops" Label="@L["PathFinderPanel_MaxHops"].Value"
                          Min="2" Max="8" Class="tl-u-max-width-80px" Margin="AppMargin.Dense" Variant="AppVariant.Outlined" />
-    </AppStack>
+    </div>
 
     @* Results *@
     @if (_noPathFound)
@@ -76,9 +76,9 @@
     }
     else if (_paths?.Count > 0)
     {
-        <AppText Typo="AppTypo.caption"  Class="tl-sp-mb-2 tl-u-color-hex-888">
+        <p class="tl-typography tl-typography-caption tl-sp-mb-2 tl-u-color-hex-888">
             @L["PathFinderPanel_PathSFoundShortestHop", _paths.Count, _paths[0].Count - 1]
-        </AppText>
+        </p>
 
         @for (var pi = 0; pi < Math.Min(_paths.Count, 3); pi++)
         {
@@ -90,9 +90,9 @@
                  aria-pressed="@(pathIndex == _selectedPath ? "true" : "false")"
                  @onkeydown="@(args => HandlePathKeyDownAsync(args, pathIndex))"
                  @onclick="@(() => SelectPath(pathIndex))">
-                <AppText Typo="AppTypo.caption"  Class="tl-sp-mb-1 tl-u-color-hex-888">
+                <p class="tl-typography tl-typography-caption tl-sp-mb-1 tl-u-color-hex-888">
                     @L["PathFinderPanel_PathHopS", pathIndex + 1, path.Count - 1]
-                </AppText>
+                </p>
                 <div class="hop-chain">
                     @for (var hi = 0; hi < path.Count; hi++)
                     {

@@ -35,10 +35,10 @@
     else
     {
         <div class="tl-move-picker__list">
-            <AppList T="LibraryMoveDestination" aria-label="@L["MoveDestinationPicker_PlacesToMoveTo"].Value">
+            <ul class="tl-list" aria-label="@L["MoveDestinationPicker_PlacesToMoveTo"].Value">
                 @foreach (var destination in Destinations)
                 {
-                    <AppListItem T="LibraryMoveDestination" Disabled="@Busy" OnClick="@(() => PickAsync(destination))">
+                    <li class="tl-list-item"><AppRowButton Class="tl-list-item-button" Disabled="@Busy" OnClick="@(() => PickAsync(destination))">
                         <span class="tl-move-picker__option" data-destination-id="@destination.Id">
                             <span class="tl-move-picker__label">@destination.Label</span>
                             @if (!string.IsNullOrWhiteSpace(destination.ParentLabel))
@@ -50,9 +50,9 @@
                                 <span class="tl-move-picker__parent">@L["MoveDestinationPicker_YourOwnOrder"]</span>
                             }
                         </span>
-                    </AppListItem>
+                    </AppRowButton></li>
                 }
-            </AppList>
+            </ul>
         </div>
     }
 </section>

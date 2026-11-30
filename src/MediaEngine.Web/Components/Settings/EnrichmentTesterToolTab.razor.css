@@ -1,3 +1,52 @@
+/* The tester's own layout: a bordered surface, and a twelve-column grid with a 24 px gap (cells are full width until 600 px). */
+.enr-panel {
+    min-width: 0;
+    color: var(--tl-text-primary);
+    background: var(--tl-bg-surface);
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: var(--tl-radius-lg);
+}
+
+.enr-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.enr-cell {
+    grid-column: span 12;
+    min-width: 0;
+}
+
+.enr-spacer {
+    flex: 1 1 auto;
+}
+
+@media (min-width: 600px) {
+    .enr-cell--title {
+        grid-column: span 5;
+    }
+
+    .enr-cell--author {
+        grid-column: span 3;
+    }
+
+    .enr-cell--type,
+    .enr-cell--action {
+        grid-column: span 2;
+    }
+
+    .enr-cell--tile {
+        grid-column: span 6;
+    }
+}
+
+@media (min-width: 960px) {
+    .enr-cell--tile {
+        grid-column: span 4;
+    }
+}
+
 /* The field name repeats on every claim row only in a phone card; a wide table leaves it blank under its group. */
 .enr-card-field {
     display: none;
