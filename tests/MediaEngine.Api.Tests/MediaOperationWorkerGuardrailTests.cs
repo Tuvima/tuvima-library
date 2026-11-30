@@ -60,21 +60,183 @@ public sealed class MediaOperationWorkerGuardrailTests
             + "supply only the worker's own work): " + string.Join(", ", offenders));
     }
 
+    // The one worker that claims several tasks at once without keeping the rest of its batch alive. Existing behavior, kept unchanged
+    // by WP17 (a move changes no behavior, spec D9); follow-up: keep its batch alive, then delete this entry (a test fails while the
+    // entry is stale).
+    private static readonly Dictionary<string, string> BatchKeepAliveExceptions = new(StringComparer.Ordinal)
+    {
+        ["src/MediaEngine.Api/Services/PeopleEnrichmentHostedService.cs"] =
+            "existing behavior, kept unchanged by WP17; follow-up",
+    };
+
     [Fact]
     public void EveryWorkerThatClaimsMoreThanOneTaskAtOnce_KeepsTheRestOfItsBatchAlive()
     {
-        var root = FindRepoRoot();
-        var claimsABatch = new Regex(@"new\s+OperationClaim\s*\(.*?BatchSize:\s*(?<size>\d+)", RegexOptions.Singleline | RegexOptions.CultureInvariant);
-        var offenders = Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Api"), "*.cs", SearchOption.AllDirectories)
-            .Where(file => !IsBuildOutput(file))
-            .Select(file => (File: file, Source: File.ReadAllText(file)))
-            .Where(entry => claimsABatch.Matches(entry.Source).Any(match => int.Parse(match.Groups["size"].Value) > 1))
-            .Where(entry => !entry.Source.Contains("WorkBatchAsync(", StringComparison.Ordinal)
-                && !entry.Source.Contains("ClaimAndWorkBatchAsync(", StringComparison.Ordinal))
-            .Select(entry => Path.GetRelativePath(root, entry.File).Replace('\\', '/'))
+        var offenders = ApiSources().Where(entry => BreaksBatchKeepAlive(entry.Source))
+            .Select(entry => entry.Path)
+            .Where(path => !BatchKeepAliveExceptions.ContainsKey(path))
             .ToList();
 
-        Assert.Empty(offenders);
+        Assert.True(
+            offenders.Count == 0,
+            "These files claim more than one task at once without keeping the batch alive through the base's WorkBatchAsync or "
+            + "ClaimAndWorkBatchAsync: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
+    public void EveryNamedException_StillBreaksTheRule_SoAFixedWorkerLosesItsEntry()
+    {
+        var sources = ApiSources().ToDictionary(entry => entry.Path, entry => entry.Source, StringComparer.Ordinal);
+
+        Assert.All(BatchKeepAliveExceptions.Keys, path => Assert.True(
+            sources.TryGetValue(path, out var source) && BreaksBatchKeepAlive(source),
+            $"{path} no longer breaks the rule; remove its entry."));
+    }
+
+    [Theory]
+    [InlineData("src/MediaEngine.Api/Services/TextTrackRefreshOperationWorker.cs", 4)]
+    [InlineData("src/MediaEngine.Api/Services/LocalAssets/DocumentTextReadOperationWorker.cs", 4)]
+    [InlineData("src/MediaEngine.Api/Services/LocalAssets/Filing/DocumentApplyRulesOperationWorker.cs", 8)]
+    [InlineData("src/MediaEngine.Api/Services/PeopleEnrichmentHostedService.cs", 3)]
+    public void TheScan_SeesTheBatchSizeOfEachRealWorkerThatClaimsSeveralTasks(string path, int expected)
+    {
+        var source = ApiSources().Single(entry => entry.Path == path).Source;
+
+        var sizes = ClaimBatchSizes(source).ToArray();
+
+        Assert.NotEmpty(sizes);
+        Assert.All(sizes, size => Assert.Equal(expected, size));
+    }
+
+    [Fact]
+    public void TheScan_FlagsABatchClaimWrittenWithNamedArguments()
+    {
+        Assert.True(BreaksBatchKeepAlive("var c = new OperationClaim(\"o\", [\"t\"], BatchSize: 4, Lease: TimeSpan.Zero);"));
+    }
+
+    [Fact]
+    public void TheScan_FlagsABatchClaimWrittenPositionally()
+    {
+        Assert.True(BreaksBatchKeepAlive("var c = new OperationClaim(OperationClaim.OwnerFor(\"x\"), [\"a\", \"b\"], 5, TimeSpan.Zero);"));
+    }
+
+    [Fact]
+    public void TheScan_FlagsATargetTypedBatchClaim()
+    {
+        Assert.True(BreaksBatchKeepAlive("private static readonly OperationClaim Claim = new(\"o\", [\"t\"], BatchSize: 8, Lease: TimeSpan.Zero);"));
+    }
+
+    [Fact]
+    public void TheScan_FlagsABatchClaimWhoseSizeIsANamedConstant()
+    {
+        Assert.True(BreaksBatchKeepAlive("const int Few = 3; OperationClaim c = new(\"o\", [\"t\"], Few, TimeSpan.Zero);"));
+    }
+
+    [Fact]
+    public void TheScan_FlagsABatchClaimWhoseSizeItCannotRead()
+    {
+        Assert.True(BreaksBatchKeepAlive("OperationClaim c = new(\"o\", [\"t\"], Settings.Size, TimeSpan.Zero);"));
+    }
+
+    [Fact]
+    public void TheScan_LeavesAClaimOfOneTaskAlone()
+    {
+        Assert.False(BreaksBatchKeepAlive("OperationClaim c = new(\"o\", [\"t\"], BatchSize: 1, Lease: TimeSpan.Zero);"));
+        Assert.False(BreaksBatchKeepAlive("var c = new OperationClaim(\"o\", [\"t\"], 1, TimeSpan.Zero);"));
+    }
+
+    [Theory]
+    [InlineData("await WorkBatchAsync(c, leased, work, ct);")]
+    [InlineData("await ClaimAndWorkBatchAsync(c, work, ct);")]
+    public void TheScan_AcceptsABatchClaimThatKeepsTheBatchAliveThroughTheBase(string call)
+    {
+        Assert.False(BreaksBatchKeepAlive("OperationClaim c = new(\"o\", [\"t\"], BatchSize: 4, Lease: TimeSpan.Zero);\n" + call));
+    }
+
+    private static IEnumerable<(string Path, string Source)> ApiSources()
+    {
+        var root = FindRepoRoot();
+        return Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Api"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => !IsBuildOutput(file))
+            .Select(file => (Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file)));
+    }
+
+    private static bool BreaksBatchKeepAlive(string source) =>
+        ClaimBatchSizes(source).Any(size => size > 1)
+        && !source.Contains("WorkBatchAsync(", StringComparison.Ordinal)
+        && !source.Contains("ClaimAndWorkBatchAsync(", StringComparison.Ordinal);
+
+    // Every OperationClaim built in the source (with "new OperationClaim(" or a target-typed "OperationClaim x = new(") and its batch
+    // size: the named BatchSize argument or the third one, as a number or a constant declared in the same file. A size that cannot be
+    // read counts as more than one, so the rule errs on the side of asking for the keep-alive.
+    private static IEnumerable<int> ClaimBatchSizes(string source)
+    {
+        foreach (Match start in Regex.Matches(
+                     source, @"new\s+OperationClaim\s*\(|\bOperationClaim\s+\w+\s*=\s*new\s*\(", RegexOptions.CultureInvariant))
+        {
+            var arguments = SplitArguments(source, start.Index + start.Length);
+            var text = arguments.FirstOrDefault(argument => argument.TrimStart().StartsWith("BatchSize:", StringComparison.Ordinal))?.Split(':', 2)[1]
+                ?? (arguments.Count > 2 ? arguments[2] : null);
+            yield return ResolveInt(source, text?.Trim());
+        }
+    }
+
+    private static int ResolveInt(string source, string? text)
+    {
+        if (text is not null && int.TryParse(text, out var literal))
+        {
+            return literal;
+        }
+
+        if (text is not null && Regex.Match(source, @"const\s+int\s+" + Regex.Escape(text) + @"\s*=\s*(?<n>\d+)\s*;") is { Success: true } constant)
+        {
+            return int.Parse(constant.Groups["n"].Value);
+        }
+
+        return int.MaxValue;
+    }
+
+    private static List<string> SplitArguments(string source, int from)
+    {
+        var arguments = new List<string>();
+        var depth = 0;
+        var begin = from;
+        for (var index = from; index < source.Length; index++)
+        {
+            var character = source[index];
+            if (character == '"')
+            {
+                index = source.IndexOf('"', index + 1);
+                if (index < 0)
+                {
+                    break;
+                }
+
+                continue;
+            }
+
+            if (character is '(' or '[' or '{')
+            {
+                depth++;
+            }
+            else if (character is ')' or ']' or '}')
+            {
+                if (depth == 0)
+                {
+                    arguments.Add(source[begin..index]);
+                    return arguments;
+                }
+
+                depth--;
+            }
+            else if (character == ',' && depth == 0)
+            {
+                arguments.Add(source[begin..index]);
+                begin = index + 1;
+            }
+        }
+
+        return arguments;
     }
 
     [Fact]
@@ -129,6 +291,8 @@ public sealed class MediaOperationWorkerGuardrailTests
         Assert.False(ClaimsFromTheTaskList(stage));
     }
 
+    // A text scan, so it reads one file at a time: a claim made through a chained call (for example a getter's result) or through a
+    // task list held under a name declared in another file is not seen.
     private static bool ClaimsFromTheTaskList(string source)
     {
         var taskLists = DeclaredAsTaskList.Matches(source).Select(match => match.Groups["name"].Value).Append("Operations").ToHashSet(StringComparer.Ordinal);
