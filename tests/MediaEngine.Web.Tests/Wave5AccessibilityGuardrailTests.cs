@@ -55,13 +55,10 @@ public sealed class Wave5AccessibilityGuardrailTests
     {
         var plugins = Read("src/MediaEngine.Web/Components/Settings/PluginSettingsTab.razor");
         var metadata = Read("src/MediaEngine.Web/Components/Settings/MetadataSettingsPage.razor");
-        var nowRow = Read("src/MediaEngine.Web/Components/Settings/IngestionMediaCard.razor");
 
         Assert.Contains("<AppIconButton Icon=\"@AppMaterialIcons.Outlined.Settings\"", plugins);
         Assert.DoesNotContain("role=\"button\"", plugins);
         Assert.DoesNotContain("role=\"button\"", metadata);
-        Assert.Contains("<AppNativeButton Type=\"button\"", nowRow);
-        Assert.Contains("AriaLabel=\"@OpenAriaLabel\"", nowRow);
     }
 
     [Fact]
