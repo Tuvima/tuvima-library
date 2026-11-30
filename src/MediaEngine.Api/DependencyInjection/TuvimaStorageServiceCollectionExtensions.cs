@@ -122,7 +122,6 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<ICollectionPlacementRepository, CollectionPlacementRepository>();
         services.AddSingleton<ICollectionListRepository, CollectionListRepository>();
         services.AddSingleton<IListImportCandidateRepository, ListImportCandidateRepository>();
-        services.AddSingleton<IAudioFingerprintRepository, AudioFingerprintRepository>();
         services.AddSingleton<IProviderConfigurationRepository, ProviderConfigurationRepository>();
         services.AddSingleton<IProfileRepository, ProfileRepository>();
         services.AddSingleton<DataStoreVersionRepository>();
@@ -219,7 +218,6 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IMediaEntityChainFactory, MediaEntityChainFactory>();
         services.AddSingleton<ITvReassignmentRepository, TvReassignmentRepository>();
         services.AddSingleton<IQidLabelRepository, QidLabelRepository>();
-        services.AddSingleton<IQidLabelResolver, QidLabelResolver>();
         services.AddSingleton<ICanonicalValueArrayRepository, CanonicalValueArrayRepository>();
 
         services.AddSingleton<IFictionalEntityRepository, FictionalEntityRepository>();
@@ -291,8 +289,6 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IMediaOperationTracker, MediaOperationTracker>();
         services.AddSingleton<CapabilityRegistry>();
         services.AddSingleton<CapabilityPlanner>();
-        services.AddSingleton<IReviewQueueRouter, ReviewQueueRouter>();
-        services.AddSingleton<IPendingPersonSignalRepository, PendingPersonSignalRepository>();
         services.AddSingleton<ILibraryItemRepository, LibraryItemRepository>();
         services.AddSingleton<ISearchIndexRepository, SearchIndexRepository>();
         services.AddSingleton<IPlaybackSegmentRepository, PlaybackSegmentRepository>();
@@ -314,13 +310,11 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IPageBookmarkRepository, PageBookmarkRepository>();
         services.AddSingleton<IReaderHighlightRepository, ReaderHighlightRepository>();
         services.AddSingleton<IReaderStatisticsRepository, ReaderStatisticsRepository>();
-        services.AddSingleton<IAlignmentJobRepository, AlignmentJobRepository>();
         services.AddSingleton<SystemActivityRepository>();
         services.AddSingleton<ISystemActivityRepository>(sp => sp.GetRequiredService<SystemActivityRepository>());
         services.AddSingleton<ISystemActivityRetention>(sp => sp.GetRequiredService<SystemActivityRepository>());
         services.AddSingleton<ISystemActivityRangeReader>(sp => sp.GetRequiredService<SystemActivityRepository>());
         services.AddSingleton<IIngestionLogRepository, IngestionLogRepository>();
-        services.AddSingleton<IResolverCacheRepository, ResolverCacheRepository>();
         services.AddSingleton<UserStateRepository>();
         services.AddSingleton<IUserStateStore>(sp => sp.GetRequiredService<UserStateRepository>());
         services.AddSingleton<IPersonalStatusRepository, PersonalStatusRepository>();

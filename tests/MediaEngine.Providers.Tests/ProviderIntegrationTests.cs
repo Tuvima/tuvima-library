@@ -366,14 +366,6 @@ file sealed class NoOpQidLabelRepository : IQidLabelRepository
     public Task<IReadOnlyList<QidLabel>> GetAllAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<QidLabel>>([]);
 }
 
-/// <summary>No-op resolver cache for integration tests.</summary>
-file sealed class NoOpResolverCacheRepository : IResolverCacheRepository
-{
-    public Task<ResolverCacheEntry?> FindAsync(string cacheKey, CancellationToken ct = default) => Task.FromResult<ResolverCacheEntry?>(null);
-    public Task UpsertAsync(ResolverCacheEntry entry, CancellationToken ct = default) => Task.CompletedTask;
-    public Task<int> PurgeExpiredAsync(CancellationToken ct = default) => Task.FromResult(0);
-}
-
 /// <summary>No-op provider response cache for integration tests.</summary>
 file sealed class NoOpProviderResponseCacheRepository : IProviderResponseCacheRepository
 {
