@@ -29,8 +29,8 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
     // A new file in any of the sets below fails the test until it is added here with a reason.
     private static readonly Dictionary<string, string> LiveHub = new(StringComparer.Ordinal)
     {
-        ["src/MediaEngine.Api/Services/SignalREventPublisher.cs"] =
-            "The one funnel for live pushes: it projects to apps first (path and id checks) and asks IntercomAudienceAuthorizer per recipient.",
+        ["src/MediaEngine.Api/Services/LiveUpdateSender.cs"] =
+            "The one place that sends a live push to a screen (moved out of SignalREventPublisher by the live-update sender packet): it asks IntercomAudienceAuthorizer per recipient, in the background, for every update except those the authorizer lists as free of Vault content, which it checks once per batch.",
         ["src/MediaEngine.Api/Services/Events/ApplicationEventDispatcher.cs"] =
             "Reads only rows already in the application_events outbox, which refuses Vault rows by trigger and in the producer.",
     };
@@ -75,7 +75,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
         ["src/MediaEngine.Api/Services/Review/ReviewMoveToTvService.cs"] = "Review move; Vault items answer not found before it.",
         ["src/MediaEngine.Api/Services/Review/ReviewChooseService.cs"] = "Review choice; the route answers not found for a Vault item before this runs.",
         ["src/MediaEngine.Api/Services/Metadata/MediaTypeReclassifyService.cs"] = "The media type change behind the reclassify action and the review choice; its events carry ids that the audience and the outbox classify.",
-        ["src/MediaEngine.Api/Services/SignalREventPublisher.cs"] = "The funnel.",
+        ["src/MediaEngine.Api/Services/SignalREventPublisher.cs"] = "The funnel: it projects to apps first (path and id checks), then hands the live push to LiveUpdateSender.",
         ["src/MediaEngine.Api/Services/UniverseEnrichmentService.cs"] = "Universe enrichment; works through shared records that never include Vault works.",
         ["src/MediaEngine.Api/Services/WorkReadinessService.cs"] = "Readiness events carry work ids that the audience and the outbox classify.",
         ["src/MediaEngine.Domain/Contracts/IEventPublisher.cs"] = "The contract itself.",
