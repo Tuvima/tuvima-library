@@ -884,7 +884,7 @@ A device is **live** when its last heartbeat was playing or paused and arrived w
 
 | Collection | Path | Direction | Description |
 |---|---|---|---|
-| Intercom | `/intercom` | Server -> Client | Real-time push events: ingestion progress, enrichment completion, `MediaOperationChanged`, `CapabilityStateChanged`, pipeline state changes, and review queue updates. Authentication required. Server-push only - clients do not send messages to the collection. |
+| Intercom | `/intercom` | Server -> Client | Real-time push events: ingestion progress, enrichment completion, `MediaOperationChanged`, pipeline state changes, and review queue updates. Authentication required. Server-push only - clients do not send messages to the collection. |
 
 SignalR payloads use `MediaEngine.Contracts.Realtime` except for the exact
 frozen Universe/Chronicle `UniverseEnrichmentProgressEvent`. New events and new payload fields are not covered by

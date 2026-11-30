@@ -334,7 +334,7 @@ public sealed class NotificationServiceTests : IDisposable
     [Fact]
     public async Task AnEventRoutedNowhere_LeavesNoTrace()
     {
-        await _service.DispatchAsync(new NotificationRequest(NotificationEventIds.IngestionCompleted, "", "x"), CancellationToken.None);
+        await _service.DispatchAsync(new NotificationRequest("ingestion.completed", "", "x"), CancellationToken.None);
 
         Assert.Empty(await _repository.ListAsync(10));
         Assert.Empty(_email.Sent);

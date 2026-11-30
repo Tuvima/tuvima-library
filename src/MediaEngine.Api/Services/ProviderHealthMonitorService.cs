@@ -334,15 +334,6 @@ public sealed class ProviderHealthMonitorService : BackgroundService, IProviderH
                 _logger.LogInformation("Flushing {Count} items waiting for {Provider}",
                     waitingItems.Count, providerId);
 
-                // Notify Dashboard.
-                await _events.PublishAsync(
-                    SignalREvents.ProviderRecoveryFlush,
-                    new ProviderRecoveryFlushEvent(
-                        providerId,
-                        waitingItems.Count,
-                        $"{providerId} is back online — {waitingItems.Count} items queued for enrichment"),
-                    ct);
-
                 int processed = 0;
                 foreach (var item in waitingItems)
                 {

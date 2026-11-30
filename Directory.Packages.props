@@ -38,9 +38,6 @@
          The native library is never a package here: it is fetched once through Tools and loaded from the data folder. -->
     <PackageVersion Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.24.4" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="4.150.1" />
-    <!-- Xabe.FFmpeg: fluent FFmpeg wrapper for media probing and transcoding; MIT license.
-         Approved for AGPLv3 compatibility (see CLAUDE.md §5.1). -->
-    <PackageVersion Include="Xabe.FFmpeg" Version="5.2.6" />
     <!-- SharpCompress: pure managed archive reader for CBZ/CBR comic archives. -->
     <PackageVersion Include="SharpCompress" Version="0.48.0" />
     <!-- PdfPig: pure managed PDF text-layer reader for View document search; Apache-2.0. -->
@@ -55,10 +52,7 @@
     <!-- LLamaSharp CPU backend for cross-platform inference.
          MIT license — approved for AGPLv3 compatibility (see CLAUDE.md §5.1). -->
     <PackageVersion Include="LLamaSharp.Backend.Cpu" Version="0.27.0" />
-    <!-- LLamaSharp Vulkan GPU backend: covers AMD, Intel Arc, and NVIDIA on Windows/Linux.
-         MIT license — approved for AGPLv3 compatibility (see CLAUDE.md §5.1). -->
-    <PackageVersion Include="LLamaSharp.Backend.Vulkan" Version="0.27.0" />
-    <!-- LLamaSharp CUDA 12 GPU backend: NVIDIA-optimised, higher throughput than Vulkan.
+    <!-- LLamaSharp CUDA 12 GPU backend: NVIDIA-optimised.
          MIT license — approved for AGPLv3 compatibility (see CLAUDE.md §5.1). -->
     <PackageVersion Include="LLamaSharp.Backend.Cuda12" Version="0.27.0" />
     <!-- Whisper.net: .NET native whisper.cpp binding for audio transcription.

@@ -214,7 +214,6 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
             await projection.ProjectAsync(SignalREvents.MediaAdded, new MediaAddedEvent(work, null, "Videos", "Title", asset), default);
             await projection.ProjectAsync(SignalREvents.MediaRemoved, new MediaRemovedEvent(asset, path, "Missing"), default);
             await projection.ProjectAsync(SignalREvents.MetadataHarvested, new MetadataHarvestedEvent(asset, "stash", ["title"]), default);
-            await projection.ProjectAsync(SignalREvents.HydrationStageCompleted, new HydrationStageCompletedEvent(asset, 1, 3, "stash"), default);
             await projection.ProjectAsync(SignalREvents.ReviewItemCreated, new ReviewItemCreatedEvent(Guid.NewGuid(), work, "LowConfidence", "Title"), default);
         }
 
