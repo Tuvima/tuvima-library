@@ -551,6 +551,7 @@ Sizes will differ by the time wave 5 starts: WP18 takes query text out, WP19 bri
 ## Work notes (builders append; the Locked body above is not edited)
 
 - **WP11 (2026-11-30):** the real count of shared parts is 159, not 134 (the 134 was counted without the Providers, Shell and Tools subfolders and the non-App parts). WP12 to WP15 targets are re-based on 159. The catalog adds two families to the spec's list: Icons and pictures, and Playback. `AppQuickFilterToggle` lives in `Components/Browse`, not Shared, so the catalog guardrail does not cover it; WP14 folds it into the toggle chip anyway. `MainLayout` is in `src/MediaEngine.Web/Shared/` and `AppPageHeader` in `Shared/Shell/`. 16 parts are only named (not drawn) on the proof page: the hosts, theme provider, folder picker and dialogs that need the Engine.
+- **WP15 (2026-11-30):** also deleted `IngestionFacetIndicators` (outside the packet list): only the deleted `IngestionMediaCard` drew it, and a guardrail required deleting or allowlisting it. Each moved part had exactly one caller (checked twice, D13): AppChart (SequencePlacementPanel), AppLetterStrip (SongTable), AppStateCard (LocalAiSettingsTab), AppMetricCard (EncodeSettingsTab), AppTickMenu (PluginSettingsTab). `WaitingAvailability` is kept as B4 says, though only its own test uses it now. AppLetterStrip now uses AppNativeButton and its four style rules live in `wwwroot/app.css`.
 
 ## Plain English summary
 

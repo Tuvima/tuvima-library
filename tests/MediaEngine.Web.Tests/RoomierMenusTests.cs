@@ -59,7 +59,7 @@ public sealed class RoomierMenusTests
     [Fact]
     public void NoMenuKeepsARowHeightOrWidthOfItsOwn()
     {
-        foreach (var file in new[] { "Components/Shared/AppTickMenu.razor.css", "Components/Navigation/TopNavAccountMenu.razor.css" })
+        foreach (var file in new[] { "Components/Settings/AppTickMenu.razor.css", "Components/Navigation/TopNavAccountMenu.razor.css" })
         {
             var css = ReadWeb(file);
             Assert.DoesNotContain("min-height: 44px", css, StringComparison.Ordinal);
