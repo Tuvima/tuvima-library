@@ -59,7 +59,6 @@ public static class TuvimaAiServiceCollectionExtensions
         services.AddSingleton<WhisperInferenceService>();
         services.AddSingleton<IAudioTranscriptionService>(sp =>
             sp.GetRequiredService<WhisperInferenceService>());
-        services.AddSingleton<AudioPreprocessor>();
         services.AddSingleton<ISmartLabeler, SmartLabeler>();
         services.AddSingleton<IMediaTypeAdvisor, MediaTypeAdvisor>();
         services.AddSingleton<ISeriesAligner, SeriesAligner>();
