@@ -132,6 +132,28 @@ public sealed class ApplicationWebhookDeliveryTests : IDisposable
     }
 
     [Fact]
+    public async Task AFailedDelivery_IsTriedAgainAfterHalfAMinute_TwoMinutes_TenMinutes_HalfAnHour_AndTwoHours()
+    {
+        await CreateAsync();
+        await EventAsync();
+        TimeSpan[] waits = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(30), TimeSpan.FromHours(2)];
+
+        foreach (var wait in waits)
+        {
+            await _dispatcher.TickAsync(default);
+            var failedAt = _clock.GetUtcNow();
+
+            Assert.Empty(await _webhooks.DueAsync(failedAt + wait - TimeSpan.FromSeconds(1)));
+            Assert.Single(await _webhooks.DueAsync(failedAt + wait));
+            _clock.Advance(wait);
+        }
+
+        await _dispatcher.TickAsync(default);
+        Assert.Equal(6, _transport.Calls.Count);
+        Assert.Empty(await _webhooks.DueAsync(_clock.GetUtcNow().AddDays(1)));
+    }
+
+    [Fact]
     public async Task UnsupportedApplicationOrDeniedSubscriptionCannotCreateWebhook()
     {
         _authorization.Allowed = false;

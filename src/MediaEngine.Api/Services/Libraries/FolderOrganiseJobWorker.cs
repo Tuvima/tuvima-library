@@ -9,21 +9,20 @@ namespace MediaEngine.Api.Services.Libraries;
 /// durable operation table. A job that was running when the Engine stopped is picked up again on the next start: its ledger
 /// says which files are done.
 /// </summary>
-public sealed class FolderOrganiseJobWorker : BackgroundService
+public sealed class FolderOrganiseJobWorker : MediaOperationWorker
 {
     private static readonly string[] JobTypes = [MediaOperationType.OrganiseFolder, MediaOperationType.MergeFolder, MediaOperationType.ChangeFolderKind];
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan IdlePoll = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan ReconcileEvery = TimeSpan.FromSeconds(30);
 
-    private readonly IMediaOperationRepository _operations;
     private readonly IMediaOperationTracker _tracker;
     private readonly FolderOrganiseRunner _runner;
     private readonly FolderMergeRunner _mergeRunner;
     private readonly FolderJobService _jobs;
     private readonly FolderKindChangeRunner? _kindChangeRunner;
-    private readonly ILogger<FolderOrganiseJobWorker> _logger;
-    private readonly string _workerName = Environment.MachineName + ":folder-jobs";
+    private readonly OperationClaim _claim = new(OperationClaim.OwnerFor("folder-jobs"), JobTypes, BatchSize: 1, Lease: Lease);
+    private DateTimeOffset _nextReconcile = DateTimeOffset.MinValue;
 
     public FolderOrganiseJobWorker(
         IMediaOperationRepository operations,
@@ -33,62 +32,53 @@ public sealed class FolderOrganiseJobWorker : BackgroundService
         FolderJobService jobs,
         ILogger<FolderOrganiseJobWorker> logger,
         FolderKindChangeRunner? kindChangeRunner = null)
+        : base(operations, logger)
     {
-        _operations = operations;
         _tracker = tracker;
         _runner = runner;
         _mergeRunner = mergeRunner;
         _jobs = jobs;
         _kindChangeRunner = kindChangeRunner;
-        _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override TimeSpan FailureWait => TimeSpan.FromSeconds(5);
+
+    protected override async Task StartingAsync(CancellationToken ct)
     {
         try
         {
-            await ReleaseAbandonedJobsAsync(stoppingToken).ConfigureAwait(false);
+            await ReleaseAbandonedJobsAsync(ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return;
+            // The Engine is stopping: the loop does not start.
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not check for folder jobs left running by an earlier start.");
-        }
-
-        var nextReconcile = DateTimeOffset.MinValue;
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                if (DateTimeOffset.UtcNow >= nextReconcile)
-                {
-                    nextReconcile = DateTimeOffset.UtcNow + ReconcileEvery;
-                    await _jobs.ReconcileAsync(stoppingToken).ConfigureAwait(false);
-                }
-
-                var leased = await _operations.LeaseNextAsync(_workerName, JobTypes, 1, Lease, stoppingToken).ConfigureAwait(false);
-                if (leased.Count == 0)
-                {
-                    await Task.Delay(IdlePoll, stoppingToken).ConfigureAwait(false);
-                    continue;
-                }
-
-                await RunJobAsync(leased[0], stoppingToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "The folder job worker hit an unexpected error and will try again.");
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken).ConfigureAwait(false);
-            }
+            Logger.LogWarning(ex, "Could not check for folder jobs left running by an earlier start.");
         }
     }
+
+    protected override async Task<TimeSpan> PollAsync(CancellationToken ct)
+    {
+        if (DateTimeOffset.UtcNow >= _nextReconcile)
+        {
+            _nextReconcile = DateTimeOffset.UtcNow + ReconcileEvery;
+            await _jobs.ReconcileAsync(ct).ConfigureAwait(false);
+        }
+
+        var leased = await ClaimAsync(_claim, ct).ConfigureAwait(false);
+        if (leased.Count == 0)
+        {
+            return IdlePoll;
+        }
+
+        await RunJobAsync(leased[0], ct).ConfigureAwait(false);
+        return TimeSpan.Zero;
+    }
+
+    protected override void LogPollFailure(Exception exception) =>
+        Logger.LogError(exception, "The folder job worker hit an unexpected error and will try again.");
 
     /// <summary>
     /// Only this process runs folder jobs, so any job still marked leased or running when the Engine starts belongs to a
@@ -96,31 +86,30 @@ public sealed class FolderOrganiseJobWorker : BackgroundService
     /// </summary>
     private async Task ReleaseAbandonedJobsAsync(CancellationToken ct)
     {
-        foreach (var operation in await _operations.GetQueueAsync(MediaOperationQueue.FolderJobs, 1000, ct).ConfigureAwait(false))
+        foreach (var operation in await Operations.GetQueueAsync(MediaOperationQueue.FolderJobs, 1000, ct).ConfigureAwait(false))
         {
             if (operation.OperationType is MediaOperationType.OrganiseFolder or MediaOperationType.MergeFolder or MediaOperationType.ChangeFolderKind
                 && operation.Status is MediaOperationStatus.Leased or MediaOperationStatus.Running)
             {
-                await _operations.InterruptIfRunningAsync(operation.Id, "The Engine restarted; resuming from where it stopped.", ct)
+                await Operations.InterruptIfRunningAsync(operation.Id, "The Engine restarted; resuming from where it stopped.", ct)
                     .ConfigureAwait(false);
-                _logger.LogInformation("Folder job {OperationId} was running when the Engine stopped; it will resume.", operation.Id);
+                Logger.LogInformation("Folder job {OperationId} was running when the Engine stopped; it will resume.", operation.Id);
             }
         }
     }
 
     private async Task RunJobAsync(MediaOperation operation, CancellationToken ct)
     {
-        if (operation.EntityId is not { } sourceId)
+        if (await TargetOrFailAsync(operation, "The job has no folder.", ct).ConfigureAwait(false) is not { } sourceId)
         {
-            await _operations.MarkFailedTerminalAsync(operation.Id, "The job has no folder.", ct).ConfigureAwait(false);
             return;
         }
 
         var merging = operation.OperationType == MediaOperationType.MergeFolder;
         var changing = operation.OperationType == MediaOperationType.ChangeFolderKind;
-        _logger.LogInformation("{Verb} folder {SourceId} (job {OperationId})", changing ? "Changing the kind of" : merging ? "Merging" : "Organising", sourceId, operation.Id);
-        await _operations.UpdateStageAsync(operation.Id, MediaOperationStage.Organising, operation.ProgressPercent, ct).ConfigureAwait(false);
-        var host = new JobHost(operation, _operations, _tracker);
+        Logger.LogInformation("{Verb} folder {SourceId} (job {OperationId})", changing ? "Changing the kind of" : merging ? "Merging" : "Organising", sourceId, operation.Id);
+        await Operations.UpdateStageAsync(operation.Id, MediaOperationStage.Organising, operation.ProgressPercent, ct).ConfigureAwait(false);
+        var host = new JobHost(operation, Operations, _tracker);
         try
         {
             var result = changing
@@ -134,14 +123,13 @@ public sealed class FolderOrganiseJobWorker : BackgroundService
         {
             // The Engine is stopping. The ledger keeps the place; the job continues on the next start.
             // Only a job still running is released: one the person paused or cancelled meanwhile keeps that state.
-            await _operations.InterruptIfRunningAsync(operation.Id, "The Engine stopped; the job resumes on the next start.", CancellationToken.None)
-                .ConfigureAwait(false);
+            await InterruptOnStopAsync(operation, "The Engine stopped; the job resumes on the next start.").ConfigureAwait(false);
             throw;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "{Verb} folder {SourceId} failed", changing ? "Changing the kind of" : merging ? "Merging" : "Organising", sourceId);
-            await _operations.MarkFailedTerminalAsync(
+            Logger.LogError(ex, "{Verb} folder {SourceId} failed", changing ? "Changing the kind of" : merging ? "Merging" : "Organising", sourceId);
+            await Operations.MarkFailedTerminalAsync(
                 operation.Id,
                 changing
                     ? "Changing what this folder is stopped because of an unexpected error. Files already changed stay changed; start the change again to finish the rest. See the Engine log."
@@ -171,16 +159,16 @@ public sealed class FolderOrganiseJobWorker : BackgroundService
         {
             case FolderOrganiseStop.Finished when operation.OperationType == MediaOperationType.ChangeFolderKind && result.Failed > 0:
                 // Files that could not be changed are not a plain success: the job says so, and starting the change again retries them.
-                await _operations.RecordProgressAsync(
+                await Operations.RecordProgressAsync(
                     operation.Id, result.Total, result.Completed, result.Failed, 100, ct: ct).ConfigureAwait(false);
-                await _operations.MarkFailedTerminalAsync(
+                await Operations.MarkFailedTerminalAsync(
                     operation.Id,
                     await RequireKindChangeRunner().CompletionMessageAsync(operation.Id, result, ct).ConfigureAwait(false),
                     ct).ConfigureAwait(false);
                 break;
 
             case FolderOrganiseStop.Finished:
-                await _operations.RecordProgressAsync(
+                await Operations.RecordProgressAsync(
                     operation.Id, result.Total, result.Completed, result.Failed, 100, ct: ct).ConfigureAwait(false);
                 await _tracker.MarkSucceededAsync(
                     operation.Id,
@@ -200,7 +188,7 @@ public sealed class FolderOrganiseJobWorker : BackgroundService
                 break;
 
             case FolderOrganiseStop.TargetUnavailable:
-                await _operations.MarkCancelledAsync(
+                await Operations.MarkCancelledAsync(
                     operation.Id,
                     "The folder being merged into is no longer there or no longer managed, so Library stopped. What was already copied stays where it is; the log lists what remains in the source folder.",
                     ct).ConfigureAwait(false);
@@ -208,7 +196,7 @@ public sealed class FolderOrganiseJobWorker : BackgroundService
                 break;
 
             case FolderOrganiseStop.SourceNotManaged:
-                await _operations.MarkCancelledAsync(
+                await Operations.MarkCancelledAsync(
                     operation.Id,
                     merging
                         ? "The folder was switched to Read-only, so Library stopped moving its files. What was already moved stays in the target; the log lists what remains."
@@ -222,7 +210,7 @@ public sealed class FolderOrganiseJobWorker : BackgroundService
                 break;
 
             default:
-                await _operations.MarkFailedTerminalAsync(
+                await Operations.MarkFailedTerminalAsync(
                     operation.Id, "The folder is no longer part of your libraries.", ct).ConfigureAwait(false);
                 break;
         }
