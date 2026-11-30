@@ -128,7 +128,7 @@ No address forwards anywhere (Look v3 D17): an old, retired or misspelled addres
 | Route-building helper | `Services/Navigation/` |
 | Editor launcher or state | `Services/Editing/` |
 | Theme or device setting | `Services/Theming/` |
-| Cross-cutting primitive | `Components/Shared/` |
+| Cross-cutting primitive | `Components/Shared/` (read the [catalog of shared parts](../../engineering/design/design-system.md#catalog-of-shared-parts) first; every part has one line there, and `SharedPartsCatalogGuardrailTests` fails when a part has no line or a line names a part that is gone, so a new part needs its line and its place on the proof page, `Components/Pages/DesignSystemPreview.razor`, in the same change) |
 | Blazor host layout wrapper | `Shared/` |
 
 Non-Dashboard placement (Application, Domain, Storage, Api, plugins) is in root `CLAUDE.md`.
