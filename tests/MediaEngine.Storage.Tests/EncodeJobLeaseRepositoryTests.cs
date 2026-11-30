@@ -131,6 +131,55 @@ public sealed class EncodeJobLeaseRepositoryTests : IDisposable
         Assert.Equal(EncodeJobStatuses.Complete, Assert.Single(await _repository.ListEncodeJobsAsync()).Status);
     }
 
+    [Fact]
+    public async Task AWorkerThatLostItsJob_CannotCompleteIt_AndLeavesNoVariantBehind()
+    {
+        var (stale, current) = await ClaimThenHandOverAsync();
+
+        var completed = await _repository.CompleteEncodeJobAsync(
+            stale, _path + ".media", "Phone", "mp4", "h264", "aac", 1280, 720, 2500, null, default, "engine-old");
+
+        Assert.False(completed);
+        Assert.Equal(EncodeJobStatuses.Running, Assert.Single(await _repository.ListEncodeJobsAsync()).Status);
+        Assert.Equal("engine-new", ReadLease(current.Id).Owner);
+        using var connection = _database.CreateConnection();
+        Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM offline_variants;"));
+    }
+
+    [Fact]
+    public async Task AWorkerThatLostItsJob_CannotFailIt_ButTheCurrentHolderCan()
+    {
+        var (stale, current) = await ClaimThenHandOverAsync();
+
+        Assert.False(await _repository.FailEncodeJobAsync(stale.Id, "late failure", default, "engine-old"));
+        Assert.Equal(EncodeJobStatuses.Running, Assert.Single(await _repository.ListEncodeJobsAsync()).Status);
+
+        Assert.True(await _repository.FailEncodeJobAsync(current.Id, "real failure", default, "engine-new"));
+        Assert.Equal(EncodeJobStatuses.Failed, Assert.Single(await _repository.ListEncodeJobsAsync()).Status);
+    }
+
+    [Fact]
+    public async Task AWorkerThatLostItsJob_CannotCancelIt_ButTheCurrentHolderCan()
+    {
+        var (stale, current) = await ClaimThenHandOverAsync();
+
+        Assert.False(await _repository.CancelEncodeJobAsync(stale.Id, null, null, default, "engine-old"));
+        Assert.Equal(EncodeJobStatuses.Running, Assert.Single(await _repository.ListEncodeJobsAsync()).Status);
+
+        Assert.True(await _repository.CancelEncodeJobAsync(current.Id, null, null, default, "engine-new"));
+        Assert.Equal(EncodeJobStatuses.Cancelled, Assert.Single(await _repository.ListEncodeJobsAsync()).Status);
+    }
+
+    /// <summary>One job claimed by "engine-old", put back by a recovery, then claimed again by "engine-new".</summary>
+    private async Task<(LeasedEncodeJob Stale, LeasedEncodeJob Current)> ClaimThenHandOverAsync()
+    {
+        await _repository.QueueEncodeJobAsync(_assetId, "mobile-small", "hash", null);
+        var stale = Assert.IsType<LeasedEncodeJob>(await _repository.LeaseNextEncodeJobAsync("engine-old", TimeSpan.FromMinutes(5)));
+        Assert.Single(await _repository.RecoverAbandonedEncodeJobsAsync("engine-new"));
+        var current = Assert.IsType<LeasedEncodeJob>(await _repository.LeaseNextEncodeJobAsync("engine-new", TimeSpan.FromMinutes(5)));
+        return (stale, current);
+    }
+
     private (string? Owner, string? Expires) ReadLease(Guid jobId)
     {
         using var connection = _database.CreateConnection();
