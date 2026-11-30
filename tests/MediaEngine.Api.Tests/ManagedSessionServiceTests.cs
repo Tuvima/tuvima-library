@@ -207,7 +207,7 @@ public sealed class ManagedSessionServiceTests
             world._mutations = AccountSetupKit.Attach(new AccountAccessMutationService(
                 world._accounts,
                 new ProfileAccessRepository(world._database), world.Identities, world._profiles, world._configuration,
-                new AllowAllDecisions(), new AllowEvaluator(), new NoOpInvalidation(), world.Audit, world._identity, new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate()),
+                new AllowAllDecisions(), new AllowEvaluator(), world.Audit, world._identity, new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate()),
                 world._accounts, new ProfileAccessRepository(world._database), world._identity);
             world._setupActor = new RequestAuthority(
                 PrincipalKind.Human, true, Guid.NewGuid(), Guid.NewGuid(), SessionId: Guid.NewGuid(),
@@ -357,14 +357,6 @@ public sealed class ManagedSessionServiceTests
         public ValueTask<AuthorizationDecision> EvaluateAsync(RequestAuthority authority,
             AuthorizationRequirement requirement, ResourceAuthorizationContext? resource,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(AuthorizationDecision.Allow());
-    }
-
-    private sealed class NoOpInvalidation : IAuthorizationInvalidationService
-    {
-        public ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateGrantAsync(Guid accountId, Guid profileId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 
     public sealed class RecordingAudit : IAuthorizationAuditWriter

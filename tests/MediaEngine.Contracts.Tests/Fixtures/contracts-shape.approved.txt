@@ -10255,12 +10255,6 @@ MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.FolderHealthChange
   HasWrite: System.Boolean | nullability=not-null | accessors=get,init
   CheckedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.HydrationStageCompletedEvent
-  EntityId: System.Guid | nullability=not-null | accessors=get,init
-  Stage: System.Int32 | nullability=not-null | accessors=get,init
-  ClaimsAdded: System.Int32 | nullability=not-null | accessors=get,init
-  ProviderName: System.String | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.IngestionCompletedEvent
   FilePath: System.String | nullability=not-null | accessors=get,init
   MediaType: System.String | nullability=not-null | accessors=get,init
@@ -10270,12 +10264,6 @@ MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.IngestionFailedEve
   FilePath: System.String | nullability=not-null | accessors=get,init
   Reason: System.String | nullability=not-null | accessors=get,init
   FailedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.IngestionHashedEvent
-  FilePath: System.String | nullability=not-null | accessors=get,init
-  ContentHash: System.String | nullability=not-null | accessors=get,init
-  FileSizeBytes: System.Int64 | nullability=not-null | accessors=get,init
-  Elapsed: System.TimeSpan | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.IngestionItemProgressEvent
   LogEntryId: System.Guid | nullability=not-null | accessors=get,init
@@ -10309,10 +10297,6 @@ MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.InitialSweepProgre
   Cached: System.Int32 | nullability=not-null | accessors=get,init
   Failed: System.Int32 | nullability=not-null | accessors=get,init
   BytesHashed: System.Int64 | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.InitialSweepStartedEvent
-  Roots: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
-  StartedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.LibraryChangedEvent
 
@@ -10389,11 +10373,6 @@ MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.ProviderActivityIt
   LastRequestAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
   LastError: System.String | nullability=nullable | accessors=get,init
 
-MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.ProviderRecoveryFlushEvent
-  ProviderId: System.String | nullability=not-null | accessors=get,init
-  ItemCount: System.Int32 | nullability=not-null | accessors=get,init
-  Message: System.String | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.ProviderStatusChangedEvent
   ProviderId: System.String | nullability=not-null | accessors=get,init
   Status: System.String | nullability=not-null | accessors=get,init
@@ -10445,10 +10424,6 @@ MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.ReviewItemResolved
   ReviewItemId: System.Guid | nullability=not-null | accessors=get,init
   EntityId: System.Guid | nullability=not-null | accessors=get,init
   Status: System.String | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.WatchFolderActiveEvent
-  WatchDirectory: System.String | nullability=not-null | accessors=get,init
-  ActivatedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Realtime.MediaEngine.Contracts.Realtime.WikidataMetadataHarvestedEvent
   EntityId: System.Guid | nullability=not-null | accessors=get,init

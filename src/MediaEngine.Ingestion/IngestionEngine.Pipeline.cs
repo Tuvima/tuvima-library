@@ -266,9 +266,6 @@ public sealed partial class IngestionEngine
             "Fingerprinted \"{FileName}\" — sha256={HashPrefix}… ({SizeKB:F1} KB)",
             Path.GetFileName(candidate.Path), hash.Hex[..8], hash.FileSize / 1024.0);
 
-        await SafePublishAsync(SignalREvents.IngestionHashed, new IngestionHashedEvent(
-            candidate.Path, hash.Hex, hash.FileSize, hash.Elapsed), ct).ConfigureAwait(false);
-
         await SafeActivityLogAsync(new Domain.Entities.SystemActivityEntry
         {
             ActionType = Domain.Constants.SystemActionType.FileHashed,

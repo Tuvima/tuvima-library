@@ -42,7 +42,6 @@ public sealed class AccountEmailRequiredTests
                         configuration,
                         new AllowAdministratorDecisions(),
                         new AllowEvaluator(),
-                        new NoOpInvalidation(),
                         new NoOpAudit(),
                         firstParty,
                         new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate()), accounts, new ProfileAccessRepository(database), firstParty);
@@ -154,7 +153,6 @@ public sealed class AccountEmailRequiredTests
                         configuration,
                         new AllowAdministratorDecisions(),
                         new AllowEvaluator(),
-                        new NoOpInvalidation(),
                         new NoOpAudit(),
                         firstParty,
                         new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate()), accounts, new ProfileAccessRepository(database), firstParty);
@@ -248,7 +246,6 @@ public sealed class AccountEmailRequiredTests
                         configuration,
                         new AllowAdministratorDecisions(),
                         new AllowEvaluator(),
-                        new NoOpInvalidation(),
                         new NoOpAudit(),
                         firstParty,
                         new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate()), accounts, new ProfileAccessRepository(database), firstParty);
@@ -327,7 +324,7 @@ public sealed class AccountEmailRequiredTests
                         accounts,
                         new ProfileAccessRepository(database), new IdentityRepository(database), new ProfileRepository(database), configuration,
                         new AllowAdministratorDecisions(), new AllowEvaluator(),
-                        new NoOpInvalidation(), new NoOpAudit(),
+                        new NoOpAudit(),
                         firstParty, new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate()), accounts, new ProfileAccessRepository(database), firstParty);
                     var human = new RequestAuthority(
                         PrincipalKind.Human, true, AccountId: Guid.NewGuid(), ActiveProfileId: Guid.NewGuid(),
@@ -389,14 +386,6 @@ public sealed class AccountEmailRequiredTests
         public ValueTask<AuthorizationDecision> EvaluateAsync(RequestAuthority authority,
             AuthorizationRequirement requirement, ResourceAuthorizationContext? resource,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(AuthorizationDecision.Allow());
-    }
-
-    internal sealed class NoOpInvalidation : IAuthorizationInvalidationService
-    {
-        public ValueTask InvalidateAccountAsync(Guid accountId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateGrantAsync(Guid accountId, Guid profileId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-        public ValueTask InvalidateSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 
     internal sealed class NoOpAudit : IAuthorizationAuditWriter
