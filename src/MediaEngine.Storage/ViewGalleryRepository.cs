@@ -326,36 +326,6 @@ public sealed class ViewGalleryRepository(IDatabaseConnection database) : IViewG
         }, ct);
     }
 
-    public Task<bool> SetItemPositionAsync(
-        Guid galleryId, Guid itemId, int position, bool includeDocuments = true, CancellationToken ct = default)
-    {
-        ValidateId(galleryId, nameof(galleryId)); ValidateId(itemId, nameof(itemId));
-        if (position < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(position));
-        }
-
-        return database.ExecuteWriteAsync((connection, transaction, token) =>
-        {
-            RequireManualGallery(connection, transaction, galleryId, token);
-            var changed = connection.Execute(new CommandDefinition("""
-                UPDATE view_gallery_items SET position = @position
-                 WHERE gallery_id = @galleryId AND item_id = @itemId
-                   AND (@includeDocuments = 1 OR NOT EXISTS (
-                        SELECT 1 FROM local_items li WHERE li.id = @itemId AND li.media_kind = 'document'));
-                """, new { galleryId, itemId, position, includeDocuments = includeDocuments ? 1 : 0 },
-                transaction, cancellationToken: token)) != 0;
-            if (changed)
-            {
-                connection.Execute(new CommandDefinition(
-                "UPDATE view_galleries SET updated_at = @now WHERE id = @galleryId;",
-                new { galleryId, now = DateTimeOffset.UtcNow }, transaction, cancellationToken: token));
-            }
-
-            return changed;
-        }, ct);
-    }
-
     public Task ReplaceSharesAsync(
         Guid galleryId,
         IReadOnlyCollection<(Guid ProfileId, ViewGallerySharePermission Permission)> shares,

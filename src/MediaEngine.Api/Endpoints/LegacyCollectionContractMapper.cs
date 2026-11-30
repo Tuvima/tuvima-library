@@ -33,59 +33,6 @@ internal static class LegacyCollectionContractMapper
         }).ToList(),
     };
 
-    public static SeriesManifestViewDto ToContract(this MediaEngine.Domain.Models.SeriesManifestViewDto source) => new()
-    {
-        CollectionId = source.CollectionId,
-        SeriesQid = source.SeriesQid,
-        SeriesLabel = source.SeriesLabel,
-        LastHydratedAt = source.LastHydratedAt,
-        ContainerKind = source.ContainerKind,
-        ExpectedTotal = source.ExpectedTotal,
-        ExpectedTotalKind = source.ExpectedTotalKind,
-        ExpectedTotalSource = source.ExpectedTotalSource,
-        ExpectedTotalConfidence = source.ExpectedTotalConfidence,
-        TotalCount = source.TotalCount,
-        OwnedCount = source.OwnedCount,
-        MissingCount = source.MissingCount,
-        ProvisionalCount = source.ProvisionalCount,
-        AmbiguousCount = source.AmbiguousCount,
-        SupplementaryCount = source.SupplementaryCount,
-        CollectedContentCount = source.CollectedContentCount,
-        UnpositionedCount = source.UnpositionedCount,
-        AuthoritativeTotalsByContainer = source.AuthoritativeTotalsByContainer,
-        Warnings = source.Warnings.Select(warning => new SeriesManifestWarningDto
-        {
-            Code = warning.Code,
-            Message = warning.Message,
-            Qid = warning.Qid,
-        }).ToList(),
-        Items = source.Items.Select(item => new SeriesManifestItemDto
-        {
-            Id = item.Id,
-            ItemQid = item.ItemQid,
-            SeriesQid = item.SeriesQid,
-            ItemLabel = item.ItemLabel,
-            ItemDescription = item.ItemDescription,
-            MediaType = item.MediaType,
-            MediaKind = item.MediaKind,
-            InstanceOfQids = item.InstanceOfQids,
-            RawOrdinal = item.RawOrdinal,
-            ParsedOrdinal = item.ParsedOrdinal,
-            OrdinalScopeQid = item.OrdinalScopeQid,
-            SortOrder = item.SortOrder,
-            PublicationDate = item.PublicationDate,
-            Duration = item.Duration,
-            ParentCollectionQid = item.ParentCollectionQid,
-            ParentCollectionLabel = item.ParentCollectionLabel,
-            IsCollection = item.IsCollection,
-            IsExpandedFromCollection = item.IsExpandedFromCollection,
-            MembershipScope = item.MembershipScope,
-            OrderSource = item.OrderSource,
-            OwnershipState = item.OwnershipState,
-            LinkedWorkId = item.LinkedWorkId,
-        }).ToList(),
-    };
-
     public static MediaEngine.Domain.Models.CollectionRulePredicate ToDomain(this CollectionRulePredicateDto source) => new()
     {
         Field = source.Field,

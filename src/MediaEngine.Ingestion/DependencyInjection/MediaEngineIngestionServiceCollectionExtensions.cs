@@ -65,9 +65,6 @@ public static class MediaEngineIngestionServiceCollectionExtensions
         services.TryAddSingleton<DebounceQueue>();
         services.TryAddSingleton<IFileOrganizer, FileOrganizer>();
         services.TryAddSingleton<ISourceMutationPolicyGate, SourceMutationPolicyGate>();
-        services.TryAddSingleton<IReorganizationPlanner, ReorganizationPlanner>();
-        services.TryAddSingleton<IReorganizationFileSystem, SystemReorganizationFileSystem>();
-        services.TryAddSingleton<IReorganizationExecutor, ReorganizationExecutor>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMetadataTagger, EpubMetadataTagger>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMetadataTagger, AudioMetadataTagger>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMetadataTagger, VideoMetadataTagger>());
@@ -99,7 +96,6 @@ public static class MediaEngineIngestionServiceCollectionExtensions
         services.TryAddSingleton<FolderMergeOrganiser>();
         services.TryAddSingleton<FolderMergeRunner>();
         services.TryAddSingleton<FolderMergePreviewer>();
-        services.TryAddSingleton<ILibraryScanner, LibraryScanner>();
         // The file-name cleaning rules (config/filename_cleaning.json): one list for the editor's pre-fill, the Videos title cleaner and the scan.
         services.TryAddSingleton(sp =>
         {

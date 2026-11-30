@@ -56,7 +56,7 @@ public sealed class PhoneBackupProfileTests : IAsyncLifetime
             new NoOpAudit(), _identity, new NoProfilePhotos(), TimeProvider.System, new AlwaysUsableAdministrators(), new AuthenticationPolicyMutationGate()),
             accounts, new ProfileAccessRepository(_database), _identity);
         _devices = new ClientAuthorizationRepository(_database);
-        _service = new PhoneBackupProfileService(_devices, accounts, profiles, _identity, decisions, new NoOpAudit(), TimeProvider.System);
+        _service = new PhoneBackupProfileService(_devices, accounts, profiles, decisions, new NoOpAudit(), TimeProvider.System);
 
         var bootstrap = Authority(Guid.NewGuid(), Guid.NewGuid(), serverAdmin: true);
         var serverAccount = await mutations.CreateAsync(bootstrap, NewAccount("server@example.com", administrator: true, "Server"));
@@ -104,19 +104,16 @@ public sealed class PhoneBackupProfileTests : IAsyncLifetime
 
         Assert.Equal(_jim.Id, (await _service.ResolveUploadTargetAsync(forged, _jim.Id)).ProfileId);
         Assert.Equal(_jim.Id, (await _service.ResolveUploadTargetAsync(withRealPhoneId, _jim.Id)).ProfileId);
-        Assert.Equal(BackupProfileOutcome.Forbidden, await _service.SetFromDeviceAsync(withRealPhoneId, _phoneId, _jim.Id, null));
     }
 
     [Fact]
-    public async Task APhone_CannotChooseForAnotherAccountsDevice_OrUseItsTarget()
+    public async Task APhoneOfAnotherAccount_CannotUseTheTarget()
     {
         await _service.SetByAdministratorAsync(_serverAdmin, _phoneId, _mary.Id);
         var otherAccountPhone = new RequestAuthority(
             PrincipalKind.DelegatedUserClient, true, _adminOfOther.AccountId, _bea.Id, DeviceId: _phoneId);
 
-        Assert.Equal(BackupProfileOutcome.Forbidden, await _service.SetFromDeviceAsync(otherAccountPhone, _phoneId, _bea.Id, null));
         Assert.Null((await _service.ResolveUploadTargetAsync(otherAccountPhone, _bea.Id)).ProfileId);
-        Assert.Equal(BackupProfileOutcome.Forbidden, await _service.SetFromDeviceAsync(PhoneAuthority(_mary.Id), Guid.NewGuid(), _mary.Id, null));
     }
 
     [Fact]
@@ -144,36 +141,6 @@ public sealed class PhoneBackupProfileTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task APhoneChoosingAPersonWithAPin_NeedsThatPin()
-    {
-        await _identity.SetProfilePinAsync(_jim.Id, "4821");
-
-        Assert.Equal(BackupProfileOutcome.PinRequired, await _service.SetFromDeviceAsync(PhoneAuthority(_mary.Id), _phoneId, _jim.Id, null));
-        Assert.Equal(BackupProfileOutcome.PinRequired, await _service.SetFromDeviceAsync(PhoneAuthority(_mary.Id), _phoneId, _jim.Id, "0000"));
-        Assert.Null((await _devices.GetDeviceAsync(_phoneId))!.BackupProfileId);
-
-        Assert.Equal(BackupProfileOutcome.Changed, await _service.SetFromDeviceAsync(PhoneAuthority(_mary.Id), _phoneId, _jim.Id, "4821"));
-        Assert.Equal(_jim.Id, (await _devices.GetDeviceAsync(_phoneId))!.BackupProfileId);
-    }
-
-    [Fact]
-    public async Task APhoneChoosingAPersonWithoutAPin_NeedsNothing()
-    {
-        Assert.Equal(BackupProfileOutcome.Changed, await _service.SetFromDeviceAsync(PhoneAuthority(_jim.Id), _phoneId, _mary.Id, null));
-        Assert.Equal(_mary.Id, (await _devices.GetDeviceAsync(_phoneId))!.BackupProfileId);
-    }
-
-    [Fact]
-    public async Task ChangingAnExistingChoice_FollowsTheSameRule()
-    {
-        await _identity.SetProfilePinAsync(_jim.Id, "4821");
-        Assert.Equal(BackupProfileOutcome.Changed, await _service.SetFromDeviceAsync(PhoneAuthority(_mary.Id), _phoneId, _mary.Id, null));
-
-        Assert.Equal(BackupProfileOutcome.PinRequired, await _service.SetFromDeviceAsync(PhoneAuthority(_mary.Id), _phoneId, _jim.Id, null));
-        Assert.Equal(_mary.Id, (await _devices.GetDeviceAsync(_phoneId))!.BackupProfileId);
-    }
-
-    [Fact]
     public async Task AnAdministrator_SetsAPinProtectedPersonWithoutThePin_AndCanClearIt()
     {
         await _identity.SetProfilePinAsync(_jim.Id, "4821");
@@ -186,9 +153,8 @@ public sealed class PhoneBackupProfileTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task APersonFromAnotherHousehold_IsRefused_ForThePhoneAndForAdministrators()
+    public async Task APersonFromAnotherHousehold_IsRefused_ForAdministrators()
     {
-        Assert.Equal(BackupProfileOutcome.ProfileNotFound, await _service.SetFromDeviceAsync(PhoneAuthority(_mary.Id), _phoneId, _bea.Id, null));
         Assert.Equal(BackupProfileOutcome.ProfileNotFound, await _service.SetByAdministratorAsync(_serverAdmin, _phoneId, _bea.Id));
         Assert.Equal(BackupProfileOutcome.ProfileNotFound, await _service.SetByAdministratorAsync(_adminOfHome, _phoneId, _bea.Id));
         Assert.Null((await _devices.GetDeviceAsync(_phoneId))!.BackupProfileId);

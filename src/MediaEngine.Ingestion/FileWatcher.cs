@@ -37,7 +37,7 @@ public sealed class FileWatcher : IFileWatcher
     private bool _running;
     private bool _disposed;
 
-    // Diagnostic counters for the watcher-status endpoint.
+    // Diagnostic counters (read through IFileWatcher).
     private long _eventCount;
     private long _errorCount;
     private DateTimeOffset? _lastEventAt;

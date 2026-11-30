@@ -185,28 +185,6 @@ public static class FolderJobEndpoints
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapGet("/jobs/{operationId:guid}/log", async (
-            Guid operationId,
-            int? offset,
-            int? limit,
-            FolderJobService jobs,
-            CancellationToken ct) =>
-        {
-            try
-            {
-                var paged = PagedRequest.From(offset, limit, defaultLimit: 200, maxLimit: 1000);
-                return Results.Ok(await jobs.GetLogAsync(operationId, paged.Offset, paged.Limit, ct));
-            }
-            catch (FolderJobException exception)
-            {
-                return Problem(exception);
-            }
-        })
-        .WithName("GetFolderJobLog")
-        .WithSummary("Reads a page of the log of every file a folder job looked at, old path to new path.")
-        .Produces<FolderJobLogDto>()
-        .ProducesProblem(StatusCodes.Status404NotFound);
-
         group.MapGet("/jobs/{operationId:guid}/log/export", async (
             Guid operationId,
             HttpContext context,

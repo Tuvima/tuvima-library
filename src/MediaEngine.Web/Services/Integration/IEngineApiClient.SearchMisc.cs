@@ -74,7 +74,7 @@ public partial interface IEngineApiClient
     /// <summary>GET /collections/catalog — classified collection data for the Collections hub.</summary>
     Task<List<CollectionManagementCatalogViewModel>> GetCollectionCatalogAsync(Guid? profileId = null, CancellationToken ct = default);
 
-    /// <summary>GET /collections/managed/counts — collection count grouped by type for stats bar.</summary>
+    /// <summary>GET /collections/{id}/summary — one collection's summary for its detail header.</summary>
     Task<CollectionManagementCatalogViewModel?> GetCollectionSummaryAsync(Guid collectionId, Guid? profileId = null, CancellationToken ct = default);
 
     /// <summary>GET /collections/content-groups — structural collections (albums, TV series, book series, movie series) for grouped browse surfaces.</summary>

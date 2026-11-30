@@ -12,8 +12,6 @@ public partial interface IEngineApiClient
     Task<IReadOnlyList<SharedEntityArtworkDto>> GetSharedEntityArtworkAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default);
     Task<IReadOnlyList<SharedEntityArtworkDto>?> UpdateSharedEntityArtworkAsync(SharedEntityEditorTargetDto target, SharedEntityArtworkUpdateRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<SharedEntityArtworkDto>?> UploadSharedEntityArtworkAsync(SharedEntityEditorTargetDto target, string assetType, Stream stream, string fileName, string contentType, CancellationToken ct = default);
-    Task<IReadOnlyList<SharedEntityAppearanceDto>> GetSharedEntityAppearancesAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default);
-    Task<IReadOnlyList<SharedEntityRelationshipDto>> GetSharedEntityRelationshipsAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default);
     Task<IReadOnlyList<SharedEntityTimelineEntryDto>> GetSharedEntityTimelineAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default);
     Task<IReadOnlyList<SharedEntitySourceDto>> GetSharedEntitySourcesAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default);
     Task<IReadOnlyList<SharedEntityHistoryEntryDto>> GetSharedEntityHistoryAsync(SharedEntityEditorTargetDto target, CancellationToken ct = default);

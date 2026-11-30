@@ -406,8 +406,6 @@ public sealed partial class EngineApiClient
     public Task<bool> RestoreViewItemAsync(Guid itemId, CancellationToken ct = default) => LifecycleAsync(itemId, "restore", ct);
     public Task<LocalAssetDto?> UpdateViewItemDescriptionAsync(Guid itemId, string? description, CancellationToken ct = default) =>
         PutViewItemAsync(itemId, "description", new UpdateLocalAssetDescriptionRequest(description), ct);
-    public Task<LocalAssetDto?> UpdateViewItemCapturedAtAsync(Guid itemId, UpdateLocalAssetCapturedAtRequest request, CancellationToken ct = default) =>
-        PutViewItemAsync(itemId, "captured-at", request, ct);
     public Task<LocalAssetDto?> UpdateViewItemTagsAsync(Guid itemId, IReadOnlyCollection<string> tags, CancellationToken ct = default) =>
         PutViewItemAsync(itemId, "tags", new UpdateLocalAssetTagsRequest(tags), ct);
     public Task<LocalAssetDto?> UpdateViewItemPeopleAsync(Guid itemId, IReadOnlyCollection<string> people, CancellationToken ct = default) =>

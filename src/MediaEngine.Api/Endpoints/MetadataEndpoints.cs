@@ -36,8 +36,6 @@ using ClaimDto = MediaEngine.Contracts.Metadata.ClaimDto;
 using ConflictDto = MediaEngine.Contracts.Metadata.ConflictDto;
 using EditorLaunchContext = MediaEngine.Domain.Models.MetadataEditorLaunchContext;
 using HydrateResponse = MediaEngine.Contracts.Metadata.HydrateResponse;
-using LabelResolveEntry = MediaEngine.Contracts.Metadata.LabelResolveEntry;
-using LabelResolveRequest = MediaEngine.Contracts.Metadata.LabelResolveRequest;
 using LockClaimRequest = MediaEngine.Contracts.Metadata.LockClaimRequest;
 using LockClaimResponse = MediaEngine.Contracts.Metadata.LockClaimResponse;
 using MetadataOverrideRequest = MediaEngine.Contracts.Metadata.MetadataOverrideRequest;
@@ -1566,99 +1564,6 @@ public static partial class MetadataEndpoints
         .RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite)
         .RequireCatalogueArtworkAccess(ApplicationPermissionIds.MetadataWrite);
 
-        // -- GET /metadata/wikidata-test ----------------------------------------
-        //
-        // Diagnostic endpoint for validating Wikidata search.  Directly calls the
-        // MediaWiki wbsearchentities API and/or SPARQL bridge lookup so the user
-        // can confirm Wikidata connectivity and search accuracy.
-        //
-        // Query params (at least one required):
-        //   ?title=Abaddon's Gate   — title search via wbsearchentities
-        //   ?isbn=9780316129077     — ISBN bridge lookup via SPARQL (P212)
-
-        group.MapGet("/wikidata-test", async (
-            string? title,
-            string? isbn,
-            IHttpClientFactory httpFactory,
-            IConfigurationLoader configLoader,
-            CancellationToken ct) =>
-        {
-            if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(isbn))
-            {
-                return ApiErrors.BadRequest("Provide ?title= or ?isbn= query parameter.");
-            }
-
-            var provConfigs = configLoader.LoadAllProviders();
-            var endpointMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var pc in provConfigs)
-            {
-                foreach (var (key, url) in pc.Endpoints)
-                {
-                    endpointMap.TryAdd(key, url);
-                }
-            }
-
-            var apiBaseUrl = endpointMap.GetValueOrDefault("wikidata_api", "");
-            var sparqlBaseUrl = endpointMap.GetValueOrDefault("wikidata_sparql", "");
-
-            var results = new Dictionary<string, object?>
-            {
-                ["api_base_url"] = apiBaseUrl,
-                ["sparql_base_url"] = sparqlBaseUrl,
-            };
-
-            // Title search via MediaWiki API.
-            if (!string.IsNullOrWhiteSpace(title))
-            {
-                if (string.IsNullOrWhiteSpace(apiBaseUrl))
-                {
-                    results["title_error"] = "wikidata_api endpoint not configured";
-                }
-                else
-                {
-                    var searchUrl = $"{apiBaseUrl.TrimEnd('/')}" +
-                        $"?action=wbsearchentities&search={Uri.EscapeDataString(title)}" +
-                        "&type=item&language=en&format=json&limit=5";
-
-                    results["title_search_url"] = searchUrl;
-
-                    try
-                    {
-                        using var apiClient = httpFactory.CreateClient("wikidata_api");
-                        var response = await apiClient.GetAsync(searchUrl, ct);
-                        var body = await response.Content.ReadAsStringAsync(ct);
-                        var json = JsonNode.Parse(body) as JsonObject;
-                        var search = json?["search"]?.AsArray();
-
-                        results["title_result_count"] = search?.Count ?? 0;
-                        results["title_results"] = search?
-                            .Select(r => new WikidataSearchItemResponse(
-                                r?["id"]?.GetValue<string>(),
-                                r?["label"]?.GetValue<string>(),
-                                r?["description"]?.GetValue<string>()))
-                            .ToArray();
-                        results["title_qid"] = search?.FirstOrDefault()?["id"]?.GetValue<string>();
-                    }
-                    catch (Exception ex)
-                    {
-                        results["title_error"] = ex.Message;
-                    }
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(isbn))
-            {
-                results["isbn_note"] = "ISBN bridge lookup is handled by the ReconciliationAdapter via Wikidata bridge resolution.";
-            }
-
-            return Results.Ok(results);
-        })
-        .WithName("WikidataTest")
-        .WithSummary("Diagnostic: test Wikidata search by title or ISBN bridge lookup.")
-        .Produces<Dictionary<string, object?>>(StatusCodes.Status200OK)
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataMatch);
-
-
         // POST /metadata/search-all
         //
         // Fan-out search: queries ALL eligible providers concurrently and returns
@@ -2018,34 +1923,6 @@ public static partial class MetadataEndpoints
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite)
         .RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataWrite);
-
-        // -- POST /metadata/labels/resolve ---------------------------------
-        group.MapPost("/labels/resolve", async (
-            LabelResolveRequest request,
-            IQidLabelRepository qidLabelRepo,
-            CancellationToken ct) =>
-        {
-            if (request.Qids is null || request.Qids.Count == 0)
-            {
-                return Results.Ok(new Dictionary<string, LabelResolveEntry>());
-            }
-
-            var labels = await qidLabelRepo.GetLabelDetailsAsync(request.Qids, ct);
-            var result = labels.ToDictionary(
-                l => l.Qid,
-                l => new LabelResolveEntry
-                {
-                    Label = l.Label,
-                    Description = l.Description,
-                    EntityType = l.EntityType,
-                });
-
-            return Results.Ok(result);
-        })
-        .WithName("ResolveLabels")
-        .WithSummary("Batch-resolve Wikidata QIDs to display labels from the local cache.")
-        .Produces<Dictionary<string, LabelResolveEntry>>(StatusCodes.Status200OK)
-        .RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataRead);
 
         // -- GET /metadata/{qid}/aliases ---------------------------------------
         //

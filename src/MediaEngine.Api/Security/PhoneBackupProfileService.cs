@@ -11,8 +11,6 @@ public enum BackupProfileOutcome
     DeviceNotFound,
     ProfileNotFound,
     Forbidden,
-    PinRequired,
-    Locked,
 }
 
 /// <summary>The person an upload is stored for, or null when a phone has no backup person chosen yet.</summary>
@@ -26,7 +24,6 @@ public sealed class PhoneBackupProfileService(
     IClientAuthorizationRepository devices,
     IAccountRepository accounts,
     IProfileRepository profiles,
-    IProfilePinVerifier pins,
     IAccountAccessDecisionService decisions,
     IAuthorizationAuditWriter audit,
     TimeProvider clock)
@@ -59,49 +56,6 @@ public sealed class PhoneBackupProfileService(
     /// <summary>A paired app's own bearer token, as opposed to a signed-in browser.</summary>
     internal static bool IsPairedApp(RequestAuthority authority) =>
         authority.PrincipalKind == PrincipalKind.DelegatedUserClient && authority.DeviceId is not null && authority.AccountId is not null;
-
-    /// <summary>The phone itself chooses. The person must be in the phone's household, and their PIN is needed when they have one.</summary>
-    public async Task<BackupProfileOutcome> SetFromDeviceAsync(
-        RequestAuthority authority, Guid deviceId, Guid profileId, string? pin, CancellationToken ct = default)
-    {
-        // Only the paired app itself, for its own device, may choose; a browser can't name a phone.
-        if (!IsPairedApp(authority) || authority.DeviceId != deviceId)
-        {
-            return BackupProfileOutcome.Forbidden;
-        }
-
-        var device = await devices.GetDeviceAsync(deviceId, ct).ConfigureAwait(false);
-        if (device is null || !device.IsActive)
-        {
-            return BackupProfileOutcome.DeviceNotFound;
-        }
-
-        if (device.AccountId != authority.AccountId)
-        {
-            return BackupProfileOutcome.Forbidden;
-        }
-
-        if (!await InHouseholdAsync(device.AccountId, profileId, ct).ConfigureAwait(false))
-        {
-            return BackupProfileOutcome.ProfileNotFound;
-        }
-
-        // A phone can be anywhere, so wrong PINs always count toward the lockout.
-        try
-        {
-            await pins.VerifyProfilePinAsync(profileId, pin, true, ct).ConfigureAwait(false);
-        }
-        catch (ProfilePinLockedException)
-        {
-            return BackupProfileOutcome.Locked;
-        }
-        catch (ProfilePinRequiredException)
-        {
-            return BackupProfileOutcome.PinRequired;
-        }
-
-        return await ApplyAsync(authority, device.Id, profileId, ct).ConfigureAwait(false);
-    }
 
     /// <summary>A server administrator, or the household administrator of the phone's household, sets or clears it without a PIN.</summary>
     public async Task<BackupProfileOutcome> SetByAdministratorAsync(

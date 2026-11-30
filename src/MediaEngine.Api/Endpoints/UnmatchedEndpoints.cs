@@ -23,19 +23,6 @@ public static class UnmatchedEndpoints
             .WithTags("Library", "Unmatched")
             .RequireEffectiveAdministrator();
 
-        group.MapGet("/counts", async (
-            HttpContext http,
-            IRequestAuthorityResolver authorities,
-            [FromServices] UnmatchedCountService counts,
-            CancellationToken ct) =>
-        {
-            var scope = UnmatchedScope.For(await authorities.ResolveAsync(http, ct));
-            return Results.Ok(new UnmatchedCountsDto { Counts = new Dictionary<string, int>(await counts.CountsAsync(scope, ct)) });
-        })
-        .WithName("GetUnmatchedCounts")
-        .WithSummary("Each library's Unmatched count (kept-as-is files excluded), for the libraries the caller may see.")
-        .Produces<UnmatchedCountsDto>();
-
         group.MapGet("/libraries/{libraryId}", async (
             string libraryId,
             bool? includeKept,

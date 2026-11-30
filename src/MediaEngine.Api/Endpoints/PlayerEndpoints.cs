@@ -152,39 +152,6 @@ public static class PlayerEndpoints
         .ProducesProblem(StatusCodes.Status409Conflict)
         .RequireClientScope(ClientApiScopes.QueueWrite);
 
-        group.MapDelete("/queue", async (
-            Guid? profileId,
-            string? deviceId,
-            string? client,
-            long? expectedStateVersion,
-            bool? force,
-            ClaimsPrincipal user,
-            PlayerService player,
-            CancellationToken ct) =>
-        {
-            try
-            {
-                var request = new PlayerQueueMutationDto
-                {
-                    ProfileId = profileId,
-                    DeviceId = deviceId,
-                    Client = client,
-                    ExpectedStateVersion = expectedStateVersion,
-                    Force = force.GetValueOrDefault(),
-                };
-                return Results.Ok(await player.ClearQueueAsync(Bind(user, request), ct));
-            }
-            catch (PlayerStateConflictException ex)
-            {
-                return ApiErrors.Conflict(ex.Message);
-            }
-        })
-        .WithName("ClearPlayerQueue")
-        .WithSummary("Clear the queue and stop playback.")
-        .Produces<PlayerStateDto>(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status409Conflict)
-        .RequireClientScope(ClientApiScopes.QueueWrite);
-
         group.MapPost("/command", async (
             PlayerCommandRequestDto request,
             ClaimsPrincipal user,
