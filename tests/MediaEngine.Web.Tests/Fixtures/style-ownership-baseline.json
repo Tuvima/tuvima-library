@@ -503,14 +503,6 @@
       "important": 6,
       "deep": 13
     },
-    "src/MediaEngine.Web/Components/Settings/IngestionFacetIndicators.razor.css": {
-      "important": 1,
-      "deep": 2
-    },
-    "src/MediaEngine.Web/Components/Settings/IngestionMediaCard.razor.css": {
-      "important": 4,
-      "deep": 20
-    },
     "src/MediaEngine.Web/Components/Settings/IngestionMediaDrawer.razor.css": {
       "important": 1,
       "deep": 7
@@ -1384,14 +1376,6 @@
     "src/MediaEngine.Web/Components/Settings/Frame/SettingsPageFrame.razor.css": {
       "important": 0,
       "deep": 14
-    },
-    "src/MediaEngine.Web/Components/Settings/IngestionFacetIndicators.razor.css": {
-      "important": 1,
-      "deep": 2
-    },
-    "src/MediaEngine.Web/Components/Settings/IngestionMediaCard.razor.css": {
-      "important": 0,
-      "deep": 8
     },
     "src/MediaEngine.Web/Components/Settings/IngestionMediaDrawer.razor.css": {
       "important": 1,
