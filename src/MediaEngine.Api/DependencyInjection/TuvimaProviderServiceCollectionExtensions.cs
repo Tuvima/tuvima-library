@@ -64,9 +64,6 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddScoped<MediaTypeReclassifyService>();
         services.AddScoped<IReviewChoiceApplier, ReviewChoiceApplier>();
         services.AddScoped<IReviewChooseService, ReviewChooseService>();
-        services.AddSingleton<DeferredEnrichmentService>();
-        services.AddSingleton<IDeferredEnrichmentService>(sp =>
-            sp.GetRequiredService<DeferredEnrichmentService>());
 
         services.AddSingleton<BridgeIdHelper>();
         services.AddSingleton<StageOutcomeFactory>();

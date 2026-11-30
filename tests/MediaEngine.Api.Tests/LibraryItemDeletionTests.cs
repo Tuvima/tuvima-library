@@ -889,7 +889,6 @@ public sealed class LibraryItemDeletionTests : IDisposable
             "INSERT INTO transaction_log (event_type, entity_type, entity_id) VALUES ('X', 'Work', @workId);",
             "INSERT INTO media_operations (id, operation_type, operation_kind, entity_id, status, position_key, created_at, updated_at, idempotency_key) VALUES (@operationId, 't', 'k', @assetId, 'Queued', 1, @now, @now, @commit);",
             "INSERT INTO media_operation_events (id, operation_id, entity_id, event_type, occurred_at) VALUES (randomblob(16), @operationId, @assetId, 'x', @now);",
-            "INSERT INTO deferred_enrichment_queue (id, entity_id, media_type, created_at) VALUES (randomblob(16), @workId, 'Movies', @now);",
             "INSERT INTO artwork_asset_context (artwork_asset_id, entity_id, entity_type, entity_label, search_text) VALUES (@artworkId, @workId, 'Work', 'Dune', 'dune');",
             "INSERT INTO review_queue (id, entity_id, entity_type, trigger) VALUES (randomblob(16), @workId, 'Work', 'LowConfidence');",
             "INSERT INTO entity_assets (id, entity_id, entity_type, asset_type, local_image_path) VALUES (randomblob(16), @workId, 'Work', 'CoverArt', NULL);",
