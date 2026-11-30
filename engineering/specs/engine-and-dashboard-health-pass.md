@@ -1,10 +1,12 @@
 # Spec: Engine and Dashboard health pass
 
-> **Status:** In progress · **Version:** 2 · **Last updated:** 2026-11-30 · **Related docs:** findings report "Architecture, UI components and stale code review" (https://claude.ai/artifact/JCxxtMXfi13U9WtGkCkdL1), `engineering/architecture/overview.md`, `engineering/design/design-system.md`, `src/MediaEngine.Web/CLAUDE.md`, `.claude/rules/architecture-boundaries.md`, ADR 0014 (one scheduled list for every file write)
+> **Status:** In progress · **Version:** 3 · **Last updated:** 2026-11-30 · **Related docs:** findings report "Architecture, UI components and stale code review" (https://claude.ai/artifact/JCxxtMXfi13U9WtGkCkdL1), "Engine service design review" (https://claude.ai/artifact/RsHQvC2qzcDvvm5mLpozfF), `engineering/architecture/overview.md`, `engineering/design/design-system.md`, `src/MediaEngine.Web/CLAUDE.md`, `.claude/rules/architecture-boundaries.md`, ADR 0014 (one scheduled list for every file write)
 
 Locked by Shy on 2026-11-29, with the go-ahead to build all six waves as one run. Written from a read of main at save point `23b6bcd4`; nothing was run for the review, which is why wave 1 proves each finding with a failing test first.
 
 **Version 2 (2026-11-29).** Shy answered the six open questions: 1A, 2B, 3B, 4A, 5A, 6A, and added: "for the larger and deeper effort, make sure to do checks and validations before finishing." Compared with version 1: all waves are now in one run; the Engine reorganising goes the deeper way (services move out of the shell module into the Application module), which adds a wave; every Engine action with no caller is removed, including those under the public app address; and a set of validation gates now decides when the work counts as finished. The plan grew from 21 packets in 5 waves to 30 packets in 6 waves.
+
+**Version 3 (2026-11-30).** Shy approved three small additions from the Engine service design review (answer 1A): named homes for the loose service files and the new read blueprints, an automatic check on links between areas, and a measurement of the write queue. They are in section 10 (decisions D16 to D18; additions WP18a, WP21a, WP22a and WP28a). Nothing in versions 1 and 2 changes meaning: no packet is removed or reordered, waves 1 to 3 are untouched, and D9 (moves change nothing) still holds.
 
 ## 1. Goal
 
@@ -420,6 +422,77 @@ None. Q1 to Q6 were answered on 2026-11-29 (D1 to D6).
 - Several in-memory lists lose their contents on restart (notifications: 256 entries, oldest dropped; artwork renditions; metadata harvest: 500). The notifications one is user-visible. Not addressed here; noted for the notifications work.
 - The Universe graph answer is kept in memory with no expiry and one clearing call. Whether edits elsewhere leave it stale was not tested. Suggested as a small bug issue rather than a packet.
 
+## 10. Version 3 additions
+
+Approved by Shy on 2026-11-30. Each addition attaches to a packet that had not started when it was approved. Sections 1 to 9 are unchanged.
+
+**Decisions**
+
+- **D16. No loose service files in the Application module.** Every service file that moves in wave 5 lands in a named area. The 74 files at the top level of the shell's services folder are not moved as one "platform" pile, and the read blueprints WP18 creates are filed under the same area names. Reason: after the move any area can still reach any other, so a named home is the only thing that says what a file belongs to. Naming it during the move costs nothing; naming it later means moving it twice. (Maintenance)
+- **D17. Links between areas may only go down.** When an area moves, the number of its files that reach into each other area is recorded, and an automatic check fails if a number rises or a new pair of areas appears. Reason: this is the D10 ratchet for the one thing wave 5 does not measure. It removes no link and changes no behavior. (Maintenance)
+- **D18. The write queue is measured before anyone changes it.** The data store records how long each save waited for its turn, how long it held the turn, and which caller it was. Reason: the review read two ways of writing and no priority between a person's save and background work, but measured nothing. A later spec decides on these numbers. This is measurement only: no save is reordered, delayed or refused. (Reliability, Performance)
+
+**Additions to packets**
+
+### WP18a — Read blueprints filed by area (adds to WP18)
+
+- **What it does:** Each new read blueprint WP18 creates in the data store module goes into a folder named for the area it serves, using the same area names as the services (Details, Display, Playback and so on). Existing data store files are not moved; the module's 211 root files stay where they are.
+- **Files likely touched:** new folders under `src/MediaEngine.Storage/` (to be confirmed by the builder), the files WP18 creates.
+- **Depends on:** part of WP18.
+- **Size:** Mechanical
+- **Done when:** no read blueprint created by WP18 sits in the root of the data store module, and the WP18 work note lists the folders used.
+
+### WP21a — Measure the write queue (new packet in wave 4)
+
+- **What it does:** For every write that goes through the data store's write queue, record how long it waited, how long it held the queue and the caller's name (the queue already captures the name). Publish the two timings as measurements, and write a summary to the Engine log at a steady interval whenever writes happened: per caller, the count, the typical and longest wait, and the typical and longest hold. The order in which writes run does not change.
+- **Files likely touched:** `src/MediaEngine.Storage/DatabaseConnection.cs` (`AcquireWriteLockAsync`, `ReleaseWriteLock`, `ExecuteWriteAsync`), a meter in `src/MediaEngine.Storage/` (the data store module cannot use the shell's `PerformanceMetrics`), a small summary writer (builder chooses whether it is a background service), tests in `tests/MediaEngine.Storage.Tests`, and WP30's report.
+- **Depends on:** WP16. May run beside WP17, WP19 and WP20 (different files).
+- **Size:** Standard
+- **Done when:** a test shows that a write queued behind another records a wait at least as long as the first one's hold, under the right caller names; the summary appears in the Engine log after an ingestion of the generated sample library; WP30's verification report includes the table from the L5 run (the ten callers that held the queue longest in total, the longest single wait, and how many waits passed one second). Allowed snapshot difference: the ingredient list gains the summary writer, and the background-service list gains it if it is one. This packet is reviewed as an addition with no behavior change, not as a move.
+
+### WP22a — Links between areas only go down (adds to WP22)
+
+- **What it does:** A fourth guardrail beside WP22's three. For every area folder in the Application module it counts the files that import another area of the Application module, and stores the count for each ordered pair of areas in a baseline file. It fails when a count rises or a pair appears that is not in the baseline. A count that goes down updates the baseline in the same change. Areas still in the shell are not counted, so the baseline grows as WP22 to WP28 each move an area.
+- **Files likely touched:** a new guardrail and its baseline in `tests/MediaEngine.Application.Tests/` (for example `AreaLinkRatchetTests.cs`, `area-links-baseline.json`); WP23 to WP28 each update the baseline for the areas they move.
+- **Depends on:** WP22.
+- **Size:** Standard
+- **Done when:** the check fails on a trial change that adds one new import from one area to another; after WP28 the baseline lists every area; WP29's architecture overview quotes the final number of linked pairs. For comparison only, the review counted in the shell at save point `eb12486d`: 38 areas, 14 pairs that lean on each other in both directions, and the heaviest one-way links Details to Display (20 files), Details to read services (17), Details to Playback (17) and read services to Display (15). The builder's count at the time of each move is the baseline, not these.
+
+### WP28a — Named homes for the loose service files (adds to WP28)
+
+- **What it does:** The 74 files at the top level of `src/MediaEngine.Api/Services/` each move to a named area instead of a general pile. Where the area already moved in an earlier packet, the loose file joins it in WP28. The table below is a suggestion; the builder confirms each file by what it does and records the final home of all 74 in the work notes. Web-bound files (for example `LiveUpdateSender`) stay in the shell as WP28 already says.
+- **Files likely touched:** the 74 files, their registration modules, tests and guardrail paths.
+- **Depends on:** part of WP28.
+- **Size:** Mechanical (inside WP28)
+- **Done when:** no service file in the Application module sits outside a named area, and the work note lists each of the 74 with its home. Gate B for these files: the allowed difference is the module and area parts of the name, plus import lines a file needs because it no longer shares the old top-level module name with its callers. Nothing else changes.
+
+| Suggested area | Loose files that belong there |
+|---|---|
+| Pipeline (new) | `PipelineStageHostedService`, `RetailMatchHostedService`, `WikidataBridgeHostedService`, `QuickHydrationHostedService`, `HydrationStartupSweepService`, `InitialSweepCommandService` and its interface, `IngestionQueueProgressService` and its interface, `LibraryReconciliationService`, `WorkReadinessService`, `EnrichmentPipelineExecutionGate`, `LeasedBatchRunner`, `ConfiguredIdentityBypassLibraries` and its interface, `RejectedFileCleanupService`, `RetagSweepWorker` |
+| Enrichment (new) | `UniverseEnrichmentService`, `EnrichmentRefreshScheduleService`, `EnrichmentRefreshScheduleWorker`, `MusicBrainzEnrichmentHostedService`, `MusicAlbumManifestHostedService`, `PeopleEnrichmentHostedService`, `MissingUniverseSweepService`, `DescriptionIntelligenceRunner`, `SeriesAlignmentRunner`, `VibeBatchRunner`, `CollectionBackfillService`, `SubtitleIndexHostedService`, `TextTrackRefreshOperationWorker`, `TextTrackExportService`, `AiFeatureFingerprint`, `EpisodeFrameSource` |
+| Artwork (exists) | `ArtworkAssetService`, `ArtworkWritebackService`, `ArtworkRenditionRepairStartupService` |
+| Provider status (new) | `ProviderCredentialService`, `ProviderHealthMonitorService`, `ProviderStartupCheckService`, `ProviderActivityBroadcastService`, `IntegrationHealthService` |
+| Upkeep (new) | `StorageMaintenanceService`, `StorageMaintenanceHostedService`, `MediaOperationRecoveryHostedService`, `FolderHealthService`, `SystemResourcesService`, `AssetExportService` |
+| Library activity (new) | `ActivityRunRecorder`, `ActivityRunSweeper`, `ActivityPruningService`, `ActivityRetentionPruner` |
+| Setup (new) | `SetupPreflightService`, `SetupSessionService`, `FirstRunSetupState`, `StartupReadinessService`, `StartupInitializationHostedServices`, `ContainerEnvironment` |
+| Local AI (exists) | `AiConfigurationService`, `ModelAutoDownloadService`, `HardwareBenchmarkBackgroundService` |
+| Backups (exists) | `DatabaseBackupService`, `BackupManifestWriter`, `ZipArchiveJson` |
+| Import (exists) | `ImportUploadSweepHostedService` |
+| Scheduled tasks (exists) | `CronScheduler` |
+| Events (exists) | `SignalREventPublisher` |
+| Notifications (exists) | `ProfileNoticeService`, `AccountNoticeService` |
+| Security (exists) | `ApplicationAdministrationService`, `DataProtectionSecretStore` |
+| Builder to place | `InteractiveRequestTracker`, `PerformanceMetrics`, `LibraryVersion`, and any file not named above |
+
+**Local checks**
+
+- **L5 gains one item.** The write-queue summary from the L5 ingestion run is saved with that run's results, so the later spec has a real-media number to start from.
+
+**Risks**
+
+- **Measurement cost.** Two time readings per write. If WP30's comparison shows ingestion slower than the 10% allowance and the cause is the measurement, the summary interval is lengthened; the timings stay.
+- **A named home chosen badly.** A file placed in the wrong area costs one more move later. The link check (WP22a) makes a bad placement visible, because the file's links then cross an area line.
+
 ## Appendix: exact lists
 
 Data files in `engineering/specs/engine-and-dashboard-health-pass-lists/`: `appendix-a-uncalled-routines.tsv`, `appendix-b-routines-only-tests-call.tsv`, `appendix-c-engine-action-candidates.tsv`, `appendix-d-shared-parts-usage.tsv`. They move with this spec when it is archived.
@@ -562,3 +635,5 @@ Sizes will differ by the time wave 5 starts: WP18 takes query text out, WP19 bri
 ## Plain English summary
 
 This plan does five things in order, as one run. First it fixes five ways background work can get stuck, go unannounced or slow everything down, each proven with a failing test before it is touched. Second it removes Engine code, tables, messages and actions that nothing uses, after a second check of each. Third it brings the Dashboard's shared parts from 134 down to about 105, all written down, with the old-library leftovers gone. Fourth it reorganises the Engine in place and then moves its logic out of the crowded shell into its own module, about 169,000 lines in 794 files, one area at a time. Fifth it proves nothing changed: every move is compared against snapshots of what the Engine exposes and wires together, an independent reviewer reads each one, and at the end the whole app is run on the real media folder and compared with a run taken before the moves began. No screen gains or loses a feature. The work is not called finished until that final check passes.
+
+Version 3 adds three small things to the moves already planned: every moved service file gets a named home instead of a general pile, an automatic check keeps the links between areas from growing, and the Engine starts recording how long saves wait for their turn so later work is decided on real numbers. None of them changes what the app does.
