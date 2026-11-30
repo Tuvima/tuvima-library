@@ -9,7 +9,7 @@ public static class WorkSignalKeys
     /// <summary>A new row on the application event list (the outbox the live-event forwarder reads).</summary>
     public const string ApplicationEvents = "application-events";
 
-    /// <summary>A row that may need the file write scheduler (<c>media_file_write_intents</c>: a write, a filing or a move).</summary>
+    /// <summary>A file move was asked for, which the file write scheduler does at once (a queued write or filing waits for the scheduled run).</summary>
     public const string FileWrites = "file-writes";
 }
 
@@ -28,7 +28,7 @@ public sealed class WorkSignal(TimeProvider? clock = null)
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, long> _versions = new(StringComparer.Ordinal);
-    private readonly SortedSet<DateTimeOffset> _due = [];
+    private readonly Dictionary<string, SortedSet<DateTimeOffset>> _due = new(StringComparer.Ordinal);
     private long _everything;
     private TaskCompletionSource _changed = NewSource();
 
@@ -54,18 +54,29 @@ public sealed class WorkSignal(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// Something that was set aside until a time (a retry) comes due then: a waiter wakes at that time instead of at the end of its
-    /// safety timer, so a retry is tried when it was scheduled and not up to a safety timer later. The time is rounded up to the second.
+    /// Something of this kind that was set aside until a time (a retry) comes due then: a waiter for that kind wakes at that time
+    /// instead of at the end of its safety timer, so a retry is tried when it was scheduled and not up to a safety timer later. Waiters
+    /// for other kinds are not woken. The time is rounded up to the second.
     /// </summary>
-    public void WakeAt(DateTimeOffset due)
+    public void WakeAt(string key, DateTimeOffset due)
     {
+        ArgumentException.ThrowIfNullOrEmpty(key);
         var seconds = (due.UtcTicks + TimeSpan.TicksPerSecond - 1) / TimeSpan.TicksPerSecond;
         var rounded = new DateTimeOffset(seconds * TimeSpan.TicksPerSecond, TimeSpan.Zero);
         lock (_gate)
         {
             var forget = _clock.GetUtcNow() - HintMemory;
-            _due.RemoveWhere(value => value < forget);
-            _due.Add(rounded);
+            foreach (var hints in _due.Values)
+            {
+                hints.RemoveWhere(value => value < forget);
+            }
+
+            if (!_due.TryGetValue(key, out var forKey))
+            {
+                _due[key] = forKey = [];
+            }
+
+            forKey.Add(rounded);
             Announce();
         }
     }
@@ -98,9 +109,8 @@ public sealed class WorkSignal(TimeProvider? clock = null)
 
                 var now = _clock.GetUtcNow();
                 var until = deadline;
-                if (_due.GetViewBetween(watch.StartedAt, DateTimeOffset.MaxValue).Count > 0)
+                if (NextHintAfter(watch.Keys, watch.StartedAt) is { } next)
                 {
-                    var next = _due.GetViewBetween(watch.StartedAt, DateTimeOffset.MaxValue).Min;
                     if (next <= now)
                     {
                         // A retry came due while the worker was looking: it must look again now.
@@ -132,6 +142,27 @@ public sealed class WorkSignal(TimeProvider? clock = null)
                 return;
             }
         }
+    }
+
+    /// <summary>The earliest retry time of the watched kinds that falls after the watch began.</summary>
+    private DateTimeOffset? NextHintAfter(IReadOnlyList<string> keys, DateTimeOffset after)
+    {
+        DateTimeOffset? earliest = null;
+        foreach (var key in keys)
+        {
+            if (!_due.TryGetValue(key, out var hints))
+            {
+                continue;
+            }
+
+            var later = hints.GetViewBetween(after, DateTimeOffset.MaxValue);
+            if (later.Count > 0 && (earliest is null || later.Min < earliest))
+            {
+                earliest = later.Min;
+            }
+        }
+
+        return earliest;
     }
 
     private long VersionOf(IReadOnlyList<string> keys)
