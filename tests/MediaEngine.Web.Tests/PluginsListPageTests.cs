@@ -344,7 +344,7 @@ public sealed class PluginsListPageTests : AsyncBunitContext
         var cut = Render<PluginSettingsTab>();
         cut.WaitForAssertion(() => Assert.Equal(2, CardCount(cut)));
 
-        cut.Find(".app-search-filter-row input").Input("music");
+        cut.Find(".app-filter-row--search input").Input("music");
 
         cut.WaitForAssertion(() => Assert.Equal(1, CardCount(cut)));
         Assert.Contains("MusicBrainz", cut.Find("[data-state-card=plugin]").TextContent);
@@ -490,7 +490,7 @@ public sealed class PluginsListPageTests : AsyncBunitContext
         var cut = Render<PluginSettingsTab>();
         cut.WaitForAssertion(() => Assert.Equal(1, CardCount(cut)));
 
-        cut.Find(".app-search-filter-row input").Input("zzz");
+        cut.Find(".app-filter-row--search input").Input("zzz");
 
         cut.WaitForAssertion(() => Assert.Contains("No plugins match", cut.Markup));
         Assert.Contains("All0", Squash(cut.FindAll("[role=tab]")[0]));
@@ -511,7 +511,7 @@ public sealed class PluginsListPageTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.Equal("true", cut.FindAll("[role=tab]")[^1].GetAttribute("aria-selected")));
         Assert.DoesNotContain("Clear filters", cut.Markup);
 
-        cut.Find(".app-search-filter-row input").Input("zzz");
+        cut.Find(".app-filter-row--search input").Input("zzz");
         cut.WaitForAssertion(() => Assert.Contains("Clear filters", cut.Markup));
         cut.FindAll("button").First(button => button.TextContent.Trim() == "Clear filters").Click();
 
@@ -527,7 +527,7 @@ public sealed class PluginsListPageTests : AsyncBunitContext
         var cut = Render<PluginSettingsTab>();
 
         cut.WaitForAssertion(() => Assert.Contains("No plugins installed", cut.Markup));
-        Assert.Empty(cut.FindAll(".app-search-filter-row"));
+        Assert.Empty(cut.FindAll(".app-filter-row--search"));
     }
 
     [Fact]
@@ -662,7 +662,7 @@ public sealed class PluginsListPageTests : AsyncBunitContext
         var cut = Render<PluginSettingsTab>();
         cut.WaitForAssertion(() => Assert.Equal(1, CardCount(cut)));
 
-        cut.FindAll(".app-search-filter-row button").First(button => button.TextContent.Contains("Show")).Click();
+        cut.FindAll(".app-filter-row--search button").First(button => button.TextContent.Contains("Show")).Click();
 
         cut.WaitForAssertion(() => Assert.Contains("Needs Local AI", cut.Markup));
     }
@@ -679,7 +679,7 @@ public sealed class PluginsListPageTests : AsyncBunitContext
         var cut = Render<PluginSettingsTab>();
 
         cut.WaitForAssertion(() => Assert.Equal(1, CardCount(cut)));
-        Assert.NotEmpty(cut.FindAll(".app-search-filter-row"));
+        Assert.NotEmpty(cut.FindAll(".app-filter-row--search"));
         Assert.NotEmpty(cut.FindAll("input[role=switch]"));
     }
 

@@ -1,18 +1,48 @@
 @namespace MediaEngine.Web.Components.Shared
+@inject IStringLocalizer<SharedStrings> L
 
 @* The one layout for a row of filters (search box, chips, drop-downs, sort) above a list. Every control sits on one line with a common
    centre line. A control inside the row never draws a label above itself: its closed value says what it is ("All libraries", "Newest first")
    and its label stays for screen readers (HideLabel). A label above only some of the controls pushes those controls lower than their
-   neighbours, which is the misalignment this row exists to prevent; FilterRowGuardrailTests enforces it. *@
-<div class="@RootClass" role="group" aria-label="@AriaLabel" @attributes="AdditionalAttributes">
+   neighbours, which is the misalignment this row exists to prevent; FilterRowGuardrailTests enforces it.
+   A list that also has a search box passes SearchChanged: the row then draws the search field first and, while something is narrowing the
+   list, a "Clear filters" button last, and reads as a search region for assistive tools. *@
+<div class="@RootClass" role="@(HasSearch ? "search" : "group")" aria-label="@AriaLabel" @attributes="AdditionalAttributes">
+    @if (HasSearch)
+    {
+        <AppSearchField Value="@Search"
+                        ValueChanged="@SearchChanged"
+                        Placeholder="@Placeholder"
+                        Label="@Placeholder"
+                        HideLabel="true"
+                        DebounceInterval="300"
+                        Class="app-filter-row__search" />
+    }
     @ChildContent
+    @if (HasSearch && Narrowed)
+    {
+        <AppButton Label="@L["Common_ClearFilters"].Value" Size="AppControlSize.Compact" StartIcon="@AppMaterialIcons.Outlined.Close" OnClick="@OnClear" />
+    }
 </div>
 
 @code {
     [Parameter] public string? AriaLabel { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The search text; used only when <see cref="SearchChanged"/> is set.</summary>
+    [Parameter] public string? Search { get; set; }
+
+    /// <summary>Setting this adds the search field at the start of the row.</summary>
+    [Parameter] public EventCallback<string?> SearchChanged { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Search";
+
+    /// <summary>True while the search text or any filter is narrowing the list (shows "Clear filters").</summary>
+    [Parameter] public bool Narrowed { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    private string RootClass => string.Join(" ", new[] { "app-filter-row", Class }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    private bool HasSearch => SearchChanged.HasDelegate;
+
+    private string RootClass => string.Join(" ", new[] { "app-filter-row", HasSearch ? "app-filter-row--search" : null, Class }.Where(value => !string.IsNullOrWhiteSpace(value)));
 }

@@ -740,9 +740,9 @@
 
         <AppCard Title="Catalog: lists and rows" Description="List cards, tables, filter rows, menus, avatars and the small feature rows." data-testid="design-system-catalog-lists">
             <AppPager Total="60" PageSize="24" Page="@_pagerPage" PageChanged="@((int value) => _pagerPage = value)" Noun="titles" />
-            <AppSearchFilterRow Search="@_filterSearch" SearchChanged="@((string? value) => _filterSearch = value)" Placeholder="Search plugins" Narrowed="true" OnClear="@(() => _filterSearch = null)">
+            <AppFilterRow Search="@_filterSearch" SearchChanged="@((string? value) => _filterSearch = value)" Placeholder="Search plugins" Narrowed="true" OnClear="@(() => _filterSearch = null)">
                 <AppSelect Label="Kind" HideLabel="true" AriaLabel="Kind" Value="all" Options="@ProviderRowOptions" FullWidth="false" />
-            </AppSearchFilterRow>
+            </AppFilterRow>
             <AppDiscoveryFilterBar AriaLabel="Browse filters" SearchValue="@_filterSearch" SearchPlaceholder="Search titles" SearchAriaLabel="Search titles" QuickFilterAriaLabel="Quick filters" AdvancedFilterAriaLabel="More filters">
                 <QuickFilters><AppToggleChip Pressed="true">Owned</AppToggleChip><AppToggleChip>Missing</AppToggleChip></QuickFilters>
                 <AdvancedFilters><AppToggleChip>Year</AppToggleChip></AdvancedFilters>

@@ -20,7 +20,6 @@ public sealed class AlignmentGuardrailTests
         "Components/Shared/AppChoiceRow.razor.css",
         "Components/Shared/AppSectionRow.razor.css",
         "Components/Shared/AppFilterRow.razor.css",
-        "Components/Shared/AppSearchFilterRow.razor.css",
         "Components/Shared/AppListPageHeader.razor.css",
         "Components/Shared/AppDialogFrame.razor.css",
         "Components/Shared/AppDialogShell.razor.css",
