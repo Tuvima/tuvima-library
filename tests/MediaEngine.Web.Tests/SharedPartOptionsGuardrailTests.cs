@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace MediaEngine.Web.Tests;
 
 /// <summary>
-/// A shared part in <c>Components/Shared</c> (and its Providers, Shell and Tools folders) declares only options it reads.
+/// A shared part in <c>Components/Shared</c> (and its Providers, Shell and Tools folders, plus the five parts moved beside their one screen) declares only options it reads.
 /// Health pass spec WP13: the old component library's options (variant, margin, dense, elevation, rounded, color and
 /// similar) were kept on the first-party parts, accepted and ignored, and were still set at over a hundred places. An option
 /// counts as read when the part's own markup or code uses it, or passes it on to another shared part that reads it; passing
@@ -162,9 +162,16 @@ public sealed partial class SharedPartOptionsGuardrailTests
 
     private static IEnumerable<string> SharedSourceFiles()
     {
-        var shared = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Web", "Components", "Shared");
+        var components = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Web", "Components");
+        var shared = Path.Combine(components, "Shared");
+
+        // Five parts that were shared and now sit beside the one screen that uses them (spec WP15) keep the same rule.
+        var movedParts = new[] { "Details/AppChart.razor", "Listen/AppLetterStrip.razor", "Settings/AppStateCard.razor", "Settings/AppMetricCard.razor", "Settings/AppTickMenu.razor" }
+            .Select(relative => Path.Combine(components, relative));
+
         return Directory.EnumerateFiles(shared, "*.razor", SearchOption.AllDirectories)
-            .Concat(Directory.EnumerateFiles(shared, "*.cs", SearchOption.AllDirectories));
+            .Concat(Directory.EnumerateFiles(shared, "*.cs", SearchOption.AllDirectories))
+            .Concat(movedParts);
     }
 
     private static string FindRepoRoot()
