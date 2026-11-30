@@ -302,15 +302,6 @@
         ? StringHelpers.FirstNonBlank(Model.SequencePlacement?.ContainerTitle, Model.PrimaryModule.Title, "Series")!
         : StringHelpers.FirstNonBlank(Model.PrimaryModule.Title, "Library")!;
 
-    // The person's open or closed choice is kept per kind of row: every Series row shares one, every episode row another.
-    private string RowKind => Model.PrimaryModule.Kind switch
-    {
-        DetailPrimaryModuleKind.Sequence => "series",
-        DetailPrimaryModuleKind.Episodes => "episodes",
-        _ => "library-items",
-    };
-
-
     // The count under a list of titles ("15 titles"); a Series, show or folder counts through SequencePlacementPanel's own line.
     private bool ShowOwnedLine => !(Model.PrimaryModule.Kind is DetailPrimaryModuleKind.Sequence or DetailPrimaryModuleKind.Episodes
             && Model.SequencePlacement is not null)

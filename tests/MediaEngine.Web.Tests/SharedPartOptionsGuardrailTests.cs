@@ -26,14 +26,44 @@ public sealed partial class SharedPartOptionsGuardrailTests
 
     private sealed record Declaration(string Part, string Name);
 
-    private static IReadOnlyList<Declaration> FindUnreadOptions()
+    [Fact]
+    public void AnOptionOnlyNamedInACommentOrAStringIsStillUnread()
+    {
+        var probe = new (string Part, string Text)[]
+        {
+            ("AppProbe", """
+                <span class="@Used">@($"{Interpolated}")</span>
+                @* Dense is mentioned in a Razor comment *@
+                <!-- Dense is mentioned in an HTML comment -->
+                @code {
+                    /// <summary>Sets Dense, which nothing reads.</summary>
+                    [Parameter] public bool Dense { get; set; }
+                    [Parameter] public string? Used { get; set; }
+                    [Parameter] public string? Interpolated { get; set; }
+                    /// <summary>Margin is also only talked about.</summary>
+                    [Parameter] public int Margin { get; set; }
+                    // Margin again, in a line comment.
+                    private const string Note = "Dense and Margin in a string, see https://example.test/Dense";
+                    /* Margin in a block comment */
+                }
+                """),
+        };
+
+        var offenders = FindUnreadOptions(probe).Select(option => $"{option.Part}.{option.Name}").Order(StringComparer.Ordinal).ToList();
+
+        Assert.Equal(["AppProbe.Dense", "AppProbe.Margin"], offenders);
+    }
+
+    private static IReadOnlyList<Declaration> FindUnreadOptions() =>
+        FindUnreadOptions(SharedSourceFiles().Select(path => (Path.GetFileNameWithoutExtension(path), File.ReadAllText(path))));
+
+    private static IReadOnlyList<Declaration> FindUnreadOptions(IEnumerable<(string Part, string Text)> files)
     {
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
         var declared = new Dictionary<string, List<(string Name, string Body)>>(StringComparer.Ordinal);
 
-        foreach (var path in SharedSourceFiles())
+        foreach (var (part, text) in files)
         {
-            var text = File.ReadAllText(path);
             var parameters = new List<(string Name, string Body)>();
             var body = text;
 
@@ -58,8 +88,7 @@ public sealed partial class SharedPartOptionsGuardrailTests
                 body = body.Replace(declaration, " ", StringComparison.Ordinal);
             }
 
-            var part = Path.GetFileNameWithoutExtension(path);
-            sources[part] = body;
+            sources[part] = WithoutCommentsAndPlainStrings(body);
             declared[part] = parameters;
         }
 
@@ -88,6 +117,133 @@ public sealed partial class SharedPartOptionsGuardrailTests
         while (changed);
 
         return unread.Select(item => new Declaration(item.Part, item.Name)).ToList();
+    }
+
+    /// <summary>
+    /// Blanks comments (Razor, HTML, line, block, doc) and plain string text so a comment or a message that merely names an
+    /// option cannot count as a read. Interpolated strings and attribute values holding an expression (<c>@Name</c>,
+    /// <c>@(...)</c>) stay, because they do read.
+    /// </summary>
+    private static string WithoutCommentsAndPlainStrings(string text)
+    {
+        var result = new System.Text.StringBuilder(text.Length);
+        var i = 0;
+        var inComponentTag = false;
+
+        while (i < text.Length)
+        {
+            if (Starts(text, i, "@*") && text.IndexOf("*@", i + 2, StringComparison.Ordinal) is var razorEnd and >= 0)
+            {
+                i = razorEnd + 2;
+            }
+            else if (Starts(text, i, "<!--") && text.IndexOf("-->", i + 4, StringComparison.Ordinal) is var htmlEnd and >= 0)
+            {
+                i = htmlEnd + 3;
+            }
+            else if (Starts(text, i, "/*") && text.IndexOf("*/", i + 2, StringComparison.Ordinal) is var blockEnd and >= 0)
+            {
+                i = blockEnd + 2;
+            }
+            else if (Starts(text, i, "//"))
+            {
+                while (i < text.Length && text[i] != '\n')
+                {
+                    i++;
+                }
+            }
+            else if (text[i] == '\'' && CharLiteralRegex().Match(text, i) is { Success: true, Index: var at } literal && at == i)
+            {
+                i += literal.Length;
+                result.Append("' '");
+            }
+            else if (text[i] == '"')
+            {
+                var end = EndOfString(text, i);
+                var interpolated = i > 0 && (text[i - 1] == '$' || (i > 1 && text[i - 2] == '$' && text[i - 1] == '@'));
+                var attributeValue = i > 1 && text[i - 1] == '=' && (char.IsLetterOrDigit(text[i - 2]) || text[i - 2] is '-' or '_' or ':');
+                var value = text[i..end];
+
+                // A value on a part's tag, or on a directive such as @onclick or @attributes, is an expression, not text.
+                var isExpression = attributeValue && (inComponentTag || value.Contains('@', StringComparison.Ordinal) || IsDirective(text, i - 1));
+                result.Append(interpolated || isExpression ? value : "\" \"");
+                i = end;
+            }
+            else
+            {
+                if (text[i] == '<' && i + 1 < text.Length)
+                {
+                    inComponentTag = char.IsAsciiLetterUpper(text[i + 1]);
+                }
+                else if (text[i] == '>')
+                {
+                    inComponentTag = false;
+                }
+
+                result.Append(text[i]);
+                i++;
+            }
+        }
+
+        return result.ToString();
+    }
+
+    private static bool IsDirective(string text, int equalsIndex)
+    {
+        var start = equalsIndex;
+        while (start > 0 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] is '-' or '_' or ':' or '.'))
+        {
+            start--;
+        }
+
+        return start > 0 && text[start - 1] == '@';
+    }
+
+    private static bool Starts(string text, int index, string token) => string.CompareOrdinal(text, index, token, 0, token.Length) == 0;
+
+    /// <summary>The index just past the string that opens at <paramref name="start"/>, with nested quotes inside <c>@(...)</c> respected.</summary>
+    private static int EndOfString(string text, int start)
+    {
+        if (Starts(text, start, "\"\"\""))
+        {
+            var raw = text.IndexOf("\"\"\"", start + 3, StringComparison.Ordinal);
+            return raw < 0 ? text.Length : raw + 3;
+        }
+
+        var verbatim = start > 0 && text[start - 1] == '@';
+        var depth = 0;
+        for (var i = start + 1; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c == '\\' && !verbatim)
+            {
+                i++;
+            }
+            else if (c == '"')
+            {
+                if (verbatim && i + 1 < text.Length && text[i + 1] == '"')
+                {
+                    i++;
+                }
+                else if (depth <= 0)
+                {
+                    return i + 1;
+                }
+                else
+                {
+                    i = EndOfString(text, i) - 1;
+                }
+            }
+            else if (c is '(' or '{' or '[')
+            {
+                depth++;
+            }
+            else if (c is ')' or '}' or ']')
+            {
+                depth--;
+            }
+        }
+
+        return text.Length;
     }
 
     private static bool IsRead(
@@ -187,6 +343,9 @@ public sealed partial class SharedPartOptionsGuardrailTests
 
     [GeneratedRegex(@"\[(?:Cascading)?Parameter[^\]]*\]\s*(?:\[[^\]]*\]\s*)*public\s+(?:virtual\s+|override\s+|required\s+)*[^;{=]+?\s(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\{\s*get\s*;\s*(?:set|init)\s*;\s*\}")]
     private static partial Regex ParameterRegex();
+
+    [GeneratedRegex(@"'(?:\\.[^']*|[^'\\])'")]
+    private static partial Regex CharLiteralRegex();
 
     [GeneratedRegex(@"^App[A-Z]")]
     private static partial Regex AppTypeNameRegex();
