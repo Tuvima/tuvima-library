@@ -516,6 +516,31 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
         return Task.FromResult(reclaimed);
     }
 
+    public Task<int> ReclaimLapsedLeasesAsync(TimeSpan heartbeatGrace, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var now = DateTimeOffset.UtcNow;
+        var cutoff = now.Subtract(heartbeatGrace);
+        using var conn = _db.CreateConnection();
+        // Only work a worker claimed (it holds a lease owner). Ingestion and plugin runs record stages without a lease, so they
+        // are never judged here. A lease that ran out is not enough: a worker that still reports progress keeps its job.
+        var reclaimed = conn.Execute("""
+            UPDATE media_operations
+            SET status = 'interrupted',
+                lease_owner = NULL,
+                lease_expires_at = NULL,
+                last_error = COALESCE(last_error, 'Interrupted operation reclaimed after its worker stopped reporting.'),
+                updated_at = @now
+            WHERE status IN ('leased','running')
+              AND lease_owner IS NOT NULL
+              AND lease_expires_at IS NOT NULL
+              AND lease_expires_at <= @now
+              AND (heartbeat_at IS NULL OR heartbeat_at <= @cutoff);
+            """,
+            new { now = now.ToString("O"), cutoff = cutoff.ToString("O") });
+        return Task.FromResult(reclaimed);
+    }
+
     public Task<IReadOnlyDictionary<string, int>> GetSummaryAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
