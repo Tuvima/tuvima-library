@@ -1,4 +1,4 @@
-@namespace MediaEngine.Web.Components.Shared
+@namespace MediaEngine.Web.Components.Listen
 @* A column of letters that jump a long list to a heading (the A to Z strip beside a phone list). A letter with nothing under it is
    shown faded and cannot be pressed. The strip owns its buttons and their styling, so the list using it needs no deep rules. *@
 <div class="app-letter-strip" role="group" aria-label="@AriaLabel">
@@ -6,11 +6,11 @@
     {
         var shown = letter;
         var present = Present.Contains(shown);
-        <button type="button"
-                class="@(present ? "app-letter-strip__letter" : "app-letter-strip__letter is-empty")"
-                disabled="@(!present)"
-                aria-label="@(LetterLabel is null ? shown : LetterLabel(shown))"
-                @onclick="@(() => OnSelect.InvokeAsync(shown))">@shown</button>
+        <AppNativeButton Type="button"
+                         Class="@(present ? "app-letter-strip__letter" : "app-letter-strip__letter is-empty")"
+                         Disabled="@(!present)"
+                         AriaLabel="@(LetterLabel is null ? shown : LetterLabel(shown))"
+                         OnClick="@(() => OnSelect.InvokeAsync(shown))">@shown</AppNativeButton>
     }
 </div>
 

@@ -11,8 +11,7 @@ public sealed class IngestionNoBatchesOnScreenGuardrailTests
     private static readonly string[] LivePageSources =
     [
         "Components/Settings/Libraries/LibraryStatusLine.razor",
-        "Components/Settings/IngestionMediaCard.razor",
-        "Components/Settings/IngestionFacetIndicators.razor",
+        "Components/Settings/IngestionMediaLabels.cs",
         "Components/Settings/IngestionNowText.cs",
         "Components/Settings/IngestionNowWindow.cs",
     ];

@@ -444,7 +444,6 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppChoiceCard` - an older choice card with a corner badge; a near-copy of `AppChoiceTile`.
 - `AppSegmentedControl` - two to five joined options where exactly one is on; use it for a view or mode, `AppTabs` for navigation.
 - `AppToggleChip` - a pill that is pressed or not; use it to switch a filter on and off.
-- `AppTickMenu` - a filter menu where several options can be ticked at once and the button reads the choice.
 - `AppLayoutSwitch` - the Cards or List switch of a list page, remembered on this device.
 
 ### Notes and states
@@ -471,10 +470,6 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppRowErrorBoundary` - wraps one row so a row that cannot be drawn shows a small notice instead of breaking the page.
 - `AppSaveBar` - the Save changes and Discard bar of a settings tab that keeps edits until saved.
 - `AppReorderBar` - the bar of a list's Reorder mode: a hint, Cancel and Save order.
-- `AppStateCard` - the state card of a plugin, integration, tester or the local AI engine, with status, switch and facts.
-- `AppMetricCard` - one big number with a label and optional tone; use it for a summary strip.
-- `AppStepIndicator` - numbered steps with the current one marked; only the proof page draws it today.
-- `AppChart` - a chart (donut, line, bar and others) drawn from a few series; used by one screen.
 
 ### Layout
 
@@ -522,7 +517,6 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppFilterRow` - the one row for a list's search, filters and sort; every control on one line.
 - `AppSearchFilterRow` - a search box with filter menus above a card list; a near-copy of `AppFilterRow`.
 - `AppDiscoveryFilterBar` - the search box, quick filters and advanced filters of a browse page.
-- `AppLetterStrip` - an A to Z strip that jumps a long list to a heading.
 - `AppRowMenu` - the 44 px "more" button of a row; a sheet on phones and a menu elsewhere.
 - `AppMenuItem` - one entry of a pop-out menu.
 - `AppOverflowMenu` - a button that opens a menu of actions over the page; use it when the menu content is custom.

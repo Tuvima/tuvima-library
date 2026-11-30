@@ -88,7 +88,7 @@
                         <AppMaterialIcon Icon="@SymbolFor(newest.Category)" Size="AppIconSize.Control20" />
                     </span>
                     <span class="activity-log__art" aria-hidden="true">
-                        <AppMediaArtwork ImageUrl="@newest.CoverUrl" AspectRatio="1 / 1" Alt="" FallbackIcon="@IngestionMediaCard.MediaIcon(newest.MediaType)" />
+                        <AppMediaArtwork ImageUrl="@newest.CoverUrl" AspectRatio="1 / 1" Alt="" FallbackIcon="@IngestionMediaLabels.MediaIcon(newest.MediaType)" />
                     </span>
                     <div class="activity-log__body">
                         <AppButton ButtonStyle="AppButtonStyle.Text"
@@ -144,7 +144,7 @@
             <span class="activity-log__art" aria-hidden="true">
                 @if (HasArt(entry))
                 {
-                    <AppMediaArtwork ImageUrl="@entry.CoverUrl" AspectRatio="1 / 1" Alt="" FallbackIcon="@IngestionMediaCard.MediaIcon(entry.MediaType)" />
+                    <AppMediaArtwork ImageUrl="@entry.CoverUrl" AspectRatio="1 / 1" Alt="" FallbackIcon="@IngestionMediaLabels.MediaIcon(entry.MediaType)" />
                 }
             </span>
             <div class="activity-log__body">
@@ -162,7 +162,7 @@
                         @* The type is an icon with its name as the tooltip and accessible name, the same icon the Now panel uses. *@
                         <AppTooltip Text="@TypeLabel(entry)" Placement="AppPlacement.Top">
                             <span class="activity-log__media-type" role="img" aria-label="@TypeLabel(entry)">
-                                <AppMaterialIcon Icon="@IngestionMediaCard.MediaIcon(entry.MediaType)" Size="AppIconSize.Control20" aria-hidden="true" />
+                                <AppMaterialIcon Icon="@IngestionMediaLabels.MediaIcon(entry.MediaType)" Size="AppIconSize.Control20" aria-hidden="true" />
                             </span>
                         </AppTooltip>
                     }
@@ -404,7 +404,7 @@
         ? _items
             .Select((entry, position) => (entry, position))
             .OrderBy(pair => string.IsNullOrWhiteSpace(pair.entry.MediaType) ? 1 : 0)
-            .ThenBy(pair => string.IsNullOrWhiteSpace(pair.entry.MediaType) ? string.Empty : IngestionMediaCard.FriendlyType(pair.entry.MediaType), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(pair => string.IsNullOrWhiteSpace(pair.entry.MediaType) ? string.Empty : IngestionMediaLabels.FriendlyType(pair.entry.MediaType), StringComparer.OrdinalIgnoreCase)
             .ThenBy(pair => pair.position)
             .Select(pair => pair.entry)
         : _items;
@@ -413,7 +413,7 @@
     private static bool HasArt(ActivityLogEntryDto entry) =>
         !string.IsNullOrWhiteSpace(entry.CoverUrl) || !string.IsNullOrWhiteSpace(entry.MediaType);
 
-    private static string TypeLabel(ActivityLogEntryDto entry) => IngestionMediaCard.FriendlyType(entry.MediaType);
+    private static string TypeLabel(ActivityLogEntryDto entry) => IngestionMediaLabels.FriendlyType(entry.MediaType);
 
     private static string NormalizeFilter(string? value) => value?.ToLowerInvariant() switch
     {
