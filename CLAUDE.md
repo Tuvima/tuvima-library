@@ -44,6 +44,7 @@ dotnet test MediaEngine.slnx --no-build
 | Run Engine, then Dashboard | `dotnet run --project src/MediaEngine.Api` (http://localhost:61495), `dotnet run --project src/MediaEngine.Web` (http://localhost:5016) |
 | Docs site | `pwsh -File scripts/docs/build-docs.ps1` (`-InstallDependencies` first time, Node 24) |
 | Wire snapshot refresh | `pwsh -File tools/Update-ContractFixtures.ps1` |
+| Engine snapshot refresh | `pwsh -File tools/Update-EngineSnapshots.ps1` |
 | Clean outputs | `pwsh -File tools/Clean-RepoOutputs.ps1` (after stopping Engine/Dashboard) |
 | Release your own build locks | `dotnet build-server shutdown`; stop this checkout's Engine/Dashboard/test processes with `pwsh -File tools/Stop-WorktreeDotnet.ps1` (never kill every `dotnet` process: other sessions may be running) |
 
