@@ -236,7 +236,6 @@ The rows a rescan rebuilds are not kept; the tables below say where a person's o
 | `unmatched_assets` | Files the Engine could not match, with when each is tried again and whether it was kept as it is. |
 | `retail_match_candidates` | Retail match candidates for an identification job. |
 | `wikidata_bridge_candidates` | Wikidata candidates for an identification job. |
-| `deferred_enrichment_queue` | Titles waiting for enrichment. |
 | `enrichment_refresh_schedule` | When each title is next refreshed. |
 | `ai_feature_artifacts` | Results of optional AI features. |
 | `review_queue` | Needs Review items; a rescan raises them again. |

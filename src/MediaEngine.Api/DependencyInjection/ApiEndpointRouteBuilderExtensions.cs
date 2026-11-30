@@ -94,7 +94,6 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapUniverseLoreEndpoints();
         app.MapCharacterEndpoints();
         app.MapCanonEndpoints();
-        app.MapDeferredEnrichmentEndpoints();
         app.MapLibraryItemEndpoints();
         app.MapExcludedFileEndpoints();
         app.MapItemCanonicalEndpoints();

@@ -58,13 +58,8 @@ public sealed class IngestionRealtimeContractTests
     }
 
     [Fact]
-    public void Pass2RetagAndStorageMaintenance_PreserveExistingWireFields()
+    public void RetagAndStorageMaintenance_PreserveExistingWireFields()
     {
-        AssertKeys(
-            new DeferredEnrichmentStatusResponse(3, true),
-            "pending_count",
-            "two_pass_enabled");
-
         AssertKeys(
             new RetagSweepStateResponse(
                 true,
