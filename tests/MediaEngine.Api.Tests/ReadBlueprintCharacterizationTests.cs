@@ -105,6 +105,47 @@ public sealed class ReadBlueprintCharacterizationTests : IDisposable
         Assert.Empty(segments);
     }
 
+    [Fact]
+    public async Task PersonPreferredHeadshots_UseThePreferredHeadshotPicture_AndNothingElse()
+    {
+        var withFile = Guid.NewGuid();
+        var withoutFile = Guid.NewGuid();
+        var notPreferred = Guid.NewGuid();
+        var otherPicture = Guid.NewGuid();
+        var noPicture = Guid.NewGuid();
+        var ownPath = Guid.NewGuid();
+        SeedPersonAsset(withFile, "Headshot", preferred: true, localPath: "C:/art/with-file.jpg");
+        SeedPersonAsset(withoutFile, "Headshot", preferred: true, localPath: null);
+        SeedPersonAsset(notPreferred, "Headshot", preferred: false, localPath: "C:/art/second-choice.jpg");
+        SeedPersonAsset(otherPicture, "Background", preferred: true, localPath: "C:/art/background.jpg");
+        SeedPersonAsset(ownPath, "Headshot", preferred: true, localPath: "C:/art/preferred.jpg");
+
+        var ids = new[] { withFile, withoutFile, notPreferred, otherPicture, noPicture, ownPath, withFile };
+        var headshots = await PersonPreferredHeadshots.LoadAsync(_db, ids);
+
+        // A picture of the person's own wins over the preferred Headshot; otherwise a preferred Headshot gives the person's face address.
+        Assert.StartsWith($"/persons/{withFile}/headshot", headshots.BuildUrl(withFile, null, null), StringComparison.Ordinal);
+        Assert.StartsWith($"/persons/{withoutFile}/headshot", headshots.BuildUrl(withoutFile, null, null), StringComparison.Ordinal);
+        Assert.Null(headshots.BuildUrl(notPreferred, null, null));
+        Assert.Null(headshots.BuildUrl(otherPicture, null, null));
+        Assert.Null(headshots.BuildUrl(noPicture, null, null));
+        Assert.StartsWith($"/persons/{ownPath}/headshot", headshots.BuildUrl(ownPath, "C:/own/path.jpg", null), StringComparison.Ordinal);
+
+        Assert.Same(PersonPreferredHeadshots.None, await PersonPreferredHeadshots.LoadAsync(_db, []));
+        Assert.Same(PersonPreferredHeadshots.None, await PersonPreferredHeadshots.LoadAsync(_db, [noPicture]));
+    }
+
+    private void SeedPersonAsset(Guid personId, string assetType, bool preferred, string? localPath)
+    {
+        using var conn = _db.CreateConnection();
+        conn.Execute(
+            """
+            INSERT INTO entity_assets (id, entity_id, entity_type, asset_type, local_image_path, is_preferred)
+            VALUES (@id, @personId, 'Person', @assetType, @localPath, @preferred);
+            """,
+            new { id = Guid.NewGuid(), personId, assetType, localPath, preferred = preferred ? 1 : 0 });
+    }
+
     private Guid SeedPlayed(Guid userId, string title, string mediaType, double progress, int minutesAgo, Guid? collectionId, string? series, string? author)
     {
         var workId = Guid.NewGuid();

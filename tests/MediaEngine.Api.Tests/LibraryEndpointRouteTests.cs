@@ -22,7 +22,7 @@ public sealed class LibraryEndpointRouteTests
 
         Assert.Contains("ILibraryOverviewReadService overviewReadService", source, StringComparison.Ordinal);
         Assert.Contains("overviewReadService.GetOverviewAggregatesAsync(ct)", source, StringComparison.Ordinal);
-        Assert.Contains("CountWorksAddedSinceAsync", serviceSource, StringComparison.Ordinal);
+        Assert.Contains("CountWorksAddedSince", serviceSource, StringComparison.Ordinal);
         Assert.Contains("FROM identity_jobs", serviceSource, StringComparison.Ordinal);
         Assert.Contains("PipelineSuccessRate = overview.PipelineSuccessRate", source, StringComparison.Ordinal);
     }

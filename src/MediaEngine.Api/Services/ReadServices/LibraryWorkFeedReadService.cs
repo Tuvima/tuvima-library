@@ -12,38 +12,41 @@ namespace MediaEngine.Api.Services.ReadServices;
 /// </summary>
 public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibraryWorkFeedReadService
 {
-    private readonly LibraryWorkFeedReadRepository _reads = new(db);
-
-    public async Task<PagedResponse<LibraryWorkListItemDto>> GetWorksAsync(
+    public Task<PagedResponse<LibraryWorkListItemDto>> GetWorksAsync(
         PagedRequest page,
         CancellationToken ct = default,
         IReadOnlySet<Guid>? allowedWorkIds = null)
     {
         ct.ThrowIfCancellationRequested();
-        var workRows = await _reads.ReadWorkRowsAsync(page.Limit, page.Offset, allowedWorkIds, ct).ConfigureAwait(false);
+        using var conn = db.CreateConnection();
+        var workRows = LibraryWorkFeedReadRepository.ReadWorkRows(conn, page.Limit, page.Offset, allowedWorkIds, ct);
 
         if (workRows.Count == 0)
         {
-            return new PagedResponse<LibraryWorkListItemDto>([], page.Offset, page.Limit, false);
+            return Task.FromResult(new PagedResponse<LibraryWorkListItemDto>([], page.Offset, page.Limit, false));
         }
 
-        var assetCanonicalValues = await LoadCanonicalValuesAsync(
+        var assetCanonicalValues = LoadCanonicalValues(
+            conn,
             workRows.Select(row => row.AssetId),
-            ct).ConfigureAwait(false);
-        var rootCanonicalValues = await LoadCanonicalValuesAsync(
+            ct);
+        var rootCanonicalValues = LoadCanonicalValues(
+            conn,
             workRows.Select(row => row.RootWorkId),
-            ct).ConfigureAwait(false);
-        var authorArrays = await LoadCanonicalArraysAsync(
+            ct);
+        var authorArrays = LoadCanonicalArrays(
+            conn,
             workRows.Select(row => row.RootWorkId),
             "author",
-            ct).ConfigureAwait(false);
+            ct);
 
         // A song's artist is a multi-valued field, so it lives in the arrays, not the scalar values (issue 1315). Without it a song read
         // from here (a hand-made playlist, the player bar, Now playing) showed no artist.
-        var artistArrays = await LoadCanonicalArraysAsync(
+        var artistArrays = LoadCanonicalArrays(
+            conn,
             workRows.SelectMany(row => new[] { row.AssetId, row.WorkId, row.RootWorkId }),
             "artist",
-            ct).ConfigureAwait(false);
+            ct);
 
         var items = workRows.Select(row => ComposeItem(
             row,
@@ -51,7 +54,7 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
             rootCanonicalValues,
             authorArrays,
             artistArrays)).ToList();
-        return PagedResponse<LibraryWorkListItemDto>.FromPage(items, page);
+        return Task.FromResult(PagedResponse<LibraryWorkListItemDto>.FromPage(items, page));
     }
 
     private static LibraryWorkListItemDto ComposeItem(
@@ -112,11 +115,12 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
         };
     }
 
-    private async Task<Dictionary<Guid, Dictionary<string, string>>> LoadCanonicalValuesAsync(
+    private static Dictionary<Guid, Dictionary<string, string>> LoadCanonicalValues(
+        System.Data.IDbConnection conn,
         IEnumerable<Guid> entityIds,
         CancellationToken ct)
     {
-        var rows = await _reads.LoadCanonicalValueRowsAsync(entityIds, ct).ConfigureAwait(false);
+        var rows = LibraryWorkFeedReadRepository.LoadCanonicalValueRows(conn, entityIds, ct);
 
         return rows
             .GroupBy(row => row.EntityId)
@@ -131,12 +135,13 @@ public sealed class LibraryWorkFeedReadService(IDatabaseConnection db) : ILibrar
                         StringComparer.OrdinalIgnoreCase));
     }
 
-    private async Task<Dictionary<Guid, List<string>>> LoadCanonicalArraysAsync(
+    private static Dictionary<Guid, List<string>> LoadCanonicalArrays(
+        System.Data.IDbConnection conn,
         IEnumerable<Guid> entityIds,
         string key,
         CancellationToken ct)
     {
-        var rows = await _reads.LoadCanonicalArrayRowsAsync(entityIds, key, ct).ConfigureAwait(false);
+        var rows = LibraryWorkFeedReadRepository.LoadCanonicalArrayRows(conn, entityIds, key, ct);
 
         return rows
             .GroupBy(row => row.EntityId)

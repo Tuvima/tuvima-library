@@ -114,7 +114,7 @@ public sealed class CreditReadGuardrailTests : IClassFixture<LibraryListFixture>
             {
                 // Only the library credits read (QueryLibraryCreditRowsAsync) is covered; the file's other reads are the follow-up remediation R2.
                 var start = text.IndexOf("Task<List<PersonLibraryCreditRow>> QueryLibraryCreditRowsAsync(", StringComparison.Ordinal);
-                var end = text.IndexOf("QueryCharacterRowsAsync(", start, StringComparison.Ordinal);
+                var end = start < 0 ? -1 : text.IndexOf("\n    public static ", start + 1, StringComparison.Ordinal);
                 Assert.True(start >= 0 && end > start, "QueryLibraryCreditRowsAsync was not found in PersonCreditReadRepository.cs.");
                 text = text[start..end];
             }

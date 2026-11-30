@@ -90,7 +90,12 @@ public sealed class ViewerAccessGuardrailTests
     [
         "GetPresenceBatchAsync", "GetPresenceCreditsAsync", "GetCreditedFilesAsync", "IPersonPresenceReadService", "IPersonAssetScopeReadService",
         "PersonPresenceReadService", "PersonAssetScopeReadService", "GetPresenceAsync", "GetCanonicalPersonIdsAsync", "GetCanonicalRoleCountsAsync",
+        CallerScopedCreditReader,
     ];
+
+    // The Storage blueprint that reads raw primary credits with no Vault filter of its own (mechanism "caller-scoped"). Naming it is reading
+    // credits: a file that names it must be a reviewed reader, and each must take the viewer's catalogue.
+    private const string CallerScopedCreditReader = "PersonLinkReadRepository";
 
     // ── Routes ────────────────────────────────────────────────────────────────────────────────────
 
@@ -283,6 +288,23 @@ public sealed class ViewerAccessGuardrailTests
     }
 
     [Fact]
+    public void TheSourceScanner_FlagsACallerOfTheRawCreditReader_ThatIsNotReviewedAsTakingTheViewersCatalogue()
+    {
+        const string reader = "src/MediaEngine.Storage/ReadServices/PersonLinkReadRepository.cs";
+        var offences = FindSourceOffences(
+        [
+            (reader, "FROM primary_person_media_credits"),
+            ("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; new PersonLinkReadRepository(db)"),
+            ("src/MediaEngine.Api/Endpoints/LeakyEndpoints.cs", "new PersonLinkReadRepository(db).GetPrimaryCredits();"),
+            ("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", "IViewerAccessService; PersonLinkReadRepository"),
+        ]);
+
+        Assert.Contains(offences, offence => offence.Contains("LeakyEndpoints.cs", StringComparison.Ordinal) && offence.Contains("PersonLinkReadRepository.cs", StringComparison.Ordinal));
+        Assert.Contains(offences, offence => offence.Contains("ContributorShelfReadService.cs", StringComparison.Ordinal) && offence.Contains("viewer's catalogue", StringComparison.Ordinal));
+        Assert.DoesNotContain(offences, offence => offence.StartsWith("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheRealSourceTree_IsScanned()
     {
         var files = ReadSourceFiles();
@@ -409,7 +431,8 @@ public sealed class ViewerAccessGuardrailTests
     private static List<string> FindSourceOffences(IEnumerable<(string Path, string Text)> files)
     {
         var offences = new List<string>();
-        foreach (var (path, text) in files)
+        var all = files.ToList();
+        foreach (var (path, text) in all)
         {
             var readsCredits = CreditRecords.Concat(PeopleReads).Any(token => text.Contains(token, StringComparison.Ordinal));
             if (readsCredits)
@@ -430,6 +453,19 @@ public sealed class ViewerAccessGuardrailTests
                          && !text.Contains("IDisplayProjectionReadService", StringComparison.Ordinal) && !text.Contains("IViewerAccessService", StringComparison.Ordinal))
                 {
                     offences.Add($"{path} is reviewed as scoped by a viewer-aware list but no longer mentions one");
+                }
+            }
+
+            if (ReviewedReaders.TryGetValue(path, out var callerScoped) && callerScoped.Mechanism == "caller-scoped")
+            {
+                // Its raw credit reads are only safe when every file that calls it keeps just what the viewer's catalogue may see.
+                foreach (var (otherPath, otherText) in all)
+                {
+                    if (otherPath != path && otherText.Contains(CallerScopedCreditReader, StringComparison.Ordinal)
+                        && !(ReviewedReaders.TryGetValue(otherPath, out var caller) && caller.Mechanism == "viewer-catalogue"))
+                    {
+                        offences.Add($"{otherPath} calls {path}, which reads raw credits with no Vault filter, but is not reviewed as taking the viewer's catalogue");
+                    }
                 }
             }
 

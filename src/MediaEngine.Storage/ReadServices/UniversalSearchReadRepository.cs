@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using MediaEngine.Storage.Contracts;
 
@@ -41,11 +42,10 @@ public sealed class UniversalSearchCollectionMemberRow
 public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
 {
     /// <summary>The characters whose name (or the name the user gave) contains the text.</summary>
-    public Task<List<Guid>> FindCharacterIdsMatchingAsync(string query, CancellationToken ct)
+    public static List<Guid> FindCharacterIdsMatching(IDbConnection conn, string query, CancellationToken ct)
     {
-        using var conn = db.CreateConnection();
         // A character the profile has not reached neither matches the search nor is named beside an actor ("Plays ...").
-        return Task.FromResult<List<Guid>>((conn.Query<Guid>(new CommandDefinition(
+        return (conn.Query<Guid>(new CommandDefinition(
             """
             SELECT entity.id
               FROM fictional_entities entity
@@ -53,18 +53,18 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
              WHERE COALESCE(NULLIF(user.label, ''), entity.label) LIKE @Like COLLATE NOCASE;
             """,
             new { Like = $"%{query}%" },
-            cancellationToken: ct))).ToList());
+            cancellationToken: ct))).ToList();
     }
 
     /// <summary>The people the text matches (by name or by a character they play) who are credited on a file the caller may see.</summary>
-    public Task<List<PersonSearchRow>> SearchPeopleAsync(
+    public static List<PersonSearchRow> SearchPeople(
+        IDbConnection conn,
         string query,
         int limit,
         IReadOnlyCollection<Guid> allowedAssetIds,
         IReadOnlyCollection<Guid> hiddenCharacterIds,
         CancellationToken ct)
     {
-        using var conn = db.CreateConnection();
         // Credits are worked out only for the files that could credit the people the text matches (never for the whole
         // library), and the files the caller may see arrive as one JSON list, not one value per file.
         var candidateAssetsCte = PersonCreditSql.CandidateAssetsCte(
@@ -75,7 +75,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
             "people_credit_rows",
             "SELECT asset_id FROM people_candidate_assets",
             "pr_");
-        return Task.FromResult<List<PersonSearchRow>>((conn.Query<PersonSearchRow>(new CommandDefinition(
+        return (conn.Query<PersonSearchRow>(new CommandDefinition(
             $"""
             WITH matched_people AS MATERIALIZED (
                 SELECT p.id, p.name, p.wikidata_qid
@@ -148,7 +148,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
                     ? hiddenCharacterIds.Select(GuidSql.ToBlob).ToArray()
                     : [GuidSql.ToBlob(Guid.Empty)],
             },
-            cancellationToken: ct))).AsList());
+            cancellationToken: ct))).AsList();
     }
 
     /// <summary>The collections the text matches that the profile may open and that hold a Work the caller may see.</summary>

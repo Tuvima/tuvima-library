@@ -10,13 +10,22 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class QueryTextAllowListGuardrailTests
 {
-    // Statements as they are written in this codebase: upper-case keywords in a string. Comment lines are ignored.
+    // Statements as they are written in this codebase: upper-case keywords in a string. The whole file is matched, so a statement whose
+    // keywords sit on different lines (UPDATE table, then SET on the next line) is still found. Comments are removed first.
     private static readonly Regex QueryText = new(
-        @"\b(SELECT|INSERT INTO|INSERT OR|DELETE FROM|WITH RECURSIVE)\b|UPDATE\s+\w+\s+SET",
+        @"\b(SELECT|INSERT\s+INTO|INSERT\s+OR|DELETE\s+FROM|WITH\s+RECURSIVE)\b|\bUPDATE\s+\w+\s+SET\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    // Whole-line comments (// and ///) and block comments. A // inside a string, such as a web address, is left alone.
+    private static readonly Regex Comments = new(
+        @"^[ \t]*//[^\n]*$|/\*.*?\*/",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline);
 
     // The number of files that waited to move when the list was recorded (the ratchet: it is only ever lowered).
     private const int WaitingToMoveCeiling = 55;
+
+    // The ceiling recorded when group 1 (ReadServices) moved. The ceiling may be lowered as groups move, never raised above this.
+    private const int CeilingAfterGroup1 = 55;
 
     // Permanent exceptions: developer support only (Development-only tools and the ingestion baseline tool). Each says why it may hold query text.
     private static readonly Dictionary<string, string> DeveloperSupport = new(StringComparer.Ordinal)
@@ -28,6 +37,7 @@ public sealed class QueryTextAllowListGuardrailTests
         ["src/MediaEngine.Api/DevSupport/ContributorEditionRepair.cs"] = "a Development-only repair tool for sample data",
         ["src/MediaEngine.Api/DevSupport/DevHarnessResetService.cs"] = "the Development reset lists and empties every table by name",
         ["src/MediaEngine.Api/DevSupport/IntegrationTestEndpoints.cs"] = "Development-only test actions that seed and inspect the data store",
+        ["src/MediaEngine.Api/DevSupport/MediaOperationDevEndpoints.cs"] = "Development-only actions that age a media operation's lease so the stalled-work paths can be tried",
         ["src/MediaEngine.Api/DevSupport/RealMediaAudit.cs"] = "the real-media audit tool reads the data store of a real-media run",
         ["src/MediaEngine.Api/DevSupport/RealMediaHarness.cs"] = "the real-media run harness reads and resets the data store of a run",
         ["src/MediaEngine.Api/DevSupport/RealMediaRepair.cs"] = "a Development-only repair tool for real-media runs",
@@ -141,6 +151,38 @@ public sealed class QueryTextAllowListGuardrailTests
     }
 
     [Fact]
+    public void TheCeilingOnlyGoesDown()
+    {
+        Assert.True(
+            WaitingToMoveCeiling <= CeilingAfterGroup1,
+            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1 and may only be lowered.");
+    }
+
+    [Theory]
+    [InlineData("var sql = \"SELECT id FROM works\";")]
+    [InlineData("var sql = \"UPDATE works\r\n    SET title = @title\";")]
+    [InlineData("var sql = \"UPDATE works\n    SET title = @title\";")]
+    [InlineData("var sql = \"\"\"\n    DELETE\n    FROM works\n    \"\"\";")]
+    [InlineData("var sql = \"INSERT\n INTO works (id) VALUES (1)\";")]
+    [InlineData("var sql = \"WITH RECURSIVE tree AS (SELECT 1) SELECT * FROM tree\";")]
+    [InlineData("var x = 1; // fine\nvar sql = \"SELECT 1\";")]
+    public void TheScanner_FindsQueryText_EvenWhenTheKeywordsSitOnDifferentLines(string source)
+    {
+        Assert.True(HoldsQueryText(source), source);
+    }
+
+    [Theory]
+    [InlineData("// SELECT id FROM works\nvar x = 1;")]
+    [InlineData("/// <summary>Runs UPDATE works SET title.</summary>\npublic void A() { }")]
+    [InlineData("/* DELETE FROM works */ var x = 1;")]
+    [InlineData("var url = \"https://example.test/select\"; var update = 1;")]
+    [InlineData("var x = \"Select a profile\";")]
+    public void TheScanner_IgnoresCommentsAndOrdinaryWords(string source)
+    {
+        Assert.False(HoldsQueryText(source), source);
+    }
+
+    [Fact]
     public void OnlyDeveloperSupportIsAPermanentException()
     {
         var outside = DeveloperSupport.Keys.Where(file => !file.StartsWith("src/MediaEngine.Api/DevSupport/", StringComparison.Ordinal)).ToList();
@@ -159,6 +201,9 @@ public sealed class QueryTextAllowListGuardrailTests
         Assert.True(holding.Count == 0, "Read services call read blueprints in src/MediaEngine.Storage:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
     }
 
+    private static bool HoldsQueryText(string source) =>
+        QueryText.IsMatch(Comments.Replace(source.Replace("\r\n", "\n", StringComparison.Ordinal), string.Empty));
+
     private static IReadOnlyList<string> FilesHoldingQueryText()
     {
         var root = FindRepoRoot();
@@ -172,9 +217,7 @@ public sealed class QueryTextAllowListGuardrailTests
                 continue;
             }
 
-            var holds = File.ReadLines(path)
-                .Any(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && QueryText.IsMatch(line));
-            if (holds)
+            if (HoldsQueryText(File.ReadAllText(path)))
             {
                 found.Add(relative);
             }
