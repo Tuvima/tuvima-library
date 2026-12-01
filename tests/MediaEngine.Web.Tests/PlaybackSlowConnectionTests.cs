@@ -182,4 +182,22 @@ public sealed class PlaybackSlowConnectionTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new PlayerStateDto()) });
         }
     }
+    [Theory]
+    [InlineData("fragLoadTimeOut", true)]
+    [InlineData("levelLoadTimeOut", true)]
+    [InlineData("bufferStalledError", true)]
+    [InlineData("fragLoadError", false)]
+    [InlineData("manifestParsingError", false)]
+    [InlineData(null, false)]
+    public void APlayerErrorCausedByPiecesArrivingTooSlowly_IsTheConnection_NotTheFile(string? detail, bool slow)
+        => Assert.Equal(slow, VideoSlowConnectionRule.IsSlowLinkError(detail));
+
+    [Fact]
+    public void AfterASlowLinkError_TheSpeedToldToTheEngineIsBelowTheFilmsBitrate()
+    {
+        Assert.Equal(4.8, VideoSlowConnectionRule.SpeedAfterSlowLinkError(20, 8000)!.Value, 3);
+        Assert.Equal(2.5, VideoSlowConnectionRule.SpeedAfterSlowLinkError(2.5, 8000)!.Value, 3);
+        Assert.Equal(4.8, VideoSlowConnectionRule.SpeedAfterSlowLinkError(null, 8000)!.Value, 3);
+        Assert.Null(VideoSlowConnectionRule.SpeedAfterSlowLinkError(2, null));
+    }
 }

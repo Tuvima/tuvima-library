@@ -348,6 +348,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.True(PlayerService.StopIsForSomethingGone(state, Stop("device-a", Guid.NewGuid())));
         // A remote control names no item and still stops the holder.
         Assert.False(PlayerService.StopIsForSomethingGone(state, Stop("remote", null)));
+        // A closing player that names its film leaves the shared player alone when a different film is on it.
+        Assert.True(PlayerService.StopIsForSomethingGone(state, new PlayerCommandRequestDto { DeviceId = "device-a", Command = PlayerCommands.Stop, AssetId = Guid.NewGuid() }));
     }
 
     [Fact]
