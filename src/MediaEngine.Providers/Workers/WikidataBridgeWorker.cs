@@ -1,19 +1,8 @@
-using System.Collections.Concurrent;
-using MediaEngine.Domain;
-using MediaEngine.Domain.Configuration;
-using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Domain.Services;
-using MediaEngine.Intelligence.Contracts;
-using MediaEngine.Providers.Adapters;
-using MediaEngine.Providers.Contracts;
-using MediaEngine.Providers.Helpers;
-using MediaEngine.Providers.Models;
-using MediaEngine.Providers.Services;
-using Microsoft.Extensions.Logging;
-using Tuvima.Wikidata;
+using MediaEngine.Domain.Models;
+using MediaEngine.Providers.Workers.WikidataBridge;
 
 namespace MediaEngine.Providers.Workers;
 
@@ -28,122 +17,29 @@ namespace MediaEngine.Providers.Workers;
 /// eligible for review or later recheck.
 ///
 /// This is a plain service — the Api layer wraps it in a <c>BackgroundService</c>.
+/// Each step of the stage is its own part in <c>Workers/WikidataBridge</c> (health pass WP20); this class
+/// is the public surface that hands a poll, a single job, a manual fetch or a preview to the part that owns it.
 /// </summary>
-public sealed partial class WikidataBridgeWorker
+public sealed class WikidataBridgeWorker
 {
-    private readonly IIdentityJobRepository _jobRepo;
-    private readonly IExternalLookupGuard _lookupGuard;
-    private readonly IWikidataCandidateRepository _candidateRepo;
-    private readonly StageOutcomeFactory _outcomeFactory;
-    private readonly TimelineRecorder _timeline;
-    private readonly BridgeIdHelper _bridgeIdHelper;
-    private readonly IEnumerable<IExternalMetadataProvider> _providers;
-    private readonly IBridgeIdRepository _bridgeIdRepo;
-    private readonly IMetadataClaimRepository _claimRepo;
-    private readonly ICanonicalValueRepository _canonicalRepo;
-    private readonly ICanonicalValueArrayRepository _arrayRepo;
-    private readonly IScoringEngine _scoringEngine;
-    private readonly IConfigurationLoader _configLoader;
-    private readonly IPipelineExecutionSnapshotProvider _configurationSnapshots;
-    private readonly IWorkRepository _workRepo;
-    private readonly WorkClaimRouter _claimRouter;
-    private readonly CatalogUpsertService _catalogUpsert;
-    private readonly PostPipelineService _postPipeline;
-    private readonly PersonEnrichmentWorker _personEnrichment;
-    private readonly WikidataSeriesManifestHydrationService _seriesManifestHydration;
-    private readonly CoverArtWorker _coverArt;
-    private readonly CollectionFinalizationService _collectionFinalization;
-    private readonly IWorkIdentityReconciliationService _workIdentityReconciliation;
     private readonly IEnrichmentConcurrencyLimiter _concurrency;
-    private readonly IMediaOperationTracker _operationTracker;
-    private readonly IEntityCapabilityStateRepository _capabilityStates;
-    private readonly IRetailMatchScoringService _retailMatchScoring;
-    private readonly IImageEnrichmentService _imageEnrichment;
-    private readonly IItemCanonicalRepository _itemCanonical;
-    private readonly ILogger<WikidataBridgeWorker> _logger;
-
-    /// <summary>
-    /// Series-level answers for comic issues, shared by every issue of the same run so the answer never depends on which
-    /// issue reached Wikidata first or which issues shared a batch. Only found answers are kept.
-    /// </summary>
-    private readonly ConcurrentDictionary<string, WikidataResolveResult> _comicSeriesRollups = new(StringComparer.Ordinal);
-
-    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(60);
-
-    /// <summary>
-    /// Cross-job batching window. Sourced from
-    /// <c>config/core.json → pipeline.lease_sizes.wikidata</c> at construction time.
-    /// Larger values mean more jobs share a single Wikidata reconciliation call
-    /// (one call per unique album/show, one call per unique bridge ID).
-    /// </summary>
+    private readonly BridgeBatchPoller _poller;
+    private readonly BridgeSingleJobResolver _singleJob;
+    private readonly BridgeManualPropertyFetch _propertyFetch;
+    private readonly BridgeMatchPreview _preview;
 
     public WikidataBridgeWorker(
-        IIdentityJobRepository jobRepo,
-        IWikidataCandidateRepository candidateRepo,
-        StageOutcomeFactory outcomeFactory,
-        TimelineRecorder timeline,
-        BridgeIdHelper bridgeIdHelper,
-        IEnumerable<IExternalMetadataProvider> providers,
-        IBridgeIdRepository bridgeIdRepo,
-        IMetadataClaimRepository claimRepo,
-        ICanonicalValueRepository canonicalRepo,
-        IScoringEngine scoringEngine,
-        IConfigurationLoader configLoader,
-        IWorkRepository workRepo,
-        WorkClaimRouter claimRouter,
-        CatalogUpsertService catalogUpsert,
-        PostPipelineService postPipeline,
-        CoverArtWorker coverArt,
-        ILogger<WikidataBridgeWorker> logger,
         IEnrichmentConcurrencyLimiter concurrencyLimiter,
-        ICanonicalValueArrayRepository arrayRepo,
-        WikidataSeriesManifestHydrationService seriesManifestHydration,
-        PersonEnrichmentWorker personEnrichment,
-        IMediaOperationTracker operationTracker,
-        IEntityCapabilityStateRepository capabilityStates,
-        CollectionFinalizationService collectionFinalization,
-        IWorkIdentityReconciliationService workIdentityReconciliation,
-        IPipelineExecutionSnapshotProvider configurationSnapshots,
-        IRetailMatchScoringService retailMatchScoring,
-        IImageEnrichmentService imageEnrichment,
-        IExternalLookupGuard lookupGuard,
-        IItemCanonicalRepository itemCanonical)
+        BridgeBatchPoller poller,
+        BridgeSingleJobResolver singleJob,
+        BridgeManualPropertyFetch propertyFetch,
+        BridgeMatchPreview preview)
     {
-        // Every helper is required (health pass WP5): a missing one fails when the Engine starts instead of this worker quietly
-        // skipping people, artwork, collections, operation tracking or the outside-lookup guard.
-        _lookupGuard = lookupGuard;
-        _itemCanonical = itemCanonical;
-        _jobRepo = jobRepo;
-        _candidateRepo = candidateRepo;
-        _outcomeFactory = outcomeFactory;
-        _timeline = timeline;
-        _bridgeIdHelper = bridgeIdHelper;
-        _providers = providers;
-        _bridgeIdRepo = bridgeIdRepo;
-        _claimRepo = claimRepo;
-        _canonicalRepo = canonicalRepo;
-        _arrayRepo = arrayRepo;
-        _scoringEngine = scoringEngine;
-        _configLoader = configLoader;
-        _configurationSnapshots = configurationSnapshots;
-        _workRepo = workRepo;
-        _claimRouter = claimRouter;
-        _catalogUpsert = catalogUpsert;
-        _postPipeline = postPipeline;
-        _personEnrichment = personEnrichment;
-        _seriesManifestHydration = seriesManifestHydration;
-        _coverArt = coverArt;
-        _collectionFinalization = collectionFinalization;
-        _workIdentityReconciliation = workIdentityReconciliation;
-        _logger = logger;
         _concurrency = concurrencyLimiter;
-        _operationTracker = operationTracker;
-        _capabilityStates = capabilityStates;
-        _retailMatchScoring = retailMatchScoring;
-        _imageEnrichment = imageEnrichment;
-
-        // Lease size is read once at construction. A restart applies any
-        // config change — same lifetime as every other CoreConfiguration value.
+        _poller = poller;
+        _singleJob = singleJob;
+        _propertyFetch = propertyFetch;
+        _preview = preview;
     }
 
     /// <summary>
@@ -159,7 +55,7 @@ public sealed partial class WikidataBridgeWorker
     ///   Phase 3 — Build job contexts: assemble per-job working DTOs and
     ///             compute the grouping key (bridge signature or title+author).
     ///   Phase 4 — Resolve QIDs: a single
-    ///             <see cref="ReconciliationAdapter.ResolveBatchAsync"/> call.
+    ///             <see cref="Adapters.ReconciliationAdapter.ResolveBatchAsync"/> call.
     ///             The adapter internally groups by music album, primary bridge
     ///             ID, and text signature so N jobs produce far fewer than N
     ///             Wikidata calls.
@@ -173,16 +69,31 @@ public sealed partial class WikidataBridgeWorker
     public Task<int> PollAsync(CancellationToken ct) =>
         _concurrency.RunAsync(
             EnrichmentWorkKind.Wikidata,
-            PollCoreAsync,
+            _poller.PollCoreAsync,
             ct);
 
-    internal static bool ShouldResetBatchAfterFailure(Exception exception, CancellationToken ct) =>
-        exception is not OperationCanceledException || !ct.IsCancellationRequested;
+    /// <summary>
+    /// Processes a single identity job synchronously — used by
+    /// <see cref="Services.SynchronousIdentityPipelineService"/> when a single asset needs
+    /// Stage 2 resolution without waiting for the next background poll.
+    /// </summary>
+    internal Task ProcessJobAsync(IdentityJob job, CancellationToken ct) => _singleJob.ProcessJobAsync(job, ct);
 
-    private PipelineExecutionSnapshot GetExecutionSnapshot() =>
-        _configurationSnapshots.Current;
+    /// <summary>
+    /// Fetches full Wikidata properties for an already-resolved QID and persists
+    /// claims + canonical values. Called by the synchronous pipeline when the
+    /// user manually selects a QID (bypassing normal Stage 2 resolution).
+    /// </summary>
+    internal Task FetchAndPersistPropertiesAsync(Guid entityId, string qid, string mediaTypeStr, CancellationToken ct) =>
+        _propertyFetch.FetchAndPersistPropertiesAsync(entityId, qid, mediaTypeStr, ct);
 
-    private int GetBatchSize() =>
-        Math.Max(1, GetExecutionSnapshot().Core.Pipeline.LeaseSizes.Wikidata);
-
+    /// <summary>Runs an entity-scoped, read-only preview through the exact Stage 2 resolver used by automatic ingestion.</summary>
+    internal Task<SearchUniverseResult> PreviewCandidatesAsync(
+        Guid entityId,
+        string requestedMediaType,
+        string? queryOverride,
+        IReadOnlyDictionary<string, string>? evidenceOverrides,
+        int maxCandidates,
+        CancellationToken ct = default) =>
+        _preview.PreviewCandidatesAsync(entityId, requestedMediaType, queryOverride, evidenceOverrides, maxCandidates, ct);
 }

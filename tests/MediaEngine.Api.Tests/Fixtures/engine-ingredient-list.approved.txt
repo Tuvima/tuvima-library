@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1152 registrations
+# 1169 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -970,6 +970,23 @@ Singleton MediaEngine.Providers.Workers.Retail.RetailTvBatch -> MediaEngine.Prov
 Singleton MediaEngine.Providers.Workers.Retail.TvEpisodeRangeLinker -> MediaEngine.Providers.Workers.Retail.TvEpisodeRangeLinker
 Singleton MediaEngine.Providers.Workers.RetailMatchWorker -> MediaEngine.Providers.Workers.RetailMatchWorker
 Singleton MediaEngine.Providers.Workers.TextTrackEnrichmentWorker -> MediaEngine.Providers.Workers.TextTrackEnrichmentWorker
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeBatchFinisher -> MediaEngine.Providers.Workers.WikidataBridge.BridgeBatchFinisher
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeBatchPoller -> MediaEngine.Providers.Workers.WikidataBridge.BridgeBatchPoller
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeBatchResolver -> MediaEngine.Providers.Workers.WikidataBridge.BridgeBatchResolver
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeClaimWriter -> MediaEngine.Providers.Workers.WikidataBridge.BridgeClaimWriter
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeContextLoader -> MediaEngine.Providers.Workers.WikidataBridge.BridgeContextLoader
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeFallbackResolvers -> MediaEngine.Providers.Workers.WikidataBridge.BridgeFallbackResolvers
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeIdentityDecisions -> MediaEngine.Providers.Workers.WikidataBridge.BridgeIdentityDecisions
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeJobFinalizer -> MediaEngine.Providers.Workers.WikidataBridge.BridgeJobFinalizer
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeManualPropertyFetch -> MediaEngine.Providers.Workers.WikidataBridge.BridgeManualPropertyFetch
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeMatchPreview -> MediaEngine.Providers.Workers.WikidataBridge.BridgeMatchPreview
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeOperationRecorder -> MediaEngine.Providers.Workers.WikidataBridge.BridgeOperationRecorder
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeQidFollowUp -> MediaEngine.Providers.Workers.WikidataBridge.BridgeQidFollowUp
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeResolutionSettings -> MediaEngine.Providers.Workers.WikidataBridge.BridgeResolutionSettings
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeRetainedIdentity -> MediaEngine.Providers.Workers.WikidataBridge.BridgeRetainedIdentity
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeSingleJobResolver -> MediaEngine.Providers.Workers.WikidataBridge.BridgeSingleJobResolver
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeStructuredDiscovery -> MediaEngine.Providers.Workers.WikidataBridge.BridgeStructuredDiscovery
+Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeWorkRouter -> MediaEngine.Providers.Workers.WikidataBridge.BridgeWorkRouter
 Singleton MediaEngine.Providers.Workers.WikidataBridgeWorker -> MediaEngine.Providers.Workers.WikidataBridgeWorker
 Singleton MediaEngine.Storage.AccountRepository -> MediaEngine.Storage.AccountRepository
 Singleton MediaEngine.Storage.ApplicationWebhookRepository -> MediaEngine.Storage.ApplicationWebhookRepository
