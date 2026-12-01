@@ -938,6 +938,7 @@
             _keyboardFocused = false;
         }
         _chromeModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/playback-chrome.js");
+        var firstPresentation = _presentationModule is null;
         _presentationModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/video-presentation.js");
         _touchModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/video-touch.js");
         _mediaSessionModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/playback-media-session.js");
@@ -955,6 +956,8 @@
         }
         if (_presentationModule is not null)
         {
+            // What the browser says its own connection speed is (null when it does not say, or says it is fast); it applies to the next manifest request.
+            if (firstPresentation && Playback.MeasuredConnectionMbps is null && await _presentationModule.InvokeAsync<double?>("connectionDownlink") is { } downlink) Playback.ReportMeasuredConnection(downlink);
             await _presentationModule.InvokeVoidAsync("attach", _hostRef, _videoRef, _selfReference);
             await _presentationModule.InvokeVoidAsync("update", _hostRef, _endCard.Visible);
         }
@@ -1219,6 +1222,29 @@
                 HasNextEpisode: EligibleNextEpisode is not null, VaultLocked: !Nsfw.Unlocked))
             : null;
         await _mediaSessionModule.InvokeVoidAsync("videoMetadata", metadata);
+    }
+    // Slow-connection pictures (issue 1489): the browser says the film keeps stalling. The measured speed goes to the controller so the next manifest request
+    // carries it, and the film restarts at the same second so the Engine can send a smaller picture. At most one restart per film in 90 seconds.
+    private Guid? _slowRestartAsset;
+    private long _slowRestartTick;
+    [JSInvokable] public async Task HandleSlowConnection(Guid profileId, Guid workId, Guid assetId, long requestVersion,
+        double? hlsMbps, double? bufferedSecondsPerSecond, double? transferMbps)
+    {
+        var identity = new VideoPlaybackIdentity(profileId, workId, assetId, requestVersion);
+        if (_disposed || _closingPlayer || !identity.IsCurrent(Playback) || Playback.Phase is PlaybackPhase.Loading or PlaybackPhase.Error
+            || Playback.CurrentWaiting is not null || Playback.CurrentManifest is not { } manifest || manifest.HlsStatus == "preparing") return;
+        if (VideoSlowConnectionRule.SpeedMbps(hlsMbps, bufferedSecondsPerSecond, manifest.SourceBitrateKbps, transferMbps) is not { } speed) return;
+        Playback.ReportMeasuredConnection(speed);
+        TimeSpan? since = _slowRestartAsset == assetId ? TimeSpan.FromMilliseconds(Environment.TickCount64 - _slowRestartTick) : null;
+        if (!VideoSlowConnectionRule.ShouldRestart(speed, manifest.SourceBitrateKbps, since)) return;
+        _slowRestartAsset = assetId;
+        _slowRestartTick = Environment.TickCount64;
+        try { await Playback.RestartVideoAtAsync(Playback.CurrentTimeSeconds, _lifetimeCancellation.Token); }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+        {
+            // Best effort: the film keeps playing as it was.
+            Logger.LogDebug(exception, "The video could not be restarted for a slow connection.");
+        }
     }
     [JSInvokable] public Task HandleNativeVideoEnded(Guid profileId, Guid workId, Guid assetId, long requestVersion)
     {

@@ -3096,11 +3096,36 @@ public sealed partial class PlaybackSessionController
             ToConnectionContext());
     }
 
+    // The speed this browser measured (or the browser itself reported) for its own connection, in megabits per second. In memory only: it
+    // lasts as long as this browser session and is never saved.
+    private double? _measuredConnectionMbps;
+
+    /// <summary>The speed this browser measured for its connection, or null when it has not reported one.</summary>
+    public double? MeasuredConnectionMbps => _measuredConnectionMbps;
+
+    /// <summary>
+    /// Keeps the connection speed the browser measured (slow-connection pictures, issue 1489). Every manifest request that follows tells the
+    /// Engine this speed in place of the client's own estimate, so the Engine can send a picture that fits. A value that is not a real speed
+    /// (not a number, or outside 0.1 to 100000) is ignored and the previous value stays.
+    /// </summary>
+    public void ReportMeasuredConnection(double megabitsPerSecond)
+    {
+        if (!double.IsFinite(megabitsPerSecond) || megabitsPerSecond < MinMeasuredConnectionMbps || megabitsPerSecond > MaxMeasuredConnectionMbps)
+        {
+            return;
+        }
+
+        _measuredConnectionMbps = megabitsPerSecond;
+    }
+
+    private const double MinMeasuredConnectionMbps = 0.1;
+    private const double MaxMeasuredConnectionMbps = 100_000;
+
     private PlaybackConnectionContextDto ToConnectionContext() => new()
     {
         ConnectionPath = _clientContext.ConnectionPath,
         RemoteConnectivityProvider = _clientContext.RemoteConnectivityProvider,
-        EstimatedBandwidthMbps = _clientContext.EstimatedBandwidthMbps,
+        EstimatedBandwidthMbps = _measuredConnectionMbps ?? _clientContext.EstimatedBandwidthMbps,
         LatencyMs = _clientContext.LatencyMs,
         RoomId = _clientContext.RoomId,
     };
