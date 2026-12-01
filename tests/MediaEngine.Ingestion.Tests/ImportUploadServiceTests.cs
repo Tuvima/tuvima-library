@@ -711,7 +711,7 @@ public sealed class ImportUploadServiceTests : IDisposable
     }
 
     private static bool IsIgnoredScanFile(string path) =>
-        (bool)typeof(IngestionEngine).GetMethod("IsIgnoredScanFile", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [path])!;
+        (bool)typeof(IngestionEngine).Assembly.GetType("MediaEngine.Ingestion.Pipeline.ScanFileRules")!.GetMethod("IsIgnoredScanFile", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [path])!;
 
     private sealed class RecordingIngestionEngine : IIngestionEngine
     {
@@ -728,8 +728,6 @@ public sealed class ImportUploadServiceTests : IDisposable
         public void Start() => throw new NotSupportedException();
 
         public Task StopAsync(CancellationToken ct = default) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<PendingOperation>> DryRunAsync(string rootPath, CancellationToken ct = default) => throw new NotSupportedException();
 
         public Task ScanDirectory(string directory, bool includeSubdirectories = true, CancellationToken ct = default) => throw new NotSupportedException();
 

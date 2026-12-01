@@ -1,252 +1,45 @@
 using System.Text.Json;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
-using MediaEngine.Domain.Aggregates;
-using MediaEngine.Domain.Capabilities;
-using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Detection;
-using MediaEngine.Ingestion.Models;
-using MediaEngine.Ingestion.Pipeline;
-using MediaEngine.Ingestion.Services;
-using MediaEngine.Intelligence.Contracts;
-using MediaEngine.Intelligence.Models;
 using MediaEngine.Processors.Contracts;
-using MediaEngine.Providers.Contracts;
-using MediaEngine.Providers.Helpers;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
-namespace MediaEngine.Ingestion;
+namespace MediaEngine.Ingestion.Pipeline;
 
-public sealed partial class IngestionEngine
+/// <summary>The third step: reads the file, adds what its path and any NFO file say, cleans the title and quarantines a corrupt file.</summary>
+public sealed class ProcessStage
 {
-    public async Task<FileMetadataRereadResult> RereadAssetMetadataAsync(
-        Guid assetId,
-        CancellationToken ct = default)
+    private readonly IProcessorRouter _processors;
+    private readonly IIngestionLogRepository _ingestionLog;
+    private readonly ILogger<IngestionEngine> _logger;
+    private readonly ISmartLabeler _smartLabeler;
+    private readonly IItemExtrasScanner _extrasScanner;
+    private readonly IngestionOperations _ops;
+
+    public ProcessStage(
+        IProcessorRouter processors,
+        IIngestionLogRepository ingestionLog,
+        ILogger<IngestionEngine> logger,
+        ISmartLabeler smartLabeler,
+        IItemExtrasScanner extrasScanner,
+        IngestionOperations ops)
     {
-        var asset = await _assetRepo.FindByIdAsync(assetId, ct).ConfigureAwait(false);
-        if (asset is null)
-        {
-            return new(assetId, "AssetMissing", false, false, "The library asset could not be found.");
-        }
-
-        var path = asset.FilePathRoot;
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-        {
-            return new(assetId, "FileUnavailable", false, false, "The media file is currently unavailable.");
-        }
-
-        var hash = await ComputeHashWithCacheAsync(path, ct).ConfigureAwait(false);
-        var changed = !string.Equals(asset.ContentHash, hash.Hash.Hex, StringComparison.OrdinalIgnoreCase);
-        if (changed)
-        {
-            var duplicate = await _assetRepo.FindByHashAsync(hash.Hash.Hex, ct).ConfigureAwait(false);
-            if (duplicate is not null && duplicate.Id != asset.Id)
-            {
-                return new(assetId, "HashConflict", false, true, "The file now duplicates another library asset, so its existing metadata was left unchanged.");
-            }
-        }
-        var refreshed = await RefreshExistingAssetMetadataAsync(
-            asset,
-            path,
-            ct,
-            queueIdentityRefresh: false).ConfigureAwait(false);
-        if (!refreshed)
-        {
-            return new(assetId, "Failed", false, changed, "The file was read, but its local metadata could not be refreshed.");
-        }
-
-        if (changed)
-        {
-            var hashUpdated = await _assetRepo.UpdateContentHashAsync(asset.Id, hash.Hash.Hex, ct).ConfigureAwait(false);
-            if (!hashUpdated)
-            {
-                return new(assetId, "HashConflict", true, true, "Local metadata was refreshed, but the file bytes duplicate another library asset.");
-            }
-        }
-
-        asset.ContentHash = hash.Hash.Hex;
-        await InspectPlaybackAsync(asset, ct).ConfigureAwait(false);
-        return new(
-            assetId,
-            "Updated",
-            true,
-            changed,
-            changed
-                ? "Local tags and technical metadata were refreshed from the changed file."
-                : "Local tags and technical metadata were reread; the file bytes were unchanged.");
-    }
-
-    /// <summary>
-    /// Multi-valued technical keys that only the local processors emit. Scoring skips multi-valued keys when it
-    /// writes <c>canonical_values</c>, and the provider workers decompose arrays later, so these are written to
-    /// <c>canonical_value_arrays</c> right after the file is read; otherwise the details page would show nothing
-    /// until a provider pass runs.
-    /// </summary>
-    private static readonly string[] LocalArrayKeys = [MetadataFieldConstants.SubtitleLanguages];
-
-    private async Task PersistLocalArrayFieldsAsync(
-        Guid assetId,
-        IEnumerable<MetadataClaim> claims,
-        bool clearWhenEmpty,
-        CancellationToken ct)
-    {
-        var materialized = claims as IReadOnlyCollection<MetadataClaim> ?? claims.ToList();
-        foreach (var key in LocalArrayKeys)
-        {
-            var entries = materialized
-                .Where(claim => claim.ClaimKey.Equals(key, StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(claim.ClaimValue))
-                .Select(claim => claim.ClaimValue.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select((value, ordinal) => new CanonicalArrayEntry { Ordinal = ordinal, Value = value })
-                .ToList();
-            if (entries.Count == 0 && !clearWhenEmpty)
-            {
-                continue;
-            }
-
-            await _arrayRepo.SetValuesAsync(assetId, key, entries, ct).ConfigureAwait(false);
-        }
-    }
-
-    private async Task<bool> RefreshExistingAssetMetadataAsync(
-        MediaAsset asset,
-        string filePath,
-        CancellationToken ct,
-        bool queueIdentityRefresh = true)
-    {
-        try
-        {
-            var result = await _processors.ProcessAsync(filePath, ct).ConfigureAwait(false);
-            if (ResolveAudiobookHintRoot(_libraryFolderResolver.ResolveForPath(filePath), filePath) is { } audiobookSource)
-            {
-                result = Services.AudiobookFolderHints.Apply(result, audiobookSource);
-            }
-            if (ResolveVideosRoot(_libraryFolderResolver.ResolveForPath(filePath), filePath) is { } videosRoot)
-            {
-                result = _videoReader.Apply(result, videosRoot);
-                // A file read again that has a YouTube ID is looked up on YouTube like a newly added one, under the same gates.
-                result = await MergeYoutubeLookupAsync(result, _libraryFolderResolver.ResolveForPath(filePath), ct).ConfigureAwait(false);
-            }
-            if (result.IsCorrupt)
-            {
-                _logger.LogWarning(
-                    "Changed same-path file {Path} could not be refreshed because the processor marked it corrupt: {Reason}",
-                    filePath,
-                    result.CorruptReason);
-                return false;
-            }
-
-            var claims = BuildClaims(asset.Id, result).ToList();
-            if (!claims.Any(claim => claim.ClaimKey.Equals(MetadataFieldConstants.MediaTypeField, StringComparison.OrdinalIgnoreCase)))
-            {
-                claims.Add(new MetadataClaim
-                {
-                    Id = Guid.NewGuid(),
-                    EntityId = asset.Id,
-                    ProviderId = LocalProcessorProviderId,
-                    ClaimKey = MetadataFieldConstants.MediaTypeField,
-                    ClaimValue = result.DetectedType.ToString(),
-                    Confidence = 1,
-                    ClaimedAt = DateTimeOffset.UtcNow,
-                });
-            }
-
-            var previousClaims = await _claimRepo.GetByEntityAsync(asset.Id, ct).ConfigureAwait(false);
-            var refreshedKeys = previousClaims
-                .Where(claim => claim.ProviderId == LocalProcessorProviderId)
-                .Select(claim => claim.ClaimKey)
-                .Concat(claims.Select(claim => claim.ClaimKey))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
-            await _claimRepo.ReplaceCurrentProviderClaimsAsync(
-                asset.Id,
-                LocalProcessorProviderId,
-                refreshedKeys,
-                claims,
-                ct).ConfigureAwait(false);
-
-            var currentClaims = await _claimRepo.GetByEntityAsync(asset.Id, ct).ConfigureAwait(false);
-            var scored = await _scorer.ScoreEntityAsync(new ScoringContext
-            {
-                EntityId = asset.Id,
-                Claims = currentClaims,
-                ProviderWeights = new Dictionary<Guid, double> { [LocalProcessorProviderId] = 1 },
-                Configuration = _scoringConfig,
-                DetectedMediaType = result.DetectedType,
-            }, ct).ConfigureAwait(false);
-
-            var canonicals = scored.FieldScores
-                .Where(field => !string.IsNullOrWhiteSpace(field.WinningValue))
-                .Where(field => !MetadataFieldConstants.IsMultiValued(field.Key))
-                .Select(field => new CanonicalValue
-                {
-                    EntityId = asset.Id,
-                    Key = field.Key,
-                    Value = field.WinningValue!,
-                    LastScoredAt = scored.ScoredAt,
-                    IsConflicted = field.IsConflicted,
-                    WinningProviderId = field.WinningProviderId,
-                    NeedsReview = field.IsConflicted,
-                })
-                .ToList();
-            await _canonicalRepo.UpsertBatchAsync(canonicals, ct).ConfigureAwait(false);
-            await PersistLocalArrayFieldsAsync(asset.Id, claims, clearWhenEmpty: true, ct).ConfigureAwait(false);
-
-            var winningKeys = scored.FieldScores
-                .Where(field => !string.IsNullOrWhiteSpace(field.WinningValue))
-                .Select(field => field.Key)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var key in refreshedKeys.Where(key => !winningKeys.Contains(key)))
-            {
-                await _canonicalRepo.DeleteByKeyAsync(asset.Id, key, ct).ConfigureAwait(false);
-            }
-
-            await SafeActivityLogAsync(new SystemActivityEntry
-            {
-                ActionType = "LocalMetadataRefreshed",
-                EntityId = asset.Id,
-                EntityType = "MediaAsset",
-                Detail = $"Re-read {claims.Count} local metadata fields from the source file.",
-                ChangesJson = JsonSerializer.Serialize(new
-                {
-                    file_name = Path.GetFileName(filePath),
-                    media_type = result.DetectedType.ToString(),
-                    claims_count = claims.Count,
-                }),
-            }, ct).ConfigureAwait(false);
-
-            if (queueIdentityRefresh)
-            {
-                await _identityJobRepo.CreateAsync(new IdentityJob
-                {
-                    EntityId = asset.Id,
-                    EntityType = EntityType.MediaAsset.ToString(),
-                    MediaType = result.DetectedType.ToString(),
-                    Pass = "Quick",
-                }, ct).ConfigureAwait(false);
-                _identityStageDependencies.Signal?.Signal(IdentityPipelineSignalKind.Retail);
-            }
-            return true;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogWarning(ex, "Failed to re-read local metadata for changed same-path file {Path}", filePath);
-            return false;
-        }
+        _processors = processors;
+        _ingestionLog = ingestionLog;
+        _logger = logger;
+        _smartLabeler = smartLabeler;
+        _extrasScanner = extrasScanner;
+        _ops = ops;
     }
 
     // Which NFO reading applies: Movies or TV libraries only. The plain Videos kind keeps its own NFO reading.
-    private static NfoTitleKind? NfoKindFor(IngestionPipelineContext context, Processors.Models.ProcessorResult result)
+    internal static NfoTitleKind? NfoKindFor(IngestionPipelineContext context, Processors.Models.ProcessorResult result)
     {
         var types = context.Library?.MediaTypes;
         if (types is { Count: > 0 })
@@ -267,17 +60,17 @@ public sealed partial class IngestionEngine
         };
     }
 
-    private static bool HasEpisodeClaims(Processors.Models.ProcessorResult result) =>
+    internal static bool HasEpisodeClaims(Processors.Models.ProcessorResult result) =>
         result.Claims.Any(c => c.Key is MetadataFieldConstants.ShowName or MetadataFieldConstants.EpisodeNumber or MetadataFieldConstants.SeasonNumber);
 
-    private async Task RunProcessStageAsync(IngestionPipelineContext context, CancellationToken ct)
+    internal async Task RunProcessStageAsync(IngestionPipelineContext context, CancellationToken ct)
     {
         var candidate = context.Candidate;
         var durableOperation = context.DurableOperation;
         var logEntryId = context.LogEntryId;
         var hash = context.Hash!;
         // Step 6: process.
-        await UpdateOperationStageAsync(durableOperation, MediaOperationStage.Parsing, 25, "Parsing media file.", ct).ConfigureAwait(false);
+        await _ops.UpdateOperationStageAsync(durableOperation, MediaOperationStage.Parsing, 25, "Parsing media file.", ct).ConfigureAwait(false);
         var result = await _processors.ProcessAsync(candidate.Path, ct).ConfigureAwait(false);
 
         // Step 6a: organisation-hint prescan.
@@ -403,7 +196,7 @@ public sealed partial class IngestionEngine
                 extractedTitle ?? "(none)");
         }
 
-        await SafeActivityLogAsync(new Domain.Entities.SystemActivityEntry
+        await _ops.SafeActivityLogAsync(new Domain.Entities.SystemActivityEntry
         {
             ActionType = Domain.Constants.SystemActionType.FileProcessed,
             EntityType = "MediaAsset",
@@ -427,10 +220,10 @@ public sealed partial class IngestionEngine
                 "processed",
                 mediaType: result.DetectedType.ToString(),
                 ct: ct).ConfigureAwait(false);
-            await PublishItemProgressAsync(candidate, logEntryId, "processed", 35, false, ct).ConfigureAwait(false);
+            await _ops.PublishItemProgressAsync(candidate, logEntryId, "processed", 35, false, ct).ConfigureAwait(false);
         }
         catch (Exception ex) { _logger.LogDebug(ex, "Ingestion log update failed — continuing"); }
-        await UpdateOperationStageAsync(durableOperation, MediaOperationStage.Parsing, 35, "Processor extracted metadata.", ct, new { media_type = result.DetectedType.ToString(), claims = result.Claims.Count }).ConfigureAwait(false);
+        await _ops.UpdateOperationStageAsync(durableOperation, MediaOperationStage.Parsing, 35, "Processor extracted metadata.", ct, new { media_type = result.DetectedType.ToString(), claims = result.Claims.Count }).ConfigureAwait(false);
         // Step 6b: AI Smart Labeling — enhance title claim using LLM.
         // The SmartLabeler understands context that regex cannot:
         // "2001 A Space Odyssey" keeps the year, "Frank Herbert - Dune" extracts the author.
@@ -548,7 +341,7 @@ public sealed partial class IngestionEngine
                 reason = result.CorruptReason,
                 error_type = "corrupt_file",
             });
-            await SafeActivityLogAsync(new Domain.Entities.SystemActivityEntry
+            await _ops.SafeActivityLogAsync(new Domain.Entities.SystemActivityEntry
             {
                 ActionType = Domain.Constants.SystemActionType.MediaFailed,
                 EntityType = "MediaAsset",
@@ -557,7 +350,7 @@ public sealed partial class IngestionEngine
                 Detail = $"Failed — {Path.GetFileName(candidate.Path)}: {result.CorruptReason}",
             }, ct).ConfigureAwait(false);
 
-            await SafePublishAsync(SignalREvents.IngestionFailed, new IngestionFailedEvent(
+            await _ops.SafePublishAsync(SignalREvents.IngestionFailed, new IngestionFailedEvent(
                 candidate.Path,
                 $"Corrupt: {result.CorruptReason}",
                 DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
@@ -568,10 +361,10 @@ public sealed partial class IngestionEngine
                     "failed",
                     errorDetail: $"Corrupt: {result.CorruptReason}",
                     ct: ct).ConfigureAwait(false);
-                await PublishItemProgressAsync(candidate, logEntryId, "failed", 100, true, ct).ConfigureAwait(false);
+                await _ops.PublishItemProgressAsync(candidate, logEntryId, "failed", 100, true, ct).ConfigureAwait(false);
             }
             catch (Exception ex) { _logger.LogDebug(ex, "Ingestion log update failed — continuing"); }
-            await NoResultOperationAsync(
+            await _ops.NoResultOperationAsync(
                 durableOperation,
                 $"Corrupt media file: {result.CorruptReason ?? "processor rejected the file"}",
                 ct).ConfigureAwait(false);
@@ -584,7 +377,7 @@ public sealed partial class IngestionEngine
     }
 
     // The show, season and episode a person chose replace what the file name said, at the strongest confidence there is.
-    private static Processors.Models.ProcessorResult WithPlacement(Processors.Models.ProcessorResult result, ExtraEpisodePlacement placement)
+    internal static Processors.Models.ProcessorResult WithPlacement(Processors.Models.ProcessorResult result, ExtraEpisodePlacement placement)
     {
         string[] placed = ["show_name", "series", "season_number", "season", "episode_number", "episode", "episode_end", "year"];
         var claims = result.Claims

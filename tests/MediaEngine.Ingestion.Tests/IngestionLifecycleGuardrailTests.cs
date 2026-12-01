@@ -58,6 +58,10 @@ public sealed class IngestionLifecycleGuardrailTests
                     Path.GetDirectoryName(enginePath)!,
                     "IngestionEngine*.cs",
                     SearchOption.TopDirectoryOnly)
+                .Concat(Directory.EnumerateFiles(
+                    Path.Combine(Path.GetDirectoryName(enginePath)!, "Pipeline"),
+                    "*.cs",
+                    SearchOption.AllDirectories))
                 .OrderBy(file => file, StringComparer.Ordinal)
                 .Select(File.ReadAllText));
     }

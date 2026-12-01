@@ -1,36 +1,59 @@
 using System.Text.Json;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
-using MediaEngine.Domain.Aggregates;
-using MediaEngine.Domain.Capabilities;
-using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Domain.Models;
-using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Contracts;
-using MediaEngine.Ingestion.Detection;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Ingestion.Services;
-using MediaEngine.Intelligence.Contracts;
-using MediaEngine.Intelligence.Models;
-using MediaEngine.Processors.Contracts;
-using MediaEngine.Providers.Contracts;
-using MediaEngine.Providers.Helpers;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
-namespace MediaEngine.Ingestion;
+namespace MediaEngine.Ingestion.Pipeline;
 
-public sealed partial class IngestionEngine
+/// <summary>The record of each file as it moves through the ingestion pipeline: its durable operation, the progress shown, the activity line and the live message.</summary>
+public sealed class IngestionOperations
 {
+    private readonly IMediaOperationTracker _operationTracker;
+    private readonly IMediaOperationRepository _operationRepository;
+    private readonly IMediaAssetRepository _assetRepo;
+    private readonly HashDedupeStageDependencies _hashStageDependencies;
+    private readonly IngestionVaultGuard _vaultGuard;
+    private readonly IIngestionLogScribe _ingestionLogScribe;
+    private readonly IEventPublisher _publisher;
+    private readonly ISystemActivityRepository _activityRepo;
+    private readonly IngestionIntakeState _state;
+    private readonly ILogger<IngestionEngine> _logger;
+
+    public IngestionOperations(
+        IMediaOperationTracker operationTracker,
+        IMediaOperationRepository operationRepository,
+        IMediaAssetRepository assetRepo,
+        HashDedupeStageDependencies hashStageDependencies,
+        IngestionVaultGuard vaultGuard,
+        IIngestionLogScribe ingestionLogScribe,
+        IEventPublisher publisher,
+        ISystemActivityRepository activityRepo,
+        IngestionIntakeState state,
+        ILogger<IngestionEngine> logger)
+    {
+        _operationTracker = operationTracker;
+        _operationRepository = operationRepository;
+        _assetRepo = assetRepo;
+        _hashStageDependencies = hashStageDependencies;
+        _vaultGuard = vaultGuard;
+        _ingestionLogScribe = ingestionLogScribe;
+        _publisher = publisher;
+        _activityRepo = activityRepo;
+        _state = state;
+        _logger = logger;
+    }
+
     /// <summary>The one intake decision every way in shares (start-up scan, live events, sweep, Scan now); see <see cref="IntakeDecider"/>.</summary>
-    private Task<IntakeDecision> DecideIntakeAsync(string path, CancellationToken ct) =>
+    internal Task<IntakeDecision> DecideIntakeAsync(string path, CancellationToken ct) =>
         new IntakeDecider(_operationRepository, _assetRepo, _hashStageDependencies.FileHashCache, _logger).DecideAsync(path, ct);
 
-    private async Task RequeueTrackedIngestionOperationAsync(MediaOperation operation, CancellationToken ct)
+    internal async Task RequeueTrackedIngestionOperationAsync(MediaOperation operation, CancellationToken ct)
     {
         if (IsTerminalMediaOperation(operation))
         {
@@ -47,9 +70,9 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private static bool IsTerminalMediaOperation(MediaOperation operation) => IntakeDecider.IsTerminal(operation);
+    internal static bool IsTerminalMediaOperation(MediaOperation operation) => IntakeDecider.IsTerminal(operation);
 
-    private async Task<MediaOperation?> EnsureIngestionOperationAsync(
+    internal async Task<MediaOperation?> EnsureIngestionOperationAsync(
         FileEvent evt,
         string stage,
         CancellationToken ct)
@@ -58,7 +81,7 @@ public sealed partial class IngestionEngine
         {
             // No work row is made for a file in a Vault library: such rows feed the live ingestion numbers and the activity strip,
             // which would otherwise show that a private file was found (Videos spec D17, D32).
-            if (await IsVaultFilePathAsync(evt.Path, ct).ConfigureAwait(false))
+            if (await _vaultGuard.IsVaultFilePathAsync(evt.Path, ct).ConfigureAwait(false))
             {
                 return null;
             }
@@ -81,14 +104,14 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private async Task<MediaOperation?> EnsureIngestionOperationAsync(
+    internal async Task<MediaOperation?> EnsureIngestionOperationAsync(
         IngestionCandidate candidate,
         string stage,
         CancellationToken ct)
     {
         try
         {
-            if (await IsVaultPathAsync(candidate, ct).ConfigureAwait(false))
+            if (await _vaultGuard.IsVaultPathAsync(candidate, ct).ConfigureAwait(false))
             {
                 return null;
             }
@@ -111,7 +134,7 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private async Task UpdateOperationStageAsync(
+    internal async Task UpdateOperationStageAsync(
         MediaOperation? operation,
         string stage,
         int progressPercent,
@@ -139,7 +162,7 @@ public sealed partial class IngestionEngine
     /// existing asset a duplicate or same-path re-detection resolves to), so the live ingestion numbers can follow the
     /// file from intake into identity.
     /// </summary>
-    private async Task AttachOperationAssetAsync(MediaOperation? operation, Guid assetId, CancellationToken ct)
+    internal async Task AttachOperationAssetAsync(MediaOperation? operation, Guid assetId, CancellationToken ct)
     {
         if (operation is null)
         {
@@ -158,7 +181,7 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private async Task CompleteOperationAsync(MediaOperation? operation, string? summary, CancellationToken ct)
+    internal async Task CompleteOperationAsync(MediaOperation? operation, string? summary, CancellationToken ct)
     {
         if (operation is null)
         {
@@ -175,7 +198,7 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private async Task NoResultOperationAsync(MediaOperation? operation, string reason, CancellationToken ct)
+    internal async Task NoResultOperationAsync(MediaOperation? operation, string reason, CancellationToken ct)
     {
         if (operation is null)
         {
@@ -193,33 +216,17 @@ public sealed partial class IngestionEngine
     }
 
     /// <summary>The reason shown when a file the Engine had noticed was gone before its intake could read it.</summary>
-    private const string VanishedFileReason =
+    internal const string VanishedFileReason =
         "The file was detected but is no longer available. It may have been moved, deleted, or locked before ingestion could read it.";
-
-    /// <summary>
-    /// The debounce queue dropped a noticed file because it is no longer there. Nothing else will ever finish the job
-    /// that was opened when the file was first noticed, so close it here.
-    /// </summary>
-    private void OnFileVanished(FileEvent evt)
-    {
-        if (LifetimeToken.IsCancellationRequested)
-        {
-            return;
-        }
-
-        TrackBackgroundTask(
-            CloseVanishedFileOperationAsync(IngestionCandidate.FromEvent(evt), LifetimeToken),
-            "vanished-file intake close-out");
-    }
 
     /// <summary>
     /// A file that is gone before the pipeline could read it: closes its waiting intake job (see
     /// <see cref="CloseWaitingFileOperationAsync"/>) and, when there was one, settles the file in the ingestion log
     /// the same way the pipeline does for a file it finds missing.
     /// </summary>
-    private async Task CloseVanishedFileOperationAsync(IngestionCandidate candidate, CancellationToken ct)
+    internal async Task CloseVanishedFileOperationAsync(IngestionCandidate candidate, CancellationToken ct)
     {
-        ReleaseActivePath(candidate.Path);
+        _state.ReleaseActivePath(candidate.Path);
 
         if (!await CloseWaitingFileOperationAsync(candidate.Path, ct).ConfigureAwait(false))
         {
@@ -234,7 +241,7 @@ public sealed partial class IngestionEngine
             "missing",
             VanishedFileReason,
             ct,
-            quiet: await IsVaultPathAsync(candidate, ct).ConfigureAwait(false)).ConfigureAwait(false);
+            quiet: await _vaultGuard.IsVaultPathAsync(candidate, ct).ConfigureAwait(false)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -244,7 +251,7 @@ public sealed partial class IngestionEngine
     /// because its key includes the file's size and time, which change once the file is gone.
     /// Returns whether a job was closed.
     /// </summary>
-    private async Task<bool> CloseWaitingFileOperationAsync(string path, CancellationToken ct)
+    internal async Task<bool> CloseWaitingFileOperationAsync(string path, CancellationToken ct)
     {
         try
         {
@@ -266,11 +273,11 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private static bool IsWaitingForPipeline(MediaOperation operation) =>
+    internal static bool IsWaitingForPipeline(MediaOperation operation) =>
         string.Equals(operation.Stage, MediaOperationStage.Discovered, StringComparison.Ordinal)
         || string.Equals(operation.Status, MediaOperationStatus.FailedRetryable, StringComparison.Ordinal);
 
-    private async Task MarkRetryableOperationAsync(
+    internal async Task MarkRetryableOperationAsync(
         MediaOperation? operation,
         string reason,
         DateTimeOffset nextRetryAt,
@@ -292,7 +299,7 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private async Task MarkInterruptedOperationAsync(
+    internal async Task MarkInterruptedOperationAsync(
         MediaOperation? operation,
         string reason,
         CancellationToken ct)
@@ -312,168 +319,17 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private TimeSpan ComputeLockProbeRetryDelay(int attempt)
-    {
-        var baseSeconds = Math.Max(1, _options.LockProbeRetryBaseDelaySeconds);
-        var multiplier = Math.Pow(2, Math.Max(0, attempt));
-        var seconds = Math.Min(300, baseSeconds * multiplier);
-        return TimeSpan.FromSeconds(seconds);
-    }
+    internal static string BuildIngestionOperationKey(string path) => IntakeDecider.BuildKey(path);
 
-    private void ScheduleLockProbeRetry(IngestionCandidate candidate, DateTimeOffset nextRetryAt)
-    {
-        var delay = nextRetryAt - DateTimeOffset.UtcNow;
-        if (delay < TimeSpan.Zero)
-        {
-            delay = TimeSpan.Zero;
-        }
-
-        TrackBackgroundTask(RunLockProbeRetryAsync(candidate, delay, LifetimeToken), "delayed lock-probe retry");
-    }
-
-    private async Task RunLockProbeRetryAsync(
-        IngestionCandidate candidate,
-        TimeSpan delay,
-        CancellationToken ct)
-    {
-        try
-        {
-            await Task.Delay(delay, ct).ConfigureAwait(false);
-            if (!File.Exists(candidate.Path))
-            {
-                await CloseVanishedFileOperationAsync(candidate, ct).ConfigureAwait(false);
-                return;
-            }
-
-            _debounce.Enqueue(new FileEvent
-            {
-                Path = candidate.Path,
-                OldPath = candidate.OldPath,
-                EventType = candidate.EventType == FileEventType.Deleted
-                    ? FileEventType.Created
-                    : candidate.EventType,
-                OccurredAt = DateTimeOffset.UtcNow,
-                Intake = candidate.Intake,
-            });
-        }
-        catch (ObjectDisposedException)
-        {
-            // The engine is stopping.
-        }
-        catch (InvalidOperationException)
-        {
-            // The debounce queue is stopping.
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // The engine is stopping.
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Delayed lock-probe retry failed for {Path}", candidate.Path);
-        }
-    }
-
-    private void TrackBackgroundTask(Task task, string operation)
-    {
-        lock (_ownedTasksLock)
-        {
-            _ownedTasks[task] = operation;
-        }
-
-        task.GetAwaiter().OnCompleted(() => CompleteBackgroundTask(task));
-    }
-
-    private void CompleteBackgroundTask(Task task)
-    {
-        string operation;
-        lock (_ownedTasksLock)
-        {
-            operation = _ownedTasks.Remove(task, out var trackedOperation)
-                ? trackedOperation
-                : "background operation";
-        }
-
-        if (task.IsFaulted)
-        {
-            _logger.LogError(
-                task.Exception?.GetBaseException(),
-                "IngestionEngine owned {Operation} failed.",
-                operation);
-        }
-    }
-
-    private async Task DrainOwnedTasksAsync(CancellationToken ct)
-    {
-        Task[] tasks;
-        lock (_ownedTasksLock)
-        {
-            tasks = _ownedTasks.Keys.ToArray();
-        }
-
-        if (tasks.Length == 0)
-        {
-            return;
-        }
-
-        try
-        {
-            await Task.WhenAll(tasks).WaitAsync(ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (LifetimeToken.IsCancellationRequested)
-        {
-            // Expected: stopping cancels polling, recovery, and delayed retries.
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "One or more owned ingestion background operations failed during shutdown.");
-        }
-        finally
-        {
-            lock (_ownedTasksLock)
-            {
-                foreach (var completed in tasks.Where(task => task.IsCompleted))
-                {
-                    _ownedTasks.Remove(completed);
-                }
-            }
-        }
-    }
-
-    public override void Dispose()
-    {
-        if (Interlocked.Exchange(ref _disposeState, 1) != 0)
-        {
-            return;
-        }
-
-        _shutdownCts.Cancel();
-        UnsubscribeFromFolderChanges();
-        _watcher.FileDetected -= OnFileDetected;
-        _watcher.WatcherError -= OnWatcherError;
-        _debounce.FileVanished -= OnFileVanished;
-        lock (_fswBufferLock)
-        {
-            _fswFlushTimer?.Dispose();
-            _fswFlushTimer = null;
-        }
-
-        base.Dispose();
-        _executeCts?.Dispose();
-        _executeCts = null;
-        _shutdownCts.Dispose();
-    }
-
-    private static string BuildIngestionOperationKey(string path) => IntakeDecider.BuildKey(path);
     /// <summary>
     /// Records a terminal failure when an unexpected exception escapes the per-file pipeline.
     /// </summary>
-    private async Task RecordUnhandledCandidateFailureAsync(
+    internal async Task RecordUnhandledCandidateFailureAsync(
         IngestionCandidate candidate,
         Exception exception,
         CancellationToken ct)
     {
-        if (await IsVaultPathAsync(candidate, ct).ConfigureAwait(false))
+        if (await _vaultGuard.IsVaultPathAsync(candidate, ct).ConfigureAwait(false))
         {
             // A Vault file's failure is kept quiet (Videos spec D32): no file name in the log text, the Activity log or an event.
             const string vaultReason = "Ingestion failed for a file in the Vault.";
@@ -519,7 +375,7 @@ public sealed partial class IngestionEngine
     /// <summary>
     /// Closes the file's durable operation as a terminal failure, so a file that failed is never left "running" for ever.
     /// </summary>
-    private async Task CloseFailedOperationAsync(IngestionCandidate candidate, string reason, CancellationToken ct)
+    internal async Task CloseFailedOperationAsync(IngestionCandidate candidate, string reason, CancellationToken ct)
     {
         try
         {
@@ -537,7 +393,7 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private Task PublishItemProgressAsync(
+    internal Task PublishItemProgressAsync(
         IngestionCandidate candidate,
         Guid logEntryId,
         string stage,
@@ -564,7 +420,7 @@ public sealed partial class IngestionEngine
             ct);
     }
 
-    private static int ResolveItemStageOrder(string stage) => stage switch
+    internal static int ResolveItemStageOrder(string stage) => stage switch
     {
         "detected" => 0,
         "hashing" => 1,
@@ -582,7 +438,8 @@ public sealed partial class IngestionEngine
         "failed" => 7,
         _ => 0,
     };
-    private async Task SafeActivityLogAsync(
+
+    internal async Task SafeActivityLogAsync(
         Domain.Entities.SystemActivityEntry entry,
         CancellationToken ct)
     {
@@ -597,101 +454,28 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private async Task<Guid> ResolveArtworkOwnerEntityIdAsync(Guid assetId, CancellationToken ct)
-    {
-        if (_writeBackStageDependencies.WorkRepository is null)
-        {
-            return assetId;
-        }
-
-        var lineage = await _writeBackStageDependencies.WorkRepository.GetLineageByAssetAsync(assetId, ct).ConfigureAwait(false);
-        return lineage?.TargetForParentScope ?? assetId;
-    }
-
-    private async Task<(Guid OwnerEntityId, bool IsSharedByManyFiles)> ResolveEmbeddedCoverOwnerAsync(Guid assetId, CancellationToken ct)
-    {
-        if (_writeBackStageDependencies.WorkRepository is null)
-        {
-            return (assetId, false);
-        }
-
-        var lineage = await _writeBackStageDependencies.WorkRepository.GetLineageByAssetAsync(assetId, ct).ConfigureAwait(false);
-        if (lineage is null)
-        {
-            return (assetId, false);
-        }
-
-        var owner = lineage.MediaType switch
-        {
-            MediaType.Books or MediaType.Audiobooks or MediaType.Comics => lineage.TargetForSelfScope,
-            _ => lineage.TargetForParentScope,
-        };
-
-        // Album tracks and audiobook parts share one cover owner; the first local cover found
-        // keeps the cover stable instead of flipping to whichever file was written last.
-        return (owner, lineage.MediaType is MediaType.Music or MediaType.Audiobooks);
-    }
-
     /// <summary>
-    /// True when a shared owner (album or multi-part audiobook) already has a preferred, on-disk
-    /// local cover that a sibling file must not replace. An embedded cover still replaces a folder image.
+    /// Publishes an event without propagating exceptions to the calling pipeline.
+    /// A publish failure (e.g. transient SignalR error) must never abort file ingestion.
     /// </summary>
-    private static bool KeepsFirstSharedLocalCover(EntityAsset? existing, string newSource, bool isSharedByManyFiles)
+    internal async Task SafePublishAsync<TPayload>(
+        string eventName, TPayload payload, CancellationToken ct)
+        where TPayload : notnull
     {
-        if (!isSharedByManyFiles
-            || existing is null
-            || !existing.IsPreferred
-            || string.IsNullOrWhiteSpace(existing.LocalImagePath)
-            || !File.Exists(existing.LocalImagePath))
+        // Nothing about a file in a Vault library is announced to open screens (Videos spec D17, D32): its progress is shown only
+        // in the quiet Vault activity list.
+        if (_vaultGuard.IsAboutVaultFile(payload))
         {
-            return false;
+            return;
         }
 
-        var existingIsFolder = string.Equals(existing.SourceProvider, CoverSourceFolder, StringComparison.OrdinalIgnoreCase);
-        var newIsEmbedded = string.Equals(newSource, CoverSourceEmbedded, StringComparison.OrdinalIgnoreCase);
-        return !(existingIsFolder && newIsEmbedded);
+        try
+        {
+            await _publisher.PublishAsync(eventName, payload, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Event publish failed for '{Event}' — pipeline continues", eventName);
+        }
     }
-
-    /// <summary>
-    /// True when the owner already has a preferred, on-disk local cover that makes rewriting unnecessary:
-    /// either the same bytes from the same kind of source, or an embedded cover when only a folder image is on offer
-    /// (embedded art always wins over a folder image).
-    /// </summary>
-    private static async Task<bool> IsLocalCoverAlreadyPersistedAsync(
-        EntityAsset? existing,
-        string newSource,
-        byte[] newBytes,
-        CancellationToken ct)
-    {
-        if (existing is null || !existing.IsPreferred || string.IsNullOrWhiteSpace(existing.LocalImagePath))
-        {
-            return false;
-        }
-
-        var existingFile = new FileInfo(existing.LocalImagePath);
-        if (!existingFile.Exists)
-        {
-            return false;
-        }
-
-        var existingIsFolder = string.Equals(existing.SourceProvider, CoverSourceFolder, StringComparison.OrdinalIgnoreCase);
-        var newIsFolder = string.Equals(newSource, CoverSourceFolder, StringComparison.OrdinalIgnoreCase);
-        if (newIsFolder && !existingIsFolder)
-        {
-            return true;
-        }
-
-        if (existingIsFolder != newIsFolder || existingFile.Length != newBytes.Length)
-        {
-            return false;
-        }
-
-        var existingBytes = await File.ReadAllBytesAsync(existing.LocalImagePath, ct).ConfigureAwait(false);
-        return existingBytes.AsSpan().SequenceEqual(newBytes);
-    }
-
-    private static string InferArtworkExtension(string? contentType) =>
-        string.Equals(contentType, "image/png", StringComparison.OrdinalIgnoreCase)
-            ? ".png"
-            : ".jpg";
 }

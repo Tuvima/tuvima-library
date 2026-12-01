@@ -12,7 +12,7 @@ public sealed class FileWatcherTests
     [InlineData(@"C:\Library\Books\Dune\Dune.epub", false)]
     public void TheLibrarysOwnTagBackups_AreNeverPickedUpAsNewFiles(string path, bool ignored)
     {
-        var method = typeof(IngestionEngine).GetMethod("IsIgnoredScanFile", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var method = typeof(IngestionEngine).Assembly.GetType("MediaEngine.Ingestion.Pipeline.ScanFileRules")!.GetMethod("IsIgnoredScanFile", BindingFlags.NonPublic | BindingFlags.Static)!;
 
         Assert.Equal(ignored, (bool)method.Invoke(null, [path])!);
     }

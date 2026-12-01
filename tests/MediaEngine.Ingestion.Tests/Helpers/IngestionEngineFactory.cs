@@ -87,67 +87,115 @@ internal static class IngestionEngineFactory
         var emptyStore = EmptyDataStore.Connection;
         var monitor = optionsMonitor ?? new OptionsMonitorStub<IngestionOptions>(options.Value);
         var tempCache = Path.Combine(Path.GetTempPath(), "tuvima-ingestion-tests-frames");
-        return new IngestionEngine(
-            watcher,
-            debounce,
-            hasher,
-            processors,
-            scorer,
-            organizer,
-            taggers,
-            assetRepo,
-            worker,
-            publisher,
-            options,
-            logger,
-            claimRepo,
-            canonicalRepo,
-            identity,
-            chainFactory,
-            reviewRepo,
-            activityRepo,
-            reconciliation,
-            gate,
-            ingestionLog,
-            smartLabeler,
-            typeAdvisor,
-            timelineRepo,
-            scoringConfig,
-            identityJobRepo,
-            mediaTypeResolver,
-            duplicateResolver,
-            ingestionLogScribe,
-            hashStageDependencies,
-            scoreStageDependencies,
-            organizeStageDependencies,
-            writeBackStageDependencies,
-            identityStageDependencies,
-            vaultHook,
+
+        var resolver = libraryFolderResolver ?? new LibraryFolderResolver(monitor);
+        var mutationGate = sourceMutationPolicyGate ?? new SourceMutationPolicyGate();
+        var importFolderService = importFolders ?? new ImportFolderService(new StubConfigurationLoader(), NullLogger<ImportFolderService>.Instance);
+        var filer = importFiler ?? new NothingWaitingToBeFiled();
+        var extras = extrasScanner ?? new NoExtras();
+        var videoLibraryReader = videoReader ?? new VideoLibraryReader(new VideoNamingConfigurationProvider(() => null));
+        var guard = new ConcurrencyGuard();
+
+        var lifetime = new IngestionLifetime(logger);
+        var state = new IngestionIntakeState(logger);
+        var vaultGuard = new IngestionVaultGuard(resolver, vaultHook);
+        var ops = new IngestionOperations(
             operationTracker ?? new NotRecordingOperationTracker(),
             operationRepository ?? EmptyRepositories.Operations(),
-            libraryFolderResolver ?? new LibraryFolderResolver(monitor),
-            sourceMutationPolicyGate ?? new SourceMutationPolicyGate(),
-            onboardingGate ?? FinishedSetup.Gate(),
+            assetRepo, hashStageDependencies, vaultGuard, ingestionLogScribe, publisher, activityRepo, state, logger);
+        var fileMaintenance = new IngestionFileMaintenance(
+            hasher, assetRepo, hashStageDependencies, writeBackStageDependencies, moveInProgress ?? new NoFileMovesInProgress(), ops, logger);
+        var importRouting = new ImportFolderRouting(resolver, importFolderService, filer, mutationGate, vaultHook, fileMaintenance, ops, logger);
+        var folders = new WatchedFolderSet(watcher, importFolderService, monitor, options, state, lifetime, logger);
+        var scanFilter = new IngestionScanFilter(excludedFileFilter ?? new NothingExcluded(), identificationGate ?? new NothingHeldBack(), importFolderService, logger);
+        var eventIntake = new IngestionEventIntake(extras, options, logger, debounce, scanFilter, ops, fileMaintenance, state, lifetime, resolver);
+        var scanner = new FolderScanner(
+            debounce, scanFilter, importFolderService, filer, options, logger, assetRepo, guard, ops, fileMaintenance, folders, state, eventIntake, lifetime);
+
+        var playbackStep = new PlaybackInspectionStep(
             playbackInspection ?? new PlaybackInspectionWriter(
                 new NotInstalledFfmpeg(),
                 new MediaEngine.Storage.Playback.PlaybackStateRepository(emptyStore),
                 new HoldsNothing(),
                 NullLogger<PlaybackInspectionWriter>.Instance),
-            arrayRepo ?? EmptyRepositories.ValueArrays(),
-            importFolders ?? new ImportFolderService(new StubConfigurationLoader(), NullLogger<ImportFolderService>.Instance),
-            importFiler ?? new NothingWaitingToBeFiled(),
             inspectionReviews ?? new MediaInspectionReviewRecorder(reviewRepo, new HoldsNothing(), NullLogger<MediaInspectionReviewRecorder>.Instance),
-            excludedFileFilter ?? new NothingExcluded(),
-            videoReader ?? new VideoLibraryReader(new VideoNamingConfigurationProvider(() => null)),
-            videoFrames ?? new VideoStillFrameService(new NotInstalledFfmpeg(), tempCache, NullLogger<VideoStillFrameService>.Instance),
-            videoLookup ?? new FindsNothingVideoLookup(),
+            vaultGuard);
+        var reviewItems = new IngestionReviewItems(reviewRepo, organizeStageDependencies, vaultGuard, logger);
+        var localArrays = new LocalArrayFields(arrayRepo ?? EmptyRepositories.ValueArrays());
+        var hints = new VideoHints(
             audienceGate ?? new AllowingAudienceGate(),
-            moveInProgress ?? new NoFileMovesInProgress(),
+            videoLookup ?? new FindsNothingVideoLookup(),
+            videoLibraryReader,
             unmatchedMarker ?? new UnmatchedFileMarker(new UnmatchedAssetRepository(emptyStore), new StubConfigurationLoader(), NullLogger<UnmatchedFileMarker>.Instance),
-            extrasScanner ?? new NoExtras(),
-            identificationGate ?? new NothingHeldBack(),
-            monitor);
+            importRouting);
+
+        var refresher = new ExistingAssetRefresher(
+            canonicalRepo, claimRepo, identityJobRepo, identityStageDependencies, resolver, logger, processors, scorer, scoringConfig,
+            videoLibraryReader, importRouting, hints, localArrays, ops);
+        var reorganizer = new ExistingFileReorganizer(
+            assetRepo, canonicalRepo, claimRepo, identityJobRepo, identityStageDependencies, resolver, logger, options, scorer, scoringConfig,
+            mutationGate, reviewItems, folders, ops);
+        var duplicates = new DuplicateFileHandler(
+            duplicateResolver, assetRepo, resolver, logger, options, mutationGate, ingestionLog, importFolderService, importRouting,
+            fileMaintenance, ops, state);
+        var lockProbe = new LockProbeRetries(options, debounce, lifetime, ops, logger);
+
+        var cover = new CoverSelectionStep(
+            vaultHook,
+            videoFrames ?? new VideoStillFrameService(new NotInstalledFfmpeg(), tempCache, NullLogger<VideoStillFrameService>.Instance),
+            importRouting);
+        var registration = new AssetRegistrationStep(
+            canonicalRepo, localArrays, reviewItems, chainFactory, guard, assetRepo, vaultHook, videoLibraryReader, scoreStageDependencies,
+            ingestionLog, ops, logger, playbackStep);
+        var stages = new IngestionStages(
+            new SettleDetectStage(ops, ingestionLogScribe, options, logger, vaultGuard, fileMaintenance, lockProbe),
+            new HashDedupeStage(assetRepo, identityJobRepo, ingestionLog, ingestionLogScribe, logger, guard, ops, fileMaintenance, refresher, playbackStep, reorganizer, duplicates),
+            new ProcessStage(processors, ingestionLog, logger, smartLabeler, extras, ops),
+            new ScoreIdentifyStage(
+                scorer, scoringConfig, claimRepo, timelineRepo, ingestionLog, mediaTypeResolver, importFolderService, logger, ops, importRouting, hints, cover, registration),
+            new OrganizeStage(gate, resolver, logger, options, organizer, reviewItems),
+            new WriteBackStage(canonicalRepo, guard, resolver, logger, options, mutationGate, writeBackStageDependencies, ops),
+            new IdentityJobStage(assetRepo, identityJobRepo, identityStageDependencies, ingestionLog, logger, ops, hints));
+        var pipeline = new IngestionCandidatePipeline(
+            logger, resolver, importFolderService, importRouting, vaultHook, vaultGuard, extras, ops, fileMaintenance, guard, state, stages);
+        var rereader = new AssetMetadataRereader(assetRepo, fileMaintenance, playbackStep, refresher);
+
+        var engine = new IngestionEngine(
+            watcher,
+            debounce,
+            worker,
+            logger,
+            onboardingGate ?? FinishedSetup.Gate(),
+            reconciliation,
+            lifetime,
+            ops,
+            folders,
+            scanner,
+            eventIntake,
+            pipeline,
+            rereader);
+        Parts.Add(engine, new EngineParts(lifetime, ops, folders, scanner, eventIntake, pipeline, stages, lockProbe, state, fileMaintenance));
+        return engine;
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IngestionEngine, EngineParts> Parts = new();
+
+    /// <summary>The parts an engine built by <see cref="Create"/> was put together from, for the tests that drive one part directly.</summary>
+    public static EngineParts PartsOf(IngestionEngine engine) => Parts.TryGetValue(engine, out var parts)
+        ? parts
+        : throw new InvalidOperationException("The engine was not built by IngestionEngineFactory.");
+
+    internal sealed record EngineParts(
+        IngestionLifetime Lifetime,
+        IngestionOperations Ops,
+        WatchedFolderSet Folders,
+        FolderScanner Scanner,
+        IngestionEventIntake EventIntake,
+        IngestionCandidatePipeline Pipeline,
+        IngestionStages Stages,
+        LockProbeRetries LockProbe,
+        IngestionIntakeState State,
+        IngestionFileMaintenance FileMaintenance);
 
     /// <summary>No file is held waiting for a media tool, and none is recorded as held.</summary>
     private sealed class HoldsNothing : IMediaInspectionHoldRepository
