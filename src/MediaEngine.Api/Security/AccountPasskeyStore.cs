@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Security;
 using Microsoft.AspNetCore.Identity;
 
 namespace MediaEngine.Api.Security;
@@ -26,24 +26,21 @@ public sealed class AccountPasskeyStore(IAccountRepository accounts, IDatabaseCo
     {
         ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection();
         var json = JsonSerializer.Serialize(StoredPasskey.From(passkey));
-        conn.Execute("""
-            INSERT INTO account_passkeys(credential_id,account_id,name,data_json,created_at,last_used_at)
-            VALUES(@credentialId,@accountId,@name,@json,@createdAt,NULL)
-            ON CONFLICT(credential_id) DO UPDATE SET name=excluded.name,data_json=excluded.data_json,last_used_at=@lastUsedAt;
-            """, new { credentialId = passkey.CredentialId, accountId = user.Id, name = passkey.Name ?? "Passkey", json, createdAt = passkey.CreatedAt.ToString("O"), lastUsedAt = DateTimeOffset.UtcNow.ToString("O") }); return Task.CompletedTask;
+        AccountPasskeyStoreRepository.UpsertPasskey(conn, passkey.CredentialId, user.Id, passkey.Name ?? "Passkey", json, passkey.CreatedAt.ToString("O"), DateTimeOffset.UtcNow.ToString("O"), ct);
+        return Task.CompletedTask;
     }
 
     public Task<IList<UserPasskeyInfo>> GetPasskeysAsync(Account user, CancellationToken ct)
-    { ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection(); var json = conn.Query<string>("SELECT data_json FROM account_passkeys WHERE account_id=@accountId ORDER BY created_at;", new { accountId = user.Id }); return Task.FromResult<IList<UserPasskeyInfo>>(json.Select(Deserialize).ToList()); }
+    { ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection(); var json = AccountPasskeyStoreRepository.QueryPasskeyJson(conn, user.Id, ct); return Task.FromResult<IList<UserPasskeyInfo>>(json.Select(Deserialize).ToList()); }
 
     public async Task<Account?> FindByPasskeyIdAsync(byte[] credentialId, CancellationToken ct)
-    { ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection(); var id = conn.QueryFirstOrDefault<Guid?>("SELECT account_id FROM account_passkeys WHERE credential_id=@credentialId LIMIT 1;", new { credentialId }); return id is null ? null : await accounts.GetByIdAsync(id.Value, ct); }
+    { ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection(); var id = AccountPasskeyStoreRepository.QueryAccountOfPasskey(conn, credentialId, ct); return id is null ? null : await accounts.GetByIdAsync(id.Value, ct); }
 
     public Task<UserPasskeyInfo?> FindPasskeyAsync(Account user, byte[] credentialId, CancellationToken ct)
-    { ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection(); var json = conn.QueryFirstOrDefault<string>("SELECT data_json FROM account_passkeys WHERE account_id=@accountId AND credential_id=@credentialId LIMIT 1;", new { accountId = user.Id, credentialId }); return Task.FromResult(string.IsNullOrWhiteSpace(json) ? null : Deserialize(json)); }
+    { ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection(); var json = AccountPasskeyStoreRepository.QueryPasskeyJson(conn, user.Id, credentialId, ct); return Task.FromResult(string.IsNullOrWhiteSpace(json) ? null : Deserialize(json)); }
 
     public Task RemovePasskeyAsync(Account user, byte[] credentialId, CancellationToken ct)
-    { ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection(); conn.Execute("DELETE FROM account_passkeys WHERE account_id=@accountId AND credential_id=@credentialId;", new { accountId = user.Id, credentialId }); return Task.CompletedTask; }
+    { ct.ThrowIfCancellationRequested(); using var conn = database.CreateConnection(); AccountPasskeyStoreRepository.DeletePasskey(conn, user.Id, credentialId, ct); return Task.CompletedTask; }
 
     private static UserPasskeyInfo Deserialize(string json) => JsonSerializer.Deserialize<StoredPasskey>(json)?.ToIdentity() ?? throw new InvalidDataException("Stored passkey data is invalid.");
     private sealed record StoredPasskey(string CredentialId, string PublicKey, DateTimeOffset CreatedAt, uint SignCount, string[] Transports, bool IsUserVerified, bool IsBackupEligible, bool IsBackedUp, string AttestationObject, string ClientDataJson, string? Name)
