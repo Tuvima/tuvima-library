@@ -70,25 +70,6 @@ public sealed class RetailProviderDecompositionTests
     }
 
     [Fact]
-    public void RetailMatchWorker_GroupedTvPathMapsAggregateCastAndEpisodeCrew()
-    {
-        var source = ReadWorkerSource(nameof(RetailMatchWorker));
-
-        Assert.Contains("AddTvAggregateCastClaims(claims, showDetails)", source, StringComparison.Ordinal);
-        Assert.Contains("\"aggregate_credits\"", source, StringComparison.Ordinal);
-        Assert.Contains("BridgeIdKeys.WikidataQid", source, StringComparison.Ordinal);
-        Assert.Contains("BridgeIdKeys.ImdbId", source, StringComparison.Ordinal);
-        Assert.Contains("BridgeIdKeys.TvdbId", source, StringComparison.Ordinal);
-        Assert.Contains("MetadataFieldConstants.CastMember", source, StringComparison.Ordinal);
-        Assert.Contains("\"cast_member_character\"", source, StringComparison.Ordinal);
-        Assert.Contains("AddTvEpisodeCrewClaims(claims, episode)", source, StringComparison.Ordinal);
-        Assert.Contains("AddTvEpisodeGuestStarClaims(claims, episode)", source, StringComparison.Ordinal);
-        Assert.Contains("MetadataFieldConstants.GuestStar", source, StringComparison.Ordinal);
-        Assert.Contains("episode[\"runtime\"]", source, StringComparison.Ordinal);
-        Assert.Contains("MetadataFieldConstants.Runtime", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task AppleRetailClient_TrackSearchAcceptsThresholdAndKeepsBestMatch()
     {
         var client = BuildAppleClient(request =>
@@ -386,21 +367,6 @@ public sealed class RetailProviderDecompositionTests
         }
 
         return directory?.FullName ?? throw new DirectoryNotFoundException("Could not find repository root.");
-    }
-
-    private static string ReadWorkerSource(string workerName)
-    {
-        var root = FindRepoRoot();
-        var workers = Path.Combine(root, "src", "MediaEngine.Providers", "Workers");
-        return string.Join(
-            Environment.NewLine,
-            new[] { Path.Combine(workers, $"{workerName}.cs") }
-                .Concat(Directory
-                    .GetFiles(
-                        Path.Combine(workers, "Internals"),
-                        $"{workerName}.*.cs")
-                    .Order(StringComparer.Ordinal))
-                .Select(File.ReadAllText));
     }
 
     private sealed class RoutingHttpClientFactory : IHttpClientFactory

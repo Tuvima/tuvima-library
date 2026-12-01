@@ -1,6 +1,6 @@
 using MediaEngine.Domain.Enums;
 using MediaEngine.Providers.Services;
-using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.Retail;
 
 namespace MediaEngine.Providers.Tests;
 
@@ -15,7 +15,7 @@ public sealed class IsbnRejectedFallbackTests
     [InlineData(MediaType.Books, "file-hints", true, "Rejected", true)]
     [InlineData(MediaType.Audiobooks, "file-hints", true, "Rejected", true)]
     public void RejectedIsbnAnswer_ForABook_RetriesByTitle(MediaType type, string source, bool hasIsbn, string outcome, bool expected) =>
-        Assert.Equal(expected, RetailMatchWorker.ShouldRetryWithoutIsbn(type, source, hasIsbn, outcome));
+        Assert.Equal(expected, RetailAttemptRules.ShouldRetryWithoutIsbn(type, source, hasIsbn, outcome));
 
     [Theory]
     [InlineData(MediaType.Books, "file-hints", false, "Rejected")]
@@ -24,7 +24,7 @@ public sealed class IsbnRejectedFallbackTests
     [InlineData(MediaType.Books, "isbn-rejected-retry", true, "Rejected")]
     [InlineData(MediaType.Movies, "file-hints", true, "Rejected")]
     public void RetryDoesNotHappen_WhenThereIsNothingToRetryOrItAlreadyRetried(MediaType type, string source, bool hasIsbn, string outcome) =>
-        Assert.False(RetailMatchWorker.ShouldRetryWithoutIsbn(type, source, hasIsbn, outcome));
+        Assert.False(RetailAttemptRules.ShouldRetryWithoutIsbn(type, source, hasIsbn, outcome));
 
     [Theory]
     [InlineData("Percy Jackson and the Olympians, Book Two: The Sea of Monsters", "The Sea of Monsters")]

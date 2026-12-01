@@ -1,6 +1,6 @@
 using MediaEngine.Domain;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.Retail;
 
 namespace MediaEngine.Providers.Tests;
 
@@ -33,14 +33,14 @@ public sealed class BookSearchCleaningTests
     [Fact]
     public void SeriesNumberSuffix_IsDroppedFromTheSearchSeries()
     {
-        var search = RetailMatchWorker.BuildSearchHints(MediaType.Audiobooks, Hints("The Silmarillion", "The Lord of the Rings #0"));
+        var search = RetailAttemptRules.BuildSearchHints(MediaType.Audiobooks, Hints("The Silmarillion", "The Lord of the Rings #0"));
         Assert.Equal("The Lord of the Rings", search[MetadataFieldConstants.Series]);
     }
 
     [Fact]
     public void LeadingNumber_IsDroppedFromTheSearchTitle()
     {
-        var search = RetailMatchWorker.BuildSearchHints(MediaType.Audiobooks, Hints("3.5 - The Churn"));
+        var search = RetailAttemptRules.BuildSearchHints(MediaType.Audiobooks, Hints("3.5 - The Churn"));
         Assert.Equal("The Churn", search[MetadataFieldConstants.Title]);
     }
 
@@ -49,18 +49,18 @@ public sealed class BookSearchCleaningTests
     [InlineData("1984")]
     [InlineData("12 Years a Slave")]
     public void TitleWithoutANumberedPrefix_IsSearchedAsItIs(string title) =>
-        Assert.Equal(title, RetailMatchWorker.BuildSearchHints(MediaType.Books, Hints(title))[MetadataFieldConstants.Title]);
+        Assert.Equal(title, RetailAttemptRules.BuildSearchHints(MediaType.Books, Hints(title))[MetadataFieldConstants.Title]);
 
     [Fact]
     public void ANumberedTitle_OfAMovie_IsNotChanged() =>
-        Assert.Equal("3.5 - The Churn", RetailMatchWorker.BuildSearchHints(MediaType.Movies, Hints("3.5 - The Churn"))[MetadataFieldConstants.Title]);
+        Assert.Equal("3.5 - The Churn", RetailAttemptRules.BuildSearchHints(MediaType.Movies, Hints("3.5 - The Churn"))[MetadataFieldConstants.Title]);
 
     [Theory]
     [InlineData("Ambiguous")]
     [InlineData("Rejected")]
     public void ANotAcceptedBook_GetsATitleAndAuthorOnlyRetry(string outcome)
     {
-        var retry = RetailMatchWorker.BuildTitleAuthorRetryHints(
+        var retry = RetailAttemptRules.BuildTitleAuthorRetryHints(
             MediaType.Audiobooks, "file-hints", Hints("The Silmarillion", "The Lord of the Rings", "9780000000001"), outcome);
         Assert.NotNull(retry);
         Assert.Equal(2, retry.Count); // title and author only: no series, no ISBN
@@ -73,9 +73,9 @@ public sealed class BookSearchCleaningTests
     public void NoRetry_WhenAcceptedAlreadyARetryOrNothingWouldChange()
     {
         var hints = Hints("The Silmarillion", "The Lord of the Rings");
-        Assert.Null(RetailMatchWorker.BuildTitleAuthorRetryHints(MediaType.Books, "file-hints", hints, "AutoAccepted"));
-        Assert.Null(RetailMatchWorker.BuildTitleAuthorRetryHints(MediaType.Books, "title-author-retry", hints, "Rejected"));
-        Assert.Null(RetailMatchWorker.BuildTitleAuthorRetryHints(MediaType.Movies, "file-hints", hints, "Rejected"));
-        Assert.Null(RetailMatchWorker.BuildTitleAuthorRetryHints(MediaType.Books, "file-hints", Hints("Drive"), "Rejected"));
+        Assert.Null(RetailAttemptRules.BuildTitleAuthorRetryHints(MediaType.Books, "file-hints", hints, "AutoAccepted"));
+        Assert.Null(RetailAttemptRules.BuildTitleAuthorRetryHints(MediaType.Books, "title-author-retry", hints, "Rejected"));
+        Assert.Null(RetailAttemptRules.BuildTitleAuthorRetryHints(MediaType.Movies, "file-hints", hints, "Rejected"));
+        Assert.Null(RetailAttemptRules.BuildTitleAuthorRetryHints(MediaType.Books, "file-hints", Hints("Drive"), "Rejected"));
     }
 }

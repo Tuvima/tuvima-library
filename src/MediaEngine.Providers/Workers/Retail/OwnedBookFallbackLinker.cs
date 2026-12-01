@@ -1,15 +1,50 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MediaEngine.Contracts.Review;
 using MediaEngine.Domain;
+using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Jobs;
+using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
+using MediaEngine.Intelligence.Contracts;
+using MediaEngine.Providers.Contracts;
+using MediaEngine.Providers.Helpers;
+using MediaEngine.Providers.Models;
+using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using static MediaEngine.Providers.Workers.Retail.RetailAttemptRules;
+using static MediaEngine.Providers.Workers.Retail.RetailCandidateRules;
 
-namespace MediaEngine.Providers.Workers;
+namespace MediaEngine.Providers.Workers.Retail;
 
-public sealed partial class RetailMatchWorker
+/// <summary>
+/// The one exception to "no retail match, no Wikidata": an audiobook Apple could not match takes the Wikidata ID of an owned, confirmed book with the same title and author.
+/// </summary>
+public sealed class OwnedBookFallbackLinker
 {
+    private readonly IIdentityJobRepository _jobRepo;
+    private readonly IWorkRepository _workRepo;
+    private readonly TimelineRecorder _timeline;
+    private readonly ILogger<RetailMatchWorker> _logger;
+
+    public OwnedBookFallbackLinker(
+        IIdentityJobRepository jobRepo,
+        IWorkRepository workRepo,
+        TimelineRecorder timeline,
+        ILogger<RetailMatchWorker> logger)
+    {
+        _jobRepo = jobRepo;
+        _workRepo = workRepo;
+        _timeline = timeline;
+        _logger = logger;
+    }
+
     /// <summary>
     /// The one exception to "no retail match, no Wikidata": an audiobook Apple could not match takes the
     /// Wikidata ID of an owned, confirmed book with the same title and author. Nothing is looked up outside
@@ -19,7 +54,7 @@ public sealed partial class RetailMatchWorker
     /// stage records the <c>wikidata_qid</c> and <see cref="QidResolutionMethods.OwnedBookNoRetail"/> claims.
     /// </summary>
     /// <returns><c>true</c> when the job was handed over; <c>false</c> when the normal no-match path must run.</returns>
-    private async Task<bool> TryLinkAudiobookToOwnedBookAsync(
+    internal async Task<bool> TryLinkAudiobookToOwnedBookAsync(
         IdentityJob job,
         IReadOnlyDictionary<string, string> hints,
         WorkLineage? lineage,

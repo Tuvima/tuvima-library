@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using MediaEngine.Ingestion;
 using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.Retail;
 
 namespace MediaEngine.Api.Tests;
 
@@ -13,10 +14,10 @@ namespace MediaEngine.Api.Tests;
 public sealed class ConstructorSizeRatchetGuardrailTests
 {
     // The most helpers any one Engine blueprint takes.
-    private const int LargestConstructorInTheEngine = 37;
+    private const int LargestConstructorInTheEngine = 30;
 
-    // The three biggest pipeline parts (WP20): at most 15 helpers each once split; every part of the ingestion engine is held to the same 15. The two matchers are split in the next two parts of
-    // WP20; until then each keeps the size it has today.
+    // The three biggest pipeline parts (WP20): at most 15 helpers each once split; every part of the ingestion engine and of the retail matcher is held to the same 15. The Wikidata matcher is split in
+    // the last part of WP20; until then it keeps the size it has today.
     private const int HelperLimitAfterTheSplit = 15;
 
     private static readonly string[] EngineAssemblies =
@@ -33,7 +34,7 @@ public sealed class ConstructorSizeRatchetGuardrailTests
     public static TheoryData<Type, int> ThePipelineParts => new()
     {
         { typeof(IngestionEngine), 14 },
-        { typeof(RetailMatchWorker), 37 },
+        { typeof(RetailMatchWorker), 10 },
         { typeof(WikidataBridgeWorker), 30 },
     };
 
@@ -58,6 +59,25 @@ public sealed class ConstructorSizeRatchetGuardrailTests
     [Theory]
     [MemberData(nameof(ThePartsOfTheIngestionEngine))]
     public void AnIngestionPart_TakesNoMoreThanFifteenHelpers(Type part)
+    {
+        var largest = LargestConstructor(part);
+
+        Assert.True(largest <= HelperLimitAfterTheSplit, $"{part.Name} takes {largest} helpers; a part takes at most {HelperLimitAfterTheSplit}. Split it instead of adding a helper.");
+    }
+
+    public static TheoryData<Type> ThePartsOfTheRetailMatcher => new(
+        typeof(RetailMatchWorker).Assembly.GetTypes()
+            .Where(type => type.Namespace == "MediaEngine.Providers.Workers.Retail"
+                && !type.IsNested
+                && !(type.IsAbstract && type.IsSealed)
+                && !type.IsInterface
+                && !IsRecord(type)
+                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            .OrderBy(type => type.Name, StringComparer.Ordinal));
+
+    [Theory]
+    [MemberData(nameof(ThePartsOfTheRetailMatcher))]
+    public void ARetailMatcherPart_TakesNoMoreThanFifteenHelpers(Type part)
     {
         var largest = LargestConstructor(part);
 
