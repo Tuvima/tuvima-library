@@ -1,4 +1,3 @@
-using Dapper;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
@@ -9,6 +8,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Display;
+using MediaEngine.Storage.Security;
 
 namespace MediaEngine.Api.Security;
 
@@ -200,7 +200,7 @@ internal sealed class AuthorizedDisplayProjectionReadService(
     private bool IsWork(Guid id)
     {
         using var connection = database.CreateConnection();
-        return connection.ExecuteScalar<long>("-- readiness: an id lookup, not a list of works\nSELECT EXISTS(SELECT 1 FROM works WHERE id = @id);", new { id }) != 0;
+        return AuthorizedDisplayProjectionReadRepository.IsWork(connection, id);
     }
 
     internal async Task<IReadOnlyList<DisplayWorkRow>> LoadAuthorizedAssetsAsync(CancellationToken ct)
@@ -211,39 +211,8 @@ internal sealed class AuthorizedDisplayProjectionReadService(
             return [];
         }
 
-        // The file itself must be visible (checked on the joined asset below), not just the work's own files:
-        // an episode covered by a combined file has no file of its own but is still playable through the host file.
-        // Readiness (matched, placed, artwork, curator, review) is the stored mark; the joined file row is checked here.
-        var visibleWorkPredicate =
-            WorkReadinessSql.ReadyMarkPredicate("w") + " AND COALESCE(w.is_catalog_only, 0) = 0 "
-            + "AND ma.status = 'Normal' AND ma.is_orphaned = 0";
-        var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
-        // A rating is only read for a profile that has a limit; everyone else pays nothing.
-        var ratingSql = scope.Content.IsUnrestricted
-            ? "NULL"
-            : ContentRatingSql.Expression("w.id", "COALESCE(gw.id, pw.id, w.id)", "ma.id");
         using var connection = database.CreateConnection();
-        var rows = (await connection.QueryAsync<DisplayWorkRow>(new CommandDefinition(
-            $"""
-            SELECT ma.library_id AS LibraryId,
-                   w.id AS WorkId,
-                   w.collection_id AS CollectionId,
-                   w.media_type AS MediaType,
-                   w.work_kind AS WorkKind,
-                   ma.id AS AssetId,
-                   {ratingSql} AS ContentRating,
-                   COALESCE(ma.presented_at, CURRENT_TIMESTAMP) AS CreatedAt
-            FROM works w
-            JOIN work_owned_assets woa ON woa.work_id=w.id
-            JOIN media_assets ma ON ma.id=woa.asset_id
-            LEFT JOIN works pw ON pw.id=w.parent_work_id
-            LEFT JOIN works gw ON gw.id=pw.parent_work_id
-            WHERE w.work_kind <> 'parent'
-              AND {visibleWorkPredicate}
-              AND {visibleAssetPredicate}
-            ORDER BY ma.presented_at DESC, ma.id, woa.is_covered;
-            """,
-            cancellationToken: ct)).ConfigureAwait(false)).AsList();
+        var rows = AuthorizedDisplayProjectionReadRepository.QueryAuthorizedAssets(connection, scope.Content.IsUnrestricted, ct);
         return rows.Where(row => AllowsFile(row.LibraryId, row.MediaType, row.ContentRating, scope)).ToList();
     }
 
