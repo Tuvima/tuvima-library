@@ -32,6 +32,7 @@ enum class TvPanelId { Episodes, AudioSubtitles, SubtitleAppearance, Bookmarks, 
 
 /** The words of the television player, as the contract tables spell them. */
 object TvPlayerWords {
+    const val PLAYBACK_FAILED = "This video could not be played. Check the connection to the server, or try another title."
     const val EPISODES = "Episodes"
     const val LESSONS = "Lessons"
     const val AUDIO_SUBTITLES = "Audio & subtitles"

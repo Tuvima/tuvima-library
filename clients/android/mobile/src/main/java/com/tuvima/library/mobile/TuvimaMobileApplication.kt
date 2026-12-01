@@ -2,6 +2,7 @@ package com.tuvima.library.mobile
 
 import android.app.Application
 import android.os.Build
+import com.tuvima.library.core.DeviceAudio
 import com.tuvima.library.core.ClientCapabilities
 import com.tuvima.library.core.NetworkChangeWatcher
 import com.tuvima.library.core.PreferencesServerAddressStore
@@ -42,7 +43,7 @@ class TuvimaMobileApplication : Application() {
                 containers = listOf("mp4", "m4a", "mp3", "ogg", "webm", "mpegts", "mkv", "m4v"),
                 subtitleFormats = listOf("webvtt", "vtt", "srt"),
                 videoCodecs = listOf("h264", "hevc", "vp9", "av1"),
-                audioCodecs = listOf("aac", "mp3", "flac", "opus", "vorbis", "ac3", "eac3"),
+                audioCodecs = DeviceAudio.playable(this, listOf("aac", "mp3", "flac", "opus", "vorbis", "ac3", "eac3")),
                 maxWidth = 3840,
                 maxHeight = 2160,
                 maxAudioChannels = 8,

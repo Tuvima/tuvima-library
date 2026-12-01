@@ -255,7 +255,7 @@ public sealed class AdaptiveHlsService
             var directory = Path.Combine(root, "v0");
             if (run.DurationSeconds > 0 && Directory.Exists(directory))
             {
-                var segments = Directory.EnumerateFiles(directory, "segment_*.ts").Count();
+                var segments = Directory.EnumerateFiles(directory, "segment_*").Count(IsSegment);
                 percent = segments == 0
                     ? null
                     : (int)Math.Clamp(segments * (double)segmentSeconds / run.DurationSeconds * 100d, 1, 100);
@@ -407,6 +407,18 @@ public sealed class AdaptiveHlsService
                 .OrderBy(r => r.Height).ToArray();
             // Captions can require reading the entire source. Publish video independently.
             captionTask = PrepareCaptionsAsync(package.AssetId, asset.FilePathRoot, staging, probe, startSeconds, ct);
+            // A copied HEVC picture travels in fragmented MP4: Apple players show no picture for HEVC in transport stream pieces and
+            // Android's stalls (issue 1502). The sound goes the same way, so one package uses one kind of piece.
+            var fragmented = copyVideo && PlaybackCapabilitiesService.NormalizeCodecName(probe.VideoCodec) == "hevc";
+            // Every sound track a viewer can pick is named in the stream list, so a player knows it can play the group.
+            var soundLabels = (audioTracks.Count > 0 ? audioTracks.Select(track => track.Codec) : [probe.AudioCodec])
+                .Select(codec => PlaybackCapabilitiesService.NormalizeCodecName(codec))
+                .Select(codec => HevcStreamInfo.SoundLabel(codec, plan.Decision.CopyAudioCodecs.Contains(codec, StringComparer.OrdinalIgnoreCase)))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            var copiedFacts = fragmented
+                ? new CopiedPictureFacts(Path.Combine(staging, "v0", "init.mp4"), probe.Width, probe.Height, HevcStreamInfo.VideoRange(probe.ColorTransfer), soundLabels)
+                : null;
             var choice = copyVideo
                 ? new HlsEncoderChoice("copy", PlaybackEncodePlaces.None, null)
                 : ChooseEncoder(settings.HardwareAcceleration, _ffmpeg.HardwareCapabilities);
@@ -429,7 +441,7 @@ public sealed class AdaptiveHlsService
             if (audioTracks.Count > 0)
             {
                 Directory.CreateDirectory(Path.Combine(staging, "a0"));
-                firstAudio = EncodeAudioAsync(asset.FilePathRoot, Path.Combine(staging, "a0"), 0, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[0].Codec, startSeconds, ct);
+                firstAudio = EncodeAudioAsync(asset.FilePathRoot, Path.Combine(staging, "a0"), 0, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[0].Codec, startSeconds, fragmented, ct);
             }
             for (var index = 0; index < renditions.Length; index++)
             {
@@ -438,12 +450,12 @@ public sealed class AdaptiveHlsService
                 Directory.CreateDirectory(directory);
                 var firstRendition = index == 0;
                 Task Publish() => WriteMasterPlaylistAsync(staging, [rendition], audioTracks.Take(1).ToArray(),
-                    captionTask.IsCompletedSuccessfully ? captionTask.Result : [], copyVideo, ct);
+                    captionTask.IsCompletedSuccessfully ? captionTask.Result : [], copyVideo, fragmented, copiedFacts, ct);
                 bool AudioReady() => firstAudio is null || HasPublishedSegment(Path.Combine(staging, "a0"));
 
                 var result = await RunVideoAsync(
                     token => copyVideo
-                        ? CopyVideoAsync(asset.FilePathRoot, directory, settings.AdaptiveHls.SegmentSeconds, startSeconds, token)
+                        ? CopyVideoAsync(asset.FilePathRoot, directory, settings.AdaptiveHls.SegmentSeconds, startSeconds, fragmented, token)
                         : EncodeVideoAsync(asset.FilePathRoot, directory, rendition, encoder, settings.AdaptiveHls.SegmentSeconds, probe, plan.BurnSubtitleRelativeIndex, startSeconds, token),
                     directory, watchStart: !copyVideo && encoder != "libx264",
                     firstRendition ? AudioReady : null, firstRendition ? Publish : null, ct).ConfigureAwait(false);
@@ -483,7 +495,7 @@ public sealed class AdaptiveHlsService
                 Directory.CreateDirectory(directory);
                 var result = await (index == 0 && firstAudio is not null
                         ? firstAudio
-                        : EncodeAudioAsync(asset.FilePathRoot, directory, index, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[index].Codec, startSeconds, ct))
+                        : EncodeAudioAsync(asset.FilePathRoot, directory, index, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[index].Codec, startSeconds, fragmented, ct))
                     .ConfigureAwait(false);
                 if (result.ExitCode != 0)
                 {
@@ -500,7 +512,7 @@ public sealed class AdaptiveHlsService
             }
 
             var captions = await captionTask.ConfigureAwait(false);
-            await WriteMasterPlaylistAsync(staging, renditions, generatedAudio, captions, copyVideo, ct).ConfigureAwait(false);
+            await WriteMasterPlaylistAsync(staging, renditions, generatedAudio, captions, copyVideo, fragmented, copiedFacts, ct).ConfigureAwait(false);
             ValidatePackage(staging);
 
             var bytes = Directory.EnumerateFiles(package.RootPath, "*", SearchOption.AllDirectories)
@@ -586,14 +598,22 @@ public sealed class AdaptiveHlsService
         string directory,
         int segmentSeconds,
         double startSeconds,
+        bool fragmented,
         CancellationToken ct) => _ffmpeg.RunAsync(
         [
             "-y", "-hide_banner", "-loglevel", "warning", ..StartArguments(startSeconds), "-i", input,
             "-map", "0:v:0", "-an", "-sn", "-c:v", "copy",
+            // "hvc1" is the HEVC label Apple players accept.
+            ..(fragmented ? new[] { "-tag:v", "hvc1" } : []),
             "-f", "hls", "-hls_time", segmentSeconds.ToString(CultureInfo.InvariantCulture),
             "-hls_playlist_type", "event", "-hls_flags", "independent_segments+temp_file",
-            "-hls_segment_filename", Path.Combine(directory, "segment_%05d.ts"), Path.Combine(directory, "index.m3u8"),
+            ..SegmentArguments(directory, fragmented), Path.Combine(directory, "index.m3u8"),
         ], ct);
+
+    /// <summary>How the pieces of a stream are written: transport stream pieces, or fragmented MP4 pieces with their one setup file.</summary>
+    private static string[] SegmentArguments(string directory, bool fragmented) => fragmented
+        ? ["-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4", "-hls_segment_filename", Path.Combine(directory, "segment_%05d.m4s")]
+        : ["-hls_segment_filename", Path.Combine(directory, "segment_%05d.ts")];
 
     /// <summary>A stand-in rendition for a copied picture: the source's own size and bitrate, never re-encoded.</summary>
     private static HlsRenditionProfile SourceRendition(MediaEngine.Domain.Models.MediaProbeResult probe)
@@ -711,6 +731,7 @@ public sealed class AdaptiveHlsService
         IReadOnlyList<string> copyCodecs,
         string? sourceCodec,
         double startSeconds,
+        bool fragmented,
         CancellationToken ct) => _ffmpeg.RunAsync(
         [
             "-y", "-hide_banner", "-loglevel", "warning", ..StartArguments(startSeconds), "-i", input,
@@ -719,7 +740,7 @@ public sealed class AdaptiveHlsService
                 ? new[] { "-c:a", "copy" }
                 : new[] { "-c:a", "aac", "-b:a", "160k", "-ac", "2" }),
             "-f", "hls", "-hls_time", segmentSeconds.ToString(CultureInfo.InvariantCulture),
-            "-hls_playlist_type", "event", "-hls_flags", "temp_file", "-hls_segment_filename", Path.Combine(directory, "segment_%05d.ts"),
+            "-hls_playlist_type", "event", "-hls_flags", "temp_file", ..SegmentArguments(directory, fragmented),
             Path.Combine(directory, "index.m3u8"),
         ], ct);
 
@@ -849,20 +870,27 @@ public sealed class AdaptiveHlsService
             """, new UTF8Encoding(false), ct);
     }
 
+    /// <summary>What the stream list says about a copied HEVC picture: where its setup file is, its size and colour range, and the label of its first sound track.</summary>
+    private sealed record CopiedPictureFacts(string InitPath, int? Width, int? Height, string? VideoRange, IReadOnlyList<string> SoundLabels);
+
     private static async Task WriteMasterPlaylistAsync(
         string root,
         IReadOnlyList<HlsRenditionProfile> renditions,
         IReadOnlyList<PlaybackTrackDto> audioTracks,
         IReadOnlyList<HlsCaption> captions,
         bool copiedVideo,
+        bool fragmented,
+        CopiedPictureFacts? copied,
         CancellationToken ct)
     {
-        var builder = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n");
+        // Pieces in fragmented MP4 need playlist version 7; Apple players refuse a master playlist that says less.
+        var builder = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:{(fragmented ? 7 : 3)}\n#EXT-X-INDEPENDENT-SEGMENTS\n");
+        var audioNames = UniqueNames([.. audioTracks.Select((track, index) => Escape(track.DisplayName ?? $"Audio {index + 1}"))]);
         for (var index = 0; index < audioTracks.Count; index++)
         {
             var track = audioTracks[index];
             builder.Append("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"")
-                .Append(Escape(track.DisplayName ?? $"Audio {index + 1}"))
+                .Append(audioNames[index])
                 .Append("\",LANGUAGE=\"").Append(Escape(track.Language ?? "und"))
                 .Append("\",DEFAULT=").Append(track.IsDefault || index == 0 ? "YES" : "NO")
                 .Append(",AUTOSELECT=YES,URI=\"a").Append(index).Append("/index.m3u8\"\n");
@@ -889,6 +917,20 @@ public sealed class AdaptiveHlsService
                     ? $",CODECS=\"{video},mp4a.40.2\""
                     : $",CODECS=\"{video}\"");
             }
+            else if (copied is not null && HevcStreamInfo.CodecLabel(copied.InitPath) is { } hevc)
+            {
+                // A copied HEVC picture is described from its own setup file; Apple players refuse a 4K HDR one that is not (issue 1510).
+                if (copied.Width is > 0 && copied.Height is > 0)
+                {
+                    builder.Append($",RESOLUTION={copied.Width}x{copied.Height}");
+                }
+
+                builder.Append(audioTracks.Count > 0 ? $",CODECS=\"{hevc},{string.Join(',', copied.SoundLabels)}\"" : $",CODECS=\"{hevc}\"");
+                if (copied.VideoRange is not null)
+                {
+                    builder.Append(",VIDEO-RANGE=").Append(copied.VideoRange);
+                }
+            }
             if (audioTracks.Count > 0)
             {
                 builder.Append(",AUDIO=\"audio\"");
@@ -904,6 +946,28 @@ public sealed class AdaptiveHlsService
         await File.WriteAllTextAsync(Path.Combine(root, "master.m3u8.tmp"), builder.ToString(), new UTF8Encoding(false), ct)
             .ConfigureAwait(false);
         File.Move(Path.Combine(root, "master.m3u8.tmp"), Path.Combine(root, "master.m3u8"), true);
+    }
+
+    /// <summary>
+    /// The names with a number added to any repeat. A stream list that gives two tracks of one group the same name is refused whole by
+    /// Apple players, and a film with two sound tracks in one language shows a black screen (issue 1503).
+    /// </summary>
+    internal static IReadOnlyList<string> UniqueNames(IReadOnlyList<string> names)
+    {
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>(names.Count);
+        foreach (var name in names)
+        {
+            var candidate = name;
+            for (var number = 2; !taken.Add(candidate); number++)
+            {
+                candidate = $"{name} {number}";
+            }
+
+            result.Add(candidate);
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -1006,7 +1070,7 @@ public sealed class AdaptiveHlsService
         var json = JsonSerializer.Serialize(settings);
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..16];
         var audio = string.Join('+', plan.Decision.CopyAudioCodecs.Order(StringComparer.Ordinal));
-        return $"progressive-v3:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}:{fingerprint}";
+        return $"progressive-v4:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}:{fingerprint}";
     }
 
     private static bool HasPublishedSegment(string directory)
@@ -1064,7 +1128,7 @@ public sealed class AdaptiveHlsService
         }
 
         var playlists = Directory.EnumerateFiles(root, "*.m3u8", SearchOption.AllDirectories).ToList();
-        if (playlists.Count < 2 || !Directory.EnumerateFiles(root, "*.ts", SearchOption.AllDirectories).Any())
+        if (playlists.Count < 2 || !Directory.EnumerateFiles(root, "segment_*", SearchOption.AllDirectories).Any(IsSegment))
         {
             throw new InvalidOperationException("The HLS package does not contain playable rendition segments.");
         }
@@ -1110,6 +1174,8 @@ public sealed class AdaptiveHlsService
             }
         }
     }
+
+    private static bool IsSegment(string path) => Path.GetExtension(path) is ".ts" or ".m4s";
 
     private static string ContentTypeFor(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {

@@ -38,6 +38,11 @@ class VideoPlaybackLogicTest {
     }
 
     @Test
+    fun aStreamTheEngineIsStillMakingPlaysFromItsStart() {
+        assertEquals(PreparingStep.Play("https://s/x.m3u8"), PreparingPoll.next(manifest(hlsStatus = "streaming"), 1))
+    }
+
+    @Test
     fun preparingWaitsUntilTheLimit() {
         val preparing = manifest(hlsStatus = "preparing")
         assertEquals(PreparingStep.Wait, PreparingPoll.next(preparing, 1))
