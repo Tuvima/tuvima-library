@@ -140,7 +140,9 @@ data class PlaybackManifest(
     val mediaType: String? = null,
 ) {
     fun playablePath(): String? = when (recommendedDelivery) {
-        "hls" -> if (hlsStatus == "ready") hlsUrl else null
+        // "streaming" is a stream the Engine is still making: it plays from its start while the rest is made, as in the Dashboard.
+        // Waiting for "ready" would mean a film that needs its picture converted never starts (issue 1511).
+        "hls" -> if (hlsStatus == "ready" || hlsStatus == "streaming") hlsUrl else null
         "direct-stream" -> directStreamUrl
         else -> null
     }

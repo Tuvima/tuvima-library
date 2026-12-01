@@ -26,6 +26,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -275,6 +276,12 @@ class PlaybackActivity : ComponentActivity() {
             override fun onTracksChanged(tracks: Tracks) = rebuild()
             override fun onPlaybackStateChanged(playbackState: Int) = onStateChanged()
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = onStateChanged()
+            // A video the television cannot read or decode says so, instead of leaving a black screen.
+            override fun onPlayerError(error: PlaybackException) {
+                Log.w(TAG, "Playback stopped", error)
+                problem = TvPlayerWords.PLAYBACK_FAILED
+                ui = ui.copy(status = problem)
+            }
         })
         playerView.player = player
         tickJob = lifecycleScope.launch {

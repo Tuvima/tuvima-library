@@ -13,6 +13,7 @@ public sealed partial class PlaybackSessionController
     private readonly IEngineApiClient _apiClient;
     private readonly ILogger<PlaybackSessionController>? _logger;
     private readonly IUserPlaybackPreferencesAccessor? _preferences;
+    private readonly BrowserPlaybackCapabilityReporter? _browserAbilities;
     private readonly ListenPlaybackClientSettings _clientSettings;
     private readonly MusicPreviousRule _musicPrevious;
     private double _lastAudibleVolume;
@@ -123,8 +124,10 @@ public sealed partial class PlaybackSessionController
         IEngineApiClient apiClient,
         ILogger<PlaybackSessionController>? logger = null,
         IUserPlaybackPreferencesAccessor? preferences = null,
-        ListenPlaybackClientSettings? clientSettings = null)
+        ListenPlaybackClientSettings? clientSettings = null,
+        BrowserPlaybackCapabilityReporter? browserAbilities = null)
     {
+        _browserAbilities = browserAbilities;
         _orchestrator = orchestrator;
         _apiClient = apiClient;
         _logger = logger;
@@ -3009,6 +3012,24 @@ public sealed partial class PlaybackSessionController
             return;
         }
         var profileId = settings?.ProfileId == Guid.Empty ? null : settings?.ProfileId;
+        // The browser says what it can play before the first title is asked for; otherwise the Engine decides from its fixed list and
+        // starts a conversion nobody needs (issue 1498).
+        if (_browserAbilities is not null && profileId is { } reportingProfile)
+        {
+            try
+            {
+                await _browserAbilities.EnsureReportedAsync(reportingProfile, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // A browser that cannot say what it plays must never stop a film from starting: the Engine then uses its fixed web list.
+                _logger?.LogWarning(ex, "The browser's playback abilities could not be reported before starting a film.");
+            }
+            if ((guard is not null && !IsCurrentRequest(guard)) || index >= _queue.Count || _queue[index].WorkId != item.WorkId)
+            {
+                return;
+            }
+        }
         _startedManifestRequest = new(assetId.Value, profileId, false, null, item.InitialPositionSeconds);
         var manifest = await _apiClient.GetPlaybackManifestAsync(
             assetId.Value,

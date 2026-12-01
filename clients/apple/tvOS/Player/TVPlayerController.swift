@@ -218,7 +218,7 @@ final class TVPlayerController: ObservableObject {
             kind = PlaybackKind.of(mediaType: answer.mediaType, hasShow: showHint)
             if kind == .audiobook { chapters = answer.chapters ?? [] }
             speed = PlayerSettingsRules.startSpeed(kind, preferences, device)
-            let item = try await streamItem(path, delivery: answer.recommendedDelivery)
+            let item = try await streamItem(path)
             try activateAudioSession()
             guard wanted == generation else { return }
             item.audioTimePitchAlgorithm = .timeDomain
@@ -255,13 +255,14 @@ final class TVPlayerController: ObservableObject {
         throw TVPlayerFailure(message: "Media preparation timed out.")
     }
 
-    private func streamItem(_ path: String, delivery: String) async throws -> AVPlayerItem {
+    private func streamItem(_ path: String) async throws -> AVPlayerItem {
         let address = ClientRoutes.clientPath(path)
         let url = try await api.absoluteURL(path: address)
         var options: [String: Any] = [:]
-        // A converted (HLS) stream carries its own short-lived grant in its address; a direct one needs this device's
-        // token, which only ever goes to the person's own server.
-        if delivery == "direct-stream" && TVPlayback.isOwnServer(url, origin: api.origin) {
+        // Both the file as it is and a converted (HLS) stream need this device's token: the Dashboard refuses an app's
+        // stream request without one, even for an address that carries its own grant. It only ever goes to the
+        // person's own server.
+        if TVPlayback.isOwnServer(url, origin: api.origin) {
             let signed = try await api.authorizedRequest(path: address)
             options["AVURLAssetHTTPHeaderFieldsKey"] = signed.allHTTPHeaderFields ?? [:]
         }
