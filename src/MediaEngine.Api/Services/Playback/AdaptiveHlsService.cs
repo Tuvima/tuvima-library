@@ -207,6 +207,13 @@ public sealed class AdaptiveHlsService
     {
         try
         {
+            // With two or more players open on the film (one may be paused for a long time), an earlier copy can still be somebody's: it is
+            // left for the daily cleanup.
+            if (_activity is { } activity && activity.OpenPlayers(assetId, DateTimeOffset.UtcNow) > 1)
+            {
+                return;
+            }
+
             var recent = DateTimeOffset.UtcNow - EarlierCopyKeptFor;
             foreach (var row in await _packages.ListAsync(ct).ConfigureAwait(false))
             {
@@ -221,8 +228,9 @@ public sealed class AdaptiveHlsService
                 _logger.LogInformation("Removed the earlier streaming copy {PackageId} of asset {AssetId} ({Bytes} bytes) because a new one is being made", row.Id, assetId, row.TotalBytes);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Tidying up is best effort and must never fail the Play that asked for the new copy.
             _logger.LogWarning(ex, "An earlier streaming copy of asset {AssetId} could not be removed; the cleanup pass will try again", assetId);
         }
     }
@@ -649,6 +657,12 @@ public sealed class AdaptiveHlsService
             // When the graphics card encodes it also decodes (frames are copied back for the scaling step), so the processor
             // is not left decoding the source. FFmpeg falls back to software decoding by itself when the card cannot (issue 1082).
             arguments.InsertRange(arguments.IndexOf("-i"), ["-hwaccel", "auto"]);
+            if (encoder == "h264_videotoolbox")
+            {
+                // The Mac's encoder takes the bitrate settings above; Main profile is what phones decode. No "-allow_sw": if the Mac's
+                // encoder cannot start, the run must fail so the restart on the processor happens.
+                arguments.InsertRange(arguments.IndexOf("-c:v") + 2, ["-profile:v", "main"]);
+            }
         }
 
         return await _ffmpeg.RunAsync(arguments, ct).ConfigureAwait(false);
@@ -910,6 +924,7 @@ public sealed class AdaptiveHlsService
             "nvenc" => "h264_nvenc",
             "quicksync" => "h264_qsv",
             "vaapi" => "h264_vaapi",
+            "videotoolbox" => "h264_videotoolbox",
             _ => null,
         };
         var available = mode switch
@@ -917,6 +932,7 @@ public sealed class AdaptiveHlsService
             "nvenc" => hardware.HasNvenc,
             "quicksync" => hardware.HasQuickSync,
             "vaapi" => hardware.HasVaapi,
+            "videotoolbox" => hardware.HasVideoToolbox,
             _ => hardware.PreferredEncoder != "libx264",
         };
         if (available)

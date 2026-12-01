@@ -8039,9 +8039,6 @@
   <data name="VaultProfileSettings_ThisProfileHasNoPIN" xml:space="preserve">
     <value>This profile has no PIN, so Vault mode would open without one. Set a PIN in Profile details to ask for it.</value>
   </data>
-  <data name="VideoPlaybackHost_PlaybackPausedRestoreToContinue" xml:space="preserve">
-    <value>Playback paused. Restore to continue.</value>
-  </data>
   <data name="VideoPlaybackHost_AudioCanTBeSwitched" xml:space="preserve">
     <value>Audio can’t be switched right now.</value>
   </data>
@@ -14588,6 +14585,12 @@
   <data name="GraphicsHardware_NoneHint" xml:space="preserve">
     <value>Nothing to fix unless you expect a graphics card here.</value>
   </data>
+  <data name="GraphicsHardware_NoneMac" xml:space="preserve">
+    <value>No Apple video encoder found. Library uses the processor.</value>
+  </data>
+  <data name="GraphicsHardware_NoneHintMac" xml:space="preserve">
+    <value>Nothing to fix unless you expect Apple's video encoder here.</value>
+  </data>
   <data name="GraphicsHardware_Unavailable" xml:space="preserve">
     <value>FFmpeg is not ready yet, so the graphics hardware could not be tested.</value>
   </data>
@@ -14620,6 +14623,9 @@
   </data>
   <data name="GraphicsHardware_SetupFailed" xml:space="preserve">
     <value>Found, but the test failed: {0} Library will use the processor.</value>
+  </data>
+  <data name="GraphicsHardware_SetupNoneMac" xml:space="preserve">
+    <value>No Apple video encoder found · Library will use the processor</value>
   </data>
   <data name="GraphicsHardware_SetupWaiting" xml:space="preserve">
     <value>Checked automatically once FFmpeg is ready</value>

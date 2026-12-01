@@ -4,7 +4,7 @@
   "ffmpeg_binary_path":  "",
   "ffprobe_binary_path": "",
 
-  "_comment_hardware": "auto | nvenc | quicksync | vaapi | none. 'auto' probes encoders and picks the best available.",
+  "_comment_hardware": "auto | nvenc | quicksync | vaapi | videotoolbox | none. 'auto' probes encoders and picks the best available.",
   "hardware_acceleration": "auto",
 
   "max_concurrent_transcodes": 1,

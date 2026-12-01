@@ -70,6 +70,8 @@ public sealed partial class PlaybackSessionController
     private CancellationTokenSource BeginPlaybackRequest(CancellationToken ct)
     {
         EndViewSession();
+        RestoredVideoNeedsStart = false;
+        _startedManifestRequest = null;
         ReservePlaybackRequest();
         return _startCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
     }
@@ -79,7 +81,41 @@ public sealed partial class PlaybackSessionController
         if (!HasExplicitPlaybackRequest)
         {
             RestoreState(snapshot);
+            ForgetRestoredVideoSources();
         }
+    }
+
+    /// <summary>
+    /// True for a film remembered across a browser reload that nobody has started again (issue 1477). Its stream and manifest are not kept, so
+    /// nothing asks the Engine to convert it and the video element has no source, until a start (the player page or the restore button) loads it.
+    /// </summary>
+    public bool RestoredVideoNeedsStart { get; private set; }
+
+    /// <summary>
+    /// A film restored after a page reload comes back as a closed, paused item, never as a loaded stream: the browser would otherwise buffer it
+    /// into the hidden video element and the Engine would start converting it although nobody pressed Play. Audio is restored as it was.
+    /// </summary>
+    private void ForgetRestoredVideoSources()
+    {
+        if (!IsVideoMode)
+        {
+            return;
+        }
+
+        for (var index = 0; index < _queue.Count; index++)
+        {
+            if (MediaKindClassifier.IsVideo(_queue[index].MediaType))
+            {
+                _queue[index] = _queue[index] with { Manifest = null, StreamUrl = null };
+            }
+        }
+
+        RestoredVideoNeedsStart = true;
+        IsPlaying = false;
+        IsVideoExpanded = false;
+        PresentationSurface = PlaybackPresentationSurface.RestorableVideo;
+        _stateMachine.SetTransportState(false, NeedsUserGestureToStart, CurrentError);
+        NotifyChanged();
     }
 
     public PlaybackSessionController(
@@ -2486,8 +2522,51 @@ public sealed partial class PlaybackSessionController
         NotifyChanged(PlaybackChangeKind.Ui);
     }
 
+    /// <summary>
+    /// Tells the Engine a video's session is over (the Stop command), so it stops counting someone as watching and its conversions are
+    /// no longer kept alive for a viewer who has left. Sent after the paused resume position was saved. The caller does not
+    /// wait for the answer; a failure is logged, never shown. Completes when the report has been answered or failed (for tests).
+    /// </summary>
+    internal Task VideoStopReport { get; private set; } = Task.CompletedTask;
+
+    private void ReportVideoSessionStopped()
+    {
+        // The stop names the item this player was showing, so the Engine ignores it when another device has taken the shared player over or
+        // another film has already replaced this one. A film the Engine never recorded has no session to end.
+        if (_apiClient is null || !IsVideoMode || RestoredVideoNeedsStart || CurrentItem?.AssetId is null
+            || CurrentItem.PersistedQueueItemId is not { } closingItem)
+        {
+            return;
+        }
+
+        var profile = ActiveProfileId;
+        var request = new PlayerCommandRequestDto
+        {
+            ProfileId = profile is { } id && id != Guid.Empty ? id : null,
+            DeviceId = _clientContext.DeviceId,
+            Client = _clientContext.Client,
+            Command = PlayerCommands.Stop,
+            QueueItemId = closingItem,
+        };
+        VideoStopReport = SendVideoStopAsync(request);
+    }
+
+    private async Task SendVideoStopAsync(PlayerCommandRequestDto request)
+    {
+        try
+        {
+            await _apiClient.SendPlayerCommandAsync(request);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogInformation(ex, "Could not tell the Engine that the video session ended.");
+        }
+    }
+
     public void ClosePlayer()
     {
+        ReportVideoSessionStopped();
+        RestoredVideoNeedsStart = false;
         ReservePlaybackRequest();
         EndAudiobookBookSession();
         _queue.Clear();
@@ -2527,6 +2606,7 @@ public sealed partial class PlaybackSessionController
 
     public void RestoreState(ListenPlaybackSnapshot snapshot)
     {
+        RestoredVideoNeedsStart = false;
         _lyricsSelection = null;
         _startCancellation?.Cancel();
         _queue.Clear();
@@ -2748,6 +2828,37 @@ public sealed partial class PlaybackSessionController
         }
     }
 
+    private static readonly TimeSpan PreparationFastPollWindow = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan PreparationFastPollInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan PreparationSlowPollInterval = TimeSpan.FromSeconds(2);
+    private const int PreparationUnusableAnswersBeforeFailure = 3;
+
+    /// <summary>How the wait for a conversion pauses between polls; tests replace it so they do not wait in real time.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> PreparationPollDelay { get; set; } = (delay, ct) => Task.Delay(delay, ct);
+
+    /// <summary>The arguments of the manifest request that started the current wait, so every poll sends them again unchanged.</summary>
+    private sealed record ManifestRequestArguments(Guid AssetId, Guid? ProfileId, bool Adaptive, int? BurnSubtitleStream, double? StartSeconds);
+
+    private ManifestRequestArguments? _startedManifestRequest;
+
+    private ManifestRequestArguments ManifestRequestFor(Guid assetId, ListenQueueItem item) =>
+        _startedManifestRequest is { } started && started.AssetId == assetId
+            ? started
+            : new(assetId, null, _adaptiveAudioAssets.Contains(assetId),
+                _burnChoices.TryGetValue(assetId, out var burn) && burn >= 0 ? burn : null,
+                item.Manifest?.StreamStartSeconds ?? item.InitialPositionSeconds);
+
+    /// <summary>True while the wait for this title's conversion still belongs to the playing title in an open player.</summary>
+    private int _preparationWaitVersion;
+
+    private bool IsStillPreparing(int index, Guid assetId, PlaybackRequestGuard? guard, int waitVersion) =>
+        waitVersion == Volatile.Read(ref _preparationWaitVersion)
+        && (guard is null || IsCurrentRequest(guard))
+        && !IsDismissed
+        && index == CurrentIndex
+        && index < _queue.Count
+        && _queue[index].AssetId == assetId;
+
     private async Task EnsurePlayableAsync(int index, CancellationToken ct, PlaybackRequestGuard? guard = null)
     {
         if (guard is not null && !IsCurrentRequest(guard))
@@ -2765,26 +2876,50 @@ public sealed partial class PlaybackSessionController
             CurrentWaiting = PlaybackWaitingRules.ForPreparing(item.Manifest.PlaybackPath);
             CurrentError = CurrentWaiting.HasLine ? CurrentWaiting.Line : PlaybackWaitingRules.NeutralLine;
             NotifyChanged();
-            for (var attempt = 0; attempt < 120 && item.Manifest?.HlsStatus == "preparing"; attempt++)
+            // The viewer waits for as long as the title is still the one playing and the player is open (issue 1487): a film queued behind
+            // other conversions can wait a long time, and each poll is what tells the Engine this viewer is still there. Every poll asks
+            // exactly what the request that started the wait asked (same start point, burned-in subtitle choice and adaptive stream).
+            var pollRequest = ManifestRequestFor(preparingAsset, item);
+            // Only the newest wait keeps asking: an earlier one (a jump that was followed by another jump) would ask for its own start point
+            // and make the Engine drop the conversion the viewer is now waiting for.
+            var waitVersion = Interlocked.Increment(ref _preparationWaitVersion);
+            var waited = TimeSpan.Zero;
+            var unusableAnswers = 0;
+            while (item.Manifest?.HlsStatus == "preparing")
             {
-                await Task.Delay(1000, ct);
+                var pause = waited < PreparationFastPollWindow ? PreparationFastPollInterval : PreparationSlowPollInterval;
+                waited += pause;
+                await PreparationPollDelay(pause, ct);
                 ct.ThrowIfCancellationRequested();
-                if ((guard is not null && !IsCurrentRequest(guard)) || index >= _queue.Count || _queue[index].AssetId != preparingAsset)
+                if (!IsStillPreparing(index, preparingAsset, guard, waitVersion))
                 {
                     return;
                 }
-                var refreshed = await _apiClient.GetPlaybackManifestAsync(preparingAsset, _clientContext.Client, null, ct, ToConnectionContext(),
-                    adaptive: _adaptiveAudioAssets.Contains(preparingAsset),
-                    burnSubtitleStream: _burnChoices.GetValueOrDefault(preparingAsset, -1),
-                    startSeconds: item.Manifest?.StreamStartSeconds ?? 0);
+                var refreshed = await _apiClient.GetPlaybackManifestAsync(preparingAsset, _clientContext.Client, pollRequest.ProfileId, ct, ToConnectionContext(),
+                    adaptive: pollRequest.Adaptive,
+                    burnSubtitleStream: pollRequest.BurnSubtitleStream,
+                    startSeconds: pollRequest.StartSeconds);
                 ct.ThrowIfCancellationRequested();
-                if ((guard is not null && !IsCurrentRequest(guard)) || index >= _queue.Count || _queue[index].AssetId != preparingAsset)
+                if (!IsStillPreparing(index, preparingAsset, guard, waitVersion))
                 {
                     return;
                 }
-                if (refreshed is null)
+                if (refreshed is null || refreshed.HlsStatus is "failed" or "unavailable")
                 {
-                    continue;
+                    // Three unusable answers in a row show the failed state with Try again, rather than a waiting message that never ends.
+                    if (++unusableAnswers < PreparationUnusableAnswersBeforeFailure)
+                    {
+                        continue;
+                    }
+                    if (refreshed is null)
+                    {
+                        MarkCurrentFailed("The Engine did not answer while this video was being prepared.", item.Manifest?.PlaybackPath);
+                        return;
+                    }
+                }
+                else
+                {
+                    unusableAnswers = 0;
                 }
                 item = item with { Manifest = refreshed };
                 _queue[index] = item;
@@ -2874,6 +3009,7 @@ public sealed partial class PlaybackSessionController
             return;
         }
         var profileId = settings?.ProfileId == Guid.Empty ? null : settings?.ProfileId;
+        _startedManifestRequest = new(assetId.Value, profileId, false, null, item.InitialPositionSeconds);
         var manifest = await _apiClient.GetPlaybackManifestAsync(
             assetId.Value,
             _clientContext.Client,
@@ -3035,9 +3171,12 @@ public sealed partial class PlaybackSessionController
         }
 
         var profileId = _preferences is null ? null : (await _preferences.GetAsync(ct))?.ProfileId;
+        var burnChoice = _burnChoices.GetValueOrDefault(assetId, -1);
+        var startSeconds = resumeSeconds ?? CurrentTimeSeconds;
+        _startedManifestRequest = new(assetId, profileId == Guid.Empty ? null : profileId, true, burnChoice >= 0 ? burnChoice : null, startSeconds);
         var manifest = await _apiClient.GetPlaybackManifestAsync(assetId, _clientContext.Client,
             profileId == Guid.Empty ? null : profileId, ct, ToConnectionContext(), adaptive: true,
-            burnSubtitleStream: _burnChoices.GetValueOrDefault(assetId, -1), startSeconds: resumeSeconds ?? CurrentTimeSeconds);
+            burnSubtitleStream: burnChoice, startSeconds: startSeconds);
         if (manifest is null || manifest.RecommendedDelivery != PlaybackDeliveryModes.Hls
             || manifest.HlsStatus is "failed" or "unavailable"
             || index >= _queue.Count || _queue[index].AssetId != assetId)
@@ -3993,6 +4132,8 @@ public sealed partial class PlaybackSessionController
             ? exactRate
             : 1d;
         CurrentError = null;
+        // The failed or waiting state belongs to the title that had it: a new title never inherits it (issue 1481).
+        CurrentWaiting = null;
         NeedsUserGestureToStart = false;
         IsDismissed = false;
         IsPlaying = true;
