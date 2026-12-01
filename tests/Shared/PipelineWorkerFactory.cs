@@ -9,6 +9,7 @@ using MediaEngine.Providers.Contracts;
 using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.Retail;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Logging;
@@ -42,14 +43,9 @@ internal static class PipelineWorkerFactory
         PostPipelineService postPipeline,
         ILogger<RetailMatchWorker> logger,
         IEnrichmentConcurrencyLimiter? concurrencyLimiter = null,
-        IEntityAssetRepository? entityAssetRepo = null,
-        IImageCacheRepository? imageCache = null,
-        AssetPathService? assetPaths = null,
-        IAssetExportService? assetExportService = null,
         ICanonicalValueArrayRepository? arrayRepo = null,
         CoverArtWorker? coverArtWorker = null,
         IPipelineExecutionSnapshotProvider? configurationSnapshots = null,
-        ITvEpisodeCreditRepository? episodeCredits = null,
         IMediaOperationRepository? operations = null,
         TmdbTvSuggestionService? tvSuggestions = null,
         IMediaAssetCoverageRepository? coverageRepo = null,
@@ -60,44 +56,55 @@ internal static class PipelineWorkerFactory
         var rateLimiter = new ProviderRateLimiterCoordinator();
         var tmdbClient = new TmdbRetailClient(httpFactory, new RetailRequestBuilder(), rateLimiter, NullLogger<TmdbRetailClient>.Instance);
         var tvdbClient = new ProviderApiClient(configLoader, httpFactory, rateLimiter);
-        return new RetailMatchWorker(
-            jobRepo,
-            candidateRepo,
-            outcomeFactory,
-            timeline,
-            providers,
-            retailScoring,
-            claimRepo,
-            canonicalRepo,
-            scoringEngine,
-            configLoader,
+        var concurrency = concurrencyLimiter ?? NoopEnrichmentConcurrencyLimiter.Instance;
+        var arrays = arrayRepo ?? EmptyRepositories.ValueArrays();
+        var cover = coverArtWorker ?? NewCoverArtWorker(canonicalRepo, workRepo);
+        var appleClient = new AppleRetailClient(httpFactory, new RetailRequestBuilder(), rateLimiter, NullLogger<AppleRetailClient>.Instance);
+        var candidateScorer = new RetailCandidateScorer();
+
+        // The parts are built the way the Engine's ingredient list builds them (health pass WP20).
+        var settings = new RetailExecutionSettings(configurationSnapshots ?? new LoaderBackedSnapshotProvider(configLoader), providers);
+        var fileHints = new RetailFileHints(claimRepo, canonicalRepo, arrays);
+        var claimWriter = new RetailClaimWriter(claimRepo, canonicalRepo, arrays, scoringEngine, configLoader, providers, bridgeIdRepo, claimRouter, workRepo, logger);
+        var people = new RetailPeopleEnrichment(operations ?? EmptyRepositories.Operations());
+        var rangeLinker = new TvEpisodeRangeLinker(
             bridgeIdRepo,
-            workRepo,
-            claimRouter,
-            httpFactory,
-            postPipeline,
-            logger,
-            concurrencyLimiter ?? NoopEnrichmentConcurrencyLimiter.Instance,
-            entityAssetRepo ?? EmptyRepositories.EntityAssets(),
-            imageCache ?? EmptyRepositories.ImageCache(),
-            assetPaths ?? new AssetPathService(Path.Combine(Path.GetTempPath(), "tuvima-provider-tests")),
-            assetExportService ?? new NotExportingAssetExportService(),
-            arrayRepo ?? EmptyRepositories.ValueArrays(),
-            new AppleRetailClient(httpFactory, new RetailRequestBuilder(), rateLimiter, NullLogger<AppleRetailClient>.Instance),
-            tmdbClient,
-            new RetailCandidateScorer(),
-            coverArtWorker ?? NewCoverArtWorker(canonicalRepo, workRepo),
-            configurationSnapshots ?? new LoaderBackedSnapshotProvider(configLoader),
-            new MusicBrainzReleaseClient(new UnavailableHttpClientFactory(), rateLimiter, NullLogger<MusicBrainzReleaseClient>.Instance),
-            ImageDownloadCoordinator.Shared,
-            episodeCredits ?? EmptyRepositories.EpisodeCredits(),
-            operations ?? EmptyRepositories.Operations(),
-            tvdbClient,
-            tvSuggestions ?? new TmdbTvSuggestionService(tmdbClient, NullLogger<TmdbTvSuggestionService>.Instance),
             coverageRepo ?? EmptyRepositories.Coverage(),
             rangeCatalogue ?? new TvdbEpisodeRangeCatalogue(tvdbClient),
+            workRepo,
+            logger);
+        var tvSuggester = new MovieAsTvSuggester(
+            tvSuggestions ?? new TmdbTvSuggestionService(tmdbClient, NullLogger<TmdbTvSuggestionService>.Instance),
+            settings);
+        var ownedBook = new OwnedBookFallbackLinker(jobRepo, workRepo, timeline, logger);
+        var manifestWriter = new MusicAlbumManifestWriter(
+            appleClient,
+            canonicalRepo,
+            new MusicBrainzReleaseClient(new UnavailableHttpClientFactory(), rateLimiter, NullLogger<MusicBrainzReleaseClient>.Instance),
+            providers,
+            logger);
+        var attempts = new RetailProviderAttempts(providers, retailScoring, candidateScorer, claimWriter, settings, logger);
+        var outcomeWriter = new RetailOutcomeWriter(
+            jobRepo, outcomeFactory, timeline, postPipeline, cover, claimWriter, ownedBook, people, tvSuggester, logger);
+        var processor = new RetailJobProcessor(
+            jobRepo, candidateRepo, workRepo, providers, settings, fileHints, attempts, manifestWriter, rangeLinker, outcomeWriter, logger);
+        var jobRunner = new RetailJobRunner(jobRepo, settings, processor, logger);
+        var trackApplier = new RetailMusicTrackApplier(
+            candidateRepo, jobRepo, workRepo, outcomeFactory, timeline, retailScoring, candidateScorer, postPipeline, cover, claimWriter, people, logger);
+        var musicBatch = new RetailMusicBatch(
+            concurrency, jobRepo, workRepo, appleClient, providers, settings, fileHints, processor, trackApplier, manifestWriter, logger);
+        var tvBatch = new RetailTvBatch(concurrency, jobRepo, settings, fileHints, processor, logger);
+        return new RetailMatchWorker(
+            jobRepo,
             lookupGuard ?? new AllowingExternalLookupGuard(),
-            pinnedGuard ?? new NothingPinnedMatchGuard());
+            pinnedGuard ?? new NothingPinnedMatchGuard(),
+            concurrency,
+            settings,
+            processor,
+            jobRunner,
+            musicBatch,
+            tvBatch,
+            logger);
     }
 
     public static WikidataBridgeWorker WikidataBridge(

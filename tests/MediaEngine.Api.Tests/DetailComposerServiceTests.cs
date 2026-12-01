@@ -1886,11 +1886,15 @@ public sealed class DetailComposerServiceTests
             "src",
             "MediaEngine.Providers",
             "Workers");
+        // The retail matcher's steps live in their own folder (health pass WP20 part 2); the Wikidata matcher still uses Internals.
         var paths = new[] { Path.Combine(workersRoot, $"{workerName}.cs") }
             .Concat(Directory.EnumerateFiles(
                 Path.Combine(workersRoot, "Internals"),
                 $"{workerName}.*.cs",
                 SearchOption.TopDirectoryOnly))
+            .Concat(workerName == "RetailMatchWorker"
+                ? Directory.EnumerateFiles(Path.Combine(workersRoot, "Retail"), "*.cs", SearchOption.TopDirectoryOnly)
+                : [])
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
 
         return string.Join("\n", paths.Select(File.ReadAllText));

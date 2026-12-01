@@ -1,20 +1,57 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using MediaEngine.Contracts.Review;
 using MediaEngine.Domain;
+using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
+using MediaEngine.Intelligence.Contracts;
+using MediaEngine.Providers.Contracts;
+using MediaEngine.Providers.Helpers;
+using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using static MediaEngine.Providers.Workers.Retail.RetailAttemptRules;
+using static MediaEngine.Providers.Workers.Retail.RetailCandidateRules;
 
-namespace MediaEngine.Providers.Workers;
+namespace MediaEngine.Providers.Workers.Retail;
 
-public sealed partial class RetailMatchWorker
+/// <summary>
+/// Writes an album's track list (from Apple or MusicBrainz) onto the album Work once an album is accepted.
+/// </summary>
+public sealed class MusicAlbumManifestWriter
 {
+    private readonly AppleRetailClient _appleClient;
+    private readonly ICanonicalValueRepository _canonicalRepo;
+    private readonly MusicBrainzReleaseClient _musicBrainzReleaseClient;
+    private readonly IEnumerable<IExternalMetadataProvider> _providers;
+    private readonly ILogger<RetailMatchWorker> _logger;
+
+    public MusicAlbumManifestWriter(
+        AppleRetailClient appleClient,
+        ICanonicalValueRepository canonicalRepo,
+        MusicBrainzReleaseClient musicBrainzReleaseClient,
+        IEnumerable<IExternalMetadataProvider> providers,
+        ILogger<RetailMatchWorker> logger)
+    {
+        _appleClient = appleClient;
+        _canonicalRepo = canonicalRepo;
+        _musicBrainzReleaseClient = musicBrainzReleaseClient;
+        _providers = providers;
+        _logger = logger;
+    }
+
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> MusicAlbumManifestLocks = new();
 
-    private async Task PersistAcceptedAppleAlbumManifestAsync(
+    internal async Task PersistAcceptedAppleAlbumManifestAsync(
         WorkLineage lineage,
         IReadOnlyDictionary<string, string> hints,
         IReadOnlyDictionary<string, string> bridgeIds,
@@ -48,7 +85,7 @@ public sealed partial class RetailMatchWorker
             .ConfigureAwait(false);
     }
 
-    private async Task PersistAcceptedMusicBrainzAlbumManifestAsync(
+    internal async Task PersistAcceptedMusicBrainzAlbumManifestAsync(
         WorkLineage lineage,
         IReadOnlyDictionary<string, string> bridgeIds,
         CancellationToken ct)
@@ -142,7 +179,7 @@ public sealed partial class RetailMatchWorker
         }
     }
 
-    private async Task PersistAppleAlbumManifestAsync(
+    internal async Task PersistAppleAlbumManifestAsync(
         WorkLineage lineage,
         string collectionId,
         string? album,
