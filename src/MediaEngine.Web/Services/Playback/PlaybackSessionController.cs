@@ -3181,7 +3181,25 @@ public sealed partial class PlaybackSessionController
     public Task<bool> RestartVideoAtAsync(double filmSeconds, CancellationToken ct = default)
         => StartVideoStreamAtAsync(ct, Math.Max(0, filmSeconds), null, force: true);
 
+    private int _videoStreamStarts;
+
+    /// <summary>True while a jump, a sound-track change or another restart of the playing video is still being set up.</summary>
+    public bool IsVideoStreamStarting => Volatile.Read(ref _videoStreamStarts) > 0;
+
     private async Task<bool> StartVideoStreamAtAsync(CancellationToken ct, double? resumeSeconds, int? burnSubtitleStream, bool force)
+    {
+        Interlocked.Increment(ref _videoStreamStarts);
+        try
+        {
+            return await StartVideoStreamAtCoreAsync(ct, resumeSeconds, burnSubtitleStream, force);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _videoStreamStarts);
+        }
+    }
+
+    private async Task<bool> StartVideoStreamAtCoreAsync(CancellationToken ct, double? resumeSeconds, int? burnSubtitleStream, bool force)
     {
         if (CurrentItem is not { AssetId: Guid assetId } item || !MediaKindClassifier.IsVideo(item.MediaType))
         {

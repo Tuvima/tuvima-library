@@ -98,7 +98,7 @@
     color: var(--playback-text-secondary);
     cursor: pointer;
     font: 400 14px/1.45 var(--font-ui);
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 32px 0 10px;
     text-align: right;
     text-align-last: right;
