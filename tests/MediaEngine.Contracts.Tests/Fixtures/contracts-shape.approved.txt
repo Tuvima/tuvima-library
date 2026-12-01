@@ -8346,6 +8346,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerCommandReque
   Force: System.Boolean | nullability=not-null | accessors=get,init
   Command: System.String | nullability=not-null | accessors=get,init
   QueueItemId: System.Guid? | nullability=nullable | accessors=get,init
+  AssetId: System.Guid? | nullability=nullable | accessors=get,init
   PositionSeconds: System.Double? | nullability=nullable | accessors=get,init
   DeltaSeconds: System.Double? | nullability=nullable | accessors=get,init
   DurationSeconds: System.Double? | nullability=nullable | accessors=get,init

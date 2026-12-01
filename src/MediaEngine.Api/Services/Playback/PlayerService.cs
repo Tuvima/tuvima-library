@@ -194,6 +194,12 @@ public sealed class PlayerService
 
         // A player that closes says which item it was showing. If that is no longer the item playing, or another device holds the shared
         // player by now, the stop is for something already gone and must not end what the other device is watching (issue 1477).
+        // A player that is closing names the film it showed: it stops counting as a viewer of that film whatever the shared player holds.
+        if (command == PlayerCommands.Stop && request.AssetId is { } closedAsset)
+        {
+            _telemetry.NotePlayerClosed(profileId, closedAsset);
+        }
+
         if (command == PlayerCommands.Stop && StopIsForSomethingGone(state, request))
         {
             return await GetStateAsync(profileId, request.DeviceId, request.Client, ct);
@@ -1336,8 +1342,9 @@ public sealed class PlayerService
     /// holds the shared player. A stop that names no item (a remote control) always applies.
     /// </summary>
     internal static bool StopIsForSomethingGone(PlayerStateDto state, PlayerCommandRequestDto request) =>
-        request.QueueItemId is { } closing &&
-        (state.CurrentItem?.QueueItemId != closing ||
+        (request.QueueItemId is not null || request.AssetId is not null) &&
+        ((request.QueueItemId is { } closing && state.CurrentItem?.QueueItemId != closing) ||
+         (request.AssetId is { } closingAsset && state.CurrentItem?.AssetId != closingAsset) ||
          !string.Equals(state.DeviceId, NormalizeDeviceId(request.DeviceId), StringComparison.OrdinalIgnoreCase));
 
     private static string NormalizeDeviceId(string? deviceId) =>
