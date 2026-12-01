@@ -9366,8 +9366,9 @@
   Reason: System.String | json=reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Detail: System.String | json=detail | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ProcessorOnlyChosen: System.Boolean | json=processorOnlyChosen | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ServerIsMac: System.Boolean | json=serverIsMac | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   TestedAt: System.DateTimeOffset? | json=testedAt | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"outcome":"sample","cardName":"sample","accelerator":"sample","reason":"sample","detail":"sample","processorOnlyChosen":true,"testedAt":"2025-01-02T03:04:05+00:00"}
+  sample={"outcome":"sample","cardName":"sample","accelerator":"sample","reason":"sample","detail":"sample","processorOnlyChosen":true,"serverIsMac":true,"testedAt":"2025-01-02T03:04:05+00:00"}
 
 [contracts] MediaEngine.Contracts.Playback.ListenPlaybackCommandDto
   kind=class | converter=default | number-handling=default | unmapped=default

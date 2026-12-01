@@ -9,6 +9,7 @@ public sealed class HardwareProbeTests
     [InlineData("h264_nvenc")]
     [InlineData("h264_qsv")]
     [InlineData("h264_vaapi")]
+    [InlineData("h264_videotoolbox")]
     public void ProbeArguments_UseAPictureSizeEveryEncoderAccepts(string encoder)
     {
         var arguments = FFmpegService.BuildProbeArguments(encoder);
@@ -25,6 +26,7 @@ public sealed class HardwareProbeTests
     {
         Assert.Contains("format=nv12,hwupload", FFmpegService.BuildProbeArguments("h264_vaapi"));
         Assert.DoesNotContain("format=nv12,hwupload", FFmpegService.BuildProbeArguments("h264_nvenc"));
+        Assert.DoesNotContain("format=nv12,hwupload", FFmpegService.BuildProbeArguments("h264_videotoolbox"));
     }
 
     // ---- The graphics test runs again after FFmpeg is updated (playback-path spec D11) ----

@@ -8016,6 +8016,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareDt
   Reason: System.String | nullability=nullable | accessors=get,init
   Detail: System.String | nullability=nullable | accessors=get,init
   ProcessorOnlyChosen: System.Boolean | nullability=not-null | accessors=get,init
+  ServerIsMac: System.Boolean | nullability=not-null | accessors=get,init
   TestedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareOutcomes
