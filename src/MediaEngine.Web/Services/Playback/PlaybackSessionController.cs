@@ -2531,7 +2531,10 @@ public sealed partial class PlaybackSessionController
 
     private void ReportVideoSessionStopped()
     {
-        if (_apiClient is null || !IsVideoMode || RestoredVideoNeedsStart || CurrentItem?.AssetId is null)
+        // The stop names the item this player was showing, so the Engine ignores it when another device has taken the shared player over or
+        // another film has already replaced this one. A film the Engine never recorded has no session to end.
+        if (_apiClient is null || !IsVideoMode || RestoredVideoNeedsStart || CurrentItem?.AssetId is null
+            || CurrentItem.PersistedQueueItemId is not { } closingItem)
         {
             return;
         }
@@ -2543,6 +2546,7 @@ public sealed partial class PlaybackSessionController
             DeviceId = _clientContext.DeviceId,
             Client = _clientContext.Client,
             Command = PlayerCommands.Stop,
+            QueueItemId = closingItem,
         };
         VideoStopReport = SendVideoStopAsync(request);
     }
@@ -2555,7 +2559,7 @@ public sealed partial class PlaybackSessionController
         }
         catch (Exception ex)
         {
-            _logger?.LogDebug(ex, "Could not tell the Engine that the video session ended.");
+            _logger?.LogInformation(ex, "Could not tell the Engine that the video session ended.");
         }
     }
 
@@ -2845,8 +2849,11 @@ public sealed partial class PlaybackSessionController
                 item.Manifest?.StreamStartSeconds ?? item.InitialPositionSeconds);
 
     /// <summary>True while the wait for this title's conversion still belongs to the playing title in an open player.</summary>
-    private bool IsStillPreparing(int index, Guid assetId, PlaybackRequestGuard? guard) =>
-        (guard is null || IsCurrentRequest(guard))
+    private int _preparationWaitVersion;
+
+    private bool IsStillPreparing(int index, Guid assetId, PlaybackRequestGuard? guard, int waitVersion) =>
+        waitVersion == Volatile.Read(ref _preparationWaitVersion)
+        && (guard is null || IsCurrentRequest(guard))
         && !IsDismissed
         && index == CurrentIndex
         && index < _queue.Count
@@ -2873,6 +2880,9 @@ public sealed partial class PlaybackSessionController
             // other conversions can wait a long time, and each poll is what tells the Engine this viewer is still there. Every poll asks
             // exactly what the request that started the wait asked (same start point, burned-in subtitle choice and adaptive stream).
             var pollRequest = ManifestRequestFor(preparingAsset, item);
+            // Only the newest wait keeps asking: an earlier one (a jump that was followed by another jump) would ask for its own start point
+            // and make the Engine drop the conversion the viewer is now waiting for.
+            var waitVersion = Interlocked.Increment(ref _preparationWaitVersion);
             var waited = TimeSpan.Zero;
             var unusableAnswers = 0;
             while (item.Manifest?.HlsStatus == "preparing")
@@ -2881,7 +2891,7 @@ public sealed partial class PlaybackSessionController
                 waited += pause;
                 await PreparationPollDelay(pause, ct);
                 ct.ThrowIfCancellationRequested();
-                if (!IsStillPreparing(index, preparingAsset, guard))
+                if (!IsStillPreparing(index, preparingAsset, guard, waitVersion))
                 {
                     return;
                 }
@@ -2890,7 +2900,7 @@ public sealed partial class PlaybackSessionController
                     burnSubtitleStream: pollRequest.BurnSubtitleStream,
                     startSeconds: pollRequest.StartSeconds);
                 ct.ThrowIfCancellationRequested();
-                if (!IsStillPreparing(index, preparingAsset, guard))
+                if (!IsStillPreparing(index, preparingAsset, guard, waitVersion))
                 {
                     return;
                 }

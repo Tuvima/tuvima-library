@@ -207,6 +207,13 @@ public sealed class AdaptiveHlsService
     {
         try
         {
+            // With two or more players open on the film (one may be paused for a long time), an earlier copy can still be somebody's: it is
+            // left for the daily cleanup.
+            if (_activity is { } activity && activity.OpenPlayers(assetId, DateTimeOffset.UtcNow) > 1)
+            {
+                return;
+            }
+
             var recent = DateTimeOffset.UtcNow - EarlierCopyKeptFor;
             foreach (var row in await _packages.ListAsync(ct).ConfigureAwait(false))
             {
@@ -221,8 +228,9 @@ public sealed class AdaptiveHlsService
                 _logger.LogInformation("Removed the earlier streaming copy {PackageId} of asset {AssetId} ({Bytes} bytes) because a new one is being made", row.Id, assetId, row.TotalBytes);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Tidying up is best effort and must never fail the Play that asked for the new copy.
             _logger.LogWarning(ex, "An earlier streaming copy of asset {AssetId} could not be removed; the cleanup pass will try again", assetId);
         }
     }
