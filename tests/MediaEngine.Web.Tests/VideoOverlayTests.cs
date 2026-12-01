@@ -136,6 +136,27 @@ public sealed class VideoOverlayTests : AsyncBunitContext
         Assert.Empty(cut.FindAll("[data-rating-card]"));
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void RatingCard_SitsUnderThePhoneHeaderOnlyOnAPhone(bool belowHeader, bool expected)
+    {
+        var cut = Render<VideoRatingCard>(p => p.Add(c => c.ContentRating, "R").Add(c => c.BelowHeader, belowHeader));
+
+        Assert.Equal(expected, cut.Find("[data-rating-card]").ClassList.Contains("video-rating-card--below-header"));
+    }
+
+    [Fact]
+    public void RatingCard_OnAPhoneStartsBelowTheHeaderRowSoItNeverCoversTheTitle()
+    {
+        var css = LocalizedSource.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Web/Components/Player/VideoRatingCard.razor.css"));
+        var rule = css[css.IndexOf(".video-rating-card--below-header", StringComparison.Ordinal)..];
+        rule = rule[..rule.IndexOf('}', StringComparison.Ordinal)];
+
+        // The header sits at max(20px, safe area) and is one control tall; the card starts after both.
+        Assert.Contains("max(20px, var(--tl-safe-area-top)) + var(--playback-control-target)", rule, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void RatingCard_IsLargeEnoughToReadFromAcrossTheRoom()
     {
