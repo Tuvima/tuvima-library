@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live TV and IPTV: mock-ups</title><style>
+:root{--page:#101115;--nav:#14151A;--card:#1A1B21;--hover:#272830;--menu:#2F3039;--line:rgba(255,255,255,.10);--line2:rgba(255,255,255,.18);--tx:#F2F2F5;--tx2:#B4B6C2;--tx3:#8A8D9B;--pu:#8852FC;--put:#A46FFF;--pus:rgba(136,82,252,.16);--amber:#E0A23A;--green:#3FB27F;--red:#E5484D}
+*{box-sizing:border-box}html{color-scheme:dark}
+body{margin:0;background:var(--page);color:var(--tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px 80px}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:56px 0 4px}
+.sub{color:var(--tx2);margin:0 0 16px;max-width:780px}
+.stage{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.notes{margin:14px 0 0;padding:0;list-style:none;counter-reset:n;max-width:860px}
+.notes li{counter-increment:n;position:relative;padding:0 0 8px 30px;color:var(--tx2)}
+.notes li:before{content:counter(n);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;background:var(--amber);color:#111;font-weight:700;font-size:11px;display:grid;place-items:center}
+.mk{position:absolute;right:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:var(--amber);color:#111;font-weight:700;font-size:11px;display:grid;place-items:center;z-index:9;box-shadow:0 0 0 2px #0008}
+.rel{position:relative}
+.page{width:1000px;max-width:100%;background:var(--page);border:1px solid var(--line2);border-radius:14px;padding:22px 26px 26px}
+.phone{width:360px;background:var(--page);border:1px solid var(--line2);border-radius:26px;padding:14px 14px 18px}
+.ph-top{display:flex;align-items:center;gap:8px;height:44px;color:var(--tx2)}
+.ph-top b{color:var(--tx);font-size:15px}
+.crumb{color:var(--tx3);font-size:12px}
+.pt{font-size:20px;font-weight:600;margin:0}.pl{color:var(--tx2);margin:2px 0 12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tab{padding:10px 14px;color:var(--tx2);border-bottom:2px solid transparent}.tab.on{color:var(--tx);border-color:var(--pu)}.tab.adv{margin-left:auto;color:var(--amber)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.card h4{margin:0 0 2px;font-size:15px}.card p{margin:0 0 10px;color:var(--tx2)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--tx);font:inherit}
+.btn.p{background:var(--pu);border-color:var(--pu);font-weight:600}.btn.r{border-color:var(--red);color:var(--red)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.row .g{flex:1;min-width:0}.row small{display:block;color:var(--tx3)}
+.ok{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}
+.dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;border:1px solid var(--line2);color:var(--tx3)}
+.dot.ok{background:rgba(63,178,127,.18);border-color:var(--green)}.dot.warn{background:rgba(224,162,58,.16);border-color:var(--amber)}.dot.bad{background:rgba(229,72,77,.16);border-color:var(--red)}
+.stepper{display:flex;gap:6px;margin:0 0 16px;flex-wrap:wrap}.stepper span{padding:6px 12px;border-radius:3px;border:1px solid var(--line);color:var(--tx3);font-size:12px}.stepper .on{background:var(--pus);border-color:var(--pu);color:var(--tx)}.stepper .done{color:var(--green);border-color:var(--green)}
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.opt.rec{border-color:var(--pu);box-shadow:inset 0 0 0 1px var(--pu)}
+.badge{align-self:flex-start;font-size:11px;padding:2px 8px;border-radius:3px;background:var(--pus);color:var(--put)}
+.opt h4{margin:0;font-size:16px}.opt .tag{color:var(--tx2)}
+.facts{margin:4px 0;padding:0;list-style:none;color:var(--tx2);font-size:13px}.facts li{padding:3px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}.facts b{color:var(--tx);font-weight:500;text-align:right}
+.note{background:rgba(224,162,58,.10);border:1px solid rgba(224,162,58,.45);border-radius:10px;padding:10px 12px;color:var(--tx2);margin:0 0 12px}
+.info{background:var(--pus);border:1px solid rgba(136,82,252,.5);border-radius:10px;padding:10px 12px;color:var(--tx2);margin:0 0 12px}
+code,.mono{font-family:ui-monospace,Consolas,monospace;background:var(--nav);border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:12.5px}
+.qr{width:96px;height:96px;background:repeating-conic-gradient(#F2F2F5 0 25%,#101115 0 50%) 0 0/16px 16px;border-radius:8px;border:6px solid #F2F2F5;flex:none}
+.sw{width:40px;height:22px;border-radius:999px;background:var(--pu);position:relative;flex:none}.sw:after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}.sw.off{background:var(--hover)}.sw.off:after{right:auto;left:3px}
+.stack{display:flex;flex-direction:column;gap:10px}
+@media(max-width:900px){.cards3{grid-template-columns:1fr}}
+
+.ch{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
+.logo{width:40px;height:28px;border-radius:6px;background:var(--hover);display:grid;place-items:center;font-size:11px;color:var(--tx2);flex:none}
+.grid{display:grid;grid-template-columns:150px repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.grid>div{padding:10px 12px;border-top:1px solid var(--line);border-left:1px solid var(--line);min-height:52px;font-size:13px}
+.grid>div:nth-child(4n+1){border-left:0;background:var(--nav);display:flex;align-items:center;gap:8px}
+.grid .hd{background:var(--nav);color:var(--tx3);border-top:0;min-height:36px}
+.grid .now{background:var(--pus)}.grid .rec:after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:6px}
+.grid small{display:block;color:var(--tx3)}
+.video{background:linear-gradient(135deg,#1d1f2a,#0b0c10);border-radius:12px;aspect-ratio:16/9;position:relative;border:1px solid var(--line)}
+.video .bar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px;display:flex;align-items:center;gap:12px;background:linear-gradient(transparent,#000a)}
+.video .top{position:absolute;left:0;right:0;top:0;padding:12px 16px;display:flex;gap:10px;align-items:center}
+.live{background:var(--red);color:#fff;font-weight:700;font-size:11px;padding:2px 8px;border-radius:3px}
+.prog{flex:1;height:4px;background:#fff3;border-radius:2px;position:relative}.prog i{position:absolute;left:0;top:0;bottom:0;width:72%;background:var(--pu);border-radius:2px}
+.ib{width:44px;height:44px;display:grid;place-items:center;color:var(--tx)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--hover);font-size:12px;color:var(--tx2)}
+.field{display:flex;flex-direction:column;gap:4px;margin:0 0 12px}.field label{color:var(--tx2);font-size:12px}
+.inp{min-height:44px;border:1px solid var(--line2);border-radius:10px;background:var(--nav);padding:11px 12px;color:var(--tx)}
+.inp.mut{color:var(--tx3)}
+.seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;width:max-content}.seg span{padding:11px 16px}.seg .on{background:var(--pus);color:var(--put)}
+.modal{width:520px;max-width:100%;background:var(--menu);border:1px solid var(--line2);border-radius:14px;padding:20px}
+.pic{width:44px;height:44px;border-radius:50%;background:var(--hover);display:grid;place-items:center;font-weight:600;flex:none}
+.tvf{width:960px;max-width:100%;background:#0b0c10;border:1px solid var(--line2);border-radius:10px;padding:28px 36px;font-size:18px}
+.tvf .focus{outline:3px solid var(--put);outline-offset:2px;border-radius:8px}
+.side{display:grid;grid-template-columns:200px 1fr;gap:18px}.nav2{background:var(--nav);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px}.nav2 span{padding:10px 12px;border-radius:8px;color:var(--tx2)}.nav2 .on{background:var(--pus);color:var(--tx)}
+</style></head><body><div class="wrap"><h1>Live TV and IPTV: mock-ups</h1><p class="sub">Dark only, real Library look. Amber numbers match the notes under each picture. Desktop, phone and TV.</p><h2>1. Add a library: Live TV is a new kind</h2><p class="sub">Settings > Libraries > Add. Live TV appears as one more kind.</p><div class="stage"><div class="page rel"><div class="crumb">Settings &gt; Libraries</div><p class="pt">Add a library</p><p class="pl">What kind of things will this hold?</p>
+<div class="cards3"><div class="opt"><h4>Movies</h4><span class="tag">Films from your folders</span></div><div class="opt"><h4>TV</h4><span class="tag">Shows from your folders</span></div>
+<div class="opt rec rel"><span class="mk">1</span><h4>Live TV</h4><span class="tag">Watch and record TV from an antenna box, a USB tuner or an IPTV provider</span></div></div></div></div><ol class="notes"><li>Live TV sits beside the other kinds. Until one is added, no Live TV page appears in Watch.</li></ol><h2>2. Add a source: tuner or IPTV</h2><p class="sub">First screen after choosing Live TV.</p><div class="stage"><div class="page rel"><div class="crumb">Settings &gt; Libraries &gt; Live TV</div><p class="pt">Add a source</p><p class="pl">Where do your channels come from?</p>
+<div class="cards3 rel"><span class="mk">1</span>
+<div class="opt"><h4>Antenna box on my network</h4><span class="tag">Found 1 on your home network</span><div class="row"><div class="g">HDHomeRun Connect 4<small>4 tuners &middot; 192.168.1.40</small></div></div><span class="btn p">Use this</span></div>
+<div class="opt"><h4>USB tuner on this computer</h4><span class="tag">None found</span><span class="btn">Check again</span></div>
+<div class="opt rel"><span class="mk">2</span><h4>IPTV provider</h4><span class="tag">A playlist and guide from a provider you use</span><span class="btn p">Add IPTV source</span></div></div></div></div><ol class="notes"><li>Network boxes are found by themselves; you only confirm. USB tuners are listed when the computer sees one.</li><li>IPTV needs a playlist address the person gets from their own provider. Library supplies no channels.</li></ol><h2>3. Add an IPTV source</h2><p class="sub">The form for a provider.</p><div class="stage"><div class="modal rel"><h4 style="margin:0 0 12px">Add IPTV source</h4>
+<div class="field"><label>Name</label><div class="inp">My provider</div></div>
+<div class="field rel"><span class="mk">1</span><label>Playlist address or file (M3U)</label><div class="inp">https://provider.example/get.php?username=&bull;&bull;&bull;&bull;&bull;</div></div>
+<div class="field rel"><span class="mk">2</span><label>Guide address or file (XMLTV)</label><div class="inp mut">https://provider.example/xmltv.php (optional)</div></div>
+<div class="field rel"><span class="mk">3</span><label>Streams at once</label><div class="inp" style="width:120px">2</div></div>
+<div class="field rel"><span class="mk">4</span><label>Connection</label><div class="seg"><span class="on">Direct</span><span>Through a VPN</span></div></div>
+<div class="field"><label>Refresh the list and guide</label><div class="seg"><span>Hourly</span><span class="on">Every night</span><span>Weekly</span></div></div>
+<div style="display:flex;gap:10px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Check and add</span></div></div></div><ol class="notes"><li>The address often holds a password, so it is stored encrypted and hidden after saving.</li><li>Guide is optional. Without it channels still play; the guide row says "No guide data".</li><li>Providers cap simultaneous streams. Recording counts toward the limit.</li><li>"Through a VPN" opens the VPN choices (next screen). If the VPN is down the source pauses instead of connecting openly.</li></ol><h2>4. VPN for one source</h2><p class="sub">Shown when "Through a VPN" is chosen.</p><div class="stage"><div class="modal rel"><h4 style="margin:0 0 4px">VPN for My provider</h4><p style="color:var(--tx2);margin:0 0 12px">Only Live TV traffic to this source goes through it. The rest of your Library is not affected.</p>
+<div class="field rel"><span class="mk">1</span><label>WireGuard configuration</label><div class="inp mut" style="min-height:96px">Paste the configuration from your VPN provider</div></div>
+<div class="note rel"><span class="mk">2</span>If the VPN drops, this source pauses until it is back. It never switches to an open connection.</div>
+<div class="row rel"><span class="mk">3</span><span class="dot ok">&#10003;</span><div class="g">VPN connected<small>Provider reachable &middot; 38 ms</small></div><span class="btn">Test</span></div>
+<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><span class="btn">Back</span><span class="btn p">Save</span></div></div></div><ol class="notes"><li>Pasted configuration is stored encrypted like plugin keys.</li><li>The pause rule is stated in plain words next to the setting.</li><li>Test shows connected or the plain reason it failed.</li></ol><h2>5. Channels and groups for a source</h2><p class="sub">Settings > Libraries > Live TV > source. Big IPTV lists open with groups unticked.</p><div class="stage"><div class="page rel"><div class="crumb">Settings &gt; Libraries &gt; Live TV &gt; My provider</div><p class="pt">My provider</p><p class="pl">8,412 channels in 96 groups &middot; Updated last night &middot; 2 streams at once</p>
+<div class="tabs"><span class="tab on">Groups</span><span class="tab">Channels</span><span class="tab">Guide matching</span><span class="tab">Connection</span></div>
+<div class="inp mut" style="margin-bottom:10px">Search groups</div>
+<div class="card rel"><span class="mk">1</span><div class="row"><span class="sw"></span><div class="g">US Local<small>212 channels</small></div></div><div class="row"><span class="sw"></span><div class="g">US News<small>64 channels</small></div></div><div class="row"><span class="sw off"></span><div class="g">UK Entertainment<small>180 channels</small></div></div><div class="row"><span class="sw off"></span><div class="g">Sports PPV<small>340 channels</small></div></div></div>
+<div class="note rel"><span class="mk">2</span>37 channels have no guide match. <b>Fix matches</b></div></div></div><ol class="notes"><li>Switches turn groups on. Only ticked groups reach the guide, so a huge list stays usable.</li><li>Unmatched channels link to a short list where each is matched by hand or left without guide data.</li></ol><h2>6. Guide on desktop</h2><p class="sub">Watch > Live TV.</p><div class="stage"><div class="page rel"><p class="pt">Live TV</p><p class="pl">Tonight, 8:00 PM</p>
+<div class="tabs"><span class="tab on">Guide</span><span class="tab">Recordings</span><span class="tab">Schedule</span></div>
+<div class="grid rel"><span class="mk">1</span>
+<div class="hd">Channel</div><div class="hd">8:00</div><div class="hd">8:30</div><div class="hd">9:00</div>
+<div><span class="logo">ABC</span>7 ABC</div><div class="now">Local News<small>Now &middot; ends 8:30</small></div><div>Wheel of Fortune</div><div class="rec">Drama Night<small>Recording</small></div>
+<div><span class="logo">NBC</span>5 NBC</div><div class="now">Game Show<small>Now</small></div><div>Comedy Hour</div><div>Late Show</div>
+<div><span class="logo">PBS</span>13 PBS</div><div class="now">Nature<small>Now &middot; ends 9:00</small></div><div>Nature</div><div>Documentary</div></div>
+<div style="margin-top:12px;display:flex;gap:10px;align-items:center" class="rel"><span class="mk">2</span><span class="chip">Record</span><span class="chip">Record all new episodes</span><span class="chip">Watch now</span></div></div></div><ol class="notes"><li>Time across, channels down; the current program is highlighted; a red dot marks something that will be recorded.</li><li>Choosing a program shows Watch now and Record choices.</li></ol><h2>7. Guide on phone</h2><p class="sub">Same features as desktop, as a list with now and next. Tuner setup is not on the phone.</p><div class="stage"><div class="phone rel"><div class="ph-top"><b>Live TV</b></div><div class="tabs"><span class="tab on">Guide</span><span class="tab">Recordings</span></div>
+<div class="inp mut rel" style="margin-bottom:10px"><span class="mk">1</span>Search channels and programs</div>
+<div class="card rel" style="padding:0"><span class="mk">2</span><div class="ch"><span class="logo">ABC</span><div class="g" style="flex:1"><b>Local News</b><small style="display:block;color:var(--tx3)">Now &middot; then Wheel of Fortune 8:30</small></div></div><div class="ch"><span class="logo">NBC</span><div style="flex:1"><b>Game Show</b><small style="display:block;color:var(--tx3)">Now &middot; then Comedy Hour 8:30</small></div></div><div class="ch"><span class="logo">PBS</span><div style="flex:1"><b>Nature</b><small style="display:block;color:var(--tx3)">Now &middot; then Nature 9:00</small></div></div></div>
+<div class="chip rel"><span class="mk">3</span>8:00 PM &#9662;</div></div></div><ol class="notes"><li>Search works across channels and programs.</li><li>Each row shows now and next; tap for Watch now or Record.</li><li>Jump to another time.</li></ol><h2>8. Watching live</h2><p class="sub">The normal player, with a live badge and a Record button.</p><div class="stage"><div class="page rel"><div class="video rel"><div class="top"><span class="live rel"><span class="mk">1</span>LIVE</span><b>7 ABC &middot; Local News</b></div><div class="bar"><span class="ib">&#9654;</span><div class="prog rel"><span class="mk">2</span><i></i></div><span class="chip rel"><span class="mk">3</span>&#9679; Record</span><span class="ib">&#8942;</span></div></div></div></div><ol class="notes"><li>Live badge. Progress shows how far back you can rewind.</li><li>Pause and rewind back to when you tuned in.</li><li>Record this program, or the rest of it, in one press.</li></ol><h2>9. Record a program</h2><p class="sub">One window.</p><div class="stage"><div class="modal rel"><h4 style="margin:0 0 2px">Record Drama Night</h4><p style="color:var(--tx2);margin:0 0 12px">7 ABC &middot; Tonight 9:00 to 10:00 PM</p>
+<div class="field rel"><span class="mk">1</span><label>What to record</label><div class="seg"><span>Just this one</span><span class="on">All new episodes</span></div></div>
+<div class="field rel"><span class="mk">2</span><label>Start and end</label><div style="display:flex;gap:10px"><div class="inp" style="flex:1">Start 1 min early</div><div class="inp" style="flex:1">End 5 min late</div></div></div>
+<div class="field rel"><span class="mk">3</span><label>Keep</label><div class="inp">Latest 5 episodes</div></div>
+<div class="note rel"><span class="mk">4</span>Tuners free at 9:00: 2 of 4</div>
+<div style="display:flex;gap:10px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Record</span></div></div></div><ol class="notes"><li>Series or one-off.</li><li>Start early and end late.</li><li>How many episodes to keep.</li><li>Tells the person plainly if the tuners would be busy.</li></ol><h2>10. Recordings</h2><p class="sub">Watch > Live TV > Recordings.</p><div class="stage"><div class="page rel"><p class="pt">Recordings</p><p class="pl">412 GB used on D:\Recordings</p>
+<div class="tabs"><span class="tab">Guide</span><span class="tab on">Recordings</span><span class="tab">Schedule</span></div>
+<div class="card rel"><span class="mk">1</span><h4>Recording now</h4><div class="row"><span class="dot bad">&#9679;</span><div class="g">Drama Night<small>7 ABC &middot; until 10:05 PM</small></div><span class="btn">Stop</span></div></div>
+<div class="card rel"><span class="mk">2</span><h4>Upcoming</h4><div class="row"><div class="g">Late Show<small>Tomorrow 10:30 PM &middot; NBC</small></div><span class="btn">Cancel</span></div></div>
+<div class="card rel"><span class="mk">3</span><h4>Recorded</h4><div class="row"><div class="g">Nature<small>3 episodes</small></div></div><div class="row"><div class="g">Local News<small>1 episode</small></div></div></div></div></div><ol class="notes"><li>Stop a recording at any time.</li><li>Upcoming with Cancel.</li><li>Recorded shows are ordinary TV in your Library, with artwork, resume and My List.</li></ol><h2>11. Settings: Live TV</h2><p class="sub">Settings > Libraries > Live TV (administrator).</p><div class="stage"><div class="page rel"><div class="crumb">Settings &gt; Libraries &gt; Live TV</div><p class="pt">Live TV</p><p class="pl">Sources, recording and who can use it.</p>
+<div class="tabs"><span class="tab on">Sources</span><span class="tab">Recording</span><span class="tab">Who can use it</span></div>
+<div class="card rel"><span class="mk">1</span><div class="row"><span class="dot ok">&#10003;</span><div class="g">HDHomeRun Connect 4<small>4 tuners &middot; 1 in use</small></div><span class="btn">Manage</span></div><div class="row"><span class="dot ok">&#10003;</span><div class="g">My provider (IPTV)<small>2 streams at once &middot; Through a VPN</small></div><span class="btn">Manage</span></div><span class="btn">Add a source</span></div>
+<div class="card rel"><span class="mk">2</span><h4>Recording</h4><div class="row"><div class="g">Save recordings to<small>D:\Recordings</small></div><span class="btn">Change</span></div><div class="row"><div class="g">Start early / end late<small>1 minute / 5 minutes</small></div><span class="btn">Change</span></div><div class="row"><div class="g">Pause recording when disk space is under<small>50 GB</small></div><span class="btn">Change</span></div></div>
+<div class="card rel"><span class="mk">3</span><h4>Who can use it</h4><div class="row"><span class="pic">S</span><div class="g">Shy<small>Watch and record</small></div></div><div class="row"><span class="pic">M</span><div class="g">Maya<small>Watch only</small></div></div><div class="row"><span class="pic">K</span><div class="g">Kids<small>Off</small></div></div></div></div></div><ol class="notes"><li>Each source shows what it is and how it connects.</li><li>Recording folder, default timing and a disk guard that pauses new recordings and never deletes old ones.</li><li>Per profile: Off, Watch only, or Watch and record. Kid profiles start Off.</li></ol><h2>12. Guide on a TV</h2><p class="sub">10-foot layout; focus ring shows where the remote is. Back steps out one level.</p><div class="stage"><div class="tvf rel"><div class="grid" style="font-size:16px;grid-template-columns:200px repeat(3,1fr)"><div class="hd">Channel</div><div class="hd">8:00</div><div class="hd">8:30</div><div class="hd">9:00</div>
+<div><span class="logo">ABC</span>7</div><div class="now focus rel"><span class="mk">1</span>Local News</div><div>Wheel of Fortune</div><div class="rec">Drama Night</div>
+<div><span class="logo">NBC</span>5</div><div>Game Show</div><div>Comedy Hour</div><div>Late Show</div></div>
+<div style="margin-top:14px" class="chip rel"><span class="mk">2</span>Select: Watch &nbsp; Hold: Record</div></div></div><ol class="notes"><li>The focus ring never jumps when the guide finishes loading.</li><li>Select watches; holding Select opens Record.</li></ol></div></body></html>
