@@ -14,6 +14,7 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Services.StashBox;
 using MediaEngine.Providers.Services.Vault;
 using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.Retail;
 
 namespace MediaEngine.Api.DependencyInjection;
 
@@ -100,6 +101,22 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddSingleton<ITvEpisodeRangeCatalogue>(sp => TvEpisodeRangeCatalogues.FromProviderClient(sp.GetRequiredService<ProviderApiClient>()));
         AddOrderedProviders(services, configLoader);
         services.AddSingleton<RetailCandidateScorer>();
+        // The retail matcher's steps (health pass WP20): each part owns one step and takes only the helpers that step uses.
+        services.AddSingleton<RetailExecutionSettings>();
+        services.AddSingleton<RetailFileHints>();
+        services.AddSingleton<RetailClaimWriter>();
+        services.AddSingleton<RetailPeopleEnrichment>();
+        services.AddSingleton<TvEpisodeRangeLinker>();
+        services.AddSingleton<MovieAsTvSuggester>();
+        services.AddSingleton<OwnedBookFallbackLinker>();
+        services.AddSingleton<MusicAlbumManifestWriter>();
+        services.AddSingleton<RetailProviderAttempts>();
+        services.AddSingleton<RetailOutcomeWriter>();
+        services.AddSingleton<RetailJobProcessor>();
+        services.AddSingleton<RetailJobRunner>();
+        services.AddSingleton<RetailMusicTrackApplier>();
+        services.AddSingleton<RetailMusicBatch>();
+        services.AddSingleton<RetailTvBatch>();
         services.AddSingleton<RetailMatchWorker>();
         services.AddSingleton<WikidataBridgeWorker>();
         services.AddSingleton<WikidataMatchPreviewService>();
