@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
@@ -13,6 +12,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Pipeline;
 using MediaEngine.Storage.Services;
 
 namespace MediaEngine.Api.Services;
@@ -419,12 +419,7 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     private HashSet<Guid> ReadVaultAssetIds()
     {
         using var connection = _db.CreateConnection();
-        return connection.Query<Guid>(
-            """
-            SELECT ma.id
-            FROM media_assets ma
-            JOIN vault_libraries vl ON vl.library_id = ma.library_id COLLATE NOCASE;
-            """).ToHashSet();
+        return LibraryReconciliationReadRepository.QueryVaultAssetIds(connection);
     }
 
     /// <summary>
