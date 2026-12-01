@@ -16,7 +16,7 @@ public sealed class IngestionEngineReliabilityGuardrailTests
     public void IngestionEngine_PollingUsesEveryConfiguredLibraryScanTarget()
     {
         var source = ReadIngestionEngineSource();
-        var pollStart = source.IndexOf("private async Task PollWatchDirectoryAsync", StringComparison.Ordinal);
+        var pollStart = source.IndexOf("internal async Task PollWatchDirectoryAsync", StringComparison.Ordinal);
         var pollEnd = source.IndexOf("// Re-organize already-ingested files", pollStart, StringComparison.Ordinal);
         Assert.True(pollStart >= 0 && pollEnd > pollStart);
 
@@ -34,7 +34,7 @@ public sealed class IngestionEngineReliabilityGuardrailTests
 
         Assert.DoesNotContain("async void FlushFswBuffer", source, StringComparison.Ordinal);
         Assert.DoesNotContain("GetAwaiter().GetResult()", source, StringComparison.Ordinal);
-        Assert.Contains("private async Task FlushFswBufferAsync", source, StringComparison.Ordinal);
+        Assert.Contains("internal async Task FlushFswBufferAsync", source, StringComparison.Ordinal);
         Assert.Contains("PauseWatcherAsync", source, StringComparison.Ordinal);
         Assert.Contains("_queuedFingerprints", source, StringComparison.Ordinal);
         Assert.Contains("_activePaths", source, StringComparison.Ordinal);
@@ -73,6 +73,10 @@ public sealed class IngestionEngineReliabilityGuardrailTests
                     Path.GetDirectoryName(path)!,
                     "IngestionEngine*.cs",
                     SearchOption.TopDirectoryOnly)
+                .Concat(Directory.EnumerateFiles(
+                    Path.Combine(Path.GetDirectoryName(path)!, "Pipeline"),
+                    "*.cs",
+                    SearchOption.AllDirectories))
                 .OrderBy(file => file, StringComparer.Ordinal)
                 .Select(File.ReadAllText));
     }

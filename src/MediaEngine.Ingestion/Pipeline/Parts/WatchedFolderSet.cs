@@ -1,20 +1,32 @@
+using MediaEngine.Contracts.Realtime;
+using MediaEngine.Domain;
+using MediaEngine.Domain.Aggregates;
+using MediaEngine.Domain.Authorization;
+using MediaEngine.Domain.Capabilities;
 using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Ingestion;
+using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
+using MediaEngine.Intelligence.Contracts;
+using MediaEngine.Intelligence.Models;
+using MediaEngine.Processors;
+using MediaEngine.Processors.Contracts;
+using MediaEngine.Providers.Contracts;
+using MediaEngine.Providers.Helpers;
+using MediaEngine.Storage;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace MediaEngine.Ingestion;
+namespace MediaEngine.Ingestion.Pipeline;
 
-/// <summary>
-/// Keeps the file watchers in step with the library folders as they are saved: a folder added in the Dashboard starts being
-/// watched (and gets an initial scan) straight away, a removed folder stops being watched, and a folder whose sub-folder
-/// setting changed is restarted. Folders that did not change keep their watcher untouched. The folder list comes from
-/// <see cref="IngestionOptions"/>, which is re-read whenever <c>libraries.json</c> is saved
-/// (see <see cref="Services.LibrariesOptionsChangeTokenSource"/>); the watchers are only ever started or stopped here, and
-/// a watched folder is read, never written to.
-/// </summary>
-public sealed partial class IngestionEngine
+/// <summary>The folders the engine watches: what the saved library settings ask for, which of them are being watched now, and how the watchers are brought in line.</summary>
+public sealed class WatchedFolderSet
 {
     /// <summary>What the engine wants watched for one folder.</summary>
     private readonly record struct WatchFolderSpec(bool IncludeSubdirectories, bool MayCreateIfMissing);
@@ -25,11 +37,41 @@ public sealed partial class IngestionEngine
     private readonly Dictionary<string, bool> _watchedFolders = new(StringComparer.OrdinalIgnoreCase);
     private IDisposable? _folderChangeSubscription; // swapped with Interlocked only
 
-    private bool IsStopping => Volatile.Read(ref _disposeState) != 0 || _shutdownCts.IsCancellationRequested;
+    // The folder list and import folder the engine watches and scans. Starts as the same object as _options and is replaced
+    // (never mutated) when the libraries configuration is saved; every other setting stays as read at startup.
+    private volatile IngestionOptions _folderOptions;
+    private Func<IReadOnlyList<IngestionScanTarget>, CancellationToken, Task>? _scanNewFolders;
+    private readonly IFileWatcher _watcher;
+    private readonly IImportFolderService _importFolders;
+    private readonly IOptionsMonitor<IngestionOptions> _optionsMonitor;
+    private readonly IngestionOptions _options;
+    private readonly IngestionIntakeState _state;
+    private readonly IngestionLifetime _lifetime;
+    private readonly ILogger<IngestionEngine> _logger;
 
-    private void SubscribeToFolderChanges()
+    public WatchedFolderSet(
+        IFileWatcher watcher,
+        IImportFolderService importFolders,
+        IOptionsMonitor<IngestionOptions> optionsMonitor,
+        IOptions<IngestionOptions> options,
+        IngestionIntakeState state,
+        IngestionLifetime lifetime,
+        ILogger<IngestionEngine> logger)
     {
-        if (IsStopping)
+        _watcher = watcher;
+        _importFolders = importFolders;
+        _optionsMonitor = optionsMonitor;
+        _options = options.Value;
+        _state = state;
+        _lifetime = lifetime;
+        _logger = logger;
+        _folderOptions = _options;
+    }
+
+    internal void SubscribeToFolderChanges(Func<IReadOnlyList<IngestionScanTarget>, CancellationToken, Task> scanNewFolders)
+    {
+        _scanNewFolders = scanNewFolders;
+        if (_lifetime.IsStopping)
         {
             return;
         }
@@ -43,7 +85,7 @@ public sealed partial class IngestionEngine
             return;
         }
 
-        if (IsStopping)
+        if (_lifetime.IsStopping)
         {
             UnsubscribeFromFolderChanges();
             return;
@@ -63,22 +105,22 @@ public sealed partial class IngestionEngine
     }
 
     /// <summary>Lock-free on purpose: a rebuild may be inside a slow file-system call and shutdown must never wait for it.</summary>
-    private void UnsubscribeFromFolderChanges()
+    internal void UnsubscribeFromFolderChanges()
         => Interlocked.Exchange(ref _folderChangeSubscription, null)?.Dispose();
 
     /// <summary>Runs on the thread that saved the settings: swap in the new options and hand the real work to an owned task.</summary>
-    private void OnLibraryOptionsChanged(IngestionOptions updated, string? name)
+    internal void OnLibraryOptionsChanged(IngestionOptions updated, string? name)
     {
-        if (IsStopping)
+        if (_lifetime.IsStopping)
         {
             return;
         }
 
         _folderOptions = updated;
-        TrackBackgroundTask(ApplyChangedFoldersAsync(), "library folder change");
+        _lifetime.TrackBackgroundTask(ApplyChangedFoldersAsync(), "library folder change");
     }
 
-    private async Task ApplyChangedFoldersAsync()
+    internal async Task ApplyChangedFoldersAsync()
     {
         try
         {
@@ -86,13 +128,13 @@ public sealed partial class IngestionEngine
             await Task.Yield();
 
             var newlyWatched = ReconcileWatchedFolders(startup: false);
-            if (newlyWatched.Count > 0 && !IsStopping)
+            if (newlyWatched.Count > 0 && !_lifetime.IsStopping)
             {
                 // Same known-path pre-filter as the startup scan, so files already ingested are not queued again.
-                await ScanExistingFilesAsync(newlyWatched, LifetimeToken).ConfigureAwait(false);
+                await _scanNewFolders!(newlyWatched, _lifetime.Token).ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) when (IsStopping)
+        catch (OperationCanceledException) when (_lifetime.IsStopping)
         {
             // The engine is stopping; the rest of the change is not needed.
         }
@@ -108,13 +150,13 @@ public sealed partial class IngestionEngine
     /// whose sub-folder setting changed, starts new ones. Returns the folders that were just started, which need an
     /// initial scan. Safe to call repeatedly and from several threads; a call that finds nothing to change does nothing.
     /// </summary>
-    private IReadOnlyList<IngestionScanTarget> ReconcileWatchedFolders(bool startup)
+    internal IReadOnlyList<IngestionScanTarget> ReconcileWatchedFolders(bool startup)
     {
         var started = new List<IngestionScanTarget>();
 
         lock (_watchedFoldersLock)
         {
-            if (IsStopping)
+            if (_lifetime.IsStopping)
             {
                 return started;
             }
@@ -174,7 +216,7 @@ public sealed partial class IngestionEngine
             string path;
             try
             {
-                path = NormalizeDirectoryPath(target.Path);
+                path = ScanFileRules.NormalizeDirectoryPath(target.Path);
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
@@ -194,7 +236,7 @@ public sealed partial class IngestionEngine
         return desired;
     }
 
-    private static bool IsSamePath(string normalizedPath, string? other)
+    internal static bool IsSamePath(string normalizedPath, string? other)
     {
         if (string.IsNullOrWhiteSpace(other))
         {
@@ -203,7 +245,7 @@ public sealed partial class IngestionEngine
 
         try
         {
-            return string.Equals(normalizedPath, NormalizeDirectoryPath(other), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(normalizedPath, ScanFileRules.NormalizeDirectoryPath(other), StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -214,7 +256,7 @@ public sealed partial class IngestionEngine
     }
 
     /// <summary>Starts watching one folder. Must be called under <see cref="_watchedFoldersLock"/>.</summary>
-    private bool TryStartWatching(string path, bool includeSubdirectories, bool mayCreateIfMissing)
+    internal bool TryStartWatching(string path, bool includeSubdirectories, bool mayCreateIfMissing)
     {
         try
         {
@@ -266,7 +308,7 @@ public sealed partial class IngestionEngine
     }
 
     /// <summary>Stops watching one folder. Must be called under <see cref="_watchedFoldersLock"/>.</summary>
-    private void StopWatching(string path, bool forgetPollState)
+    internal void StopWatching(string path, bool forgetPollState)
     {
         try
         {
@@ -283,23 +325,64 @@ public sealed partial class IngestionEngine
 
         if (forgetPollState)
         {
-            ForgetPollFingerprintsUnder(path);
+            _state.ForgetPollFingerprintsUnder(path);
         }
     }
 
-    /// <summary>Drops the polling fallback's remembered file states for a folder that is no longer watched.</summary>
-    private void ForgetPollFingerprintsUnder(string folder)
+    internal IReadOnlyList<IngestionScanTarget> GetConfiguredScanTargets(IngestionOptions? folderOptions = null) =>
+        (folderOptions ?? _folderOptions).LibraryFolders
+            .Where(library => string.Equals(library.Kind, LibraryKinds.Catalogued, StringComparison.OrdinalIgnoreCase))
+            // A folder that was merged into another one is no longer scanned: its files are catalogued as the copies in the target.
+            .SelectMany(library => library.Sources.Where(source => !source.IsMergedAway && source.ScanEnabled).Select(source =>
+                new IngestionScanTarget(source.Path, source.IncludeSubdirectories)))
+            .Concat(GetImportScanTargets(folderOptions))
+            .Where(target => !string.IsNullOrWhiteSpace(target.Path))
+            .GroupBy(target => target.Path, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new IngestionScanTarget(
+                group.Key,
+                group.Any(target => target.IncludeSubdirectories)))
+            .ToList();
+
+    /// <summary>The import folder as configured now (so one set after startup is included), or nothing when none is set.</summary>
+    internal IEnumerable<IngestionScanTarget> GetImportScanTargets(IngestionOptions? folderOptions = null)
     {
-        var prefix = folder.EndsWith(Path.DirectorySeparatorChar) ? folder : folder + Path.DirectorySeparatorChar;
-        lock (_fswBufferLock)
+        var path = _importFolders.GetImportPath() ?? (folderOptions ?? _folderOptions).ImportFolderPath;
+        return string.IsNullOrWhiteSpace(path) ? [] : [new IngestionScanTarget(path)];
+    }
+
+    internal void EnsureImportFolderWatched(string importPath)
+    {
+        try
         {
-            foreach (var path in _pollFingerprints.Keys.ToList())
+            var normalized = ScanFileRules.NormalizeDirectoryPath(importPath);
+            lock (_watchedFoldersLock)
             {
-                if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                // Watched already (by startup or a folder-settings change): nothing to do. Otherwise start it with the
+                // same tracking as every other folder, so a later settings change stops or keeps it correctly.
+                if (!_watchedFolders.ContainsKey(normalized))
                 {
-                    _pollFingerprints.Remove(path);
+                    TryStartWatching(normalized, includeSubdirectories: true, mayCreateIfMissing: true);
                 }
             }
         }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not start watching the import folder {Path}", importPath);
+        }
+    }
+
+    internal string? ResolveContainingWatchDirectory(string filePath)
+    {
+        var normalizedFile = Path.GetFullPath(filePath).Replace('\\', '/').TrimEnd('/');
+
+        return _folderOptions.EffectiveWatchDirectories
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .OrderByDescending(path => path.Length)
+            .FirstOrDefault(path =>
+            {
+                var normalizedRoot = Path.GetFullPath(path).Replace('\\', '/').TrimEnd('/');
+                return normalizedFile.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase)
+                    || normalizedFile.StartsWith(normalizedRoot + "/", StringComparison.OrdinalIgnoreCase);
+            });
     }
 }

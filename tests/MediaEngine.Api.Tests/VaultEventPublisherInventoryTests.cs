@@ -80,7 +80,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
         ["src/MediaEngine.Api/Services/WorkReadinessService.cs"] = "Readiness events carry work ids that the audience and the outbox classify.",
         ["src/MediaEngine.Domain/Contracts/IEventPublisher.cs"] = "The contract itself.",
         ["src/MediaEngine.Ingestion/AutoOrganizeService.cs"] = "Ingestion events carry paths; classified by path and suppressed at the source.",
-        ["src/MediaEngine.Ingestion/IngestionEngine.cs"] = "Ingestion events are suppressed at the source for Vault paths.",
+        ["src/MediaEngine.Ingestion/Pipeline/Parts/IngestionOperations.cs"] = "Ingestion events are suppressed at the source for Vault paths.",
         ["src/MediaEngine.Ingestion/Services/IngestionLogScribe.cs"] = "Ingestion log events are suppressed at the source for Vault paths.",
         ["src/MediaEngine.Ingestion/Services/InitialSweepService.cs"] = "Vault libraries are left out of the sweep (InitialSweepVaultTests).",
         ["src/MediaEngine.Providers/Helpers/StageOutcomeFactory.cs"] = "Stage outcomes carry ids that the audience classifies.",

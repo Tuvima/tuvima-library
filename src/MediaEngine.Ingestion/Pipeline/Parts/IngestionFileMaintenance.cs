@@ -1,37 +1,61 @@
-using System.Text.Json;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
-using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
-using MediaEngine.Domain.Capabilities;
+using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
-using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Contracts;
-using MediaEngine.Ingestion.Detection;
 using MediaEngine.Ingestion.Models;
-using MediaEngine.Ingestion.Services;
 using MediaEngine.Intelligence.Contracts;
 using MediaEngine.Intelligence.Models;
+using MediaEngine.Processors;
 using MediaEngine.Processors.Contracts;
 using MediaEngine.Providers.Contracts;
 using MediaEngine.Providers.Helpers;
+using MediaEngine.Storage;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+using static MediaEngine.Ingestion.Pipeline.IngestionConstants;
 
-namespace MediaEngine.Ingestion;
+namespace MediaEngine.Ingestion.Pipeline;
 
-public sealed partial class IngestionEngine
+/// <summary>The file-level bookkeeping the pipeline needs: which files a move is in progress for, deleted files, and the fingerprint cache.</summary>
+public sealed class IngestionFileMaintenance
 {
+    private readonly IAssetHasher _hasher;
+    private readonly IMediaAssetRepository _assetRepo;
+    private readonly HashDedupeStageDependencies _hashStageDependencies;
+    private readonly WriteBackStageDependencies _writeBackStageDependencies;
+    private readonly IFileMoveInProgress _moveInProgress;
+    private readonly IngestionOperations _ops;
+    private readonly ILogger<IngestionEngine> _logger;
+
+    public IngestionFileMaintenance(
+        IAssetHasher hasher,
+        IMediaAssetRepository assetRepo,
+        HashDedupeStageDependencies hashStageDependencies,
+        WriteBackStageDependencies writeBackStageDependencies,
+        IFileMoveInProgress moveInProgress,
+        IngestionOperations ops,
+        ILogger<IngestionEngine> logger)
+    {
+        _hasher = hasher;
+        _assetRepo = assetRepo;
+        _hashStageDependencies = hashStageDependencies;
+        _writeBackStageDependencies = writeBackStageDependencies;
+        _moveInProgress = moveInProgress;
+        _ops = ops;
+        _logger = logger;
+    }
+
     /// <summary>
     /// The full paths (old and new place) of files with a library move in progress. Empty when nothing is moving. A failure to ask is
     /// logged and treated as nothing moving, so ingestion carries on as it did before the mark existed.
     /// </summary>
-    private async Task<IReadOnlySet<string>> LoadMovePathsAsync(CancellationToken ct)
+    internal async Task<IReadOnlySet<string>> LoadMovePathsAsync(CancellationToken ct)
     {
         try
         {
@@ -44,10 +68,10 @@ public sealed partial class IngestionEngine
         }
     }
 
-    private static readonly IReadOnlySet<string> EmptyPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    internal static readonly IReadOnlySet<string> EmptyPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>True when the path, or the place a rename came from, is the old or new place of a file being moved.</summary>
-    private async Task<bool> IsMoveInProgressAsync(string path, string? oldPath, CancellationToken ct)
+    internal async Task<bool> IsMoveInProgressAsync(string path, string? oldPath, CancellationToken ct)
     {
         var moving = await LoadMovePathsAsync(ct).ConfigureAwait(false);
         return moving.Count > 0
@@ -55,7 +79,7 @@ public sealed partial class IngestionEngine
                 || (!string.IsNullOrWhiteSpace(oldPath) && moving.Contains(Path.GetFullPath(oldPath))));
     }
 
-    private async Task HandleDeletedAsync(IngestionCandidate candidate, CancellationToken ct)
+    internal async Task HandleDeletedAsync(IngestionCandidate candidate, CancellationToken ct)
     {
         _logger.LogInformation("File deleted: {Path}", candidate.Path);
 
@@ -95,13 +119,13 @@ public sealed partial class IngestionEngine
             "Asset {AssetId} marked Orphaned (file no longer exists at {Path}).",
             asset.Id, candidate.Path);
 
-        await SafePublishAsync(
+        await _ops.SafePublishAsync(
             SignalREvents.MediaRemoved,
             new MediaRemovedEvent(asset.Id, candidate.Path, "Orphaned", libraryId, featureId),
             ct).ConfigureAwait(false);
     }
 
-    private async Task<HashLookupResult> ComputeHashWithCacheAsync(string filePath, CancellationToken ct)
+    internal async Task<HashLookupResult> ComputeHashWithCacheAsync(string filePath, CancellationToken ct)
     {
         var info = new FileInfo(filePath);
         var absolutePath = Path.GetFullPath(filePath);
@@ -156,7 +180,7 @@ public sealed partial class IngestionEngine
         return new HashLookupResult(hash, CacheHit: false);
     }
 
-    private async Task DeleteHashCacheEntryAsync(string path, CancellationToken ct)
+    internal async Task DeleteHashCacheEntryAsync(string path, CancellationToken ct)
     {
         if (_hashStageDependencies.FileHashCache is null)
         {
@@ -178,7 +202,7 @@ public sealed partial class IngestionEngine
     /// same bytes right now. It is read fresh: the stored fingerprint only says what the file held when it was catalogued, and a
     /// file edited or replaced since must never make its twin look safe to delete.
     /// </summary>
-    private async Task<bool> KeptCopyStillMatchesAsync(
+    internal async Task<bool> KeptCopyStillMatchesAsync(
         string duplicatePath, string keptPath, string expectedHash, CancellationToken ct)
     {
         try
@@ -210,5 +234,6 @@ public sealed partial class IngestionEngine
     // =========================================================================
     // Dry-run simulation
     // =========================================================================
-
 }
+
+internal sealed record HashLookupResult(HashResult Hash, bool CacheHit);
