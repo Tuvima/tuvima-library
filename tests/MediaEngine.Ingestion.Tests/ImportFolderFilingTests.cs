@@ -591,7 +591,7 @@ public sealed class ImportFolderFilingTests : IDisposable
     public void Every_filesystem_change_in_the_import_flow_is_guarded_by_the_source_policy_gate()
     {
         var autoOrganize = ReadRepoSource(@"src/MediaEngine.Ingestion/AutoOrganizeService.cs");
-        var pipeline = ReadRepoSource(@"src/MediaEngine.Ingestion/IngestionEngine.ImportFolder.cs");
+        var pipeline = ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Parts/ImportFolderRouting.cs");
         var filer = ReadRepoSource(@"src/MediaEngine.Ingestion/Services/ImportFolderFiler.cs");
 
         // Filing: the gate is asked about both ends before the mover runs.
@@ -600,7 +600,7 @@ public sealed class ImportFolderFilingTests : IDisposable
         Assert.True(gate >= 0 && move > gate);
 
         // Duplicates: only the import copy is deleted, and only after the gate allows it.
-        var method = pipeline.IndexOf("private async Task<bool> HandleImportDuplicateAsync(", StringComparison.Ordinal);
+        var method = pipeline.IndexOf("internal async Task<bool> HandleImportDuplicateAsync(", StringComparison.Ordinal);
         var allow = pipeline.IndexOf("Mutation = SourceMutationKind.Delete,", method, StringComparison.Ordinal);
         var delete = pipeline.IndexOf("TryDeleteImportCopyAsync(candidate.Path", method, StringComparison.Ordinal);
         Assert.True(method >= 0 && allow > method && delete > allow);
