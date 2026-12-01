@@ -76,7 +76,8 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
         _loadError = null;
         StateHasChanged();
 
-        if (!Restart && Playback.IsVideoMode && Playback.CurrentItem?.WorkId == WorkId)
+        // A film remembered across a page reload has no stream (RestoredVideoNeedsStart): it is started like any other film here.
+        if (!Restart && Playback.IsVideoMode && Playback.CurrentItem?.WorkId == WorkId && !Playback.RestoredVideoNeedsStart)
         {
             _detail = await ApiClient.GetLibraryItemDetailAsync(WorkId, ct);
         CheckCurrent();

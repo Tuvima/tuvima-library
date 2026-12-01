@@ -70,6 +70,7 @@ public sealed partial class PlaybackSessionController
     private CancellationTokenSource BeginPlaybackRequest(CancellationToken ct)
     {
         EndViewSession();
+        RestoredVideoNeedsStart = false;
         ReservePlaybackRequest();
         return _startCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
     }
@@ -79,7 +80,41 @@ public sealed partial class PlaybackSessionController
         if (!HasExplicitPlaybackRequest)
         {
             RestoreState(snapshot);
+            ForgetRestoredVideoSources();
         }
+    }
+
+    /// <summary>
+    /// True for a film remembered across a browser reload that nobody has started again (issue 1477). Its stream and manifest are not kept, so
+    /// nothing asks the Engine to convert it and the video element has no source, until a start (the player page or the restore button) loads it.
+    /// </summary>
+    public bool RestoredVideoNeedsStart { get; private set; }
+
+    /// <summary>
+    /// A film restored after a page reload comes back as a closed, paused item, never as a loaded stream: the browser would otherwise buffer it
+    /// into the hidden video element and the Engine would start converting it although nobody pressed Play. Audio is restored as it was.
+    /// </summary>
+    private void ForgetRestoredVideoSources()
+    {
+        if (!IsVideoMode)
+        {
+            return;
+        }
+
+        for (var index = 0; index < _queue.Count; index++)
+        {
+            if (MediaKindClassifier.IsVideo(_queue[index].MediaType))
+            {
+                _queue[index] = _queue[index] with { Manifest = null, StreamUrl = null };
+            }
+        }
+
+        RestoredVideoNeedsStart = true;
+        IsPlaying = false;
+        IsVideoExpanded = false;
+        PresentationSurface = PlaybackPresentationSurface.RestorableVideo;
+        _stateMachine.SetTransportState(false, NeedsUserGestureToStart, CurrentError);
+        NotifyChanged();
     }
 
     public PlaybackSessionController(
@@ -2495,7 +2530,7 @@ public sealed partial class PlaybackSessionController
 
     private void ReportVideoSessionStopped()
     {
-        if (_apiClient is null || !IsVideoMode || CurrentItem?.AssetId is null)
+        if (_apiClient is null || !IsVideoMode || RestoredVideoNeedsStart || CurrentItem?.AssetId is null)
         {
             return;
         }
@@ -2526,6 +2561,7 @@ public sealed partial class PlaybackSessionController
     public void ClosePlayer()
     {
         ReportVideoSessionStopped();
+        RestoredVideoNeedsStart = false;
         ReservePlaybackRequest();
         EndAudiobookBookSession();
         _queue.Clear();
@@ -2565,6 +2601,7 @@ public sealed partial class PlaybackSessionController
 
     public void RestoreState(ListenPlaybackSnapshot snapshot)
     {
+        RestoredVideoNeedsStart = false;
         _lyricsSelection = null;
         _startCancellation?.Cancel();
         _queue.Clear();
