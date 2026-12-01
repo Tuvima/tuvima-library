@@ -7,6 +7,7 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 

@@ -4,6 +4,7 @@ using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 using Microsoft.Extensions.Caching.Memory;
 using Xunit.Abstractions;
 

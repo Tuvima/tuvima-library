@@ -3,6 +3,7 @@ using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
+using MediaEngine.Storage.Display;
 using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Api.Services.Display;

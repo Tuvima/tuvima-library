@@ -8,6 +8,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Services.Details;
 

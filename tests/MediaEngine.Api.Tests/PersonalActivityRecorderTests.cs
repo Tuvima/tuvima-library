@@ -6,6 +6,7 @@ using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Playback;
+using MediaEngine.Storage.Display;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Api.Tests;

@@ -3,6 +3,7 @@ using Dapper;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Authorization;
+using MediaEngine.Storage.Display;
 using Microsoft.AspNetCore.Http;
 
 namespace MediaEngine.Api.Tests;
