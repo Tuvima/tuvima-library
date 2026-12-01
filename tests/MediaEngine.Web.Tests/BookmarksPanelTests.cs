@@ -177,6 +177,32 @@ public sealed class BookmarksPanelTests : AsyncBunitContext
         Assert.Empty(cut.FindAll("[data-bookmark-edit-form]"));
     }
 
+    [Fact]
+    public async Task Pressing_Add_SavesAtTheWholeSecondTheButtonNames_NotARoundedUpOrFractionalOne()
+    {
+        var saved = new List<double>();
+        var cut = Render<BookmarksPanel>(parameters => parameters.Add(p => p.Bookmarks, (IReadOnlyList<PlaybackRailBookmark>)[]).Add(p => p.Position, 37.9d)
+            .Add(x => x.Add, (Func<double, string?, Task<bool>>)((seconds, _) => { saved.Add(seconds); return Task.FromResult(true); })));
+
+        Assert.Contains("Bookmark at 0:37", cut.Find("[data-bookmarks-add]").TextContent);
+        await cut.Find("[data-bookmarks-add]").ClickAsync();
+
+        Assert.Equal([37d], saved);
+    }
+
+    [Fact]
+    public async Task TheEditFormsNameAndNoteBoxes_CarryNamesAScreenReaderCanRead()
+    {
+        var mine = Mine(300, "Old note");
+        var cut = RenderPanel([mine], p => p.Add(x => x.Choice, PlaybackPreferenceValues.Mine)
+            .Add(x => x.Edit, (Func<PlaybackRailBookmark, string?, string?, Task<bool>>)((_, _, _) => Task.FromResult(true))));
+
+        await cut.Find("[data-bookmark-edit]").ClickAsync();
+
+        Assert.Equal("Name", cut.Find("[data-bookmark-edit-name]").GetAttribute("aria-label"));
+        Assert.Equal("Note", cut.Find("[data-bookmark-edit-note]").GetAttribute("aria-label"));
+    }
+
     // bUnit gives an element a new reference on every render, so the focus calls are counted rather than matched to one element; the note box is
     // the only other focus target and none of these flows opens it.
     private int FocusCalls() => JSInterop.Invocations.Count(invocation => invocation.Identifier == "Blazor._internal.domWrapper.focus");

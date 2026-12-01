@@ -20,6 +20,7 @@
     flex-wrap: wrap;
     font: 500 16px/1.45 var(--font-ui);
     gap: 2px 12px;
+    justify-content: flex-start;
     min-height: var(--playback-panel-row-height);
     padding: 4px 10px;
     position: relative;
@@ -27,7 +28,7 @@
     width: 100%;
 }
 
-.psp ::deep .psp__row:hover {
+.psp ::deep .psp__row:hover:not(:disabled) {
     background: var(--playback-state-hover);
 }
 
@@ -35,8 +36,7 @@
     background: var(--playback-state-pressed);
 }
 
-.psp ::deep .psp__row:focus-visible,
-.psp__row--select:has(.psp__select:focus-visible) {
+.psp ::deep .psp__row:focus-visible {
     outline: var(--playback-focus-ring-width) solid var(--playback-focus-ring);
     outline-offset: -2px;
 }
@@ -46,17 +46,15 @@
     cursor: default;
 }
 
-.psp ::deep .psp__row:disabled:hover {
-    background: transparent;
-}
-
 .psp ::deep .psp__row:disabled .playback-utility-glyph,
-.psp ::deep .psp__row:disabled .psp__label {
+.psp__row:disabled .psp__label {
     opacity: var(--playback-state-disabled-opacity);
 }
 
 .psp__label {
+    flex: 1 1 auto;
     min-width: 0;
+    text-align: left;
 }
 
 .psp__value {
@@ -81,23 +79,30 @@
     order: 10;
 }
 
-/* The native list covers the row, invisible, so the whole row is the control. */
-.psp__row--select {
-    cursor: pointer;
+/* A skip row's one control: the shared native list, flat, at the right of the row in the same 14 px secondary text the other rows' values use. The
+   shared list draws its own wrapper (the first rule) around the select (the second), and both carry the page's class. */
+.psp ::deep .psp__row div.psp__select {
+    flex: 0 0 auto;
+    margin-left: auto;
+    min-width: 0;
+    width: auto;
 }
 
-.psp ::deep .psp__row .psp__select {
+.psp ::deep .psp__row select.psp__select {
     appearance: none;
-    background: transparent;
+    background-color: transparent;
+    background-position: right 6px center;
+    background-size: 20px;
     border: 0;
+    border-radius: 6px;
+    color: var(--playback-text-secondary);
     cursor: pointer;
-    height: 100%;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    padding: 0;
-    position: absolute;
-    width: 100%;
+    font: 400 14px/1.45 var(--font-ui);
+    min-height: 44px;
+    padding: 0 32px 0 10px;
+    text-align: right;
+    text-align-last: right;
+    width: auto;
 }
 
 .psp__footer {

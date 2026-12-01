@@ -198,7 +198,14 @@ public sealed partial class EngineApiClient
     public async Task<PlayerStateDto?> PostPlayerHeartbeatAsync(PlayerHeartbeatDto request, CancellationToken ct = default)
     {
         var profile = _progressProfile?.ProfileId;
-        var state = await PostAsync<PlayerHeartbeatDto, PlayerStateDto>("POST /api/v1/player/heartbeat", "/api/v1/player/heartbeat", request, ct: ct);
+        const string endpoint = "POST /api/v1/player/heartbeat";
+        var state = await PostAsync<PlayerHeartbeatDto, PlayerStateDto>(endpoint, "/api/v1/player/heartbeat", request, logAsWarning: false, ct: ct);
+        // The same profile watching in two tabs makes the Engine refuse a heartbeat with "Progress changed on another session". The next heartbeat
+        // carries on, so it is not an error anyone should see: it is forgotten here instead of left as the last failure other screens read.
+        if (state is null && IsProgressRevisionConflict(_failureState.LastError))
+        {
+            _failureState.Clear(endpoint);
+        }
         if (state is not null && profile is { } id && id != Guid.Empty && _progressProfile?.ProfileId == id
             && state.ProfileId == id && (request.ProfileId is null || request.ProfileId == id) && request.AssetId is { } assetId)
         {
@@ -206,6 +213,9 @@ public sealed partial class EngineApiClient
         }
         return state;
     }
+
+    private static bool IsProgressRevisionConflict(string? error) =>
+        error?.Contains("Progress changed on another session", StringComparison.OrdinalIgnoreCase) == true;
 
     public Task<PlayerStateDto?> TakeOverPlayerSessionAsync(PlayerSessionTakeoverRequestDto request, CancellationToken ct = default) =>
         PostAsync<PlayerSessionTakeoverRequestDto, PlayerStateDto>("POST /api/v1/player/session/takeover", "/api/v1/player/session/takeover", request, ct: ct);

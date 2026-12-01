@@ -131,6 +131,211 @@ public sealed class PlayingNowTests : IDisposable
     }
 
     [Fact]
+    public async Task Tick_StopsAnEncodeSecondsAfterItsPlayerClosed_InsteadOfAfterTheWholeGracePeriod()
+    {
+        var stopped = 0;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped++; return Task.CompletedTask; });
+        encode.WaitingForSlot = false;
+        var service = Service();
+        var watch = Watch(asset, PlaybackTelemetryStates.Paused);
+        _registry.ObserveWatch(watch);
+        _registry.NoteRead(asset, encode.Id);
+        await service.TickAsync();
+
+        _registry.CloseWatch(watch.PlayerSessionId);
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        await service.TickAsync();
+        Assert.Equal(0, stopped);
+
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await service.TickAsync();
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task Tick_StopsAClosedFilmsEncode_EvenWhenARequestAlreadyOnItsWayArrivesJustAfterTheClose()
+    {
+        var stopped = 0;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped++; return Task.CompletedTask; });
+        encode.WaitingForSlot = false;
+        var service = Service();
+        var watch = Watch(asset, PlaybackTelemetryStates.Playing);
+        _registry.ObserveWatch(watch);
+        _registry.NoteRead(asset, encode.Id);
+        await service.TickAsync();
+
+        _registry.CloseWatch(watch.PlayerSessionId);
+        // One more piece of the stream and one more progress report were already on their way when the film closed.
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _registry.NoteRead(asset, encode.Id);
+        _registry.ObserveWatch(Watch(asset, PlaybackTelemetryStates.Playing));
+        await service.TickAsync();
+        Assert.Equal(0, stopped);
+
+        _clock.Advance(TimeSpan.FromSeconds(14));
+        await service.TickAsync();
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task Tick_StopsAnEncodeSoonAfterItsPlayingViewerGoesSilent_AsWhenTheTabIsClosed()
+    {
+        var stopped = 0;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped++; return Task.CompletedTask; });
+        encode.WaitingForSlot = false;
+        var service = Service();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _registry.ObserveWatch(Watch(asset, PlaybackTelemetryStates.Playing));
+        _registry.NoteRead(asset, encode.Id);
+        await service.TickAsync();
+
+        // No report and no read for longer than a playing film is ever silent: the player has gone.
+        _clock.Advance(PlaybackActivityRegistry.PlayingStaleAfter + TimeSpan.FromSeconds(1));
+        await service.TickAsync();
+        Assert.Equal(0, stopped);
+
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        await service.TickAsync();
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task ClosingAFilmByProfile_StopsItsEncode_AndAnotherProfileStillWatchingKeepsIt()
+    {
+        var stopped = 0;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped++; return Task.CompletedTask; });
+        encode.WaitingForSlot = false;
+        var service = Service();
+        var mine = Watch(asset, PlaybackTelemetryStates.Playing);
+        var theirs = Watch(asset, PlaybackTelemetryStates.Playing) with { ProfileId = Guid.NewGuid() };
+        _registry.ObserveWatch(mine);
+        _registry.ObserveWatch(theirs);
+        _registry.NoteRead(asset, encode.Id);
+        await service.TickAsync();
+
+        _registry.ClosePlayersOf(mine.ProfileId, asset);
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        _registry.ObserveWatch(theirs with { LastObservedAt = _clock.GetUtcNow() });
+        await service.TickAsync();
+        Assert.Equal(0, stopped);
+
+        _registry.ClosePlayersOf(theirs.ProfileId, asset);
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        await service.TickAsync();
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task Tick_KeepsAnEncodeWhoseClosedPlayerStartsReadingAgain()
+    {
+        var stopped = 0;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped++; return Task.CompletedTask; });
+        var service = Service();
+        var watch = Watch(asset, PlaybackTelemetryStates.Playing);
+        _registry.ObserveWatch(watch);
+        _registry.CloseWatch(watch.PlayerSessionId);
+
+        _clock.Advance(TimeSpan.FromSeconds(8));
+        _registry.NoteRead(asset, encode.Id);
+        await service.TickAsync();
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        await service.TickAsync();
+
+        Assert.Equal(0, stopped);
+    }
+
+    [Fact]
+    public async Task Tick_StopsTheLeftoverEncodeOfAFilm_WhileTheOneBeingReadKeepsRunning()
+    {
+        var stoppedLeftover = 0;
+        var stoppedCurrent = 0;
+        var asset = Guid.NewGuid();
+        var leftover = Begin(asset, () => { stoppedLeftover++; return Task.CompletedTask; });
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var current = Begin(asset, () => { stoppedCurrent++; return Task.CompletedTask; });
+        leftover.WaitingForSlot = false;
+        current.WaitingForSlot = false;
+        var service = Service();
+
+        for (var second = 0; second < 130; second += 5)
+        {
+            _registry.ObserveWatch(Watch(asset, PlaybackTelemetryStates.Playing) with { PlayerSessionId = SameSession });
+            _registry.NoteRead(asset, current.Id);
+            await service.TickAsync();
+            _clock.Advance(TimeSpan.FromSeconds(5));
+        }
+
+        Assert.Equal(1, stoppedLeftover);
+        Assert.Equal(0, stoppedCurrent);
+    }
+
+    [Fact]
+    public async Task Tick_KeepsAWaitingViewersPlaceInLine_WhileTheirPlayerKeepsAsking()
+    {
+        var stopped = 0;
+        var waiting = Begin(Guid.NewGuid(), () => { stopped++; return Task.CompletedTask; });
+        var service = Service();
+
+        for (var second = 0; second < 300; second += 10)
+        {
+            _registry.NoteInterest(waiting.Id);
+            await service.TickAsync();
+            _clock.Advance(TimeSpan.FromSeconds(10));
+        }
+        Assert.Equal(0, stopped);
+
+        // The player went away: the place is given up after the grace period.
+        _clock.Advance(TimeSpan.FromSeconds(125));
+        await service.TickAsync();
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task Tick_StillStopsForgottenEncodes_WhenTheLoadCannotBeMeasured()
+    {
+        var stopped = 0;
+        var encode = Begin(Guid.NewGuid(), () => { stopped++; return Task.CompletedTask; });
+        encode.WaitingForSlot = false;
+        var service = new PlaybackActivityService(_registry, new BrokenLoad(), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance);
+
+        _clock.Advance(TimeSpan.FromSeconds(125));
+        await service.TickAsync();
+
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task Tick_NeverCallsEncodesLight_WhenTogetherTheyTakeMostOfTheMachine()
+    {
+        var encodes = Enumerable.Range(0, 7).Select(_ => Begin(Guid.NewGuid(), () => Task.CompletedTask)).ToArray();
+        foreach (var encode in encodes)
+        {
+            encode.WaitingForSlot = false;
+        }
+        var service = new PlaybackActivityService(_registry, new FixedLoad(0.99), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance);
+
+        await service.TickAsync();
+
+        Assert.All(encodes, encode => Assert.Equal(PlayingNowHeaviness.Heavy, encode.Heaviness));
+    }
+
+    [Theory]
+    [InlineData(1, false, 12, 3)]
+    [InlineData(1, false, 8, 2)]
+    [InlineData(1, false, 2, 1)]
+    [InlineData(1, false, 64, 4)]
+    [InlineData(1, true, 12, 1)]
+    [InlineData(4, false, 12, 4)]
+    [InlineData(20, true, 12, 8)]
+    public void EffectiveMaxEncodes_GuessesFromTheProcessorOnlyWhenNeverMeasuredAndStillTheShippedOne(int configured, bool measured, int processors, int expected) =>
+        Assert.Equal(expected, PlaybackCapacityBenchmark.EffectiveMaxEncodes(configured, measured, processors));
+
+    [Fact]
     public async Task Tick_NeverStopsAnOfflineCopyByItself()
     {
         var stopped = 0;
@@ -296,7 +501,14 @@ public sealed class PlayingNowTests : IDisposable
     private PlaybackActivityService Service() => new(
         _registry, new FixedLoad(0.6), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance);
 
-    private PlayingNowReadService Read() => new(_registry, new FixedNames(), _configuration, _clock);
+    private PlayingNowReadService Read() => new(_registry, new FixedNames(), _configuration, _clock, new EncodeSlotGate(() => 2));
+
+    private static readonly Guid SameSession = Guid.NewGuid();
+
+    private sealed class BrokenLoad : IEncodeLoadSampler
+    {
+        public double? Sample() => throw new InvalidOperationException("The process list could not be read.");
+    }
 
     private sealed class FixedLoad(double share) : IEncodeLoadSampler
     {

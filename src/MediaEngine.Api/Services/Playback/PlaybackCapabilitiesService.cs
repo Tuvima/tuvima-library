@@ -86,7 +86,7 @@ public sealed class PlaybackCapabilitiesService
         PlaybackChoices? choices = null,
         int? burnSubtitleStream = null,
         double? startSeconds = null,
-        bool subtitlesOnly = false)
+        bool describeOnly = false)
     {
         var asset = await _assets.FindByIdAsync(assetId, ct);
         if (asset is null)
@@ -235,8 +235,11 @@ public sealed class PlaybackCapabilitiesService
         PlaybackPathDto? playbackPath = decision is { Rung: PlaybackRungs.Direct } ? PlaybackPathBuilder.ForDirect(decision) : null;
         var resume = NormalizeResumePosition(await LoadResumeAsync(assetId, profileId, ct), durationSeconds);
         double? streamStartSeconds = null;
-        // A subtitles-only read (the player asking again while subtitles are being read out of the file) never starts or looks at a conversion.
-        if (recommendedDelivery == PlaybackDeliveryModes.Hls && !subtitlesOnly)
+        // A read that only describes the title (the player asking again while subtitles are being read out of the file, the Engine's own player
+        // state, chapter lists) never starts or looks at a conversion. Only the player's own request for a manifest starts one: a second
+        // start made without what the browser reported chose another method and replaced the viewer's conversion every few seconds
+        // (issues 1475, 1476, 1479).
+        if (recommendedDelivery == PlaybackDeliveryModes.Hls && !describeOnly)
         {
             if (!_ffmpeg.HardwareCapabilities.AdaptiveHlsReady)
             {
@@ -478,10 +481,28 @@ public sealed class PlaybackCapabilitiesService
     {
         reason = string.Empty;
         cap = null;
-        if (connection.ConnectionPath == PlaybackConnectionPaths.Local
-            || mediaType.Equals("Books", StringComparison.OrdinalIgnoreCase)
-            || mediaType.Equals("Comics", StringComparison.OrdinalIgnoreCase)
-            || settings.RemoteQuality == RemoteStreamingQualities.Original)
+        if (mediaType.Equals("Books", StringComparison.OrdinalIgnoreCase)
+            || mediaType.Equals("Comics", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (connection.ConnectionPath == PlaybackConnectionPaths.Local)
+        {
+            // At home nothing is capped by a setting, but a link the player itself measured as too slow for the file (weak Wi-Fi, a
+            // powerline adapter) still gets a picture it can carry, instead of pausing again and again at full size (issue 1489).
+            if (sourceBitrateKbps.HasValue && connection.EstimatedBandwidthMbps is > 0 and var measuredMbps
+                && sourceBitrateKbps.Value > measuredMbps * 800d)
+            {
+                reason = $"This connection is slower than the video ({measuredMbps:0.#} Mbps), so a smaller picture is sent.";
+                cap = new NetworkCap(null, (int)(measuredMbps * 800d), OfferLowerQuality: false);
+                return true;
+            }
+
+            return false;
+        }
+
+        if (settings.RemoteQuality == RemoteStreamingQualities.Original)
         {
             return false;
         }
@@ -847,10 +868,13 @@ public sealed class PlaybackCapabilitiesService
         return "The client profile requires a compatible HLS or offline variant.";
     }
 
-    private static IReadOnlyList<PlaybackTrackDto> BuildAudioTracks(MediaProbeResult? probe)
+    internal static IReadOnlyList<PlaybackTrackDto> BuildAudioTracks(MediaProbeResult? probe)
     {
         if (probe?.AudioStreams.Count > 0)
         {
+            // The probe records the channel layout and bitrate of the first sound track only (its per-stream list carries the format, language and
+            // default flag), so those two facts go on the first track and the others stay without them rather than borrow a guess. The panel then
+            // tells two tracks of the same format apart by "5.1" or the bitrate when it has them.
             return probe.AudioStreams.Select(s => new PlaybackTrackDto
             {
                 Index = s.Index,
@@ -858,7 +882,9 @@ public sealed class PlaybackCapabilitiesService
                 Language = s.Language,
                 Codec = s.Codec,
                 DisplayName = string.IsNullOrWhiteSpace(s.Language) ? $"Audio {s.Index + 1}" : $"Audio ({s.Language})",
-                IsDefault = s.IsDefault
+                IsDefault = s.IsDefault,
+                Channels = s.Index == 0 && probe.Channels is > 0 ? probe.Channels : null,
+                BitrateKbps = s.Index == 0 && probe.AudioBitrate is > 0 ? probe.AudioBitrate : null,
             }).ToList();
         }
         if (probe is null || string.IsNullOrWhiteSpace(probe.AudioCodec))

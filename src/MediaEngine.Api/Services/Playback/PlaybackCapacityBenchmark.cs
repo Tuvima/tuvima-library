@@ -98,9 +98,26 @@ public sealed class PlaybackCapacityBenchmark(
             StreamsSupported = Math.Clamp(settings.MaxConcurrentTranscodes, 1, MaxStreams),
             Measured = false,
             RanOn = onCard ? PlaybackEncodePlaces.GraphicsCard : PlaybackEncodePlaces.Processor,
-            CardName = onCard ? ffmpeg.HardwareCapabilities.GpuName : null,
+            CardName = onCard ? GraphicsHardwareReport.PlaceName(choice.Encoder, ffmpeg.HardwareCapabilities) : null,
         };
     }
+
+    private bool? _measured;
+
+    /// <summary>True once the capacity test has run on this computer (its answer is kept in the data folder).</summary>
+    public bool HasMeasured => _measured ??= ReadStored() is { Measured: true };
+
+    /// <summary>
+    /// How many picture conversions may run at once. The saved "Maximum active encodes" decides. On a computer where the capacity test has
+    /// never run and the setting is still the shipped 1, a careful guess from the processor is used instead (one conversion per four
+    /// cores, at most four), so several people are not made to queue behind one film on a machine with room (issue 1488).
+    /// </summary>
+    public int EffectiveMaxEncodes(TranscodingSettings settings) => EffectiveMaxEncodes(settings.MaxConcurrentTranscodes, HasMeasured, Environment.ProcessorCount);
+
+    internal static int EffectiveMaxEncodes(int configured, bool measured, int processors) =>
+        !measured && configured <= 1
+            ? Math.Clamp(processors / 4, 1, 4)
+            : Math.Clamp(configured, 1, MaxStreams);
 
     private PlaybackCapacityDto? ReadStored()
     {
@@ -128,6 +145,7 @@ public sealed class PlaybackCapacityBenchmark(
             {
                 Directory.CreateDirectory(dataPaths.Root);
                 File.WriteAllText(StorePath, JsonSerializer.Serialize(result, StoreOptions));
+                _measured = result.Measured;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -144,7 +162,7 @@ public sealed class PlaybackCapacityBenchmark(
         var onCard = choice.RanOn == PlaybackEncodePlaces.GraphicsCard;
         if (!ffmpeg.IsAvailable)
         {
-            return Result(1, false, onCard, "The video tool is not ready yet, so nothing could be measured.", started);
+            return Result(1, false, onCard, choice.Encoder, "The video tool is not ready yet, so nothing could be measured.", started);
         }
 
         int streams;
@@ -164,7 +182,7 @@ public sealed class PlaybackCapacityBenchmark(
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return Result(1, false, onCard, "The test took too long to finish.", started);
+            return Result(1, false, onCard, choice.Encoder, "The test took too long to finish.", started);
         }
 
         // 4K is only tried when one 1080p conversion kept up, and never needs more than the 1080p count. A 4K run that is too slow to
@@ -190,7 +208,7 @@ public sealed class PlaybackCapacityBenchmark(
             configuration.SaveTranscoding(settings);
         }
 
-        var result = Result(streams, true, onCard, onCard ? null : choice.FallbackReason, started, fourK, speedAtOne, score);
+        var result = Result(streams, true, onCard, choice.Encoder, onCard ? null : choice.FallbackReason, started, fourK, speedAtOne, score);
         WriteStored(result);
 
         logger.LogInformation("Playback capacity measured: {Streams} stream(s) at once, {FourK} in 4K, {Speed:0.0}x, score {Score} on the {Place} ({Seconds}s)",
@@ -199,7 +217,7 @@ public sealed class PlaybackCapacityBenchmark(
     }
 
     private PlaybackCapacityDto Result(
-        int streams, bool measured, bool onCard, string? reason, long started, int fourK = 0, double speed = 0, int score = 0) => new()
+        int streams, bool measured, bool onCard, string encoder, string? reason, long started, int fourK = 0, double speed = 0, int score = 0) => new()
         {
             FourKStreamsSupported = fourK,
             SpeedFactor = Math.Round(speed, 1),
@@ -207,7 +225,7 @@ public sealed class PlaybackCapacityBenchmark(
             StreamsSupported = Math.Clamp(streams, 1, MaxStreams),
             Measured = measured,
             RanOn = onCard ? PlaybackEncodePlaces.GraphicsCard : PlaybackEncodePlaces.Processor,
-            CardName = onCard ? ffmpeg.HardwareCapabilities.GpuName : null,
+            CardName = onCard ? GraphicsHardwareReport.PlaceName(encoder, ffmpeg.HardwareCapabilities) : null,
             Reason = reason,
             SecondsTaken = (int)clock.GetElapsedTime(started).TotalSeconds,
             TestedAt = clock.GetUtcNow(),

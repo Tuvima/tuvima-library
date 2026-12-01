@@ -8039,9 +8039,6 @@
   <data name="VaultProfileSettings_ThisProfileHasNoPIN" xml:space="preserve">
     <value>This profile has no PIN, so Vault mode would open without one. Set a PIN in Profile details to ask for it.</value>
   </data>
-  <data name="VideoPlaybackHost_PlaybackPausedRestoreToContinue" xml:space="preserve">
-    <value>Playback paused. Restore to continue.</value>
-  </data>
   <data name="VideoPlaybackHost_AudioCanTBeSwitched" xml:space="preserve">
     <value>Audio can’t be switched right now.</value>
   </data>
@@ -10718,6 +10715,9 @@
   <data name="VideoPlaybackHost_PreparingSubtitle" xml:space="preserve">
     <value>Preparing the subtitle…</value>
   </data>
+  <data name="AudioSubtitles_PreparingSubtitles" xml:space="preserve">
+    <value>Preparing subtitles…</value>
+  </data>
   <data name="VideoPlaybackHost_SubtitleCanTBePrepared" xml:space="preserve">
     <value>This subtitle can't be shown right now. The video is playing as it was.</value>
   </data>
@@ -11012,6 +11012,36 @@
   <data name="PlaybackInformation_DeliveryConverted" xml:space="preserve">
     <value>Converting for this browser</value>
   </data>
+  <data name="PlaybackInformation_DeliveryConvertedSound" xml:space="preserve">
+    <value>Converting the sound, picture copied as it is</value>
+  </data>
+  <data name="PlaybackInformation_DeliveryRepackaged" xml:space="preserve">
+    <value>Repackaging the file, picture and sound copied as they are</value>
+  </data>
+  <data name="PlaybackInformation_DeliveryEncodedGraphicsCard" xml:space="preserve">
+    <value>Re-encoding the picture on the graphics card</value>
+  </data>
+  <data name="PlaybackInformation_DeliveryEncodedProcessor" xml:space="preserve">
+    <value>Re-encoding the picture on the processor</value>
+  </data>
+  <data name="PlaybackInformation_DeliveryEncoded" xml:space="preserve">
+    <value>Re-encoding the picture</value>
+  </data>
+  <data name="PlaybackInformation_ThisBrowser" xml:space="preserve">
+    <value>this browser</value>
+  </data>
+  <data name="PlaybackInformation_WhySound" xml:space="preserve">
+    <value>This browser cannot play {0} sound, so the sound is being converted</value>
+  </data>
+  <data name="PlaybackInformation_WhyPicture" xml:space="preserve">
+    <value>This browser cannot play {0} pictures, so the picture is being re-encoded</value>
+  </data>
+  <data name="PlaybackInformation_WhyTooLarge" xml:space="preserve">
+    <value>This browser plays pictures up to {0}p, so the picture is being re-encoded</value>
+  </data>
+  <data name="PlaybackInformation_WhyContainer" xml:space="preserve">
+    <value>This browser cannot open {0} files as they are, so the file is being repackaged</value>
+  </data>
   <data name="PlaybackInformation_DeliveryDirect" xml:space="preserve">
     <value>Playing the file as it is</value>
   </data>
@@ -11061,7 +11091,7 @@
     <value>{0} · from {1}</value>
   </data>
   <data name="PlaybackInformation_SubtitleSourceFile" xml:space="preserve">
-    <value>in the file</value>
+    <value>the file</value>
   </data>
   <data name="PlaybackInformation_SubtitleSourceBeside" xml:space="preserve">
     <value>a file beside it</value>
@@ -14588,6 +14618,12 @@
   <data name="GraphicsHardware_NoneHint" xml:space="preserve">
     <value>Nothing to fix unless you expect a graphics card here.</value>
   </data>
+  <data name="GraphicsHardware_NoneMac" xml:space="preserve">
+    <value>No Apple video encoder found. Library uses the processor.</value>
+  </data>
+  <data name="GraphicsHardware_NoneHintMac" xml:space="preserve">
+    <value>Nothing to fix unless you expect Apple's video encoder here.</value>
+  </data>
   <data name="GraphicsHardware_Unavailable" xml:space="preserve">
     <value>FFmpeg is not ready yet, so the graphics hardware could not be tested.</value>
   </data>
@@ -14620,6 +14656,9 @@
   </data>
   <data name="GraphicsHardware_SetupFailed" xml:space="preserve">
     <value>Found, but the test failed: {0} Library will use the processor.</value>
+  </data>
+  <data name="GraphicsHardware_SetupNoneMac" xml:space="preserve">
+    <value>No Apple video encoder found · Library will use the processor</value>
   </data>
   <data name="GraphicsHardware_SetupWaiting" xml:space="preserve">
     <value>Checked automatically once FFmpeg is ready</value>
@@ -14671,6 +14710,9 @@
   </data>
   <data name="PlayingNow_StopTitle" xml:space="preserve">
     <value>Stop {0}?</value>
+  </data>
+  <data name="PlayingNow_StopTitleNoName" xml:space="preserve">
+    <value>Stop this conversion?</value>
   </data>
   <data name="PlayingNow_StopWatched" xml:space="preserve">
     <value>{0} is watching this{1}. Their video will pause. If they press Play again it will start preparing from the beginning.</value>
