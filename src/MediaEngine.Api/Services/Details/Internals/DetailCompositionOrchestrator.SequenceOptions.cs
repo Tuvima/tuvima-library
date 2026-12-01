@@ -21,6 +21,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Details;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
 using SeriesManifestViewDto = MediaEngine.Domain.Models.SeriesManifestViewDto;
@@ -36,37 +37,7 @@ internal sealed partial class DetailCompositionOrchestrator
         CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var rows = await conn.QueryAsync(new CommandDefinition(
-            """
-            SELECT smi.series_qid AS ContainerId,
-                   smi.collection_id AS CollectionId,
-                   CAST(COALESCE(NULLIF(h.series_label, ''), NULLIF(c.display_name, ''), NULLIF(smi.parent_collection_label, ''), smi.series_qid) AS TEXT) AS ContainerTitle,
-                   COALESCE(
-                       MAX(COALESCE(
-                           CAST(json_extract(h.api_metadata_json, '$.expectedTotal') AS INTEGER),
-                           CAST(json_extract(h.api_metadata_json, '$.expected_total') AS INTEGER))),
-                       COUNT(*)) AS ItemCount,
-                   MIN(CASE WHEN smi.parsed_ordinal IS NOT NULL OR NULLIF(smi.raw_ordinal, '') IS NOT NULL THEN 0 ELSE 1 END) AS HasOrderingRank
-            FROM series_manifest_items smi
-            LEFT JOIN series_manifest_hydrations h ON h.collection_id = smi.collection_id AND h.series_qid = smi.series_qid
-            LEFT JOIN collections c ON c.id = smi.collection_id
-            WHERE smi.linked_work_id = @workId
-              AND NULLIF(smi.series_qid, '') IS NOT NULL
-              AND smi.membership_scope IN ('MainSequence', 'Supplementary', 'CollectedContent', 'BroaderContext', 'Unpositioned')
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM series_manifest_items listing
-                  WHERE listing.is_collection = 1
-                    AND listing.item_qid = smi.series_qid
-                    AND listing.series_qid <> smi.series_qid
-                    AND LOWER(COALESCE(listing.media_type, '')) = LOWER(COALESCE(c.media_type, smi.media_type, ''))
-              )
-              AND COALESCE(CAST(json_extract(h.api_metadata_json, '$.containerKind') AS TEXT), 'OrderedSeries') NOT IN ('Franchise', 'Universe', 'WikimediaList', 'PublisherOrProductionList')
-            GROUP BY smi.series_qid
-            ORDER BY HasOrderingRank, ItemCount DESC, ContainerTitle;
-            """,
-            new { workId },
-            cancellationToken: ct));
+        var rows = await DetailSequenceReadRepository.QueryLinkedManifestContainersAsync(conn, workId, ct);
 
         var mediaScope = SeriesMediaFilter(entityType, mediaType);
         var options = new List<SequenceContainerOptionViewModel>();
@@ -399,34 +370,7 @@ internal sealed partial class DetailCompositionOrchestrator
     private async Task<SequenceContainerOptionViewModel?> ResolveLocalSequenceContainerOptionAsync(Guid workId, DetailEntityType entityType, string mediaType, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var row = await conn.QueryFirstOrDefaultAsync(new CommandDefinition(
-            """
-            -- readiness: detail page of one item opened by id
-            WITH current_lineage AS (
-                SELECT COALESCE(current_grandparent.id, current_parent.id, current_work.id) AS RootWorkId,
-                       current_work.parent_work_id AS ParentWorkId,
-                       current_work.collection_id AS CollectionId
-                FROM works current_work
-                LEFT JOIN works current_parent ON current_parent.id = current_work.parent_work_id
-                LEFT JOIN works current_grandparent ON current_grandparent.id = current_parent.parent_work_id
-                WHERE current_work.id = @workId
-            )
-            SELECT CAST(COALESCE(
-                (SELECT display_name FROM collections c WHERE c.id = current.CollectionId LIMIT 1),
-                (SELECT value FROM canonical_values WHERE entity_id = current.RootWorkId AND key = 'series' LIMIT 1),
-                -- A root's own title only names a container when the work actually has a
-                -- parent (episode -> show, track -> album). A standalone work is not a
-                -- one-item series of itself.
-                (SELECT value FROM canonical_values WHERE entity_id = current.RootWorkId AND key = 'title'
-                    AND current.ParentWorkId IS NOT NULL LIMIT 1)
-            ) AS TEXT) AS SeriesTitle,
-            current.CollectionId AS CollectionId,
-            CAST((SELECT wikidata_qid FROM collections c WHERE c.id = current.CollectionId LIMIT 1) AS TEXT) AS SeriesQid,
-            CAST((SELECT rule_hash FROM collections c WHERE c.id = current.CollectionId LIMIT 1) AS TEXT) AS ProviderKey
-            FROM current_lineage current;
-            """,
-            new { workId },
-            cancellationToken: ct));
+        var row = await DetailSequenceReadRepository.FindLocalSequenceContainerAsync(conn, workId, ct);
 
         var title = StringValue(row?.SeriesTitle);
         if (string.IsNullOrWhiteSpace(title))
