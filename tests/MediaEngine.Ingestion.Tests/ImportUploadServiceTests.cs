@@ -729,8 +729,6 @@ public sealed class ImportUploadServiceTests : IDisposable
 
         public Task StopAsync(CancellationToken ct = default) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<PendingOperation>> DryRunAsync(string rootPath, CancellationToken ct = default) => throw new NotSupportedException();
-
         public Task ScanDirectory(string directory, bool includeSubdirectories = true, CancellationToken ct = default) => throw new NotSupportedException();
 
         public Task ScanDirectories(IReadOnlyList<IngestionScanTarget> targets, CancellationToken ct = default) => throw new NotSupportedException();

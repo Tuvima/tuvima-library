@@ -1,24 +1,12 @@
-using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
-using MediaEngine.Domain.Authorization;
-using MediaEngine.Domain.Capabilities;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Domain.Models;
-using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Ingestion.Services;
-using MediaEngine.Intelligence.Models;
 using MediaEngine.Processors;
 using MediaEngine.Processors.Models;
-using MediaEngine.Providers.Helpers;
-using MediaEngine.Storage;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using static MediaEngine.Ingestion.Pipeline.IngestionConstants;
 
 namespace MediaEngine.Ingestion.Pipeline;
 

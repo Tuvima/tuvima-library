@@ -182,7 +182,6 @@ public static class MediaEngineIngestionServiceCollectionExtensions
         services.TryAddSingleton<FolderScanner>();
         services.TryAddSingleton<ImportFolderRouting>();
         services.TryAddSingleton<IngestionCandidatePipeline>();
-        services.TryAddSingleton<IngestionDryRun>();
         services.TryAddSingleton<IngestionEventIntake>();
         services.TryAddSingleton<IngestionFileMaintenance>();
         services.TryAddSingleton<IngestionIntakeState>();

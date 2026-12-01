@@ -1,4 +1,3 @@
-using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
@@ -12,8 +11,7 @@ namespace MediaEngine.Ingestion;
 /// <summary>
 /// Headless <see cref="BackgroundService"/> that orchestrates the full file
 /// ingestion pipeline.  Also implements <see cref="IIngestionEngine"/> so that
-/// the host can call <see cref="DryRunAsync"/> from test / maintenance code
-/// without starting the live watcher.
+/// the host can start, stop, scan and pause it without the live watcher.
 ///
 /// The work itself is done by the parts in <c>MediaEngine.Ingestion.Pipeline</c> (health pass WP20): the seven steps a file goes
 /// through, the watching and scanning of folders, and the records kept about each file. This class starts them, stops them and
@@ -47,7 +45,6 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
     private readonly FolderScanner _scanner;
     private readonly IngestionEventIntake _eventIntake;
     private readonly IngestionCandidatePipeline _pipeline;
-    private readonly IngestionDryRun _dryRun;
     private readonly AssetMetadataRereader _rereader;
 
     private readonly SemaphoreSlim _watcherRecoveryLock = new(1, 1);
@@ -66,7 +63,6 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
         FolderScanner scanner,
         IngestionEventIntake eventIntake,
         IngestionCandidatePipeline pipeline,
-        IngestionDryRun dryRun,
         AssetMetadataRereader rereader)
     {
         _watcher = watcher;
@@ -82,7 +78,6 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
         _scanner = scanner;
         _eventIntake = eventIntake;
         _pipeline = pipeline;
-        _dryRun = dryRun;
         _rereader = rereader;
     }
 
@@ -266,10 +261,6 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
     /// <inheritdoc/>
     public Task<FileMetadataRereadResult> RereadAssetMetadataAsync(Guid assetId, CancellationToken ct = default) =>
         _rereader.RereadAssetMetadataAsync(assetId, ct);
-
-    /// <inheritdoc/>
-    public Task<IReadOnlyList<PendingOperation>> DryRunAsync(string rootPath, CancellationToken ct = default) =>
-        _dryRun.DryRunAsync(rootPath, ct);
 
     // =========================================================================
     // Hand-offs to the parts

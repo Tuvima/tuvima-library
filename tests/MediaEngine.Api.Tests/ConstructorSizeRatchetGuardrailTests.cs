@@ -15,7 +15,7 @@ public sealed class ConstructorSizeRatchetGuardrailTests
     // The most helpers any one Engine blueprint takes.
     private const int LargestConstructorInTheEngine = 37;
 
-    // The three biggest pipeline parts (WP20): at most 15 helpers each once split. The two matchers are split in the next two parts of
+    // The three biggest pipeline parts (WP20): at most 15 helpers each once split; every part of the ingestion engine is held to the same 15. The two matchers are split in the next two parts of
     // WP20; until then each keeps the size it has today.
     private const int HelperLimitAfterTheSplit = 15;
 
@@ -32,7 +32,7 @@ public sealed class ConstructorSizeRatchetGuardrailTests
 
     public static TheoryData<Type, int> ThePipelineParts => new()
     {
-        { typeof(IngestionEngine), HelperLimitAfterTheSplit },
+        { typeof(IngestionEngine), 14 },
         { typeof(RetailMatchWorker), 37 },
         { typeof(WikidataBridgeWorker), 30 },
     };
@@ -44,6 +44,24 @@ public sealed class ConstructorSizeRatchetGuardrailTests
         var largest = LargestConstructor(part);
 
         Assert.True(largest <= ceiling, $"{part.Name} takes {largest} helpers; its ceiling is {ceiling}. Split the part instead of adding a helper.");
+    }
+
+    public static TheoryData<Type> ThePartsOfTheIngestionEngine => new(
+        typeof(IngestionEngine).Assembly.GetTypes()
+            .Where(type => type.Namespace == "MediaEngine.Ingestion.Pipeline"
+                && !type.IsNested
+                && !(type.IsAbstract && type.IsSealed)
+                && !type.IsInterface
+                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            .OrderBy(type => type.Name, StringComparer.Ordinal));
+
+    [Theory]
+    [MemberData(nameof(ThePartsOfTheIngestionEngine))]
+    public void AnIngestionPart_TakesNoMoreThanFifteenHelpers(Type part)
+    {
+        var largest = LargestConstructor(part);
+
+        Assert.True(largest <= HelperLimitAfterTheSplit, $"{part.Name} takes {largest} helpers; a part takes at most {HelperLimitAfterTheSplit}. Split it instead of adding a helper.");
     }
 
     [Fact]
