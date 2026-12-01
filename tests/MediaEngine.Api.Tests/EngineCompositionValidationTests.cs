@@ -372,7 +372,7 @@ public sealed class EngineCompositionValidationTests
         object[] guarded =
         [
             provider.GetRequiredService<MediaEngine.Providers.Workers.RetailMatchWorker>(),
-            provider.GetRequiredService<MediaEngine.Providers.Workers.WikidataBridgeWorker>(),
+            provider.GetRequiredService<MediaEngine.Providers.Workers.WikidataBridge.BridgeBatchPoller>(),
             provider.GetRequiredService<MediaEngine.Providers.Workers.QuickHydrationWorker>(),
             provider.GetRequiredService<MediaEngine.Providers.Workers.CoverArtWorker>(),
             provider.GetRequiredService<MediaEngine.Providers.Workers.PersonEnrichmentWorker>(),

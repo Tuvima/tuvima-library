@@ -22,7 +22,7 @@ public sealed class RequiredHelperStartupTests
     [Theory]
     [InlineData(typeof(IngestionEngine), typeof(IFileMoveInProgress))]
     [InlineData(typeof(RetailMatchWorker), typeof(IPinnedMatchGuard))]
-    [InlineData(typeof(WikidataBridgeWorker), typeof(IWorkIdentityReconciliationService))]
+    [InlineData(typeof(MediaEngine.Providers.Workers.WikidataBridge.BridgeQidFollowUp), typeof(IWorkIdentityReconciliationService))]
     [InlineData(typeof(RetailMatchWriter), typeof(EditorProviderNames))]
     [InlineData(typeof(MediaEngine.Ingestion.AutoOrganizeService), typeof(IFilingHold))]
     [InlineData(typeof(LibraryReconciliationService), typeof(ImportFilingJournal))]

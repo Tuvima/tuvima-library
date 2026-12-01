@@ -19,6 +19,7 @@ using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.WikidataBridge;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Services;
@@ -45,10 +46,10 @@ public sealed class WorkerPipelineTests
             IdValue = "wrong-previous-result",
             ProviderId = WellKnownProviders.Wikidata.ToString(),
         };
-        var scoped = WikidataBridgeWorker.CollectScopedBridgeIdsForResolution(entity, MediaType.Music, null,
+        var scoped = BridgeResolutionRules.CollectScopedBridgeIdsForResolution(entity, MediaType.Music, null,
             new Dictionary<Guid, IReadOnlyList<BridgeIdEntry>> { [entity] = [bridge] });
         Assert.Empty(scoped);
-        var merged = WikidataBridgeWorker.MergeCanonicalBridgeIdsForResolution(entity, MediaType.Music, null, scoped,
+        var merged = BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(entity, MediaType.Music, null, scoped,
             [new CanonicalValue { EntityId = entity, Key = bridge.IdType, Value = bridge.IdValue,
                 WinningProviderId = WellKnownProviders.Wikidata }]);
         Assert.Empty(merged);
@@ -78,7 +79,7 @@ public sealed class WorkerPipelineTests
             ProviderId = WellKnownProviders.Tvdb.ToString(),
         };
 
-        var scoped = WikidataBridgeWorker.CollectScopedBridgeIdsForResolution(assetId, MediaType.TV, lineage,
+        var scoped = BridgeResolutionRules.CollectScopedBridgeIdsForResolution(assetId, MediaType.TV, lineage,
             new Dictionary<Guid, IReadOnlyList<BridgeIdEntry>> { [lineage.RootParentWorkId] = [showRow] });
 
         var entry = Assert.Single(scoped);
@@ -93,7 +94,7 @@ public sealed class WorkerPipelineTests
         var assetId = Guid.NewGuid();
         var lineage = CreateTvEpisodeLineage(assetId);
 
-        var merged = WikidataBridgeWorker.MergeCanonicalBridgeIdsForResolution(assetId, MediaType.TV, lineage, [],
+        var merged = BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(assetId, MediaType.TV, lineage, [],
         [
             new CanonicalValue
             {
@@ -3351,7 +3352,7 @@ public sealed class WorkerPipelineTests
             new() { EntityId = entityId, Key = MetadataFieldConstants.Language, Value = "ja", LastScoredAt = DateTimeOffset.UtcNow },
         };
 
-        var hints = WikidataBridgeWorker.BuildLookupHints(MediaType.Comics, canonicals);
+        var hints = BridgeLookupHints.BuildLookupHints(MediaType.Comics, canonicals);
 
         Assert.Equal("Saga", hints.TitleHint);
         Assert.Equal("Brian K. Vaughan", hints.AuthorHint);
@@ -3374,7 +3375,7 @@ public sealed class WorkerPipelineTests
             new() { EntityId = parentWorkId, Key = MetadataFieldConstants.Title, Value = "Saga", LastScoredAt = DateTimeOffset.UtcNow },
         };
 
-        var hints = WikidataBridgeWorker.BuildLookupHints(MediaType.Comics, canonicals, parentWorkId);
+        var hints = BridgeLookupHints.BuildLookupHints(MediaType.Comics, canonicals, parentWorkId);
 
         Assert.Equal("Saga", hints.TitleHint);
         Assert.Equal("Saga", hints.SeriesHint);
@@ -3384,9 +3385,9 @@ public sealed class WorkerPipelineTests
     [Fact]
     public void WikidataBridgeWorker_BridgeYearHint_DropsComicIssueYearForSeriesLookup()
     {
-        Assert.Null(WikidataBridgeWorker.BuildBridgeYearHint(MediaType.Comics, "Batman", "1987"));
-        Assert.Equal("1987", WikidataBridgeWorker.BuildBridgeYearHint(MediaType.Comics, null, "1987"));
-        Assert.Equal("2005", WikidataBridgeWorker.BuildBridgeYearHint(MediaType.Movies, "Batman in film", "2005"));
+        Assert.Null(BridgeLookupHints.BuildBridgeYearHint(MediaType.Comics, "Batman", "1987"));
+        Assert.Equal("1987", BridgeLookupHints.BuildBridgeYearHint(MediaType.Comics, null, "1987"));
+        Assert.Equal("2005", BridgeLookupHints.BuildBridgeYearHint(MediaType.Movies, "Batman in film", "2005"));
     }
 
     [Theory]
@@ -3399,7 +3400,7 @@ public sealed class WorkerPipelineTests
         string matchedBy,
         string expected)
     {
-        Assert.Equal(expected, WikidataBridgeWorker.ResolveQidResolutionMethod(mediaType, matchedBy));
+        Assert.Equal(expected, BridgeResolutionRules.ResolveQidResolutionMethod(mediaType, matchedBy));
     }
 
     [Fact]
@@ -3414,7 +3415,7 @@ public sealed class WorkerPipelineTests
             new() { EntityId = entityId, Key = MetadataFieldConstants.Year, Value = "2024", LastScoredAt = DateTimeOffset.UtcNow },
         };
 
-        var hints = WikidataBridgeWorker.BuildLookupHints(MediaType.Audiobooks, canonicals);
+        var hints = BridgeLookupHints.BuildLookupHints(MediaType.Audiobooks, canonicals);
 
         Assert.Equal("Harry Potter and the Philosopher's Stone", hints.TitleHint);
         Assert.Equal("J.K. Rowling", hints.AuthorHint);
@@ -3475,7 +3476,7 @@ public sealed class WorkerPipelineTests
             ],
         };
 
-        var bridgeIds = WikidataBridgeWorker.CollectScopedBridgeIdsForResolution(
+        var bridgeIds = BridgeResolutionRules.CollectScopedBridgeIdsForResolution(
             assetId,
             MediaType.Music,
             lineage,
@@ -3548,7 +3549,7 @@ public sealed class WorkerPipelineTests
             },
         };
 
-        var merged = WikidataBridgeWorker.MergeCanonicalBridgeIdsForResolution(
+        var merged = BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(
             assetId,
             MediaType.Music,
             lineage,
