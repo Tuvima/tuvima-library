@@ -14,6 +14,15 @@ public sealed class BlueprintCancellationGuardrailTests
 {
     private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices"];
 
+    // The Playback folder also holds older repositories (with their own connections and queues), so its blueprints are named.
+    private static readonly string[] BlueprintFiles =
+    [
+        "Playback/AudiobookChapterOwnershipReadRepository.cs",
+        "Playback/PlaybackManifestReadRepository.cs",
+        "Playback/PlayerPlayableWorkReadRepository.cs",
+        "Playback/UserPlaybackSettingsStoreRepository.cs",
+    ];
+
     private static readonly Regex MethodStart = new(
         @"^[ \t]*(?:public|internal)\s+(?:static\s+|async\s+)*[^=;(\n]*?\b(?<name>\w+)\s*(?:<[^>]*>)?\s*\(",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
@@ -26,16 +35,16 @@ public sealed class BlueprintCancellationGuardrailTests
         var root = FindRepoRoot();
         var offenders = new List<string>();
         var checkedMethods = 0;
-        foreach (var folder in BlueprintFolders)
+        var files = BlueprintFolders
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Storage", folder), "*.cs"))
+            .Concat(BlueprintFiles.Select(file => Path.Combine(root, "src", "MediaEngine.Storage", file)));
+        foreach (var path in files)
         {
-            foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Storage", folder), "*.cs"))
+            var source = File.ReadAllText(path);
+            checkedMethods += CountMethodsWithToken(source);
+            foreach (var name in MethodsThatNeverCheckTheirToken(source))
             {
-                var source = File.ReadAllText(path);
-                checkedMethods += CountMethodsWithToken(source);
-                foreach (var name in MethodsThatNeverCheckTheirToken(source))
-                {
-                    offenders.Add($"src/MediaEngine.Storage/{folder}/{Path.GetFileName(path)}: {name}");
-                }
+                offenders.Add($"{Path.GetRelativePath(root, path).Replace('\\', '/')}: {name}");
             }
         }
 

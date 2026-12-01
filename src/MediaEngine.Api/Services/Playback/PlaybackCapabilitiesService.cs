@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
@@ -643,24 +642,14 @@ public sealed class PlaybackCapabilitiesService
     private bool IsVaultAsset(Guid assetId)
     {
         using var conn = _db.CreateConnection();
-        return conn.ExecuteScalar<long>(
-            $"SELECT CASE WHEN {MediaEngine.Storage.VaultSql.NotVaultAsset("@assetId")} THEN 0 ELSE 1 END;",
-            new { assetId }) == 1;
+        return PlaybackManifestReadRepository.IsVaultAsset(conn, assetId);
     }
 
     private async Task<string> ResolveMediaTypeAsync(MediaAsset asset, string extension, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        var mediaType = conn.QueryFirstOrDefault<string>("""
-            SELECT w.media_type
-            FROM media_assets ma
-            JOIN editions e ON e.id = ma.edition_id
-            JOIN works w ON w.id = e.work_id
-            WHERE ma.id = @assetId
-            LIMIT 1;
-            """,
-            new { assetId = asset.Id });
+        var mediaType = PlaybackManifestReadRepository.QueryMediaType(conn, asset.Id);
 
         if (!string.IsNullOrWhiteSpace(mediaType))
         {
@@ -683,17 +672,7 @@ public sealed class PlaybackCapabilitiesService
         }
 
         using var conn = _db.CreateConnection();
-        var row = conn.QueryFirstOrDefault<ResumeRow>("""
-            SELECT progress_pct AS ProgressPct,
-                   last_accessed AS LastAccessed,
-                   extended_properties AS ExtendedProperties
-            FROM user_states
-            WHERE user_id = @profileId
-              AND asset_id = @assetId
-            ORDER BY last_accessed DESC
-            LIMIT 1;
-            """,
-            new { profileId = activeProfileId, assetId });
+        var row = PlaybackManifestReadRepository.QueryResume(conn, activeProfileId, assetId);
 
         await Task.CompletedTask;
         if (row is null)
@@ -1357,7 +1336,6 @@ public sealed class PlaybackCapabilitiesService
         SupportsSubtitles = true,
     };
 
-    private sealed record ResumeRow(double ProgressPct, string? LastAccessed, string? ExtendedProperties);
 }
 
 /// <summary>The durable facts about a title that a cast session is built from.</summary>

@@ -1,10 +1,10 @@
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Playback;
 using Microsoft.Data.Sqlite;
 
 namespace MediaEngine.Api.Services.Playback;
@@ -126,14 +126,7 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
     // The stored settings, or the defaults when none are saved. Shared by the plain read and the merging writes.
     private static UserPlaybackSettingsDto ReadStored(SqliteConnection conn, SqliteTransaction? tx, Guid profileId)
     {
-        var row = conn.QueryFirstOrDefault<SettingsRow>("""
-            SELECT profile_id AS ProfileId,
-                   settings_json AS SettingsJson,
-                   updated_at AS UpdatedAt
-            FROM user_playback_settings
-            WHERE profile_id = @profileId
-            LIMIT 1;
-            """, new { profileId }, tx);
+        var row = UserPlaybackSettingsStoreRepository.QuerySettings(conn, tx, profileId);
 
         if (row is null)
         {
@@ -236,18 +229,7 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
         normalized.UpdatedAt = DateTimeOffset.UtcNow;
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
 
-        conn.Execute("""
-            INSERT INTO user_playback_settings (profile_id, settings_json, updated_at)
-            VALUES (@profileId, @json, @updatedAt)
-            ON CONFLICT(profile_id) DO UPDATE SET
-                settings_json = excluded.settings_json,
-                updated_at = excluded.updated_at;
-            """, new
-        {
-            profileId,
-            json,
-            updatedAt = normalized.UpdatedAt.ToString("O"),
-        }, tx);
+        UserPlaybackSettingsStoreRepository.UpsertSettings(conn, tx, profileId, json, normalized.UpdatedAt.ToString("O"));
 
         return normalized;
     }
@@ -528,11 +510,4 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
 
     private static string NormalizeLanguage(string? value) =>
         string.IsNullOrWhiteSpace(value) ? "English" : value.Trim();
-
-    private sealed class SettingsRow
-    {
-        public Guid ProfileId { get; set; }
-        public string SettingsJson { get; set; } = string.Empty;
-        public string UpdatedAt { get; set; } = string.Empty;
-    }
 }

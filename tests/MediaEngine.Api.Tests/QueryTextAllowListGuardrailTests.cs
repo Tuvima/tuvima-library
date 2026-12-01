@@ -22,7 +22,7 @@ public sealed class QueryTextAllowListGuardrailTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline);
 
     // The number of files that waited to move when the list was recorded (the ratchet: it is only ever lowered).
-    private const int WaitingToMoveCeiling = 26;
+    private const int WaitingToMoveCeiling = 22;
 
     // The ceiling recorded when group 1 (ReadServices) moved. The ceiling may be lowered as groups move, never raised above this.
     private const int CeilingAfterGroup1 = 55;
@@ -32,6 +32,9 @@ public sealed class QueryTextAllowListGuardrailTests
 
     // The ceiling recorded when group 3 (Display) moved.
     private const int CeilingAfterGroup3 = 31;
+
+    // The ceiling recorded when group 4 (EditSession) moved.
+    private const int CeilingAfterGroup4 = 26;
 
     // Permanent exceptions: developer support only (Development-only tools and the ingestion baseline tool). Each says why it may hold query text.
     private static readonly Dictionary<string, string> DeveloperSupport = new(StringComparer.Ordinal)
@@ -69,11 +72,6 @@ public sealed class QueryTextAllowListGuardrailTests
         ["src/MediaEngine.Api/Security/AccountPasskeyStore.cs"] = "Security",
         ["src/MediaEngine.Api/Security/AuthorizedDisplayProjectionReadService.cs"] = "Security",
         ["src/MediaEngine.Api/Security/CatalogueResourceAuthorization.cs"] = "Security",
-        // Playback (4)
-        ["src/MediaEngine.Api/Services/Playback/AudiobookChapterNamingService.cs"] = "Playback",
-        ["src/MediaEngine.Api/Services/Playback/PlaybackCapabilitiesService.cs"] = "Playback",
-        ["src/MediaEngine.Api/Services/Playback/PlayerService.cs"] = "Playback",
-        ["src/MediaEngine.Api/Services/Playback/UserPlaybackSettingsService.cs"] = "Playback",
         // View (4)
         ["src/MediaEngine.Api/Services/View/ViewOtherPeopleService.cs"] = "View",
         ["src/MediaEngine.Api/Services/View/ViewPersistenceAdapters.cs"] = "View",
@@ -128,8 +126,9 @@ public sealed class QueryTextAllowListGuardrailTests
     public void TheCeilingOnlyGoesDown()
     {
         Assert.True(
-            WaitingToMoveCeiling <= CeilingAfterGroup3 && CeilingAfterGroup3 <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
-            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2 and {CeilingAfterGroup3} after group 3 and may only be lowered.");
+            WaitingToMoveCeiling <= CeilingAfterGroup4 && CeilingAfterGroup4 <= CeilingAfterGroup3
+                && CeilingAfterGroup3 <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
+            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2, {CeilingAfterGroup3} after group 3 and {CeilingAfterGroup4} after group 4 and may only be lowered.");
     }
 
     [Theory]
@@ -183,6 +182,40 @@ public sealed class QueryTextAllowListGuardrailTests
             .ToList();
 
         Assert.True(holding.Count == 0, "Detail pages call read blueprints in src/MediaEngine.Storage:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void PlaybackHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Playback/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Playback reads call read blueprints in src/MediaEngine.Storage/Playback:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void ThePlaybackBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        // The Playback folder also holds older repositories that open their own connections, so the blueprints are named.
+        string[] blueprints =
+        [
+            "AudiobookChapterOwnershipReadRepository.cs",
+            "PlaybackManifestReadRepository.cs",
+            "PlayerPlayableWorkReadRepository.cs",
+            "UserPlaybackSettingsStoreRepository.cs",
+        ];
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "Playback");
+
+        var opening = blueprints
+            .Where(name => File.ReadAllText(Path.Combine(folder, name)) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A playback blueprint runs on the connection of the request that calls it, so a playback read opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
     }
 
     [Fact]
