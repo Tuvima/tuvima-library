@@ -709,7 +709,8 @@ public sealed class MyListPageTests : AsyncBunitContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-my-list-selbar]")));
         Tick(cut, "Film 2");
-        Assert.Equal("1 selected", cut.Find("[data-my-list-selected-count]").TextContent.Trim());
+        // The tick's re-render can queue behind a background render of the page (the finished count), so wait for it rather than read once.
+        cut.WaitForAssertion(() => Assert.Equal("1 selected", cut.Find("[data-my-list-selected-count]").TextContent.Trim()));
         cut.Find("[data-my-list-remove-selected]").Click();
         cut.WaitForAssertion(() => Assert.Equal(["Film 1", "Film 3"], Titles(cut)));
         Assert.Contains("Removed from My List.", UndoText(cut), StringComparison.Ordinal);
