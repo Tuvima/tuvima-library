@@ -10715,6 +10715,9 @@
   <data name="VideoPlaybackHost_PreparingSubtitle" xml:space="preserve">
     <value>Preparing the subtitle…</value>
   </data>
+  <data name="AudioSubtitles_PreparingSubtitles" xml:space="preserve">
+    <value>Preparing subtitles…</value>
+  </data>
   <data name="VideoPlaybackHost_SubtitleCanTBePrepared" xml:space="preserve">
     <value>This subtitle can't be shown right now. The video is playing as it was.</value>
   </data>
