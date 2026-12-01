@@ -3,6 +3,7 @@ using MediaEngine.Api.Services.Display;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Services.Activity;
 

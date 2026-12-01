@@ -22,10 +22,13 @@ public sealed class QueryTextAllowListGuardrailTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline);
 
     // The number of files that waited to move when the list was recorded (the ratchet: it is only ever lowered).
-    private const int WaitingToMoveCeiling = 39;
+    private const int WaitingToMoveCeiling = 31;
 
     // The ceiling recorded when group 1 (ReadServices) moved. The ceiling may be lowered as groups move, never raised above this.
     private const int CeilingAfterGroup1 = 55;
+
+    // The ceiling recorded when group 2 (Details) moved.
+    private const int CeilingAfterGroup2 = 39;
 
     // Permanent exceptions: developer support only (Development-only tools and the ingestion baseline tool). Each says why it may hold query text.
     private static readonly Dictionary<string, string> DeveloperSupport = new(StringComparer.Ordinal)
@@ -59,25 +62,16 @@ public sealed class QueryTextAllowListGuardrailTests
         ["src/MediaEngine.Api/Services/MusicBrainzEnrichmentHostedService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/RejectedFileCleanupService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/StorageMaintenanceService.cs"] = "Services (top level)",
-        // Display (7)
-        ["src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs"] = "Display",
-        ["src/MediaEngine.Api/Services/Display/DisplayFavoriteProjectionReader.cs"] = "Display",
-        ["src/MediaEngine.Api/Services/Display/DisplayFormatReader.cs"] = "Display",
-        ["src/MediaEngine.Api/Services/Display/DisplayJourneyProjectionReader.cs"] = "Display",
-        ["src/MediaEngine.Api/Services/Display/DisplayVisibleWorkReader.cs"] = "Display",
-        ["src/MediaEngine.Api/Services/Display/DisplayWorkProjectionReader.cs"] = "Display",
-        ["src/MediaEngine.Api/Services/Display/RecentCatalogueReadService.cs"] = "Display",
         // EditSession (5)
         ["src/MediaEngine.Api/Services/EditSession/EditorFolderTreeService.cs"] = "EditSession",
         ["src/MediaEngine.Api/Services/EditSession/EditorHeaderReadService.cs"] = "EditSession",
         ["src/MediaEngine.Api/Services/EditSession/EditorProviderMatchReader.cs"] = "EditSession",
         ["src/MediaEngine.Api/Services/EditSession/EditorSeriesGuard.cs"] = "EditSession",
         ["src/MediaEngine.Api/Services/EditSession/EditorSeriesReadService.cs"] = "EditSession",
-        // Security (4)
+        // Security (3)
         ["src/MediaEngine.Api/Security/AccountPasskeyStore.cs"] = "Security",
         ["src/MediaEngine.Api/Security/AuthorizedDisplayProjectionReadService.cs"] = "Security",
         ["src/MediaEngine.Api/Security/CatalogueResourceAuthorization.cs"] = "Security",
-        ["src/MediaEngine.Api/Security/ContentLimitPolicy.cs"] = "Security",
         // Playback (4)
         ["src/MediaEngine.Api/Services/Playback/AudiobookChapterNamingService.cs"] = "Playback",
         ["src/MediaEngine.Api/Services/Playback/PlaybackCapabilitiesService.cs"] = "Playback",
@@ -137,8 +131,8 @@ public sealed class QueryTextAllowListGuardrailTests
     public void TheCeilingOnlyGoesDown()
     {
         Assert.True(
-            WaitingToMoveCeiling <= CeilingAfterGroup1,
-            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1 and may only be lowered.");
+            WaitingToMoveCeiling <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
+            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1 and {CeilingAfterGroup2} after group 2 and may only be lowered.");
     }
 
     [Theory]
@@ -192,6 +186,35 @@ public sealed class QueryTextAllowListGuardrailTests
             .ToList();
 
         Assert.True(holding.Count == 0, "Detail pages call read blueprints in src/MediaEngine.Storage:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void DisplayHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Display/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Display reads call read blueprints in src/MediaEngine.Storage/Display:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void TheDisplayBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "Display");
+        var files = Directory.GetFiles(folder, "*ReadRepository.cs");
+        Assert.NotEmpty(files);
+
+        var opening = files
+            .Where(file => File.ReadAllText(file) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(file => Path.GetFileName(file))
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A display blueprint runs on the connection of the request that calls it, so a page opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
     }
 
     [Fact]

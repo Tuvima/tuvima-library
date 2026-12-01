@@ -11,6 +11,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Backup;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.ReadServices;

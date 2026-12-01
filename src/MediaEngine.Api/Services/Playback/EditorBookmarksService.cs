@@ -7,6 +7,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
+using MediaEngine.Storage.Display;
 using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Api.Services.Playback;

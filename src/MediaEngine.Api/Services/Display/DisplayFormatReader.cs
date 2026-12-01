@@ -1,8 +1,7 @@
 using System.Globalization;
-using Dapper;
 using MediaEngine.Contracts.Display;
-using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaEngine.Api.Services.Display;
@@ -37,22 +36,7 @@ public sealed class DisplayFormatReader
 
         ct.ThrowIfCancellationRequested();
         using var connection = _db.CreateConnection();
-        var rows = connection.Query<FormatRow>(new CommandDefinition(
-            $"""
-            -- readiness: formats are only ever attached to works the authorized display list already returned, and that list applies the Ready rule
-            SELECT woa.work_id AS WorkId,
-                   ma.library_id AS LibraryId,
-                   ma.file_path_root AS FilePath,
-                   (SELECT CAST(cv.value AS TEXT) FROM canonical_values cv
-                     WHERE cv.entity_id = ma.id AND cv.key = 'video_height' LIMIT 1) AS VideoHeight
-            FROM work_owned_assets woa
-            JOIN media_assets ma ON ma.id = woa.asset_id
-            JOIN works w ON w.id = woa.work_id
-            WHERE w.work_kind <> 'parent'
-              AND ma.status = 'Normal' AND ma.is_orphaned = 0
-              AND {HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root")};
-            """,
-            cancellationToken: ct)).AsList();
+        var rows = DisplayFormatReadRepository.QueryOwnedFiles(connection, ct);
 
         var formats = new Dictionary<(Guid WorkId, Guid LibraryId), HashSet<string>>();
         foreach (var row in rows)
@@ -129,13 +113,5 @@ public sealed class DisplayFormatReader
         return height >= 2000 ? DisplayGridValues.Format4K
             : height >= 700 ? DisplayGridValues.FormatHd
             : DisplayGridValues.FormatSd;
-    }
-
-    private sealed class FormatRow
-    {
-        public Guid WorkId { get; init; }
-        public string? LibraryId { get; init; }
-        public string? FilePath { get; init; }
-        public string? VideoHeight { get; init; }
     }
 }
