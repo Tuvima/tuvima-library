@@ -4,6 +4,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Matching;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Matching;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 
