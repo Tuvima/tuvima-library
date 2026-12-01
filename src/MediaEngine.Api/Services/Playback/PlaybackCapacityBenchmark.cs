@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Configuration;
@@ -139,7 +138,7 @@ public sealed class PlaybackCapacityBenchmark(
 
     public async Task<PlaybackCapacityDto> RunAsync(bool apply, CancellationToken ct)
     {
-        var started = Stopwatch.StartNew();
+        var started = clock.GetTimestamp();
         var settings = configuration.LoadTranscoding();
         var choice = AdaptiveHlsService.ChooseEncoder(settings.HardwareAcceleration, ffmpeg.HardwareCapabilities);
         var onCard = choice.RanOn == PlaybackEncodePlaces.GraphicsCard;
@@ -195,12 +194,12 @@ public sealed class PlaybackCapacityBenchmark(
         WriteStored(result);
 
         logger.LogInformation("Playback capacity measured: {Streams} stream(s) at once, {FourK} in 4K, {Speed:0.0}x, score {Score} on the {Place} ({Seconds}s)",
-            streams, fourK, speedAtOne, score, onCard ? "graphics card" : "processor", (int)started.Elapsed.TotalSeconds);
+            streams, fourK, speedAtOne, score, onCard ? "graphics card" : "processor", (int)clock.GetElapsedTime(started).TotalSeconds);
         return result;
     }
 
     private PlaybackCapacityDto Result(
-        int streams, bool measured, bool onCard, string? reason, Stopwatch started, int fourK = 0, double speed = 0, int score = 0) => new()
+        int streams, bool measured, bool onCard, string? reason, long started, int fourK = 0, double speed = 0, int score = 0) => new()
         {
             FourKStreamsSupported = fourK,
             SpeedFactor = Math.Round(speed, 1),
@@ -210,7 +209,7 @@ public sealed class PlaybackCapacityBenchmark(
             RanOn = onCard ? PlaybackEncodePlaces.GraphicsCard : PlaybackEncodePlaces.Processor,
             CardName = onCard ? ffmpeg.HardwareCapabilities.GpuName : null,
             Reason = reason,
-            SecondsTaken = (int)started.Elapsed.TotalSeconds,
+            SecondsTaken = (int)clock.GetElapsedTime(started).TotalSeconds,
             TestedAt = clock.GetUtcNow(),
         };
 
@@ -250,9 +249,10 @@ public sealed class PlaybackCapacityBenchmark(
         }
 
         arguments.AddRange(["-f", "null", "-"]);
-        var clockWatch = Stopwatch.StartNew();
+        // Timed on the injected clock (the system clock in production) so tests can drive it and not depend on how busy the machine is.
+        var runStarted = clock.GetTimestamp();
         var (exitCode, _, _) = await ffmpeg.RunAsync(arguments, limit.Token).ConfigureAwait(false);
-        clockWatch.Stop();
-        return exitCode == 0 && clockWatch.Elapsed.TotalSeconds > 0 ? TestSeconds / clockWatch.Elapsed.TotalSeconds : 0;
+        var elapsed = clock.GetElapsedTime(runStarted);
+        return exitCode == 0 && elapsed.TotalSeconds > 0 ? TestSeconds / elapsed.TotalSeconds : 0;
     }
 }
