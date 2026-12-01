@@ -22,13 +22,16 @@ public sealed class QueryTextAllowListGuardrailTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline);
 
     // The number of files that waited to move when the list was recorded (the ratchet: it is only ever lowered).
-    private const int WaitingToMoveCeiling = 31;
+    private const int WaitingToMoveCeiling = 26;
 
     // The ceiling recorded when group 1 (ReadServices) moved. The ceiling may be lowered as groups move, never raised above this.
     private const int CeilingAfterGroup1 = 55;
 
     // The ceiling recorded when group 2 (Details) moved.
     private const int CeilingAfterGroup2 = 39;
+
+    // The ceiling recorded when group 3 (Display) moved.
+    private const int CeilingAfterGroup3 = 31;
 
     // Permanent exceptions: developer support only (Development-only tools and the ingestion baseline tool). Each says why it may hold query text.
     private static readonly Dictionary<string, string> DeveloperSupport = new(StringComparer.Ordinal)
@@ -62,12 +65,6 @@ public sealed class QueryTextAllowListGuardrailTests
         ["src/MediaEngine.Api/Services/MusicBrainzEnrichmentHostedService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/RejectedFileCleanupService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/StorageMaintenanceService.cs"] = "Services (top level)",
-        // EditSession (5)
-        ["src/MediaEngine.Api/Services/EditSession/EditorFolderTreeService.cs"] = "EditSession",
-        ["src/MediaEngine.Api/Services/EditSession/EditorHeaderReadService.cs"] = "EditSession",
-        ["src/MediaEngine.Api/Services/EditSession/EditorProviderMatchReader.cs"] = "EditSession",
-        ["src/MediaEngine.Api/Services/EditSession/EditorSeriesGuard.cs"] = "EditSession",
-        ["src/MediaEngine.Api/Services/EditSession/EditorSeriesReadService.cs"] = "EditSession",
         // Security (3)
         ["src/MediaEngine.Api/Security/AccountPasskeyStore.cs"] = "Security",
         ["src/MediaEngine.Api/Security/AuthorizedDisplayProjectionReadService.cs"] = "Security",
@@ -131,8 +128,8 @@ public sealed class QueryTextAllowListGuardrailTests
     public void TheCeilingOnlyGoesDown()
     {
         Assert.True(
-            WaitingToMoveCeiling <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
-            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1 and {CeilingAfterGroup2} after group 2 and may only be lowered.");
+            WaitingToMoveCeiling <= CeilingAfterGroup3 && CeilingAfterGroup3 <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
+            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2 and {CeilingAfterGroup3} after group 3 and may only be lowered.");
     }
 
     [Theory]
@@ -186,6 +183,35 @@ public sealed class QueryTextAllowListGuardrailTests
             .ToList();
 
         Assert.True(holding.Count == 0, "Detail pages call read blueprints in src/MediaEngine.Storage:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void EditSessionHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/EditSession/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Editor reads call read blueprints in src/MediaEngine.Storage/EditSession:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void TheEditSessionBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "EditSession");
+        var files = Directory.GetFiles(folder, "*ReadRepository.cs");
+        Assert.NotEmpty(files);
+
+        var opening = files
+            .Where(file => File.ReadAllText(file) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(file => Path.GetFileName(file))
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "An editor blueprint runs on the connection of the request that calls it, so an editor read opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
     }
 
     [Fact]

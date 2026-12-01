@@ -1,7 +1,7 @@
 using System.Data;
-using Dapper;
 using MediaEngine.Domain;
 using MediaEngine.Storage;
+using MediaEngine.Storage.EditSession;
 
 namespace MediaEngine.Api.Services.EditSession;
 
@@ -35,11 +35,7 @@ internal static class EditorProviderMatchReader
 
         var keys = EditorMatchRule.ProviderMatchKeys.Append(BridgeIdKeys.WikidataQid).ToArray();
         var workValues = ReadKeyValues(connection, hexes, keys);
-        var firstFile = connection.Query<FirstFileRow>($"""
-            SELECT DISTINCT e.work_id AS WorkId, {EditorFirstFileRule.FirstAssetIdOfWork("e.work_id")} AS AssetId
-            FROM editions e
-            WHERE LOWER(HEX(e.work_id)) IN @hexes;
-            """, new { hexes }).ToDictionary(row => row.WorkId, row => row.AssetId);
+        var firstFile = EditorProviderMatchReadRepository.QueryFirstFiles(connection, hexes).ToDictionary(row => row.WorkId, row => row.AssetId);
         var assetValues = ReadKeyValues(connection, firstFile.Values.Select(id => id.ToString("N")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), keys);
 
         var empty = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -67,13 +63,7 @@ internal static class EditorProviderMatchReader
             return result;
         }
 
-        foreach (var row in connection.Query<KeyValueRow>("""
-            SELECT cv.entity_id AS EntityId, cv.key AS Key, cv.value AS Value
-            FROM canonical_values cv
-            WHERE LOWER(HEX(cv.entity_id)) IN @entityHexes
-              AND cv.key IN @keys AND NULLIF(cv.value, '') IS NOT NULL
-            ORDER BY cv.last_scored_at;
-            """, new { entityHexes, keys }))
+        foreach (var row in EditorProviderMatchReadRepository.QueryKeyValues(connection, entityHexes, keys))
         {
             if (!result.TryGetValue(row.EntityId, out var map))
             {
@@ -84,18 +74,5 @@ internal static class EditorProviderMatchReader
         }
 
         return result;
-    }
-
-    private sealed class FirstFileRow
-    {
-        public Guid WorkId { get; init; }
-        public Guid AssetId { get; init; }
-    }
-
-    private sealed class KeyValueRow
-    {
-        public Guid EntityId { get; init; }
-        public string Key { get; init; } = string.Empty;
-        public string Value { get; init; } = string.Empty;
     }
 }
