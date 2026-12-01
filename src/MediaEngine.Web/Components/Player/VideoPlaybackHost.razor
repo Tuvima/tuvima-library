@@ -388,6 +388,10 @@
         && !string.IsNullOrWhiteSpace(look.DefaultSubtitleLanguage)
         && string.Equals(look.ForcedSubtitlesMode, PlaybackPreferenceValues.Always, StringComparison.OrdinalIgnoreCase)
         && TrackDefaults.Captions == VideoCaptionDecision.Unchanged
+        // A picture subtitle in that language is a subtitle in that language (it is listed just above this line), and so is one burned in now.
+        && _burnedSubtitleStream is null
+        && !(Playback.CurrentManifest.SubtitleTracks ?? []).Any(track => !string.IsNullOrWhiteSpace(track.Language)
+            && string.Equals(DisplayFormat.FormatLanguageName(track.Language), DisplayFormat.FormatLanguageName(look.DefaultSubtitleLanguage), StringComparison.OrdinalIgnoreCase))
             ? L["VideoPlaybackHost_NoSubtitleInYourLanguage", look.DefaultSubtitleLanguage].Value
             : null;
 
@@ -524,7 +528,12 @@
                                                    Manifest="@Playback.CurrentManifest" AudioTrackIndex="@_selectedAudioTrackIndex" Subtitle="@InformationSubtitle" OnReset="ResetPlaybackPreferencesAsync" />;
 
     // What Playback information says is on screen now: the shown subtitle and, for one the Engine found online, where it came from.
-    private PlaybackInformationSubtitle InformationSubtitle => _captionTracks.FirstOrDefault(track => track.Selected) is { } shown
+    // A picture subtitle burned into the video is the subtitle that is showing, though the browser has no track for it.
+    private PlaybackInformationSubtitle InformationSubtitle => _burnedSubtitleStream is { } burnedStream
+        && (Playback.CurrentManifest?.SubtitleTracks ?? []).FirstOrDefault(track => track.IsPicture && track.StreamIndex == burnedStream) is { } burnedTrack
+            ? new PlaybackInformationSubtitle(PictureChoiceLabel(burnedTrack))
+            : InformationTextSubtitle;
+    private PlaybackInformationSubtitle InformationTextSubtitle => _captionTracks.FirstOrDefault(track => track.Selected) is { } shown
         ? new(CaptionChoiceLabel(shown), shown.Key.StartsWith("managed:", StringComparison.Ordinal) && Guid.TryParse(shown.Key[8..], out var id)
             ? ManagedSubtitleTracks.FirstOrDefault(candidate => candidate.Id == id)?.Provider
             : null)
@@ -1132,6 +1141,20 @@
             isMuted: state.Muted,
             playbackRate: state.PlaybackRate,
             expectedPlaybackRateSelectionVersion: expectedRateSelectionVersion);
+        // The picture is moving, so a failure said about a stream that has since been replaced is out of date: the failed card must
+        // never sit over a playing film (issue 1496). A failure of the stream that is playing now stays (its buffer is about to run out).
+        if (!state.Paused && state.CurrentTime > _lastMovingTime + 0.2 && !Playback.IsVideoStreamStarting
+            && Playback.CurrentManifest?.HlsStatus != "preparing"
+            && _failedStreamVersion != Playback.PlaybackStartVersion
+            && (Playback.CurrentWaiting is not null || !string.IsNullOrWhiteSpace(Playback.CurrentError)))
+        {
+            if (++_movingWhileFailed == 2) Playback.MarkPlaybackStarted();
+        }
+        else
+        {
+            _movingWhileFailed = 0;
+        }
+        _lastMovingTime = state.CurrentTime;
 
         if (Playback.CurrentItem?.AssetId is Guid assetId)
         {
@@ -1227,6 +1250,9 @@
     private Guid? _slowRestartAsset;
     private long _slowRestartTick;
     private double? _slowRestartSpeed;
+    private double _lastMovingTime;
+    private int _movingWhileFailed;
+    private long? _failedStreamVersion;
     [JSInvokable] public async Task HandleSlowConnection(Guid profileId, Guid workId, Guid assetId, long requestVersion,
         double? hlsMbps, double? bufferedSecondsPerSecond, double? transferMbps)
     {
@@ -1234,19 +1260,36 @@
         if (_disposed || _closingPlayer || !identity.IsCurrent(Playback) || Playback.Phase is PlaybackPhase.Loading or PlaybackPhase.Error
             || Playback.CurrentWaiting is not null || Playback.IsVideoStreamStarting || Playback.CurrentManifest is not { } manifest || manifest.HlsStatus == "preparing") return;
         if (VideoSlowConnectionRule.SpeedMbps(hlsMbps, bufferedSecondsPerSecond, manifest.SourceBitrateKbps, transferMbps) is not { } speed) return;
+        await StepDownForSlowConnectionAsync(assetId, manifest, speed);
+    }
+
+    // Tells the Engine the measured speed and restarts the film at the same second so a smaller picture is sent; the film then carries on
+    // playing by itself. False when a restart would gain nothing (or it failed): the film is left as it was.
+    private async Task<bool> StepDownForSlowConnectionAsync(Guid assetId, PlaybackManifestDto manifest, double speed)
+    {
         Playback.ReportMeasuredConnection(speed);
         TimeSpan? since = _slowRestartAsset == assetId ? TimeSpan.FromMilliseconds(Environment.TickCount64 - _slowRestartTick) : null;
-        if (!VideoSlowConnectionRule.ShouldRestart(speed, manifest.SourceBitrateKbps, since, _slowRestartAsset == assetId ? _slowRestartSpeed : null)) return;
+        if (!VideoSlowConnectionRule.ShouldRestart(speed, manifest.SourceBitrateKbps, since, _slowRestartAsset == assetId ? _slowRestartSpeed : null)) return false;
         _slowRestartAsset = assetId;
         _slowRestartTick = Environment.TickCount64;
         _slowRestartSpeed = speed;
-        try { await Playback.RestartVideoAtAsync(Playback.CurrentTimeSeconds, _lifetimeCancellation.Token); }
+        try
+        {
+            if (!await Playback.RestartVideoAtAsync(Playback.CurrentTimeSeconds, _lifetimeCancellation.Token)) return false;
+            if (_disposed || _closingPlayer || Playback.CurrentItem?.AssetId != assetId) return true;
+            // The viewer was watching, so the smaller picture starts by itself (issue 1496).
+            await StartVideoAsync(new PlaybackTransportCommand("start", StreamUrl: Playback.CurrentBrowserStreamUrl,
+                PositionSeconds: Playback.CurrentTimeSeconds, PlaybackRate: Playback.PlaybackRate, RequestId: Playback.PlaybackStartVersion));
+            return true;
+        }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
         {
-            // Best effort: the film keeps playing as it was.
+            // Best effort: the film is left as it was.
             Logger.LogDebug(exception, "The video could not be restarted for a slow connection.");
+            return false;
         }
     }
+    private sealed record VideoErrorSample(string? Detail, double? HlsMbps);
     [JSInvokable] public Task HandleNativeVideoEnded(Guid profileId, Guid workId, Guid assetId, long requestVersion)
     {
         return AdvanceVideoAsync(new(profileId, workId, assetId, requestVersion));
@@ -1302,11 +1345,24 @@
     {
         if (Playback.IsVideoMode)
         {
+            // The stream is being replaced (a jump, a track change, a smaller picture): the old one ending is not a failure.
+            if (Playback.IsVideoStreamStarting) return;
+            // Pieces arriving too slowly is the connection, not the file (issue 1496): step down to a smaller picture instead of showing
+            // the failed state, and do not tell the Engine this kind of file cannot be played here.
+            if (_presentationModule is not null && Playback.CurrentItem?.AssetId is Guid erroredAsset && Playback.CurrentManifest is { } erroredManifest
+                && await _presentationModule.InvokeAsync<VideoErrorSample?>("errorSample", _hostRef) is { } sample
+                && VideoSlowConnectionRule.IsSlowLinkError(sample.Detail)
+                && VideoSlowConnectionRule.SpeedAfterSlowLinkError(sample.HlsMbps, erroredManifest.SourceBitrateKbps) is { } slowSpeed
+                && await StepDownForSlowConnectionAsync(erroredAsset, erroredManifest, slowSpeed))
+            {
+                return;
+            }
             // Tell the Engine so the next start of this kind of file uses a lighter-to-heavier rung (playback-path D13).
             if (Services.GetService(typeof(BrowserPlaybackCapabilityReporter)) is BrowserPlaybackCapabilityReporter abilityReporter)
             {
                 await abilityReporter.ReportFailureAsync(Playback.CurrentManifest, "This video source failed to load or play.");
             }
+            _failedStreamVersion = Playback.PlaybackStartVersion;
             Playback.MarkCurrentFailed("This video source failed to load or play.");
         }
     }

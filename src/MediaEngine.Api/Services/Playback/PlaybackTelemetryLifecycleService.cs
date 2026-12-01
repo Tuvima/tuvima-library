@@ -38,6 +38,9 @@ public sealed class PlaybackTelemetryLifecycleService(
         return transition;
     }
 
+    /// <summary>A player said it closed this film: it stops counting as a viewer at once, so the film's conversions stop.</summary>
+    public void NotePlayerClosed(Guid profileId, Guid assetId) => playing.ClosePlayersOf(profileId, assetId);
+
     public async Task<IReadOnlyList<PlaybackTelemetryTransition>> ObserveAsync(
         Guid playerSessionId,
         Guid assetId,

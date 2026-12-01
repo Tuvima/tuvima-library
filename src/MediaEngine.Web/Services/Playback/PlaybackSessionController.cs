@@ -2531,10 +2531,9 @@ public sealed partial class PlaybackSessionController
 
     private void ReportVideoSessionStopped()
     {
-        // The stop names the item this player was showing, so the Engine ignores it when another device has taken the shared player over or
-        // another film has already replaced this one. A film the Engine never recorded has no session to end.
-        if (_apiClient is null || !IsVideoMode || RestoredVideoNeedsStart || CurrentItem?.AssetId is null
-            || CurrentItem.PersistedQueueItemId is not { } closingItem)
+        // The stop names the film this player was showing: the Engine stops counting this player as a viewer of it at once, and leaves the
+        // shared player alone when another device has taken it over or another film has already replaced this one.
+        if (_apiClient is null || !IsVideoMode || RestoredVideoNeedsStart || CurrentItem?.AssetId is not { } closingAsset)
         {
             return;
         }
@@ -2546,7 +2545,8 @@ public sealed partial class PlaybackSessionController
             DeviceId = _clientContext.DeviceId,
             Client = _clientContext.Client,
             Command = PlayerCommands.Stop,
-            QueueItemId = closingItem,
+            AssetId = closingAsset,
+            QueueItemId = CurrentItem.PersistedQueueItemId,
         };
         VideoStopReport = SendVideoStopAsync(request);
     }
