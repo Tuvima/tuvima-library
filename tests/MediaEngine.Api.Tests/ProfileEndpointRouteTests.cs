@@ -16,7 +16,7 @@ public sealed class ProfileEndpointRouteTests
         Assert.DoesNotContain("FROM user_states us", source, StringComparison.Ordinal);
         Assert.DoesNotContain("GetSystemStatus", source, StringComparison.Ordinal);
 
-        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/ProfileOverviewReadService.cs"));
+        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/ProfileOverviewReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/ProfileOverviewReadRepository.cs"));
         Assert.Contains("GetRecentByProfileAsync(profileId, 20, ct)", serviceSource, StringComparison.Ordinal);
         Assert.Contains("FROM user_states us", serviceSource, StringComparison.Ordinal);
         Assert.Contains("RecentlyAddedItems = recentlyAdded", serviceSource, StringComparison.Ordinal);

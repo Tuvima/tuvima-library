@@ -29,7 +29,7 @@ public sealed class PersonAndWorkEndpointRouteTests
     public void CharacterEndpoints_KeepOnlyThePortraitStreamAction()
     {
         var endpointSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CharacterEndpoints.cs"));
-        var querySource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs"));
+        var querySource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/PersonCreditReadRepository.cs"));
 
         Assert.Contains("group.MapGet(\"/portraits/{portraitId:guid}\"", endpointSource, StringComparison.Ordinal);
         // The entity-assets listing action was removed as unused (Universes spec U-WP1).
@@ -60,7 +60,7 @@ public sealed class PersonAndWorkEndpointRouteTests
     [Fact]
     public void CastCreditQuery_QualifiesWorkIdentityColumns()
     {
-        var querySource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs"));
+        var querySource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/PersonCreditReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/PersonCreditReadRepository.cs"));
 
         Assert.Contains("SELECT w.id AS WorkId", querySource, StringComparison.Ordinal);
         Assert.Contains(")                                      AS WorkQid", querySource, StringComparison.Ordinal);

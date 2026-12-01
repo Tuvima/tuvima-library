@@ -2,6 +2,7 @@ using Dapper;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Storage;
+using MediaEngine.Storage.ReadServices;
 using MediaEngine.TestSupport;
 using Microsoft.Data.Sqlite;
 
@@ -106,7 +107,7 @@ public sealed class ArtworkLibraryReadServiceTests : IDisposable
                 otherWorkId,
             });
 
-        var summaries = ArtworkLibraryReadService.LoadManagedAssets(connection, [showId], CancellationToken.None);
+        var summaries = ArtworkLibraryReadRepository.LoadManagedAssets(connection, [showId], CancellationToken.None);
 
         var summary = Assert.Single(summaries);
         Assert.Equal(showId, summary.Key);
@@ -126,7 +127,7 @@ public sealed class ArtworkLibraryReadServiceTests : IDisposable
             """,
             new { seriesId });
 
-        var summaries = ArtworkLibraryReadService.LoadCollectionArtwork(connection, [seriesId], CancellationToken.None);
+        var summaries = ArtworkLibraryReadRepository.LoadCollectionArtwork(connection, [seriesId], CancellationToken.None);
 
         var summary = Assert.Single(summaries);
         Assert.Equal(seriesId, summary.Key);
