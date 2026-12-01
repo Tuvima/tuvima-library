@@ -356,7 +356,7 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
     [Fact]
     public void A_drive_or_filesystem_root_keeps_its_separator_when_normalised_and_other_folders_lose_theirs()
     {
-        var normalise = typeof(IngestionEngine).GetMethod(
+        var normalise = typeof(IngestionEngine).Assembly.GetType("MediaEngine.Ingestion.Pipeline.ScanFileRules")!.GetMethod(
             "NormalizeDirectoryPath",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         Assert.NotNull(normalise);

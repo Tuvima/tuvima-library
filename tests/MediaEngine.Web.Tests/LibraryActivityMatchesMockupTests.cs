@@ -200,8 +200,11 @@ public sealed class LibraryActivityMatchesMockupTests : AsyncBunitContext
     [Fact]
     public void AMonthHeading_ReadsTheMonthAndYearThenAMutedBatchCount_AndCollapsesOnClick()
     {
+        // Both batches start at the very beginning of the current local month, so they share one month heading whatever the clock says
+        // (a "90 minutes ago" batch lands in the previous month during the first hours of the 1st).
         var now = DateTimeOffset.Now;
-        _runs = [Run(now.AddMinutes(-30)), Run(now.AddMinutes(-90))];
+        var monthStart = new DateTimeOffset(new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Local));
+        _runs = [Run(monthStart), Run(monthStart.AddMilliseconds(1))];
 
         var cut = Render<LibraryActivityPage>();
 

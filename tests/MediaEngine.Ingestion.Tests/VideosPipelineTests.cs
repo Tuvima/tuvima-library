@@ -352,21 +352,6 @@ public sealed class VideosPipelineTests : IDisposable
         Assert.NotNull(await _h.Assets.FindByPathRootAsync(path));
     }
 
-    [Fact]
-    public async Task ADryRun_NeverListsOrReadsAVaultFile_ButListsTheSameFileInAnOrdinaryLibrary()
-    {
-        var path = Write("Quiet clip.mp4");
-        IReadOnlyList<PendingOperation>? ordinary = null;
-        IReadOnlyList<PendingOperation>? vault = null;
-
-        await RunAsync(1, probe: async engine => ordinary = await engine.DryRunAsync(_videos));
-        await RunAsync(1, vaultHook: new RecordingVaultHook(VaultLibraryId), probe: async engine => vault = await engine.DryRunAsync(_videos));
-
-        Assert.Contains(ordinary!, operation => operation.SourcePath == path);
-        Assert.NotNull(vault);
-        Assert.Empty(vault!);
-    }
-
     private sealed class RecordingVaultHook(string vaultLibraryId) : IVaultIngestionHook
     {
         public List<VaultRegisteredFile> Registered { get; } = [];

@@ -83,7 +83,11 @@ public sealed class FileWriteQueueGuardrailTests
     [Fact]
     public void TheIngestionPipeline_PutsAFileOnTheListAndWritesNothingIntoIt()
     {
-        var pipeline = ActiveSources().Single(file => file.Name == "IngestionEngine.Pipeline.cs").Text;
+        // The steps a file goes through live under src/MediaEngine.Ingestion/Pipeline (health pass WP20); the file-write step is the one that queues.
+        var pipeline = string.Join(
+            Environment.NewLine,
+            Directory.EnumerateFiles(Path.Combine(FindRepoDirectory("src"), "MediaEngine.Ingestion", "Pipeline"), "*.cs", SearchOption.AllDirectories)
+                .Select(File.ReadAllText));
 
         Assert.Contains("EnqueueAssetAsync", pipeline, StringComparison.Ordinal);
         Assert.DoesNotMatch(TaggerTagWrite, pipeline);

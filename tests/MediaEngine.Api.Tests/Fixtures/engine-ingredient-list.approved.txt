@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1106 registrations
+# 1137 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -793,6 +793,7 @@ Singleton MediaEngine.Identity.Contracts.IProfilePinVerifier -> factory in Media
 Singleton MediaEngine.Identity.Contracts.IProfileService -> MediaEngine.Identity.ProfileService
 Singleton MediaEngine.Identity.Contracts.ITwoStepSecretProtector -> MediaEngine.Api.Security.DataProtectionTwoStepSecretProtector
 Singleton MediaEngine.Ingestion.AutoOrganizeService -> MediaEngine.Ingestion.AutoOrganizeService
+Singleton MediaEngine.Ingestion.ConcurrencyGuard -> MediaEngine.Ingestion.ConcurrencyGuard
 Singleton MediaEngine.Ingestion.Contracts.IAssetHasher -> MediaEngine.Ingestion.AssetHasher
 Singleton MediaEngine.Ingestion.Contracts.IBackgroundWorker -> MediaEngine.Ingestion.BackgroundWorker
 Singleton MediaEngine.Ingestion.Contracts.IDuplicateResolver -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
@@ -829,10 +830,40 @@ Singleton MediaEngine.Ingestion.Organise.IOrganiseFileMover -> MediaEngine.Inges
 Singleton MediaEngine.Ingestion.Organise.MergeFileTransfer -> MediaEngine.Ingestion.Organise.MergeFileTransfer
 Singleton MediaEngine.Ingestion.Organise.SidecarMover -> MediaEngine.Ingestion.Organise.SidecarMover
 Singleton MediaEngine.Ingestion.Organise.VideoOrderRenamer -> MediaEngine.Ingestion.Organise.VideoOrderRenamer
+Singleton MediaEngine.Ingestion.Pipeline.AssetMetadataRereader -> MediaEngine.Ingestion.Pipeline.AssetMetadataRereader
+Singleton MediaEngine.Ingestion.Pipeline.AssetRegistrationStep -> MediaEngine.Ingestion.Pipeline.AssetRegistrationStep
+Singleton MediaEngine.Ingestion.Pipeline.CoverSelectionStep -> MediaEngine.Ingestion.Pipeline.CoverSelectionStep
+Singleton MediaEngine.Ingestion.Pipeline.DuplicateFileHandler -> MediaEngine.Ingestion.Pipeline.DuplicateFileHandler
+Singleton MediaEngine.Ingestion.Pipeline.ExistingAssetRefresher -> MediaEngine.Ingestion.Pipeline.ExistingAssetRefresher
+Singleton MediaEngine.Ingestion.Pipeline.ExistingFileReorganizer -> MediaEngine.Ingestion.Pipeline.ExistingFileReorganizer
+Singleton MediaEngine.Ingestion.Pipeline.FolderScanner -> MediaEngine.Ingestion.Pipeline.FolderScanner
+Singleton MediaEngine.Ingestion.Pipeline.HashDedupeStage -> MediaEngine.Ingestion.Pipeline.HashDedupeStage
 Singleton MediaEngine.Ingestion.Pipeline.HashDedupeStageDependencies -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton MediaEngine.Ingestion.Pipeline.IdentityJobStage -> MediaEngine.Ingestion.Pipeline.IdentityJobStage
 Singleton MediaEngine.Ingestion.Pipeline.IdentityJobStageDependencies -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton MediaEngine.Ingestion.Pipeline.ImportFolderRouting -> MediaEngine.Ingestion.Pipeline.ImportFolderRouting
+Singleton MediaEngine.Ingestion.Pipeline.IngestionCandidatePipeline -> MediaEngine.Ingestion.Pipeline.IngestionCandidatePipeline
+Singleton MediaEngine.Ingestion.Pipeline.IngestionEventIntake -> MediaEngine.Ingestion.Pipeline.IngestionEventIntake
+Singleton MediaEngine.Ingestion.Pipeline.IngestionFileMaintenance -> MediaEngine.Ingestion.Pipeline.IngestionFileMaintenance
+Singleton MediaEngine.Ingestion.Pipeline.IngestionIntakeState -> MediaEngine.Ingestion.Pipeline.IngestionIntakeState
+Singleton MediaEngine.Ingestion.Pipeline.IngestionLifetime -> MediaEngine.Ingestion.Pipeline.IngestionLifetime
+Singleton MediaEngine.Ingestion.Pipeline.IngestionOperations -> MediaEngine.Ingestion.Pipeline.IngestionOperations
+Singleton MediaEngine.Ingestion.Pipeline.IngestionReviewItems -> MediaEngine.Ingestion.Pipeline.IngestionReviewItems
+Singleton MediaEngine.Ingestion.Pipeline.IngestionScanFilter -> MediaEngine.Ingestion.Pipeline.IngestionScanFilter
+Singleton MediaEngine.Ingestion.Pipeline.IngestionStages -> MediaEngine.Ingestion.Pipeline.IngestionStages
+Singleton MediaEngine.Ingestion.Pipeline.IngestionVaultGuard -> MediaEngine.Ingestion.Pipeline.IngestionVaultGuard
+Singleton MediaEngine.Ingestion.Pipeline.LocalArrayFields -> MediaEngine.Ingestion.Pipeline.LocalArrayFields
+Singleton MediaEngine.Ingestion.Pipeline.LockProbeRetries -> MediaEngine.Ingestion.Pipeline.LockProbeRetries
+Singleton MediaEngine.Ingestion.Pipeline.OrganizeStage -> MediaEngine.Ingestion.Pipeline.OrganizeStage
 Singleton MediaEngine.Ingestion.Pipeline.OrganizeStageDependencies -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton MediaEngine.Ingestion.Pipeline.PlaybackInspectionStep -> MediaEngine.Ingestion.Pipeline.PlaybackInspectionStep
+Singleton MediaEngine.Ingestion.Pipeline.ProcessStage -> MediaEngine.Ingestion.Pipeline.ProcessStage
+Singleton MediaEngine.Ingestion.Pipeline.ScoreIdentifyStage -> MediaEngine.Ingestion.Pipeline.ScoreIdentifyStage
 Singleton MediaEngine.Ingestion.Pipeline.ScoreIdentifyStageDependencies -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton MediaEngine.Ingestion.Pipeline.SettleDetectStage -> MediaEngine.Ingestion.Pipeline.SettleDetectStage
+Singleton MediaEngine.Ingestion.Pipeline.VideoHints -> MediaEngine.Ingestion.Pipeline.VideoHints
+Singleton MediaEngine.Ingestion.Pipeline.WatchedFolderSet -> MediaEngine.Ingestion.Pipeline.WatchedFolderSet
+Singleton MediaEngine.Ingestion.Pipeline.WriteBackStage -> MediaEngine.Ingestion.Pipeline.WriteBackStage
 Singleton MediaEngine.Ingestion.Pipeline.WriteBackStageDependencies -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
 Singleton MediaEngine.Ingestion.Services.AssetMissingFileGuard -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
 Singleton MediaEngine.Ingestion.Services.IInitialSweepService -> MediaEngine.Ingestion.Services.InitialSweepService

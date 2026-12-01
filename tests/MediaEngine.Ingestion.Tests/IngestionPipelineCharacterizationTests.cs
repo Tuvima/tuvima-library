@@ -5,7 +5,7 @@ public sealed class IngestionPipelineCharacterizationTests
     [Fact]
     public void Restart_RepairsMissingIdentityWithoutChangingSourceOrBypassingLocalPolicy()
     {
-        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/IngestionEngine.Pipeline.cs");
+        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Stages/HashDedupeStage.cs");
         var recovery = Find(source, "var missingIdentityJob = context.Library?.BypassesExternalIdentity != true");
         var refresh = Find(source, "if (contentChanged || missingIdentityJob)", recovery);
         var fail = Find(source, "if (missingIdentityJob && !metadataRefreshed)", refresh);
@@ -40,10 +40,9 @@ public sealed class IngestionPipelineCharacterizationTests
     [Fact]
     public void CandidatePipeline_DefersOrganizationUntilRetailIdentityWork()
     {
-        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/IngestionEngine.Pipeline.cs");
-        var pipelineStart = Find(source, "private async Task RunOrganizeStageAsync");
-        var pipelineEnd = Find(source, "private async Task RunWriteBackStageAsync", pipelineStart);
-        var pipeline = source[pipelineStart..pipelineEnd];
+        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Stages/OrganizeStage.cs");
+        var pipelineStart = Find(source, "internal async Task RunOrganizeStageAsync");
+        var pipeline = source[pipelineStart..];
 
         Assert.Contains(
             "AutoOrganizeService moves them directly to the library after Stage 1 retail match.",
@@ -57,7 +56,9 @@ public sealed class IngestionPipelineCharacterizationTests
     [Fact]
     public void CandidatePipeline_CreatesReviewBeforeIdentityJob()
     {
-        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/IngestionEngine.Pipeline.cs");
+        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Stages/OrganizeStage.cs")
+            + Environment.NewLine
+            + ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Stages/IdentityJobStage.cs");
         var gate = Find(source, "_gate.Evaluate(");
         var review = Find(source, "CreateIngestionReviewItemAsync(", gate);
         var identityJob = Find(source, "_identityJobRepo.CreateAsync", review);
@@ -69,7 +70,9 @@ public sealed class IngestionPipelineCharacterizationTests
     [Fact]
     public void CandidatePipeline_PreservesIdentityJobWhenWriteBackFails()
     {
-        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/IngestionEngine.Pipeline.cs");
+        var source = ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Stages/WriteBackStage.cs")
+            + Environment.NewLine
+            + ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Stages/IdentityJobStage.cs");
         var deferredFailure = Find(source, "context.DeferredWriteBackFailure = ex;");
         var identityJob = Find(source, "_identityJobRepo.CreateAsync", deferredFailure);
         var rethrow = Find(source, ".Capture(context.DeferredWriteBackFailure)", identityJob);
@@ -86,11 +89,10 @@ public sealed class IngestionPipelineCharacterizationTests
             File.ReadLines(mainPath).Count() < 500,
             "IngestionEngine.cs must remain a small public facade.");
 
+        var engineFolder = Path.GetDirectoryName(mainPath)!;
         var oversized = Directory
-            .EnumerateFiles(
-                Path.GetDirectoryName(mainPath)!,
-                "IngestionEngine*.cs",
-                SearchOption.TopDirectoryOnly)
+            .EnumerateFiles(engineFolder, "IngestionEngine*.cs", SearchOption.TopDirectoryOnly)
+            .Concat(Directory.EnumerateFiles(Path.Combine(engineFolder, "Pipeline"), "*.cs", SearchOption.AllDirectories))
             .Select(path => new { Path = path, Lines = File.ReadLines(path).Count() })
             .Where(file => file.Lines > 1500)
             .Select(file => $"{Path.GetFileName(file.Path)}: {file.Lines}")
@@ -101,13 +103,12 @@ public sealed class IngestionPipelineCharacterizationTests
 
     private static string ReadIngestionEngineSources()
     {
-        var mainPath = FindRepoFile(@"src/MediaEngine.Ingestion/IngestionEngine.cs");
-        var pipelinePath = Path.Combine(
-            Path.GetDirectoryName(mainPath)!,
-            "IngestionEngine.Pipeline.cs");
-        return File.ReadAllText(mainPath)
+        // The step list and the hash lock's release are in the candidate pipeline; the lock is taken in the hash/dedupe step.
+        return ReadRepoSource(@"src/MediaEngine.Ingestion/IngestionEngine.cs")
             + Environment.NewLine
-            + File.ReadAllText(pipelinePath);
+            + ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Parts/IngestionCandidatePipeline.cs")
+            + Environment.NewLine
+            + ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Stages/HashDedupeStage.cs");
     }
 
     private static int Find(string source, string value, int start = 0)
