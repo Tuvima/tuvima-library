@@ -482,10 +482,28 @@ public sealed class PlaybackCapabilitiesService
     {
         reason = string.Empty;
         cap = null;
-        if (connection.ConnectionPath == PlaybackConnectionPaths.Local
-            || mediaType.Equals("Books", StringComparison.OrdinalIgnoreCase)
-            || mediaType.Equals("Comics", StringComparison.OrdinalIgnoreCase)
-            || settings.RemoteQuality == RemoteStreamingQualities.Original)
+        if (mediaType.Equals("Books", StringComparison.OrdinalIgnoreCase)
+            || mediaType.Equals("Comics", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (connection.ConnectionPath == PlaybackConnectionPaths.Local)
+        {
+            // At home nothing is capped by a setting, but a link the player itself measured as too slow for the file (weak Wi-Fi, a
+            // powerline adapter) still gets a picture it can carry, instead of pausing again and again at full size (issue 1489).
+            if (sourceBitrateKbps.HasValue && connection.EstimatedBandwidthMbps is > 0 and var measuredMbps
+                && sourceBitrateKbps.Value > measuredMbps * 800d)
+            {
+                reason = $"This connection is slower than the video ({measuredMbps:0.#} Mbps), so a smaller picture is sent.";
+                cap = new NetworkCap(null, (int)(measuredMbps * 800d), OfferLowerQuality: false);
+                return true;
+            }
+
+            return false;
+        }
+
+        if (settings.RemoteQuality == RemoteStreamingQualities.Original)
         {
             return false;
         }
