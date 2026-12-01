@@ -173,10 +173,6 @@
 {
     <section class="video-playback-restore" aria-label="@L["VideoPlaybackHost_VideoPlayback"].Value">
         <span>@Playback.CurrentItem.DeviceTitle</span>
-        @if (!string.IsNullOrWhiteSpace(_continuationStatus))
-        {
-            <small role="status">@_continuationStatus</small>
-        }
         <AppTooltip Text="@L["VideoPlaybackHost_RestoreVideoPlayer"].Value"><AppRowButton Bare Type="button" Class="video-playback-restore__button" OnClick="RestoreVideoAsync" AriaLabel="@L["VideoPlaybackHost_RestoreVideoPlayer"].Value">
             <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Expand" />
         </AppRowButton></AppTooltip>
@@ -236,7 +232,6 @@
     private string? _pendingCaptionKey;
     private bool _keyboardFocused;
     private bool _canPictureInPicture;
-    private string? _continuationStatus;
 
     // The title's saved bookmarks, drawn as ticks beside the chapters (Videos spec D43). Loaded again whenever the video changes.
     // The profile's own, shared and pack bookmarks are kept apart so a change to one redraws the rail without the others being reloaded.
@@ -834,16 +829,15 @@
         if (_canPictureInPicture && await JS.InvokeAsync<bool>("listenPlayback.togglePictureInPicture", _videoRef))
         {
             if (!IsCurrentVideo()) return;
-            _continuationStatus = null;
             Playback.SetVideoExpanded(false);
             return;
         }
 
         if (!IsCurrentVideo()) return;
-        await PauseAsync();
-        if (!IsCurrentVideo()) return;
-        _continuationStatus = L["VideoPlaybackHost_PlaybackPausedRestoreToContinue"].Value;
-        Playback.SetPresentationSurface(PlaybackPresentationSurface.RestorableVideo);
+        // Leaving the player page ends the film: its position is saved, the Engine is told the session stopped (so it stops counting a
+        // viewer and stops converting for one) and the browser lets go of the stream. A film still open on screen (picture-in-picture above,
+        // or paused on the page) is left alone.
+        await ClosePlayerAsync(navigate: false);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -1673,7 +1667,6 @@
         _restoringFromPictureInPicture = true;
         try { await JS.InvokeVoidAsync("listenPlayback.exitPictureInPicture"); }
         finally { _restoringFromPictureInPicture = false; }
-        _continuationStatus = null;
         Playback.SetVideoExpanded(true);
     }
 

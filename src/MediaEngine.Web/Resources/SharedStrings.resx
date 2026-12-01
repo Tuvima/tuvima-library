@@ -8039,9 +8039,6 @@
   <data name="VaultProfileSettings_ThisProfileHasNoPIN" xml:space="preserve">
     <value>This profile has no PIN, so Vault mode would open without one. Set a PIN in Profile details to ask for it.</value>
   </data>
-  <data name="VideoPlaybackHost_PlaybackPausedRestoreToContinue" xml:space="preserve">
-    <value>Playback paused. Restore to continue.</value>
-  </data>
   <data name="VideoPlaybackHost_AudioCanTBeSwitched" xml:space="preserve">
     <value>Audio can’t be switched right now.</value>
   </data>
