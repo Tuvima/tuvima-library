@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain;
@@ -11,6 +10,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 using Microsoft.Data.Sqlite;
 
 namespace MediaEngine.Api.Services.ReadServices;
@@ -42,20 +42,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
 
         return await db.ExecuteWriteAsync<MembershipPreviewEnvelope?>((conn, tx, innerCt) =>
         {
-            var entityRow = conn.QueryFirstOrDefault<MembershipEntityRow>("""
-                SELECT LOWER(HEX(w.id)) AS WorkIdValue,
-                       w.media_type     AS MediaType,
-                       w.work_kind      AS WorkKind,
-                       CASE WHEN w.parent_work_id IS NULL THEN NULL ELSE LOWER(HEX(w.parent_work_id)) END AS ParentWorkIdValue,
-                       w.ordinal        AS Ordinal,
-                       w.parent_key     AS ParentKey,
-                       LOWER(HEX(COALESCE(gp.id, p.id, w.id))) AS RootWorkIdValue
-                FROM works w
-                LEFT JOIN works p ON p.id = w.parent_work_id
-                LEFT JOIN works gp ON gp.id = p.parent_work_id
-                WHERE w.id = @entityId
-                LIMIT 1;
-                """, new { entityId }, tx);
+            var entityRow = HierarchyAlignmentRepository.FindMembershipEntity(conn, tx, entityId);
             if (entityRow is null)
             {
                 return null;
@@ -64,12 +51,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
             if (!string.IsNullOrWhiteSpace(identityMutation.ExpectedIdentityRevision))
             {
                 var revisionEntityId = identityMutation.IdentityRevisionEntityId ?? entityRow.WorkId;
-                var currentRevision = conn.QueryFirstOrDefault<string>("""
-                    SELECT value FROM canonical_values
-                    WHERE entity_id = @revisionEntityId AND key = @identityRevisionKey
-                    ORDER BY last_scored_at DESC
-                    LIMIT 1;
-                    """, new { revisionEntityId, identityRevisionKey = MetadataFieldConstants.IdentityRevision }, tx) ?? "<none>";
+                var currentRevision = HierarchyAlignmentRepository.FindCurrentIdentityRevision(conn, tx, revisionEntityId, MetadataFieldConstants.IdentityRevision) ?? "<none>";
                 if (!string.Equals(currentRevision, identityMutation.ExpectedIdentityRevision, StringComparison.Ordinal))
                 {
                     var currentPath = BuildMembershipPath(conn, entityRow.WorkId, tx, innerCt);
@@ -150,20 +132,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
         CancellationToken ct)
     {
         using var conn = db.CreateConnection();
-        var entityRow = conn.QueryFirstOrDefault<MembershipEntityRow>("""
-            SELECT LOWER(HEX(w.id)) AS WorkIdValue,
-                   w.media_type     AS MediaType,
-                   w.work_kind      AS WorkKind,
-                   CASE WHEN w.parent_work_id IS NULL THEN NULL ELSE LOWER(HEX(w.parent_work_id)) END AS ParentWorkIdValue,
-                   w.ordinal        AS Ordinal,
-                   w.parent_key     AS ParentKey,
-                   LOWER(HEX(COALESCE(gp.id, p.id, w.id))) AS RootWorkIdValue
-            FROM works w
-            LEFT JOIN works p ON p.id = w.parent_work_id
-            LEFT JOIN works gp ON gp.id = p.parent_work_id
-            WHERE w.id = @entityId
-            LIMIT 1;
-            """, new { entityId });
+        var entityRow = HierarchyAlignmentRepository.FindMembershipEntity(conn, null, entityId);
 
         if (entityRow is null)
         {
@@ -201,20 +170,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
         string? finalizedMediaType = null;
         var finalized = await db.ExecuteWriteAsync<MembershipPreviewEnvelope?>((conn, tx, innerCt) =>
         {
-            var entityRow = conn.QueryFirstOrDefault<MembershipEntityRow>("""
-                SELECT LOWER(HEX(w.id)) AS WorkIdValue,
-                       w.media_type     AS MediaType,
-                       w.work_kind      AS WorkKind,
-                       CASE WHEN w.parent_work_id IS NULL THEN NULL ELSE LOWER(HEX(w.parent_work_id)) END AS ParentWorkIdValue,
-                       w.ordinal        AS Ordinal,
-                       w.parent_key     AS ParentKey,
-                       LOWER(HEX(COALESCE(gp.id, p.id, w.id))) AS RootWorkIdValue
-                FROM works w
-                LEFT JOIN works p ON p.id = w.parent_work_id
-                LEFT JOIN works gp ON gp.id = p.parent_work_id
-                WHERE w.id = @entityId
-                LIMIT 1;
-                """, new { entityId }, tx);
+            var entityRow = HierarchyAlignmentRepository.FindMembershipEntity(conn, tx, entityId);
 
             if (entityRow is null)
             {
@@ -252,24 +208,15 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
     {
         if (!string.IsNullOrWhiteSpace(suggestion.ExternalIdKey) && !string.IsNullOrWhiteSpace(suggestion.ExternalIdValue))
         {
-            conn.Execute(
-                """
-                INSERT INTO bridge_ids (id, entity_id, id_type, id_value, provider_id, created_at)
-                VALUES (@id, @entityId, @idType, @idValue, @providerId, @createdAt)
-                ON CONFLICT(entity_id, id_type) DO UPDATE SET
-                    id_value = excluded.id_value,
-                    provider_id = excluded.provider_id;
-                """,
-                new
-                {
-                    id = Guid.NewGuid(),
-                    entityId = workId,
-                    idType = suggestion.ExternalIdKey,
-                    idValue = suggestion.ExternalIdValue,
-                    providerId = ResolveProviderId(suggestion.ProviderName)?.ToString(),
-                    createdAt = DateTimeOffset.UtcNow.ToString("o"),
-                },
-                tx);
+            HierarchyAlignmentRepository.UpsertBridgeId(
+                conn,
+                tx,
+                Guid.NewGuid(),
+                workId,
+                suggestion.ExternalIdKey,
+                suggestion.ExternalIdValue,
+                ResolveProviderId(suggestion.ProviderName)?.ToString(),
+                DateTimeOffset.UtcNow.ToString("o"));
 
             UpsertExternalIdentifiersJson(conn, tx, workId, suggestion.ExternalIdKey, suggestion.ExternalIdValue);
             if (string.Equals(suggestion.ExternalIdKey, BridgeIdKeys.TvdbId, StringComparison.OrdinalIgnoreCase))
@@ -292,10 +239,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
         string key,
         string value)
     {
-        var currentJson = conn.QueryFirstOrDefault<string?>(
-            "SELECT external_identifiers FROM works WHERE id = @workId LIMIT 1;",
-            new { workId },
-            tx);
+        var currentJson = HierarchyAlignmentRepository.FindExternalIdentifiers(conn, tx, workId);
 
         Dictionary<string, string> current;
         try
@@ -311,10 +255,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
 
         current[key] = value;
 
-        conn.Execute(
-            "UPDATE works SET external_identifiers = @json WHERE id = @workId;",
-            new { json = JsonSerializer.Serialize(current), workId },
-            tx);
+        HierarchyAlignmentRepository.UpdateExternalIdentifiers(conn, tx, workId, JsonSerializer.Serialize(current));
     }
 
     private static Guid? ResolveProviderId(string? providerName)
@@ -558,7 +499,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
 
         if (string.Equals(plan.Action, "rename_container", StringComparison.OrdinalIgnoreCase))
         {
-            var currentKey = conn.QueryFirstOrDefault<string>("SELECT parent_key FROM works WHERE id = @workId LIMIT 1;", new { workId = plan.CurrentEntityId }, tx);
+            var currentKey = HierarchyAlignmentRepository.FindParentKey(conn, tx, plan.CurrentEntityId);
             if (string.IsNullOrWhiteSpace(plan.RequestedParentKey) || string.Equals(currentKey, plan.RequestedParentKey, StringComparison.OrdinalIgnoreCase))
             {
                 return new MembershipPreviewEnvelope("none", currentPath, currentPath, false, false, false, plan.CurrentEntityId, plan.CurrentRootEntityId, plan.CurrentParentEntityId, "No container identity change was detected.", null);
@@ -566,7 +507,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
 
             if (applyChanges)
             {
-                conn.Execute("UPDATE works SET parent_key = @parentKey WHERE id = @workId;", new { parentKey = plan.RequestedParentKey, workId = plan.CurrentEntityId }, tx);
+                HierarchyAlignmentRepository.UpdateParentKey(conn, tx, plan.CurrentEntityId, plan.RequestedParentKey);
                 UpsertContainerIdentity(conn, tx!, plan);
             }
 
@@ -580,10 +521,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
                 return new MembershipPreviewEnvelope("none", currentPath, currentPath, false, false, false, plan.CurrentEntityId, plan.CurrentRootEntityId, plan.CurrentParentEntityId, "No season move is needed.", null);
             }
 
-            if (conn.ExecuteScalar<long>(
-                    "-- readiness: looks up one work by id\nSELECT placement_unmatched FROM works WHERE id = @workId;",
-                    new { workId = plan.CurrentEntityId },
-                    tx) == 1)
+            if (HierarchyAlignmentRepository.ReadPlacementUnmatched(conn, tx, plan.CurrentEntityId) == 1)
             {
                 return new MembershipPreviewEnvelope("conflict", currentPath, currentPath, false, false, false, plan.CurrentEntityId, plan.CurrentRootEntityId, plan.CurrentParentEntityId, "This item was added without a number.", "Match it to an entry in the list instead; a correction never numbers it.");
             }
@@ -596,15 +534,12 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
 
             if (applyChanges)
             {
-                conn.Execute(
-                    "UPDATE works SET ordinal = @ordinal, parent_key = @parentKey WHERE id = @workId;",
-                    new
-                    {
-                        ordinal = plan.RequestedOrdinal.Value,
-                        parentKey = BuildHierarchyParentKey(plan.RequestedParentLabel, $"S{plan.RequestedOrdinal.Value:D2}"),
-                        workId = plan.CurrentEntityId,
-                    },
-                    tx);
+                HierarchyAlignmentRepository.UpdateSeasonPlacement(
+                    conn,
+                    tx,
+                    plan.CurrentEntityId,
+                    plan.RequestedOrdinal.Value,
+                    BuildHierarchyParentKey(plan.RequestedParentLabel, $"S{plan.RequestedOrdinal.Value:D2}"));
             }
 
             return new MembershipPreviewEnvelope("move_season", currentPath, $"Season {plan.RequestedOrdinal.Value}", false, true, applyChanges, plan.CurrentEntityId, plan.CurrentRootEntityId, plan.CurrentParentEntityId, "The season will move to the requested position.", null);
@@ -620,23 +555,16 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
         // and number, so the "Not matched" mark is cleared as it applies and its numbers are accepted again.
         if (applyChanges)
         {
-            conn.Execute(
-                "UPDATE works SET placement_unmatched = 0 WHERE id = @workId AND placement_unmatched = 1;",
-                new { workId = plan.CurrentEntityId },
-                tx);
+            HierarchyAlignmentRepository.ClearPlacementUnmatched(conn, tx, plan.CurrentEntityId);
         }
 
         var sourceParentWillBeEmpty = plan.CurrentParentEntityId is { } sourceParentId
             && resolvedTarget.TargetParentEntityId != sourceParentId
-            && conn.QuerySingle<int>("SELECT COUNT(*) FROM works WHERE parent_work_id = @sourceParentId AND id <> @currentEntityId;",
-                new { sourceParentId, currentEntityId = plan.CurrentEntityId }, tx) == 0;
+            && HierarchyAlignmentRepository.CountOtherChildren(conn, tx, sourceParentId, plan.CurrentEntityId) == 0;
 
         if (applyChanges && resolvedTarget.TargetParentEntityId.HasValue)
         {
-            conn.Execute(
-                "UPDATE works SET parent_work_id = @parentId, ordinal = @ordinal WHERE id = @workId;",
-                new { parentId = resolvedTarget.TargetParentEntityId.Value, ordinal = (object?)plan.RequestedOrdinal ?? DBNull.Value, workId = plan.CurrentEntityId },
-                tx);
+            HierarchyAlignmentRepository.MoveToParent(conn, tx, plan.CurrentEntityId, resolvedTarget.TargetParentEntityId.Value, plan.RequestedOrdinal);
         }
 
         var targetRootEntityId = ResolveRootWorkId(conn, resolvedTarget.TargetParentEntityId ?? plan.CurrentEntityId, tx, ct);
@@ -836,35 +764,12 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
         string mediaType,
         Guid? parentWorkId,
         SqliteTransaction? tx) =>
-        conn.QueryFirstOrDefault<long>("""
-            SELECT 1
-            FROM works
-            WHERE id = @parentId
-              AND media_type = @mediaType
-              AND work_kind = 'parent'
-              AND ((@parentWorkId IS NULL AND parent_work_id IS NULL) OR parent_work_id = @parentWorkId)
-            LIMIT 1;
-            """, new { parentId, mediaType, parentWorkId }, tx) == 1;
+        HierarchyAlignmentRepository.IsCompatibleParent(conn, tx, parentId, mediaType, parentWorkId);
 
     private static string BuildMembershipPath(SqliteConnection conn, Guid entityId, SqliteTransaction? tx, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var row = conn.QueryFirstOrDefault<MembershipPathRow>("""
-            SELECT w.media_type AS MediaType,
-                   w.work_kind AS WorkKind,
-                   w.ordinal AS Ordinal,
-                   COALESCE((SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('title', 'episode_title', 'album', 'series') ORDER BY CASE key WHEN 'title' THEN 0 WHEN 'episode_title' THEN 1 ELSE 2 END LIMIT 1), w.parent_key) AS LeafLabel,
-                   CASE WHEN p.id IS NULL THEN 0 ELSE 1 END AS HasParent,
-                   p.ordinal AS ParentOrdinal,
-                   COALESCE((SELECT value FROM canonical_values WHERE entity_id = p.id AND key IN ('title', 'show_name', 'album', 'series') ORDER BY CASE key WHEN 'title' THEN 0 WHEN 'show_name' THEN 1 ELSE 2 END LIMIT 1), p.parent_key) AS ParentLabel,
-                   CASE WHEN gp.id IS NULL THEN 0 ELSE 1 END AS HasRoot,
-                   COALESCE((SELECT value FROM canonical_values WHERE entity_id = gp.id AND key IN ('title', 'show_name', 'album', 'series') ORDER BY CASE key WHEN 'title' THEN 0 WHEN 'show_name' THEN 1 ELSE 2 END LIMIT 1), gp.parent_key) AS RootLabel
-            FROM works w
-            LEFT JOIN works p ON p.id = w.parent_work_id
-            LEFT JOIN works gp ON gp.id = p.parent_work_id
-            WHERE w.id = @entityId
-            LIMIT 1;
-            """, new { entityId }, tx);
+        var row = HierarchyAlignmentRepository.FindMembershipPath(conn, tx, entityId);
         if (row is null)
         {
             return "Item";
@@ -908,14 +813,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
     private static Guid ResolveRootWorkId(SqliteConnection conn, Guid entityId, SqliteTransaction? tx, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var rootId = conn.QueryFirstOrDefault<Guid?>("""
-            SELECT COALESCE(gp.id, p.id, w.id) AS RootWorkId
-            FROM works w
-            LEFT JOIN works p ON p.id = w.parent_work_id
-            LEFT JOIN works gp ON gp.id = p.parent_work_id
-            WHERE w.id = @entityId
-            LIMIT 1;
-            """, new { entityId }, tx);
+        var rootId = HierarchyAlignmentRepository.FindRootWorkId(conn, tx, entityId);
 
         return rootId ?? entityId;
     }
@@ -927,37 +825,21 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
             return null;
         }
 
-        return conn.QueryFirstOrDefault<Guid?>("SELECT id FROM works WHERE media_type = @mediaType AND work_kind = 'parent' AND parent_key = @parentKey LIMIT 1;", new { mediaType, parentKey }, tx);
+        return HierarchyAlignmentRepository.FindParentByKey(conn, tx, mediaType, parentKey);
     }
 
     private static Guid? FindTvdbShowById(SqliteConnection conn, string tvdbId, SqliteTransaction? tx) =>
-        conn.QueryFirstOrDefault<Guid?>("""
-            SELECT w.id FROM works w
-            WHERE w.media_type = 'TV' AND w.work_kind = 'parent' AND w.parent_work_id IS NULL
-              AND (EXISTS (SELECT 1 FROM bridge_ids b
-                           WHERE b.entity_id = w.id AND b.id_type = @idType AND b.id_value = @tvdbId)
-                   OR EXISTS (SELECT 1 FROM canonical_values c
-                              WHERE c.entity_id = w.id AND c.key = @idType AND c.value = @tvdbId))
-            LIMIT 1;
-            """, new { idType = BridgeIdKeys.TvdbId, tvdbId }, tx);
+        HierarchyAlignmentRepository.FindTvdbShowById(conn, tx, BridgeIdKeys.TvdbId, tvdbId);
 
     private static Guid? FindChildByOrdinal(SqliteConnection conn, Guid parentWorkId, int ordinal, SqliteTransaction? tx)
     {
-        return conn.QueryFirstOrDefault<Guid?>("SELECT id FROM works WHERE parent_work_id = @parentWorkId AND ordinal = @ordinal LIMIT 1;", new { parentWorkId, ordinal }, tx);
+        return HierarchyAlignmentRepository.FindChildByOrdinal(conn, tx, parentWorkId, ordinal);
     }
 
     private static Guid InsertParentWork(SqliteConnection conn, SqliteTransaction tx, string mediaType, string parentKey, Guid? grandparentWorkId, int? ordinal)
     {
         var workId = Guid.NewGuid();
-        conn.Execute(
-            """
-            INSERT INTO works
-                (id, collection_id, media_type, work_kind, parent_work_id, ordinal, is_catalog_only, parent_key, wikidata_status)
-            VALUES
-                (@id, NULL, @mediaType, 'parent', @parentWorkId, @ordinal, 0, @parentKey, 'pending');
-            """,
-            new { id = workId, mediaType, parentWorkId = grandparentWorkId, ordinal, parentKey },
-            tx);
+        HierarchyAlignmentRepository.InsertParentWork(conn, tx, workId, mediaType, parentKey, grandparentWorkId, ordinal);
         return workId;
     }
 
@@ -1009,10 +891,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
             return;
         }
 
-        var existing = conn.Query<(string Value, string? ValueQid)>(
-            "SELECT value AS Value, value_qid AS ValueQid FROM canonical_value_arrays WHERE entity_id = @entityId AND key = @key ORDER BY ordinal;",
-            new { entityId, key },
-            tx).ToList();
+        var existing = HierarchyAlignmentRepository.FindCanonicalList(conn, tx, entityId, key);
         var existingQids = existing
             .GroupBy(entry => entry.Value.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().ValueQid, StringComparer.OrdinalIgnoreCase);
@@ -1021,18 +900,13 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
             return;
         }
 
-        conn.Execute("DELETE FROM canonical_value_arrays WHERE entity_id = @entityId AND key = @key;", new { entityId, key }, tx);
-        conn.Execute(
-            "INSERT INTO canonical_value_arrays (entity_id, key, ordinal, value, value_qid) VALUES (@EntityId, @Key, @Ordinal, @Value, @ValueQid);",
-            requested.Select((name, ordinal) => new
-            {
-                EntityId = entityId,
-                Key = key,
-                Ordinal = ordinal,
-                Value = name,
-                ValueQid = existingQids.GetValueOrDefault(name),
-            }),
-            tx);
+        HierarchyAlignmentRepository.ReplaceCanonicalListEntries(
+            conn,
+            tx,
+            entityId,
+            key,
+            requested.Select((name, ordinal) => new CanonicalListEntry(
+                entityId, key, ordinal, name, existingQids.GetValueOrDefault(name))));
     }
 
     private static void UpsertCanonicalValues(SqliteConnection conn, SqliteTransaction tx, Guid entityId, IReadOnlyDictionary<string, string?> values)
@@ -1045,17 +919,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
                 continue;
             }
 
-            conn.Execute(
-                """
-                INSERT INTO canonical_values (entity_id, key, value, last_scored_at, is_conflicted)
-                VALUES (@entityId, @key, @value, @lastScoredAt, 0)
-                ON CONFLICT(entity_id, key) DO UPDATE SET
-                    value = excluded.value,
-                    last_scored_at = excluded.last_scored_at,
-                    is_conflicted = 0;
-                """,
-                new { entityId, key, value, lastScoredAt = now },
-                tx);
+            HierarchyAlignmentRepository.UpsertCanonicalValue(conn, tx, entityId, key, value, now);
         }
 
     }
@@ -1071,20 +935,14 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
         // Retail confirmations are decided by the user-manual provider. Ensure
         // that FK target exists in the same write when a fresh database has not
         // recorded a manual decision yet.
-        conn.Execute("""
-            INSERT OR IGNORE INTO metadata_providers (id, name, version, is_enabled)
-            VALUES (@id, 'user_manual', '1.0', 1);
-            """, new { id = WellKnownProviders.UserManual }, tx);
+        HierarchyAlignmentRepository.EnsureManualProvider(conn, tx, WellKnownProviders.UserManual);
 
         foreach (var artifact in mutation.StaleArtifacts
                      .Where(item => item.EntityId != Guid.Empty && !string.IsNullOrWhiteSpace(item.Key))
                      .Distinct())
         {
             ct.ThrowIfCancellationRequested();
-            var parameters = new { entityId = artifact.EntityId, key = artifact.Key };
-            conn.Execute("DELETE FROM canonical_values WHERE entity_id = @entityId AND key = @key;", parameters, tx);
-            conn.Execute("DELETE FROM metadata_claims WHERE entity_id = @entityId AND claim_key = @key;", parameters, tx);
-            conn.Execute("DELETE FROM bridge_ids WHERE entity_id = @entityId AND id_type = @key;", parameters, tx);
+            HierarchyAlignmentRepository.DeleteIdentityArtifact(conn, tx, artifact.EntityId, artifact.Key);
         }
 
         foreach (var claim in mutation.Claims.Where(item =>
@@ -1094,25 +952,18 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
                      !string.IsNullOrWhiteSpace(item.Value)))
         {
             ct.ThrowIfCancellationRequested();
-            conn.Execute("""
-                INSERT INTO metadata_claims
-                    (id, entity_id, provider_id, decision_source_provider_id, observation_set_id,
-                     claim_key, claim_value, confidence, claimed_at, is_user_locked, is_current, superseded_at)
-                VALUES
-                    (@id, @entityId, @providerId, @decisionSourceProviderId, NULL,
-                     @key, @value, @confidence, @claimedAt, @isUserLocked, 1, NULL);
-                """, new
-            {
-                id = Guid.NewGuid(),
-                entityId = claim.EntityId,
-                providerId = claim.ProviderId,
-                decisionSourceProviderId = claim.DecisionSourceProviderId,
-                key = claim.Key,
-                value = claim.Value,
-                confidence = claim.Confidence,
-                claimedAt = claim.ClaimedAt.ToString("O"),
-                isUserLocked = claim.IsUserLocked ? 1 : 0,
-            }, tx);
+            HierarchyAlignmentRepository.InsertUserClaim(
+                conn,
+                tx,
+                Guid.NewGuid(),
+                claim.EntityId,
+                claim.ProviderId,
+                claim.DecisionSourceProviderId,
+                claim.Key,
+                claim.Value,
+                claim.Confidence,
+                claim.ClaimedAt.ToString("O"),
+                claim.IsUserLocked ? 1 : 0);
         }
 
         foreach (var canonical in mutation.CanonicalValues.Where(item =>
@@ -1121,26 +972,15 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
                      !string.IsNullOrWhiteSpace(item.Value)))
         {
             ct.ThrowIfCancellationRequested();
-            conn.Execute("""
-                INSERT INTO canonical_values
-                    (entity_id, key, value, last_scored_at, is_conflicted, winning_provider_id, needs_review)
-                VALUES
-                    (@entityId, @key, @value, @lastScoredAt, 0, @winningProviderId, @needsReview)
-                ON CONFLICT(entity_id, key) DO UPDATE SET
-                    value = excluded.value,
-                    last_scored_at = excluded.last_scored_at,
-                    is_conflicted = 0,
-                    winning_provider_id = excluded.winning_provider_id,
-                    needs_review = excluded.needs_review;
-                """, new
-            {
-                entityId = canonical.EntityId,
-                key = canonical.Key,
-                value = canonical.Value,
-                lastScoredAt = canonical.LastScoredAt.ToString("O"),
-                winningProviderId = canonical.WinningProviderId,
-                needsReview = canonical.NeedsReview ? 1 : 0,
-            }, tx);
+            HierarchyAlignmentRepository.UpsertCanonicalValueWithProvider(
+                conn,
+                tx,
+                canonical.EntityId,
+                canonical.Key,
+                canonical.Value,
+                canonical.LastScoredAt.ToString("O"),
+                canonical.WinningProviderId,
+                canonical.NeedsReview ? 1 : 0);
         }
 
         foreach (var bridgeId in mutation.BridgeIds.Where(item =>
@@ -1149,21 +989,15 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
                      !string.IsNullOrWhiteSpace(item.Value)))
         {
             ct.ThrowIfCancellationRequested();
-            conn.Execute("""
-                INSERT INTO bridge_ids (id, entity_id, id_type, id_value, provider_id, created_at)
-                VALUES (@id, @entityId, @idType, @idValue, @providerId, @createdAt)
-                ON CONFLICT(entity_id, id_type) DO UPDATE SET
-                    id_value = excluded.id_value,
-                    provider_id = excluded.provider_id;
-                """, new
-            {
-                id = Guid.NewGuid(),
-                entityId = bridgeId.EntityId,
-                idType = bridgeId.Key,
-                idValue = bridgeId.Value,
-                providerId = bridgeId.ProviderName,
-                createdAt = bridgeId.CreatedAt.ToString("O"),
-            }, tx);
+            HierarchyAlignmentRepository.UpsertBridgeId(
+                conn,
+                tx,
+                Guid.NewGuid(),
+                bridgeId.EntityId,
+                bridgeId.Key,
+                bridgeId.Value,
+                bridgeId.ProviderName,
+                bridgeId.CreatedAt.ToString("O"));
         }
 
         foreach (var externalIdentifiers in mutation.ExternalIdentifierMutations ?? [])
@@ -1183,9 +1017,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
             return;
         }
         ct.ThrowIfCancellationRequested();
-        var currentJson = conn.QueryFirstOrDefault<string?>(
-            "SELECT external_identifiers FROM works WHERE id = @workId LIMIT 1;",
-            new { workId = mutation.EntityId }, tx);
+        var currentJson = HierarchyAlignmentRepository.FindExternalIdentifiers(conn, tx, mutation.EntityId);
         Dictionary<string, string> identifiers;
         try
         {
@@ -1215,9 +1047,7 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
             }
         }
 
-        conn.Execute(
-            "UPDATE works SET external_identifiers = @identifiers WHERE id = @workId;",
-            new { workId = mutation.EntityId, identifiers = JsonSerializer.Serialize(identifiers) }, tx);
+        HierarchyAlignmentRepository.UpdateExternalIdentifiers(conn, tx, mutation.EntityId, JsonSerializer.Serialize(identifiers));
     }
 
     private static string BuildTelevisionTargetPath(MembershipPlan plan)
@@ -1348,31 +1178,6 @@ public sealed class HierarchyAlignmentService(IDatabaseConnection db, IHydration
     private static Guid? GetRequestTarget(IReadOnlyDictionary<string, Guid?> targets, string key) =>
         targets.TryGetValue(key, out var value) && value.HasValue && value.Value != Guid.Empty ? value.Value : null;
 
-    private sealed class MembershipEntityRow
-    {
-        public string WorkIdValue { get; set; } = string.Empty;
-        public string MediaType { get; set; } = string.Empty;
-        public string WorkKind { get; set; } = string.Empty;
-        public string? ParentWorkIdValue { get; set; }
-        public int? Ordinal { get; set; }
-        public string? ParentKey { get; set; }
-        public string RootWorkIdValue { get; set; } = string.Empty;
-        public Guid WorkId => Guid.Parse(WorkIdValue);
-        public Guid? ParentWorkId => string.IsNullOrWhiteSpace(ParentWorkIdValue) ? null : Guid.Parse(ParentWorkIdValue);
-        public Guid RootWorkId => Guid.Parse(RootWorkIdValue);
-    }
-    private sealed class MembershipPathRow
-    {
-        public string MediaType { get; set; } = string.Empty;
-        public string WorkKind { get; set; } = string.Empty;
-        public int? Ordinal { get; set; }
-        public string? LeafLabel { get; set; }
-        public bool HasParent { get; set; }
-        public int? ParentOrdinal { get; set; }
-        public string? ParentLabel { get; set; }
-        public bool HasRoot { get; set; }
-        public string? RootLabel { get; set; }
-    }
     private sealed record MembershipPlan(string Action, string MediaType, Guid CurrentEntityId, Guid? CurrentParentEntityId, Guid CurrentRootEntityId, int? CurrentOrdinal, string? RequestedTitle, string? RequestedParentLabel, string? RequestedSecondaryLabel, string? RequestedParentKey, int? RequestedOrdinal, Guid? SelectedPrimaryTargetId, Guid? SelectedSecondaryTargetId);
     private sealed record ResolvedMoveTarget(string Action, Guid? TargetParentEntityId, string TargetPath, bool RequiresNewTarget, bool CanApply, string Message, string? ConflictMessage, Guid? Stage2TargetEntityId = null);
 }

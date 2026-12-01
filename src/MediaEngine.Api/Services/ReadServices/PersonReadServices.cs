@@ -1,12 +1,11 @@
-using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Persons;
 using MediaEngine.Domain.Contracts;
-using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.ReadServices;
 
@@ -30,21 +29,7 @@ public sealed class PersonAliasReadService : IPersonAliasReadService
             return null;
         }
 
-        using var conn = _db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = person.IsPseudonym
-            ? "SELECT real_person_id FROM person_aliases WHERE pseudonym_person_id = @id"
-            : "SELECT pseudonym_person_id FROM person_aliases WHERE real_person_id = @id";
-        cmd.Parameters.Add("@id", Microsoft.Data.Sqlite.SqliteType.Blob).Value = GuidSql.ToBlob(personId);
-
-        var linkedIds = new List<Guid>();
-        using (var reader = cmd.ExecuteReader())
-        {
-            while (reader.Read())
-            {
-                linkedIds.Add(GuidSql.FromDb(reader.GetValue(0)));
-            }
-        }
+        var linkedIds = new PersonLinkReadRepository(_db).GetLinkedPersonIds(personId, person.IsPseudonym);
 
         // A linked person is shown only when the viewer could open them (see LinkedPersonVisibility).
         var visible = await LinkedPersonVisibility.VisibleAsync(_personRepo, linkedIds, viewer, ct);
@@ -132,47 +117,18 @@ public sealed class PersonWorksReadService : IPersonWorksReadService
             return new HashSet<Guid>();
         }
 
-        using var conn = _db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            -- readiness: membership lookup from a person or collection id to files, not a listing
-            SELECT DISTINCT w.collection_id
-            FROM primary_person_media_credits primary_credit
-            JOIN media_assets ma ON ma.id = primary_credit.media_asset_id
-            JOIN editions e      ON e.id  = ma.edition_id
-            JOIN works w         ON w.id  = e.work_id
-            WHERE primary_credit.person_id = @personId
-              AND w.collection_id IS NOT NULL;
-            """;
-        cmd.Parameters.Add("@personId", Microsoft.Data.Sqlite.SqliteType.Blob).Value = GuidSql.ToBlob(personId);
-
-        var collectionIds = new HashSet<Guid>();
-        using (var reader = cmd.ExecuteReader())
-        {
-            while (reader.Read())
-            {
-                collectionIds.Add(GuidSql.FromDb(reader.GetValue(0)));
-            }
-        }
-
-        return collectionIds;
+        return new PersonLinkReadRepository(_db).GetCollectionIdsForPerson(personId);
     }
 }
 
 public sealed class PersonAssetScopeReadService : IPersonAssetScopeReadService
 {
-    private sealed class CreditRow
-    {
-        public Guid PersonId { get; init; }
-        public Guid AssetId { get; init; }
-        public string Role { get; init; } = string.Empty;
-    }
-
     private const string CreditsKey = "person-credits:primary";
 
     private readonly IPersonRepository _personRepo;
     private readonly IDatabaseConnection _db;
     private readonly SharedListCache? _shared;
+    private readonly PersonLinkReadRepository _reads;
 
     /// <param name="shared">
     /// When given, the library's primary credits are read once and shared (reloaded behind the reader when they get old), because the
@@ -184,17 +140,15 @@ public sealed class PersonAssetScopeReadService : IPersonAssetScopeReadService
         _personRepo = personRepo;
         _db = db;
         _shared = shared;
+        _reads = new PersonLinkReadRepository(db);
     }
 
     // Every primary credit of the library, as (person, file, role). Filtering by the viewer's files happens in memory.
-    private async Task<IReadOnlyList<CreditRow>> LoadCreditsAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<PersonPrimaryCreditRow>> LoadCreditsAsync(CancellationToken ct)
     {
-        Task<IReadOnlyList<CreditRow>> Load()
+        Task<IReadOnlyList<PersonPrimaryCreditRow>> Load()
         {
-            using var connection = _db.CreateConnection();
-            IReadOnlyList<CreditRow> rows = connection.Query<CreditRow>(
-                "SELECT DISTINCT person_id AS PersonId, media_asset_id AS AssetId, role AS Role FROM primary_person_media_credits;").ToList();
-            return Task.FromResult(rows);
+            return Task.FromResult(_reads.GetPrimaryCredits());
         }
 
         return _shared is null ? await Load() : await _shared.GetAsync(CreditsKey, Load, ct);
@@ -205,14 +159,7 @@ public sealed class PersonAssetScopeReadService : IPersonAssetScopeReadService
     {
         ArgumentNullException.ThrowIfNull(viewer);
         var visiblePersonIds = await GetCanonicalPersonIdsForCollectionAsync(collectionId, viewer.PrimaryAssetIds, ct);
-        var persons = await GetByAssetQueryAsync("""
-            -- readiness: membership lookup from a person or collection id to files, not a listing
-            SELECT ma.id
-            FROM media_assets ma
-            JOIN editions e ON e.id = ma.edition_id
-            JOIN works w    ON w.id = e.work_id
-            WHERE w.collection_id = @id;
-            """, collectionId, ct);
+        var persons = await GetByAssetIdsAsync(_reads.GetAssetIdsOfCollection(collectionId), ct);
         return persons.Where(person => visiblePersonIds.Contains(person.Id)).ToList();
     }
 
@@ -221,12 +168,7 @@ public sealed class PersonAssetScopeReadService : IPersonAssetScopeReadService
     {
         ArgumentNullException.ThrowIfNull(viewer);
         var visiblePersonIds = await GetCanonicalPersonIdsAsync(viewer.PrimaryAssetIdsOf(workId), ct);
-        var persons = await GetByAssetQueryAsync("""
-            SELECT ma.id
-            FROM media_assets ma
-            JOIN editions e ON e.id = ma.edition_id
-            WHERE e.work_id = @id;
-            """, workId, ct);
+        var persons = await GetByAssetIdsAsync(_reads.GetAssetIdsOfWork(workId), ct);
         return persons.Where(person => visiblePersonIds.Contains(person.Id)).ToList();
     }
 
@@ -255,14 +197,7 @@ public sealed class PersonAssetScopeReadService : IPersonAssetScopeReadService
             return Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
         }
 
-        using var connection = _db.CreateConnection();
-        var people = connection.Query<Guid>(
-            $"""
-            WITH {PersonCreditSql.ScopedCreditsCte("asset_credits", "SELECT unhex(value) FROM json_each(@assetIds)", "work_people_")}
-            SELECT DISTINCT person_id FROM asset_credits;
-            """,
-            new { assetIds = GuidSql.ToJsonHexArray(ids) });
-        return Task.FromResult<IReadOnlySet<Guid>>(people.ToHashSet());
+        return Task.FromResult(_reads.GetCanonicalPersonIdsForAssets(ids));
     }
 
     private Task<IReadOnlySet<Guid>> GetCanonicalPersonIdsForCollectionAsync(
@@ -277,26 +212,7 @@ public sealed class PersonAssetScopeReadService : IPersonAssetScopeReadService
             return Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
         }
 
-        using var connection = _db.CreateConnection();
-        var people = connection.Query<Guid>(
-            $"""
-            -- readiness: membership lookup from a person or collection id to files, not a listing
-            WITH {PersonCreditSql.ScopedCreditsCte("asset_credits", "SELECT unhex(value) FROM json_each(@assetIds)", "collection_people_")}
-            SELECT DISTINCT credit.person_id
-            FROM asset_credits credit
-            JOIN media_assets asset ON asset.id=credit.media_asset_id
-            JOIN editions edition ON edition.id=asset.edition_id
-            JOIN works work ON work.id=edition.work_id
-            LEFT JOIN collection_items item
-                ON item.work_id=work.id AND item.collection_id=@collectionId
-            WHERE (work.collection_id=@collectionId OR item.collection_id=@collectionId);
-            """,
-            new
-            {
-                collectionId,
-                assetIds = GuidSql.ToJsonHexArray(ids),
-            });
-        return Task.FromResult<IReadOnlySet<Guid>>(people.ToHashSet());
+        return Task.FromResult(_reads.GetCanonicalPersonIdsForCollection(collectionId, ids));
     }
 
     public async Task<IReadOnlyDictionary<string, int>> GetCanonicalRoleCountsAsync(ViewerCatalogue viewer, CancellationToken ct)
@@ -319,25 +235,10 @@ public sealed class PersonAssetScopeReadService : IPersonAssetScopeReadService
     private static Guid[] NormalizeAssetIds(IEnumerable<Guid> assetIds) =>
         assetIds.Where(id => id != Guid.Empty).Distinct().ToArray();
 
-    private async Task<IReadOnlyList<PersonSummaryResponse>> GetByAssetQueryAsync(
-        string query,
-        Guid id,
+    private async Task<IReadOnlyList<PersonSummaryResponse>> GetByAssetIdsAsync(
+        List<Guid> assetIds,
         CancellationToken ct)
     {
-        using var conn = _db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = query;
-        cmd.Parameters.Add("@id", Microsoft.Data.Sqlite.SqliteType.Blob).Value = GuidSql.ToBlob(id);
-
-        var assetIds = new List<Guid>();
-        using (var reader = cmd.ExecuteReader())
-        {
-            while (reader.Read())
-            {
-                assetIds.Add(GuidSql.FromDb(reader.GetValue(0)));
-            }
-        }
-
         var linked = await _personRepo.GetByMediaAssetsAsync(assetIds, ct);
         return linked
             .GroupBy(p => p.Id)

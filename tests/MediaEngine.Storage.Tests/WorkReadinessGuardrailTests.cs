@@ -12,17 +12,17 @@ public sealed class WorkReadinessGuardrailTests
     // queries with lookups is not listed here; its lookups carry a "-- readiness: reason" comment inside the SQL instead.
     private static readonly IReadOnlyDictionary<string, string> NotDisplayFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        ["ArtworkLibraryReadService.cs"] = "Artwork workspace for administrators: must reach items whose artwork is still being settled.",
+        ["ArtworkLibraryReadRepository.cs"] = "Artwork workspace for administrators: must reach items whose artwork is still being settled.",
         ["CatalogueResourceAuthorization.cs"] = "Authorization: works out which works a grant covers, by id, whether or not they are ready.",
-        ["EditorSuggestionReadService.cs"] = "Editor suggestions for one item the administrator already opened.",
-        ["HierarchyAlignmentService.cs"] = "Maintenance that realigns parents and children for every work, ready or not.",
-        ["IngestionPresentationReadService.cs"] = "The live ingestion page: it exists to show items that are not ready yet.",
-        ["LibraryCurationReadService.cs"] = "Administrator curation list: must show items that are not ready.",
+        ["EditorSuggestionReadRepository.cs"] = "Editor suggestions for one item the administrator already opened.",
+        ["HierarchyAlignmentRepository.cs"] = "Maintenance that realigns parents and children for every work, ready or not.",
+        ["IngestionPresentationReadRepository.cs"] = "The live ingestion page: it exists to show items that are not ready yet.",
+        ["LibraryCurationReadRepository.cs"] = "Administrator curation list: must show items that are not ready.",
         ["LibraryItemCurationRepository.cs"] = "Administrator curation writes and lookups by id, including items that are not ready.",
-        ["MediaEditorNavigationReadService.cs"] = "Editor navigation between the parts of one item the administrator opened.",
-        ["MediaEditorOwnedChildReadService.cs"] = "Editor listing of the children of one item the administrator opened.",
-        ["MediaEditorSelectionHistoryReadService.cs"] = "Editor selection history for one item the administrator opened.",
-        ["ReviewQueueReadService.cs"] = "Needs Review: lists items that are by definition not ready.",
+        ["MediaEditorNavigationReadRepository.cs"] = "Editor navigation between the parts of one item the administrator opened.",
+        ["MediaEditorOwnedChildReadRepository.cs"] = "Editor listing of the children of one item the administrator opened.",
+        ["MediaEditorSelectionHistoryReadRepository.cs"] = "Editor selection history for one item the administrator opened.",
+        ["ReviewQueueReadRepository.cs"] = "Needs Review: lists items that are by definition not ready.",
     };
 
     private static readonly Regex ReadsWorks = new(@"\b(?:FROM|JOIN)\s+works\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -43,6 +43,8 @@ public sealed class WorkReadinessGuardrailTests
         var candidates = new[] { "Services/Display", "Services/ReadServices", "Services/Details", "Security", "Endpoints" }
             .SelectMany(folder => SourceFiles(Path.Combine(api, folder)))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage")).Where(IsStorageDisplayCandidate))
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "ReadServices")))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(path => !NotDisplayFiles.ContainsKey(Path.GetFileName(path)));
 
         var offenders = candidates
@@ -135,7 +137,7 @@ public sealed class WorkReadinessGuardrailTests
     [Fact]
     public void TheLiveIngestionPage_DecidesReadyWithTheSharedRule_NotFromIdentityJobs()
     {
-        var path = Path.Combine(FindRepositoryRoot(), "src", "MediaEngine.Api", "Services", "ReadServices", "IngestionPresentationReadService.cs");
+        var path = Path.Combine(FindRepositoryRoot(), "src", "MediaEngine.Storage", "ReadServices", "IngestionPresentationReadRepository.cs");
         var text = File.ReadAllText(path);
 
         Assert.DoesNotContain("IdentityReadySql", text, StringComparison.Ordinal);
