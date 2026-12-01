@@ -1,10 +1,10 @@
-using Dapper;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Extras;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.EditSession;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Api.Services.EditSession;
@@ -187,17 +187,6 @@ public sealed class EditorFolderTreeService(
     /// <summary>The media record of a file: its asset, the item it plays as, and whether Needs Review still holds it as one Library could not place.</summary>
     private sealed record MediaFileRecord(Guid AssetId, Guid WorkId, bool Unplaced);
 
-    private sealed class MediaFileRow
-    {
-        public string Path { get; set; } = string.Empty;
-
-        public Guid AssetId { get; set; }
-
-        public Guid WorkId { get; set; }
-
-        public bool Unplaced { get; set; }
-    }
-
     private const int PathsPerQuery = 400;
 
     // The title's media files among these paths, with the asset and item each one is.
@@ -212,14 +201,7 @@ public sealed class EditorFolderTreeService(
         using var connection = db.CreateConnection();
         foreach (var chunk in paths.Chunk(PathsPerQuery))
         {
-            foreach (var row in connection.Query<MediaFileRow>("""
-                SELECT ma.file_path_root AS Path, ma.id AS AssetId, e.work_id AS WorkId,
-                       CASE WHEN ua.asset_id IS NOT NULL AND ua.kept_as_is = 0 THEN 1 ELSE 0 END AS Unplaced
-                FROM media_assets ma
-                INNER JOIN editions e ON e.id = ma.edition_id
-                LEFT JOIN unmatched_assets ua ON ua.asset_id = ma.id
-                WHERE ma.file_path_root IN @chunk;
-                """, new { chunk }))
+            foreach (var row in EditorFolderTreeReadRepository.QueryMediaFiles(connection, chunk))
             {
                 result[Path.GetFullPath(row.Path)] = new MediaFileRecord(row.AssetId, row.WorkId, row.Unplaced);
             }

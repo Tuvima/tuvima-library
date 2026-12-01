@@ -12,7 +12,7 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class BlueprintCancellationGuardrailTests
 {
-    private static readonly string[] BlueprintFolders = ["Display", "Details", "ReadServices"];
+    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices"];
 
     private static readonly Regex MethodStart = new(
         @"^[ \t]*(?:public|internal)\s+(?:static\s+|async\s+)*[^=;(\n]*?\b(?<name>\w+)\s*(?:<[^>]*>)?\s*\(",
