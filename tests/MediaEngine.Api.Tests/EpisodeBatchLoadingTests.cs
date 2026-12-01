@@ -181,7 +181,7 @@ public sealed class EpisodeBatchLoadingTests : IDisposable
         }
 
         var frameId = Guid.NewGuid();
-        var stillRow = typeof(DetailCompositionOrchestrator).GetNestedType("SequenceRow", BindingFlags.NonPublic)!;
+        var stillRow = typeof(MediaEngine.Storage.Details.SequenceRow);
         var row = Activator.CreateInstance(stillRow)!;
         stillRow.GetProperty("WorkId")!.SetValue(row, episode);
         stillRow.GetProperty("EpisodeStillAssetId")!.SetValue(row, frameId);
@@ -360,7 +360,7 @@ public sealed class EpisodeBatchLoadingTests : IDisposable
         var works = load.GetType().GetProperty("Result")!.GetValue(load)!;
         Assert.Equal(episodes.Count, ((System.Collections.IEnumerable)works).Cast<object>().Count());
 
-        var stillRow = orchestrator.GetNestedType("SequenceRow", BindingFlags.NonPublic)!;
+        var stillRow = typeof(MediaEngine.Storage.Details.SequenceRow);
         var noStills = Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(Guid), stillRow))!;
         var enrich = (Task)orchestrator.GetMethod("EnrichTvEpisodesAsync", nonPublic)!
             .Invoke(composer, [works, noStills, CancellationToken.None])!;

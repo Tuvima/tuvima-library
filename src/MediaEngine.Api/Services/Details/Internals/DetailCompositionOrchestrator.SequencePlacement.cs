@@ -21,6 +21,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Details;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
 using SeriesManifestViewDto = MediaEngine.Domain.Models.SeriesManifestViewDto;
@@ -151,125 +152,7 @@ internal sealed partial class DetailCompositionOrchestrator
             .FirstOrDefault(IsWikidataQid);
 
         using var conn = _db.CreateConnection();
-        var rows = (await conn.QueryAsync<SequenceRow>(new CommandDefinition(
-            """
-            -- readiness: detail page of one item opened by id
-            WITH current_lineage AS (
-                SELECT COALESCE(current_grandparent.id, current_parent.id, current_work.id) AS RootWorkId,
-                       current_work.collection_id AS CollectionId
-                FROM works current_work
-                LEFT JOIN works current_parent ON current_parent.id = current_work.parent_work_id
-                LEFT JOIN works current_grandparent ON current_grandparent.id = current_parent.parent_work_id
-                WHERE current_work.id = @workId
-            )
-            SELECT w.id AS WorkId,
-                   ma.id AS AssetId,
-                   CAST(COALESCE(
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'issue_title' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'issue_title' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'episode_title' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'episode_title' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'title' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'title' LIMIT 1),
-                       'Untitled') AS TEXT) AS Title,
-                   CAST(COALESCE(
-                       (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('episode_description', 'episode_overview') LIMIT 1),
-                       (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = ma.id AND key IN ('episode_description', 'episode_overview') LIMIT 1),
-                       (SELECT NULLIF(CAST(claim_value AS TEXT), '') FROM metadata_claims WHERE entity_id = w.id AND claim_key IN ('episode_description', 'episode_overview') ORDER BY confidence DESC, claimed_at DESC, rowid LIMIT 1),
-                       (SELECT NULLIF(CAST(claim_value AS TEXT), '') FROM metadata_claims WHERE entity_id = ma.id AND claim_key IN ('episode_description', 'episode_overview') ORDER BY confidence DESC, claimed_at DESC, rowid LIMIT 1),
-                       (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('description', 'overview') LIMIT 1),
-                       (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = ma.id AND key IN ('description', 'overview') LIMIT 1)) AS TEXT) AS Description,
-                   CAST(w.media_type AS TEXT) AS MediaType,
-                   CAST(COALESCE(
-                       (SELECT claim_value FROM metadata_claims WHERE entity_id = ma.id AND claim_key = 'series_position' AND provider_id = @wikidataProviderId ORDER BY confidence DESC, claimed_at DESC, rowid LIMIT 1),
-                       (SELECT claim_value FROM metadata_claims WHERE entity_id = w.id AND claim_key = 'series_position' AND provider_id = @wikidataProviderId ORDER BY confidence DESC, claimed_at DESC, rowid LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('series_position', 'issue_number') LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('series_position', 'ordinal') LIMIT 1),
-                       CASE WHEN w.ordinal_sort IS NOT NULL AND ABS(w.ordinal_sort - ROUND(w.ordinal_sort)) > 0.0001 THEN CAST(w.ordinal_sort AS TEXT) END,
-                       CASE WHEN w.ordinal IS NOT NULL THEN CAST(w.ordinal AS TEXT) END) AS TEXT) AS PositionLabel,
-                   w.ordinal_sort AS PositionSort,
-                   CASE WHEN parent.work_kind = 'parent' AND parent.parent_work_id IS NOT NULL THEN lower(hex(parent.id)) END AS SectionKey,
-                   CASE WHEN parent.work_kind = 'parent' AND parent.parent_work_id IS NOT NULL THEN parent.ordinal END AS SectionOrdinal,
-                   CASE WHEN parent.work_kind = 'parent' AND parent.parent_work_id IS NOT NULL THEN CAST((SELECT NULLIF(CAST(cv.value AS TEXT), '') FROM canonical_values cv WHERE cv.entity_id = parent.id AND cv.key = 'title' LIMIT 1) AS TEXT) END AS SectionTitle,
-                   CASE WHEN parent.work_kind = 'parent' AND parent.parent_work_id IS NOT NULL AND grandparent.work_kind = 'parent' AND grandparent.parent_work_id IS NOT NULL THEN CAST((SELECT NULLIF(CAST(cv.value AS TEXT), '') FROM canonical_values cv WHERE cv.entity_id = grandparent.id AND cv.key = 'title' LIMIT 1) AS TEXT) END AS SectionParentTitle,
-                   CAST(COALESCE(
-                       (SELECT NULLIF(cva.value, '') FROM canonical_value_arrays cva WHERE cva.entity_id = ma.id AND cva.key = 'series_placement' AND cva.value_qid = @placementSeriesQid COLLATE NOCASE ORDER BY cva.ordinal LIMIT 1),
-                       (SELECT NULLIF(cva.value, '') FROM canonical_value_arrays cva WHERE cva.entity_id = w.id AND cva.key = 'series_placement' AND cva.value_qid = @placementSeriesQid COLLATE NOCASE ORDER BY cva.ordinal LIMIT 1)) AS TEXT) AS SeriesPlacementPosition,
-                   CAST(COALESCE(
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'season_number' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'season_number' LIMIT 1)) AS TEXT) AS SeasonLabel,
-                   CAST(COALESCE(
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'episode_number' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'episode_number' LIMIT 1)) AS TEXT) AS EpisodeLabel,
-                    episodeStill.id AS EpisodeStillAssetId,
-                    episodeStill.width_px AS EpisodeStillWidthPx,
-                    episodeStill.height_px AS EpisodeStillHeightPx,
-                    CAST(CASE WHEN @useEpisodeArtwork = 1 THEN COALESCE(
-                        (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('episode_still_url', 'episode_still', 'still_url', 'still') LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('episode_still_url', 'episode_still', 'still_url', 'still') LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('background_url', 'background') LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('background_url', 'background') LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('cover_url', 'cover') ORDER BY CASE key WHEN 'cover_url' THEN 0 ELSE 1 END LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('cover_url', 'cover') ORDER BY CASE key WHEN 'cover_url' THEN 0 ELSE 1 END LIMIT 1))
-                    ELSE COALESCE(
-                        (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('cover_url', 'cover') ORDER BY CASE key WHEN 'cover_url' THEN 0 ELSE 1 END LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('cover_url', 'cover') ORDER BY CASE key WHEN 'cover_url' THEN 0 ELSE 1 END LIMIT 1)) END AS TEXT) AS ArtworkUrl,
-                    CAST(CASE WHEN @useEpisodeArtwork = 1 THEN COALESCE(
-                        (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('background_state', 'hero_state') LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('background_state', 'hero_state') LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'cover_state' LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'cover_state' LIMIT 1))
-                    ELSE COALESCE(
-                        (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'cover_state' LIMIT 1),
-                        (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'cover_state' LIMIT 1)) END AS TEXT) AS ArtworkState,
-                   CAST(COALESCE(
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('runtime', 'duration') ORDER BY CASE key WHEN 'runtime' THEN 0 ELSE 1 END LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('runtime', 'duration') ORDER BY CASE key WHEN 'runtime' THEN 0 ELSE 1 END LIMIT 1)) AS TEXT) AS Duration
-                  ,CAST(COALESCE(
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('publication_date', 'release_date', 'year') LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key IN ('publication_date', 'release_date', 'year') LIMIT 1)) AS TEXT) AS PublicationDate
-            FROM works w
-            LEFT JOIN works parent ON parent.id = w.parent_work_id
-            LEFT JOIN works grandparent ON grandparent.id = parent.parent_work_id
-            LEFT JOIN editions e ON e.work_id = w.id
-            LEFT JOIN media_assets ma ON ma.edition_id = e.id
-            LEFT JOIN entity_assets episodeStill ON episodeStill.id = (
-                SELECT id FROM entity_assets
-                WHERE @useEpisodeArtwork = 1 AND asset_type = 'EpisodeStill'
-                  AND entity_id IN (w.id, e.id, ma.id)
-                  AND (local_image_path_s IS NOT NULL OR local_image_path IS NOT NULL)
-                ORDER BY is_preferred DESC, is_user_override DESC, updated_at DESC LIMIT 1)
-            CROSS JOIN current_lineage current
-            WHERE NOT EXISTS (SELECT 1 FROM works child WHERE child.parent_work_id = w.id)
-              AND (
-                    COALESCE(grandparent.id, parent.id, w.id) = current.RootWorkId
-                 OR (current.CollectionId IS NOT NULL AND w.collection_id = current.CollectionId)
-                 OR COALESCE(
-                       (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'series' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'series' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = COALESCE(grandparent.id, parent.id, w.id) AND key = 'series' LIMIT 1),
-                       (SELECT value FROM canonical_values WHERE entity_id = COALESCE(grandparent.id, parent.id, w.id) AND key = 'title' LIMIT 1)
-                    ) = @series
-              )
-              AND (
-                    @mediaFilter = 'Other'
-                 OR (@mediaFilter = 'Read' AND w.media_type IN ('Books', 'Book', 'Ebook', 'Comics', 'Comic'))
-                 OR (@mediaFilter = 'Listen' AND w.media_type IN ('Audiobooks', 'Audiobook', 'Audio'))
-                 OR (@mediaFilter = 'Watch' AND w.media_type IN ('Movies', 'Movie', 'TV', 'Television', 'Videos'))
-                 OR (@mediaFilter = 'Music' AND w.media_type IN ('Music', 'MusicAlbum'))
-              )
-            GROUP BY w.id
-            """,
-            new
-            {
-                workId,
-                series = containerTitle,
-                mediaFilter = SeriesMediaFilter(entityType, detail.MediaType),
-                wikidataProviderId = WellKnownProviders.Wikidata.ToString(),
-                placementSeriesQid,
-                useEpisodeArtwork = entityType == DetailEntityType.TvEpisode ? 1 : 0,
-            },
-            cancellationToken: ct))).ToList();
+        var rows = (await DetailSequenceReadRepository.QuerySequenceRowsAsync(conn, workId, containerTitle, SeriesMediaFilter(entityType, detail.MediaType), placementSeriesQid, entityType == DetailEntityType.TvEpisode ? 1 : 0, ct)).ToList();
 
         var items = rows.Select(row =>
         {
@@ -497,34 +380,7 @@ internal sealed partial class DetailCompositionOrchestrator
         }
 
         using var conn = _db.CreateConnection();
-        var row = await conn.QueryFirstOrDefaultAsync<SequenceContainerMetadataDbRow>(new CommandDefinition(
-            """
-            SELECT CAST(COALESCE(
-                       NULLIF(TRIM(c.description), ''),
-                       (SELECT NULLIF(TRIM(CAST(cv.value AS TEXT)), '')
-                        FROM canonical_values cv
-                        WHERE cv.entity_id = c.id
-                          AND cv.key IN ('wikipedia_extract', 'description', 'overview')
-                        ORDER BY CASE cv.key WHEN 'wikipedia_extract' THEN 0 WHEN 'description' THEN 1 ELSE 2 END
-                        LIMIT 1),
-                       (SELECT NULLIF(TRIM(ql.description), '')
-                        FROM qid_labels ql
-                        WHERE ql.qid = c.wikidata_qid
-                        LIMIT 1)) AS TEXT) AS Description,
-                   CAST((SELECT NULLIF(TRIM(CAST(cv.value AS TEXT)), '')
-                    FROM canonical_values cv
-                    WHERE cv.entity_id = c.id
-                      AND cv.key = 'wikipedia_url'
-                    LIMIT 1) AS TEXT) AS WikipediaUrl
-            FROM collections c
-            WHERE (@localId IS NOT NULL AND c.id = @localId)
-               OR (@containerQid IS NOT NULL AND c.wikidata_qid = @containerQid)
-               OR (@sourceQid IS NOT NULL AND c.wikidata_qid = @sourceQid)
-            ORDER BY CASE WHEN @localId IS NOT NULL AND c.id = @localId THEN 0 ELSE 1 END
-            LIMIT 1
-            """,
-            new { localId, containerQid, sourceQid },
-            cancellationToken: ct));
+        var row = await DetailSequenceReadRepository.FindSequenceContainerMetadataAsync(conn, localId, containerQid, sourceQid, ct);
 
         return row is null
             ? null
@@ -553,29 +409,7 @@ internal sealed partial class DetailCompositionOrchestrator
 
         if (Guid.TryParse(normalized, out var collectionId))
         {
-            var collectionTotal = await conn.ExecuteScalarAsync<int?>(new CommandDefinition(
-                """
-                SELECT CAST(value AS INTEGER)
-                FROM canonical_values
-                WHERE entity_id = @collectionId
-                  AND key = @key
-                  AND CAST(value AS INTEGER) > 0
-                  AND EXISTS (
-                      SELECT 1
-                      FROM canonical_values scope
-                      WHERE scope.entity_id = @collectionId
-                        AND scope.key = @scopeKey
-                        AND scope.value = @mainSequenceScope)
-                LIMIT 1;
-                """,
-                new
-                {
-                    collectionId,
-                    key = MetadataFieldConstants.SequenceTotal,
-                    scopeKey = MetadataFieldConstants.SequenceTotalScope,
-                    mainSequenceScope = SequenceCountScope.MainSequence.ToString(),
-                },
-                cancellationToken: ct));
+            var collectionTotal = await DetailSequenceReadRepository.FindCollectionExpectedTotalAsync(conn, collectionId, ct);
 
             if (collectionTotal is > 0)
             {
@@ -588,23 +422,7 @@ internal sealed partial class DetailCompositionOrchestrator
             return null;
         }
 
-        return await conn.ExecuteScalarAsync<int?>(new CommandDefinition(
-            """
-            SELECT CAST(COALESCE(
-                json_extract(api_metadata_json, '$.expectedTotal'),
-                json_extract(api_metadata_json, '$.expected_total')) AS INTEGER)
-            FROM series_manifest_hydrations
-            WHERE series_qid = @seriesQid
-              AND json_extract(api_metadata_json, '$.completeness') = 'Complete'
-              AND COALESCE(
-                    CAST(json_extract(api_metadata_json, '$.expectedTotal') AS INTEGER),
-                    CAST(json_extract(api_metadata_json, '$.expected_total') AS INTEGER),
-                    0) > 0
-            ORDER BY last_hydrated_at DESC
-            LIMIT 1;
-            """,
-            new { seriesQid = normalized },
-            cancellationToken: ct));
+        return await DetailSequenceReadRepository.FindHydratedExpectedTotalAsync(conn, normalized, ct);
     }
 
     private static int? AuthoritativeManifestTotal(SeriesManifestViewDto? manifest)

@@ -2,6 +2,7 @@ using Dapper;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Details;
 
 namespace MediaEngine.Api.Services.Details.Internals;
 
@@ -38,17 +39,7 @@ internal sealed partial class DetailCompositionOrchestrator
             var workBlobs = chunk.Select(GuidSql.ToBlob).ToArray();
 
             // Same assets, in the same order, the single-work reader sees (blob order within each work).
-            var assetRows = await conn.QueryAsync<WorkAssetRow>(new CommandDefinition(
-                """
-                SELECT e.work_id AS WorkId, ma.id AS AssetId
-                FROM media_assets ma
-                INNER JOIN editions e ON e.id = ma.edition_id
-                WHERE e.work_id IN @workIds
-                  AND ma.status = 'Normal'
-                ORDER BY e.work_id, ma.id;
-                """,
-                new { workIds = workBlobs },
-                cancellationToken: ct));
+            var assetRows = await DetailEpisodeBatchReadRepository.QueryWorkAssetsAsync(conn, workBlobs, ct);
             foreach (var row in assetRows)
             {
                 if (!assetsByWork.TryGetValue(row.WorkId, out var assets))
@@ -69,16 +60,7 @@ internal sealed partial class DetailCompositionOrchestrator
             }
 
             // Only the first edition (by id) of a work can supply the subtitle, even when its value is blank.
-            var subtitleRows = await conn.QueryAsync<WorkEditionSubtitleRow>(new CommandDefinition(
-                """
-                SELECT e.work_id AS WorkId, NULLIF(CAST(cv.value AS TEXT), '') AS Subtitle
-                FROM editions e
-                INNER JOIN canonical_values cv ON cv.entity_id = e.id
-                WHERE e.work_id IN @workIds AND cv.key = @subtitle
-                ORDER BY e.work_id, e.id;
-                """,
-                new { workIds = workBlobs, subtitle = MetadataFieldConstants.Subtitle },
-                cancellationToken: ct));
+            var subtitleRows = await DetailEpisodeBatchReadRepository.QueryEditionSubtitlesAsync(conn, workBlobs, ct);
             foreach (var row in subtitleRows)
             {
                 editionSubtitleByWork.TryAdd(row.WorkId, row.Subtitle);
@@ -101,36 +83,14 @@ internal sealed partial class DetailCompositionOrchestrator
             {
                 // Same rows as the full read below, narrowed to the requested keys (each key resolves independently).
                 var keys = onlyKeys.Select(key => key.ToLowerInvariant()).ToArray();
-                Collect(scalarsByEntity, await conn.QueryAsync<EntityPairRow>(new CommandDefinition(
-                    "SELECT entity_id AS EntityId, key AS Key, value AS Value FROM canonical_values WHERE entity_id IN @entityIds AND lower(key) IN @keys ORDER BY entity_id, key;",
-                    new { entityIds = entityBlobs, keys },
-                    cancellationToken: ct)));
-                Collect(arraysByEntity, await conn.QueryAsync<EntityPairRow>(new CommandDefinition(
-                    "SELECT entity_id AS EntityId, key AS Key, value AS Value FROM canonical_value_arrays WHERE entity_id IN @entityIds AND lower(key) IN @keys ORDER BY entity_id, key, ordinal;",
-                    new { entityIds = entityBlobs, keys },
-                    cancellationToken: ct)));
+                Collect(scalarsByEntity, await DetailEpisodeBatchReadRepository.QueryScalarPairsForKeysAsync(conn, entityBlobs, keys, ct));
+                Collect(arraysByEntity, await DetailEpisodeBatchReadRepository.QueryArrayPairsForKeysAsync(conn, entityBlobs, keys, ct));
                 continue;
             }
 
-            Collect(scalarsByEntity, await conn.QueryAsync<EntityPairRow>(new CommandDefinition(
-                "SELECT entity_id AS EntityId, key AS Key, value AS Value FROM canonical_values WHERE entity_id IN @entityIds ORDER BY entity_id, key;",
-                new { entityIds = entityBlobs },
-                cancellationToken: ct)));
-            Collect(arraysByEntity, await conn.QueryAsync<EntityPairRow>(new CommandDefinition(
-                "SELECT entity_id AS EntityId, key AS Key, value AS Value FROM canonical_value_arrays WHERE entity_id IN @entityIds ORDER BY entity_id, key, ordinal;",
-                new { entityIds = entityBlobs },
-                cancellationToken: ct)));
-            Collect(claimsByEntity, await conn.QueryAsync<EntityPairRow>(new CommandDefinition(
-                """
-                SELECT entity_id AS EntityId, claim_key AS Key, claim_value AS Value
-                FROM metadata_claims
-                WHERE entity_id IN @entityIds
-                  AND claim_key IN @claimKeys
-                  AND NULLIF(CAST(claim_value AS TEXT), '') IS NOT NULL
-                ORDER BY entity_id, confidence DESC, claimed_at DESC, rowid;
-                """,
-                new { entityIds = entityBlobs, claimKeys = TechnicalClaimKeys },
-                cancellationToken: ct)));
+            Collect(scalarsByEntity, await DetailEpisodeBatchReadRepository.QueryScalarPairsAsync(conn, entityBlobs, ct));
+            Collect(arraysByEntity, await DetailEpisodeBatchReadRepository.QueryArrayPairsAsync(conn, entityBlobs, ct));
+            Collect(claimsByEntity, await DetailEpisodeBatchReadRepository.QueryTechnicalClaimPairsAsync(conn, entityBlobs, TechnicalClaimKeys, ct));
         }
 
         Dictionary<string, string> CanonicalMapFor(Guid entityId) => BuildCanonicalMap(
@@ -247,19 +207,7 @@ internal sealed partial class DetailCompositionOrchestrator
         {
             ct.ThrowIfCancellationRequested();
             var ownedIds = chunk.Select(GuidSql.ToBlob).ToArray();
-            var rows = await conn.QueryAsync<SequenceRow>(new CommandDefinition("""
-                -- readiness: detail page of one item opened by id
-                SELECT w.id AS WorkId, art.id AS EpisodeStillAssetId,
-                       art.width_px AS EpisodeStillWidthPx, art.height_px AS EpisodeStillHeightPx
-                FROM works w LEFT JOIN entity_assets art ON art.id = (
-                    SELECT ea.id FROM entity_assets ea
-                    WHERE ea.asset_type = 'EpisodeStill'
-                      AND (ea.entity_id = w.id OR ea.entity_id IN (SELECT e.id FROM editions e WHERE e.work_id = w.id)
-                           OR ea.entity_id IN (SELECT ma.id FROM media_assets ma JOIN editions e ON e.id = ma.edition_id WHERE e.work_id = w.id))
-                      AND (ea.local_image_path_s IS NOT NULL OR ea.local_image_path IS NOT NULL)
-                    ORDER BY ea.is_preferred DESC, ea.is_user_override DESC, ea.updated_at DESC LIMIT 1)
-                WHERE w.id IN @ownedIds
-                """, new { ownedIds }, cancellationToken: ct));
+            var rows = await DetailEpisodeBatchReadRepository.QueryEpisodeStillRowsAsync(conn, ownedIds, ct);
             foreach (var row in rows)
             {
                 result[row.WorkId] = row;
@@ -290,10 +238,7 @@ internal sealed partial class DetailCompositionOrchestrator
         foreach (var chunk in distinctWorkIds.Chunk(BatchChunkSize))
         {
             ct.ThrowIfCancellationRequested();
-            var rows = await conn.QueryAsync<WorkOverridesRow>(new CommandDefinition(
-                "-- readiness: detail page of one item opened by id\nSELECT id AS WorkId, display_overrides_json AS Json FROM works WHERE id IN @workIds;",
-                new { workIds = chunk.Select(GuidSql.ToBlob).ToArray() },
-                cancellationToken: ct));
+            var rows = await DetailEpisodeBatchReadRepository.QueryWorkOverridesAsync(conn, chunk.Select(GuidSql.ToBlob).ToArray(), ct);
             foreach (var row in rows)
             {
                 result[row.WorkId] = ParseDisplayOverrides(row.Json);
@@ -316,28 +261,4 @@ internal sealed partial class DetailCompositionOrchestrator
         }
     }
 
-    private sealed class WorkAssetRow
-    {
-        public Guid WorkId { get; init; }
-        public Guid AssetId { get; init; }
-    }
-
-    private sealed class WorkEditionSubtitleRow
-    {
-        public Guid WorkId { get; init; }
-        public string? Subtitle { get; init; }
-    }
-
-    private sealed class WorkOverridesRow
-    {
-        public Guid WorkId { get; init; }
-        public string? Json { get; init; }
-    }
-
-    private sealed class EntityPairRow
-    {
-        public Guid EntityId { get; init; }
-        public string Key { get; init; } = string.Empty;
-        public string Value { get; init; } = string.Empty;
-    }
 }

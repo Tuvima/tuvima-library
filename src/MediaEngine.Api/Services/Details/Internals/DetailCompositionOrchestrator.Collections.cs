@@ -21,6 +21,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Details;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using static MediaEngine.Api.Services.Details.Internals.DetailViewModelBuilder;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
@@ -89,26 +90,7 @@ internal sealed partial class DetailCompositionOrchestrator
         currentWorkId ??= sequenceWindow.CurrentWorkId;
         var placementOnly = sequenceWindow.PlacementOnly;
         using var conn = _db.CreateConnection();
-        var rawRow = await conn.QueryFirstOrDefaultAsync(new CommandDefinition(
-            """
-            SELECT c.id AS Id,
-                   c.display_name AS DisplayName,
-                   c.collection_type AS CollectionType,
-                   c.wikidata_qid AS WikidataQid,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = c.id AND key IN ('description', 'overview') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS Description,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = c.id AND key = 'tagline' AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS Tagline,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = c.id AND key IN ('cover_url', 'cover', 'poster_url', 'poster') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL ORDER BY CASE key WHEN 'cover_url' THEN 0 WHEN 'cover' THEN 1 WHEN 'poster_url' THEN 2 ELSE 3 END LIMIT 1) AS CoverUrl,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = c.id AND key IN ('background_url', 'background', 'hero_url', 'hero') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS BackgroundUrl,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = c.id AND key IN ('banner_url', 'banner', 'hero_url', 'hero') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS BannerUrl,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = c.id AND key IN ('logo_url', 'logo') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS LogoUrl,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = c.id AND key IN ('network', 'studio', 'broadcaster') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS HeroBrandLabel,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = c.id AND key IN ('network_logo_url', 'network_logo', 'studio_logo_url', 'broadcaster_logo_url') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS HeroBrandImageUrl
-            FROM collections c
-            WHERE c.id = @collectionId
-            LIMIT 1;
-            """,
-            new { collectionId = GuidSql.ToBlob(collectionId) },
-            cancellationToken: ct));
+        var rawRow = await DetailCollectionReadRepository.FindCollectionRowAsync(conn, collectionId, ct);
 
         var hasCollectionRow = rawRow is not null;
         var musicAlbumGroup = !hasCollectionRow && entityType == DetailEntityType.MusicAlbum
@@ -244,9 +226,7 @@ internal sealed partial class DetailCompositionOrchestrator
         if (hasCollectionRow)
         {
             using var overridesConnection = _db.CreateConnection();
-            var collectionOverrides = ParseDisplayOverrides(await overridesConnection.ExecuteScalarAsync<string?>(
-                new CommandDefinition("SELECT display_overrides_json FROM collections WHERE id = @collectionId;",
-                    new { collectionId }, cancellationToken: ct)));
+            var collectionOverrides = ParseDisplayOverrides(await DetailCollectionReadRepository.FindCollectionDisplayOverridesAsync(overridesConnection, collectionId, ct));
             foreach (var (key, value) in collectionOverrides)
             {
                 displayOverrides[key] = value;
@@ -339,14 +319,7 @@ internal sealed partial class DetailCompositionOrchestrator
             GetValue(values, "banner_url"),
             GetValue(values, "banner"));
         var shelfCoverId = IsStructuralContainer(entityType) && rootWorkId.HasValue
-            ? await conn.QueryFirstOrDefaultAsync<Guid?>(new CommandDefinition(
-                """
-                SELECT id FROM entity_assets
-                WHERE entity_id = @rootWorkId AND entity_type = 'Work' AND asset_type = 'CoverArt'
-                  AND is_user_override = 1
-                  AND COALESCE(NULLIF(local_image_path_m, ''), NULLIF(local_image_path, '')) IS NOT NULL
-                ORDER BY is_preferred DESC, COALESCE(updated_at, created_at) DESC LIMIT 1;
-                """, new { rootWorkId }, cancellationToken: ct))
+            ? await DetailCollectionReadRepository.FindShelfCoverAssetIdAsync(conn, rootWorkId, ct)
             : null;
         var collectionCover = IsStructuralContainer(entityType)
             ? ownPictures?.Cover ?? (shelfCoverId.HasValue ? $"/stream/artwork/{shelfCoverId.Value:D}" : rootWorkId.HasValue ? null : row.CoverUrl)
@@ -640,41 +613,7 @@ internal sealed partial class DetailCompositionOrchestrator
         }
 
         using var conn = _db.CreateConnection();
-        var rows = await conn.QueryAsync(new CommandDefinition(
-            """
-            SELECT h.collection_id AS CollectionId,
-                   h.series_qid AS SeriesQid,
-                   COUNT(DISTINCT CASE
-                       WHEN member.linked_work_id IN @workIds THEN hex(member.linked_work_id)
-                       ELSE NULL
-                   END) AS OwnedOverlap,
-                   SUM(CASE WHEN member.ownership_state = 'Missing' THEN 1 ELSE 0 END) AS MissingCount
-            FROM series_manifest_hydrations h
-            JOIN series_manifest_items member ON member.collection_id = h.collection_id AND member.series_qid = h.series_qid
-            WHERE EXISTS (
-                SELECT 1
-                FROM series_manifest_items linked
-                WHERE linked.collection_id = h.collection_id
-                  AND linked.series_qid = h.series_qid
-                  AND linked.linked_work_id IN @workIds
-            )
-            GROUP BY h.collection_id, h.series_qid
-            ORDER BY CASE
-                         WHEN @selectedContainerId IS NOT NULL
-                          AND (h.series_qid = @selectedContainerId
-                               OR lower(hex(h.collection_id)) = replace(lower(@selectedContainerId), '-', ''))
-                         THEN 0 ELSE 1
-                     END,
-                     OwnedOverlap DESC,
-                     MissingCount DESC,
-                     h.series_qid;
-            """,
-            new
-            {
-                workIds,
-                selectedContainerId = normalizedSelection,
-            },
-            cancellationToken: ct));
+        var rows = await DetailCollectionReadRepository.FindSequenceManifestContainersAsync(conn, workIds, normalizedSelection, ct);
 
         var selected = rows.FirstOrDefault();
         string? selectedCollectionId = selected is null
@@ -1016,23 +955,7 @@ internal sealed partial class DetailCompositionOrchestrator
         CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var rows = await conn.QueryAsync<Guid>(new CommandDefinition(
-            $"""
-            -- readiness: detail page of one item opened by id
-            -- A Vault album is never offered under "more by this artist": this read has no viewer, so the Vault predicate keeps it out.
-            SELECT DISTINCT COALESCE(p.id, w.id)
-            FROM primary_person_media_credits credit
-            INNER JOIN media_assets ma ON ma.id = credit.media_asset_id
-            INNER JOIN editions e ON e.id = ma.edition_id
-            INNER JOIN works w ON w.id = e.work_id
-            LEFT JOIN works p ON p.id = w.parent_work_id
-            WHERE credit.person_id = @personId
-              AND credit.credit_key = 'artist'
-              AND LOWER(w.media_type) = 'music'
-              AND {VaultSql.NotVaultAsset("ma.id")};
-            """,
-            new { personId = GuidSql.ToBlob(personId) },
-            cancellationToken: ct));
+        var rows = await DetailCollectionReadRepository.FindOwnedMusicAlbumRootIdsForArtistAsync(conn, personId, ct);
 
         return rows.ToHashSet();
     }
@@ -1065,22 +988,7 @@ internal sealed partial class DetailCompositionOrchestrator
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        var seasons = conn.Query<SeasonWorkArtworkRow>(
-            """
-            -- readiness: detail page of one item opened by id
-            SELECT season.id AS WorkId,
-                   season.ordinal AS Ordinal,
-                   (SELECT NULLIF(CAST(value AS TEXT), '')
-                    FROM canonical_values
-                    WHERE entity_id = season.id AND key = 'season_number'
-                    LIMIT 1) AS SeasonNumber
-            FROM works season
-            WHERE season.parent_work_id = @rootWorkId
-              AND season.work_kind = 'parent'
-              AND COALESCE(season.is_catalog_only, 0) = 0
-            ORDER BY COALESCE(season.ordinal_sort, season.ordinal, 2147483647), season.id;
-            """,
-            new { rootWorkId = GuidSql.ToBlob(rootWorkId) })
+        var seasons = DetailCollectionReadRepository.QueryTvSeasonArtworkRows(conn, rootWorkId)
             .ToList();
         if (seasons.Count == 0)
         {
@@ -1133,47 +1041,7 @@ internal sealed partial class DetailCompositionOrchestrator
     private async Task<CollectionDetailRow?> LoadTvShowRootDetailRowAsync(Guid rootWorkId, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var rawRow = await conn.QueryFirstOrDefaultAsync(new CommandDefinition(
-            """
-            -- readiness: detail page of one item opened by id
-            SELECT w.id AS Id,
-                   COALESCE(
-                       (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key = 'show_name' LIMIT 1),
-                       (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key = 'title' LIMIT 1),
-                       'TV Show') AS DisplayName,
-                   COALESCE(NULLIF(w.wikidata_qid, ''), (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key = 'wikidata_qid' LIMIT 1)) AS WikidataQid,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('description', 'overview') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS Description,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key = 'tagline' AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS Tagline,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('cover_url', 'cover', 'poster_url', 'poster') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL ORDER BY CASE key WHEN 'cover_url' THEN 0 WHEN 'cover' THEN 1 WHEN 'poster_url' THEN 2 ELSE 3 END LIMIT 1) AS CoverUrl,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('background_url', 'background', 'hero_url', 'hero') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS BackgroundUrl,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('banner_url', 'banner', 'hero_url', 'hero') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS BannerUrl,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('logo_url', 'logo') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS LogoUrl,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('network', 'studio', 'broadcaster') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS HeroBrandLabel,
-                   (SELECT NULLIF(CAST(value AS TEXT), '') FROM canonical_values WHERE entity_id = w.id AND key IN ('network_logo_url', 'network_logo', 'studio_logo_url', 'broadcaster_logo_url') AND NULLIF(CAST(value AS TEXT), '') IS NOT NULL LIMIT 1) AS HeroBrandImageUrl
-            FROM works w
-            WHERE w.id = @rootWorkId
-              AND (
-                  LOWER(w.media_type) IN ('tv', 'television', 'tv show', 'tv shows', 'videos')
-                  OR EXISTS (
-                      SELECT 1
-                      FROM works child
-                      WHERE child.parent_work_id = w.id
-                        AND LOWER(child.media_type) IN ('tv', 'television', 'tv show', 'tv shows', 'videos')
-                      LIMIT 1
-                  )
-                  OR EXISTS (
-                      SELECT 1
-                      FROM works season
-                      INNER JOIN works episode ON episode.parent_work_id = season.id
-                      WHERE season.parent_work_id = w.id
-                        AND LOWER(episode.media_type) IN ('tv', 'television', 'tv show', 'tv shows', 'videos')
-                      LIMIT 1
-                  )
-              )
-            LIMIT 1;
-            """,
-            new { rootWorkId = GuidSql.ToBlob(rootWorkId) },
-            cancellationToken: ct));
+        var rawRow = await DetailCollectionReadRepository.FindTvShowRootRowAsync(conn, rootWorkId, ct);
 
         return rawRow is null
             ? null
