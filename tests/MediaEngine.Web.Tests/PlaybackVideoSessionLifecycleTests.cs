@@ -322,6 +322,30 @@ public sealed class PlaybackVideoSessionLifecycleTests
         Assert.Equal("Player", VaultPrivacy.PageTitle(null, film.WorkId, null));
     }
 
+    [Fact]
+    public async Task AHeartbeatRefusedBecauseAnotherTabChangedTheProgress_LeavesNoErrorBehind()
+    {
+        var handler = new EngineHandler { HeartbeatConflict = true };
+        var api = NewApi(handler);
+
+        var state = await api.PostPlayerHeartbeatAsync(new PlayerHeartbeatDto { AssetId = Guid.NewGuid(), PositionSeconds = 30 });
+
+        Assert.Null(state);
+        Assert.Null(api.LastError);
+    }
+
+    [Fact]
+    public async Task AHeartbeatTheEngineFailsForAnyOtherReason_StillRecordsTheError()
+    {
+        var handler = new EngineHandler { HeartbeatFailure = true };
+        var api = NewApi(handler);
+
+        var state = await api.PostPlayerHeartbeatAsync(new PlayerHeartbeatDto { AssetId = Guid.NewGuid(), PositionSeconds = 30 });
+
+        Assert.Null(state);
+        Assert.False(string.IsNullOrWhiteSpace(api.LastError));
+    }
+
     private static PlaybackSessionController NewPlayback(EngineHandler handler, out List<TimeSpan> delays)
     {
         var recorded = new List<TimeSpan>();
@@ -389,6 +413,12 @@ public sealed class PlaybackVideoSessionLifecycleTests
         /// <summary>The manifest answer to the Nth manifest request (counted from 1); null answers with a server error.</summary>
         public Func<int, PlaybackManifestDto?>? Manifest { get; init; }
 
+        /// <summary>Answers a heartbeat the way the Engine does when another tab changed the same progress.</summary>
+        public bool HeartbeatConflict { get; init; }
+
+        /// <summary>Answers a heartbeat with a server error that has nothing to do with another tab.</summary>
+        public bool HeartbeatFailure { get; init; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri?.AbsolutePath == "/api/v1/player/command")
@@ -399,6 +429,16 @@ public sealed class PlaybackVideoSessionLifecycleTests
                     Commands.Add(command);
                 }
                 return new HttpResponseMessage(CommandStatus) { Content = JsonContent.Create(new PlayerStateDto()) };
+            }
+            if (request.RequestUri?.AbsolutePath == "/api/v1/player/heartbeat" && (HeartbeatConflict || HeartbeatFailure))
+            {
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                {
+                    Content = new StringContent(HeartbeatConflict
+                        ? "{\"title\":\"An error occurred\",\"detail\":\"Progress changed on another session. Refresh before changing its status.\"}"
+                        : "{\"title\":\"An error occurred\",\"detail\":\"The data store is busy.\"}",
+                        System.Text.Encoding.UTF8, "application/problem+json"),
+                };
             }
             if (request.RequestUri?.AbsolutePath.EndsWith("/manifest", StringComparison.Ordinal) == true)
             {
