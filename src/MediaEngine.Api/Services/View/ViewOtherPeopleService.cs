@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
-using Dapper;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.View;
 
 namespace MediaEngine.Api.Services.View;
 
@@ -52,11 +52,7 @@ public sealed class ViewOtherPeopleService(
             }
 
             using var connection = database.CreateConnection();
-            var latest = connection.ExecuteScalar<string?>(new CommandDefinition("""
-                SELECT MAX(occurred_at) FROM authorization_audit_events
-                 WHERE event_type = @OpenedEventType AND actor_account_id = @accountId
-                   AND subject_type = @subjectType AND subject_id = @subjectId;
-                """, new { OpenedEventType, accountId, subjectType, subjectId }, cancellationToken: ct));
+            var latest = ViewOtherPeopleReadRepository.QueryLatestOpening(connection, OpenedEventType, accountId, subjectType, subjectId, ct);
             var lastRecorded = latest is null
                 ? (DateTimeOffset?)null
                 : DateTimeOffset.Parse(latest, System.Globalization.CultureInfo.InvariantCulture);
@@ -93,18 +89,9 @@ public sealed class ViewOtherPeopleService(
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
         var own = caller.ActiveProfileId is { } active
-            ? connection.ExecuteScalar<Guid?>(new CommandDefinition(
-                "SELECT household_id FROM profiles WHERE id = @active;", new { active }, cancellationToken: ct))
+            ? ViewOtherPeopleReadRepository.QueryHouseholdOfProfile(connection, active, ct)
             : null;
-        var rows = connection.Query<PersonRow>(new CommandDefinition("""
-            SELECT h.id AS HouseholdId, h.name AS HouseholdName, p.id AS ProfileId, p.display_name AS DisplayName,
-                   p.avatar_color AS AvatarColor,
-                   EXISTS (SELECT 1 FROM view_personal_spaces s WHERE s.owner_profile_id = p.id) AS HasPersonalSpace
-              FROM households h
-              JOIN profiles p ON p.household_id = h.id
-             WHERE (@own IS NULL OR h.id <> @own)
-             ORDER BY h.name COLLATE NOCASE, p.display_name COLLATE NOCASE;
-            """, new { own }, cancellationToken: ct)).ToList();
+        var rows = ViewOtherPeopleReadRepository.QueryOtherPeople(connection, own, ct);
         var households = rows
             .GroupBy(row => (row.HouseholdId, row.HouseholdName))
             .Select(group => new ViewOtherHouseholdDto(group.Key.HouseholdId, group.Key.HouseholdName,
@@ -123,8 +110,7 @@ public sealed class ViewOtherPeopleService(
         }
 
         using var connection = database.CreateConnection();
-        var household = connection.ExecuteScalar<Guid?>(new CommandDefinition(
-            "SELECT household_id FROM profiles WHERE id = @activeProfile;", new { activeProfile }, cancellationToken: ct));
+        var household = ViewOtherPeopleReadRepository.QueryHouseholdOfProfile(connection, activeProfile, ct);
         // Personal-space views are only ever shown to the person whose photos were opened. The household's Shared
         // Library belongs to the household, so its views are also shown to the household's own administrator
         // (a household administrator of another household has a different ActiveProfileHouseholdId, and a server
@@ -132,28 +118,9 @@ public sealed class ViewOtherPeopleService(
         var includesSharedLibrary = caller.IsEffectiveHouseholdAdministrator
             && household is not null && caller.ActiveProfileHouseholdId == household;
         // json_extract compares the household stored on the row, so an event is only ever shown to its own household.
-        var rows = connection.Query<ViewRow>(new CommandDefinition("""
-            SELECT e.id AS Id, e.occurred_at AS ViewedAt, e.subject_type AS SubjectType,
-                   vp.display_name AS ViewerName
-              FROM authorization_audit_events e
-              LEFT JOIN profiles vp ON vp.id = e.actor_profile_id
-             WHERE e.event_type = @OpenedEventType
-               AND json_extract(e.changes_json, '$.household_id') = @household
-               AND ((e.subject_type = @personal AND e.subject_id = @own)
-                    OR (@includesSharedLibrary = 1 AND e.subject_type = @shared AND e.subject_id = @household))
-             ORDER BY e.occurred_at DESC, e.id DESC
-             LIMIT @limit OFFSET @offset;
-            """, new
-        {
-            OpenedEventType,
-            personal = PersonalSubject,
-            shared = SharedSubject,
-            household = household?.ToString("D"),
-            includesSharedLibrary = includesSharedLibrary ? 1 : 0,
-            own = activeProfile.ToString("D"),
-            limit = page.Limit + 1,
-            offset = page.Offset
-        }, cancellationToken: ct)).ToList();
+        var rows = ViewOtherPeopleReadRepository.QueryOpenings(
+            connection, OpenedEventType, PersonalSubject, SharedSubject, household?.ToString("D"), includesSharedLibrary,
+            activeProfile.ToString("D"), page.Limit + 1, page.Offset, ct);
 
         var items = new List<ViewPhotoViewDto>(rows.Count);
         foreach (var row in rows)
@@ -167,24 +134,5 @@ public sealed class ViewOtherPeopleService(
 
         return Task.FromResult(new ViewPhotoViewsPageDto(
             PagedResponse<ViewPhotoViewDto>.FromPage(items, page), includesSharedLibrary));
-    }
-
-    private sealed class PersonRow
-    {
-        public Guid HouseholdId { get; set; }
-        public string HouseholdName { get; set; } = "";
-        public Guid ProfileId { get; set; }
-        public string DisplayName { get; set; } = "";
-        public string? AvatarColor { get; set; }
-        public bool HasPersonalSpace { get; set; }
-    }
-
-    private sealed class ViewRow
-    {
-        public long Id { get; set; }
-        public string ViewedAt { get; set; } = "";
-        public string SubjectType { get; set; } = "";
-        public string SubjectId { get; set; } = "";
-        public string? ViewerName { get; set; }
     }
 }

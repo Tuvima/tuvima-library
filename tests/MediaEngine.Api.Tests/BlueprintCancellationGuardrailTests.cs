@@ -2,7 +2,9 @@ using System.Data;
 using System.Text.RegularExpressions;
 using MediaEngine.Storage.Details;
 using MediaEngine.Storage.Display;
+using MediaEngine.Storage.Playback;
 using MediaEngine.Storage.ReadServices;
+using MediaEngine.Storage.View;
 
 namespace MediaEngine.Api.Tests;
 
@@ -12,7 +14,7 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class BlueprintCancellationGuardrailTests
 {
-    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices"];
+    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices", "View"];
 
     // The Playback folder also holds older repositories (with their own connections and queues), so its blueprints are named.
     private static readonly string[] BlueprintFiles =
@@ -96,6 +98,11 @@ public sealed class BlueprintCancellationGuardrailTests
         yield return Read("DetailMediaGroupReadRepository.QueryAudiobookAssetRowsAsync", (conn, ct) => DetailMediaGroupReadRepository.QueryAudiobookAssetRowsAsync(conn, Guid.NewGuid(), ct));
         yield return Read("ArtworkLibraryReadRepository.ReadBaseRows", (conn, ct) => ArtworkLibraryReadRepository.ReadBaseRows(conn, null, null, ct));
         yield return Read("CollectionCatalogReadRepository.CountSongsAsync", (conn, ct) => CollectionCatalogReadRepository.CountSongsAsync(conn, Guid.NewGuid(), ct));
+        yield return Read("AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync", (conn, ct) => AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync(conn, Guid.NewGuid(), Guid.NewGuid(), ct));
+        yield return Read("ViewOtherPeopleReadRepository.QueryOtherPeople", (conn, ct) => ViewOtherPeopleReadRepository.QueryOtherPeople(conn, null, ct));
+        yield return Read("ViewPersistenceReadRepository.QueryAuthorizedContent", (conn, ct) => ViewPersistenceReadRepository.QueryAuthorizedContent(conn, Guid.NewGuid(), "primary", Guid.NewGuid(), ct));
+        yield return Read("ViewSharedContributionStoreRepository.QueryContribution", (conn, ct) => ViewSharedContributionStoreRepository.QueryContribution(conn, Guid.NewGuid(), ct));
+        yield return Read("ViewSharedTransferStoreRepository.QueryTransferFiles", (conn, ct) => ViewSharedTransferStoreRepository.QueryTransferFiles(conn, Guid.NewGuid(), ct));
     }
 
     [Theory]
