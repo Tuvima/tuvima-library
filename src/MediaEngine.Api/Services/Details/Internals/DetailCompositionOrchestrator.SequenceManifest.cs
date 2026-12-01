@@ -21,6 +21,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Details;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
 using SeriesManifestViewDto = MediaEngine.Domain.Models.SeriesManifestViewDto;
@@ -89,22 +90,7 @@ internal sealed partial class DetailCompositionOrchestrator
         }
 
         using var conn = _db.CreateConnection();
-        var rows = await conn.QueryAsync(new CommandDefinition(
-            """
-            SELECT linked_work_id AS LinkedWorkId,
-                   item_label AS ItemLabel,
-                   raw_ordinal AS RawOrdinal,
-                   parsed_ordinal AS ParsedOrdinal,
-                   ordinal_scope_qid AS OrdinalScopeQid,
-                   sort_order AS SortOrder,
-                   membership_scope AS MembershipScope
-            FROM series_manifest_items
-            WHERE series_qid = @seriesQid
-              AND (@mediaType IS NULL OR LOWER(media_type) IN @mediaTypes)
-            ORDER BY COALESCE(sort_order, 999999), COALESCE(item_label, item_qid), item_qid;
-            """,
-            new { seriesQid = normalizedContainerId, mediaType = SeriesMediaTypeName(entityType), mediaTypes = SeriesFamilyTypes(SeriesMediaTypeName(entityType)) },
-            cancellationToken: ct));
+        var rows = await DetailSequenceReadRepository.QueryManifestPositionRowsAsync(conn, normalizedContainerId, SeriesMediaTypeName(entityType), SeriesFamilyTypes(SeriesMediaTypeName(entityType)), ct);
 
         var updated = items.ToList();
         foreach (var row in rows)
@@ -220,45 +206,7 @@ internal sealed partial class DetailCompositionOrchestrator
         CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var exactRows = await conn.QueryAsync<SeriesManifestItemRow>(new CommandDefinition(
-            """
-            SELECT id AS Id,
-                   collection_id AS CollectionId,
-                   series_qid AS SeriesQid,
-                   item_qid AS ItemQid,
-                   item_label AS ItemLabel,
-                   item_description AS ItemDescription,
-                   media_type AS MediaType,
-                   media_kind AS MediaKind,
-                   instance_of_qids_json AS InstanceOfQidsJson,
-                   raw_ordinal AS RawOrdinal,
-                   parsed_ordinal AS ParsedOrdinal,
-                   ordinal_scope_qid AS OrdinalScopeQid,
-                   sort_order AS SortOrder,
-                   publication_date AS PublicationDate,
-                   duration AS Duration,
-                   previous_qid AS PreviousQid,
-                   next_qid AS NextQid,
-                   parent_collection_qid AS ParentCollectionQid,
-                   parent_collection_label AS ParentCollectionLabel,
-                   is_collection AS IsCollection,
-                   is_expanded_from_collection AS IsExpandedFromCollection,
-                   membership_scope AS MembershipScope,
-                   source_properties_json AS SourcePropertiesJson,
-                   relationships_json AS RelationshipsJson,
-                   order_source AS OrderSource,
-                   ownership_state AS OwnershipState,
-                   linked_work_id AS LinkedWorkId,
-                   last_hydrated_at AS LastHydratedAt,
-                   created_at AS CreatedAt,
-                   updated_at AS UpdatedAt
-            FROM series_manifest_items
-            WHERE series_qid = @containerId
-              AND (@mediaType IS NULL OR LOWER(media_type) IN @mediaTypes)
-            ORDER BY COALESCE(sort_order, 999999), COALESCE(item_label, item_qid), item_qid;
-            """,
-            new { containerId, mediaType, mediaTypes = SeriesFamilyTypes(mediaType) },
-            cancellationToken: ct));
+        var exactRows = await DetailSequenceReadRepository.QueryManifestItemsBySeriesAsync(conn, containerId, mediaType, SeriesFamilyTypes(mediaType), ct);
         var exactItems = exactRows.Select(row => row.ToEntity()).ToList();
         if (exactItems.Count > 0)
         {
@@ -273,45 +221,7 @@ internal sealed partial class DetailCompositionOrchestrator
             return seriesItems;
         }
 
-        var rows = await conn.QueryAsync<SeriesManifestItemRow>(new CommandDefinition(
-            """
-            SELECT id AS Id,
-                   collection_id AS CollectionId,
-                   series_qid AS SeriesQid,
-                   item_qid AS ItemQid,
-                   item_label AS ItemLabel,
-                   item_description AS ItemDescription,
-                   media_type AS MediaType,
-                   media_kind AS MediaKind,
-                   instance_of_qids_json AS InstanceOfQidsJson,
-                   raw_ordinal AS RawOrdinal,
-                   parsed_ordinal AS ParsedOrdinal,
-                   ordinal_scope_qid AS OrdinalScopeQid,
-                   sort_order AS SortOrder,
-                   publication_date AS PublicationDate,
-                   duration AS Duration,
-                   previous_qid AS PreviousQid,
-                   next_qid AS NextQid,
-                   parent_collection_qid AS ParentCollectionQid,
-                   parent_collection_label AS ParentCollectionLabel,
-                   is_collection AS IsCollection,
-                   is_expanded_from_collection AS IsExpandedFromCollection,
-                   membership_scope AS MembershipScope,
-                   source_properties_json AS SourcePropertiesJson,
-                   relationships_json AS RelationshipsJson,
-                   order_source AS OrderSource,
-                   ownership_state AS OwnershipState,
-                   linked_work_id AS LinkedWorkId,
-                   last_hydrated_at AS LastHydratedAt,
-                   created_at AS CreatedAt,
-                   updated_at AS UpdatedAt
-            FROM series_manifest_items
-            WHERE parent_collection_qid = @containerId
-              AND (@mediaType IS NULL OR LOWER(media_type) IN @mediaTypes)
-            ORDER BY COALESCE(sort_order, 999999), COALESCE(item_label, item_qid), item_qid;
-            """,
-            new { containerId, mediaType, mediaTypes = SeriesFamilyTypes(mediaType) },
-            cancellationToken: ct));
+        var rows = await DetailSequenceReadRepository.QueryManifestItemsByParentAsync(conn, containerId, mediaType, SeriesFamilyTypes(mediaType), ct);
 
         return rows.Select(row => row.ToEntity()).ToList();
     }

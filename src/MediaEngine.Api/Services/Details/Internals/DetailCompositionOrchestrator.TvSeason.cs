@@ -2,6 +2,7 @@ using Dapper;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Details;
 
 namespace MediaEngine.Api.Services.Details.Internals;
 
@@ -59,19 +60,6 @@ internal sealed partial class DetailCompositionOrchestrator
     private async Task<Guid?> ResolveTvSeasonShowIdAsync(Guid seasonId, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        return await conn.QueryFirstOrDefaultAsync<Guid?>(new CommandDefinition(
-            """
-            -- readiness: detail page of one item opened by id
-            SELECT season.parent_work_id
-            FROM works season
-            WHERE season.id = @seasonId
-              AND season.media_type IN ('TV', 'Videos')
-              AND season.work_kind = 'parent'
-              AND season.parent_work_id IS NOT NULL
-              AND COALESCE(season.is_catalog_only, 0) = 0
-            LIMIT 1;
-            """,
-            new { seasonId = GuidSql.ToBlob(seasonId) },
-            cancellationToken: ct));
+        return await DetailWorkReadRepository.FindTvSeasonShowIdAsync(conn, seasonId, ct);
     }
 }
