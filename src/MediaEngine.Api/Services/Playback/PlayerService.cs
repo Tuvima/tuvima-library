@@ -860,7 +860,7 @@ public sealed class PlayerService
             };
         }
 
-        var manifest = await _playback.BuildManifestAsync(current.AssetId.Value, state.Client, state.ProfileId, ct, connection);
+        var manifest = await _playback.BuildManifestAsync(current.AssetId.Value, state.Client, state.ProfileId, ct, connection, describeOnly: true);
         if (manifest is null)
         {
             return state with { Capabilities = GetCapabilities(), Connection = connection };
@@ -1405,7 +1405,7 @@ public sealed class PlayerService
 
         try
         {
-            var manifest = await _playback.BuildManifestAsync(assetId, "web", profileId, ct);
+            var manifest = await _playback.BuildManifestAsync(assetId, "web", profileId, ct, describeOnly: true);
             if (manifest is null)
             {
                 return item;

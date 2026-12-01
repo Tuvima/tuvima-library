@@ -189,7 +189,7 @@ public sealed class CastSessionServiceTests : IAsyncLifetime
     {
         var assetId = await SeedVideoAsync("subtitles-only.mp4", "h264", "aac", 1080, durationSeconds: 3600);
 
-        var manifest = await _playback.BuildManifestAsync(assetId, "web", forceAdaptive: true, subtitlesOnly: true);
+        var manifest = await _playback.BuildManifestAsync(assetId, "web", forceAdaptive: true, describeOnly: true);
 
         Assert.Null(manifest!.HlsStatus);
         Assert.Null(manifest.HlsUrl);

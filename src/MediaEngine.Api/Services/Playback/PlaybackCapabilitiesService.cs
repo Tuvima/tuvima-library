@@ -87,7 +87,7 @@ public sealed class PlaybackCapabilitiesService
         PlaybackChoices? choices = null,
         int? burnSubtitleStream = null,
         double? startSeconds = null,
-        bool subtitlesOnly = false)
+        bool describeOnly = false)
     {
         var asset = await _assets.FindByIdAsync(assetId, ct);
         if (asset is null)
@@ -236,8 +236,11 @@ public sealed class PlaybackCapabilitiesService
         PlaybackPathDto? playbackPath = decision is { Rung: PlaybackRungs.Direct } ? PlaybackPathBuilder.ForDirect(decision) : null;
         var resume = NormalizeResumePosition(await LoadResumeAsync(assetId, profileId, ct), durationSeconds);
         double? streamStartSeconds = null;
-        // A subtitles-only read (the player asking again while subtitles are being read out of the file) never starts or looks at a conversion.
-        if (recommendedDelivery == PlaybackDeliveryModes.Hls && !subtitlesOnly)
+        // A read that only describes the title (the player asking again while subtitles are being read out of the file, the Engine's own player
+        // state, chapter lists) never starts or looks at a conversion. Only the player's own request for a manifest starts one: a second
+        // start made without what the browser reported chose another method and replaced the viewer's conversion every few seconds
+        // (issues 1475, 1476, 1479).
+        if (recommendedDelivery == PlaybackDeliveryModes.Hls && !describeOnly)
         {
             if (!_ffmpeg.HardwareCapabilities.AdaptiveHlsReady)
             {
