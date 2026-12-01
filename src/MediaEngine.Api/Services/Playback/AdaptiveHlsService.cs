@@ -31,6 +31,12 @@ public sealed class AdaptiveHlsService
     private readonly ConcurrentDictionary<Guid, int> _activeReaders = new();
     private long _lastServedTicks;
     private readonly EncodeSlotGate _encodeSlots;
+    /// <summary>
+    /// Starts that copy the picture (repackaging, converting the sound only) use almost no processor, so they do not wait in line behind
+    /// picture conversions for one of the "Maximum active encodes" slots (issue 1488). They have their own generous limit.
+    /// </summary>
+    private readonly EncodeSlotGate _copySlots = new(() => MaxCopyStarts);
+    internal const int MaxCopyStarts = 8;
     private readonly ConcurrentDictionary<Guid, AdaptiveHlsRunInfo> _runs = new();
     /// <summary>Starts that are running now, so a jump to another point can drop the one the same viewer had (seek-past-prepared-stream D3).</summary>
     private readonly ConcurrentDictionary<Guid, RunningStart> _running = new();
@@ -102,6 +108,11 @@ public sealed class AdaptiveHlsService
         {
             return new AdaptiveHlsPreparation(existing.Id, "failed", existing.LastError, RunFor(existing.Id, existing.RootPath, settings.AdaptiveHls.SegmentSeconds));
         }
+        if (existing is not null)
+        {
+            // A player that asks again for a stream that is still being made (or is waiting for a slot) is still there.
+            _activity?.NoteInterest(existing.Id);
+        }
         if (existing is not null && _preparations.ContainsKey(existing.Id)
             && File.Exists(Path.Combine(existing.RootPath, "master.m3u8")))
         {
@@ -125,6 +136,10 @@ public sealed class AdaptiveHlsService
         await _packages.MarkPreparingAsync(package.Id, ct).ConfigureAwait(false);
 
         await DropOtherStartsAsync(package.Id, assetId, plan.Owner).ConfigureAwait(false);
+        if (existing is null)
+        {
+            await RemoveEarlierCopiesAsync(package.Id, assetId, ct).ConfigureAwait(false);
+        }
         var task = _preparations.GetOrAdd(
             package.Id,
             _ => new Lazy<Task>(() => PreparePackageAsync(package, audioTracks, plan, _lifetime.ApplicationStopping))).Value;
@@ -177,6 +192,46 @@ public sealed class AdaptiveHlsService
                 _logger.LogInformation("Jump: stopping the earlier conversion {PackageId} of asset {AssetId} that started at {Start}s", packageId, assetId, running.StartSeconds);
                 await running.Cancel().ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>A finished streaming copy that was read this recently may belong to a paused viewer, so a new start leaves it alone.</summary>
+    internal static readonly TimeSpan EarlierCopyKeptFor = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// One film keeps one streaming copy: when a new one is started, the film's earlier copies that nobody is reading (an earlier start
+    /// point, an earlier method) are removed, so plays and jumps no longer pile up full-size copies on disk (issue 1478). The copy is only a
+    /// cache; a failure to remove one is logged and the hourly cleanup tries again.
+    /// </summary>
+    private async Task RemoveEarlierCopiesAsync(Guid keepPackageId, Guid assetId, CancellationToken ct)
+    {
+        try
+        {
+            // With two or more players open on the film (one may be paused for a long time), an earlier copy can still be somebody's: it is
+            // left for the daily cleanup.
+            if (_activity is { } activity && activity.OpenPlayers(assetId, DateTimeOffset.UtcNow) > 1)
+            {
+                return;
+            }
+
+            var recent = DateTimeOffset.UtcNow - EarlierCopyKeptFor;
+            foreach (var row in await _packages.ListAsync(ct).ConfigureAwait(false))
+            {
+                if (row.AssetId != assetId || row.Id == keepPackageId || row.Status != "ready" || IsActive(row.Id)
+                    || (DateTimeOffset.TryParse(row.LastAccessed, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var accessed) && accessed > recent))
+                {
+                    continue;
+                }
+
+                DeleteDirectory(row.RootPath);
+                await _packages.DeleteAsync(row.Id, ct).ConfigureAwait(false);
+                _logger.LogInformation("Removed the earlier streaming copy {PackageId} of asset {AssetId} ({Bytes} bytes) because a new one is being made", row.Id, assetId, row.TotalBytes);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Tidying up is best effort and must never fail the Play that asked for the new copy.
+            _logger.LogWarning(ex, "An earlier streaming copy of asset {AssetId} could not be removed; the cleanup pass will try again", assetId);
         }
     }
 
@@ -246,7 +301,7 @@ public sealed class AdaptiveHlsService
 
         _activeReaders.AddOrUpdate(packageId, 1, (_, current) => current + 1);
         Interlocked.Exchange(ref _lastServedTicks, DateTime.UtcNow.Ticks);
-        _activity?.NoteRead(assetId);
+        _activity?.NoteRead(assetId, packageId);
         await _packages.TouchAsync(packageId, ct).ConfigureAwait(false);
         try
         {
@@ -309,9 +364,10 @@ public sealed class AdaptiveHlsService
         Task<(int ExitCode, string Output, string Error)>? firstAudio = null;
         Task<IReadOnlyList<HlsCaption>>? captionTask = null;
         var slotHeld = false;
+        var slots = plan.Decision.CopyVideo ? _copySlots : _encodeSlots;
         try
         {
-            await _encodeSlots.WaitAsync(ct).ConfigureAwait(false);
+            await slots.WaitAsync(ct).ConfigureAwait(false);
             slotHeld = true;
             run.WaitingForSlot = false;
             if (tracked is not null)
@@ -480,7 +536,7 @@ public sealed class AdaptiveHlsService
             _activity?.EndEncode(package.Id);
             if (slotHeld)
             {
-                _encodeSlots.Release();
+                slots.Release();
             }
         }
     }
@@ -601,6 +657,12 @@ public sealed class AdaptiveHlsService
             // When the graphics card encodes it also decodes (frames are copied back for the scaling step), so the processor
             // is not left decoding the source. FFmpeg falls back to software decoding by itself when the card cannot (issue 1082).
             arguments.InsertRange(arguments.IndexOf("-i"), ["-hwaccel", "auto"]);
+            if (encoder == "h264_videotoolbox")
+            {
+                // The Mac's encoder takes the bitrate settings above; Main profile is what phones decode. No "-allow_sw": if the Mac's
+                // encoder cannot start, the run must fail so the restart on the processor happens.
+                arguments.InsertRange(arguments.IndexOf("-c:v") + 2, ["-profile:v", "main"]);
+            }
         }
 
         return await _ffmpeg.RunAsync(arguments, ct).ConfigureAwait(false);
@@ -862,6 +924,7 @@ public sealed class AdaptiveHlsService
             "nvenc" => "h264_nvenc",
             "quicksync" => "h264_qsv",
             "vaapi" => "h264_vaapi",
+            "videotoolbox" => "h264_videotoolbox",
             _ => null,
         };
         var available = mode switch
@@ -869,6 +932,7 @@ public sealed class AdaptiveHlsService
             "nvenc" => hardware.HasNvenc,
             "quicksync" => hardware.HasQuickSync,
             "vaapi" => hardware.HasVaapi,
+            "videotoolbox" => hardware.HasVideoToolbox,
             _ => hardware.PreferredEncoder != "libx264",
         };
         if (available)
@@ -1125,6 +1189,9 @@ public sealed class EncodeSlotGate(Func<int> limit)
 {
     private readonly object _gate = new();
     private int _active;
+
+    /// <summary>How many may run at once right now.</summary>
+    public int Limit => Math.Max(1, limit());
 
     public async Task WaitAsync(CancellationToken ct)
     {

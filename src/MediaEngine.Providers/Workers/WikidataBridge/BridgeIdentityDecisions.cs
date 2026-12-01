@@ -4,11 +4,24 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using Microsoft.Extensions.Logging;
+using static MediaEngine.Providers.Workers.WikidataBridge.BridgeJobRules;
 
-namespace MediaEngine.Providers.Workers;
+namespace MediaEngine.Providers.Workers.WikidataBridge;
 
-public sealed partial class WikidataBridgeWorker
+/// <summary>What the matcher keeps from outside the lookup: the Wikidata ID an owned book hands to its audiobook, and what a person linked, removed or turned down.</summary>
+public sealed class BridgeIdentityDecisions
 {
+    private readonly IItemCanonicalRepository _itemCanonical;
+    private readonly ILogger<WikidataBridgeWorker> _logger;
+
+    public BridgeIdentityDecisions(
+        IItemCanonicalRepository itemCanonical,
+        ILogger<WikidataBridgeWorker> logger)
+    {
+        _itemCanonical = itemCanonical;
+        _logger = logger;
+    }
+
     /// <summary>
     /// Reads the hand-off the retail stage leaves on the job itself for an audiobook that took the Wikidata ID
     /// of an owned, confirmed book. It is the job's resolved QID, set before the job reaches this stage and
@@ -86,7 +99,7 @@ public sealed partial class WikidataBridgeWorker
     }
 
     /// <summary>Applies a person's decision to a job: keep their link, or skip the lookup when they removed it; note the items to never align to.</summary>
-    private void ApplyPersonDecision(JobContext ctx, PersonWikidataDecision decision)
+    internal void ApplyPersonDecision(BridgeJobContext ctx, PersonWikidataDecision decision)
     {
         ctx.RejectedQids = decision.RejectedQids;
         if (decision.LinkedQid is { } linked)
@@ -103,7 +116,7 @@ public sealed partial class WikidataBridgeWorker
     }
 
     /// <summary>Drops a resolved item the person turned down, with the claims that carried it, so the job ends as unresolved instead.</summary>
-    private void DropRejectedQid(JobContext ctx)
+    internal void DropRejectedQid(BridgeJobContext ctx)
     {
         if (ctx.ResolvedQid is not { } qid || !ctx.RejectedQids.Contains(qid))
         {
@@ -121,7 +134,7 @@ public sealed partial class WikidataBridgeWorker
     }
 
     /// <summary>Finalizes the job with the Wikidata item a person linked, as the owned-book hand-off does for its own: no lookup runs.</summary>
-    private void ApplyPersonLinked(JobContext ctx, string qid)
+    private void ApplyPersonLinked(BridgeJobContext ctx, string qid)
     {
         ctx.ResolvedQid = qid;
         ctx.MatchedBy = QidResolutionMethods.PersonLinked;
@@ -137,7 +150,7 @@ public sealed partial class WikidataBridgeWorker
     /// Finalises the job with the Wikidata ID already chosen from the owned book, exactly as the sibling
     /// step does after a match. The caller skips the bridge-ID and text lookups for this job.
     /// </summary>
-    private void ApplyOwnedBookHandoff(JobContext ctx, string qid)
+    internal void ApplyOwnedBookHandoff(BridgeJobContext ctx, string qid)
     {
         ctx.ResolvedQid = qid;
         ctx.MatchedBy = QidResolutionMethods.OwnedBookNoRetail;

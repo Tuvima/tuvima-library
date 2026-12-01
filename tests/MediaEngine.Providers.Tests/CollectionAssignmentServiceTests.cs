@@ -432,13 +432,14 @@ public sealed class CollectionAssignmentServiceTests
 
     private static string ReadWorkerSource(string workerName)
     {
+        // The Wikidata matcher's steps live in their own folder (health pass WP20 part 3).
         var facade = GetRepoFilePath($@"src/MediaEngine.Providers/Workers/{workerName}.cs");
-        var internals = GetRepoFilePath(@"src/MediaEngine.Providers/Workers/Internals");
+        var parts = GetRepoFilePath(@"src/MediaEngine.Providers/Workers/WikidataBridge");
         return string.Join(
             Environment.NewLine,
             new[] { facade }
                 .Concat(Directory
-                    .GetFiles(internals, $"{workerName}.*.cs")
+                    .GetFiles(parts, "*.cs")
                     .Order(StringComparer.Ordinal))
                 .Select(File.ReadAllText));
     }

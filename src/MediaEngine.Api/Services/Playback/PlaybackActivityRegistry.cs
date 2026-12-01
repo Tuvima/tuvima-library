@@ -43,11 +43,21 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         }
     }
 
-    /// <summary>A viewer's player read a piece of the stream for this video.</summary>
-    public void NoteRead(Guid assetId)
+    /// <summary>How long after a player says it closed its conversions keep running, in case the same player is only restarting the film.</summary>
+    internal static readonly TimeSpan StopAfterClose = TimeSpan.FromSeconds(14);
+
+    /// <summary>
+    /// A viewer's player read a piece of the stream for this video. <paramref name="encodeId"/> names the conversion whose stream it was, so a
+    /// leftover conversion of the same film that nobody reads is not kept alive by the one being watched (issue 1477).
+    /// </summary>
+    public void NoteRead(Guid assetId, Guid? encodeId = null)
     {
         var now = clock.GetUtcNow();
         _lastReadByAsset[assetId] = now.UtcTicks;
+        if (encodeId is { } readId && _encodes.TryGetValue(readId, out var read))
+        {
+            read.LastReadAt = now;
+        }
         // A session the Engine recorded itself (the player's own reports never arrived) stays alive while its stream is being read.
         foreach (var id in _engineRecorded.Keys)
         {
@@ -55,6 +65,18 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
             {
                 _watches[id] = watch with { State = PlaybackTelemetryStates.Playing, LastObservedAt = now };
             }
+        }
+    }
+
+    /// <summary>
+    /// A player asked again for a conversion that is not ready yet (it is waiting for a slot, or still preparing). A person looking at the
+    /// waiting screen counts as watching, so their place in line is kept for as long as their player keeps asking (issue 1487).
+    /// </summary>
+    public void NoteInterest(Guid encodeId)
+    {
+        if (_encodes.TryGetValue(encodeId, out var wanted))
+        {
+            wanted.LastReadAt = clock.GetUtcNow();
         }
     }
 
@@ -95,14 +117,65 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         Changed?.Invoke();
     }
 
-    /// <summary>A player session ended (stopped, closed, replaced).</summary>
+    /// <summary>
+    /// A player session ended (stopped, closed, replaced). When that was the last session on the film, its conversions are marked as closed:
+    /// they stop a few seconds later unless a player reads them again (the same player restarting the film), instead of running on for the
+    /// whole grace period (issue 1477).
+    /// </summary>
     public void CloseWatch(Guid playerSessionId)
     {
         _engineRecorded.TryRemove(playerSessionId, out _);
-        if (_watches.TryRemove(playerSessionId, out _))
+        if (_watches.TryRemove(playerSessionId, out var closed))
         {
+            var now = clock.GetUtcNow();
+            if (!_watches.Values.Any(other => other.AssetId == closed.AssetId))
+            {
+                _lastReadByAsset.TryRemove(closed.AssetId, out _);
+                foreach (var encode in _encodes.Values)
+                {
+                    if (encode.Kind == PlayingNowKinds.PlaybackEncode && encode.AssetId == closed.AssetId)
+                    {
+                        encode.LastReadAt = null;
+                        encode.ViewerClosedAt = now;
+                    }
+                }
+            }
+
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// A player said it closed this film. Every session of that profile on the film is dropped, and when nobody else has the film open its
+    /// conversions are marked as closed. Another device of the same profile still watching the film reports and reads again within
+    /// seconds, which keeps its conversion.
+    /// </summary>
+    public void ClosePlayersOf(Guid profileId, Guid assetId)
+    {
+        foreach (var watch in _watches.Values)
+        {
+            if (watch.ProfileId == profileId && watch.AssetId == assetId)
+            {
+                _engineRecorded.TryRemove(watch.PlayerSessionId, out _);
+                _watches.TryRemove(watch.PlayerSessionId, out _);
+            }
+        }
+
+        if (!_watches.Values.Any(other => other.AssetId == assetId))
+        {
+            var now = clock.GetUtcNow();
+            _lastReadByAsset.TryRemove(assetId, out _);
+            foreach (var encode in _encodes.Values)
+            {
+                if (encode.Kind == PlayingNowKinds.PlaybackEncode && encode.AssetId == assetId && encode.ViewerClosedAt is null)
+                {
+                    encode.LastReadAt = null;
+                    encode.ViewerClosedAt = now;
+                }
+            }
+        }
+
+        Changed?.Invoke();
     }
 
     public IReadOnlyList<EncodeEntry> Encodes => [.. _encodes.Values];
@@ -128,6 +201,37 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         return false;
     }
 
+    /// <summary>
+    /// True while somebody is watching this conversion: its own stream was read (or asked for) just now, or a player is open on the film
+    /// and this is the conversion that player used last. With two conversions of one film and one viewer, only the one being read counts;
+    /// the other is a leftover (an abandoned jump, an earlier method) and stops after the grace period.
+    /// </summary>
+    public bool HasViewer(EncodeEntry encode, DateTimeOffset now, TimeSpan pausedFor)
+    {
+        if (encode.LastReadAt is { } read && now - read < ReadFreshFor)
+        {
+            return true;
+        }
+
+        var viewers = _watches.Values.Count(watch => watch.AssetId == encode.AssetId && IsLive(watch, now, pausedFor));
+        if (viewers == 0)
+        {
+            return false;
+        }
+
+        // One conversion is kept per open player: the ones used most recently.
+        var used = encode.LastReadAt ?? encode.StartedAt;
+        var newer = _encodes.Values.Count(other => other.Id != encode.Id && other.Kind == PlayingNowKinds.PlaybackEncode
+            && other.AssetId == encode.AssetId && !other.IsStopping && (other.LastReadAt ?? other.StartedAt) > used
+            // A conversion nobody ever read is a leftover once it is no longer brand new: it does not take a viewer's place.
+            && (other.LastReadAt is not null || now - other.StartedAt < ReadFreshFor));
+        return newer < viewers;
+    }
+
+    /// <summary>How many players are open on this film, counting any that paused within the last day (the longest paused allowance).</summary>
+    public int OpenPlayers(Guid assetId, DateTimeOffset now) =>
+        _watches.Values.Count(watch => watch.AssetId == assetId && IsLive(watch, now, TimeSpan.FromDays(1)));
+
     /// <summary>Whether a session still counts as watching: playing within a short silence, or paused within the paused allowance.</summary>
     public static bool IsLive(WatchEntry watch, DateTimeOffset now, TimeSpan pausedFor) =>
         watch.State == PlaybackTelemetryStates.Paused
@@ -148,17 +252,86 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
                 continue;
             }
 
-            if (HasViewer(encode.AssetId, now, pausedFor))
+            if (encode.ViewerClosedAt is { } closedAt)
+            {
+                // The film's last player closed. Requests that were already on their way when it closed (a piece of the stream, one more
+                // progress report) arrive a moment later and must not bring the conversion back to life: only a read or a report that
+                // comes clearly after the close means someone opened the film again (issue 1477).
+                if (ReopenedAfter(encode, closedAt, now, pausedFor))
+                {
+                    encode.LastViewerAt = now;
+                    encode.ViewerClosedAt = null;
+                }
+                else if (!encode.IsStopping && now - closedAt >= StopAfterClose)
+                {
+                    due.Add(encode);
+                }
+
+                continue;
+            }
+
+            if (HasViewer(encode, now, pausedFor))
             {
                 encode.LastViewerAt = now;
             }
-            else if (now - encode.LastViewerAt >= grace && !encode.IsStopping)
+            else if (PlayerWentSilent(encode, now))
+            {
+                // A player that was playing stopped reporting and stopped reading (the tab was closed, the device went to sleep): that is a
+                // close nobody announced, so the conversion stops a few seconds from now instead of running out the whole grace period.
+                encode.ViewerClosedAt = now;
+            }
+            else if (!encode.IsStopping && now - encode.LastViewerAt >= grace)
             {
                 due.Add(encode);
             }
         }
 
         return due;
+    }
+
+    /// <summary>How long after a close a read or a report still counts as one that was already on its way.</summary>
+    internal static readonly TimeSpan InFlightAfterClose = TimeSpan.FromSeconds(3);
+
+    private bool ReopenedAfter(EncodeEntry encode, DateTimeOffset closedAt, DateTimeOffset now, TimeSpan pausedFor)
+    {
+        var after = closedAt + InFlightAfterClose;
+        if (encode.LastReadAt is { } read && read > after && now - read < ReadFreshFor)
+        {
+            return true;
+        }
+
+        return _watches.Values.Any(watch => watch.AssetId == encode.AssetId && watch.LastObservedAt > after && IsLive(watch, now, pausedFor));
+    }
+
+    /// <summary>
+    /// True when this film's only players were playing and have gone quiet: no report within the playing silence and no read of this
+    /// conversion. A paused player is different: it keeps its paused allowance.
+    /// </summary>
+    private bool PlayerWentSilent(EncodeEntry encode, DateTimeOffset now)
+    {
+        var any = false;
+        foreach (var watch in _watches.Values)
+        {
+            if (watch.AssetId != encode.AssetId)
+            {
+                continue;
+            }
+
+            // A player that was last heard from before this conversion began is not this conversion's viewer.
+            if (watch.LastObservedAt < encode.StartedAt)
+            {
+                continue;
+            }
+
+            if (watch.State != PlaybackTelemetryStates.Playing || now - watch.LastObservedAt < PlayingStaleAfter)
+            {
+                return false;
+            }
+
+            any = true;
+        }
+
+        return any;
     }
 
     /// <summary>
@@ -176,7 +349,7 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
 
         return [.. _encodes.Values
             .Where(e => e.Kind == PlayingNowKinds.PlaybackEncode && !e.WaitingForSlot && !e.IsStopping
-                && !HasViewer(e.AssetId, now, pausedFor) && now - e.LastViewerAt >= idleFor)
+                && !HasViewer(e, now, pausedFor) && now - e.LastViewerAt >= idleFor)
             .OrderBy(e => e.LastViewerAt)
             .Take(waiting)];
     }
@@ -207,7 +380,7 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         var stopped = 0;
         foreach (var encode in _encodes.Values)
         {
-            if (encode.Kind == PlayingNowKinds.PlaybackEncode && !encode.IsStopping && !HasViewer(encode.AssetId, now, pausedFor))
+            if (encode.Kind == PlayingNowKinds.PlaybackEncode && !encode.IsStopping && !HasViewer(encode, now, pausedFor))
             {
                 await StopEntryAsync(encode).ConfigureAwait(false);
                 stopped++;
@@ -229,6 +402,12 @@ public sealed class EncodeEntry(Guid id, string kind, Guid assetId, Func<Task> s
     public Func<Task> Stop { get; } = stop;
     public DateTimeOffset StartedAt { get; } = startedAt;
     public DateTimeOffset LastViewerAt { get; internal set; } = startedAt;
+
+    /// <summary>When a player last read this conversion's own stream, or asked for it while it was not ready; null when never (or since its player closed).</summary>
+    public DateTimeOffset? LastReadAt { get; internal set; }
+
+    /// <summary>When the last player on this film said it closed; cleared as soon as someone watches again.</summary>
+    public DateTimeOffset? ViewerClosedAt { get; internal set; }
     public volatile bool WaitingForSlot;
     public volatile bool IsStopping;
     public string Step { get; set; } = PlayingNowSteps.Preparing;

@@ -14,6 +14,9 @@ public sealed record HardwareCapabilities
     /// <summary>AMD/Intel VAAPI encoder available (Linux).</summary>
     public bool HasVaapi { get; init; }
 
+    /// <summary>The Mac's built-in video encoder (VideoToolbox) available.</summary>
+    public bool HasVideoToolbox { get; init; }
+
     /// <summary>
     /// The preferred encoder name for FFmpeg based on detected hardware.
     /// Defaults to <c>libx264</c> (software) when no hardware encoder is found.

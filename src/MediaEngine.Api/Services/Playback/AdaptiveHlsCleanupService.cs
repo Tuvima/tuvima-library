@@ -79,6 +79,9 @@ public sealed class AdaptiveHlsCleanupService(
         }
     }
 
+    /// <summary>How long a streaming copy stays on disk after it was last read.</summary>
+    internal static readonly TimeSpan StreamingCopyKeptFor = TimeSpan.FromHours(24);
+
     internal async Task CleanupAsync(CancellationToken ct = default)
     {
         var settings = configuration.LoadTranscoding();
@@ -95,7 +98,10 @@ public sealed class AdaptiveHlsCleanupService(
         var rows = await packages.ListAsync(ct).ConfigureAwait(false);
         var limitBytes = Math.Max(1L, settings.ShadowStorageLimitGb) * 1024L * 1024L * 1024L;
         var totalBytes = rows.Where(row => row.Status == "ready").Sum(row => Math.Max(0, row.TotalBytes));
-        var cutoff = DateTimeOffset.UtcNow.AddDays(-Math.Max(1, settings.VariantRetentionDays));
+        // A streaming copy is only a cache that is quick to make again, so it goes a day after it was last watched (issue 1478); the
+        // retention setting still decides when it is shorter, and offline copies keep their own expiry below.
+        var retention = TimeSpan.FromDays(Math.Max(1, settings.VariantRetentionDays));
+        var cutoff = DateTimeOffset.UtcNow - (retention < StreamingCopyKeptFor ? retention : StreamingCopyKeptFor);
 
         foreach (var row in rows)
         {

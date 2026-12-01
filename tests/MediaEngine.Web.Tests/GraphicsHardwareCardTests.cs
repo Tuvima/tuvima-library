@@ -105,6 +105,18 @@ public sealed class GraphicsHardwareCardTests : AsyncBunitContext
     }
 
     [Fact]
+    public void NoGraphicsEncodingOnAMac_TalksAboutAppleVideoEncoderNotAGraphicsCard()
+    {
+        _current = new GraphicsHardwareDto { Outcome = GraphicsHardwareOutcomes.None, ServerIsMac = true };
+
+        var cut = Render<GraphicsHardwareCard>();
+
+        Assert.Equal("No Apple video encoder found. Library uses the processor.", cut.Find("[data-graphics-hardware-headline]").TextContent.Trim());
+        Assert.Contains("Nothing to fix unless you expect Apple's video encoder here.", cut.Markup.Replace("&#39;", "'"));
+        Assert.DoesNotContain("graphics card", cut.Markup, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void ProcessorOnlyChosen_SaysSoBesideAWorkingCard()
     {
         _current = Works(processorOnly: true);
