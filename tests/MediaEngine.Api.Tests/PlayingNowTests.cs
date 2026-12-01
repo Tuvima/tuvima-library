@@ -148,7 +148,83 @@ public sealed class PlayingNowTests : IDisposable
         await service.TickAsync();
         Assert.Equal(0, stopped);
 
-        _clock.Advance(TimeSpan.FromSeconds(6));
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await service.TickAsync();
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task Tick_StopsAClosedFilmsEncode_EvenWhenARequestAlreadyOnItsWayArrivesJustAfterTheClose()
+    {
+        var stopped = 0;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped++; return Task.CompletedTask; });
+        encode.WaitingForSlot = false;
+        var service = Service();
+        var watch = Watch(asset, PlaybackTelemetryStates.Playing);
+        _registry.ObserveWatch(watch);
+        _registry.NoteRead(asset, encode.Id);
+        await service.TickAsync();
+
+        _registry.CloseWatch(watch.PlayerSessionId);
+        // One more piece of the stream and one more progress report were already on their way when the film closed.
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _registry.NoteRead(asset, encode.Id);
+        _registry.ObserveWatch(Watch(asset, PlaybackTelemetryStates.Playing));
+        await service.TickAsync();
+        Assert.Equal(0, stopped);
+
+        _clock.Advance(TimeSpan.FromSeconds(14));
+        await service.TickAsync();
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task Tick_StopsAnEncodeSoonAfterItsPlayingViewerGoesSilent_AsWhenTheTabIsClosed()
+    {
+        var stopped = 0;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped++; return Task.CompletedTask; });
+        encode.WaitingForSlot = false;
+        var service = Service();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _registry.ObserveWatch(Watch(asset, PlaybackTelemetryStates.Playing));
+        _registry.NoteRead(asset, encode.Id);
+        await service.TickAsync();
+
+        // No report and no read for longer than a playing film is ever silent: the player has gone.
+        _clock.Advance(PlaybackActivityRegistry.PlayingStaleAfter + TimeSpan.FromSeconds(1));
+        await service.TickAsync();
+        Assert.Equal(0, stopped);
+
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        await service.TickAsync();
+        Assert.Equal(1, stopped);
+    }
+
+    [Fact]
+    public async Task ClosingAFilmByProfile_StopsItsEncode_AndAnotherProfileStillWatchingKeepsIt()
+    {
+        var stopped = 0;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped++; return Task.CompletedTask; });
+        encode.WaitingForSlot = false;
+        var service = Service();
+        var mine = Watch(asset, PlaybackTelemetryStates.Playing);
+        var theirs = Watch(asset, PlaybackTelemetryStates.Playing) with { ProfileId = Guid.NewGuid() };
+        _registry.ObserveWatch(mine);
+        _registry.ObserveWatch(theirs);
+        _registry.NoteRead(asset, encode.Id);
+        await service.TickAsync();
+
+        _registry.ClosePlayersOf(mine.ProfileId, asset);
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        _registry.ObserveWatch(theirs with { LastObservedAt = _clock.GetUtcNow() });
+        await service.TickAsync();
+        Assert.Equal(0, stopped);
+
+        _registry.ClosePlayersOf(theirs.ProfileId, asset);
+        _clock.Advance(TimeSpan.FromSeconds(15));
         await service.TickAsync();
         Assert.Equal(1, stopped);
     }

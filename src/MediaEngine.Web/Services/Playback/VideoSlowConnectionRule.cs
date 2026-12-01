@@ -34,6 +34,30 @@ public static class VideoSlowConnectionRule
     }
 
     /// <summary>
+    /// True when the adaptive player gave up because pieces of the film arrived too slowly (a timeout, or a stall it could not get past).
+    /// That is the connection, not the file: the film is restarted with a smaller picture instead of being called unplayable, and the
+    /// Engine is not told that this kind of file cannot be played here.
+    /// </summary>
+    public static bool IsSlowLinkError(string? detail) =>
+        !string.IsNullOrWhiteSpace(detail)
+        && (detail.Contains("TimeOut", StringComparison.OrdinalIgnoreCase) || detail.Contains("Stall", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The speed to tell the Engine after such an error: the player's own estimate, but never more than a little over half the film's
+    /// bitrate, because the estimate is taken from the pieces that did arrive and the link has just shown it cannot carry the film.
+    /// </summary>
+    public static double? SpeedAfterSlowLinkError(double? hlsMbps, int? streamBitrateKbps)
+    {
+        if (streamBitrateKbps is not > 0)
+        {
+            return null;
+        }
+
+        var ceiling = streamBitrateKbps.Value / KilobitsPerMegabit * 0.6;
+        return hlsMbps is > 0 && double.IsFinite(hlsMbps.Value) ? Math.Min(hlsMbps.Value, ceiling) : ceiling;
+    }
+
+    /// <summary>
     /// True when a restart can give a smaller picture: the speed is known, the film's bitrate is known, the speed is below the film's
     /// bitrate (at or above it there is nothing to gain), and the last restart for this film (null when there was none) was long enough ago.
     /// </summary>

@@ -27,6 +27,7 @@ public sealed class PlaybackVideoSessionLifecycleTests
         Assert.Equal(PlayerCommands.Stop, stop.Command);
         // The stop names the film this player showed, so the Engine can ignore it once another device or film holds the player.
         Assert.NotNull(stop.QueueItemId);
+        Assert.NotNull(stop.AssetId);
         Assert.False(playback.IsVideoMode);
         Assert.Empty(playback.Queue);
     }

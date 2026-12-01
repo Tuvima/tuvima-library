@@ -348,6 +348,26 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.True(PlayerService.StopIsForSomethingGone(state, Stop("device-a", Guid.NewGuid())));
         // A remote control names no item and still stops the holder.
         Assert.False(PlayerService.StopIsForSomethingGone(state, Stop("remote", null)));
+        // A closing player that names its film leaves the shared player alone when a different film is on it.
+        Assert.True(PlayerService.StopIsForSomethingGone(state, new PlayerCommandRequestDto { DeviceId = "device-a", Command = PlayerCommands.Stop, AssetId = Guid.NewGuid() }));
+    }
+
+    [Fact]
+    public void AClosingPlayer_StopsCountingAsItsFilmsViewer_UnlessAnotherDeviceHoldsThatFilm()
+    {
+        var film = Guid.NewGuid();
+        var state = new PlayerStateDto
+        {
+            DeviceId = "device-a",
+            CurrentItem = new PlayerQueueItemDto { QueueItemId = Guid.NewGuid(), AssetId = film },
+        };
+        PlayerCommandRequestDto Close(string device, Guid asset) => new() { DeviceId = device, Command = PlayerCommands.Stop, AssetId = asset };
+
+        Assert.True(PlayerService.ClosingPlayerLeavesItsFilm(state, Close("device-a", film)));
+        // Device-a is on this film (perhaps paused and silent): device-b closing its old player must not end device-a's conversion.
+        Assert.False(PlayerService.ClosingPlayerLeavesItsFilm(state, Close("device-b", film)));
+        // Device-b closes a different film from the one on the shared player: that film has lost its viewer.
+        Assert.True(PlayerService.ClosingPlayerLeavesItsFilm(state, Close("device-b", Guid.NewGuid())));
     }
 
     [Fact]

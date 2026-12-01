@@ -105,6 +105,14 @@ export function attach(host, video, owner) {
     state.source = source;
     states.set(host, state);
 }
+// What the player knows when the video element reports an error: the adaptive player's own reason, and its speed estimate.
+export function errorSample(host) {
+    const state = states.get(host), video = state?.video; if (!video) return null;
+    const hls = video._tuvimaHls;
+    // The reason is read once: a later error on this element must not be mistaken for the one before it.
+    const detail = video.dataset.playbackError || null; delete video.dataset.playbackError;
+    return { detail, hlsMbps: hls && Number.isFinite(hls.bandwidthEstimate) && hls.bandwidthEstimate > 0 ? hls.bandwidthEstimate / 1e6 : null };
+}
 export function bindSource(host, profile, work, asset, request) {
     const state = states.get(host); if (!state) return;
     if (state.binding?.asset !== asset || state.binding?.request !== Number(request) || state.binding?.profile !== profile) { state.last = clock(); state.tracker?.reset(clock()); }
