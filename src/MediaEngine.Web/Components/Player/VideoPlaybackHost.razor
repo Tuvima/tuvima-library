@@ -1786,7 +1786,11 @@
             Playback.UpdateTransportState(isPlaying: false);
         await Playback.ReportHeartbeatAsync(force: true);
         if (!IsCurrentClose()) return;
-        if (!await JS.InvokeAsync<bool>("listenPlayback.releaseMedia", _videoRef, capturedAsset, capturedRequest) || !IsCurrentClose()) return;
+        var released = await JS.InvokeAsync<bool>("listenPlayback.releaseMedia", _videoRef, capturedAsset, capturedRequest);
+        if (!IsCurrentClose()) return;
+        // A film that never got a stream (it failed, or is still being prepared) has nothing in the video element to release, so the element
+        // saying "not this film" is no reason to leave the session open: Close must always close it (issue 1481).
+        if (!released && !string.IsNullOrWhiteSpace(Playback.CurrentBrowserStreamUrl)) return;
         if (Playback.CurrentItem?.AssetId is Guid assetId)
         {
             Activity.ClearVideoPlayback(assetId);
