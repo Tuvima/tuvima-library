@@ -177,8 +177,9 @@ public static class PlaybackLadder
         var sizeOk = !(profile.MaxHeight.HasValue && height > profile.MaxHeight.Value);
 
         // A player that measured itself says which codecs it plays at 10 bits; a codec it did not list there is not played as it is.
-        var tenBitOk = !tenBit || input.TenBitVideoCodecs is null || video.Length == 0
-            || input.TenBitVideoCodecs.Contains(video, StringComparer.OrdinalIgnoreCase);
+        // A player that did not measure is never sent 10-bit H.264 as it is: televisions and phones show no picture for it (issue 1504).
+        var tenBitOk = !tenBit || video.Length == 0
+            || (input.TenBitVideoCodecs?.Contains(video, StringComparer.OrdinalIgnoreCase) ?? video != "h264");
         var pictureOk = videoListed && sizeOk && tenBitOk;
         var audioOk = audio.Length == 0 || profile.SupportedAudioCodecs.Count == 0
             || profile.SupportedAudioCodecs.Contains(audio, StringComparer.OrdinalIgnoreCase);

@@ -241,7 +241,7 @@ settings, Chapters, Lyrics), paused details, the end card and the Find another w
 Cancel, or with Autoplay off) closes on a second Cancel or Back, as on the iPhone, so Back is never trapped. A held
 arrow repeats; a swipe on the touch surface moves focus; Rewind and Fast-forward come from remotes that have them.
 
-Gaps for **Apple TV**: it has been run on the tvOS 27.2 simulator (connect, pairing, Home, a film and its panels) but not on a television; no queue, so one song plays at a
+Gaps for **Apple TV**: it has been run on the tvOS 27.2 simulator (connect, pairing, Home, a film and its panels, and a set of test clips in every common format: see `engineering/validation/batch.md`) but not on a television; an MP4 whose HEVC picture is labelled hev1 shows no picture (issue 1507), a 4K HDR film repackaged from an MKV was refused by the simulator (issue 1510), and AirPlay of a converted film cannot work because the other device cannot send this app's sign-in; no queue, so one song plays at a
 time (Shuffle only shows its state, Repeat replays the song, music Next is dimmed); no Lessons list or Homework block
 (no route returns them); an audiobook has Chapters only (no Speed, Sleep timer or Bookmarks tool, as on Android TV);
 picture subtitles are not listed; no hidden-title (Spoilers) rule; the home and outside address are not switched
