@@ -123,10 +123,11 @@ public sealed class PlaybackCapacityBenchmarkTests : IDisposable
 
     private PlaybackCapacityBenchmark Benchmark(FastFfmpeg ffmpeg, out MediaEngine.Storage.ConfigurationDirectoryLoader loader)
     {
+        ffmpeg.Clock = new SteppedClock();
         Directory.CreateDirectory(_root);
         loader = _loader = new MediaEngine.Storage.ConfigurationDirectoryLoader(Path.Combine(_root, "config"));
         loader.SaveTranscoding(new TranscodingSettings { HardwareAcceleration = "none" });
-        return new PlaybackCapacityBenchmark(ffmpeg, loader, new MediaEngine.Domain.Services.TuvimaDataPaths(Path.Combine(_root, "data")), TimeProvider.System, NullLogger<PlaybackCapacityBenchmark>.Instance);
+        return new PlaybackCapacityBenchmark(ffmpeg, loader, new MediaEngine.Domain.Services.TuvimaDataPaths(Path.Combine(_root, "data")), ffmpeg.Clock, NullLogger<PlaybackCapacityBenchmark>.Instance);
     }
 
     public void Dispose()
@@ -138,20 +139,35 @@ public sealed class PlaybackCapacityBenchmarkTests : IDisposable
         }
     }
 
-    /// <summary>A video tool that answers every test conversion at once, optionally failing the 4K ones.</summary>
+    /// <summary>A clock that only moves when a fake conversion advances it, so measured speeds never depend on how busy the machine is.</summary>
+    private sealed class SteppedClock : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => Interlocked.Read(ref _ticks);
+
+        public void Advance(TimeSpan by) => Interlocked.Add(ref _ticks, by.Ticks);
+    }
+
+    /// <summary>A video tool that answers every test conversion at once, optionally failing the 4K ones. Each one takes a fixed quarter of a second on the stepped clock (32 times faster than playback).</summary>
     private sealed class FastFfmpeg(bool failFourK) : IFFmpegService
     {
         public bool Available { get; init; } = true;
+        public SteppedClock Clock { get; set; } = new();
         public string? FfmpegPath => null;
         public string? FfprobePath => null;
         public bool IsAvailable => Available;
         public HardwareCapabilities HardwareCapabilities { get; } = new();
         public Task<MediaProbeResult?> ProbeAsync(string filePath, CancellationToken ct = default) => Task.FromResult<MediaProbeResult?>(null);
 
-        public async Task<(int ExitCode, string Output, string Error)> RunAsync(string arguments, CancellationToken ct = default)
+        public Task<(int ExitCode, string Output, string Error)> RunAsync(string arguments, CancellationToken ct = default)
         {
-            await Task.Delay(2, ct);
-            return failFourK && arguments.Contains("3840x2160", StringComparison.Ordinal) ? (1, string.Empty, "too big") : (0, string.Empty, string.Empty);
+            ct.ThrowIfCancellationRequested();
+            Clock.Advance(TimeSpan.FromMilliseconds(250));
+            var answer = failFourK && arguments.Contains("3840x2160", StringComparison.Ordinal) ? (1, string.Empty, "too big") : (0, string.Empty, string.Empty);
+            return Task.FromResult(answer);
         }
     }
 }

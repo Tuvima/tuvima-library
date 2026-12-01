@@ -1,5 +1,4 @@
 using System.Globalization;
-using Dapper;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Editing;
@@ -13,6 +12,7 @@ using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.EditSession;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Api.Services.EditSession;
@@ -129,7 +129,7 @@ public sealed class EditorHeaderReadService(
     private MatchRead ReadMatch(Family family, string kind)
     {
         using var connection = db.CreateConnection();
-        var workKind = connection.QueryFirstOrDefault<string>("SELECT work_kind FROM works WHERE id = @id;", new { id = family.Current.EntityId }) ?? string.Empty;
+        var workKind = EditorHeaderReadRepository.QueryWorkKind(connection, family.Current.EntityId) ?? string.Empty;
         var read = EditorProviderMatchReader
             .ReadSources(connection, family.MediaType, family.Root.EntityId, [new EditorProviderMatchReader.Item(family.Current.EntityId, workKind)])
             .GetValueOrDefault(family.Current.EntityId);
@@ -138,7 +138,7 @@ public sealed class EditorHeaderReadService(
         var collectionMatched = read.Source is not null;
         if (!collectionMatched && family.HasFamily && family.Root.EntityId != family.Current.EntityId)
         {
-            var rootWorkKind = connection.QueryFirstOrDefault<string>("SELECT work_kind FROM works WHERE id = @id;", new { id = family.Root.EntityId }) ?? string.Empty;
+            var rootWorkKind = EditorHeaderReadRepository.QueryWorkKind(connection, family.Root.EntityId) ?? string.Empty;
             collectionMatched = EditorProviderMatchReader
                 .ReadSources(connection, family.MediaType, family.Root.EntityId, [new EditorProviderMatchReader.Item(family.Root.EntityId, rootWorkKind)])
                 .GetValueOrDefault(family.Root.EntityId).Source is not null;
@@ -333,9 +333,7 @@ public sealed class EditorHeaderReadService(
     private MediaEditorNavigatorNodeEnvelope ReadSingleNode(Guid workId, string mediaType)
     {
         using var connection = db.CreateConnection();
-        var title = connection.QueryFirstOrDefault<string>("""
-            SELECT value FROM canonical_values WHERE entity_id = @workId AND key = 'title' ORDER BY last_scored_at DESC LIMIT 1;
-            """, new { workId }) ?? string.Empty;
+        var title = EditorHeaderReadRepository.QueryTitle(connection, workId) ?? string.Empty;
         var kind = mediaType switch
         {
             "Books" => "book",
@@ -796,46 +794,29 @@ public sealed class EditorHeaderReadService(
 
         // Four small reads by id (the work's own values, its representative file, that file's length and values), joined here, so a 50-row
         // page never multiplies the work's values by the file's values inside the data store.
-        var blobs = ids.Select(GuidSql.ToBlob).ToArray();
         using var connection = db.CreateConnection();
-        var ordinals = connection.Query<(Guid WorkId, long? Ordinal)>(
-            "SELECT id AS WorkId, CAST(ordinal AS INTEGER) AS Ordinal FROM works WHERE id IN @blobs;", new { blobs })
+        var ordinals = EditorHeaderReadRepository.QueryOrdinals(connection, ids)
             .ToDictionary(row => row.WorkId, row => row.Ordinal);
         if (ordinals.Count == 0)
         {
             return result;
         }
 
-        var workValues = ReadKeyValues(connection, blobs, WorkValueKeys);
-        var representatives = connection.Query<(Guid WorkId, Guid AssetId)>("""
-            SELECT e.work_id AS WorkId, MIN(ma.id) AS AssetId
-            FROM editions e
-            INNER JOIN media_assets ma ON ma.edition_id = e.id
-            WHERE e.work_id IN @blobs
-            GROUP BY e.work_id;
-            """, new { blobs }).ToDictionary(row => row.WorkId, row => row.AssetId);
+        var workValues = ReadKeyValues(connection, ids, WorkValueKeys);
+        var representatives = EditorHeaderReadRepository.QueryRepresentativeAssets(connection, ids).ToDictionary(row => row.WorkId, row => row.AssetId);
 
-        var assetBlobs = representatives.Values.Distinct().Select(GuidSql.ToBlob).ToArray();
-        var assetValues = assetBlobs.Length == 0
+        var assetIds = representatives.Values.Distinct().ToArray();
+        var assetValues = assetIds.Length == 0
             ? new Dictionary<(Guid EntityId, string Key), string?>()
-            : ReadKeyValues(connection, assetBlobs, AssetValueKeys);
-        var durations = assetBlobs.Length == 0
+            : ReadKeyValues(connection, assetIds, AssetValueKeys);
+        var durations = assetIds.Length == 0
             ? new Dictionary<Guid, double>()
-            : connection.Query<(Guid AssetId, double Duration)>("""
-                SELECT pic.asset_id AS AssetId, pic.duration_secs AS Duration
-                FROM media_assets ma
-                INNER JOIN playback_inspection_cache pic ON pic.asset_id = ma.id AND pic.source_hash = ma.content_hash
-                WHERE ma.id IN @assetBlobs AND pic.duration_secs IS NOT NULL;
-                """, new { assetBlobs }).ToDictionary(row => row.AssetId, row => row.Duration);
+            : EditorHeaderReadRepository.QueryDurations(connection, assetIds).ToDictionary(row => row.AssetId, row => row.Duration);
 
         var watched = new Dictionary<Guid, bool>();
-        if (profileId is { } profile && assetBlobs.Length > 0)
+        if (profileId is { } profile && assetIds.Length > 0)
         {
-            foreach (var state in connection.Query<(Guid AssetId, double Progress)>("""
-                SELECT asset_id AS AssetId, progress_pct AS Progress
-                FROM user_states
-                WHERE user_id = @profile AND asset_id IN @assetBlobs;
-                """, new { profile, assetBlobs }))
+            foreach (var state in EditorHeaderReadRepository.QueryProgress(connection, profile, assetIds))
             {
                 watched[state.AssetId] = state.Progress >= WatchedProgressPercent;
             }
@@ -872,13 +853,8 @@ public sealed class EditorHeaderReadService(
 
     // One value per (entity, key): the same largest value the earlier joined read picked.
     private static Dictionary<(Guid EntityId, string Key), string?> ReadKeyValues(
-        System.Data.IDbConnection connection, byte[][] entityBlobs, string[] keys) =>
-        connection.Query<(Guid EntityId, string Key, string? Value)>("""
-            SELECT entity_id AS EntityId, key AS Key, CAST(MAX(value) AS TEXT) AS Value
-            FROM canonical_values
-            WHERE entity_id IN @entityBlobs AND key IN @keys
-            GROUP BY entity_id, key;
-            """, new { entityBlobs, keys }).ToDictionary(row => (row.EntityId, row.Key), row => row.Value);
+        System.Data.IDbConnection connection, Guid[] entityIds, string[] keys) =>
+        EditorHeaderReadRepository.QueryKeyValues(connection, entityIds, keys).ToDictionary(row => (row.EntityId, row.Key), row => row.Value);
 
     private static int? ParseNumber(string? text)
     {
@@ -1153,20 +1129,7 @@ public sealed class EditorHeaderReadService(
     private List<TreePath> ReadTreePaths(Guid rootId)
     {
         using var connection = db.CreateConnection();
-        return connection.Query<(Guid WorkId, Guid? ParentWorkId, string FilePath)>("""
-            WITH RECURSIVE work_tree(id, parent_work_id) AS (
-                SELECT w.id, w.parent_work_id FROM works w WHERE w.id = @rootId
-                UNION ALL
-                SELECT child.id, child.parent_work_id FROM works child INNER JOIN work_tree ON child.parent_work_id = work_tree.id
-            )
-            SELECT work_tree.id AS WorkId, work_tree.parent_work_id AS ParentWorkId, MIN(ma.file_path_root) AS FilePath
-            FROM work_tree
-            INNER JOIN editions e ON e.work_id = work_tree.id
-            INNER JOIN media_assets ma ON ma.edition_id = e.id
-            WHERE ma.file_path_root IS NOT NULL AND ma.file_path_root <> ''
-            GROUP BY work_tree.id, work_tree.parent_work_id
-            ORDER BY work_tree.id;
-            """, new { rootId })
+        return EditorHeaderReadRepository.QueryTreePaths(connection, rootId)
             .Select(row => new TreePath(row.WorkId, row.ParentWorkId, row.FilePath))
             .ToList();
     }
@@ -1287,19 +1250,6 @@ public sealed class EditorHeaderReadService(
 
     private sealed record CoverRead(string? CoverUrl, EditorCoverColorsDto? Colors);
 
-    private sealed class CoverRow
-    {
-        public Guid AssetId { get; init; }
-
-        public string? PrimaryHex { get; init; }
-
-        public string? SecondaryHex { get; init; }
-
-        public string? AccentHex { get; init; }
-
-        public string? LocalImagePath { get; init; }
-    }
-
     // The picture the header shows and its stored colours. The root's picture comes first (a show's poster stays the poster of its episodes);
     // an item whose root has none (a book or film under a Series, which has no picture of its own) shows its own. A picture is looked for under the
     // work and under its editions, the two owners the artwork access check can resolve; one stored under a file id is refused when it is asked for, so
@@ -1315,26 +1265,13 @@ public sealed class EditorHeaderReadService(
         if (picked is not null)
         {
             // The picture's shared artwork record is linked under the picture's own id (the link id is the entity_assets id).
-            var shared = connection.QueryFirstOrDefault<CoverRow>("""
-                SELECT aa.id AS AssetId, aa.primary_hex AS PrimaryHex, aa.secondary_hex AS SecondaryHex, aa.accent_hex AS AccentHex
-                FROM entity_artwork_links link
-                INNER JOIN artwork_assets aa ON aa.id = link.artwork_asset_id
-                WHERE link.id = @pickedId
-                LIMIT 1;
-                """, new { pickedId = picked.AssetId });
+            var shared = EditorHeaderReadRepository.QuerySharedCover(connection, picked.AssetId);
             var source = !string.IsNullOrWhiteSpace(shared?.PrimaryHex) ? shared : picked;
             return new CoverRead(ArtworkCanonicalHelper.StoredArtworkUrl(new EntityAsset { Id = picked.AssetId, LocalImagePath = picked.LocalImagePath ?? string.Empty }), ColorsOf(source));
         }
 
         // No stored picture row, only a linked artwork record: the display route reads artwork_assets ids, /stream/artwork does not.
-        var linked = connection.QueryFirstOrDefault<CoverRow>("""
-            SELECT link.artwork_asset_id AS AssetId, aa.primary_hex AS PrimaryHex, aa.secondary_hex AS SecondaryHex, aa.accent_hex AS AccentHex
-            FROM entity_artwork_links link
-            INNER JOIN artwork_assets aa ON aa.id = link.artwork_asset_id
-            WHERE link.entity_id = @rootId AND link.entity_type = 'Work' AND link.role = 'Primary'
-            ORDER BY link.is_user_override DESC, link.is_preferred DESC, link.sort_order, link.id
-            LIMIT 1;
-            """, new { rootId });
+        var linked = EditorHeaderReadRepository.QueryLinkedCover(connection, rootId);
         return linked is null
             ? new CoverRead(null, null)
             : new CoverRead($"/api/v1/display/artwork/assets/{linked.AssetId:D}/content", ColorsOf(linked));
@@ -1352,20 +1289,9 @@ public sealed class EditorHeaderReadService(
             : ArtworkCanonicalHelper.StoredArtworkUrl(new EntityAsset { Id = picked.AssetId, LocalImagePath = picked.LocalImagePath ?? string.Empty });
     }
 
-    private static CoverRow? FindStoredCover(System.Data.IDbConnection connection, Guid workId) => connection.QueryFirstOrDefault<CoverRow>("""
-        SELECT ea.id AS AssetId, ea.primary_hex AS PrimaryHex, ea.secondary_hex AS SecondaryHex, ea.accent_hex AS AccentHex,
-               ea.local_image_path AS LocalImagePath
-        FROM entity_assets ea
-        WHERE ea.asset_type = 'CoverArt'
-          AND ((ea.entity_type = 'Work' AND ea.entity_id = @workId)
-               OR (ea.entity_type = 'Edition' AND ea.entity_id IN (SELECT e.id FROM editions e WHERE e.work_id = @workId)))
-          AND COALESCE(NULLIF(ea.local_image_path_m, ''), NULLIF(ea.local_image_path, '')) IS NOT NULL
-        ORDER BY ea.is_user_override DESC, ea.is_preferred DESC, CASE WHEN ea.entity_id = @workId THEN 0 ELSE 1 END,
-                 COALESCE(ea.updated_at, ea.created_at) DESC
-        LIMIT 1;
-        """, new { workId });
+    private static EditorCoverRow? FindStoredCover(System.Data.IDbConnection connection, Guid workId) => EditorHeaderReadRepository.QueryStoredCover(connection, workId);
 
-    private static EditorCoverColorsDto? ColorsOf(CoverRow? source) =>
+    private static EditorCoverColorsDto? ColorsOf(EditorCoverRow? source) =>
         source is null || (string.IsNullOrWhiteSpace(source.PrimaryHex) && string.IsNullOrWhiteSpace(source.SecondaryHex) && string.IsNullOrWhiteSpace(source.AccentHex))
             ? null
             : new EditorCoverColorsDto

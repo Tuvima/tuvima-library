@@ -1,5 +1,4 @@
 using System.Globalization;
-using Dapper;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
@@ -7,6 +6,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.EditSession;
 
 namespace MediaEngine.Api.Services.EditSession;
 
@@ -49,9 +49,7 @@ public sealed class EditorSeriesReadService(
         if (owned.Count > 0)
         {
             using var connection = db.CreateConnection();
-            var kinds = connection.Query<WorkKindRow>(
-                "SELECT id AS Id, work_kind AS Kind FROM works WHERE id IN @ids;",
-                new { ids = owned.Select(work => GuidSql.ToBlob(work.Id)).ToArray() })
+            var kinds = EditorSeriesReadRepository.QueryWorkKinds(connection, owned.Select(work => work.Id))
                 .ToDictionary(row => row.Id, row => row.Kind ?? string.Empty);
             var providers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var allMatched = true;
@@ -224,9 +222,7 @@ public sealed class EditorSeriesReadService(
         var state = new Dictionary<Guid, bool>();
         foreach (var catalogOnly in new[] { false, true })
         {
-            var ids = connection.Query<Guid>(
-                $"SELECT id FROM works WHERE collection_id = @collection AND COALESCE(is_catalog_only, 0) = @flag AND {VaultSql.NotVaultEntity("works.id")};",
-                new { collection = GuidSql.ToBlob(collectionId), flag = catalogOnly ? 1 : 0 });
+            var ids = EditorSeriesReadRepository.QueryWorkIds(connection, collectionId, catalogOnly);
             foreach (var id in ids)
             {
                 state[id] = catalogOnly;
@@ -249,6 +245,4 @@ public sealed class EditorSeriesReadService(
             .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text))?.Trim() ?? string.Empty;
 
     private sealed record Row(Guid? Id, string Title, int? Ordinal, string? Number, bool Owned, double? Position = null);
-
-    private sealed record WorkKindRow(Guid Id, string? Kind);
 }
