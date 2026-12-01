@@ -36,7 +36,7 @@ public sealed class CompanionChapterSource(
             switch (DisplayMediaRules.NormalizeDisplayKind(row.MediaType))
             {
                 case "Audiobook":
-                    var manifest = await playback.BuildManifestAsync(row.AssetId, "web", profileId, ct).ConfigureAwait(false);
+                    var manifest = await playback.BuildManifestAsync(row.AssetId, "web", profileId, ct, describeOnly: true).ConfigureAwait(false);
                     return manifest is null
                         ? []
                         : manifest.Chapters
