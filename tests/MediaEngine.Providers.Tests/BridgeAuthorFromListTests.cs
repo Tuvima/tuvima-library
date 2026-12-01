@@ -1,6 +1,6 @@
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.WikidataBridge;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Providers.Tests;
@@ -37,7 +37,7 @@ public sealed class BridgeAuthorFromListTests
     {
         var id = Guid.NewGuid();
 
-        var author = await WikidataBridgeWorker.ReadAuthorFromArraysAsync(
+        var author = await BridgeLookupHints.ReadAuthorFromArraysAsync(
             new ListSpy(id, "Martha Wells", "Someone Else"), NullLogger.Instance, MediaType.Books, id, null, CancellationToken.None);
 
         Assert.Equal("Martha Wells", author);
@@ -48,9 +48,9 @@ public sealed class BridgeAuthorFromListTests
     {
         var id = Guid.NewGuid();
 
-        Assert.Null(await WikidataBridgeWorker.ReadAuthorFromArraysAsync(
+        Assert.Null(await BridgeLookupHints.ReadAuthorFromArraysAsync(
             new ListSpy(id, "Anyone"), NullLogger.Instance, MediaType.Movies, id, null, CancellationToken.None));
-        Assert.Null(await WikidataBridgeWorker.ReadAuthorFromArraysAsync(
+        Assert.Null(await BridgeLookupHints.ReadAuthorFromArraysAsync(
             null, NullLogger.Instance, MediaType.Books, id, null, CancellationToken.None));
     }
 }

@@ -15,6 +15,7 @@ using MediaEngine.Providers.Services.StashBox;
 using MediaEngine.Providers.Services.Vault;
 using MediaEngine.Providers.Workers;
 using MediaEngine.Providers.Workers.Retail;
+using MediaEngine.Providers.Workers.WikidataBridge;
 
 namespace MediaEngine.Api.DependencyInjection;
 
@@ -118,6 +119,24 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddSingleton<RetailMusicBatch>();
         services.AddSingleton<RetailTvBatch>();
         services.AddSingleton<RetailMatchWorker>();
+        // The Wikidata matcher's steps (health pass WP20): each part owns one step and takes only the helpers that step uses.
+        services.AddSingleton<BridgeResolutionSettings>();
+        services.AddSingleton<BridgeOperationRecorder>();
+        services.AddSingleton<BridgeStructuredDiscovery>();
+        services.AddSingleton<BridgeClaimWriter>();
+        services.AddSingleton<BridgeWorkRouter>();
+        services.AddSingleton<BridgeIdentityDecisions>();
+        services.AddSingleton<BridgeFallbackResolvers>();
+        services.AddSingleton<BridgeRetainedIdentity>();
+        services.AddSingleton<BridgeQidFollowUp>();
+        services.AddSingleton<BridgeJobFinalizer>();
+        services.AddSingleton<BridgeContextLoader>();
+        services.AddSingleton<BridgeBatchResolver>();
+        services.AddSingleton<BridgeBatchFinisher>();
+        services.AddSingleton<BridgeBatchPoller>();
+        services.AddSingleton<BridgeSingleJobResolver>();
+        services.AddSingleton<BridgeManualPropertyFetch>();
+        services.AddSingleton<BridgeMatchPreview>();
         services.AddSingleton<WikidataBridgeWorker>();
         services.AddSingleton<WikidataMatchPreviewService>();
         services.AddSingleton<QuickHydrationWorker>();
