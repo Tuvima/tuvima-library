@@ -102,6 +102,23 @@ public sealed class PlaybackCapacityBenchmark(
         };
     }
 
+    private bool? _measured;
+
+    /// <summary>True once the capacity test has run on this computer (its answer is kept in the data folder).</summary>
+    public bool HasMeasured => _measured ??= ReadStored() is { Measured: true };
+
+    /// <summary>
+    /// How many picture conversions may run at once. The saved "Maximum active encodes" decides. On a computer where the capacity test has
+    /// never run and the setting is still the shipped 1, a careful guess from the processor is used instead (one conversion per four
+    /// cores, at most four), so several people are not made to queue behind one film on a machine with room (issue 1488).
+    /// </summary>
+    public int EffectiveMaxEncodes(TranscodingSettings settings) => EffectiveMaxEncodes(settings.MaxConcurrentTranscodes, HasMeasured, Environment.ProcessorCount);
+
+    internal static int EffectiveMaxEncodes(int configured, bool measured, int processors) =>
+        !measured && configured <= 1
+            ? Math.Clamp(processors / 4, 1, 4)
+            : Math.Clamp(configured, 1, MaxStreams);
+
     private PlaybackCapacityDto? ReadStored()
     {
         try
@@ -128,6 +145,7 @@ public sealed class PlaybackCapacityBenchmark(
             {
                 Directory.CreateDirectory(dataPaths.Root);
                 File.WriteAllText(StorePath, JsonSerializer.Serialize(result, StoreOptions));
+                _measured = result.Measured;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

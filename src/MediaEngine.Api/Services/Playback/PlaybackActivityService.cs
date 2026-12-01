@@ -40,10 +40,21 @@ public sealed class PlaybackActivityService(
         {
             var settings = configuration.LoadTranscoding();
             var running = registry.Encodes.Where(e => !e.WaitingForSlot).ToArray();
-            var share = sampler.Sample();
+            // Weighing the load is a nicety; when it fails, the forgotten conversions below must still be stopped.
+            double? share = null;
+            try
+            {
+                share = sampler.Sample();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "The load of the running conversions could not be measured");
+            }
+
             if (share is { } total && running.Length > 0)
             {
-                var each = EncodeHeaviness.Classify(total / running.Length);
+                // Each conversion's own share decides its label, but when together they take most of the machine none of them is "Light".
+                var each = EncodeHeaviness.Classify(Math.Max(total / running.Length, total >= EncodeHeaviness.MachineBusyFrom ? EncodeHeaviness.HeavyFrom : 0d));
                 foreach (var encode in running)
                 {
                     encode.Heaviness = each;
@@ -56,8 +67,15 @@ public sealed class PlaybackActivityService(
                 TimeSpan.FromMinutes(Math.Max(1, settings.PausedCountsAsWatchingMinutes)));
             foreach (var encode in due)
             {
-                logger.LogInformation("Stopping an encode nobody has watched for {Seconds} seconds (asset {AssetId})",
-                    settings.GraceSecondsAfterLastViewer, encode.AssetId);
+                if (encode.ViewerClosedAt is not null)
+                {
+                    logger.LogInformation("Stopping an encode whose player closed (asset {AssetId})", encode.AssetId);
+                }
+                else
+                {
+                    logger.LogInformation("Stopping an encode nobody has watched for {Seconds} seconds (asset {AssetId})",
+                        settings.GraceSecondsAfterLastViewer, encode.AssetId);
+                }
                 await registry.StopEntryAsync(encode).ConfigureAwait(false);
             }
 
