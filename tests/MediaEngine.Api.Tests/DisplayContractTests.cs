@@ -167,8 +167,8 @@ public sealed class DisplayContractTests
     [Fact]
     public void DisplayProjection_ExposesSizedArtworkFields()
     {
-        var workProjection = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Display/DisplayWorkProjectionReader.cs"));
-        var journeyProjection = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Display/DisplayJourneyProjectionReader.cs"));
+        var workProjection = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/Display/DisplayWorkProjectionReadRepository.cs"));
+        var journeyProjection = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/Display/DisplayJourneyReadRepository.cs"));
 
         // The cover is read from the file, then the work, then the show or album, under each of these stored names.
         Assert.Contains("Slot[] assetWorkRoot = [Slot.Asset, Slot.Work, Slot.Root];", workProjection, StringComparison.Ordinal);
@@ -188,8 +188,8 @@ public sealed class DisplayContractTests
     [Fact]
     public void DisplayProjections_UseSharedVisibilityRulesForCatalogAndContinueRows()
     {
-        var workProjection = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Display/DisplayWorkProjectionReader.cs"));
-        var journeyProjection = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Display/DisplayJourneyProjectionReader.cs"));
+        var workProjection = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/Display/DisplayWorkProjectionReadRepository.cs"));
+        var journeyProjection = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/Display/DisplayJourneyReadRepository.cs"));
 
         Assert.Contains("WorkReadinessSql.ReadyWorkPredicate(\"w\")", workProjection, StringComparison.Ordinal);
         Assert.Contains("WorkReadinessSql.ReadyWorkPredicate(\"w\")", journeyProjection, StringComparison.Ordinal);

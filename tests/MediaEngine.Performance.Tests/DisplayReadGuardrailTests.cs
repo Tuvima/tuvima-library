@@ -4,6 +4,7 @@ using Dapper;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 using Xunit.Abstractions;
 
 namespace MediaEngine.Performance.Tests;
@@ -180,8 +181,8 @@ public sealed partial class DisplayReadGuardrailTests : IClassFixture<LibraryLis
 
     private List<PlanStep> ReadPlan(bool hasDetail, out string sql)
     {
-        var method = typeof(DisplayWorkProjectionReader).GetMethod("BuildSql", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new InvalidOperationException("DisplayWorkProjectionReader.BuildSql was not found.");
+        var method = typeof(DisplayWorkProjectionReadRepository).GetMethod("BuildSql", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("DisplayWorkProjectionReadRepository.BuildSql was not found.");
         sql = (string)method.Invoke(null, [hasDetail, false, false])!;
 
         using var connection = _fixture.Small.CreateConnection();

@@ -236,6 +236,7 @@ public static class DetailCollectionReadRepository
     /// <summary>The cover, background and logo chosen for a collection itself.</summary>
     public static Task<IEnumerable<ChosenPictureRow>> QueryChosenCollectionPicturesAsync(IDbConnection conn, Guid collectionId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<ChosenPictureRow>>(conn.Query<ChosenPictureRow>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -252,6 +253,7 @@ public static class DetailCollectionReadRepository
     /// <summary>The top Work of the first Work in a collection (optionally only when it has children), or null.</summary>
     public static Task<object?> FindCollectionRootWorkIdAsync(IDbConnection conn, Guid collectionId, bool requireRootWithChildren, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<object?>(conn.ExecuteScalar<object?>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -282,6 +284,7 @@ public static class DetailCollectionReadRepository
     /// <summary>The Series (collection) a detail page opens: its name, type and the values that dress its page.</summary>
     public static Task<dynamic?> FindCollectionRowAsync(IDbConnection conn, Guid collectionId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<dynamic?>(conn.QueryFirstOrDefault<dynamic>(new CommandDefinition(
             """
             SELECT c.id AS Id,
@@ -307,6 +310,7 @@ public static class DetailCollectionReadRepository
     /// <summary>The stored display overrides of one collection (a JSON text), or null.</summary>
     public static Task<string?> FindCollectionDisplayOverridesAsync(IDbConnection conn, Guid collectionId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<string?>(conn.ExecuteScalar<string?>(
                 new CommandDefinition("SELECT display_overrides_json FROM collections WHERE id = @collectionId;",
                     new { collectionId }, cancellationToken: ct)));
@@ -315,6 +319,7 @@ public static class DetailCollectionReadRepository
     /// <summary>The cover picture a person chose for a show or Series shelf, or null.</summary>
     public static Task<Guid?> FindShelfCoverAssetIdAsync(IDbConnection conn, Guid? rootWorkId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<Guid?>(conn.QueryFirstOrDefault<Guid?>(new CommandDefinition(
                 """
                 SELECT id FROM entity_assets
@@ -328,6 +333,7 @@ public static class DetailCollectionReadRepository
     /// <summary>The Series manifests that hold the given Works, best overlap first (the selected container first).</summary>
     public static Task<IEnumerable<dynamic>> FindSequenceManifestContainersAsync(IDbConnection conn, byte[][] workIds, string? normalizedSelection, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<dynamic>>(conn.Query<dynamic>(new CommandDefinition(
             """
             SELECT h.collection_id AS CollectionId,
@@ -368,6 +374,7 @@ public static class DetailCollectionReadRepository
     /// <summary>The albums an artist is credited on, outside the Vault.</summary>
     public static Task<IEnumerable<Guid>> FindOwnedMusicAlbumRootIdsForArtistAsync(IDbConnection conn, Guid personId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<Guid>>(conn.Query<Guid>(new CommandDefinition(
             $"""
             -- readiness: detail page of one item opened by id
@@ -411,6 +418,7 @@ public static class DetailCollectionReadRepository
     /// <summary>A TV show's root Work dressed as a collection row, or null when it is not a show.</summary>
     public static Task<dynamic?> FindTvShowRootRowAsync(IDbConnection conn, Guid rootWorkId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<dynamic?>(conn.QueryFirstOrDefault<dynamic>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id

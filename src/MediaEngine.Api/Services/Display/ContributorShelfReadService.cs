@@ -1,8 +1,8 @@
-using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Services.Display;
 
@@ -34,31 +34,7 @@ public sealed class ContributorShelfReadService
         var workByAsset = works.ToDictionary(work => work.AssetId);
         using var conn = _db.CreateConnection();
         ct.ThrowIfCancellationRequested();
-        var credits = conn.Query<ContributorCreditRow>(new CommandDefinition(
-            """
-            SELECT credit.media_asset_id AS AssetId,
-                   credit.person_id AS PersonId,
-                   credit.person_name AS PersonName,
-                   credit.role AS Role,
-                   person.wikidata_qid AS WikidataQid,
-                   person.headshot_url AS HeadshotUrl,
-                   person.local_headshot_path AS LocalHeadshotPath,
-                   person.is_pseudonym AS IsPseudonym
-            FROM primary_person_media_credits credit
-            INNER JOIN persons person ON person.id = credit.person_id
-            WHERE credit.role != 'Author'
-               OR NOT EXISTS (
-                  SELECT 1
-                  FROM primary_person_media_credits collective
-                  INNER JOIN persons collective_person ON collective_person.id = collective.person_id
-                  WHERE collective.media_asset_id = credit.media_asset_id
-                    AND collective.role = credit.role
-                    AND collective_person.is_pseudonym = 1
-                    AND credit.person_id != collective.person_id
-              )
-            ORDER BY credit.media_asset_id, credit.billing_order;
-            """,
-            cancellationToken: ct)).ToList();
+        var credits = ContributorShelfReadRepository.QueryContributorCredits(conn, ct);
 
         var candidates = credits
             .Where(credit => workByAsset.ContainsKey(credit.AssetId))
@@ -266,18 +242,6 @@ public sealed class ContributorShelfReadService
 
     private static int? ParseYear(string? value)
         => int.TryParse(value?.Length >= 4 ? value[..4] : value, out var year) ? year : null;
-
-    private sealed class ContributorCreditRow
-    {
-        public Guid AssetId { get; init; }
-        public Guid PersonId { get; init; }
-        public string PersonName { get; init; } = string.Empty;
-        public string Role { get; init; } = string.Empty;
-        public string? WikidataQid { get; init; }
-        public string? HeadshotUrl { get; init; }
-        public string? LocalHeadshotPath { get; init; }
-        public bool IsPseudonym { get; init; }
-    }
 
     private sealed record ContributorShelfCandidate(
         Guid PersonId,

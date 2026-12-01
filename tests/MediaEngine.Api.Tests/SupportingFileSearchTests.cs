@@ -7,6 +7,7 @@ using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Backup;
+using MediaEngine.Storage.Display;
 using Microsoft.AspNetCore.Http;
 
 namespace MediaEngine.Api.Tests;

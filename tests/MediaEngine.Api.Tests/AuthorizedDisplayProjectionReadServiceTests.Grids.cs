@@ -7,6 +7,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 using MediaEngine.Storage.Playback;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;

@@ -1,6 +1,5 @@
-using Dapper;
-using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Services.Display;
 
@@ -21,15 +20,7 @@ public sealed class DisplayFavoriteProjectionReader
         }
 
         using var conn = _db.CreateConnection();
-        var ids = await conn.QueryAsync<Guid>(new CommandDefinition(
-            """
-            SELECT entity_id
-            FROM profile_saved_items
-            WHERE profile_id = @ProfileId
-              AND entity_kind = 'Song';
-            """,
-            new { ProfileId = GuidSql.ToBlob(profileId.Value) },
-            cancellationToken: ct));
+        var ids = await DisplayFavoriteReadRepository.QueryFavoriteSongIdsAsync(conn, profileId.Value, ct);
 
         return ids
             .Where(id => id != Guid.Empty)

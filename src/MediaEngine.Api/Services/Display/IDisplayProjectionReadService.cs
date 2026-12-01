@@ -1,3 +1,5 @@
+using MediaEngine.Storage.Display;
+
 namespace MediaEngine.Api.Services.Display;
 
 public interface IDisplayProjectionReadService

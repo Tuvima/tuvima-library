@@ -121,6 +121,7 @@ public static class DetailSequenceReadRepository
         int useEpisodeArtwork,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<SequenceRow>>(conn.Query<SequenceRow>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -245,6 +246,7 @@ public static class DetailSequenceReadRepository
     /// <summary>The description and Wikipedia address of a Series, found by local id or QID.</summary>
     public static Task<SequenceContainerMetadataDbRow?> FindSequenceContainerMetadataAsync(IDbConnection conn, Guid? localId, string? containerQid, string? sourceQid, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<SequenceContainerMetadataDbRow?>(conn.QueryFirstOrDefault<SequenceContainerMetadataDbRow>(new CommandDefinition(
             """
             SELECT CAST(COALESCE(
@@ -278,6 +280,7 @@ public static class DetailSequenceReadRepository
     /// <summary>The main-sequence size stored on a collection, or null.</summary>
     public static Task<int?> FindCollectionExpectedTotalAsync(IDbConnection conn, Guid collectionId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<int?>(conn.ExecuteScalar<int?>(new CommandDefinition(
                 """
                 SELECT CAST(value AS INTEGER)
@@ -306,6 +309,7 @@ public static class DetailSequenceReadRepository
     /// <summary>The size a complete Series manifest says the Series has, or null.</summary>
     public static Task<int?> FindHydratedExpectedTotalAsync(IDbConnection conn, string? normalized, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<int?>(conn.ExecuteScalar<int?>(new CommandDefinition(
             """
             SELECT CAST(COALESCE(
@@ -328,6 +332,7 @@ public static class DetailSequenceReadRepository
     /// <summary>The manifest Series a Work is linked into, best ordered first.</summary>
     public static Task<IEnumerable<dynamic>> QueryLinkedManifestContainersAsync(IDbConnection conn, Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<dynamic>>(conn.Query<dynamic>(new CommandDefinition(
             """
             SELECT smi.series_qid AS ContainerId,
@@ -364,6 +369,7 @@ public static class DetailSequenceReadRepository
     /// <summary>The Series (collection) a Work belongs to locally: its title, id and QID.</summary>
     public static Task<dynamic?> FindLocalSequenceContainerAsync(IDbConnection conn, Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<dynamic?>(conn.QueryFirstOrDefault<dynamic>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -402,6 +408,7 @@ public static class DetailSequenceReadRepository
         string[] mediaTypes,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<dynamic>>(conn.Query<dynamic>(new CommandDefinition(
             """
             SELECT linked_work_id AS LinkedWorkId,
@@ -423,6 +430,7 @@ public static class DetailSequenceReadRepository
     /// <summary>The Series manifest rows of one Series (by its QID), in manifest order.</summary>
     public static Task<IEnumerable<SeriesManifestItemRow>> QueryManifestItemsBySeriesAsync(IDbConnection conn, string containerId, string? mediaType, string[] mediaTypes, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<SeriesManifestItemRow>>(conn.Query<SeriesManifestItemRow>(new CommandDefinition(
             """
             SELECT id AS Id,
@@ -467,6 +475,7 @@ public static class DetailSequenceReadRepository
     /// <summary>The Series manifest rows listed under a parent collection (by its QID), in manifest order.</summary>
     public static Task<IEnumerable<SeriesManifestItemRow>> QueryManifestItemsByParentAsync(IDbConnection conn, string containerId, string? mediaType, string[] mediaTypes, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<SeriesManifestItemRow>>(conn.Query<SeriesManifestItemRow>(new CommandDefinition(
             """
             SELECT id AS Id,
@@ -511,6 +520,7 @@ public static class DetailSequenceReadRepository
     /// <summary>The older Series member list of a Series (by its QID), in position order.</summary>
     public static Task<IEnumerable<dynamic>> QueryLegacySeriesMembersAsync(IDbConnection conn, string seriesQid, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<dynamic>>(conn.Query<dynamic>(new CommandDefinition(
             """
             SELECT work_qid AS WorkQid,

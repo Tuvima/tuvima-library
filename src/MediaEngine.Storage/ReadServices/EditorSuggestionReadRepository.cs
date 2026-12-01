@@ -9,6 +9,7 @@ public sealed class EditorSuggestionReadRepository(IDatabaseConnection db)
 {
     public IReadOnlyList<string> ReadGenres(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var connection = db.CreateConnection();
         // Genres of anything in a Vault library are never offered as suggestions (Videos spec D17).
         var canonical = connection.Query<string>(new CommandDefinition(
@@ -28,6 +29,7 @@ public sealed class EditorSuggestionReadRepository(IDatabaseConnection db)
 
     public IReadOnlyList<string> ReadTags(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var connection = db.CreateConnection();
         // Tags of anything in a Vault library are never offered as suggestions (Videos spec D17).
         return connection.Query<string?>(new CommandDefinition(

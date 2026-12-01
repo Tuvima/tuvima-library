@@ -10,6 +10,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 using Microsoft.Extensions.Caching.Memory;
 using Xunit.Abstractions;
 

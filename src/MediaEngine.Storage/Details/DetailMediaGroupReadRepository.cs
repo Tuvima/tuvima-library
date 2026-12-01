@@ -31,6 +31,7 @@ public static class DetailMediaGroupReadRepository
     /// <summary>The files of an audiobook (and of its parts) with their names, narrator and length.</summary>
     public static Task<IEnumerable<AudiobookAssetRow>> QueryAudiobookAssetRowsAsync(IDbConnection conn, Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<AudiobookAssetRow>>(conn.Query<AudiobookAssetRow>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -79,6 +80,7 @@ public static class DetailMediaGroupReadRepository
     /// <summary>Where a listener stopped in one audiobook file: the active segment, the history and the saved state, best source first.</summary>
     public static Task<IEnumerable<AudiobookResumeRow>> QueryAudiobookResumeRowsAsync(IDbConnection conn, Guid workId, Guid assetId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<AudiobookResumeRow>>(conn.Query<AudiobookResumeRow>(new CommandDefinition(
             """
             SELECT 0 AS SourceRank,
