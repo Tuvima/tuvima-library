@@ -267,11 +267,16 @@ class TuvimaClient(
     suspend fun details(entityType: String, id: String): JSONObject =
         requestJson("GET", "/api/v1/details/${encode(entityType)}/${encode(id)}")
 
+    /**
+     * `start=0` asks for a converted stream that begins at the start of the film. Without it the Engine begins the stream at the
+     * resume point (the Dashboard adds that point back; the apps do not), and the app's own jump to the resume point then lands twice
+     * as far in, or past the end (issue 1509). The app jumps to the resume point itself.
+     */
     suspend fun playbackManifest(assetId: String, connectionPath: String): PlaybackManifest =
         parseManifest(
             requestJson(
                 "GET",
-                "/api/v1/playback/${encode(assetId)}/manifest?connectionPath=${encode(connectionPath)}",
+                "/api/v1/playback/${encode(assetId)}/manifest?connectionPath=${encode(connectionPath)}&start=0",
             ),
         )
 

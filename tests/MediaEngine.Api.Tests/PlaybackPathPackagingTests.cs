@@ -30,6 +30,68 @@ public sealed class PlaybackPathPackagingTests
     }
 
     [Fact]
+    public async Task ACopiedHevcPicture_TravelsInFragmentedMp4_WithItsSound()
+    {
+        using var world = await World.CreateAsync("cpu", new HardwareCapabilities(), videoCodec: "hevc");
+        var decision = new PlaybackDecision(PlaybackRungs.Repackage, "MKV is not a Web container", true, ["aac"]);
+
+        var result = await world.RunAsync(new HlsStartPlan(decision));
+
+        Assert.Equal("ready", result.Status);
+        foreach (var map in new[] { "0:v:0", "0:a:0" })
+        {
+            var call = Assert.Single(world.Ffmpeg.Calls, call => call.Contains(map));
+            Assert.Equal("fmp4", call[Array.IndexOf(call, "-hls_segment_type") + 1]);
+            Assert.EndsWith(".m4s", call[Array.IndexOf(call, "-hls_segment_filename") + 1], StringComparison.Ordinal);
+        }
+
+        var video = Assert.Single(world.Ffmpeg.Calls, call => call.Contains("0:v:0"));
+        Assert.Equal("hvc1", video[Array.IndexOf(video, "-tag:v") + 1]);
+    }
+
+    [Fact]
+    public void TheCodecLabelOfAMain10Picture_IsReadFromItsSetupBox()
+    {
+        // version 1, Main10 profile (2) in the main tier, compatibility flag 2, no constraints beyond "progressive, frame only" (0xB0), level 153.
+        byte[] box = [0, 0, 0, 0x8D, .. "hvcC"u8, 1, 0x02, 0x20, 0, 0, 0, 0xB0, 0, 0, 0, 0, 0, 153, .. new byte[8]];
+
+        Assert.Equal("hvc1.2.4.L153.B0", HevcStreamInfo.CodecLabel(box));
+        box[9] |= 0x20; // the high tier
+        Assert.Equal("hvc1.2.4.H153.B0", HevcStreamInfo.CodecLabel(box));
+    }
+
+    [Fact]
+    public void ASetupBoxThatIsMissingOrCutShort_GivesNoLabel()
+    {
+        Assert.Null(HevcStreamInfo.CodecLabel("no box here"u8));
+        Assert.Null(HevcStreamInfo.CodecLabel([.. "hvcC"u8, 1, 2, 3]));
+    }
+
+    [Fact]
+    public void AnUnknownColorTransfer_ClaimsNoVideoRange()
+    {
+        Assert.Null(HevcStreamInfo.VideoRange(null));
+        Assert.Equal("PQ", HevcStreamInfo.VideoRange("smpte2084"));
+        Assert.Equal("HLG", HevcStreamInfo.VideoRange("arib-std-b67"));
+        Assert.Equal("SDR", HevcStreamInfo.VideoRange("bt709"));
+    }
+
+    [Fact]
+    public async Task ACopiedH264Picture_StaysInTransportStreamPieces()
+    {
+        using var world = await World.CreateAsync("cpu", new HardwareCapabilities());
+
+        await world.RunAsync(new HlsStartPlan(new PlaybackDecision(PlaybackRungs.Repackage, "MKV", true, ["aac"])));
+
+        Assert.DoesNotContain(world.Ffmpeg.Calls, call => call.Contains("-hls_segment_type"));
+    }
+
+    [Fact]
+    public void SoundTracksWithOneName_AreNumbered_SoNoStreamListNamesTwoAlike() =>
+        Assert.Equal(["Audio (eng)", "Audio (eng) 2", "Audio (eng) 2 2", "Audio (eng) 3"],
+            AdaptiveHlsService.UniqueNames(["Audio (eng)", "Audio (eng)", "Audio (eng) 2", "Audio (eng)"]));
+
+    [Fact]
     public async Task ConvertSound_CopiesThePictureAndConvertsOnlyTheSound()
     {
         using var world = await World.CreateAsync("cpu", new HardwareCapabilities(), audioCodec: "dts");
@@ -104,7 +166,7 @@ public sealed class PlaybackPathPackagingTests
             _root = root; _db = db; _config = config; _asset = asset; Ffmpeg = ffmpeg; Service = service;
         }
 
-        public static async Task<World> CreateAsync(string acceleration, HardwareCapabilities hardware, string audioCodec = "aac", string? failEncoder = null)
+        public static async Task<World> CreateAsync(string acceleration, HardwareCapabilities hardware, string audioCodec = "aac", string? failEncoder = null, string videoCodec = "h264")
         {
             var root = Path.Combine(Path.GetTempPath(), "playback-path-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
@@ -125,7 +187,7 @@ public sealed class PlaybackPathPackagingTests
             }
             var inspection = new PlaybackStateRepository(db);
             await inspection.StoreInspectionAsync(asset, "hash", 100, 20, "mkv", System.Text.Json.JsonSerializer.Serialize(
-                new MediaProbeResult { Height = 1080, Duration = TimeSpan.FromSeconds(20), VideoCodec = "h264", AudioCodec = audioCodec }));
+                new MediaProbeResult { Height = 1080, Duration = TimeSpan.FromSeconds(20), VideoCodec = videoCodec, AudioCodec = audioCodec }));
             var ffmpeg = new FakeFfmpeg(hardware, failEncoder);
             var service = new AdaptiveHlsService(new AdaptiveHlsPackageRepository(db), new MediaAssetRepository(db), new TextTrackRepository(db),
                 ffmpeg, config, new Lifetime(), NullLogger<AdaptiveHlsService>.Instance, inspection);
@@ -177,8 +239,9 @@ public sealed class PlaybackPathPackagingTests
             {
                 return (1, "", "Driver does not support the required nvenc API version.");
             }
-            await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(playlist)!, "segment_00000.ts"), "segment", ct);
-            await File.WriteAllTextAsync(playlist, "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment_00000.ts\n#EXT-X-ENDLIST\n", ct);
+            var segment = copy.Contains("fmp4") ? "segment_00000.m4s" : "segment_00000.ts";
+            await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(playlist)!, segment), "segment", ct);
+            await File.WriteAllTextAsync(playlist, $"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n{segment}\n#EXT-X-ENDLIST\n", ct);
             return (0, "", "");
         }
     }
