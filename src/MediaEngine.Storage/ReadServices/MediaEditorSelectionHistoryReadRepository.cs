@@ -58,8 +58,10 @@ public static class MediaEditorSelectionHistoryReadRepository
 
     /// <summary>The owned, present files among the given ones, each with the chain of Works above it.</summary>
     public static IEnumerable<EditorHistoryLineageRow> ReadLineage(
-        SqliteConnection connection, SqliteTransaction transaction, Guid[] assetBatch, CancellationToken ct) =>
-        connection.Query<EditorHistoryLineageRow>(new CommandDefinition("""
+        SqliteConnection connection, SqliteTransaction transaction, Guid[] assetBatch, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.Query<EditorHistoryLineageRow>(new CommandDefinition("""
                 WITH RECURSIVE lineage AS (
                     SELECT a.id AS AssetId, e.id AS EditionId,
                            w.id AS WorkId, w.parent_work_id AS ParentWorkId,
@@ -77,11 +79,14 @@ public static class MediaEditorSelectionHistoryReadRepository
                 ) SELECT * FROM lineage;
                 """, new { assetIds = assetBatch.Select(GuidSql.ToBlob).ToArray() },
             transaction, cancellationToken: ct));
+    }
 
     /// <summary>The newest activity lines (up to 200) about the given items.</summary>
     public static IEnumerable<EditorHistoryActivityRow> ReadActivity(
-        SqliteConnection connection, SqliteTransaction transaction, Guid[] entityBatch, CancellationToken ct) =>
-        connection.Query<EditorHistoryActivityRow>(new CommandDefinition("""
+        SqliteConnection connection, SqliteTransaction transaction, Guid[] entityBatch, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.Query<EditorHistoryActivityRow>(new CommandDefinition("""
                 SELECT id AS Id, occurred_at AS OccurredAt,
                        action_type AS EventType, entity_id AS EntityId,
                        profile_id AS ProfileId, detail AS Detail
@@ -89,11 +94,14 @@ public static class MediaEditorSelectionHistoryReadRepository
                 ORDER BY occurred_at DESC, id DESC LIMIT 200;
                 """, new { entityIds = entityBatch.Select(GuidSql.ToBlob).ToArray() },
             transaction, cancellationToken: ct));
+    }
 
     /// <summary>The saved episode matches (up to 200) of the given files.</summary>
     public static IEnumerable<EditorHistoryPairingReceiptRow> ReadPairingReceipts(
-        SqliteConnection connection, SqliteTransaction transaction, Guid[] assetBatch, CancellationToken ct) =>
-        connection.Query<EditorHistoryPairingReceiptRow>(new CommandDefinition("""
+        SqliteConnection connection, SqliteTransaction transaction, Guid[] assetBatch, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.Query<EditorHistoryPairingReceiptRow>(new CommandDefinition("""
                 SELECT item.asset_id AS AssetId, item.source_work_id AS SourceWorkId,
                        item.target_work_id AS TargetWorkId,
                        receipt.operation_token AS OperationToken,
@@ -104,4 +112,5 @@ public static class MediaEditorSelectionHistoryReadRepository
                 ORDER BY receipt.committed_at DESC LIMIT 200;
                 """, new { assetIds = assetBatch.Select(GuidSql.ToBlob).ToArray() },
             transaction, cancellationToken: ct));
+    }
 }

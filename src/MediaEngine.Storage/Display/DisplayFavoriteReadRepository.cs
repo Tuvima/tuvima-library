@@ -9,6 +9,7 @@ public static class DisplayFavoriteReadRepository
     /// <summary>The ids of the songs a profile saved.</summary>
     public static Task<IEnumerable<Guid>> QueryFavoriteSongIdsAsync(IDbConnection conn, Guid profileId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<Guid>>(conn.Query<Guid>(new CommandDefinition(
             """
             SELECT entity_id

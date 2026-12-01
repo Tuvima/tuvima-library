@@ -17,6 +17,7 @@ public static class RecentCatalogueReadRepository
     /// <summary>The latest listed time of every shown (Work, library) pair.</summary>
     public static IEnumerable<RecentAdditionRow> QueryAdditions(IDbConnection connection, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleAsset = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         return connection.Query<RecentAdditionRow>(new CommandDefinition($"""
             SELECT e.work_id AS WorkId, ma.library_id AS LibraryId, MAX(ma.presented_at) AS AddedAt

@@ -675,6 +675,7 @@ public static class DisplayWorkProjectionReadRepository
     /// </summary>
     public static Task<string> LoadPersonAssetsAsync(IDbConnection conn, Guid personId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var isPerson = conn.ExecuteScalar<long?>(new CommandDefinition(
             "SELECT 1 FROM persons WHERE id = @personId;", new { personId }, cancellationToken: ct));
         if (isPerson is null)
@@ -721,6 +722,7 @@ public static class DisplayWorkProjectionReadRepository
     /// </summary>
     public static Task<IEnumerable<RecentCandidate>> QueryRecentCandidatesAsync(IDbConnection conn, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         var sql = $"""
@@ -755,6 +757,7 @@ public static class DisplayWorkProjectionReadRepository
     /// </summary>
     public static Task<IEnumerable<DisplayWorkRow>> QueryTvEpisodeSkeletonAsync(IDbConnection conn, IReadOnlyCollection<Guid> rootIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         // This listing only reads TV rows, which never borrow a book's year, so the audiobook look-up is left out.
@@ -836,6 +839,7 @@ public static class DisplayWorkProjectionReadRepository
         bool lean,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var sql = BuildSql(detailId.HasValue, lean, rootIds is not null);
         return Task.FromResult<IEnumerable<DisplayWorkRow>>(conn.Query<DisplayWorkRow>(new CommandDefinition(sql, new { limit, detailId, personAssetIds, rootIds = (rootIds ?? []).Select(GuidSql.ToBlob).ToArray(), workIds = (workIds ?? []).Select(GuidSql.ToBlob).ToArray() }, cancellationToken: ct)));
     }
@@ -843,6 +847,7 @@ public static class DisplayWorkProjectionReadRepository
     /// <summary>The names of the people stored as collective pseudonyms.</summary>
     public static IEnumerable<string> QueryPseudonymNames(IDbConnection conn, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return conn.Query<string>(new CommandDefinition(
             "SELECT name FROM persons WHERE is_pseudonym = 1 AND NULLIF(TRIM(name), '') IS NOT NULL;",
             cancellationToken: ct));

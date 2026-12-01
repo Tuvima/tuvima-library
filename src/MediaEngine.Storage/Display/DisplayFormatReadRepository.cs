@@ -18,6 +18,7 @@ public static class DisplayFormatReadRepository
     /// <summary>Every owned file that can be shown, with its Work and library, for the "View all" format filter.</summary>
     public static IReadOnlyList<DisplayFormatRow> QueryOwnedFiles(IDbConnection connection, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return connection.Query<DisplayFormatRow>(new CommandDefinition(
             $"""
             -- readiness: formats are only ever attached to works the authorized display list already returned, and that list applies the Ready rule

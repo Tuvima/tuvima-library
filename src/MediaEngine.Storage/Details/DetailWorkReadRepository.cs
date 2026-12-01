@@ -12,6 +12,7 @@ public static class DetailWorkReadRepository
     /// <summary>The stored display overrides of one Work (a JSON text), or null.</summary>
     public static Task<string?> FindWorkDisplayOverridesAsync(IDbConnection conn, Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<string?>(conn.ExecuteScalar<string?>(new CommandDefinition(
             "-- readiness: detail page of one item opened by id\nSELECT display_overrides_json FROM works WHERE id = @workId LIMIT 1;",
             new { workId },
@@ -21,6 +22,7 @@ public static class DetailWorkReadRepository
     /// <summary>Every single-valued canonical value of one record.</summary>
     public static Task<IEnumerable<CanonicalPair>> QueryCanonicalPairsAsync(IDbConnection conn, byte[] entityIdBlob, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<CanonicalPair>>(conn.Query<CanonicalPair>(new CommandDefinition(
             "SELECT key AS Key, value AS Value FROM canonical_values WHERE entity_id = @entityId ORDER BY key;",
             new { entityId = entityIdBlob },
@@ -30,6 +32,7 @@ public static class DetailWorkReadRepository
     /// <summary>Every multi-valued canonical value of one record.</summary>
     public static Task<IEnumerable<CanonicalPair>> QueryCanonicalArrayPairsAsync(IDbConnection conn, byte[] entityIdBlob, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<CanonicalPair>>(conn.Query<CanonicalPair>(new CommandDefinition(
             "SELECT key AS Key, value AS Value FROM canonical_value_arrays WHERE entity_id = @entityId ORDER BY key, ordinal;",
             new { entityId = entityIdBlob },
@@ -39,6 +42,7 @@ public static class DetailWorkReadRepository
     /// <summary>The usable files of one Work (only the authorized ones when a list is given).</summary>
     public static Task<IEnumerable<Guid>> QueryWorkAssetIdsAsync(IDbConnection conn, Guid workId, IReadOnlyList<Guid>? authorizedAssetIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<Guid>>(conn.Query<Guid>(new CommandDefinition(
             """
             SELECT ma.id
@@ -61,6 +65,7 @@ public static class DetailWorkReadRepository
     /// <summary>The subtitle the first Edition of a Work carries, or null.</summary>
     public static Task<string?> FindEditionSubtitleAsync(IDbConnection conn, Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<string?>(conn.ExecuteScalar<string?>(new CommandDefinition(
             """
             SELECT NULLIF(CAST(cv.value AS TEXT), '')
@@ -77,6 +82,7 @@ public static class DetailWorkReadRepository
     /// <summary>The claims that carry a length or genre for one record, best claim first.</summary>
     public static Task<IEnumerable<CanonicalPair>> QueryTechnicalClaimPairsAsync(IDbConnection conn, Guid entityId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<CanonicalPair>>(conn.Query<CanonicalPair>(new CommandDefinition(
             """
             SELECT claim_key AS Key, claim_value AS Value
@@ -93,6 +99,7 @@ public static class DetailWorkReadRepository
     /// <summary>The covers, backgrounds and banners of a Work's first file (with the top Work above as fallback), or null.</summary>
     public static Task<dynamic?> FindWorkArtworkFallbackRowAsync(IDbConnection conn, Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<dynamic?>(conn.QueryFirstOrDefault<dynamic>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -156,6 +163,7 @@ public static class DetailWorkReadRepository
     /// <summary>The items a profile saved.</summary>
     public static Task<IEnumerable<Guid>> QueryFavoriteWorkIdsAsync(IDbConnection conn, Guid profileId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<Guid>>(conn.Query<Guid>(new CommandDefinition(
             """
             SELECT entity_id
@@ -169,6 +177,7 @@ public static class DetailWorkReadRepository
     /// <summary>The newest Wikipedia address stored for a person, or null.</summary>
     public static Task<string?> FindPersonWikipediaUrlAsync(IDbConnection conn, Guid personId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<string?>(conn.QueryFirstOrDefault<string?>(new CommandDefinition(
             """
             SELECT value
@@ -187,6 +196,7 @@ public static class DetailWorkReadRepository
     /// <summary>The newest short description stored for a person, or null.</summary>
     public static Task<string?> FindPersonShortDescriptionAsync(IDbConnection conn, Guid personId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<string?>(conn.QueryFirstOrDefault<string?>(new CommandDefinition(
             """
             SELECT value
@@ -205,6 +215,7 @@ public static class DetailWorkReadRepository
     /// <summary>The short description Wikidata gave an item (by its QID), or null.</summary>
     public static Task<string?> FindQidDescriptionAsync(IDbConnection conn, string qid, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<string?>(conn.QueryFirstOrDefault<string?>(new CommandDefinition(
             """
             SELECT description
@@ -221,6 +232,7 @@ public static class DetailWorkReadRepository
     /// <summary>The Works (among the given ids) that were added without a match.</summary>
     public static Task<IEnumerable<Guid>> QueryUnmatchedWorkIdsAsync(IDbConnection conn, byte[][] ids, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<Guid>>(conn.Query<Guid>(new CommandDefinition(
                 """
                 -- readiness: marks the titles a page already shows, looked up by id
@@ -233,6 +245,7 @@ public static class DetailWorkReadRepository
     /// <summary>The files (among the given ids) whose Edition was added without a match.</summary>
     public static Task<IEnumerable<Guid>> QueryUnmatchedAssetIdsAsync(IDbConnection conn, byte[][] ids, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<Guid>>(conn.Query<Guid>(new CommandDefinition(
                 """
                 SELECT ma.id FROM media_assets ma
@@ -246,6 +259,7 @@ public static class DetailWorkReadRepository
     /// <summary>The top Work above a Work (the Work itself when nothing is above it).</summary>
     public static Task<Guid?> FindTopWorkIdAsync(IDbConnection conn, Guid episodeWorkId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<Guid?>(conn.QueryFirstOrDefault<Guid?>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -271,6 +285,7 @@ public static class DetailWorkReadRepository
     /// <summary>The show a season Work sits under, or null.</summary>
     public static Task<Guid?> FindTvSeasonShowIdAsync(IDbConnection conn, Guid seasonId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<Guid?>(conn.QueryFirstOrDefault<Guid?>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -298,6 +313,7 @@ public static class DetailWorkReadRepository
     /// <summary>A Universe (a collection of the Universe kind) dressed as a detail row, or null.</summary>
     public static Task<dynamic?> FindUniverseRowAsync(IDbConnection conn, Guid id, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<dynamic?>(conn.QueryFirstOrDefault<dynamic>(new CommandDefinition(
             """
             SELECT id AS Id,
@@ -323,6 +339,7 @@ public static class DetailWorkReadRepository
     /// <summary>Whether the id is a Videos series folder (a parent Work with children and no parent), which opens as a show.</summary>
     public static Task<long> IsVideoSeriesFolderAsync(IDbConnection conn, Guid id, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<long>(conn.ExecuteScalar<long>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
