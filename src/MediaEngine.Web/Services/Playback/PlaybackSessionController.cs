@@ -4122,6 +4122,8 @@ public sealed partial class PlaybackSessionController
             ? exactRate
             : 1d;
         CurrentError = null;
+        // The failed or waiting state belongs to the title that had it: a new title never inherits it (issue 1481).
+        CurrentWaiting = null;
         NeedsUserGestureToStart = false;
         IsDismissed = false;
         IsPlaying = true;

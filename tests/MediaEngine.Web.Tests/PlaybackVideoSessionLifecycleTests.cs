@@ -246,6 +246,82 @@ public sealed class PlaybackVideoSessionLifecycleTests
         Assert.Empty(playback.Queue);
     }
 
+    [Fact]
+    public async Task OpeningAFilmAfterOneFailed_ShowsTheNewFilmWithNoLeftoverFailure()
+    {
+        var handler = new EngineHandler { Manifest = _ => null };
+        var playback = NewPlayback(handler, out _);
+        await playback.PlayVideoAsync(FilmToConvert("First film", startSeconds: null));
+        Assert.Equal(PlaybackWaitingKind.Failed, playback.CurrentWaiting!.Kind);
+        Assert.False(string.IsNullOrWhiteSpace(playback.CurrentError));
+
+        var second = DirectPlayFilm("Second film") with { ContentRating = "PG-13" };
+        await playback.PlayVideoAsync(second);
+
+        Assert.Equal("Second film", playback.CurrentItem!.Title);
+        Assert.Equal(second.WorkId, playback.CurrentItem.WorkId);
+        Assert.Equal("PG-13", playback.CurrentItem.ContentRating);
+        Assert.Null(playback.CurrentWaiting);
+        Assert.Null(playback.CurrentError);
+        Assert.True(playback.IsPlaying);
+        Assert.Single(playback.Queue);
+    }
+
+    [Fact]
+    public async Task OpeningAFilmAfterClosingAFailedOne_StartsFromAnEmptyPlayer()
+    {
+        var handler = new EngineHandler { Manifest = _ => null };
+        var playback = NewPlayback(handler, out _);
+        await playback.PlayVideoAsync(FilmToConvert("First film", startSeconds: null));
+
+        playback.ClosePlayer();
+
+        Assert.Null(playback.CurrentItem);
+        Assert.Null(playback.CurrentWaiting);
+        Assert.Null(playback.CurrentError);
+        Assert.False(playback.IsVideoMode);
+    }
+
+    [Fact]
+    public async Task OpeningAnotherFilmWhileOneWaits_EndsTheWaitForTheFirstFilm()
+    {
+        var handler = new EngineHandler { Manifest = _ => Preparing() };
+        var playback = NewPlayback(handler, out var delays);
+        var second = DirectPlayFilm("Second film");
+        playback.PreparationPollDelay = (delay, _) =>
+        {
+            lock (delays)
+            {
+                delays.Add(delay);
+                if (delays.Count == 3)
+                {
+                    playback.PlayVideoAsync(second).GetAwaiter().GetResult();
+                }
+            }
+            return Task.CompletedTask;
+        };
+
+        await playback.PlayVideoAsync(FilmToConvert("First film", startSeconds: null)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        // The first film asked once to start and twice more while waiting; once the second film was opened it asked no more.
+        Assert.Equal(3, handler.ManifestRequests.Count);
+        Assert.Equal(second.WorkId, playback.CurrentItem!.WorkId);
+        Assert.Null(playback.CurrentWaiting);
+        Assert.Null(playback.CurrentError);
+    }
+
+    [Fact]
+    public void TheTabTitle_IsTheNameOfTheFilmOpenInThePlayer_AndStillGenericForAVaultFilm()
+    {
+        var film = DirectPlayFilm("Arrival");
+        var vault = film with { Manifest = film.Manifest! with { IsVault = true } };
+
+        Assert.Equal("Arrival", VaultPrivacy.PageTitle(film, film.WorkId, null));
+        Assert.Equal("Arrival", VaultPrivacy.PageTitle(film, film.WorkId, "Another name"));
+        Assert.Equal("Video", VaultPrivacy.PageTitle(vault, vault.WorkId, "Arrival"));
+        Assert.Equal("Player", VaultPrivacy.PageTitle(null, film.WorkId, null));
+    }
+
     private static PlaybackSessionController NewPlayback(EngineHandler handler, out List<TimeSpan> delays)
     {
         var recorded = new List<TimeSpan>();
