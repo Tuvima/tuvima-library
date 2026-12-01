@@ -4,6 +4,7 @@ using MediaEngine.Storage.Details;
 using MediaEngine.Storage.Display;
 using MediaEngine.Storage.Playback;
 using MediaEngine.Storage.ReadServices;
+using MediaEngine.Storage.Security;
 using MediaEngine.Storage.View;
 
 namespace MediaEngine.Api.Tests;
@@ -14,7 +15,7 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class BlueprintCancellationGuardrailTests
 {
-    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices", "View"];
+    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices", "View", "Security"];
 
     // The Playback folder also holds older repositories (with their own connections and queues), so its blueprints are named.
     private static readonly string[] BlueprintFiles =
@@ -99,6 +100,10 @@ public sealed class BlueprintCancellationGuardrailTests
         yield return Read("ArtworkLibraryReadRepository.ReadBaseRows", (conn, ct) => ArtworkLibraryReadRepository.ReadBaseRows(conn, null, null, ct));
         yield return Read("CollectionCatalogReadRepository.CountSongsAsync", (conn, ct) => CollectionCatalogReadRepository.CountSongsAsync(conn, Guid.NewGuid(), ct));
         yield return Read("AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync", (conn, ct) => AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync(conn, Guid.NewGuid(), Guid.NewGuid(), ct));
+        yield return Read("AccountPasskeyStoreRepository.QueryPasskeyJson", (conn, ct) => AccountPasskeyStoreRepository.QueryPasskeyJson(conn, Guid.NewGuid(), ct));
+        yield return Read("AuthorizedDisplayProjectionReadRepository.QueryAuthorizedAssets", (conn, ct) => AuthorizedDisplayProjectionReadRepository.QueryAuthorizedAssets(conn, false, ct));
+        yield return Read("CatalogueResourceReadRepository.QueryAssetResource", (conn, ct) => CatalogueResourceReadRepository.QueryAssetResource(conn, Guid.NewGuid(), ct));
+        yield return Read("CatalogueResourceReadRepository.QueryEntityAssetIds", (conn, ct) => CatalogueResourceReadRepository.QueryEntityAssetIds(conn, "unknown", Guid.NewGuid(), ct));
         yield return Read("ViewOtherPeopleReadRepository.QueryOtherPeople", (conn, ct) => ViewOtherPeopleReadRepository.QueryOtherPeople(conn, null, ct));
         yield return Read("ViewPersistenceReadRepository.QueryAuthorizedContent", (conn, ct) => ViewPersistenceReadRepository.QueryAuthorizedContent(conn, Guid.NewGuid(), "primary", Guid.NewGuid(), ct));
         yield return Read("ViewSharedContributionStoreRepository.QueryContribution", (conn, ct) => ViewSharedContributionStoreRepository.QueryContribution(conn, Guid.NewGuid(), ct));
