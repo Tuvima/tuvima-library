@@ -2521,7 +2521,6 @@ public sealed class WorkerPipelineTests
         };
         var provider = new StubExternalMetadataProvider { Name = "tmdb", ProviderId = Guid.NewGuid(), Claims = [] };
         var requests = new List<string>();
-        var assets = new StubEntityAssetRepository();
         var worker = PipelineWorkerFactory.RetailMatch(
             jobs, new StubRetailCandidateRepository(), CreateStubStageOutcomeFactory(), CreateStubTimelineRecorder(),
             [provider], new RetailMatchScoringService(new ExactMatchFuzzyMatchingService(), loader, coverArtHash: null, logger: null),
@@ -2531,13 +2530,12 @@ public sealed class WorkerPipelineTests
             {
                 requests.Add(request.RequestUri!.ToString());
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
-            }), null!, NullLogger<RetailMatchWorker>.Instance, entityAssetRepo: assets);
+            }), null!, NullLogger<RetailMatchWorker>.Instance);
 
         Assert.Equal(1, await worker.PollAsync(CancellationToken.None));
         Assert.Equal("Queued", (await jobs.GetByIdAsync(jobId))!.State);
         Assert.Empty(provider.Requests);
         Assert.Empty(requests);
-        Assert.Empty(assets.Assets);
     }
     [Fact]
     public async Task RetailMatchWorker_OutcomePriorityPrefersAmbiguousCandidateOverRejectedHighScore()

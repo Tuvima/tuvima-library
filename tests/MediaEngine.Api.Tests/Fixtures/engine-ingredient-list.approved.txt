@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1137 registrations
+# 1152 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -953,6 +953,21 @@ Singleton MediaEngine.Providers.Workers.FictionalEntityWorker -> MediaEngine.Pro
 Singleton MediaEngine.Providers.Workers.PersonEnrichmentWorker -> MediaEngine.Providers.Workers.PersonEnrichmentWorker
 Singleton MediaEngine.Providers.Workers.PersonImageEnrichmentWorker -> MediaEngine.Providers.Workers.PersonImageEnrichmentWorker
 Singleton MediaEngine.Providers.Workers.QuickHydrationWorker -> MediaEngine.Providers.Workers.QuickHydrationWorker
+Singleton MediaEngine.Providers.Workers.Retail.MovieAsTvSuggester -> MediaEngine.Providers.Workers.Retail.MovieAsTvSuggester
+Singleton MediaEngine.Providers.Workers.Retail.MusicAlbumManifestWriter -> MediaEngine.Providers.Workers.Retail.MusicAlbumManifestWriter
+Singleton MediaEngine.Providers.Workers.Retail.OwnedBookFallbackLinker -> MediaEngine.Providers.Workers.Retail.OwnedBookFallbackLinker
+Singleton MediaEngine.Providers.Workers.Retail.RetailClaimWriter -> MediaEngine.Providers.Workers.Retail.RetailClaimWriter
+Singleton MediaEngine.Providers.Workers.Retail.RetailExecutionSettings -> MediaEngine.Providers.Workers.Retail.RetailExecutionSettings
+Singleton MediaEngine.Providers.Workers.Retail.RetailFileHints -> MediaEngine.Providers.Workers.Retail.RetailFileHints
+Singleton MediaEngine.Providers.Workers.Retail.RetailJobProcessor -> MediaEngine.Providers.Workers.Retail.RetailJobProcessor
+Singleton MediaEngine.Providers.Workers.Retail.RetailJobRunner -> MediaEngine.Providers.Workers.Retail.RetailJobRunner
+Singleton MediaEngine.Providers.Workers.Retail.RetailMusicBatch -> MediaEngine.Providers.Workers.Retail.RetailMusicBatch
+Singleton MediaEngine.Providers.Workers.Retail.RetailMusicTrackApplier -> MediaEngine.Providers.Workers.Retail.RetailMusicTrackApplier
+Singleton MediaEngine.Providers.Workers.Retail.RetailOutcomeWriter -> MediaEngine.Providers.Workers.Retail.RetailOutcomeWriter
+Singleton MediaEngine.Providers.Workers.Retail.RetailPeopleEnrichment -> MediaEngine.Providers.Workers.Retail.RetailPeopleEnrichment
+Singleton MediaEngine.Providers.Workers.Retail.RetailProviderAttempts -> MediaEngine.Providers.Workers.Retail.RetailProviderAttempts
+Singleton MediaEngine.Providers.Workers.Retail.RetailTvBatch -> MediaEngine.Providers.Workers.Retail.RetailTvBatch
+Singleton MediaEngine.Providers.Workers.Retail.TvEpisodeRangeLinker -> MediaEngine.Providers.Workers.Retail.TvEpisodeRangeLinker
 Singleton MediaEngine.Providers.Workers.RetailMatchWorker -> MediaEngine.Providers.Workers.RetailMatchWorker
 Singleton MediaEngine.Providers.Workers.TextTrackEnrichmentWorker -> MediaEngine.Providers.Workers.TextTrackEnrichmentWorker
 Singleton MediaEngine.Providers.Workers.WikidataBridgeWorker -> MediaEngine.Providers.Workers.WikidataBridgeWorker

@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MediaEngine.Contracts.Review;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Intelligence.Contracts;
@@ -17,11 +19,14 @@ using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Providers.Workers;
+namespace MediaEngine.Providers.Workers.Retail;
 
-public sealed partial class RetailMatchWorker
+/// <summary>
+/// The rules that pick, rank and describe retail candidates, and the keys that group a batch of jobs: pure functions with no helpers of their own.
+/// </summary>
+internal static class RetailCandidateRules
 {
-    private static string BuildAlbumKey(Dictionary<string, string> hints)
+    internal static string BuildAlbumKey(Dictionary<string, string> hints)
     {
         var artist = GetMusicCreatorHint(hints);
 
@@ -31,14 +36,14 @@ public sealed partial class RetailMatchWorker
         return $"{(artist ?? string.Empty).Trim().ToLowerInvariant()}|{(album ?? string.Empty).Trim().ToLowerInvariant()}";
     }
 
-    private static string? GetMusicCreatorHint(IReadOnlyDictionary<string, string> hints) =>
+    internal static string? GetMusicCreatorHint(IReadOnlyDictionary<string, string> hints) =>
         StringHelpers.FirstNonBlank(
             hints.GetValueOrDefault(MetadataFieldConstants.Artist),
             hints.GetValueOrDefault("album_artist"),
             hints.GetValueOrDefault(MetadataFieldConstants.Author),
             hints.GetValueOrDefault(MetadataFieldConstants.Composer));
 
-    private static string BuildShowSeasonKey(Dictionary<string, string> hints)
+    internal static string BuildShowSeasonKey(Dictionary<string, string> hints)
     {
         hints.TryGetValue(MetadataFieldConstants.ShowName, out var showName);
         if (string.IsNullOrWhiteSpace(showName))
@@ -55,22 +60,7 @@ public sealed partial class RetailMatchWorker
         return $"{(showName ?? string.Empty).Trim().ToLowerInvariant()}|{(season ?? "1").Trim()}";
     }
 
-    private (string Language, string MusicCountry, string RegionCountry) GetConfiguredLocale()
-    {
-        var core = GetExecutionSnapshot().Core;
-        var rawLanguage = string.IsNullOrWhiteSpace(core.Language.Metadata)
-            ? "en"
-            : core.Language.Metadata.Trim();
-        var language = rawLanguage
-            .Split(['-', '_'], StringSplitOptions.RemoveEmptyEntries)[0]
-            .ToLowerInvariant();
-        var regionCountry = string.IsNullOrWhiteSpace(core.Country)
-            ? "US"
-            : core.Country.Trim().ToUpperInvariant();
-        return (language, regionCountry.ToLowerInvariant(), regionCountry);
-    }
-
-    private static CandidateExtendedMetadata BuildCandidateExtendedMetadata(
+    internal static CandidateExtendedMetadata BuildCandidateExtendedMetadata(
         IReadOnlyList<ProviderClaim> claims)
     {
         static string? First(IReadOnlyList<ProviderClaim> claims, params string[] keys)
@@ -122,7 +112,7 @@ public sealed partial class RetailMatchWorker
         };
     }
 
-    private static (double StructuralBonus, Dictionary<string, object?> Evidence) ComputeSingleItemStructuralSignal(
+    internal static (double StructuralBonus, Dictionary<string, object?> Evidence) ComputeSingleItemStructuralSignal(
         MediaType mediaType,
         IReadOnlyDictionary<string, string> fileHints,
         IReadOnlyList<ProviderClaim> claims)
@@ -144,7 +134,7 @@ public sealed partial class RetailMatchWorker
         return (structuralBonus, evidence);
     }
 
-    private static bool AreEquivalentOrdinals(string? left, string? right)
+    internal static bool AreEquivalentOrdinals(string? left, string? right)
     {
         if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
         {
@@ -160,7 +150,7 @@ public sealed partial class RetailMatchWorker
             || string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool TryGetDurationSeconds(IReadOnlyDictionary<string, string> fileHints, out double seconds)
+    internal static bool TryGetDurationSeconds(IReadOnlyDictionary<string, string> fileHints, out double seconds)
     {
         if (TryGetNumericSeconds(fileHints.GetValueOrDefault("duration_sec"), false, out seconds))
         {
@@ -170,7 +160,7 @@ public sealed partial class RetailMatchWorker
         return TryParseFlexibleDuration(fileHints.GetValueOrDefault(MetadataFieldConstants.DurationField), out seconds);
     }
 
-    private static bool TryGetDurationSeconds(long? milliseconds, out double seconds)
+    internal static bool TryGetDurationSeconds(long? milliseconds, out double seconds)
     {
         seconds = 0.0;
         if (milliseconds is not > 0)
@@ -182,7 +172,7 @@ public sealed partial class RetailMatchWorker
         return true;
     }
 
-    private static bool TryParseFlexibleDuration(string? value, out double seconds)
+    internal static bool TryParseFlexibleDuration(string? value, out double seconds)
     {
         if (TryGetNumericSeconds(value, true, out seconds))
         {
@@ -201,7 +191,7 @@ public sealed partial class RetailMatchWorker
         return false;
     }
 
-    private static bool TryParseOrdinal(string? value, out int ordinal)
+    internal static bool TryParseOrdinal(string? value, out int ordinal)
     {
         ordinal = 0;
         if (string.IsNullOrWhiteSpace(value))
@@ -215,19 +205,19 @@ public sealed partial class RetailMatchWorker
             && ordinal > 0;
     }
 
-    private sealed record MusicGroupTrackSearchEvidence(
+    internal sealed record MusicGroupTrackSearchEvidence(
         Guid EntityId,
         string Title,
         MediaEngine.Providers.Services.AppleTrackSearchMatch Match);
 
-    private sealed record MusicGroupCollectionSelection(
+    internal sealed record MusicGroupCollectionSelection(
         string CollectionId,
         int SupportCount,
         int AlbumExactCount,
         double TotalAlbumScore,
         double TotalScore);
 
-    private static MusicGroupCollectionSelection SelectBestMusicGroupCollection(
+    internal static MusicGroupCollectionSelection SelectBestMusicGroupCollection(
         IReadOnlyList<MusicGroupTrackSearchEvidence> evidence)
     {
         return evidence
@@ -245,7 +235,7 @@ public sealed partial class RetailMatchWorker
             .First();
     }
 
-    private static bool IsStrongMusicGroupCollectionSelection(
+    internal static bool IsStrongMusicGroupCollectionSelection(
         MusicGroupCollectionSelection selection,
         int queuedTrackCount)
     {
@@ -259,7 +249,7 @@ public sealed partial class RetailMatchWorker
                    || selection.TotalAlbumScore / Math.Max(1, selection.SupportCount) >= 0.92);
     }
 
-    private static bool IsStrongMusicTrackAlbumAnchor(
+    internal static bool IsStrongMusicTrackAlbumAnchor(
         MediaEngine.Providers.Services.AppleTrackSearchMatch match,
         string? album)
     {
@@ -271,7 +261,7 @@ public sealed partial class RetailMatchWorker
         return match.AlbumExact || match.AlbumScore >= 0.92;
     }
 
-    private static bool TryGetNumericSeconds(string? value, bool preferMillisecondsForLargeValues, out double seconds)
+    internal static bool TryGetNumericSeconds(string? value, bool preferMillisecondsForLargeValues, out double seconds)
     {
         seconds = 0.0;
         if (string.IsNullOrWhiteSpace(value))
@@ -291,7 +281,7 @@ public sealed partial class RetailMatchWorker
         return seconds > 0;
     }
 
-    private static bool DurationsCorroborate(double fileDurationSeconds, double candidateDurationSeconds)
+    internal static bool DurationsCorroborate(double fileDurationSeconds, double candidateDurationSeconds)
     {
         if (fileDurationSeconds <= 0 || candidateDurationSeconds <= 0)
         {
@@ -303,14 +293,14 @@ public sealed partial class RetailMatchWorker
         return absoluteDiff <= 5 || relativeDiff <= 0.15;
     }
 
-    private static int GetOutcomeRank(string outcome) => outcome switch
+    internal static int GetOutcomeRank(string outcome) => outcome switch
     {
         "AutoAccepted" => 2,
         "Ambiguous" => 1,
         _ => 0,
     };
 
-    private static bool IsBetterCandidate(RetailMatchCandidate candidate, RetailMatchCandidate? currentBest)
+    internal static bool IsBetterCandidate(RetailMatchCandidate candidate, RetailMatchCandidate? currentBest)
     {
         if (currentBest is null)
         {
@@ -332,7 +322,7 @@ public sealed partial class RetailMatchWorker
         return candidate.Rank < currentBest.Rank;
     }
 
-    private static RetailMatchCandidate? SelectIdentityCandidateWhenConfigured(
+    internal static RetailMatchCandidate? SelectIdentityCandidateWhenConfigured(
         IReadOnlyList<RetailMatchCandidate> candidates,
         RetailMatchCandidate? currentBest,
         MediaTypePipeline pipeline)
@@ -402,13 +392,13 @@ public sealed partial class RetailMatchWorker
         return identityBest ?? fallbackBest ?? currentBest;
     }
 
-    private static bool IsIdentityPurpose(string? purpose) =>
+    internal static bool IsIdentityPurpose(string? purpose) =>
         string.Equals(purpose, "identity", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsEnrichmentPurpose(string? purpose) =>
+    internal static bool IsEnrichmentPurpose(string? purpose) =>
         string.Equals(purpose, "enrichment", StringComparison.OrdinalIgnoreCase);
 
-    private static bool ShouldPersistProviderClaims(
+    internal static bool ShouldPersistProviderClaims(
         RetailDecision decision,
         PipelineProviderEntry? pipelineEntry,
         bool acceptedIdentity,
@@ -457,7 +447,7 @@ public sealed partial class RetailMatchWorker
             .ToList();
     }
 
-    private static bool IsEnrichmentClaim(ProviderClaim claim)
+    internal static bool IsEnrichmentClaim(ProviderClaim claim)
         => claim.Key is MetadataFieldConstants.CoverUrl
             or MetadataFieldConstants.Genre
             or MetadataFieldConstants.Year
@@ -470,4 +460,16 @@ public sealed partial class RetailMatchWorker
             or "disc_count"
             or "track_count";
 
+    internal static string BuildBridgeIdsJson(IEnumerable<ProviderClaim> claims)
+    {
+        var bridgeIds = claims
+            .Where(c => BridgeIdHelper.IsBridgeId(c.Key))
+            .GroupBy(c => c.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => group.First().Value,
+                StringComparer.OrdinalIgnoreCase);
+
+        return JsonSerializer.Serialize(bridgeIds);
+    }
 }

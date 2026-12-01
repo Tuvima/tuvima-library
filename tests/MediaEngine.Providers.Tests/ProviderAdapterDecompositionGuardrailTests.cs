@@ -23,7 +23,6 @@ public sealed class ProviderAdapterDecompositionGuardrailTests
     [Theory]
     [InlineData("Adapters", "ReconciliationAdapter")]
     [InlineData("Adapters", "ConfigDrivenAdapter")]
-    [InlineData("Workers", "RetailMatchWorker")]
     [InlineData("Workers", "WikidataBridgeWorker")]
     public void ExtractedProviderInternals_RemainReviewable(string area, string facadeName)
     {
@@ -34,6 +33,24 @@ public sealed class ProviderAdapterDecompositionGuardrailTests
             area,
             "Internals");
         var files = Directory.GetFiles(root, $"{facadeName}.*.cs", SearchOption.TopDirectoryOnly);
+
+        Assert.True(files.Length >= 2);
+
+        var oversized = files
+            .Select(path => new { Path = path, Lines = File.ReadLines(path).Count() })
+            .Where(file => file.Lines > 1_500)
+            .Select(file => $"{Path.GetFileName(file.Path)} ({file.Lines} lines)")
+            .ToList();
+
+        Assert.Empty(oversized);
+    }
+
+    [Fact]
+    public void RetailMatcherParts_RemainReviewable()
+    {
+        // The retail matcher's steps live in their own folder, one file per part (health pass WP20 part 2).
+        var root = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Providers", "Workers", "Retail");
+        var files = Directory.GetFiles(root, "*.cs", SearchOption.TopDirectoryOnly);
 
         Assert.True(files.Length >= 2);
 
