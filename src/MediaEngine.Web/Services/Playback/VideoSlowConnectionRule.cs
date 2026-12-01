@@ -11,6 +11,8 @@ public static class VideoSlowConnectionRule
 
     private const double KilobitsPerMegabit = 1000d;
 
+    private const double ClearlySlower = 0.7;
+
     /// <summary>
     /// The connection speed in megabits per second, from the best evidence the browser has: the adaptive player's own bandwidth estimate;
     /// else the rate its buffer grew (seconds of film per second of waiting) times the stream's bitrate; else the transfer sizes of the
@@ -35,7 +37,7 @@ public static class VideoSlowConnectionRule
     /// True when a restart can give a smaller picture: the speed is known, the film's bitrate is known, the speed is below the film's
     /// bitrate (at or above it there is nothing to gain), and the last restart for this film (null when there was none) was long enough ago.
     /// </summary>
-    public static bool ShouldRestart(double? speedMbps, int? streamBitrateKbps, TimeSpan? sinceLastRestartOfThisFilm)
+    public static bool ShouldRestart(double? speedMbps, int? streamBitrateKbps, TimeSpan? sinceLastRestartOfThisFilm, double? lastRestartSpeedMbps = null)
     {
         if (speedMbps is not > 0 || !double.IsFinite(speedMbps.Value) || streamBitrateKbps is not > 0)
         {
@@ -43,6 +45,13 @@ public static class VideoSlowConnectionRule
         }
 
         if (speedMbps.Value * KilobitsPerMegabit >= streamBitrateKbps.Value)
+        {
+            return false;
+        }
+
+        // A film already restarted for a slow connection is restarted again only when the connection is clearly slower than it was then:
+        // at about the same speed the Engine would send the same picture again and the restart would only interrupt the film.
+        if (lastRestartSpeedMbps is > 0 && speedMbps.Value > lastRestartSpeedMbps.Value * ClearlySlower)
         {
             return false;
         }

@@ -136,6 +136,9 @@ public sealed class PlaybackSlowConnectionTests
     {
         Assert.False(VideoSlowConnectionRule.ShouldRestart(2, 8000, TimeSpan.FromSeconds(89)));
         Assert.True(VideoSlowConnectionRule.ShouldRestart(2, 8000, TimeSpan.FromSeconds(90)));
+        // Restarted at 2 Mbps before: about the same speed gains nothing, a clearly slower one does.
+        Assert.False(VideoSlowConnectionRule.ShouldRestart(1.9, 8000, TimeSpan.FromSeconds(300), 2));
+        Assert.True(VideoSlowConnectionRule.ShouldRestart(1.2, 8000, TimeSpan.FromSeconds(300), 2));
     }
 
     private static PlaybackSessionController NewPlayback(ManifestHandler handler) =>

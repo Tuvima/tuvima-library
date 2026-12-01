@@ -175,7 +175,8 @@ window.listenPlayback = (function () {
 
         // The own row a stream track duplicates: the one with the same name and language, else the next one of the same language not yet taken.
         function ownCaptionTwin(own, claimed, label, language) {
-            var free = own.filter(function (choice) { return !claimed.has(choice); });
+            // A subtitle the viewer saved or found is never in the stream, so a stream copy is never folded into one.
+            var free = own.filter(function (choice) { return !claimed.has(choice) && choice.key.indexOf('managed:') !== 0; });
             var unknown = function (code) { return code.length === 0 || code === 'und'; };
             var languagesOf = function (choice) { return [String(choice.language || '').toLocaleLowerCase(), String(language || '').toLocaleLowerCase()]; };
             var sameLanguage = function (choice) {

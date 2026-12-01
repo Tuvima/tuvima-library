@@ -957,7 +957,6 @@
         if (_presentationModule is not null)
         {
             // What the browser says its own connection speed is (null when it does not say, or says it is fast); it applies to the next manifest request.
-            if (firstPresentation && Playback.MeasuredConnectionMbps is null && await _presentationModule.InvokeAsync<double?>("connectionDownlink") is { } downlink) Playback.ReportMeasuredConnection(downlink);
             await _presentationModule.InvokeVoidAsync("attach", _hostRef, _videoRef, _selfReference);
             await _presentationModule.InvokeVoidAsync("update", _hostRef, _endCard.Visible);
         }
@@ -1227,18 +1226,20 @@
     // carries it, and the film restarts at the same second so the Engine can send a smaller picture. At most one restart per film in 90 seconds.
     private Guid? _slowRestartAsset;
     private long _slowRestartTick;
+    private double? _slowRestartSpeed;
     [JSInvokable] public async Task HandleSlowConnection(Guid profileId, Guid workId, Guid assetId, long requestVersion,
         double? hlsMbps, double? bufferedSecondsPerSecond, double? transferMbps)
     {
         var identity = new VideoPlaybackIdentity(profileId, workId, assetId, requestVersion);
         if (_disposed || _closingPlayer || !identity.IsCurrent(Playback) || Playback.Phase is PlaybackPhase.Loading or PlaybackPhase.Error
-            || Playback.CurrentWaiting is not null || Playback.CurrentManifest is not { } manifest || manifest.HlsStatus == "preparing") return;
+            || Playback.CurrentWaiting is not null || Playback.IsVideoStreamStarting || Playback.CurrentManifest is not { } manifest || manifest.HlsStatus == "preparing") return;
         if (VideoSlowConnectionRule.SpeedMbps(hlsMbps, bufferedSecondsPerSecond, manifest.SourceBitrateKbps, transferMbps) is not { } speed) return;
         Playback.ReportMeasuredConnection(speed);
         TimeSpan? since = _slowRestartAsset == assetId ? TimeSpan.FromMilliseconds(Environment.TickCount64 - _slowRestartTick) : null;
-        if (!VideoSlowConnectionRule.ShouldRestart(speed, manifest.SourceBitrateKbps, since)) return;
+        if (!VideoSlowConnectionRule.ShouldRestart(speed, manifest.SourceBitrateKbps, since, _slowRestartAsset == assetId ? _slowRestartSpeed : null)) return;
         _slowRestartAsset = assetId;
         _slowRestartTick = Environment.TickCount64;
+        _slowRestartSpeed = speed;
         try { await Playback.RestartVideoAtAsync(Playback.CurrentTimeSeconds, _lifetimeCancellation.Token); }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
         {
