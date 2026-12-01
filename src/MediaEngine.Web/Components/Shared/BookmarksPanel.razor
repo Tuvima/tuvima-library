@@ -91,10 +91,12 @@
                 {
                     <div class="bmk__edit" data-bookmark-edit-form @onkeydown:stopPropagation="true">
                         <label class="bmk__edit-label">@L["BookmarksPanel_Name"]
-                            <input type="text" class="bmk__edit-field" maxlength="@MaximumNameLength" @bind="_editName" @bind:event="oninput" />
+                            <input type="text" class="bmk__edit-field" maxlength="@MaximumNameLength" aria-label="@L["BookmarksPanel_Name"].Value" data-bookmark-edit-name
+                                   @bind="_editName" @bind:event="oninput" />
                         </label>
                         <label class="bmk__edit-label">@L["Common_Note"]
-                            <textarea class="bmk__edit-field bmk__edit-field--note" rows="2" maxlength="@AudiobookBookmarkNotePolicy.MaximumLength" @bind="_editNote" @bind:event="oninput"></textarea>
+                            <textarea class="bmk__edit-field bmk__edit-field--note" rows="2" maxlength="@AudiobookBookmarkNotePolicy.MaximumLength" aria-label="@L["Common_Note"].Value" data-bookmark-edit-note
+                                      @bind="_editNote" @bind:event="oninput"></textarea>
                         </label>
                         @if (_editFailed)
                         {
@@ -174,6 +176,9 @@
 
     private bool IsMine => PlaybackRailBookmark.IsMineChoice(Choice);
     private string AddLabel => L["BookmarksPanel_AddHere", PlaybackSeekRail.Time(Position)].Value;
+
+    // The button names a whole second (the clock floors); the bookmark is saved at that same whole second, never at a rounded-up or fractional one.
+    private double SavedPosition => double.IsFinite(Position) ? Math.Floor(Math.Max(0, Position)) : 0;
     private string RowVariant => UseFrames ? "bookmark" : "bookmark-cover";
     private IReadOnlyList<PlaybackRailBookmark> EveryoneList => PlaybackRailBookmark.EveryoneOf(Bookmarks);
     private IReadOnlyList<PlaybackRailBookmark> MineList => PlaybackRailBookmark.MineOf(Bookmarks);
@@ -291,7 +296,7 @@
         try
         {
             var note = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim();
-            _failed = !await Add(Position, note);
+            _failed = !await Add(SavedPosition, note);
             if (!_failed)
             {
                 _note = null;

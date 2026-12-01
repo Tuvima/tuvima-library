@@ -74,6 +74,16 @@ public sealed class PlaybackLadderTests
         Assert.Equal(PlaybackRungs.EncodePicture, Decide(".mkv", "h264", "aac", pixelFormat: "yuv420p10le").Rung);
 
     [Fact]
+    public void TenBitH264InAFileTheAppOpens_IsEncodedWhenTheAppNeverMeasuredItself() =>
+        Assert.Equal(PlaybackRungs.EncodePicture, Decide(".mp4", "h264", "aac", pixelFormat: "yuv420p10le").Rung);
+
+    [Fact]
+    public void TenBitHevc_IsStillPlayedAsItIs_ByAnUnmeasuredAppThatListsHevc() =>
+        Assert.Equal(PlaybackRungs.Direct, PlaybackLadder.Decide(new PlaybackLadderInput(".mp4",
+            Web with { SupportedVideoCodecs = ["h264", "hevc"] },
+            new MediaProbeResult { VideoCodec = "hevc", AudioCodec = "aac", Height = 1080, PixelFormat = "yuv420p10le" })).Rung);
+
+    [Fact]
     public void ASlowRemoteConnection_EncodesEvenAFileThatCouldPlayDirectly()
     {
         var decision = Decide(".mp4", "h264", "aac", forceEncode: true);

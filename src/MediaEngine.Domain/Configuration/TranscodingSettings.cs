@@ -6,7 +6,7 @@ namespace MediaEngine.Domain.Configuration;
 /// FFmpeg and transcoding configuration loaded from <c>config/transcoding.json</c>.
 /// All paths default to empty string, which triggers auto-detection.
 /// Hardware acceleration defaults to "auto" — the service probes for NVENC,
-/// QuickSync, and VAAPI and selects the best available option.
+/// QuickSync, VAAPI, and VideoToolbox and selects the best available option.
 /// </summary>
 public sealed class TranscodingSettings
 {
@@ -25,7 +25,7 @@ public sealed class TranscodingSettings
     public string FfprobeBinaryPath { get; set; } = string.Empty;
 
     /// <summary>
-    /// Hardware acceleration mode: "auto" | "nvenc" | "quicksync" | "vaapi" | "none".
+    /// Hardware acceleration mode: "auto" | "nvenc" | "quicksync" | "vaapi" | "videotoolbox" | "none".
     /// "auto" probes available encoders and selects the best option with software fallback.
     /// </summary>
     [JsonPropertyName("hardware_acceleration")]

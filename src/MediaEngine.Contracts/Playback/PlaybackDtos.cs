@@ -415,6 +415,8 @@ public sealed record PlayerCommandRequestDto
     public bool Force { get; init; }
     public string Command { get; init; } = PlayerCommands.Pause;
     public Guid? QueueItemId { get; init; }
+    /// <summary>On a stop sent by a player that is closing: the film it was showing. The Engine stops counting that player as a viewer of it.</summary>
+    public Guid? AssetId { get; init; }
     public double? PositionSeconds { get; init; }
     public double? DeltaSeconds { get; init; }
     public double? DurationSeconds { get; init; }

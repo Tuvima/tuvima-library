@@ -29,7 +29,7 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddSingleton<PlaybackCapacityBenchmark>();
         services.AddSingleton<PlaybackActivityRegistry>();
         services.AddSingleton<IEncodeLoadSampler, FfmpegProcessLoadSampler>();
-        services.AddSingleton<EncodeSlotGate>(sp => new EncodeSlotGate(() => Math.Clamp(sp.GetRequiredService<IConfigurationLoader>().LoadTranscoding().MaxConcurrentTranscodes, 1, 8)));
+        services.AddSingleton<EncodeSlotGate>(sp => new EncodeSlotGate(() => sp.GetRequiredService<PlaybackCapacityBenchmark>().EffectiveMaxEncodes(sp.GetRequiredService<IConfigurationLoader>().LoadTranscoding())));
         services.AddSingleton<IPlayingNowNames, PlayingNowNames>();
         services.AddSingleton<PlayingNowReadService>();
         services.AddSingleton<AdaptiveHlsService>();

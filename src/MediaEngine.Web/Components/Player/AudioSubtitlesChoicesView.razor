@@ -74,6 +74,15 @@
                             @SubtitleRow(row)
                         }
                     }
+                    @* Under the Subtitles column, never the Audio one: the Engine is still reading the subtitles out of the file, or the video really has none in the language. *@
+                    @if (SubtitlesPreparing)
+                    {
+                        <p class="asv__empty" data-asv-subtitles-preparing role="status">@L["AudioSubtitles_PreparingSubtitles"]</p>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(NoSubtitlesLine))
+                    {
+                        <p class="asv__empty" data-asv-subtitles-none>@NoSubtitlesLine</p>
+                    }
                 </div>
             </section>
         }
@@ -107,6 +116,12 @@
     [Parameter] public double Position { get; set; }
 
     [Parameter] public EventCallback<TrackSwitchRequest> OnSwitch { get; set; }
+
+    /// <summary>True while the Engine is still reading the subtitles out of the file; the Subtitles column says so instead of looking empty.</summary>
+    [Parameter] public bool SubtitlesPreparing { get; set; }
+
+    /// <summary>"No subtitles in English for this video." when the profile remembers subtitles on and the video has none in that language; null otherwise.</summary>
+    [Parameter] public string? NoSubtitlesLine { get; set; }
 
     /// <summary>A line under the lists saying why a choice did not happen.</summary>
     [Parameter] public string? Notice { get; set; }
@@ -195,8 +210,9 @@
             ? Task.CompletedTask
             : OnSwitch.InvokeAsync(new TrackSwitchRequest(TrackSwitchKind.Audio, Position, AudioIndex: choice.Index));
 
+    // Off picked while the subtitles are still being prepared is a choice the host must hear, so nothing turns itself on later (it is not a no-op).
     private Task ChooseSubtitleAsync(SubtitleChoice choice) =>
-        choice.Selected
+        choice.Selected && !(choice.Key is null && SubtitlesPreparing)
             ? Task.CompletedTask
             : OnSwitch.InvokeAsync(new TrackSwitchRequest(TrackSwitchKind.Subtitles, Position, CaptionKey: choice.Key));
 }

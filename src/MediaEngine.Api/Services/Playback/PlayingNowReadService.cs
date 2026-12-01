@@ -11,7 +11,8 @@ public sealed class PlayingNowReadService(
     PlaybackActivityRegistry registry,
     IPlayingNowNames names,
     IConfigurationLoader configuration,
-    TimeProvider clock)
+    TimeProvider clock,
+    EncodeSlotGate slots)
 {
     public const string VaultTitle = "Vault title";
 
@@ -36,9 +37,11 @@ public sealed class PlayingNowReadService(
                 encodedAssets.Add(encode.AssetId);
             }
 
-            var watched = !offline && registry.HasViewer(encode.AssetId, now, pausedFor);
+            var watched = !offline && registry.HasViewer(encode, now, pausedFor);
             int? stopsIn = !offline && !watched
-                ? (int)Math.Max(0, Math.Ceiling((grace - (now - encode.LastViewerAt)).TotalSeconds))
+                ? (int)Math.Max(0, Math.Ceiling((encode.ViewerClosedAt is { } closedAt
+                    ? TimeSpan.FromTicks(Math.Min((grace - (now - encode.LastViewerAt)).Ticks, (PlaybackActivityRegistry.StopAfterClose - (now - closedAt)).Ticks))
+                    : grace - (now - encode.LastViewerAt)).TotalSeconds))
                 : null;
             var vault = watch?.IsVault == true;
             var (profileName, kids) = watch is null ? (null, false) : await ProfileAsync(watch.ProfileId, profileNames, ct).ConfigureAwait(false);
@@ -107,8 +110,9 @@ public sealed class PlayingNowReadService(
         return new PlayingNowDto
         {
             Rows = ordered,
-            MaxActiveEncodes = Math.Clamp(settings.MaxConcurrentTranscodes, 1, 8),
-            ActiveEncodes = running.Length,
+            MaxActiveEncodes = slots.Limit,
+            // Only picture conversions and offline copies take a slot; repackaging and sound-only conversions run beside them.
+            ActiveEncodes = running.Count(r => r.Kind == PlayingNowKinds.OfflineEncode || r.Step == PlayingNowSteps.EncodingPicture),
             WatchingCount = ordered.Count(r => r.IsWatched),
             PreparingCount = ordered.Count(r => r.Kind != PlayingNowKinds.Watching),
             HeaviestLoad = heaviest?.Heaviness,

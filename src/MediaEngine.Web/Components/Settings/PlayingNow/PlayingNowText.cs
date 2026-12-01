@@ -14,6 +14,12 @@ public static class PlayingNowText
             : $"{(int)span.TotalMinutes}:{span.Seconds:00}";
     }
 
+    /// <summary>The row's name: the show and episode line when it has one, else the title; null when the Engine sent neither (a blank text counts as none).</summary>
+    public static string? NameOf(PlayingNowRowDto row) =>
+        !string.IsNullOrWhiteSpace(row.Subtitle) ? row.Subtitle.Trim()
+        : !string.IsNullOrWhiteSpace(row.Title) ? row.Title.Trim()
+        : null;
+
     /// <summary>"Dana · Dana's profile · Living room TV": the person, the profile (a Kids profile says so) and the device, whichever are known.</summary>
     public static string WhoLine(PlayingNowRowDto row, string kidsProfileWord)
     {
