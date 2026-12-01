@@ -139,6 +139,149 @@ public sealed class PlaybackVideoSessionLifecycleTests
         Assert.True(playback.IsVideoExpanded);
     }
 
+    [Fact]
+    public async Task AFilmWaitingForAConversionSlot_KeepsPollingPastTheOldTwoMinuteLimit()
+    {
+        var handler = new EngineHandler { Manifest = count => count <= 200 ? Preparing() : Streaming() };
+        var playback = NewPlayback(handler, out var delays);
+
+        await playback.PlayVideoAsync(FilmToConvert("Film", startSeconds: null)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("http://engine.test/stream/hls/master.m3u8", playback.CurrentItem!.StreamUrl);
+        Assert.Null(playback.CurrentWaiting);
+        Assert.Null(playback.CurrentError);
+        // One request to start, then a poll per pause: a second apart for the first minute, two seconds apart after it.
+        Assert.Equal(201, handler.ManifestRequests.Count);
+        Assert.Equal(200, delays.Count);
+        Assert.All(delays.Take(60), delay => Assert.Equal(TimeSpan.FromSeconds(1), delay));
+        Assert.All(delays.Skip(60), delay => Assert.Equal(TimeSpan.FromSeconds(2), delay));
+    }
+
+    [Fact]
+    public async Task EveryPollAsksForTheSameStartAsTheFirstRequest()
+    {
+        var handler = new EngineHandler { Manifest = count => count <= 4 ? Preparing() : Streaming() };
+        var playback = NewPlayback(handler, out _);
+
+        await playback.PlayVideoAsync(FilmToConvert("Film", startSeconds: 1234)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(5, handler.ManifestRequests.Count);
+        Assert.All(handler.ManifestRequests, request =>
+        {
+            Assert.Contains("start=1234", request, StringComparison.Ordinal);
+            Assert.DoesNotContain("burnSubtitle", request, StringComparison.Ordinal);
+            Assert.DoesNotContain("delivery=hls", request, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task ThreeUnusableAnswersInARow_ShowTheFailedStateInsteadOfWaiting()
+    {
+        var handler = new EngineHandler { Manifest = count => count == 1 ? Preparing() : null };
+        var playback = NewPlayback(handler, out _);
+
+        await playback.PlayVideoAsync(FilmToConvert("Film", startSeconds: null)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(4, handler.ManifestRequests.Count);
+        Assert.Equal(PlaybackWaitingKind.Failed, playback.CurrentWaiting!.Kind);
+        Assert.False(string.IsNullOrWhiteSpace(playback.CurrentError));
+        Assert.False(playback.IsPlaying);
+    }
+
+    [Fact]
+    public async Task AFailedAnswerThreeTimesInARow_ShowsTheFailedState()
+    {
+        var handler = new EngineHandler { Manifest = count => count == 1 ? Preparing() : new PlaybackManifestDto { HlsStatus = "failed", RecommendedDelivery = PlaybackDeliveryModes.Hls } };
+        var playback = NewPlayback(handler, out _);
+
+        await playback.PlayVideoAsync(FilmToConvert("Film", startSeconds: null)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(4, handler.ManifestRequests.Count);
+        Assert.Equal(PlaybackWaitingKind.Failed, playback.CurrentWaiting!.Kind);
+    }
+
+    [Fact]
+    public async Task UnusableAnswersThatAreNotInARow_DoNotFailAFilmStillBeingPrepared()
+    {
+        // Preparing, then two missing answers, a good one, two more missing answers, then the stream.
+        var handler = new EngineHandler
+        {
+            Manifest = count => count switch
+            {
+                1 or 4 => Preparing(),
+                2 or 3 or 5 or 6 => null,
+                _ => Streaming(),
+            },
+        };
+        var playback = NewPlayback(handler, out _);
+
+        await playback.PlayVideoAsync(FilmToConvert("Film", startSeconds: null)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("http://engine.test/stream/hls/master.m3u8", playback.CurrentItem!.StreamUrl);
+        Assert.Null(playback.CurrentWaiting);
+    }
+
+    [Fact]
+    public async Task ClosingThePlayerWhileAFilmWaits_StopsThePolling()
+    {
+        var handler = new EngineHandler { Manifest = _ => Preparing() };
+        var playback = NewPlayback(handler, out var delays);
+        playback.PreparationPollDelay = (delay, _) =>
+        {
+            lock (delays)
+            {
+                delays.Add(delay);
+                if (delays.Count == 5)
+                {
+                    playback.ClosePlayer();
+                }
+            }
+            return Task.CompletedTask;
+        };
+
+        await playback.PlayVideoAsync(FilmToConvert("Film", startSeconds: null)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(5, delays.Count);
+        Assert.Equal(5, handler.ManifestRequests.Count);
+        Assert.Empty(playback.Queue);
+    }
+
+    private static PlaybackSessionController NewPlayback(EngineHandler handler, out List<TimeSpan> delays)
+    {
+        var recorded = new List<TimeSpan>();
+        delays = recorded;
+        return new PlaybackSessionController(null!, NewApi(handler))
+        {
+            PreparationPollDelay = (delay, _) =>
+            {
+                lock (recorded)
+                {
+                    recorded.Add(delay);
+                }
+                return Task.CompletedTask;
+            },
+        };
+    }
+
+    private static PlaybackManifestDto Preparing() => new() { HlsStatus = "preparing", RecommendedDelivery = PlaybackDeliveryModes.Hls };
+
+    private static PlaybackManifestDto Streaming() => new()
+    {
+        HlsStatus = "streaming",
+        RecommendedDelivery = PlaybackDeliveryModes.Hls,
+        HlsUrl = "/stream/hls/master.m3u8",
+    };
+
+    /// <summary>A film with no manifest yet, so starting it asks the Engine for one.</summary>
+    private static ListenQueueItem FilmToConvert(string title, double? startSeconds) => new()
+    {
+        WorkId = Guid.NewGuid(),
+        AssetId = Guid.NewGuid(),
+        MediaType = "Movie",
+        Title = title,
+        InitialPositionSeconds = startSeconds,
+    };
+
     private static EngineApiClient NewApi(HttpMessageHandler handler) =>
         new(new HttpClient(handler) { BaseAddress = new Uri("http://engine.test") }, NullLogger<EngineApiClient>.Instance);
 
@@ -167,6 +310,9 @@ public sealed class PlaybackVideoSessionLifecycleTests
         public List<string> ManifestRequests { get; } = [];
         public HttpStatusCode CommandStatus { get; init; } = HttpStatusCode.OK;
 
+        /// <summary>The manifest answer to the Nth manifest request (counted from 1); null answers with a server error.</summary>
+        public Func<int, PlaybackManifestDto?>? Manifest { get; init; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri?.AbsolutePath == "/api/v1/player/command")
@@ -180,9 +326,17 @@ public sealed class PlaybackVideoSessionLifecycleTests
             }
             if (request.RequestUri?.AbsolutePath.EndsWith("/manifest", StringComparison.Ordinal) == true)
             {
+                int count;
                 lock (ManifestRequests)
                 {
                     ManifestRequests.Add(request.RequestUri.PathAndQuery);
+                    count = ManifestRequests.Count;
+                }
+                if (Manifest is not null)
+                {
+                    return Manifest(count) is { } manifest
+                        ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(manifest) }
+                        : new HttpResponseMessage(HttpStatusCode.InternalServerError);
                 }
             }
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new PlayerStateDto()) };
