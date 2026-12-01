@@ -1141,13 +1141,14 @@
             isMuted: state.Muted,
             playbackRate: state.PlaybackRate,
             expectedPlaybackRateSelectionVersion: expectedRateSelectionVersion);
-        // The picture is moving, so whatever said this film failed is out of date (a late report from a stream that was replaced):
-        // the failed card must never sit over a playing film (issue 1496).
+        // The picture is moving, so a failure said about a stream that has since been replaced is out of date: the failed card must
+        // never sit over a playing film (issue 1496). A failure of the stream that is playing now stays (its buffer is about to run out).
         if (!state.Paused && state.CurrentTime > _lastMovingTime + 0.2 && !Playback.IsVideoStreamStarting
             && Playback.CurrentManifest?.HlsStatus != "preparing"
+            && _failedStreamVersion != Playback.PlaybackStartVersion
             && (Playback.CurrentWaiting is not null || !string.IsNullOrWhiteSpace(Playback.CurrentError)))
         {
-            if (_movingWhileFailed++ >= 1) Playback.MarkPlaybackStarted();
+            if (++_movingWhileFailed == 2) Playback.MarkPlaybackStarted();
         }
         else
         {
@@ -1251,6 +1252,7 @@
     private double? _slowRestartSpeed;
     private double _lastMovingTime;
     private int _movingWhileFailed;
+    private long? _failedStreamVersion;
     [JSInvokable] public async Task HandleSlowConnection(Guid profileId, Guid workId, Guid assetId, long requestVersion,
         double? hlsMbps, double? bufferedSecondsPerSecond, double? transferMbps)
     {
@@ -1360,6 +1362,7 @@
             {
                 await abilityReporter.ReportFailureAsync(Playback.CurrentManifest, "This video source failed to load or play.");
             }
+            _failedStreamVersion = Playback.PlaybackStartVersion;
             Playback.MarkCurrentFailed("This video source failed to load or play.");
         }
     }
