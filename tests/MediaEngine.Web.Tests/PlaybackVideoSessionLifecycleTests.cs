@@ -25,6 +25,8 @@ public sealed class PlaybackVideoSessionLifecycleTests
 
         var stop = Assert.Single(handler.Commands);
         Assert.Equal(PlayerCommands.Stop, stop.Command);
+        // The stop names the film this player showed, so the Engine can ignore it once another device or film holds the player.
+        Assert.NotNull(stop.QueueItemId);
         Assert.False(playback.IsVideoMode);
         Assert.Empty(playback.Queue);
     }
@@ -387,6 +389,7 @@ public sealed class PlaybackVideoSessionLifecycleTests
 
     private static ListenQueueItem DirectPlayFilm(string title) => new()
     {
+        PersistedQueueItemId = Guid.NewGuid(),
         WorkId = Guid.NewGuid(),
         AssetId = Guid.NewGuid(),
         MediaType = "Movie",

@@ -192,6 +192,13 @@ public sealed class PlayerService
             throw new PlayerResourceDeniedException();
         }
 
+        // A player that closes says which item it was showing. If that is no longer the item playing, or another device holds the shared
+        // player by now, the stop is for something already gone and must not end what the other device is watching (issue 1477).
+        if (command == PlayerCommands.Stop && StopIsForSomethingGone(state, request))
+        {
+            return await GetStateAsync(profileId, request.DeviceId, request.Client, ct);
+        }
+
         switch (command)
         {
             case PlayerCommands.Play:
@@ -1323,6 +1330,15 @@ public sealed class PlayerService
 
         return deleted;
     }
+
+    /// <summary>
+    /// A stop that names the item its player was showing is ignored when that item is no longer the one playing, or when another device
+    /// holds the shared player. A stop that names no item (a remote control) always applies.
+    /// </summary>
+    internal static bool StopIsForSomethingGone(PlayerStateDto state, PlayerCommandRequestDto request) =>
+        request.QueueItemId is { } closing &&
+        (state.CurrentItem?.QueueItemId != closing ||
+         !string.Equals(state.DeviceId, NormalizeDeviceId(request.DeviceId), StringComparison.OrdinalIgnoreCase));
 
     private static string NormalizeDeviceId(string? deviceId) =>
         string.IsNullOrWhiteSpace(deviceId) ? "web" : deviceId.Trim();

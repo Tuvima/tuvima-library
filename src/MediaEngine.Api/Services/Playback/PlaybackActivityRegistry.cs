@@ -189,9 +189,15 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         // One conversion is kept per open player: the ones used most recently.
         var used = encode.LastReadAt ?? encode.StartedAt;
         var newer = _encodes.Values.Count(other => other.Id != encode.Id && other.Kind == PlayingNowKinds.PlaybackEncode
-            && other.AssetId == encode.AssetId && !other.IsStopping && (other.LastReadAt ?? other.StartedAt) > used);
+            && other.AssetId == encode.AssetId && !other.IsStopping && (other.LastReadAt ?? other.StartedAt) > used
+            // A conversion nobody ever read is a leftover once it is no longer brand new: it does not take a viewer's place.
+            && (other.LastReadAt is not null || now - other.StartedAt < ReadFreshFor));
         return newer < viewers;
     }
+
+    /// <summary>How many players are open on this film, counting any that paused within the last day (the longest paused allowance).</summary>
+    public int OpenPlayers(Guid assetId, DateTimeOffset now) =>
+        _watches.Values.Count(watch => watch.AssetId == assetId && IsLive(watch, now, TimeSpan.FromDays(1)));
 
     /// <summary>Whether a session still counts as watching: playing within a short silence, or paused within the paused allowance.</summary>
     public static bool IsLive(WatchEntry watch, DateTimeOffset now, TimeSpan pausedFor) =>
