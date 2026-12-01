@@ -92,7 +92,7 @@ public static class ClientAuthorizationEndpoints
         .WithSummary("Exchanges a device code or rotating refresh token for bearer credentials.")
         .Produces<OAuthTokenResponse>()
         .Produces<OAuthErrorResponse>(StatusCodes.Status400BadRequest)
-        .RequireRateLimiting("authentication");
+        .RequireRateLimiting("oauth-token");
 
         var pairing = app.MapGroup("/api/v1/pairing")
             .WithTags("Device pairing")
