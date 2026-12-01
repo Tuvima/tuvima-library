@@ -41,6 +41,49 @@ public sealed class PlaybackEncoderChoiceTests
     }
 
     [Fact]
+    public void Automatic_UsesTheAppleVideoEncoderWhenOnlyItWorks()
+    {
+        var choice = AdaptiveHlsService.ChooseEncoder("auto", new HardwareCapabilities { HasVideoToolbox = true, PreferredEncoder = "h264_videotoolbox" });
+
+        Assert.Equal("h264_videotoolbox", choice.Encoder);
+        Assert.Equal(PlaybackEncodePlaces.GraphicsCard, choice.RanOn);
+        Assert.Null(choice.FallbackReason);
+    }
+
+    [Fact]
+    public void VideoToolboxMode_UsesTheAppleVideoEncoderWhenItIsAvailable()
+    {
+        var choice = AdaptiveHlsService.ChooseEncoder("videotoolbox", new HardwareCapabilities { HasVideoToolbox = true, PreferredEncoder = "h264_videotoolbox" });
+
+        Assert.Equal("h264_videotoolbox", choice.Encoder);
+        Assert.Null(choice.FallbackReason);
+    }
+
+    [Fact]
+    public void VideoToolboxMode_FallsBackToTheProcessorAndSaysWhyWhenItIsNotAvailable()
+    {
+        var hardware = new HardwareCapabilities
+        {
+            ProbeFailures = new Dictionary<string, string> { ["h264_videotoolbox"] = "Error initializing the encoder: Cannot load VideoToolbox" },
+        };
+
+        var choice = AdaptiveHlsService.ChooseEncoder("videotoolbox", hardware);
+
+        Assert.Equal("libx264", choice.Encoder);
+        Assert.Equal(PlaybackEncodePlaces.Processor, choice.RanOn);
+        Assert.False(string.IsNullOrWhiteSpace(choice.FallbackReason));
+    }
+
+    [Fact]
+    public void VideoToolboxMode_WithNothingFound_FallsBackToTheProcessorAndSaysWhy()
+    {
+        var choice = AdaptiveHlsService.ChooseEncoder("videotoolbox", new HardwareCapabilities { HasNvenc = true, PreferredEncoder = "h264_nvenc" });
+
+        Assert.Equal("libx264", choice.Encoder);
+        Assert.False(string.IsNullOrWhiteSpace(choice.FallbackReason));
+    }
+
+    [Fact]
     public void ProcessorOnly_IsHonouredAndStated()
     {
         var choice = AdaptiveHlsService.ChooseEncoder("cpu", new HardwareCapabilities { HasNvenc = true, PreferredEncoder = "h264_nvenc" });

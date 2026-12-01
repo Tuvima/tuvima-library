@@ -336,6 +336,7 @@ public sealed class FFmpegService : IFFmpegService
             bool hasNvenc = ListsCapability(output, "h264_nvenc");
             bool hasQsv = ListsCapability(output, "h264_qsv");
             bool hasVaapi = ListsCapability(output, "h264_vaapi");
+            bool hasVideoToolbox = ListsCapability(output, "h264_videotoolbox");
             bool hasLibx264 = ListsCapability(output, "libx264");
             bool hasAac = ListsCapability(output, "aac");
             bool hasWebVtt = ListsCapability(output, "webvtt");
@@ -345,6 +346,7 @@ public sealed class FFmpegService : IFFmpegService
             hasNvenc = hasNvenc && ProbeEncoder(ffmpegPath, "h264_nvenc", failures);
             hasQsv = hasQsv && ProbeEncoder(ffmpegPath, "h264_qsv", failures);
             hasVaapi = hasVaapi && ProbeEncoder(ffmpegPath, "h264_vaapi", failures);
+            hasVideoToolbox = hasVideoToolbox && ProbeEncoder(ffmpegPath, "h264_videotoolbox", failures);
 
             // If mode is "auto", pick best; if mode is explicit, honour it.
             bool softwareOnly = mode is "none" or "cpu";
@@ -352,20 +354,23 @@ public sealed class FFmpegService : IFFmpegService
             bool useQsv = !softwareOnly && hasQsv && (mode is "auto" or "quicksync") && !useNvenc;
             bool useVaapi = !softwareOnly && hasVaapi && (mode is "auto" or "vaapi") && !useNvenc && !useQsv;
 
-            string encoder = useNvenc ? "h264_nvenc" : useQsv ? "h264_qsv" : useVaapi ? "h264_vaapi" : "libx264";
-            string? accelName = useNvenc ? "NVIDIA NVENC" : useQsv ? "Intel Quick Sync" : useVaapi ? "VAAPI" : null;
+            bool useVideoToolbox = !softwareOnly && hasVideoToolbox && (mode is "auto" or "videotoolbox") && !useNvenc && !useQsv && !useVaapi;
+
+            string encoder = useNvenc ? "h264_nvenc" : useQsv ? "h264_qsv" : useVaapi ? "h264_vaapi" : useVideoToolbox ? "h264_videotoolbox" : "libx264";
+            string? accelName = useNvenc ? "NVIDIA NVENC" : useQsv ? "Intel Quick Sync" : useVaapi ? "VAAPI" : useVideoToolbox ? "Apple video encoder" : null;
 
             return new HardwareCapabilities
             {
                 HasNvenc = hasNvenc,
                 HasQuickSync = hasQsv,
                 HasVaapi = hasVaapi,
+                HasVideoToolbox = hasVideoToolbox,
                 PreferredEncoder = encoder,
                 DetectedAccelerator = accelName,
                 ProbeFailures = failures,
                 GpuName = ReadGpuName(),
                 HasHlsMuxer = hasHls,
-                HasH264Encoder = hasLibx264 || hasNvenc || hasQsv || hasVaapi,
+                HasH264Encoder = hasLibx264 || hasNvenc || hasQsv || hasVaapi || hasVideoToolbox,
                 HasAacEncoder = hasAac,
                 HasWebVttEncoder = hasWebVtt,
             };

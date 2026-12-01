@@ -117,6 +117,38 @@ test('same-label native and HLS tracks retain distinct source indices', () => {
 });
 
 
+test('the converted stream copies of the file subtitles are folded into the file rows so each subtitle is listed once', () => {
+    const { readCaptionTrackChoices } = loadHelpers();
+    const plain = { kind: 'subtitles', label: 'English', language: 'en', mode: 'disabled' };
+    const sdh = { kind: 'subtitles', label: 'English · SDH', language: 'en', mode: 'disabled' };
+    // hls.js draws its own text tracks for the stream's renditions; they carry the plain rendition names and no <track> element.
+    const streamFirst = { kind: 'subtitles', label: 'English', language: 'en', mode: 'disabled' };
+    const streamSecond = { kind: 'subtitles', label: 'English', language: 'en', mode: 'showing' };
+    const hls = { subtitleTrack: 1, subtitleDisplay: true, subtitleTracks: [{ name: 'English', lang: 'en' }, { name: 'English', lang: 'en' }] };
+    const element = {
+        textTracks: [plain, sdh, streamFirst, streamSecond], _tuvimaHls: hls,
+        querySelectorAll: () => [
+            { track: plain, dataset: { playbackTrackKey: 'manifest:0' } },
+            { track: sdh, dataset: { playbackTrackKey: 'manifest:1' } }
+        ]
+    };
+
+    const choices = JSON.parse(JSON.stringify(readCaptionTrackChoices(element)));
+    assert.deepEqual(choices.map(choice => choice.key), ['manifest:0', 'manifest:1']);
+    // The stream's showing track is the second file subtitle, so the menu marks that row and not Off.
+    assert.deepEqual(choices.map(choice => choice.selected), [false, true]);
+});
+
+test('a stream subtitle the file does not list is still offered', () => {
+    const { readCaptionTrackChoices } = loadHelpers();
+    const english = { kind: 'subtitles', label: 'English', language: 'en', mode: 'disabled' };
+    const hls = { subtitleTrack: -1, subtitleDisplay: false, subtitleTracks: [{ name: 'English', lang: 'en' }, { name: 'Deutsch', lang: 'de' }] };
+    const element = { textTracks: [english], _tuvimaHls: hls, querySelectorAll: () => [{ track: english, dataset: { playbackTrackKey: 'manifest:0' } }] };
+
+    assert.deepEqual(JSON.parse(JSON.stringify(readCaptionTrackChoices(element).map(choice => choice.key))), ['manifest:0', 'hls:1']);
+});
+
+
 test('shared chrome anchors the native cue bottom twelve pixels above the seek rail', async () => {
     const chrome = fs.readFileSync(path.join(repositoryRoot, 'src/MediaEngine.Web/wwwroot/js/playback-chrome.js'),'utf8');
     const { cueLine } = await import(`data:text/javascript;base64,${Buffer.from(chrome).toString('base64')}`);

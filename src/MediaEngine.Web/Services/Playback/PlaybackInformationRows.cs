@@ -86,7 +86,7 @@ public static class PlaybackInformationRows
         var converting = manifest.RecommendedDelivery == PlaybackDeliveryModes.Hls;
         AddSection("playing", L["PlaybackInformation_SectionPlaying"].Value,
             Row("delivery", L["PlaybackInformation_Delivery"].Value, Delivery(L, manifest)),
-            converting ? Row("why", L["PlaybackInformation_ConversionReason"].Value, manifest.ConversionReason) : null,
+            converting ? Row("why", L["PlaybackInformation_ConversionReason"].Value, WhyConverting(L, manifest)) : null,
             Row("connection", L["PlaybackInformation_Connection"].Value, Connection(L, manifest)),
             Row("buffer", L["PlaybackInformation_Buffer"].Value,
                 context.BufferAheadSeconds is { } ahead and >= 0 ? L["PlaybackInformation_BufferAhead", ahead.ToString("N0", CultureInfo.CurrentCulture)].Value : null),
@@ -273,9 +273,110 @@ public static class PlaybackInformationRows
 
     private static string Delivery(IStringLocalizer<SharedStrings> L, PlaybackManifestDto manifest) => manifest.RecommendedDelivery switch
     {
-        PlaybackDeliveryModes.Hls => L["PlaybackInformation_DeliveryConverted"].Value,
+        PlaybackDeliveryModes.Hls => ConvertedDelivery(L, manifest.PlaybackPath),
         PlaybackDeliveryModes.OfflineVariant => L["PlaybackInformation_DeliveryDownloaded"].Value,
         _ => L["PlaybackInformation_DeliveryDirect"].Value,
+    };
+
+    // A converted start says what is done to the picture and where: copied as it is, or re-encoded on the graphics card or the processor.
+    private static string ConvertedDelivery(IStringLocalizer<SharedStrings> L, PlaybackPathDto? path) => path?.Rung switch
+    {
+        PlaybackRungs.Repackage => L["PlaybackInformation_DeliveryRepackaged"].Value,
+        PlaybackRungs.ConvertSound => L["PlaybackInformation_DeliveryConvertedSound"].Value,
+        PlaybackRungs.EncodePicture => path.RanOn switch
+        {
+            PlaybackEncodePlaces.GraphicsCard => L["PlaybackInformation_DeliveryEncodedGraphicsCard"].Value,
+            PlaybackEncodePlaces.Processor => L["PlaybackInformation_DeliveryEncodedProcessor"].Value,
+            _ => L["PlaybackInformation_DeliveryEncoded"].Value,
+        },
+        _ => L["PlaybackInformation_DeliveryConverted"].Value,
+    };
+
+    /// <summary>
+    /// Why the file is converted, in plain words from the facts the Engine sent: the rung it chose, the codecs and the browser's own list of what it plays
+    /// ("This browser cannot play Dolby Digital Plus sound, so the sound is being converted"). A cause these facts do not show (a smaller picture for the
+    /// connection, Stereo only, a picture subtitle) keeps the Engine's own sentence, with the player's internal name swapped for "this browser".
+    /// </summary>
+    internal static string? WhyConverting(IStringLocalizer<SharedStrings> L, PlaybackManifestDto manifest)
+    {
+        var rung = manifest.PlaybackPath?.Rung;
+        var profile = manifest.Profile;
+        var technical = manifest.Technical;
+        if (rung == PlaybackRungs.ConvertSound && NormalizeCodec(technical.AudioCodec) is { Length: > 0 } sound
+            && profile.SupportedAudioCodecs.Count > 0 && !Plays(profile.SupportedAudioCodecs, sound))
+        {
+            return L["PlaybackInformation_WhySound", FriendlyAudioCodec(sound)].Value;
+        }
+
+        if (rung == PlaybackRungs.EncodePicture)
+        {
+            if (NormalizeCodec(technical.VideoCodec) is { Length: > 0 } picture && profile.SupportedVideoCodecs.Count > 0 && !Plays(profile.SupportedVideoCodecs, picture))
+            {
+                return L["PlaybackInformation_WhyPicture", FriendlyVideoCodec(picture)].Value;
+            }
+
+            if (profile.MaxHeight is > 0 and var limit && technical.Height > limit)
+            {
+                return L["PlaybackInformation_WhyTooLarge", limit.ToString(CultureInfo.InvariantCulture)].Value;
+            }
+        }
+
+        if (rung == PlaybackRungs.Repackage && technical.Container?.Trim().TrimStart('.') is { Length: > 0 } container
+            && profile.SupportedContainers.Count > 0 && !profile.SupportedContainers.Contains(container, StringComparer.OrdinalIgnoreCase))
+        {
+            return L["PlaybackInformation_WhyContainer", container.ToUpperInvariant()].Value;
+        }
+
+        var text = string.IsNullOrWhiteSpace(manifest.ConversionReason) ? manifest.PlaybackPath?.Reason : manifest.ConversionReason;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        text = text.Trim();
+        if (!string.IsNullOrWhiteSpace(profile.DisplayName))
+        {
+            text = System.Text.RegularExpressions.Regex.Replace(text, System.Text.RegularExpressions.Regex.Escape(profile.DisplayName),
+                L["PlaybackInformation_ThisBrowser"].Value, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+
+        return char.ToUpperInvariant(text[0]) + text[1..];
+    }
+
+    private static bool Plays(IReadOnlyList<string> supported, string codec) =>
+        supported.Any(candidate => string.Equals(NormalizeCodec(candidate), codec, StringComparison.Ordinal));
+
+    // One spelling for each codec so the browser's list ("hevc", "h265") and the file's ("HEVC") compare equal.
+    private static string NormalizeCodec(string? codec) => (codec ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "h265" or "h.265" => "hevc",
+        "avc" or "h.264" => "h264",
+        "ac-3" => "ac3",
+        "e-ac-3" or "ec3" => "eac3",
+        "mlp" => "truehd",
+        var other => other,
+    };
+
+    private static string FriendlyAudioCodec(string codec) => codec switch
+    {
+        "eac3" => "Dolby Digital Plus",
+        "ac3" => "Dolby Digital",
+        "truehd" => "Dolby TrueHD",
+        "dts" => "DTS",
+        "dts-hd" or "dtshd" or "dts_hd" => "DTS-HD",
+        var other => other.ToUpperInvariant(),
+    };
+
+    private static string FriendlyVideoCodec(string codec) => codec switch
+    {
+        "hevc" => "HEVC (H.265)",
+        "h264" => "H.264",
+        "av1" => "AV1",
+        "vp9" => "VP9",
+        "mpeg2video" => "MPEG-2",
+        "mpeg4" => "MPEG-4",
+        "vc1" => "VC-1",
+        var other => other.ToUpperInvariant(),
     };
 
     private static string Connection(IStringLocalizer<SharedStrings> L, PlaybackManifestDto manifest)

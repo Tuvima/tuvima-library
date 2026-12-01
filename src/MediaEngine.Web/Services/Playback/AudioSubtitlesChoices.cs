@@ -61,7 +61,7 @@ public static class AudioSubtitlesChoices
         var current = selectedIndex is { } chosen && chosen >= 0 && chosen < tracks.Count
             ? chosen
             : Math.Max(0, tracks.ToList().FindIndex(track => track.IsDefault));
-        return tracks
+        var choices = tracks
             .Select((track, index) =>
             {
                 var purpose = PurposeOf(track);
@@ -69,6 +69,13 @@ public static class AudioSubtitlesChoices
                 return new AudioChoice(index, AudioLabel(L, track, index, purpose), AudioDetail(L, track, purpose), purpose,
                     isCurrent, Switchable: tracks.Count > 1 && canSwitch);
             })
+            .ToList();
+        // Two tracks that still read the same ("English · Dolby Digital Plus · 5.1" twice) are told apart by their bitrate, when the file says it.
+        var alike = choices.GroupBy(choice => (choice.Label, choice.Detail)).Where(group => group.Count() > 1).SelectMany(group => group).Select(choice => choice.Index).ToHashSet();
+        return choices
+            .Select(choice => alike.Contains(choice.Index) && DisplayFormat.FormatBitrate((long)(tracks[choice.Index].BitrateKbps ?? 0) * 1000) is { } bitrate
+                ? choice with { Detail = string.IsNullOrWhiteSpace(choice.Detail) ? bitrate : $"{choice.Detail} · {bitrate}" }
+                : choice)
             .OrderBy(choice => (int)choice.Purpose)
             .ThenBy(choice => choice.Index)
             .ToList();

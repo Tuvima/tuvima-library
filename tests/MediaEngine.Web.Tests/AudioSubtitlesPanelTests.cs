@@ -498,4 +498,34 @@ public sealed class AudioSubtitlesPanelTests : AsyncBunitContext
             Assert.False(string.IsNullOrWhiteSpace(column.GetAttribute("aria-label")));
         });
     }
+
+    [Fact]
+    public void TwoTracksOfTheSameFormatAndLayout_AreToldApartByTheirBitrate()
+    {
+        IReadOnlyList<PlaybackTrackDto> tracks =
+        [
+            new() { Index = 0, Language = "eng", Codec = "eac3", Channels = 6, BitrateKbps = 768, IsDefault = true },
+            new() { Index = 1, Language = "eng", Codec = "eac3", Channels = 6, BitrateKbps = 640 },
+        ];
+
+        var rows = AudioSubtitlesChoices.BuildAudio(L, tracks, null, canSwitch: true);
+
+        Assert.Equal("Dolby Digital Plus · 5.1 · 768 kbps", rows[0].Detail);
+        Assert.Equal("Dolby Digital Plus · 5.1 · 640 kbps", rows[1].Detail);
+    }
+
+    [Fact]
+    public void TracksThatAlreadyReadDifferently_KeepTheirPlainDetailWithoutABitrate()
+    {
+        IReadOnlyList<PlaybackTrackDto> tracks =
+        [
+            new() { Index = 0, Language = "eng", Codec = "eac3", Channels = 6, BitrateKbps = 768, IsDefault = true },
+            new() { Index = 1, Language = "eng", Codec = "aac", Channels = 2, BitrateKbps = 128 },
+        ];
+
+        var rows = AudioSubtitlesChoices.BuildAudio(L, tracks, null, canSwitch: true);
+
+        Assert.Equal("Dolby Digital Plus · 5.1", rows[0].Detail);
+        Assert.Equal("AAC · Stereo · 2.0", rows[1].Detail);
+    }
 }

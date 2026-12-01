@@ -28,7 +28,7 @@ public sealed record GraphicsHardwareDto
     /// <summary>The graphics card's name when the system could say ("NVIDIA GeForce RTX 5080"), else the encoder family ("NVIDIA NVENC"), else null.</summary>
     public string? CardName { get; init; }
 
-    /// <summary>The encoder family that passed ("NVIDIA NVENC", "Intel Quick Sync", "VAAPI"), or null.</summary>
+    /// <summary>The encoder family that passed ("NVIDIA NVENC", "Intel Quick Sync", "VAAPI", "Apple video encoder"), or null.</summary>
     public string? Accelerator { get; init; }
 
     /// <summary>One plain sentence for a failed test ("The graphics driver is too old for this card or this FFmpeg."), or null.</summary>
@@ -39,6 +39,9 @@ public sealed record GraphicsHardwareDto
 
     /// <summary>True when the administrator chose "Processor only", so Library uses the processor even though a card works.</summary>
     public bool ProcessorOnlyChosen { get; init; }
+
+    /// <summary>True when the server is a Mac, so Settings talks about Apple's video encoder instead of a graphics card.</summary>
+    public bool ServerIsMac { get; init; }
 
     /// <summary>When this answer was produced by a test, or null when it is the answer from the Engine's start-up.</summary>
     public DateTimeOffset? TestedAt { get; init; }

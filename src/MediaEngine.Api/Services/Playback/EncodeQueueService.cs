@@ -1,5 +1,7 @@
+using System.Text.Json;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Playback;
 
@@ -201,7 +203,8 @@ public sealed class EncodeQueueService : BackgroundService
         var outputPath = BuildOutputPath(job, asset.FilePathRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 
-        var args = BuildArguments(asset.FilePathRoot, outputPath, job.ProfileKey);
+        var probe = await LoadProbeAsync(asset.Id, asset.ContentHash, asset.FilePathRoot, ct);
+        var args = BuildArguments(asset.FilePathRoot, outputPath, job.ProfileKey, probe);
         _logger.LogInformation("Starting encode job {JobId} for asset {AssetId} with profile {ProfileKey}", job.Id, job.AssetId, job.ProfileKey);
 
         // Stop in Playing now cancels this one job; it goes back to "cancelled" and can be requested again (playing-now spec WP1, D8).
@@ -301,6 +304,28 @@ public sealed class EncodeQueueService : BackgroundService
     }
 
     /// <summary>
+    /// What is known about the source picture (bit depth and HDR), read the way live conversion reads it: the stored inspection first, then
+    /// a fresh look at the file. Null when neither is available; the copy is then made as ordinary 8-bit video.
+    /// </summary>
+    private async Task<MediaProbeResult?> LoadProbeAsync(Guid assetId, string contentHash, string filePath, CancellationToken ct)
+    {
+        try
+        {
+            var stored = await _state.GetInspectionMetadataAsync(assetId, contentHash, ct);
+            if (!string.IsNullOrWhiteSpace(stored) && JsonSerializer.Deserialize<MediaProbeResult>(stored) is { } probe)
+            {
+                return probe;
+            }
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "The stored inspection of asset {AssetId} could not be read; the file is inspected again", assetId);
+        }
+
+        return await _ffmpeg.ProbeAsync(filePath, ct);
+    }
+
+    /// <summary>
     /// Removes the job's own output folder (<c>.../&lt;asset&gt;/&lt;profile&gt;/&lt;jobId&gt;</c>) after a failed or interrupted
     /// encode. Guarded: only a folder named for this job, inside the variant cache, is ever deleted.
     /// </summary>
@@ -368,19 +393,44 @@ public sealed class EncodeQueueService : BackgroundService
         return Path.Combine(variantRoot, job.AssetId.ToString("N"), profile, job.Id.ToString("N"), fileName);
     }
 
-    private static string BuildArguments(string inputPath, string outputPath, string profileKey)
+    /// <summary>
+    /// The ffmpeg arguments for one offline copy. Every picture comes out as 8-bit H.264 with normal colour (issue 1490): the filter chain is
+    /// the one live conversion uses, which also tone-maps an HDR source, and a tone-mapped picture is tagged as ordinary SDR so the HDR labels
+    /// are not carried over. <paramref name="encoder"/> may also be <c>h264_videotoolbox</c>, which takes the same 8-bit input but is steered by
+    /// a bitrate rather than a quality number.
+    /// </summary>
+    internal static string BuildArguments(string inputPath, string outputPath, string profileKey, MediaProbeResult? probe = null, string encoder = "libx264")
     {
         var input = Quote(inputPath);
         var output = Quote(outputPath);
 
         return profileKey.ToLowerInvariant() switch
         {
-            "mobile-small" => $"-y -i {input} -map 0:v:0? -map 0:a:0? -c:v libx264 -preset veryfast -crf 29 -vf scale=-2:540 -c:a aac -b:a 128k -movflags +faststart {output}",
-            "mobile-standard" => $"-y -i {input} -map 0:v:0? -map 0:a:0? -c:v libx264 -preset veryfast -crf 26 -vf scale=-2:720 -c:a aac -b:a 160k -movflags +faststart {output}",
+            "mobile-small" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 540, 29, 1200)} -c:a aac -b:a 128k -movflags +faststart {output}",
+            "mobile-standard" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 720, 26, 2500)} -c:a aac -b:a 160k -movflags +faststart {output}",
             "audio-mobile" => $"-y -i {input} -vn -c:a aac -b:a 96k {output}",
-            "tv-adaptive-hls" => $"-y -i {input} -map 0:v:0? -map 0:a:0? -c:v libx264 -preset veryfast -crf 23 -c:a aac -b:a 192k -f hls -hls_time 6 -hls_playlist_type vod {output}",
-            _ => $"-y -i {input} -map 0:v:0? -map 0:a:0? -c:v libx264 -preset veryfast -crf 26 -vf scale=-2:720 -c:a aac -b:a 160k -movflags +faststart {output}",
+            "tv-adaptive-hls" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, null, 23, 6000)} -c:a aac -b:a 192k -f hls -hls_time 6 -hls_playlist_type vod {output}",
+            _ => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 720, 26, 2500)} -c:a aac -b:a 160k -movflags +faststart {output}",
         };
+    }
+
+    /// <summary>
+    /// The picture half of an offline copy's arguments. A null height keeps the source size (the TV copy); the filter then only forces 8-bit,
+    /// or, for an HDR source, tones it down at the source's own height.
+    /// </summary>
+    private static string VideoArguments(string encoder, MediaProbeResult? probe, int? height, int crf, int videoBitrateKbps)
+    {
+        var transfer = probe?.ColorTransfer?.Trim().ToLowerInvariant();
+        var hdr = PlaybackChoiceRules.IsHdr(probe);
+        var filterHeight = height ?? (hdr && probe?.Height is > 0 and var sourceHeight ? sourceHeight : (int?)null);
+        var filter = filterHeight is { } h ? AdaptiveHlsService.BuildVideoFilter(h, transfer) : "format=yuv420p";
+
+        var arguments = encoder == "libx264"
+            ? $"-c:v libx264 -preset veryfast -crf {crf} -vf {filter}"
+            : $"-c:v {encoder} -b:v {videoBitrateKbps}k -maxrate {videoBitrateKbps}k -bufsize {videoBitrateKbps * 2}k -profile:v main -vf {filter}";
+        return hdr && filterHeight is not null
+            ? $"{arguments} -color_primaries bt709 -color_trc bt709 -colorspace bt709"
+            : arguments;
     }
 
     private static EncodeOutputMetadata MetadataFor(string profileKey, string outputPath) => profileKey.ToLowerInvariant() switch

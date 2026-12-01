@@ -155,7 +155,7 @@
             var who = string.IsNullOrWhiteSpace(row.PersonName) ? L["PlayingNow_Someone"].Value : row.PersonName!;
             var on = string.IsNullOrWhiteSpace(row.DeviceName) ? string.Empty : $" {L["PlayingNow_On", row.DeviceName].Value}";
             var go = await Dialogs.ShowMessageBoxAsync(
-                L["PlayingNow_StopTitle", row.Subtitle ?? row.Title].Value,
+                PlayingNowText.NameOf(row) is { } name ? L["PlayingNow_StopTitle", name].Value : L["PlayingNow_StopTitleNoName"].Value,
                 L["PlayingNow_StopWatched", who, on].Value,
                 yesText: L["PlayingNow_Stop"].Value, noText: L["PlayingNow_KeepGoing"].Value);
             if (go != true)
