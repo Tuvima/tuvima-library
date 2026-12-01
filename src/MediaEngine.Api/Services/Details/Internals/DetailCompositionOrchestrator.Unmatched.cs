@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Storage;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.Details.Internals;
 
@@ -51,24 +52,11 @@ internal sealed partial class DetailCompositionOrchestrator
         using var conn = _db.CreateConnection();
         var unmatchedWorks = workIds.Count == 0
             ? []
-            : (await conn.QueryAsync<Guid>(new CommandDefinition(
-                """
-                -- readiness: marks the titles a page already shows, looked up by id
-                SELECT id FROM works WHERE placement_unmatched = 1 AND id IN @ids;
-                """,
-                new { ids = workIds.Select(GuidSql.ToBlob).ToArray() },
-                cancellationToken: ct))).ToHashSet();
+            : (await DetailWorkReadRepository.QueryUnmatchedWorkIdsAsync(conn, workIds.Select(GuidSql.ToBlob).ToArray(), ct)).ToHashSet();
         // An audiobook part is one file (one Edition): its mark is on the Edition.
         var unmatchedAssets = assetIds.Count == 0
             ? []
-            : (await conn.QueryAsync<Guid>(new CommandDefinition(
-                """
-                SELECT ma.id FROM media_assets ma
-                JOIN editions e ON e.id = ma.edition_id
-                WHERE e.placement_unmatched = 1 AND ma.id IN @ids;
-                """,
-                new { ids = assetIds.Select(GuidSql.ToBlob).ToArray() },
-                cancellationToken: ct))).ToHashSet();
+            : (await DetailWorkReadRepository.QueryUnmatchedAssetIdsAsync(conn, assetIds.Select(GuidSql.ToBlob).ToArray(), ct)).ToHashSet();
 
         model.IsUnmatched = unmatchedWorks.Contains(pageId);
         foreach (var item in sequenceItems)

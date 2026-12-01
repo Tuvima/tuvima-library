@@ -21,6 +21,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
 using SeriesManifestViewDto = MediaEngine.Domain.Models.SeriesManifestViewDto;
@@ -37,35 +38,7 @@ internal sealed partial class DetailCompositionOrchestrator
         IReadOnlyList<Guid>? authorizedAssetIds = null)
     {
         using var conn = _db.CreateConnection();
-        var rows = (await conn.QueryAsync<OwnedFormatRow>(new CommandDefinition(
-            """
-            SELECT e.id AS EditionId,
-                   e.format_label AS FormatLabel,
-                   ma.id AS AssetId,
-                   ma.file_path_root AS FilePathRoot,
-                   (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key IN ('cover_url', 'cover') ORDER BY CASE key WHEN 'cover_url' THEN 0 ELSE 1 END LIMIT 1) AS AssetCoverUrl,
-                   (SELECT value FROM canonical_values WHERE entity_id = e.id AND key IN ('cover_url', 'cover') ORDER BY CASE key WHEN 'cover_url' THEN 0 ELSE 1 END LIMIT 1) AS EditionCoverUrl,
-                   (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'runtime' LIMIT 1) AS Runtime,
-                   (SELECT value FROM canonical_values WHERE entity_id = ma.id AND key = 'page_count' LIMIT 1) AS PageCount,
-                   (SELECT value FROM canonical_value_arrays WHERE entity_id = ma.id AND key = 'narrator' ORDER BY ordinal LIMIT 1) AS Narrator,
-                   us.progress_pct AS ProgressPct
-            FROM editions e
-            INNER JOIN media_assets ma ON ma.edition_id = e.id
-            LEFT JOIN user_states us ON us.asset_id = ma.id
-                                    AND us.user_id = @defaultOwnerUserId
-            WHERE e.work_id = @workId
-              AND ma.status = 'Normal'
-              AND (@filterAssets=0 OR ma.id IN (SELECT unhex(value) FROM json_each(@authorizedAssetIds)))
-            ORDER BY COALESCE(e.format_label, ''), ma.file_path_root;
-            """,
-            new
-            {
-                workId,
-                defaultOwnerUserId = profileId ?? DefaultOwnerUserId,
-                filterAssets = authorizedAssetIds is null ? 0 : 1,
-                authorizedAssetIds = GuidSql.ToJsonHexArray(authorizedAssetIds ?? []),
-            },
-            cancellationToken: ct))).ToList();
+        var rows = (await DetailContributorReadRepository.QueryOwnedFormatsAsync(conn, workId, profileId ?? DefaultOwnerUserId, authorizedAssetIds, ct)).ToList();
 
         if (rows.Count == 0)
         {
@@ -452,22 +425,7 @@ internal sealed partial class DetailCompositionOrchestrator
     private async Task<IReadOnlyList<Guid>> LoadContributorTargetIdsAsync(Guid workId, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var row = await conn.QueryFirstOrDefaultAsync<ContributorTargetRow>(new CommandDefinition(
-            """
-            -- readiness: detail page of one item opened by id
-            SELECT w.id AS WorkId,
-                   COALESCE(gp.id, p.id, w.id) AS RootWorkId,
-                   MIN(ma.id) AS AssetId
-            FROM works w
-            LEFT JOIN works p ON p.id = w.parent_work_id
-            LEFT JOIN works gp ON gp.id = p.parent_work_id
-            LEFT JOIN editions e ON e.work_id = w.id
-            LEFT JOIN media_assets ma ON ma.edition_id = e.id
-            WHERE w.id = @workId
-            GROUP BY w.id, gp.id, p.id;
-            """,
-            new { workId },
-            cancellationToken: ct));
+        var row = await DetailContributorReadRepository.FindContributorTargetAsync(conn, workId, ct);
 
         if (row is null)
         {
@@ -496,19 +454,7 @@ internal sealed partial class DetailCompositionOrchestrator
     {
         var qidKey = canonicalArrayKey + MetadataFieldConstants.CompanionQidSuffix;
         using var conn = _db.CreateConnection();
-        var rows = (await conn.QueryAsync<ContributorClaimRow>(new CommandDefinition(
-            """
-            SELECT mc.rowid       AS RowNumber,
-                   mc.claim_key   AS ClaimKey,
-                   mc.claim_value AS ClaimValue
-            FROM metadata_claims mc
-            WHERE mc.entity_id = @entityId
-              AND mc.claim_key IN @claimKeys
-              AND NULLIF(mc.claim_value, '') IS NOT NULL
-            ORDER BY mc.rowid;
-            """,
-            new { entityId, claimKeys = new[] { canonicalArrayKey, qidKey } },
-            cancellationToken: ct))).ToList();
+        var rows = (await DetailContributorReadRepository.QueryContributorClaimsAsync(conn, entityId, canonicalArrayKey, qidKey, ct)).ToList();
 
         if (rows.Count == 0)
         {

@@ -22,6 +22,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
 using SeriesManifestViewDto = MediaEngine.Domain.Models.SeriesManifestViewDto;
@@ -101,19 +102,7 @@ internal sealed partial class DetailCompositionOrchestrator
         }
 
         using var conn = _db.CreateConnection();
-        var isVideoSeries = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
-            """
-            -- readiness: detail page of one item opened by id
-            SELECT EXISTS (
-                SELECT 1 FROM works w
-                WHERE w.id = @id
-                  AND w.work_kind = 'parent'
-                  AND w.parent_work_id IS NULL
-                  AND LOWER(w.media_type) = 'videos'
-                  AND EXISTS (SELECT 1 FROM works child WHERE child.parent_work_id = w.id));
-            """,
-            new { id = GuidSql.ToBlob(id) },
-            cancellationToken: ct));
+        var isVideoSeries = await DetailWorkReadRepository.IsVideoSeriesFolderAsync(conn, id, ct);
         return isVideoSeries == 1 ? DetailEntityType.TvShow : entityType;
     }
 

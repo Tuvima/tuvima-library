@@ -481,7 +481,7 @@ public sealed class DetailComposerServiceTests
         Assert.Contains("LoadWorkCanonicalMapAsync(workId, detail, ct)", source);
         Assert.Contains("SELECT ma.id", source);
         Assert.Contains("entityType == DetailEntityType.TvEpisode ? \"background\" : \"cover\"", source);
-        Assert.Contains("useEpisodeArtwork = entityType == DetailEntityType.TvEpisode ? 1 : 0", source);
+        Assert.Contains("entityType == DetailEntityType.TvEpisode ? 1 : 0", source);
         Assert.Contains("entityType == DetailEntityType.TvShow", source);
         Assert.Contains("? work.BackgroundUrl", source);
         Assert.Contains(": work.ArtworkUrl", source);
@@ -633,7 +633,7 @@ public sealed class DetailComposerServiceTests
 
         Assert.Contains("collectionId = GuidSql.ToBlob(collectionId)", source, StringComparison.Ordinal);
         Assert.Contains("rootWorkId = rootWorkId.HasValue ? GuidSql.ToBlob(rootWorkId.Value) : null", source, StringComparison.Ordinal);
-        Assert.Contains("defaultOwnerUserId = GuidSql.ToBlob(profileId ?? DefaultOwnerUserId)", source, StringComparison.Ordinal);
+        Assert.Contains("defaultOwnerUserId = GuidSql.ToBlob(defaultOwnerUserId)", source, StringComparison.Ordinal);
         Assert.Contains("GuidSql.FromDb(bytes).ToString(\"D\")", source, StringComparison.Ordinal);
         Assert.Contains("(string?)StringValue(row.WorkDisplayOverridesJson)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("collectionId = collectionId.ToString()", source, StringComparison.Ordinal);
@@ -718,7 +718,7 @@ public sealed class DetailComposerServiceTests
 
         Assert.Contains("claim_key = 'series_position' AND provider_id = @wikidataProviderId", source);
         Assert.Contains("WellKnownProviders.Wikidata.ToString()", source);
-        Assert.Contains("QueryAsync<SequenceRow>", source);
+        Assert.Contains("QuerySequenceRowsAsync", source);
         Assert.Contains("PositionNumber = positionNumber", source);
         Assert.DoesNotContain("PositionNumber = positionNumber ?? index + 1", source);
     }
@@ -1840,6 +1840,11 @@ public sealed class DetailComposerServiceTests
             .Concat(Directory.EnumerateFiles(
                 Path.Combine(detailsRoot, "Internals"),
                 "*.cs",
+                SearchOption.TopDirectoryOnly))
+            // The Details query text moved into the data store module's read blueprints (WP18 group 2).
+            .Concat(Directory.EnumerateFiles(
+                Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "ReadServices"),
+                "Detail*ReadRepository.cs",
                 SearchOption.TopDirectoryOnly))
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
 

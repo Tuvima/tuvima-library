@@ -22,6 +22,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using static MediaEngine.Api.Services.Details.Internals.DetailViewModelBuilder;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
@@ -50,9 +51,7 @@ internal sealed partial class DetailCompositionOrchestrator
         IReadOnlyList<string> personTags = [];
         using (var conn = _db.CreateConnection())
         {
-            var overridesJson = conn.QueryFirstOrDefault<string?>(
-                "SELECT display_overrides_json FROM persons WHERE id = @personId LIMIT 1;",
-                new { personId });
+            var overridesJson = DetailWorkReadRepository.FindPersonDisplayOverrides(conn, personId);
             if (!string.IsNullOrWhiteSpace(overridesJson))
             {
                 try
@@ -206,26 +205,7 @@ internal sealed partial class DetailCompositionOrchestrator
         CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var rawRow = await conn.QueryFirstOrDefaultAsync(new CommandDefinition(
-            """
-            SELECT id AS Id,
-                   display_name AS DisplayName,
-                   collection_type AS CollectionType,
-                   wikidata_qid AS WikidataQid,
-                   (SELECT value FROM canonical_values WHERE entity_id = collections.id AND key IN ('description', 'overview') LIMIT 1) AS Description,
-                   (SELECT value FROM canonical_values WHERE entity_id = collections.id AND key = 'tagline' LIMIT 1) AS Tagline,
-                   (SELECT value FROM canonical_values WHERE entity_id = collections.id AND key IN ('background_url', 'background', 'hero_url', 'hero') LIMIT 1) AS BackgroundUrl,
-                   (SELECT value FROM canonical_values WHERE entity_id = collections.id AND key IN ('banner_url', 'banner', 'hero_url', 'hero') LIMIT 1) AS BannerUrl,
-                   (SELECT value FROM canonical_values WHERE entity_id = collections.id AND key IN ('cover_url', 'cover') ORDER BY CASE key WHEN 'cover_url' THEN 0 ELSE 1 END LIMIT 1) AS CoverUrl,
-                   (SELECT value FROM canonical_values WHERE entity_id = collections.id AND key IN ('logo_url', 'logo') LIMIT 1) AS LogoUrl,
-                   NULL AS HeroBrandLabel,
-                   NULL AS HeroBrandImageUrl
-            FROM collections
-            WHERE id = @id
-            LIMIT 1;
-            """,
-            new { id = GuidSql.ToBlob(id) },
-            cancellationToken: ct));
+        var rawRow = await DetailWorkReadRepository.FindUniverseRowAsync(conn, id, ct);
 
         if (rawRow is null)
         {

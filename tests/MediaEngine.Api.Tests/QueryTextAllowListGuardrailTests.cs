@@ -22,7 +22,7 @@ public sealed class QueryTextAllowListGuardrailTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline);
 
     // The number of files that waited to move when the list was recorded (the ratchet: it is only ever lowered).
-    private const int WaitingToMoveCeiling = 55;
+    private const int WaitingToMoveCeiling = 39;
 
     // The ceiling recorded when group 1 (ReadServices) moved. The ceiling may be lowered as groups move, never raised above this.
     private const int CeilingAfterGroup1 = 55;
@@ -48,23 +48,6 @@ public sealed class QueryTextAllowListGuardrailTests
     // largest first.
     private static readonly Dictionary<string, string> WaitingToMove = new(StringComparer.Ordinal)
     {
-        // Details (16)
-        ["src/MediaEngine.Api/Services/Details/ContributorReadiness.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.Collections.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.Contributors.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.Core.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.Entities.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.EpisodeBatch.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.MediaGroups.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.Readers.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.SequenceLegacy.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.SequenceManifest.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.SequenceOptions.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.SequencePlacement.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.TvSeason.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.Unmatched.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.Work.cs"] = "Details",
-        ["src/MediaEngine.Api/Services/Details/Internals/DetailProjectionReader.cs"] = "Details",
         // Services (top level) (10)
         ["src/MediaEngine.Api/Services/ArtworkAssetService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/ArtworkWritebackService.cs"] = "Services (top level)",
@@ -199,6 +182,35 @@ public sealed class QueryTextAllowListGuardrailTests
             .ToList();
 
         Assert.True(holding.Count == 0, "Read services call read blueprints in src/MediaEngine.Storage:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void DetailsHoldNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Details/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Detail pages call read blueprints in src/MediaEngine.Storage:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void TheDetailBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "ReadServices");
+        var files = Directory.GetFiles(folder, "Detail*ReadRepository.cs");
+        Assert.NotEmpty(files);
+
+        var opening = files
+            .Where(file => File.ReadAllText(file) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(file => Path.GetFileName(file))
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A detail blueprint runs on the connection of the request that calls it, so a page opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
     }
 
     private static bool HoldsQueryText(string source) =>
