@@ -1,6 +1,6 @@
-using Dapper;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Matching;
 
 namespace MediaEngine.Api.Services.Matching;
 
@@ -10,19 +10,13 @@ public sealed class EpisodeStillReviewReadService(IDatabaseConnection db)
     public IReadOnlyList<Guid> GetManagedArtworkLinkIds(Guid artworkAssetId, CancellationToken ct)
     {
         using var connection = db.CreateConnection();
-        return connection.Query<Guid>(new CommandDefinition("""
-            SELECT id FROM entity_artwork_links WHERE artwork_asset_id=@artworkAssetId
-            ORDER BY id LIMIT 1000;
-            """, new { artworkAssetId }, cancellationToken: ct)).ToArray();
+        return EpisodeStillReviewReadRepository.QueryArtworkLinkIds(connection, artworkAssetId, ct).ToArray();
     }
 
     public ManagedArtworkVariant? LoadManagedVariant(Guid artworkAssetId)
     {
         using var connection = db.CreateConnection();
-        return connection.QuerySingleOrDefault<ManagedArtworkVariant>("""
-            SELECT content_hash AS ContentHash, original_path AS OriginalPath
-            FROM artwork_assets WHERE id=@artworkAssetId;
-            """, new { artworkAssetId });
+        return EpisodeStillReviewReadRepository.QueryManagedVariant(connection, artworkAssetId);
     }
 
     public bool HasCurrentOwnedAsset(Guid ownerWorkId, string scope)
@@ -32,27 +26,14 @@ public sealed class EpisodeStillReviewReadService(IDatabaseConnection db)
             return false;
         }
         using var connection = db.CreateConnection();
-        return connection.ExecuteScalar<int>("""
-            SELECT EXISTS(
-                SELECT 1 FROM works w JOIN editions e ON e.work_id=w.id
-                JOIN media_assets a ON a.edition_id=e.id
-                WHERE (@scope='TvShow' AND w.parent_work_id IN
-                    (SELECT id FROM works WHERE parent_work_id=@ownerWorkId))
-                   OR (@scope='TvSeason' AND w.parent_work_id=@ownerWorkId)
-            );
-            """, new { ownerWorkId, scope }) != 0;
+        return EpisodeStillReviewReadRepository.HasOwnedAssetUnder(connection, ownerWorkId, scope);
     }
 
     public IReadOnlyList<VerifiedArtworkAssetLibrary>? ReadPostMoveImpact(
         Guid ownerWorkId, IReadOnlyList<(PairingAssetRow Source, TvPairingLocalTarget Target)> chosen)
     {
         using var connection = db.CreateConnection();
-        var existing = connection.Query<ArtworkImpactRow>("""
-            SELECT a.id AS AssetId, a.library_id AS LibraryId,
-                   a.status AS Status, a.is_orphaned AS IsOrphaned
-            FROM editions e JOIN media_assets a ON a.edition_id=e.id
-            WHERE e.work_id=@ownerWorkId;
-            """, new { ownerWorkId });
+        var existing = EpisodeStillReviewReadRepository.QueryArtworkImpact(connection, ownerWorkId);
         var movedOut = chosen.Where(item => item.Source.WorkId == ownerWorkId)
             .Select(item => item.Source.AssetId).ToHashSet();
         var affected = new Dictionary<Guid, Guid>();
@@ -91,21 +72,7 @@ public sealed class EpisodeStillReviewReadService(IDatabaseConnection db)
             return null;
         }
         using var connection = db.CreateConnection();
-        var existing = connection.Query<SharedImpactRow>("""
-            SELECT a.id AS AssetId, a.library_id AS LibraryId,
-                   a.status AS Status, a.is_orphaned AS IsOrphaned,
-                   w.id AS WorkId, w.parent_work_id AS ParentWorkId,
-                   w.media_type AS MediaType, w.work_kind AS WorkKind,
-                   CASE WHEN w.id=@ownerWorkId THEN 0
-                        WHEN w.parent_work_id=@ownerWorkId THEN 1 ELSE 2 END AS Depth
-            FROM works w JOIN editions e ON e.work_id=w.id
-            JOIN media_assets a ON a.edition_id=e.id
-            WHERE w.id=@ownerWorkId
-               OR w.parent_work_id=@ownerWorkId
-               OR (@includeGrandchildren=1 AND w.parent_work_id IN
-                   (SELECT id FROM works WHERE parent_work_id=@ownerWorkId));
-            """, new { ownerWorkId, includeGrandchildren = scope == "TvShow" ? 1 : 0 })
-            .ToArray();
+        var existing = EpisodeStillReviewReadRepository.QuerySharedImpact(connection, ownerWorkId, scope == "TvShow");
         var result = new Dictionary<Guid, Guid>();
         foreach (var row in existing)
         {
@@ -143,28 +110,5 @@ public sealed class EpisodeStillReviewReadService(IDatabaseConnection db)
         }
         return result.OrderBy(item => item.Key)
             .Select(item => new VerifiedArtworkAssetLibrary(item.Key, item.Value)).ToArray();
-    }
-
-    public sealed class ManagedArtworkVariant
-    {
-        public string ContentHash { get; set; } = string.Empty;
-        public string? OriginalPath { get; set; }
-    }
-
-    private class ArtworkImpactRow
-    {
-        public Guid AssetId { get; set; }
-        public string? LibraryId { get; set; }
-        public string Status { get; set; } = string.Empty;
-        public bool IsOrphaned { get; set; }
-    }
-
-    private sealed class SharedImpactRow : ArtworkImpactRow
-    {
-        public Guid WorkId { get; set; }
-        public Guid? ParentWorkId { get; set; }
-        public string MediaType { get; set; } = string.Empty;
-        public string WorkKind { get; set; } = string.Empty;
-        public int Depth { get; set; }
     }
 }

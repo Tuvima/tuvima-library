@@ -22,7 +22,7 @@ public sealed class QueryTextAllowListGuardrailTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline);
 
     // The number of files that waited to move when the list was recorded (the ratchet: it is only ever lowered).
-    private const int WaitingToMoveCeiling = 15;
+    private const int WaitingToMoveCeiling = 12;
 
     // The ceiling recorded when group 1 (ReadServices) moved. The ceiling may be lowered as groups move, never raised above this.
     private const int CeilingAfterGroup1 = 55;
@@ -41,6 +41,9 @@ public sealed class QueryTextAllowListGuardrailTests
 
     // The ceiling recorded when group 6 (View) moved.
     private const int CeilingAfterGroup6 = 18;
+
+    // The ceiling recorded when group 7 (Security) moved.
+    private const int CeilingAfterGroup7 = 15;
 
     // Permanent exceptions: developer support only (Development-only tools and the ingestion baseline tool). Each says why it may hold query text.
     private static readonly Dictionary<string, string> DeveloperSupport = new(StringComparer.Ordinal)
@@ -74,10 +77,6 @@ public sealed class QueryTextAllowListGuardrailTests
         ["src/MediaEngine.Api/Services/MusicBrainzEnrichmentHostedService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/RejectedFileCleanupService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/StorageMaintenanceService.cs"] = "Services (top level)",
-        // Matching (3)
-        ["src/MediaEngine.Api/Services/Matching/EpisodeStillReviewReadService.cs"] = "Matching",
-        ["src/MediaEngine.Api/Services/Matching/PairingAssetReadService.cs"] = "Matching",
-        ["src/MediaEngine.Api/Services/Matching/TvPairingLocalTargetReadService.cs"] = "Matching",
         // Reading (2)
         ["src/MediaEngine.Api/Services/Reading/ReaderNextIssueService.cs"] = "Reading",
         ["src/MediaEngine.Api/Services/Reading/ReaderTitleService.cs"] = "Reading",
@@ -123,11 +122,12 @@ public sealed class QueryTextAllowListGuardrailTests
     public void TheCeilingOnlyGoesDown()
     {
         Assert.True(
-            WaitingToMoveCeiling <= CeilingAfterGroup6 && CeilingAfterGroup6 <= CeilingAfterGroup5
+            WaitingToMoveCeiling <= CeilingAfterGroup7 && CeilingAfterGroup7 <= CeilingAfterGroup6
+                && CeilingAfterGroup6 <= CeilingAfterGroup5
                 && CeilingAfterGroup5 <= CeilingAfterGroup4
                 && CeilingAfterGroup4 <= CeilingAfterGroup3
                 && CeilingAfterGroup3 <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
-            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2, {CeilingAfterGroup3} after group 3 and {CeilingAfterGroup4} after group 4, {CeilingAfterGroup5} after group 5, {CeilingAfterGroup6} after group 6 and may only be lowered.");
+            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2, {CeilingAfterGroup3} after group 3 and {CeilingAfterGroup4} after group 4, {CeilingAfterGroup5} after group 5, {CeilingAfterGroup6} after group 6, {CeilingAfterGroup7} after group 7 and may only be lowered.");
     }
 
     [Theory]
@@ -268,6 +268,33 @@ public sealed class QueryTextAllowListGuardrailTests
         Assert.True(
             opening.Count == 0,
             "A Security blueprint runs on the connection of the check that calls it, so an access check opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
+    }
+
+    [Fact]
+    public void MatchingHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Matching/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Matching reads call blueprints in src/MediaEngine.Storage/Matching:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void TheMatchingBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "Matching");
+
+        var opening = Directory.EnumerateFiles(folder, "*.cs")
+            .Where(path => File.ReadAllText(path) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A Matching blueprint runs on the connection of the review that calls it, so a pairing review opens the same number of connections as before the query text moved: "
             + string.Join(", ", opening));
     }
 
