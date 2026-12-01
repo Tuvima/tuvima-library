@@ -331,6 +331,26 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Fact]
+    public void AStopNamingAnItem_AppliesOnlyFromTheHolderWhileThatItemIsPlaying()
+    {
+        var showing = Guid.NewGuid();
+        var state = new PlayerStateDto
+        {
+            DeviceId = "device-a",
+            CurrentItem = new PlayerQueueItemDto { QueueItemId = showing },
+        };
+        PlayerCommandRequestDto Stop(string device, Guid? item) => new() { DeviceId = device, Command = PlayerCommands.Stop, QueueItemId = item };
+
+        Assert.False(PlayerService.StopIsForSomethingGone(state, Stop("device-a", showing)));
+        // Another device closed its own player: device-a holds the shared player now, so nothing stops.
+        Assert.True(PlayerService.StopIsForSomethingGone(state, Stop("device-b", showing)));
+        // The film this player showed has already been replaced by another.
+        Assert.True(PlayerService.StopIsForSomethingGone(state, Stop("device-a", Guid.NewGuid())));
+        // A remote control names no item and still stops the holder.
+        Assert.False(PlayerService.StopIsForSomethingGone(state, Stop("remote", null)));
+    }
+
+    [Fact]
     public async Task HeartbeatFromAnotherSessionNamingAnAssetOutsideScope_IsRefusedAndChangesNothing()
     {
         var (account, first, _) = await SeedCompanionLibraryAsync();

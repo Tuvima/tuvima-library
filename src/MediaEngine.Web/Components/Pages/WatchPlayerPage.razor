@@ -47,12 +47,33 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
 
     // The browser tab and history never name a Vault video (Videos spec D33). The real title is used only once the playback manifest
     // has said the file is not in the Vault; until then, and for a Vault file, the tab reads "Video".
-    private string PageTitleText => VaultPrivacy.PageTitle(Playback.CurrentItem, WorkId, _detail?.Title);
+    // The film open in the player names the tab, whichever film the address says (an episode that follows on keeps the address of the first).
+    private string PageTitleText
+    {
+        get
+        {
+            var open = Playback.IsVideoMode ? Playback.CurrentItem : null;
+            return VaultPrivacy.PageTitle(open, open?.WorkId ?? WorkId, _detail?.Title);
+        }
+    }
 
     private string? _loadError;
     private bool _loading = true;
     private CancellationTokenSource? _loadCancellation;
-    public void Dispose() => _loadCancellation?.Cancel();
+    protected override void OnInitialized() => Playback.Changed += HandlePlaybackChanged;
+
+    // The tab title follows the film in the player (the next episode, a film that failed, one that was closed).
+    private void HandlePlaybackChanged(PlaybackChangeKind kind)
+    {
+        if (kind is PlaybackChangeKind.TransportTick) return;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Playback.Changed -= HandlePlaybackChanged;
+        _loadCancellation?.Cancel();
+    }
 
     protected override async Task OnParametersSetAsync()
         => await LoadPlayerAsync();
@@ -63,6 +84,12 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
         using var request = new CancellationTokenSource();
         _loadCancellation = request;
         var ct = request.Token;
+        // Another film is still open (it failed, or was left on the restore bar): its session ends here, so its title, rating banner and
+        // error never sit over the film being opened.
+        if (Playback.IsVideoMode && Playback.CurrentItem is { } open && open.WorkId != WorkId)
+        {
+            Playback.ClosePlayer();
+        }
         Playback.ReservePlaybackRequest();
         var version = Playback.PlaybackRequestVersion;
         void CheckCurrent()
@@ -76,7 +103,8 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
         _loadError = null;
         StateHasChanged();
 
-        if (!Restart && Playback.IsVideoMode && Playback.CurrentItem?.WorkId == WorkId)
+        // A film remembered across a page reload has no stream (RestoredVideoNeedsStart): it is started like any other film here.
+        if (!Restart && Playback.IsVideoMode && Playback.CurrentItem?.WorkId == WorkId && !Playback.RestoredVideoNeedsStart)
         {
             _detail = await ApiClient.GetLibraryItemDetailAsync(WorkId, ct);
         CheckCurrent();

@@ -10,6 +10,12 @@
     pointer-events: none;
 }
 
+/* The phone header takes the top row (its top edge and one 48 px control); the card starts under it, at the header's own left edge. */
+.video-rating-card--below-header {
+    top: calc(max(20px, var(--tl-safe-area-top)) + var(--playback-control-target) + 8px);
+    left: max(12px, var(--tl-safe-area-left));
+}
+
 .video-rating-card i {
     width: 5px;
     height: 40px;

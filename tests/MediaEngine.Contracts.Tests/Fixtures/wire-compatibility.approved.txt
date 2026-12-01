@@ -1525,7 +1525,7 @@
   response | shape=873ad8505fafdddc05575e456f045e2716eba8b43d85c77e65824f2b782800d5
 
 [method] GetPlaybackHardwareAsync
-  response | shape=ea57c6e1431b69cd5db79ac66d30d18aab0011da25484494f4a4a0773d08989c
+  response | shape=b7a1d8bd4c7a221d8bbae85f934eb2a93b60454d3e6bffb66888cfd2563b0f20
 
 [method] GetPlaybackManifestAsync
   input assetId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
@@ -3495,7 +3495,7 @@
   response | shape=ca48c8b708537a4fb73674e67c57cf6991ad02befbb2aed79203d17ab0c76229
 
 [method] TestPlaybackHardwareAsync
-  response | shape=ea57c6e1431b69cd5db79ac66d30d18aab0011da25484494f4a4a0773d08989c
+  response | shape=b7a1d8bd4c7a221d8bbae85f934eb2a93b60454d3e6bffb66888cfd2563b0f20
 
 [method] TestPluginSetupItemAsync
   input pluginId | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
@@ -3517,7 +3517,7 @@
 
 [method] TestSetupGraphicsHardwareAsync
   input setupSession | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-  response | shape=ea57c6e1431b69cd5db79ac66d30d18aab0011da25484494f4a4a0773d08989c
+  response | shape=b7a1d8bd4c7a221d8bbae85f934eb2a93b60454d3e6bffb66888cfd2563b0f20
 
 [method] TestSetupProviderCredentialsAsync
   input name | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
@@ -14386,6 +14386,17 @@ property=orderContext | nullability=nullable | accessors=get,init | required=no 
 [shape] b797028c30813721845b28b06b7e09028bd14fe66aaff1c69d752ac13d3381c8
 direction=write | kind=array | item=a55c372cd3166c75252ed2c89a97613bcbf070662810c6de8de63bebabf716c4
 
+[shape] b7a1d8bd4c7a221d8bbae85f934eb2a93b60454d3e6bffb66888cfd2563b0f20
+direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=outcome | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=cardName | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=accelerator | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=detail | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=processorOnlyChosen | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
+property=serverIsMac | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
+property=testedAt | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=dd3bcf555a09c6f69c6724f3b4a4bc9c2115cc9b4bdfcffbb26f19147ebdc045
+
 [shape] b7a33e23c4757bba0d91f74fb21733408be49ed3b3d09ba7416415db4f962a03
 direction=write | kind=enum | converter=default | number-handling=default
 value=0 | json=0
@@ -17202,16 +17213,6 @@ property=items | nullability=not-null | accessors=get,init | required=no | order
 
 [shape] ea54249d5b265ede4aa87f9abd2033d4ab969805f33b4a572ef38eb1aa06b2b8
 direction=read | kind=array | item=8e068d8a62b4c8c891d3fb2b7daaa9c45f0a57149d44ef483a707c63d8dd38fe
-
-[shape] ea57c6e1431b69cd5db79ac66d30d18aab0011da25484494f4a4a0773d08989c
-direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
-property=outcome | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
-property=cardName | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
-property=accelerator | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
-property=reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
-property=detail | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
-property=processorOnlyChosen | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
-property=testedAt | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=dd3bcf555a09c6f69c6724f3b4a4bc9c2115cc9b4bdfcffbb26f19147ebdc045
 
 [shape] ea843976640ae24697d7acc2e61132ec3ad3925f34a05cdf401e6ddcc1de7790
 direction=read | kind=array | item=dc934a9335f1a8a56ade2052c629a8d3f5d02553150ae41ef8433242dac90991
