@@ -2,6 +2,7 @@ using Dapper;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Domain;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Tests;
 

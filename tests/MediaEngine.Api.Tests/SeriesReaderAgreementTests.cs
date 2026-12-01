@@ -12,6 +12,7 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 

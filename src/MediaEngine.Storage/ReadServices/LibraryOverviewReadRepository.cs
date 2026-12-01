@@ -9,6 +9,7 @@ public static class LibraryOverviewReadRepository
     /// <summary>How many Works were first claimed on or after <paramref name="sinceIso"/> (an ISO 8601 text).</summary>
     public static int CountWorksAddedSince(IDbConnection conn, string sinceIso, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return conn.ExecuteScalar<int>(
             new CommandDefinition(
                 $"""

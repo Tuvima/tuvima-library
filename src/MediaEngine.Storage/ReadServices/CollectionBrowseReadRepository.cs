@@ -73,6 +73,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The Works that have a file the library can show (outside staging and Vault libraries).</summary>
     public Task<HashSet<Guid>> ReadLibraryWorkIdsAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var libraryWorkIds = new HashSet<Guid>();
         using (var conn = db.CreateConnection())
         {
@@ -102,6 +103,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The top Work above a Work (or the Work itself), or null for an unknown or Vault Work.</summary>
     public Task<Guid?> GetRootWorkIdAsync(Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var value = conn.ExecuteScalar<object?>(new CommandDefinition(
             $"""
@@ -122,6 +124,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The first file of a Work or of the Works beneath it.</summary>
     public Task<Guid?> GetRepresentativeAssetIdAsync(Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var value = conn.ExecuteScalar<object?>(new CommandDefinition(
             $"""
@@ -145,6 +148,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         IEnumerable<Guid> workIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var ids = workIds.Distinct().ToArray();
         if (ids.Length == 0)
         {
@@ -169,6 +173,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The colours of the preferred picture of an item. The caller names the row type; Dapper fills it by column name.</summary>
     public Task<TRow?> GetAssetPaletteAsync<TRow>(Guid entityId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         return Task.FromResult<TRow?>(conn.QueryFirstOrDefault<TRow>(new CommandDefinition(
             $"""
@@ -191,6 +196,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         string artistName,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var rows = conn.Query<TRow>(new CommandDefinition(
             $"""
@@ -262,6 +268,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         string? artistName,
         CancellationToken ct, Guid? rootWorkId = null)
     {
+        ct.ThrowIfCancellationRequested();
         var sortFields = groupField.ToLowerInvariant() switch
         {
             "show_name" => "SeasonNumber, EpisodeNumber, Title",
@@ -467,6 +474,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The distinct stored values of a field (or the media types), for the rule editor.</summary>
     public IReadOnlyList<string> ReadFieldValues(string field, string? query, int take, string[] types, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         // Only the titles of the chosen media types count, so a music playlist is never offered a film genre.
         var typeClause = types.Length == 0 ? string.Empty : MediaTypeClause;
         using var conn = db.CreateConnection();
@@ -511,6 +519,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The values of an entity field (people, collections, relationships) with a label and a count, for the rule editor.</summary>
     public Task<IReadOnlyList<CollectionRuleValueRow>> ReadEntityFieldValuesAsync(string field, string? query, int take, string[] types, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var typeClause = types.Length == 0 ? string.Empty : MediaTypeClause;
         using var conn = db.CreateConnection();
         var sql = field.ToLowerInvariant() switch
@@ -593,6 +602,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The Music Works the library can show, for the album and artist fallback.</summary>
     public Task<List<Guid>> ReadReadyMusicWorkIdsAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         return Task.FromResult<List<Guid>>((conn.Query<Guid>(new CommandDefinition(
@@ -613,6 +623,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The name of the album a Music root Work stands for, or null.</summary>
     public static string? ReadMusicAlbumName(IDbConnection conn, Guid rootWorkId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return conn.ExecuteScalar<string?>(new CommandDefinition(
             """
             -- readiness: name of one album root, looked up by id
@@ -640,6 +651,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// <summary>The album artist of a Music root Work, or null.</summary>
     public static string? ReadMusicAlbumArtist(IDbConnection conn, Guid rootWorkId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return conn.ExecuteScalar<string?>(new CommandDefinition(
             """
             -- readiness: artist of one album root, looked up by id
@@ -716,6 +728,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         string primaryMediaType,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (workIds.Count == 0)
         {
             return Task.FromResult<IReadOnlyList<CollectionSystemViewGroupReadModel>>([]);
@@ -936,6 +949,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         string primaryMediaType,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (workIds.Count == 0)
         {
             return Task.FromResult<IReadOnlyList<CollectionSystemViewPreviewReadModel>>([]);
@@ -1036,6 +1050,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         string groupByField,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var preferredRoles = groupByField.Trim().ToLowerInvariant() switch
         {
             "artist" => new[] { "Artist", "Performer", "Composer" },

@@ -1,6 +1,7 @@
 using System.Reflection;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Storage.Benchmarks.Ef;
+using MediaEngine.Storage.Display;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,15 +12,15 @@ namespace MediaEngine.Storage.Benchmarks.Queries;
 /// with the Home limit of 1000. MATERIALIZED CTEs, window functions, about forty correlated subqueries per row and
 /// json_extract. The reader is measured directly, so the Engine's 30-second IMemoryCache is bypassed.
 ///
-/// The SQL (<c>BuildSql</c>, internal to the Api assembly) is read from the compiled production assembly by reflection
+/// The SQL (<c>BuildSql</c>, internal to the Storage assembly) is read from the compiled production assembly by reflection
 /// rather than copied, so the EF variant runs byte-for-byte the product's text. No visibility in src/ was changed.
 /// </summary>
 internal static class Q5DisplayProjection
 {
     internal static readonly Lazy<string> Sql = new(() =>
     {
-        var method = typeof(DisplayWorkProjectionReader).GetMethod("BuildSql", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new InvalidOperationException("DisplayWorkProjectionReader.BuildSql was not found; the benchmark is pinned to commit 2210bc763.");
+        var method = typeof(DisplayWorkProjectionReadRepository).GetMethod("BuildSql", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("DisplayWorkProjectionReadRepository.BuildSql was not found; the benchmark is pinned to commit 2210bc763.");
         var sql = (string)method.Invoke(null, [false, false, false])!;
         // An uncomposed FromSqlRaw/SqlQueryRaw is sent to SQLite unchanged (checked with ToQueryString); the trailing
         // terminator is trimmed only so the text would also stay valid if EF ever wrapped it as a sub-select.

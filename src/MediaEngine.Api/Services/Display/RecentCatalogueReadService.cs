@@ -4,6 +4,7 @@ using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Services.Display;
 
@@ -75,7 +76,7 @@ internal sealed class RecentCatalogueReadService(
 
     private async Task LoadTvWindowsAsync(
         IReadOnlyCollection<Guid> rootIds,
-        Dictionary<(Guid WorkId, string LibraryId), Addition> additions,
+        Dictionary<(Guid WorkId, string LibraryId), RecentAdditionRow> additions,
         IReadOnlyDictionary<Guid, DisplayJourneyRow> progress,
         Guid profileId,
         List<DisplayWorkRow> loaded,
@@ -166,19 +167,13 @@ internal sealed class RecentCatalogueReadService(
         return chosen.ToList();
     }
 
-    private Dictionary<(Guid WorkId, string LibraryId), Addition> LoadAdditions(CancellationToken ct)
+    private Dictionary<(Guid WorkId, string LibraryId), RecentAdditionRow> LoadAdditions(CancellationToken ct)
     {
         using var connection = database.CreateConnection();
-        var visibleAsset = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
-        return connection.Query<Addition>(new CommandDefinition($"""
-            SELECT e.work_id AS WorkId, ma.library_id AS LibraryId, MAX(ma.presented_at) AS AddedAt
-            FROM media_assets ma JOIN editions e ON e.id = ma.edition_id
-            WHERE ma.status = 'Normal' AND ma.is_orphaned = 0 AND {visibleAsset}
-            GROUP BY e.work_id, ma.library_id;
-            """, cancellationToken: ct)).ToDictionary(a => (a.WorkId, a.LibraryId));
+        return RecentCatalogueReadRepository.QueryAdditions(connection, ct).ToDictionary(a => (a.WorkId, a.LibraryId));
     }
 
-    private static void ApplyAdditions(IReadOnlyList<DisplayWorkRow> rows, Dictionary<(Guid WorkId, string LibraryId), Addition> additions)
+    private static void ApplyAdditions(IReadOnlyList<DisplayWorkRow> rows, Dictionary<(Guid WorkId, string LibraryId), RecentAdditionRow> additions)
     {
         foreach (var row in rows)
         {
@@ -266,11 +261,5 @@ internal sealed class RecentCatalogueReadService(
         return result.Select(card => new DisplayRecentItemDto("catalogue:" + card.Id.ToString("N"), card.SortTimestamp, card, null))
             .Where(item => DisplayRecentCursor.IsAfter(item.AddedAt, item.Key, boundary))
             .OrderByDescending(i => i.AddedAt).ThenBy(i => i.Key, StringComparer.Ordinal).Take(take).ToList();
-    }
-    private sealed class Addition
-    {
-        public Guid WorkId { get; init; }
-        public string LibraryId { get; init; } = string.Empty;
-        public DateTimeOffset? AddedAt { get; init; }
     }
 }

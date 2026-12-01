@@ -226,7 +226,10 @@ public static class PersonCreditReadRepository
     }
 
     /// <summary>The cast claims of one entity, with the character claims, in claim order.</summary>
-    public static Task<List<CastClaimRow>> QueryCastClaimRowsAsync(IDbConnection conn, Guid workId, CancellationToken ct) => Task.FromResult<List<CastClaimRow>>((conn.Query<CastClaimRow>(new CommandDefinition(
+    public static Task<List<CastClaimRow>> QueryCastClaimRowsAsync(IDbConnection conn, Guid workId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<List<CastClaimRow>>((conn.Query<CastClaimRow>(new CommandDefinition(
             """
             SELECT mc.rowid       AS RowNumber,
                    mc.claim_key   AS ClaimKey,
@@ -239,9 +242,13 @@ public static class PersonCreditReadRepository
             """,
             new { workId },
             cancellationToken: ct))).ToList());
+    }
 
     /// <summary>The cast array entries on the files of one Work, in order.</summary>
-    public static Task<List<CanonicalArrayEntryRow>> QueryAssetCastEntriesAsync(IDbConnection conn, Guid workId, CancellationToken ct) => Task.FromResult<List<CanonicalArrayEntryRow>>((conn.Query<CanonicalArrayEntryRow>(new CommandDefinition(
+    public static Task<List<CanonicalArrayEntryRow>> QueryAssetCastEntriesAsync(IDbConnection conn, Guid workId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<List<CanonicalArrayEntryRow>>((conn.Query<CanonicalArrayEntryRow>(new CommandDefinition(
             """
             SELECT cva.ordinal   AS Ordinal,
                    cva.value     AS Value,
@@ -257,9 +264,13 @@ public static class PersonCreditReadRepository
             """,
             new { workId },
             cancellationToken: ct))).ToList());
+    }
 
     /// <summary>The cast claims on the files of one Work, in claim order.</summary>
-    public static Task<List<CastClaimRow>> QueryAssetCastClaimRowsAsync(IDbConnection conn, Guid workId, CancellationToken ct) => Task.FromResult<List<CastClaimRow>>((conn.Query<CastClaimRow>(new CommandDefinition(
+    public static Task<List<CastClaimRow>> QueryAssetCastClaimRowsAsync(IDbConnection conn, Guid workId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<List<CastClaimRow>>((conn.Query<CastClaimRow>(new CommandDefinition(
             """
             SELECT mc.rowid       AS RowNumber,
                    mc.claim_key   AS ClaimKey,
@@ -276,9 +287,13 @@ public static class PersonCreditReadRepository
             """,
             new { workId },
             cancellationToken: ct))).ToList());
+    }
 
     /// <summary>The cast and cast-id claims of one entity, in claim order (the ranking source).</summary>
-    public static Task<List<CastClaimRow>> QueryCastRankClaimRowsAsync(IDbConnection conn, Guid workId, CancellationToken ct) => Task.FromResult<List<CastClaimRow>>((conn.Query<CastClaimRow>(new CommandDefinition(
+    public static Task<List<CastClaimRow>> QueryCastRankClaimRowsAsync(IDbConnection conn, Guid workId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<List<CastClaimRow>>((conn.Query<CastClaimRow>(new CommandDefinition(
             """
             SELECT mc.rowid       AS RowNumber,
                    mc.claim_key   AS ClaimKey,
@@ -291,6 +306,7 @@ public static class PersonCreditReadRepository
             """,
             new { workId },
             cancellationToken: ct))).ToList());
+    }
 
     /// <summary>The members of a group (when the person is a group) or the groups the person belongs to.</summary>
     public static Task<List<PersonGroupMemberRow>> QueryGroupMembersAsync(IDbConnection conn, Guid personId, bool isGroup) => Task.FromResult<List<PersonGroupMemberRow>>((conn.Query<PersonGroupMemberRow>(

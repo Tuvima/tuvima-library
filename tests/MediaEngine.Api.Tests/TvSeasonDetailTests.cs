@@ -7,6 +7,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 using MediaEngine.TestSupport;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;

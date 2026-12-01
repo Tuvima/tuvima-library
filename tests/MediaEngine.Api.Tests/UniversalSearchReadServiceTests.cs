@@ -6,6 +6,7 @@ using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Backup;
+using MediaEngine.Storage.Display;
 using MediaEngine.TestSupport;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;

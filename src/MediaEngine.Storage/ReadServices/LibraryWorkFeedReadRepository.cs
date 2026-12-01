@@ -46,6 +46,7 @@ public static class LibraryWorkFeedReadRepository
         IReadOnlySet<Guid>? allowedWorkIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ad.file_path_root");
         return (conn.Query<LibraryWorkFeedRow>(new CommandDefinition(

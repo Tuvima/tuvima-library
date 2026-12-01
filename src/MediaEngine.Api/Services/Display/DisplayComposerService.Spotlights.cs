@@ -3,6 +3,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Services.Display;
 

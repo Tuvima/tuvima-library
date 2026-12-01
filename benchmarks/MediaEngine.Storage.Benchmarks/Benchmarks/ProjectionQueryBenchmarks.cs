@@ -3,6 +3,7 @@ using BenchmarkDotNet.Configs;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Benchmarks.Queries;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Storage.Benchmarks.Benchmarks;
 
