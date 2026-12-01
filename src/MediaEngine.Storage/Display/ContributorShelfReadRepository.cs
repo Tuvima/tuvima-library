@@ -25,6 +25,7 @@ public static class ContributorShelfReadRepository
     /// <summary>Every primary credit (a collective pseudonym replaces the people behind it), in file then billing order.</summary>
     public static List<ContributorCreditRow> QueryContributorCredits(IDbConnection conn, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return conn.Query<ContributorCreditRow>(new CommandDefinition(
             """
             SELECT credit.media_asset_id AS AssetId,

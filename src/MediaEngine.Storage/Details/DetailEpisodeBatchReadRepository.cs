@@ -35,6 +35,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>The usable files of a batch of Works, in the order the single-Work reader sees them.</summary>
     public static Task<IEnumerable<WorkAssetRow>> QueryWorkAssetsAsync(IDbConnection conn, byte[][] workBlobs, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<WorkAssetRow>>(conn.Query<WorkAssetRow>(new CommandDefinition(
                 """
                 SELECT e.work_id AS WorkId, ma.id AS AssetId
@@ -51,6 +52,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>The subtitle each Edition of a batch of Works carries, first Edition first.</summary>
     public static Task<IEnumerable<WorkEditionSubtitleRow>> QueryEditionSubtitlesAsync(IDbConnection conn, byte[][] workBlobs, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<WorkEditionSubtitleRow>>(conn.Query<WorkEditionSubtitleRow>(new CommandDefinition(
                 """
                 SELECT e.work_id AS WorkId, NULLIF(CAST(cv.value AS TEXT), '') AS Subtitle
@@ -66,6 +68,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>The single-valued canonical values of a batch of records, narrowed to the given keys.</summary>
     public static Task<IEnumerable<EntityPairRow>> QueryScalarPairsForKeysAsync(IDbConnection conn, byte[][] entityBlobs, string[] keys, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<EntityPairRow>>(conn.Query<EntityPairRow>(new CommandDefinition(
                     "SELECT entity_id AS EntityId, key AS Key, value AS Value FROM canonical_values WHERE entity_id IN @entityIds AND lower(key) IN @keys ORDER BY entity_id, key;",
                     new { entityIds = entityBlobs, keys },
@@ -75,6 +78,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>The multi-valued canonical values of a batch of records, narrowed to the given keys.</summary>
     public static Task<IEnumerable<EntityPairRow>> QueryArrayPairsForKeysAsync(IDbConnection conn, byte[][] entityBlobs, string[] keys, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<EntityPairRow>>(conn.Query<EntityPairRow>(new CommandDefinition(
                     "SELECT entity_id AS EntityId, key AS Key, value AS Value FROM canonical_value_arrays WHERE entity_id IN @entityIds AND lower(key) IN @keys ORDER BY entity_id, key, ordinal;",
                     new { entityIds = entityBlobs, keys },
@@ -84,6 +88,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>Every single-valued canonical value of a batch of records.</summary>
     public static Task<IEnumerable<EntityPairRow>> QueryScalarPairsAsync(IDbConnection conn, byte[][] entityBlobs, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<EntityPairRow>>(conn.Query<EntityPairRow>(new CommandDefinition(
                 "SELECT entity_id AS EntityId, key AS Key, value AS Value FROM canonical_values WHERE entity_id IN @entityIds ORDER BY entity_id, key;",
                 new { entityIds = entityBlobs },
@@ -93,6 +98,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>Every multi-valued canonical value of a batch of records.</summary>
     public static Task<IEnumerable<EntityPairRow>> QueryArrayPairsAsync(IDbConnection conn, byte[][] entityBlobs, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<EntityPairRow>>(conn.Query<EntityPairRow>(new CommandDefinition(
                 "SELECT entity_id AS EntityId, key AS Key, value AS Value FROM canonical_value_arrays WHERE entity_id IN @entityIds ORDER BY entity_id, key, ordinal;",
                 new { entityIds = entityBlobs },
@@ -102,6 +108,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>The claims that carry a length or genre for a batch of records, best claim first.</summary>
     public static Task<IEnumerable<EntityPairRow>> QueryTechnicalClaimPairsAsync(IDbConnection conn, byte[][] entityBlobs, string[] claimKeys, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<EntityPairRow>>(conn.Query<EntityPairRow>(new CommandDefinition(
                 """
                 SELECT entity_id AS EntityId, claim_key AS Key, claim_value AS Value
@@ -118,6 +125,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>The chosen still picture of each episode Work in the batch.</summary>
     public static Task<IEnumerable<SequenceRow>> QueryEpisodeStillRowsAsync(IDbConnection conn, byte[][] ownedIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<SequenceRow>>(conn.Query<SequenceRow>(new CommandDefinition("""
                 -- readiness: detail page of one item opened by id
                 SELECT w.id AS WorkId, art.id AS EpisodeStillAssetId,
@@ -136,6 +144,7 @@ public static class DetailEpisodeBatchReadRepository
     /// <summary>The stored display overrides of a batch of Works.</summary>
     public static Task<IEnumerable<WorkOverridesRow>> QueryWorkOverridesAsync(IDbConnection conn, byte[][] workIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<WorkOverridesRow>>(conn.Query<WorkOverridesRow>(new CommandDefinition(
                 "-- readiness: detail page of one item opened by id\nSELECT id AS WorkId, display_overrides_json AS Json FROM works WHERE id IN @workIds;",
                 new { workIds },

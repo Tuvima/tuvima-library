@@ -22,7 +22,7 @@ public sealed class DisplayVisibleWorkRow
 /// <summary>Read blueprint for the light list of which works a profile may see.</summary>
 public static class DisplayVisibleWorkReadRepository
 {
-    // The ranking mirrors DisplayWorkProjectionReader.BuildSql; DisplayVisibleWorkReaderTests prove the two return the
+    // The ranking mirrors DisplayWorkProjectionReadRepository.BuildSql; DisplayVisibleWorkReaderTests prove the two return the
     // same rows. The content rating reads the first stored name present on the work, then its show or album, then its
     // file. When both names exist on one entity the data store returns 'certification' before 'content_rating' (the
     // canonical_values primary key is (entity_id, key)), exactly as the full read does today.
@@ -84,6 +84,7 @@ public static class DisplayVisibleWorkReadRepository
     /// <summary>The visible (work, library) pairs, one per pair, each with its rank-1 file.</summary>
     public static Task<IEnumerable<DisplayVisibleWorkRow>> QueryVisibleWorksAsync(IDbConnection conn, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<DisplayVisibleWorkRow>>(conn.Query<DisplayVisibleWorkRow>(new CommandDefinition(BuildSql(), cancellationToken: ct)));
     }
 }
