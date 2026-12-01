@@ -51,7 +51,7 @@ public sealed class RealWorldEdgeFixtureTests
     [InlineData("download.mkv.crdownload")]
     public void IngestionScanner_IgnoresTransientFilesystemArtifacts(string fileName)
     {
-        var method = typeof(IngestionEngine).GetMethod("IsTransientInputPath", BindingFlags.NonPublic | BindingFlags.Static);
+        var method = typeof(IngestionEngine).Assembly.GetType("MediaEngine.Ingestion.Pipeline.ScanFileRules")!.GetMethod("IsTransientInputPath", BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
         Assert.True(Assert.IsType<bool>(method!.Invoke(null, [Path.Combine("C:\\fixtures", fileName)])));
     }

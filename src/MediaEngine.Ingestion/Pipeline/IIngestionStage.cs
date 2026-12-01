@@ -1,6 +1,7 @@
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
+using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Intelligence.Models;
 using MediaEngine.Processors;
@@ -64,6 +65,8 @@ internal sealed class IngestionPipelineContext(IngestionCandidate candidate)
     public List<string> TagsWritten { get; set; } = [];
     public bool CoverWritten { get; set; }
     public Exception? DeferredWriteBackFailure { get; set; }
+    public List<CanonicalValue> Canonicals { get; set; } = [];
+    public MediaTypeResolution? MediaTypeResolution { get; set; }
     public bool IsComplete { get; private set; }
 
     public void Complete() => IsComplete = true;

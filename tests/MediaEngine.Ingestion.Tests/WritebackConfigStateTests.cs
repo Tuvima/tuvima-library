@@ -67,6 +67,10 @@ public sealed class WritebackConfigStateTests : IDisposable
                     ingestionDirectory,
                     "IngestionEngine*.cs",
                     SearchOption.TopDirectoryOnly)
+                .Concat(Directory.EnumerateFiles(
+                    Path.Combine(ingestionDirectory, "Pipeline"),
+                    "*.cs",
+                    SearchOption.AllDirectories))
                 .OrderBy(file => file, StringComparer.Ordinal)
                 .Select(File.ReadAllText));
         var configSource = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Ingestion", "Services", "WritebackConfigState.cs"));

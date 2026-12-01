@@ -311,7 +311,6 @@ public sealed partial class DevHarnessResetServiceTests : IDisposable
         public Task<FileMetadataRereadResult> RereadAssetMetadataAsync(Guid assetId, CancellationToken ct = default) => throw new NotSupportedException();
         public void Start() => throw new NotSupportedException();
         public Task StopAsync(CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<PendingOperation>> DryRunAsync(string rootPath, CancellationToken ct = default) => throw new NotSupportedException();
         public Task ScanDirectory(string directory, bool includeSubdirectories = true, CancellationToken ct = default) => throw new NotSupportedException();
         public Task ScanDirectories(IReadOnlyList<IngestionScanTarget> targets, CancellationToken ct = default) => throw new NotSupportedException();
         public Task RefreshImportFolderAsync(CancellationToken ct = default) => throw new NotSupportedException();
