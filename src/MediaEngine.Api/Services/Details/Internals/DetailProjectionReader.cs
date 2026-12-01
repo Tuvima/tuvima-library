@@ -3,6 +3,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.Details.Internals;
 
@@ -33,14 +34,7 @@ internal sealed class DetailProjectionReader
         }
 
         using var conn = _db.CreateConnection();
-        var rows = await conn.QueryAsync<Guid>(new CommandDefinition(
-            """
-            SELECT entity_id
-            FROM profile_saved_items
-            WHERE profile_id = @ProfileId;
-            """,
-            new { ProfileId = GuidSql.ToBlob(profileId.Value) },
-            cancellationToken: ct));
+        var rows = await DetailWorkReadRepository.QueryFavoriteWorkIdsAsync(conn, profileId.Value, ct);
 
         return rows
             .Where(id => id != Guid.Empty)
@@ -50,19 +44,7 @@ internal sealed class DetailProjectionReader
     internal async Task<string?> LoadPersonWikipediaUrlAsync(Guid personId, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        return await conn.QueryFirstOrDefaultAsync<string?>(new CommandDefinition(
-            """
-            SELECT value
-            FROM canonical_values
-            WHERE entity_id = @personId
-              AND key = 'wikipedia_url'
-              AND value IS NOT NULL
-              AND TRIM(value) <> ''
-            ORDER BY last_scored_at DESC
-            LIMIT 1;
-            """,
-            new { personId },
-            cancellationToken: ct));
+        return await DetailWorkReadRepository.FindPersonWikipediaUrlAsync(conn, personId, ct);
     }
 
     internal async Task<string?> LoadPersonShortDescriptionAsync(
@@ -71,19 +53,7 @@ internal sealed class DetailProjectionReader
         CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var description = await conn.QueryFirstOrDefaultAsync<string?>(new CommandDefinition(
-            """
-            SELECT value
-            FROM canonical_values
-            WHERE entity_id = @personId
-              AND key = 'short_description'
-              AND value IS NOT NULL
-              AND TRIM(value) <> ''
-            ORDER BY last_scored_at DESC
-            LIMIT 1;
-            """,
-            new { personId },
-            cancellationToken: ct));
+        var description = await DetailWorkReadRepository.FindPersonShortDescriptionAsync(conn, personId, ct);
 
         if (!string.IsNullOrWhiteSpace(description))
         {
@@ -95,17 +65,7 @@ internal sealed class DetailProjectionReader
             return null;
         }
 
-        var labelDescription = await conn.QueryFirstOrDefaultAsync<string?>(new CommandDefinition(
-            """
-            SELECT description
-            FROM qid_labels
-            WHERE qid = @qid
-              AND description IS NOT NULL
-              AND TRIM(description) <> ''
-            LIMIT 1;
-            """,
-            new { qid },
-            cancellationToken: ct));
+        var labelDescription = await DetailWorkReadRepository.FindQidDescriptionAsync(conn, qid, ct);
 
         return LooksLikeWikidataShortDescription(labelDescription)
             ? labelDescription

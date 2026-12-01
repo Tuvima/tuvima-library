@@ -21,6 +21,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
 using SeriesManifestViewDto = MediaEngine.Domain.Models.SeriesManifestViewDto;
@@ -36,17 +37,7 @@ internal sealed partial class DetailCompositionOrchestrator
         CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var rawMembers = await conn.QueryAsync(new CommandDefinition(
-            """
-            SELECT work_qid AS WorkQid,
-                   work_label AS WorkLabel,
-                   position AS Position
-            FROM series_members
-            WHERE series_qid = @seriesQid
-            ORDER BY CAST(position AS REAL), work_label;
-            """,
-            new { seriesQid },
-            cancellationToken: ct));
+        var rawMembers = await DetailSequenceReadRepository.QueryLegacySeriesMembersAsync(conn, seriesQid, ct);
 
         var merged = items.ToList();
         var ownedPositions = BuildOwnedPositionSet(merged);

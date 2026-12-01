@@ -22,6 +22,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.ReadServices;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using static MediaEngine.Api.Services.Details.Internals.DetailViewModelBuilder;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
@@ -488,26 +489,7 @@ internal sealed partial class DetailCompositionOrchestrator
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        var rootWorkId = await conn.QueryFirstOrDefaultAsync<Guid?>(new CommandDefinition(
-            """
-            -- readiness: detail page of one item opened by id
-            WITH RECURSIVE ancestors(id, parent_work_id, depth) AS (
-                SELECT id, parent_work_id, 0
-                FROM works
-                WHERE id = @episodeWorkId
-                UNION ALL
-                SELECT parent.id, parent.parent_work_id, child.depth + 1
-                FROM works parent
-                INNER JOIN ancestors child ON parent.id = child.parent_work_id
-                WHERE child.depth < 32
-            )
-            SELECT id
-            FROM ancestors
-            ORDER BY depth DESC
-            LIMIT 1;
-            """,
-            new { episodeWorkId = GuidSql.ToBlob(episodeWorkId) },
-            cancellationToken: ct));
+        var rootWorkId = await DetailWorkReadRepository.FindTopWorkIdAsync(conn, episodeWorkId, ct);
         return rootWorkId.HasValue && rootWorkId.Value != episodeWorkId
             ? rootWorkId
             : null;
