@@ -649,6 +649,12 @@ public sealed class AdaptiveHlsService
             // When the graphics card encodes it also decodes (frames are copied back for the scaling step), so the processor
             // is not left decoding the source. FFmpeg falls back to software decoding by itself when the card cannot (issue 1082).
             arguments.InsertRange(arguments.IndexOf("-i"), ["-hwaccel", "auto"]);
+            if (encoder == "h264_videotoolbox")
+            {
+                // The Mac's encoder takes the bitrate settings above; Main profile is what phones decode. No "-allow_sw": if the Mac's
+                // encoder cannot start, the run must fail so the restart on the processor happens.
+                arguments.InsertRange(arguments.IndexOf("-c:v") + 2, ["-profile:v", "main"]);
+            }
         }
 
         return await _ffmpeg.RunAsync(arguments, ct).ConfigureAwait(false);
@@ -910,6 +916,7 @@ public sealed class AdaptiveHlsService
             "nvenc" => "h264_nvenc",
             "quicksync" => "h264_qsv",
             "vaapi" => "h264_vaapi",
+            "videotoolbox" => "h264_videotoolbox",
             _ => null,
         };
         var available = mode switch
@@ -917,6 +924,7 @@ public sealed class AdaptiveHlsService
             "nvenc" => hardware.HasNvenc,
             "quicksync" => hardware.HasQuickSync,
             "vaapi" => hardware.HasVaapi,
+            "videotoolbox" => hardware.HasVideoToolbox,
             _ => hardware.PreferredEncoder != "libx264",
         };
         if (available)
