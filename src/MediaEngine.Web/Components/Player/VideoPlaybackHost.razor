@@ -140,6 +140,7 @@
                     <AudioSubtitlesPanel ToolId="video-captions" Surface="video" ItemKey="@VideoInstanceKey" OpenChanged="HandleSettingsOpenChangedAsync"
                                          TriggerClass="@(_captionTracks.Any(track => track.Selected) ? "is-on" : null)"
                                          Audio="@AudioChoices" Subtitles="@SubtitleChoices" Position="@Playback.CurrentTimeSeconds" OnSwitch="HandleTrackSwitchAsync" Notice="@_trackNotice"
+                                         SubtitlesPreparing="@SubtitlesPreparing" NoSubtitlesLine="@NoSubtitlesLine"
                                          Look="@_profileSubtitles" StyleChanged="ChangeSubtitleStyleAsync"
                                          NoSubtitleSource="@_noSubtitleSource" IsAdministrator="@CanShareBookmarks" IsEpisode="@IsTvEpisode" Find="@Find"
                                          FindSearchText="@FindSearchText" FindCoverUrl="@Playback.CurrentItem?.CoverUrl" />
@@ -230,6 +231,8 @@
     // The picture subtitle (by its stream number in the file) burned into the video now, and a subtitle to show once the video restarts without it.
     private int? _burnedSubtitleStream;
     private string? _pendingCaptionKey;
+    // True once the person has picked a subtitle (or Off) in this playback: from then on nothing the profile remembers turns one on by itself.
+    private bool _subtitleChosen;
     private bool _keyboardFocused;
     private bool _canPictureInPicture;
 
@@ -317,13 +320,16 @@
         && (CanSwitchAudio || Playback.CurrentManifest?.HlsStatus is not ("failed" or "unavailable"));
     private IReadOnlyList<AudioChoice> AudioChoices => AudioSubtitlesChoices.BuildAudio(L, AudioTracks, _selectedAudioTrackIndex, AudioSwitchPossible);
     // Off first, then the person's own language and English, then "More languages" (picture subtitles sit with their language and say they restart the video).
+    // The chosen row is always the one that is really showing, or the one the profile's remembered choice is about to show (ExpectedSubtitleKey), never Off.
     private IReadOnlyList<SubtitleChoice> SubtitleChoices
     {
         get
         {
             var picked = _captionTracks.Any(track => track.Selected);
+            var reported = _captionTracks.Select(track => track.Key).ToHashSet(StringComparer.Ordinal);
+            var expected = picked ? null : ExpectedSubtitleKey;
             var rows = ListedCaptionTracks
-                .Select(track => (Choice: new SubtitleChoice(track.Key, CaptionChoiceLabel(track), track.Selected), Language: CaptionLanguage(track.Key)))
+                .Select(track => (Choice: new SubtitleChoice(track.Key, CaptionChoiceLabel(track), track.Selected || (expected is not null && track.Key == expected && !reported.Contains(track.Key))), Language: CaptionLanguage(track.Key)))
                 .Concat((Playback.CurrentManifest?.SubtitleTracks ?? []).Where(track => track.IsPicture && track.StreamIndex is not null).Select(track => (
                     Choice: new SubtitleChoice($"{SubtitleChoice.BurnKeyPrefix}{track.StreamIndex}", PictureChoiceLabel(track), _burnedSubtitleStream == track.StreamIndex, IsPicture: true),
                     Language: track.Language)))
@@ -337,10 +343,53 @@
             }
             var ordered = rows.Select((row, index) => (row, index, rank: Rank(row.Language)))
                 .OrderBy(item => item.rank).ThenBy(item => item.index)
-                .Select(item => item.rank == int.MaxValue && item.row.Language is not null ? item.row.Choice with { IsMoreLanguage = true } : item.row.Choice);
-            return ordered.Prepend(new SubtitleChoice(null, L["Common_Off"].Value, !picked && _burnedSubtitleStream is null)).ToList();
+                .Select(item => item.rank == int.MaxValue && item.row.Language is not null ? item.row.Choice with { IsMoreLanguage = true } : item.row.Choice)
+                .ToList();
+            // While the Engine is still reading the subtitles out of the file the remembered one has no row yet: it stands in the list, chosen, until it arrives.
+            if (RememberedSubtitleWhilePreparing is { } remembered)
+            {
+                ordered.Insert(0, new SubtitleChoice(PendingSubtitleKey, remembered, true));
+            }
+            var offChosen = _burnedSubtitleStream is null && !ordered.Any(choice => choice.Selected);
+            return ordered.Prepend(new SubtitleChoice(null, L["Common_Off"].Value, offChosen)).ToList();
         }
     }
+
+    // The key of a stand-in row for the remembered subtitle that is still being prepared. It is only ever shown chosen, so choosing it does nothing.
+    private const string PendingSubtitleKey = "pending";
+
+    private bool SubtitlesPreparing => Playback.CurrentManifest?.SubtitlesPreparing == true;
+
+    // The subtitle the profile's remembered choice shows once the browser has it: set only when the person has not picked anything themselves in this playback.
+    private string? ExpectedSubtitleKey => !_subtitleChosen && _burnedSubtitleStream is null && TrackDefaults is { Captions: VideoCaptionDecision.Show } defaults
+        ? defaults.CaptionKey
+        : null;
+
+    // The language the profile would show a subtitle in once one is ready, while the Engine is still reading them out of the file and none can be chosen yet.
+    private string? RememberedSubtitleWhilePreparing
+    {
+        get
+        {
+            if (!SubtitlesPreparing || _subtitleChosen || _burnedSubtitleStream is not null || _profileSubtitles is not { } look
+                || TrackDefaults.Captions != VideoCaptionDecision.Unchanged || _captionTracks.Any(track => track.Selected))
+            {
+                return null;
+            }
+            var language = VideoPresentationResolver.SubtitleLanguagesInOrder(look).FirstOrDefault();
+            if (language is null) return null;
+            // Would the profile show a subtitle in its language if the file had one? (Always, or Auto with the sound in another language.)
+            var wouldShow = VideoPresentationResolver.ChooseTrackDefaults(look, AudioTracks, [new VideoSubtitleCandidate(PendingSubtitleKey, language, null)], CanSwitchAudio);
+            return wouldShow.Captions == VideoCaptionDecision.Show ? DisplayFormat.FormatLanguageName(language) ?? language : null;
+        }
+    }
+
+    // With subtitles remembered as on, a video that has none in that language says so, in the Subtitles column, once the Engine is done reading them.
+    private string? NoSubtitlesLine => Playback.CurrentManifest is not null && !SubtitlesPreparing && _profileSubtitles is { } look
+        && !string.IsNullOrWhiteSpace(look.DefaultSubtitleLanguage)
+        && string.Equals(look.ForcedSubtitlesMode, PlaybackPreferenceValues.Always, StringComparison.OrdinalIgnoreCase)
+        && TrackDefaults.Captions == VideoCaptionDecision.Unchanged
+            ? L["VideoPlaybackHost_NoSubtitleInYourLanguage", look.DefaultSubtitleLanguage].Value
+            : null;
 
     // The tracks the browser reports, plus every text subtitle the player already knows about (the file's own and the ones the Engine read out) that the
     // browser has not reported yet, so a subtitle that exists is always offered and never hides behind the browser's own timing (issue 1166). Choosing
@@ -587,7 +636,7 @@
         _loadedSubtitleAssetId = null;
         _managedSubtitleTracks = []; _captionTracks = []; _selectedCaptionKey = null;
         _selectedAudioTrackIndex = null; _pendingAudioIndex = null; _switchingAudio = false; _trackNotice = null;
-        _burningSubtitle = false; _burnedSubtitleStream = null; _pendingCaptionKey = null;
+        _burningSubtitle = false; _burnedSubtitleStream = null; _pendingCaptionKey = null; _subtitleChosen = false;
         _find?.Bind(identity?.AssetId);
         _profileAudioAppliedFor = null;
         _savedRail = [];
@@ -782,7 +831,6 @@
     }
     private async Task ApplyProfileAudioDefaultAsync()
     {
-        NoteMissingPreferredSubtitle();
         // Once per playback, and never over a track the viewer already picked in the Audio sheet.
         if (_profileSubtitles is null || _selectedAudioTrackIndex is not null || !CanSwitchAudio
             || _profileAudioAppliedFor == VideoInstanceKey) return;
@@ -890,6 +938,7 @@
             _keyboardFocused = false;
         }
         _chromeModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/playback-chrome.js");
+        var firstPresentation = _presentationModule is null;
         _presentationModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/video-presentation.js");
         _touchModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/video-touch.js");
         _mediaSessionModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/playback-media-session.js");
@@ -907,6 +956,7 @@
         }
         if (_presentationModule is not null)
         {
+            // What the browser says its own connection speed is (null when it does not say, or says it is fast); it applies to the next manifest request.
             await _presentationModule.InvokeVoidAsync("attach", _hostRef, _videoRef, _selfReference);
             await _presentationModule.InvokeVoidAsync("update", _hostRef, _endCard.Visible);
         }
@@ -1171,6 +1221,31 @@
                 HasNextEpisode: EligibleNextEpisode is not null, VaultLocked: !Nsfw.Unlocked))
             : null;
         await _mediaSessionModule.InvokeVoidAsync("videoMetadata", metadata);
+    }
+    // Slow-connection pictures (issue 1489): the browser says the film keeps stalling. The measured speed goes to the controller so the next manifest request
+    // carries it, and the film restarts at the same second so the Engine can send a smaller picture. At most one restart per film in 90 seconds.
+    private Guid? _slowRestartAsset;
+    private long _slowRestartTick;
+    private double? _slowRestartSpeed;
+    [JSInvokable] public async Task HandleSlowConnection(Guid profileId, Guid workId, Guid assetId, long requestVersion,
+        double? hlsMbps, double? bufferedSecondsPerSecond, double? transferMbps)
+    {
+        var identity = new VideoPlaybackIdentity(profileId, workId, assetId, requestVersion);
+        if (_disposed || _closingPlayer || !identity.IsCurrent(Playback) || Playback.Phase is PlaybackPhase.Loading or PlaybackPhase.Error
+            || Playback.CurrentWaiting is not null || Playback.IsVideoStreamStarting || Playback.CurrentManifest is not { } manifest || manifest.HlsStatus == "preparing") return;
+        if (VideoSlowConnectionRule.SpeedMbps(hlsMbps, bufferedSecondsPerSecond, manifest.SourceBitrateKbps, transferMbps) is not { } speed) return;
+        Playback.ReportMeasuredConnection(speed);
+        TimeSpan? since = _slowRestartAsset == assetId ? TimeSpan.FromMilliseconds(Environment.TickCount64 - _slowRestartTick) : null;
+        if (!VideoSlowConnectionRule.ShouldRestart(speed, manifest.SourceBitrateKbps, since, _slowRestartAsset == assetId ? _slowRestartSpeed : null)) return;
+        _slowRestartAsset = assetId;
+        _slowRestartTick = Environment.TickCount64;
+        _slowRestartSpeed = speed;
+        try { await Playback.RestartVideoAtAsync(Playback.CurrentTimeSeconds, _lifetimeCancellation.Token); }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+        {
+            // Best effort: the film keeps playing as it was.
+            Logger.LogDebug(exception, "The video could not be restarted for a slow connection.");
+        }
     }
     [JSInvokable] public Task HandleNativeVideoEnded(Guid profileId, Guid workId, Guid assetId, long requestVersion)
     {
@@ -1477,6 +1552,7 @@
         var identity = VideoPlaybackIdentity.Capture(Playback);
         if (identity is null) return;
         var key = $"managed:{trackId:D}";
+        _subtitleChosen = true;
         try
         {
             // The new <track> element is drawn by the reload above; give the browser a moment to know it.
@@ -1528,6 +1604,7 @@
     private async Task ChooseSubtitleAsync(TrackSwitchRequest request)
     {
         _trackNotice = null;
+        _subtitleChosen = true;
         var burn = request.CaptionKey is { } key && key.StartsWith(SubtitleChoice.BurnKeyPrefix, StringComparison.Ordinal)
             && int.TryParse(key[SubtitleChoice.BurnKeyPrefix.Length..], out var stream) ? stream : (int?)null;
         if (burn is null && _burnedSubtitleStream is null)
@@ -1580,17 +1657,6 @@
         });
     }
 
-    // With subtitles remembered as on, a video that has none in that language says so (and shows none), never the previous video's words.
-    private void NoteMissingPreferredSubtitle()
-    {
-        if (_profileSubtitles is not { } look || _trackNotice is not null
-            || !string.Equals(look.ForcedSubtitlesMode, PlaybackPreferenceValues.Always, StringComparison.OrdinalIgnoreCase)
-            || TrackDefaults.Captions != VideoCaptionDecision.Unchanged
-            || _subtitleNoticeFor == VideoInstanceKey) return;
-        _subtitleNoticeFor = VideoInstanceKey;
-        _trackNotice = L["VideoPlaybackHost_NoSubtitleInYourLanguage", look.DefaultSubtitleLanguage].Value;
-    }
-    private string? _subtitleNoticeFor;
 
     private async Task SelectAudioTrackAsync(int index, double? resumeSeconds = null)
     {

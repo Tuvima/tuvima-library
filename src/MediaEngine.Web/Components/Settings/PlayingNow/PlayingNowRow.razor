@@ -10,7 +10,7 @@
 <div class="pnow-row" data-testid="playing-now-row" data-kind="@Row.Kind" data-step="@Row.Step">
     <span class="pnow-row__cover"><LibraryActivityPicture Url="@Cover" DrawnPx="48" Icon="@AppMaterialIcons.Outlined.PlayCircle" /></span>
     <div class="pnow-row__who">
-        <div class="pnow-row__title">@(Row.Subtitle ?? Row.Title)</div>
+        <div class="pnow-row__title">@PlayingNowText.NameOf(Row)</div>
         <div class="pnow-row__line @(StatusIsProblem ? "is-problem" : null) @(Row.StopsInSeconds is not null ? "is-countdown" : null)" data-testid="playing-now-status">@StatusLine</div>
     </div>
     <div class="pnow-row__doing">

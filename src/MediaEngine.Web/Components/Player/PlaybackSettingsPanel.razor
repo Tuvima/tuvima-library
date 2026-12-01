@@ -210,13 +210,12 @@
     private Task<PlaybackManifestDto?> LoadInformationManifestAsync(CancellationToken ct) =>
         Services.GetService<PlaybackSessionController>() is { } session ? session.LoadCurrentManifestAsync(ct) : Task.FromResult<PlaybackManifestDto?>(null);
 
-    // A skip row is a label with the current length at the right and a chevron; the real control is the native list laid over the whole row, so a
-    // click anywhere opens the browser's own choice list (keyboard, screen readers and the phone picker all work as they do for any list).
+    // A skip row is a label with one control at the right: the shared native list showing the current length (keyboard, screen readers and the phone
+    // picker all work as they do for any list). The length is written once, in that list; there is no second copy of it as text beside it.
     private RenderFragment SkipRow(PlaybackSkipDirection direction) =>
         @<div class="psp__row psp__row--select" data-psp-row="@(direction == PlaybackSkipDirection.Back ? "skip-back" : "skip-forward")">
             <PlaybackUtilityGlyph Glyph="@(direction == PlaybackSkipDirection.Back ? PlaybackUtilityGlyphKind.SkipBack : PlaybackUtilityGlyphKind.SkipForward)" />
             <span class="psp__label">@(direction == PlaybackSkipDirection.Back ? L["PlaybackSettings_SkipBack"] : L["PlaybackSettings_SkipForward"])</span>
-            <span class="psp__value" aria-hidden="true">@L["PlaybackSettings_Seconds", CurrentSkip(direction)]<span class="psp__chevron"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.ChevronDown" /></span></span>
             <AppNativeSelect Class="psp__select" Value="@CurrentSkip(direction)" OnChange="@(args => ChooseSkipAsync(direction, args))"
                              aria-label="@(direction == PlaybackSkipDirection.Back ? L["PlaybackSettings_SkipBack"].Value : L["PlaybackSettings_SkipForward"].Value)">
                 @foreach (var seconds in SkipOptions(direction))

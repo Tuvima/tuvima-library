@@ -3096,11 +3096,45 @@ public sealed partial class PlaybackSessionController
             ToConnectionContext());
     }
 
+    // The speed this browser measured (or the browser itself reported) for its own connection, in megabits per second. In memory only: it
+    // lasts as long as this browser session and is never saved.
+    private double? _measuredConnectionMbps;
+
+    /// <summary>The speed this browser measured for its connection, or null when it has not reported one.</summary>
+    public double? MeasuredConnectionMbps => _measuredConnectionMbps;
+
+    /// <summary>
+    /// Keeps the connection speed the browser measured (slow-connection pictures, issue 1489). Every manifest request that follows tells the
+    /// Engine this speed in place of the client's own estimate, so the Engine can send a picture that fits. A value that is not a real speed
+    /// (not a number, or outside 0.1 to 100000) is ignored and the previous value stays.
+    /// </summary>
+    public void ReportMeasuredConnection(double megabitsPerSecond)
+    {
+        if (!double.IsFinite(megabitsPerSecond) || megabitsPerSecond < MinMeasuredConnectionMbps || megabitsPerSecond > MaxMeasuredConnectionMbps)
+        {
+            return;
+        }
+
+        _measuredConnectionMbps = megabitsPerSecond;
+        _measuredConnectionAt = DateTimeOffset.UtcNow;
+    }
+
+    // A measurement is trusted for a while only: after that the next start asks for the full picture again, so a connection that
+    // recovered is not held to a smaller picture for the rest of the session (a slow one is simply measured again).
+    private static readonly TimeSpan MeasuredConnectionTrustedFor = TimeSpan.FromMinutes(15);
+    private DateTimeOffset _measuredConnectionAt;
+
+    private double? TrustedMeasuredConnectionMbps =>
+        _measuredConnectionMbps is { } measured && DateTimeOffset.UtcNow - _measuredConnectionAt < MeasuredConnectionTrustedFor ? measured : null;
+
+    private const double MinMeasuredConnectionMbps = 0.1;
+    private const double MaxMeasuredConnectionMbps = 100_000;
+
     private PlaybackConnectionContextDto ToConnectionContext() => new()
     {
         ConnectionPath = _clientContext.ConnectionPath,
         RemoteConnectivityProvider = _clientContext.RemoteConnectivityProvider,
-        EstimatedBandwidthMbps = _clientContext.EstimatedBandwidthMbps,
+        EstimatedBandwidthMbps = TrustedMeasuredConnectionMbps ?? _clientContext.EstimatedBandwidthMbps,
         LatencyMs = _clientContext.LatencyMs,
         RoomId = _clientContext.RoomId,
     };
@@ -3147,7 +3181,25 @@ public sealed partial class PlaybackSessionController
     public Task<bool> RestartVideoAtAsync(double filmSeconds, CancellationToken ct = default)
         => StartVideoStreamAtAsync(ct, Math.Max(0, filmSeconds), null, force: true);
 
+    private int _videoStreamStarts;
+
+    /// <summary>True while a jump, a sound-track change or another restart of the playing video is still being set up.</summary>
+    public bool IsVideoStreamStarting => Volatile.Read(ref _videoStreamStarts) > 0;
+
     private async Task<bool> StartVideoStreamAtAsync(CancellationToken ct, double? resumeSeconds, int? burnSubtitleStream, bool force)
+    {
+        Interlocked.Increment(ref _videoStreamStarts);
+        try
+        {
+            return await StartVideoStreamAtCoreAsync(ct, resumeSeconds, burnSubtitleStream, force);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _videoStreamStarts);
+        }
+    }
+
+    private async Task<bool> StartVideoStreamAtCoreAsync(CancellationToken ct, double? resumeSeconds, int? burnSubtitleStream, bool force)
     {
         if (CurrentItem is not { AssetId: Guid assetId } item || !MediaKindClassifier.IsVideo(item.MediaType))
         {

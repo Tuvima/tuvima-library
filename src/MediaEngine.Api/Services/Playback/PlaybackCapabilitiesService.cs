@@ -889,10 +889,13 @@ public sealed class PlaybackCapabilitiesService
         return "The client profile requires a compatible HLS or offline variant.";
     }
 
-    private static IReadOnlyList<PlaybackTrackDto> BuildAudioTracks(MediaProbeResult? probe)
+    internal static IReadOnlyList<PlaybackTrackDto> BuildAudioTracks(MediaProbeResult? probe)
     {
         if (probe?.AudioStreams.Count > 0)
         {
+            // The probe records the channel layout and bitrate of the first sound track only (its per-stream list carries the format, language and
+            // default flag), so those two facts go on the first track and the others stay without them rather than borrow a guess. The panel then
+            // tells two tracks of the same format apart by "5.1" or the bitrate when it has them.
             return probe.AudioStreams.Select(s => new PlaybackTrackDto
             {
                 Index = s.Index,
@@ -900,7 +903,9 @@ public sealed class PlaybackCapabilitiesService
                 Language = s.Language,
                 Codec = s.Codec,
                 DisplayName = string.IsNullOrWhiteSpace(s.Language) ? $"Audio {s.Index + 1}" : $"Audio ({s.Language})",
-                IsDefault = s.IsDefault
+                IsDefault = s.IsDefault,
+                Channels = s.Index == 0 && probe.Channels is > 0 ? probe.Channels : null,
+                BitrateKbps = s.Index == 0 && probe.AudioBitrate is > 0 ? probe.AudioBitrate : null,
             }).ToList();
         }
         if (probe is null || string.IsNullOrWhiteSpace(probe.AudioCodec))
