@@ -566,11 +566,11 @@ public sealed partial class DurablePipelineTests : IDisposable
         });
         await engine.StartAsync(CancellationToken.None);
 
-        var schedule = typeof(IngestionEngine).GetMethod(
+        var schedule = typeof(LockProbeRetries).GetMethod(
             "ScheduleLockProbeRetry",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         Assert.NotNull(schedule);
-        schedule.Invoke(engine,
+        schedule.Invoke(IngestionEngineFactory.PartsOf(engine).LockProbe,
         [
             new IngestionCandidate
             {
@@ -1092,11 +1092,11 @@ public sealed partial class DurablePipelineTests : IDisposable
 
     private static async Task InvokeWriteBackStageAsync(IngestionEngine engine, object context)
     {
-        var method = typeof(IngestionEngine).GetMethod(
+        var method = typeof(WriteBackStage).GetMethod(
             "RunWriteBackStageAsync",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         Assert.NotNull(method);
-        await Assert.IsAssignableFrom<Task>(method.Invoke(engine, [context, CancellationToken.None]));
+        await Assert.IsAssignableFrom<Task>(method.Invoke(IngestionEngineFactory.PartsOf(engine).Stages.WriteBack, [context, CancellationToken.None]));
     }
 
     private static byte[] CreateJpeg(int length, byte seed)
@@ -1680,12 +1680,12 @@ public sealed partial class DurablePipelineTests : IDisposable
 
     private static async Task InvokeHandleDeletedAsync(IngestionEngine engine, string path)
     {
-        var method = typeof(IngestionEngine).GetMethod(
+        var method = typeof(IngestionFileMaintenance).GetMethod(
             "HandleDeletedAsync",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         Assert.NotNull(method);
         var invocation = method.Invoke(
-            engine,
+            IngestionEngineFactory.PartsOf(engine).FileMaintenance,
             [
                 new IngestionCandidate
                 {
@@ -1701,14 +1701,11 @@ public sealed partial class DurablePipelineTests : IDisposable
 
     private static int GetOwnedTaskCount(IngestionEngine engine)
     {
-        var field = typeof(IngestionEngine).GetField(
-            "_ownedTasks",
+        var property = typeof(IngestionLifetime).GetProperty(
+            "OwnedTaskCount",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        var tasks = field.GetValue(engine);
-        Assert.NotNull(tasks);
-        var count = tasks.GetType().GetProperty("Count")?.GetValue(tasks);
-        return Assert.IsType<int>(count);
+        Assert.NotNull(property);
+        return Assert.IsType<int>(property.GetValue(IngestionEngineFactory.PartsOf(engine).Lifetime));
     }
 
     private string? FindFileAnywhere(string filename)

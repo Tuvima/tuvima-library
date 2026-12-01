@@ -172,6 +172,40 @@ public static class MediaEngineIngestionServiceCollectionExtensions
         // The tools page asks this for "how many files are held": the real counter replaces the "nothing held" default,
         // whichever module registered first.
         services.Replace(ServiceDescriptor.Singleton<IToolWaitingWorkCounter, MediaInspectionWaitingWorkCounter>());
+        // The parts of the ingestion engine (health pass WP20): the seven steps a file goes through, then the pieces that watch,
+        // scan and record. The engine itself only starts and stops them.
+        services.TryAddSingleton<ConcurrencyGuard>();
+        services.TryAddSingleton<AssetMetadataRereader>();
+        services.TryAddSingleton<DuplicateFileHandler>();
+        services.TryAddSingleton<ExistingAssetRefresher>();
+        services.TryAddSingleton<ExistingFileReorganizer>();
+        services.TryAddSingleton<FolderScanner>();
+        services.TryAddSingleton<ImportFolderRouting>();
+        services.TryAddSingleton<IngestionCandidatePipeline>();
+        services.TryAddSingleton<IngestionDryRun>();
+        services.TryAddSingleton<IngestionEventIntake>();
+        services.TryAddSingleton<IngestionFileMaintenance>();
+        services.TryAddSingleton<IngestionIntakeState>();
+        services.TryAddSingleton<IngestionLifetime>();
+        services.TryAddSingleton<IngestionOperations>();
+        services.TryAddSingleton<IngestionReviewItems>();
+        services.TryAddSingleton<IngestionScanFilter>();
+        services.TryAddSingleton<IngestionVaultGuard>();
+        services.TryAddSingleton<LocalArrayFields>();
+        services.TryAddSingleton<LockProbeRetries>();
+        services.TryAddSingleton<PlaybackInspectionStep>();
+        services.TryAddSingleton<VideoHints>();
+        services.TryAddSingleton<WatchedFolderSet>();
+        services.TryAddSingleton<AssetRegistrationStep>();
+        services.TryAddSingleton<CoverSelectionStep>();
+        services.TryAddSingleton<HashDedupeStage>();
+        services.TryAddSingleton<IdentityJobStage>();
+        services.TryAddSingleton<OrganizeStage>();
+        services.TryAddSingleton<ProcessStage>();
+        services.TryAddSingleton<ScoreIdentifyStage>();
+        services.TryAddSingleton<SettleDetectStage>();
+        services.TryAddSingleton<WriteBackStage>();
+        services.TryAddSingleton<IngestionStages>();
         services.TryAddSingleton<IngestionEngine>();
         services.TryAddSingleton<IIngestionEngine>(sp => sp.GetRequiredService<IngestionEngine>());
 

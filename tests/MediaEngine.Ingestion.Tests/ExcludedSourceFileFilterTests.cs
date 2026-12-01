@@ -204,7 +204,7 @@ public sealed class ExcludedSourceFileFilterTests : IDisposable
     {
         var path = WriteFile("Dune.epub", "dune book");
         var failing = new ThrowingFilter();
-        var method = typeof(IngestionEngine).GetMethod("IsExcludedScanFileAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var method = typeof(IngestionEngine).Assembly.GetType("MediaEngine.Ingestion.Pipeline.ScanFileRules")!.GetMethod("IsExcludedScanFileAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
         var skipped = await (Task<bool>)method.Invoke(null, [failing, NullLogger.Instance, path, CancellationToken.None])!;
 
@@ -214,7 +214,7 @@ public sealed class ExcludedSourceFileFilterTests : IDisposable
     [Fact]
     public async Task Without_a_filter_the_scan_does_not_skip_anything()
     {
-        var method = typeof(IngestionEngine).GetMethod("IsExcludedScanFileAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var method = typeof(IngestionEngine).Assembly.GetType("MediaEngine.Ingestion.Pipeline.ScanFileRules")!.GetMethod("IsExcludedScanFileAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
         var skipped = await (Task<bool>)method.Invoke(null, [null, NullLogger.Instance, "x.epub", CancellationToken.None])!;
 

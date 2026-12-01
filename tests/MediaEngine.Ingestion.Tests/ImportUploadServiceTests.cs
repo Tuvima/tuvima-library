@@ -711,7 +711,7 @@ public sealed class ImportUploadServiceTests : IDisposable
     }
 
     private static bool IsIgnoredScanFile(string path) =>
-        (bool)typeof(IngestionEngine).GetMethod("IsIgnoredScanFile", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [path])!;
+        (bool)typeof(IngestionEngine).Assembly.GetType("MediaEngine.Ingestion.Pipeline.ScanFileRules")!.GetMethod("IsIgnoredScanFile", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [path])!;
 
     private sealed class RecordingIngestionEngine : IIngestionEngine
     {
