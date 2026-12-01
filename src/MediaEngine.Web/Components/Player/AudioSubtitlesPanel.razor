@@ -11,7 +11,8 @@
                TriggerClass="@TriggerClass" OpenChanged="OpenChanged" Footer="@MainFooter">
     <TriggerContent><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.AudioSubtitles" /></TriggerContent>
     <ChildContent>
-        <AudioSubtitlesChoicesView Audio="@Audio" Subtitles="@Subtitles" Position="@Position" OnSwitch="OnSwitch" Notice="@Notice" />
+        <AudioSubtitlesChoicesView Audio="@Audio" Subtitles="@Subtitles" Position="@Position" OnSwitch="OnSwitch" Notice="@Notice"
+                                   SubtitlesPreparing="@SubtitlesPreparing" NoSubtitlesLine="@NoSubtitlesLine" />
     </ChildContent>
 </PlaybackPanel>
 @if (_findOpen && Find is not null)
@@ -41,6 +42,12 @@
 
     /// <summary>A line under the lists saying why a choice did not happen (for example, audio could not be switched).</summary>
     [Parameter] public string? Notice { get; set; }
+
+    /// <summary>True while the Engine is still reading the subtitles out of the file.</summary>
+    [Parameter] public bool SubtitlesPreparing { get; set; }
+
+    /// <summary>The line for a video with no subtitles in the profile's language (null when there is nothing to say).</summary>
+    [Parameter] public string? NoSubtitlesLine { get; set; }
 
     /// <summary>The profile's subtitle look and the way to change it (applied to the playing video at once, then saved on the profile).</summary>
     [Parameter] public SubtitleLanguageSettingsDto? Look { get; set; }
