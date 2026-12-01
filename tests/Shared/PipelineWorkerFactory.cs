@@ -10,6 +10,7 @@ using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
 using MediaEngine.Providers.Workers.Retail;
+using MediaEngine.Providers.Workers.WikidataBridge;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Logging;
@@ -141,54 +142,65 @@ internal static class PipelineWorkerFactory
     {
         var db = EmptyDataStore.Connection;
         var collections = new CollectionRepository(db);
-        return new WikidataBridgeWorker(
-            jobRepo,
-            candidateRepo,
-            outcomeFactory,
-            timeline,
-            bridgeIdHelper,
-            providers,
-            bridgeIdRepo,
+        var concurrency = concurrencyLimiter ?? NoopEnrichmentConcurrencyLimiter.Instance;
+        var arrays = arrayRepo ?? EmptyRepositories.ValueArrays();
+        var guard = lookupGuard ?? new AllowingExternalLookupGuard();
+        var cover = coverArt;
+        var images = imageEnrichment ?? new FindsNoImagesEnrichment();
+        var finalization = collectionFinalization ?? new CollectionFinalizationService(
+            new CollectionAssignmentService(collections, canonicalRepo, workRepo, NullLogger<CollectionAssignmentService>.Instance),
+            new NothingToResolveParentCollection(),
+            new SystemActivityRepository(db),
+            NullLogger<CollectionFinalizationService>.Instance);
+        var capability = capabilityStates ?? EmptyRepositories.CapabilityStates();
+
+        // The parts are built the way the Engine's ingredient list builds them (health pass WP20).
+        var settings = new BridgeResolutionSettings(configurationSnapshots ?? new LoaderBackedSnapshotProvider(configLoader), configLoader);
+        var operations = new BridgeOperationRecorder(operationTracker ?? new NotRecordingOperationTracker(), capability, logger);
+        var structured = new BridgeStructuredDiscovery(capability);
+        var claimWriter = new BridgeClaimWriter(claimRepo, canonicalRepo, scoringEngine, configLoader, providers, arrays, logger);
+        var router = new BridgeWorkRouter(claimRouter, workRepo, catalogUpsert, logger);
+        var decisions = new BridgeIdentityDecisions(itemCanonical ?? EmptyRepositories.ItemCanonical(), logger);
+        var fallbacks = new BridgeFallbackResolvers(workRepo, logger);
+        var people = personEnrichment ?? new PersonEnrichmentWorker(
             claimRepo,
             canonicalRepo,
-            scoringEngine,
-            configLoader,
-            workRepo,
-            claimRouter,
-            catalogUpsert,
-            postPipeline,
-            coverArt,
-            logger,
-            concurrencyLimiter ?? NoopEnrichmentConcurrencyLimiter.Instance,
-            arrayRepo ?? EmptyRepositories.ValueArrays(),
+            new NothingToIdentifyRecursively(),
+            new NothingToHarvest(),
+            new PersonRepository(db),
+            new FictionalEntityRepository(db),
+            collections,
+            NullLogger<PersonEnrichmentWorker>.Instance);
+        var retained = new BridgeRetainedIdentity(jobRepo, people, cover, concurrency, images, postPipeline, finalization, logger);
+        var followUp = new BridgeQidFollowUp(
+            operations,
+            claimWriter,
+            router,
+            structured,
             seriesManifestHydration ?? new WikidataSeriesManifestHydrationService(
                 new WikidataReconciler(new HttpClient(new UnavailableHandler())),
                 new SeriesManifestRepository(db),
                 collections,
                 configLoader,
                 NullLogger<WikidataSeriesManifestHydrationService>.Instance),
-            personEnrichment ?? new PersonEnrichmentWorker(
-                claimRepo,
-                canonicalRepo,
-                new NothingToIdentifyRecursively(),
-                new NothingToHarvest(),
-                new PersonRepository(db),
-                new FictionalEntityRepository(db),
-                collections,
-                NullLogger<PersonEnrichmentWorker>.Instance),
-            operationTracker ?? new NotRecordingOperationTracker(),
-            capabilityStates ?? EmptyRepositories.CapabilityStates(),
-            collectionFinalization ?? new CollectionFinalizationService(
-                new CollectionAssignmentService(collections, canonicalRepo, workRepo, NullLogger<CollectionAssignmentService>.Instance),
-                new NothingToResolveParentCollection(),
-                new SystemActivityRepository(db),
-                NullLogger<CollectionFinalizationService>.Instance),
+            finalization,
+            postPipeline,
+            cover,
             workIdentityReconciliation ?? new NothingToReconcileWorkIdentities(),
-            configurationSnapshots ?? new LoaderBackedSnapshotProvider(configLoader),
-            retailMatchScoring ?? new NoMatchRetailScoring(),
-            imageEnrichment ?? new FindsNoImagesEnrichment(),
-            lookupGuard ?? new AllowingExternalLookupGuard(),
-            itemCanonical ?? EmptyRepositories.ItemCanonical());
+            logger);
+        var finalizer = new BridgeJobFinalizer(
+            jobRepo, outcomeFactory, timeline, bridgeIdRepo, bridgeIdHelper, workRepo, claimWriter, router, operations, decisions, fallbacks, retained, followUp, logger);
+        var contextLoader = new BridgeContextLoader(workRepo, bridgeIdRepo, canonicalRepo, arrays, bridgeIdHelper, settings, decisions, logger);
+        var batchResolver = new BridgeBatchResolver(settings, operations, fallbacks, logger);
+        var batchFinisher = new BridgeBatchFinisher(finalizer, settings, operations, jobRepo, candidateRepo, logger);
+        var poller = new BridgeBatchPoller(
+            jobRepo, guard, providers, operations, settings, contextLoader, batchResolver, batchFinisher, retained, logger);
+        var singleJob = new BridgeSingleJobResolver(
+            providers, jobRepo, candidateRepo, workRepo, bridgeIdRepo, canonicalRepo, arrays, bridgeIdHelper, settings, decisions, fallbacks, finalizer, retained, logger);
+        var propertyFetch = new BridgeManualPropertyFetch(providers, canonicalRepo, workRepo, claimWriter, structured, logger);
+        var preview = new BridgeMatchPreview(
+            providers, jobRepo, workRepo, bridgeIdRepo, canonicalRepo, bridgeIdHelper, settings, retailMatchScoring ?? new NoMatchRetailScoring());
+        return new WikidataBridgeWorker(concurrency, poller, singleJob, propertyFetch, preview);
     }
 
     /// <summary>A cover-art worker over the empty data store whose downloads go nowhere (every server answers "unavailable").</summary>

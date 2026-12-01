@@ -1,4 +1,4 @@
-using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.WikidataBridge;
 
 namespace MediaEngine.Providers.Tests;
 
@@ -11,7 +11,7 @@ public sealed class WikidataBridgeStallWatchdogTests
         var cancelledSeen = false;
 
         var failure = await Assert.ThrowsAsync<TimeoutException>(() =>
-            WikidataBridgeWorker.RunWithStallWatchdogAsync(
+            BridgeBatchFinisher.RunWithStallWatchdogAsync(
                 async token =>
                 {
                     token.Register(() => cancelledSeen = true);
@@ -32,7 +32,7 @@ public sealed class WikidataBridgeStallWatchdogTests
     {
         var reported = false;
 
-        await WikidataBridgeWorker.RunWithStallWatchdogAsync(
+        await BridgeBatchFinisher.RunWithStallWatchdogAsync(
             _ => Task.CompletedTask,
             TimeSpan.FromSeconds(5),
             () => "starting",
@@ -48,7 +48,7 @@ public sealed class WikidataBridgeStallWatchdogTests
         var reported = false;
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            WikidataBridgeWorker.RunWithStallWatchdogAsync(
+            BridgeBatchFinisher.RunWithStallWatchdogAsync(
                 _ => Task.FromException(new InvalidOperationException("write failed")),
                 TimeSpan.FromSeconds(5),
                 () => "starting",
@@ -65,7 +65,7 @@ public sealed class WikidataBridgeStallWatchdogTests
         var reported = false;
 
         var failure = await Assert.ThrowsAsync<TimeoutException>(() =>
-            WikidataBridgeWorker.RunWithStallWatchdogAsync(
+            BridgeBatchFinisher.RunWithStallWatchdogAsync(
                 _ => Task.FromException(new TimeoutException("provider timed out")),
                 TimeSpan.FromSeconds(5),
                 () => "starting",

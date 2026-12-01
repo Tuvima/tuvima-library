@@ -1,4 +1,4 @@
-using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.WikidataBridge;
 
 namespace MediaEngine.Providers.Tests;
 
@@ -8,17 +8,17 @@ public sealed class WikidataBridgeWorkerProgressTests
     public void BatchFailureClassification_RetriesProviderTimeoutButNotHostCancellation()
     {
         var providerTimeout = new TaskCanceledException("provider timeout");
-        Assert.True(WikidataBridgeWorker.ShouldResetBatchAfterFailure(
+        Assert.True(BridgeBatchPoller.ShouldResetBatchAfterFailure(
             providerTimeout,
             CancellationToken.None));
 
         using var hostStopping = new CancellationTokenSource();
         hostStopping.Cancel();
-        Assert.False(WikidataBridgeWorker.ShouldResetBatchAfterFailure(
+        Assert.False(BridgeBatchPoller.ShouldResetBatchAfterFailure(
             new OperationCanceledException(hostStopping.Token),
             hostStopping.Token));
 
-        Assert.True(WikidataBridgeWorker.ShouldResetBatchAfterFailure(
+        Assert.True(BridgeBatchPoller.ShouldResetBatchAfterFailure(
             new InvalidOperationException("provider failure"),
             CancellationToken.None));
     }
@@ -26,10 +26,10 @@ public sealed class WikidataBridgeWorkerProgressTests
     [Fact]
     public void BridgeOperationStaysRunningThroughPropertyFetchAndPostPipeline()
     {
-        var source = ReadWorkerSource(nameof(WikidataBridgeWorker));
+        var source = ReadBridgeParts("BridgeJobFinalizer.cs", "BridgeQidFollowUp.cs");
         var normalized = source.Replace("\r\n", "\n", StringComparison.Ordinal);
 
-        var successCall = "await MarkBridgeSucceededAsync(ctx.Operation, job, ctx.ResolvedQid, ct).ConfigureAwait(false);";
+        var successCall = "await _operations.MarkBridgeSucceededAsync(ctx.Operation, job, ctx.ResolvedQid, ct).ConfigureAwait(false);";
         var qidResolvedIndex = normalized.IndexOf(
             "await _jobRepo.UpdateStateAsync(job.Id, IdentityJobState.QidResolved, ct: ct);",
             StringComparison.Ordinal);
@@ -37,7 +37,7 @@ public sealed class WikidataBridgeWorkerProgressTests
             "Fetching full Wikidata properties.",
             StringComparison.Ordinal);
         var postPipelineIndex = normalized.IndexOf(
-            "await _postPipeline.EvaluateAndOrganizeAsync(\n                job.EntityId, job.Id, ctx.ResolvedQid, ct);",
+            "await _postPipeline.EvaluateAndOrganizeAsync(\n            job.EntityId, job.Id, ctx.ResolvedQid, ct);",
             fetchStageIndex >= 0 ? fetchStageIndex : 0,
             StringComparison.Ordinal);
         var successIndex = normalized.IndexOf(
@@ -55,7 +55,7 @@ public sealed class WikidataBridgeWorkerProgressTests
     [Fact]
     public void BridgeFinalisationDoesNotBlockOnInlinePersonEnrichment()
     {
-        var source = ReadWorkerSource(nameof(WikidataBridgeWorker));
+        var source = ReadBridgeParts("BridgeQidFollowUp.cs");
         var normalized = source.Replace("\r\n", "\n", StringComparison.Ordinal);
 
         var fullClaimBlockStart = normalized.IndexOf(
@@ -84,17 +84,10 @@ public sealed class WikidataBridgeWorkerProgressTests
         return Path.Combine(dir?.FullName ?? throw new InvalidOperationException("Repo root not found."), relativePath);
     }
 
-    private static string ReadWorkerSource(string workerName)
+    // The Wikidata matcher's steps live in their own folder, one file per part (health pass WP20 part 3).
+    private static string ReadBridgeParts(params string[] fileNames)
     {
-        var workers = GetRepoFilePath(@"src/MediaEngine.Providers/Workers");
-        return string.Join(
-            Environment.NewLine,
-            new[] { Path.Combine(workers, $"{workerName}.cs") }
-                .Concat(Directory
-                    .GetFiles(
-                        Path.Combine(workers, "Internals"),
-                        $"{workerName}.*.cs")
-                    .Order(StringComparer.Ordinal))
-                .Select(File.ReadAllText));
+        var parts = GetRepoFilePath(@"src/MediaEngine.Providers/Workers/WikidataBridge");
+        return string.Join(Environment.NewLine, fileNames.Select(name => File.ReadAllText(Path.Combine(parts, name))));
     }
 }
