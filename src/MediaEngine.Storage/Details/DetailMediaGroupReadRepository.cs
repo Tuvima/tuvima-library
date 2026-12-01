@@ -1,7 +1,7 @@
 using System.Data;
 using Dapper;
 
-namespace MediaEngine.Storage.ReadServices;
+namespace MediaEngine.Storage.Details;
 
 public sealed record AudiobookAssetRow
 {

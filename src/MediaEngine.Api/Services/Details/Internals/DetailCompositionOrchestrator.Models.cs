@@ -21,7 +21,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
-using MediaEngine.Storage.ReadServices;
+using MediaEngine.Storage.Details;
 using static MediaEngine.Api.Services.Details.Internals.DetailPresentationPolicy;
 using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
 using SeriesManifestViewDto = MediaEngine.Domain.Models.SeriesManifestViewDto;

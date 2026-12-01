@@ -197,7 +197,7 @@ public sealed class QueryTextAllowListGuardrailTests
     [Fact]
     public void TheDetailBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
     {
-        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "ReadServices");
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "Details");
         var files = Directory.GetFiles(folder, "Detail*ReadRepository.cs");
         Assert.NotEmpty(files);
 

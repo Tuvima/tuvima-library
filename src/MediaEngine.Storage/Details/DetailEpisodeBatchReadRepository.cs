@@ -2,7 +2,7 @@ using System.Data;
 using Dapper;
 using MediaEngine.Domain;
 
-namespace MediaEngine.Storage.ReadServices;
+namespace MediaEngine.Storage.Details;
 
 public sealed class WorkAssetRow
 {
