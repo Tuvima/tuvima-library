@@ -89,11 +89,10 @@ public sealed class IngestionPipelineCharacterizationTests
             File.ReadLines(mainPath).Count() < 500,
             "IngestionEngine.cs must remain a small public facade.");
 
+        var engineFolder = Path.GetDirectoryName(mainPath)!;
         var oversized = Directory
-            .EnumerateFiles(
-                Path.GetDirectoryName(mainPath)!,
-                "IngestionEngine*.cs",
-                SearchOption.TopDirectoryOnly)
+            .EnumerateFiles(engineFolder, "IngestionEngine*.cs", SearchOption.TopDirectoryOnly)
+            .Concat(Directory.EnumerateFiles(Path.Combine(engineFolder, "Pipeline"), "*.cs", SearchOption.AllDirectories))
             .Select(path => new { Path = path, Lines = File.ReadLines(path).Count() })
             .Where(file => file.Lines > 1500)
             .Select(file => $"{Path.GetFileName(file.Path)}: {file.Lines}")

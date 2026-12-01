@@ -269,12 +269,6 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
-            if (targetMethod?.Name == nameof(IIngestionEngine.DryRunAsync) && Owner is RecordingEngine engine && args?[0] is string root)
-            {
-                engine.Roots.Add(root);
-                return Task.FromResult<IReadOnlyList<PendingOperation>>([]);
-            }
-
             throw new InvalidOperationException($"The Vault folder reached the engine: {targetMethod?.Name}.");
         }
     }

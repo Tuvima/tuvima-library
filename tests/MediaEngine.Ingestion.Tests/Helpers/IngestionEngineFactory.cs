@@ -158,7 +158,6 @@ internal static class IngestionEngineFactory
             new IdentityJobStage(assetRepo, identityJobRepo, identityStageDependencies, ingestionLog, logger, ops, hints));
         var pipeline = new IngestionCandidatePipeline(
             logger, resolver, importFolderService, importRouting, vaultHook, vaultGuard, extras, ops, fileMaintenance, guard, state, stages);
-        var dryRun = new IngestionDryRun(logger, assetRepo, hasher, resolver, options, organizer, processors, scorer, scoringConfig, taggers, vaultGuard);
         var rereader = new AssetMetadataRereader(assetRepo, fileMaintenance, playbackStep, refresher);
 
         var engine = new IngestionEngine(
@@ -174,7 +173,6 @@ internal static class IngestionEngineFactory
             scanner,
             eventIntake,
             pipeline,
-            dryRun,
             rereader);
         Parts.Add(engine, new EngineParts(lifetime, ops, folders, scanner, eventIntake, pipeline, stages, lockProbe, state, fileMaintenance));
         return engine;
