@@ -2486,8 +2486,46 @@ public sealed partial class PlaybackSessionController
         NotifyChanged(PlaybackChangeKind.Ui);
     }
 
+    /// <summary>
+    /// Tells the Engine a video's session is over (the Stop command), so it stops counting someone as watching and its conversions are
+    /// no longer kept alive for a viewer who has left. Sent after the paused resume position was saved. The caller does not
+    /// wait for the answer; a failure is logged, never shown. Completes when the report has been answered or failed (for tests).
+    /// </summary>
+    internal Task VideoStopReport { get; private set; } = Task.CompletedTask;
+
+    private void ReportVideoSessionStopped()
+    {
+        if (_apiClient is null || !IsVideoMode || CurrentItem?.AssetId is null)
+        {
+            return;
+        }
+
+        var profile = ActiveProfileId;
+        var request = new PlayerCommandRequestDto
+        {
+            ProfileId = profile is { } id && id != Guid.Empty ? id : null,
+            DeviceId = _clientContext.DeviceId,
+            Client = _clientContext.Client,
+            Command = PlayerCommands.Stop,
+        };
+        VideoStopReport = SendVideoStopAsync(request);
+    }
+
+    private async Task SendVideoStopAsync(PlayerCommandRequestDto request)
+    {
+        try
+        {
+            await _apiClient.SendPlayerCommandAsync(request);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Could not tell the Engine that the video session ended.");
+        }
+    }
+
     public void ClosePlayer()
     {
+        ReportVideoSessionStopped();
         ReservePlaybackRequest();
         EndAudiobookBookSession();
         _queue.Clear();
