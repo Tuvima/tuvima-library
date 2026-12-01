@@ -71,6 +71,54 @@ public sealed class ViewSharedTransferServiceTests
         _ = hash;
     }
 
+    [Fact]
+    public async Task RecoverableContributions_AreTheAcceptedOnesWithUnfinishedItems_ExceptExactCopiesRefusedForGood()
+    {
+        using var fixture = new Fixture();
+        await fixture.Policies.SavePolicyAsync(new ViewProfilePolicy(
+            fixture.ProfileId, true, true, true, true, null));
+        var indexed = await fixture.Library.IndexPathAsync(fixture.Space.LibraryId, fixture.WriteManaged("recover.jpg", [81, 82, 83]));
+        var preview = await fixture.Contributions.PreviewAsync(fixture.Authority,
+            new ViewSharedContributionPreviewRequest([indexed!.ItemId]));
+        var pending = await fixture.Contributions.SubmitAsync(fixture.Authority, new ViewSharedContributionSubmitRequest(
+            [indexed.ItemId], "timeline", null, null, preview.PreviewRevision, "recover-request"));
+
+        // Still pending: nothing to recover yet.
+        Assert.Empty(fixture.Contributions.GetRecoverableIds());
+
+        await fixture.Contributions.DecideAsync(fixture.Authority, pending.Id,
+            new ViewSharedContributionDecisionRequest("accepted", pending.Revision));
+        Assert.Equal([pending.Id], fixture.Contributions.GetRecoverableIds());
+
+        // An exact copy that was refused for good has nothing left to retry.
+        fixture.SetContributionItemError(pending.Id, "failed", ViewSharedTransferService.AlreadyInSharedMessage);
+        Assert.Empty(fixture.Contributions.GetRecoverableIds());
+
+        fixture.SetContributionItemError(pending.Id, "needs_attention", "The disk was full.");
+        Assert.Equal([pending.Id], fixture.Contributions.GetRecoverableIds());
+
+        await fixture.Contributions.ProcessAsync(pending.Id);
+        Assert.Empty(fixture.Contributions.GetRecoverableIds());
+    }
+
+    [Fact]
+    public async Task TheServersOwnSharedLibrary_DoesNotExistUntilAHouseholdDoes()
+    {
+        using var fixture = new Fixture();
+        var store = fixture.NewScopeStore();
+        fixture.DeleteAllHouseholdsAndProfiles();
+
+        Assert.Null(await store.GetSharedLibraryIdAsync());
+
+        await fixture.InsertProfileAsync(new Profile
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = "First person",
+            Role = ProfileRole.Administrator,
+        }, Guid.NewGuid());
+        Assert.NotNull(await store.GetSharedLibraryIdAsync());
+    }
+
     private static string Sha256Of(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
 
     [Fact]
@@ -1090,6 +1138,24 @@ public sealed class ViewSharedTransferServiceTests
         public Task SetHiddenAsync(Guid itemId) => _assets.SetFlagsAsync(itemId, null, true);
         public ViewProfileRepository Policies { get; }
         public ViewSharedContributionService Contributions { get; }
+
+        public ViewScopePersistenceService NewScopeStore() => new(
+            Profiles, Policies, _spaces, new ViewSharedLibraryRepository(_database), _database);
+
+        public void SetContributionItemError(Guid contributionId, string state, string error)
+        {
+            using var connection = _database.CreateConnection();
+            connection.Execute(
+                "UPDATE view_shared_contribution_items SET execution_state = @state, error = @error WHERE contribution_id = @contributionId;",
+                new { state, error, contributionId });
+        }
+
+        public void DeleteAllHouseholdsAndProfiles()
+        {
+            using var connection = _database.CreateConnection();
+            connection.Execute("PRAGMA foreign_keys = OFF;");
+            connection.Execute("DELETE FROM profiles; DELETE FROM households;");
+        }
 
         public Guid SharedLibraryId()
         {
