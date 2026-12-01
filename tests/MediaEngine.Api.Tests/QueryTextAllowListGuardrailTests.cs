@@ -22,7 +22,7 @@ public sealed class QueryTextAllowListGuardrailTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline);
 
     // The number of files that waited to move when the list was recorded (the ratchet: it is only ever lowered).
-    private const int WaitingToMoveCeiling = 10;
+    private const int WaitingToMoveCeiling = 5;
 
     // The ceiling recorded when group 1 (ReadServices) moved. The ceiling may be lowered as groups move, never raised above this.
     private const int CeilingAfterGroup1 = 55;
@@ -48,6 +48,9 @@ public sealed class QueryTextAllowListGuardrailTests
     // The ceiling recorded when group 8 (Matching) moved.
     private const int CeilingAfterGroup8 = 12;
 
+    // The ceiling recorded when group 9 (Reading) moved.
+    private const int CeilingAfterGroup9 = 10;
+
     // Permanent exceptions: developer support only (Development-only tools and the ingestion baseline tool). Each says why it may hold query text.
     private static readonly Dictionary<string, string> DeveloperSupport = new(StringComparer.Ordinal)
     {
@@ -69,15 +72,10 @@ public sealed class QueryTextAllowListGuardrailTests
     // largest first.
     private static readonly Dictionary<string, string> WaitingToMove = new(StringComparer.Ordinal)
     {
-        // Services (top level) (10)
+        // Services (top level) (5)
         ["src/MediaEngine.Api/Services/ArtworkAssetService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/ArtworkWritebackService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/AssetExportService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/EnrichmentRefreshScheduleService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/LibraryReconciliationService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/MissingUniverseSweepService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/MusicAlbumManifestHostedService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/MusicBrainzEnrichmentHostedService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/RejectedFileCleanupService.cs"] = "Services (top level)",
         ["src/MediaEngine.Api/Services/StorageMaintenanceService.cs"] = "Services (top level)",
     };
@@ -122,12 +120,12 @@ public sealed class QueryTextAllowListGuardrailTests
     public void TheCeilingOnlyGoesDown()
     {
         Assert.True(
-            WaitingToMoveCeiling <= CeilingAfterGroup8 && CeilingAfterGroup8 <= CeilingAfterGroup7 && CeilingAfterGroup7 <= CeilingAfterGroup6
+            WaitingToMoveCeiling <= CeilingAfterGroup9 && CeilingAfterGroup9 <= CeilingAfterGroup8 && CeilingAfterGroup8 <= CeilingAfterGroup7 && CeilingAfterGroup7 <= CeilingAfterGroup6
                 && CeilingAfterGroup6 <= CeilingAfterGroup5
                 && CeilingAfterGroup5 <= CeilingAfterGroup4
                 && CeilingAfterGroup4 <= CeilingAfterGroup3
                 && CeilingAfterGroup3 <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
-            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2, {CeilingAfterGroup3} after group 3 and {CeilingAfterGroup4} after group 4, {CeilingAfterGroup5} after group 5, {CeilingAfterGroup6} after group 6, {CeilingAfterGroup7} after group 7 and {CeilingAfterGroup8} after group 8 and may only be lowered.");
+            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2, {CeilingAfterGroup3} after group 3 and {CeilingAfterGroup4} after group 4, {CeilingAfterGroup5} after group 5, {CeilingAfterGroup6} after group 6, {CeilingAfterGroup7} after group 7 and {CeilingAfterGroup8} after group 8, {CeilingAfterGroup9} after group 9 and may only be lowered.");
     }
 
     [Theory]
@@ -322,6 +320,49 @@ public sealed class QueryTextAllowListGuardrailTests
         Assert.True(
             opening.Count == 0,
             "A Reading blueprint runs on the connection of the reader request that calls it, so opening a title or its next issue opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
+    }
+
+    // Group 10 moved five loose files from the top of the shell's services folder; each blueprint is filed under the area the spec's
+    // homes table gives its file (Enrichment, Pipeline, Upkeep), not under a pile of its own.
+    private static readonly string[] MovedTopLevelServices =
+    [
+        "src/MediaEngine.Api/Services/AssetExportService.cs",
+        "src/MediaEngine.Api/Services/LibraryReconciliationService.cs",
+        "src/MediaEngine.Api/Services/MissingUniverseSweepService.cs",
+        "src/MediaEngine.Api/Services/MusicAlbumManifestHostedService.cs",
+        "src/MediaEngine.Api/Services/MusicBrainzEnrichmentHostedService.cs",
+    ];
+
+    [Fact]
+    public void TheMovedTopLevelServicesHoldNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => MovedTopLevelServices.Contains(file, StringComparer.Ordinal))
+            .ToList();
+
+        Assert.True(
+            holding.Count == 0,
+            "These reads call blueprints in src/MediaEngine.Storage/Enrichment, Pipeline and Upkeep:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Theory]
+    [InlineData("Enrichment")]
+    [InlineData("Pipeline")]
+    [InlineData("Upkeep")]
+    public void TheServicesBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn(string area)
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", area);
+
+        var opening = Directory.EnumerateFiles(folder, "*.cs")
+            .Where(path => File.ReadAllText(path) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            $"A {area} blueprint runs on the connection of the service that calls it, so each service opens the same number of connections as before the query text moved: "
             + string.Join(", ", opening));
     }
 
