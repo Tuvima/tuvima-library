@@ -6,7 +6,7 @@ using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 
-namespace MediaEngine.Storage.ReadServices;
+namespace MediaEngine.Storage.Details;
 
 public sealed class SequenceRow
 {

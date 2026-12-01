@@ -3,7 +3,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
-using MediaEngine.Storage.ReadServices;
+using MediaEngine.Storage.Details;
 
 namespace MediaEngine.Api.Services.Details.Internals;
 

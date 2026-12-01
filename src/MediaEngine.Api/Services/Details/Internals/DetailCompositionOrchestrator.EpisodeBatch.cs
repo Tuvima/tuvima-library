@@ -2,7 +2,7 @@ using Dapper;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Storage;
-using MediaEngine.Storage.ReadServices;
+using MediaEngine.Storage.Details;
 
 namespace MediaEngine.Api.Services.Details.Internals;
 

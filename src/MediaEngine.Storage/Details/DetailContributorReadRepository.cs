@@ -1,7 +1,7 @@
 using System.Data;
 using Dapper;
 
-namespace MediaEngine.Storage.ReadServices;
+namespace MediaEngine.Storage.Details;
 
 public sealed record OwnedFormatRow(Guid EditionId, string? FormatLabel, Guid AssetId, string FilePathRoot, string? AssetCoverUrl, string? EditionCoverUrl, string? Runtime, string? PageCount, string? Narrator, double? ProgressPct);
 
