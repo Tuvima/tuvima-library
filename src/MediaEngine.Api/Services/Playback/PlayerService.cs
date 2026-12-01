@@ -982,17 +982,25 @@ public sealed class PlayerService
             }
         }
 
-        await _userStates.SaveAsync(new UserState
+        try
         {
-            Revision = prior?.Revision ?? 0,
-            UserId = profileId,
-            AssetId = assetId,
-            ContentHash = asset.ContentHash,
-            ProgressPct = Math.Clamp(progressPct, 0, 100),
-            LastAccessed = savedAt,
-            ExtendedProperties = extended,
-            HistorySessionKey = historySessionKey,
-        }, ct);
+            await _userStates.SaveAsync(new UserState
+            {
+                Revision = prior?.Revision ?? 0,
+                UserId = profileId,
+                AssetId = assetId,
+                ContentHash = asset.ContentHash,
+                ProgressPct = Math.Clamp(progressPct, 0, 100),
+                LastAccessed = savedAt,
+                ExtendedProperties = extended,
+                HistorySessionKey = historySessionKey,
+            }, ct);
+        }
+        catch (StateRevisionConflictException)
+        {
+            // The same profile is playing this title somewhere else (another tab or device) and saved its place in the same moment. That
+            // save stands; this player's next report, a few seconds on, saves again. It is not an error for the person watching (issue 1477).
+        }
     }
 
     private static bool ShouldPreservePriorResume(

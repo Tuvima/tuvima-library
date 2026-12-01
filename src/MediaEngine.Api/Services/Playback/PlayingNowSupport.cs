@@ -13,6 +13,9 @@ public static class EncodeHeaviness
     /// <summary>From this share of the whole processor an encode is Heavy: most of what the Engine is allowed to use.</summary>
     public const double HeavyFrom = 0.45;
 
+    /// <summary>From this combined share the running encodes together take most of the machine, so each of them is shown as Heavy.</summary>
+    public const double MachineBusyFrom = 0.85;
+
     public static string Classify(double share) =>
         share >= HeavyFrom ? PlayingNowHeaviness.Heavy
         : share >= MediumFrom ? PlayingNowHeaviness.Medium
