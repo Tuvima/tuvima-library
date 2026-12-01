@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text;
-using Dapper;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.View;
 
 namespace MediaEngine.Api.Services.View;
 
@@ -58,8 +58,7 @@ public sealed class ViewScopePersistenceService(
         {
             // An application acting for the server uses the server's own Shared library (none until a household exists).
             using var connection = database.CreateConnection();
-            return connection.ExecuteScalar<int>(new CommandDefinition(
-                "SELECT COUNT(*) FROM households;", cancellationToken: ct)) == 0
+            return ViewPersistenceReadRepository.CountHouseholds(connection, ct) == 0
                 ? null
                 : (await sharedLibraries.GetAsync(ct).ConfigureAwait(false)).LibraryId;
         }
@@ -116,13 +115,7 @@ public sealed class ViewResourcePersistenceService(
             : await GetExplicitAssetRecipientsAsync(item.Id, requestingProfileId, ct).ConfigureAwait(false);
         using var connection = database.CreateConnection();
         // An item of a household's Shared library: moved or contributed in, or read from one of its folders.
-        var isSharedLibraryAsset = connection.ExecuteScalar<int>(new Dapper.CommandDefinition(
-            """
-            SELECT COUNT(*) FROM local_items li
-             WHERE li.id = @itemId AND li.scope_kind = 'shared'
-               AND EXISTS (SELECT 1 FROM view_shared_library vsl WHERE vsl.library_id = li.library_id);
-            """,
-            new { itemId = item.Id }, cancellationToken: ct)) > 0;
+        var isSharedLibraryAsset = ViewPersistenceReadRepository.IsSharedLibraryAsset(connection, item.Id, ct);
         return new ViewResourceDescriptor(
             kind,
             item.Id,
@@ -156,25 +149,14 @@ public sealed class ViewResourcePersistenceService(
 
         // Items: the same facts FindAsync reads (owner, library, hidden, shared-library membership, explicit shares),
         // read for a whole list at a time.
-        var rows = new List<ItemOwnerRow>();
+        var rows = new List<ViewItemOwnerRow>();
         var sharedLibraryAssets = new HashSet<Guid>();
         foreach (var chunk in ids.Chunk(BulkChunkSize))
         {
             ct.ThrowIfCancellationRequested();
-            var chunkIds = chunk.Select(MediaEngine.Storage.GuidSql.ToBlob).ToArray();
             using var connection = database.CreateConnection();
-            rows.AddRange(connection.Query<ItemOwnerRow>(new Dapper.CommandDefinition(
-                """
-                SELECT id AS Id, owner_profile_id AS OwnerProfileId, library_id AS LibraryId, hidden AS Hidden
-                  FROM local_items WHERE id IN @ids;
-                """, new { ids = chunkIds }, cancellationToken: ct)));
-            sharedLibraryAssets.UnionWith(connection.Query<Guid>(new Dapper.CommandDefinition(
-                """
-                SELECT li.id FROM local_items li
-                 WHERE li.id IN @ids AND li.scope_kind = 'shared'
-                   AND EXISTS (SELECT 1 FROM view_shared_library vsl WHERE vsl.library_id = li.library_id);
-                """,
-                new { ids = chunkIds }, cancellationToken: ct)));
+            rows.AddRange(ViewPersistenceReadRepository.QueryItemOwners(connection, chunk, ct));
+            sharedLibraryAssets.UnionWith(ViewPersistenceReadRepository.QuerySharedLibraryItems(connection, chunk, ct));
         }
 
         IReadOnlySet<Guid> explicitlyShared = requestingProfileId == Guid.Empty || rows.Count == 0
@@ -198,14 +180,6 @@ public sealed class ViewResourcePersistenceService(
 
     private const int BulkChunkSize = 500;
 
-    private sealed class ItemOwnerRow
-    {
-        public Guid Id { get; init; }
-        public Guid? OwnerProfileId { get; init; }
-        public Guid LibraryId { get; init; }
-        public bool Hidden { get; init; }
-    }
-
     private async Task<IReadOnlySet<Guid>> GetExplicitAssetRecipientsAsync(
         Guid itemId,
         Guid requestingProfileId,
@@ -226,18 +200,7 @@ public sealed class ViewResourcePersistenceService(
         foreach (var chunk in itemIds.Where(id => id != Guid.Empty).Distinct().Chunk(BulkChunkSize))
         {
             ct.ThrowIfCancellationRequested();
-            withContent.UnionWith(connection.Query<Guid>(new CommandDefinition("""
-                SELECT DISTINCT li.id
-                  FROM local_items li
-                  JOIN local_item_files lif ON lif.item_id=li.id AND lif.role=@role
-                  JOIN local_files lf ON lf.id=lif.file_id
-                  JOIN local_file_sources lfs ON lfs.file_id=lf.id AND lfs.library_id=li.library_id
-                  JOIN view_sources vs ON vs.id=lfs.source_id AND vs.library_id=li.library_id
-                 WHERE li.id IN @ids
-                   AND ((li.scope_kind='shared' AND vs.scope_kind='shared' AND vs.personal_space_id IS NULL)
-                     OR (li.scope_kind='personal' AND vs.scope_kind='personal'
-                         AND vs.personal_space_id=li.personal_space_id));
-                """, new { role, ids = chunk.Select(MediaEngine.Storage.GuidSql.ToBlob).ToArray() }, cancellationToken: ct)));
+            withContent.UnionWith(ViewPersistenceReadRepository.QueryItemsWithContent(connection, chunk, role, ct));
         }
 
         return Task.FromResult<IReadOnlySet<Guid>>(withContent);
@@ -248,44 +211,11 @@ public sealed class ViewResourcePersistenceService(
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        var row = connection.QueryFirstOrDefault<AuthorizedContentRow>(new CommandDefinition("""
-            SELECT li.id AS ItemId, lf.id AS FileId, li.library_id AS LibraryId,
-                   li.owner_profile_id AS OwnerProfileId, lfs.source_id AS SourceId,
-                   lfs.device_id AS DeviceId, lfs.file_path AS FilePath,
-                   lf.mime_type AS MimeType, lf.byte_size AS ByteSize,
-                   lf.content_hash AS ContentHash, lif.role AS Role,
-                   lif.derivative_kind AS DerivativeKind
-              FROM local_items li
-              JOIN local_item_files lif ON lif.item_id=li.id AND lif.role=@role
-              JOIN local_files lf ON lf.id=lif.file_id
-              JOIN local_file_sources lfs ON lfs.file_id=lf.id AND lfs.library_id=li.library_id
-              JOIN view_sources vs ON vs.id=lfs.source_id AND vs.library_id=li.library_id
-             WHERE li.id=@itemId AND li.library_id=@libraryId
-               AND ((li.scope_kind='shared' AND vs.scope_kind='shared' AND vs.personal_space_id IS NULL)
-                 OR (li.scope_kind='personal' AND vs.scope_kind='personal'
-                     AND vs.personal_space_id=li.personal_space_id))
-             ORDER BY lfs.indexed_at DESC, lfs.id LIMIT 1;
-            """, new { itemId, role, libraryId = scope.LibraryIds.Single() }, cancellationToken: ct));
+        var row = ViewPersistenceReadRepository.QueryAuthorizedContent(connection, itemId, role, scope.LibraryIds.Single(), ct);
         return Task.FromResult(row is null ? null : new LocalAssetContentLocation(
             row.ItemId, row.FileId, row.LibraryId, row.OwnerProfileId,
             row.SourceId, row.DeviceId, row.FilePath, row.MimeType, row.ByteSize,
             row.ContentHash, row.Role, row.DerivativeKind));
-    }
-
-    private sealed class AuthorizedContentRow
-    {
-        public Guid ItemId { get; init; }
-        public Guid FileId { get; init; }
-        public Guid LibraryId { get; init; }
-        public Guid? OwnerProfileId { get; init; }
-        public Guid? SourceId { get; init; }
-        public Guid? DeviceId { get; init; }
-        public string FilePath { get; init; } = "";
-        public string MimeType { get; init; } = "";
-        public long ByteSize { get; init; }
-        public string ContentHash { get; init; } = "";
-        public string Role { get; init; } = "";
-        public string? DerivativeKind { get; init; }
     }
 }
 
