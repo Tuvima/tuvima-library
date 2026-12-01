@@ -62,6 +62,7 @@ public sealed class CollectionMediaLookupReadRepository(IDatabaseConnection db)
     /// <summary>Title, creator, year and artwork of the named Works (outside Vault libraries).</summary>
     public Task<List<ResolvedMetadataRow>> ReadResolvedMetadataAsync(IReadOnlyList<Guid> workIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         // The borrowed audiobook year is worked out once for the audiobooks among the requested works.
         var resolvedRelatedBookYearCte = MediaDateSql.RelatedBookOriginalYearCte(
@@ -160,6 +161,7 @@ public sealed class CollectionMediaLookupReadRepository(IDatabaseConnection db)
     /// <summary>How many of the named Works there are of each media type (outside Vault libraries).</summary>
     public Task<List<MediaTypeCountRow>> ReadMediaTypeCountsAsync(IReadOnlyList<Guid> workIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         return Task.FromResult<List<MediaTypeCountRow>>((conn.Query<MediaTypeCountRow>(new CommandDefinition(
             $"""
@@ -193,6 +195,7 @@ public sealed class CollectionMediaLookupReadRepository(IDatabaseConnection db)
         int skip,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
@@ -343,6 +346,7 @@ public sealed class CollectionMediaLookupReadRepository(IDatabaseConnection db)
         bool songsAreMembers,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");

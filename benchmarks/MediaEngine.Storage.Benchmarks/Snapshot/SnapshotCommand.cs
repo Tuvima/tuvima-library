@@ -9,6 +9,7 @@ using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Storage.Benchmarks.Snapshot;
 

@@ -45,6 +45,7 @@ public sealed class WorkReadinessGuardrailTests
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage")).Where(IsStorageDisplayCandidate))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "ReadServices")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "Details")))
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "Display")))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(path => !NotDisplayFiles.ContainsKey(Path.GetFileName(path)));
 
