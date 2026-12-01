@@ -173,9 +173,14 @@ public sealed class HlsAccessGrantService
         var application = await applicationTask.ConfigureAwait(false);
         var device = await deviceTask.ConfigureAwait(false);
         var clientToken = await tokenTask.ConfigureAwait(false);
+        // The grant lasts as long as the device stays signed in, not as long as the one 10-minute access token that opened it: the app
+        // swaps that token for a new one every few minutes. What must hold is that the sign-in itself (its token family) is still live,
+        // and that the token the grant was made from was never revoked (issue 1512).
+        var familyLive = clientToken is not null
+            && await _clients.IsTokenFamilyLiveAsync(clientToken.TokenFamilyId, now, ct).ConfigureAwait(false);
         if (account?.IsEnabled != true || profile is null || application?.IsEnabled != true ||
             device?.IsActive != true || clientToken is null || clientToken.RevokedAt is not null ||
-            clientToken.ExpiresAt <= now || !string.Equals(clientToken.Kind, "access", StringComparison.Ordinal) ||
+            !familyLive || !string.Equals(clientToken.Kind, "access", StringComparison.Ordinal) ||
             device.AccountId != accountId || device.ProfileId != profileId || device.ApplicationId != applicationId ||
             clientToken.AccountId != accountId || clientToken.ProfileId != profileId ||
             clientToken.ApplicationId != applicationId || clientToken.DeviceId != deviceId ||
