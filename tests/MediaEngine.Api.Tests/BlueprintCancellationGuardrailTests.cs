@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.RegularExpressions;
 using MediaEngine.Storage.Details;
 using MediaEngine.Storage.Display;
+using MediaEngine.Storage.Matching;
 using MediaEngine.Storage.Playback;
 using MediaEngine.Storage.ReadServices;
 using MediaEngine.Storage.Security;
@@ -15,7 +16,7 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class BlueprintCancellationGuardrailTests
 {
-    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices", "View", "Security"];
+    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices", "View", "Security", "Matching"];
 
     // The Playback folder also holds older repositories (with their own connections and queues), so its blueprints are named.
     private static readonly string[] BlueprintFiles =
@@ -100,6 +101,10 @@ public sealed class BlueprintCancellationGuardrailTests
         yield return Read("ArtworkLibraryReadRepository.ReadBaseRows", (conn, ct) => ArtworkLibraryReadRepository.ReadBaseRows(conn, null, null, ct));
         yield return Read("CollectionCatalogReadRepository.CountSongsAsync", (conn, ct) => CollectionCatalogReadRepository.CountSongsAsync(conn, Guid.NewGuid(), ct));
         yield return Read("AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync", (conn, ct) => AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync(conn, Guid.NewGuid(), Guid.NewGuid(), ct));
+        yield return Read("EpisodeStillReviewReadRepository.QueryArtworkLinkIds", (conn, ct) => EpisodeStillReviewReadRepository.QueryArtworkLinkIds(conn, Guid.NewGuid(), ct));
+        yield return Read("PairingAssetReadRepository.QueryPairingAssets", (conn, ct) => PairingAssetReadRepository.QueryPairingAssets(conn, [Guid.NewGuid()], ct));
+        yield return Read("TvPairingLocalTargetReadRepository.QueryShowsBySeriesId", (conn, ct) => TvPairingLocalTargetReadRepository.QueryShowsBySeriesId(conn, "1", ct));
+        yield return Read("TvPairingLocalTargetReadRepository.QueryLocalTargets", (conn, ct) => TvPairingLocalTargetReadRepository.QueryLocalTargets(conn, Guid.NewGuid(), "1", ["2"], ct));
         yield return Read("AccountPasskeyStoreRepository.QueryPasskeyJson", (conn, ct) => AccountPasskeyStoreRepository.QueryPasskeyJson(conn, Guid.NewGuid(), ct));
         yield return Read("AuthorizedDisplayProjectionReadRepository.QueryAuthorizedAssets", (conn, ct) => AuthorizedDisplayProjectionReadRepository.QueryAuthorizedAssets(conn, false, ct));
         yield return Read("CatalogueResourceReadRepository.QueryAssetResource", (conn, ct) => CatalogueResourceReadRepository.QueryAssetResource(conn, Guid.NewGuid(), ct));

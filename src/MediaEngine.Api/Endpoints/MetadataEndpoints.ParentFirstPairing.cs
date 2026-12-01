@@ -9,6 +9,7 @@ using MediaEngine.Domain.Authorization;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Matching;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaEngine.Api.Endpoints;
