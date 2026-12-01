@@ -140,6 +140,40 @@ public sealed class AuthenticationRateLimitPartitionTests
     }
 
     [Fact]
+    public void AppWaitingForApproval_CanAskEveryFiveSecondsForTenMinutes_WithoutRunningOutOrUsingTheSignInAllowance()
+    {
+        using var services = Services();
+        using var token = PartitionedRateLimiter.Create<HttpContext, string>(AuthenticationRateLimitPartition.ForToken);
+        using var signIn = PartitionedRateLimiter.Create<HttpContext, string>(AuthenticationRateLimitPartition.For);
+
+        // A pairing runs for up to 10 minutes at one question every 5 seconds: 12 a minute, plus other devices' sign-in renewals.
+        for (var index = 0; index < 60; index++)
+        {
+            using var lease = token.AttemptAcquire(SessionContext(services, null, null));
+            Assert.True(lease.IsAcquired, $"Token request {index + 1} was limited.");
+        }
+
+        // The sign-in allowance is a separate bucket and is untouched.
+        using var login = signIn.AttemptAcquire(SessionContext(services, null, null));
+        Assert.True(login.IsAcquired);
+    }
+
+    [Fact]
+    public void TokenRequests_AreStillLimited_ToStopAFlood()
+    {
+        using var services = Services();
+        using var token = PartitionedRateLimiter.Create<HttpContext, string>(AuthenticationRateLimitPartition.ForToken);
+        for (var index = 0; index < AuthenticationRateLimitPartition.TokenPermitLimit; index++)
+        {
+            using var lease = token.AttemptAcquire(SessionContext(services, null, null));
+            Assert.True(lease.IsAcquired);
+        }
+
+        using var limited = token.AttemptAcquire(SessionContext(services, null, null));
+        Assert.False(limited.IsAcquired);
+    }
+
+    [Fact]
     public void ProfileSwitching_WithoutTheDashboardCredentialOrASession_FallsBackToThePerAddressAllowance()
     {
         using var services = Services();
