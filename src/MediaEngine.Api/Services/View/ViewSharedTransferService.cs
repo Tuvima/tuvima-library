@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Api.Services.LocalAssets;
 using MediaEngine.Api.Services.LocalAssets.Intake;
 using MediaEngine.Contracts.LocalAssets;
@@ -13,6 +12,7 @@ using MediaEngine.Ingestion.Models;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.View;
 
 namespace MediaEngine.Api.Services.View;
 
@@ -54,12 +54,7 @@ public sealed class ViewSharedTransferService(
         }
 
         using var connection = database.CreateConnection();
-        var libraryId = connection.QuerySingleOrDefault<Guid?>(new CommandDefinition("""
-            SELECT sl.library_id
-              FROM profiles p
-              JOIN view_shared_library sl ON sl.household_id = p.household_id
-             WHERE p.id = @profileId;
-            """, new { profileId }, cancellationToken: ct));
+        var libraryId = ViewSharedTransferStoreRepository.QuerySharedLibraryOfProfile(connection, profileId, ct);
         return libraryId is { } shared ? assets.FindPrimaryContent("shared", shared, null, contentHash, ct) : null;
     }
 
@@ -85,9 +80,7 @@ public sealed class ViewSharedTransferService(
 
         var move = !copyOnly && files.All(file => string.Equals(file.StorageMode, "managed", StringComparison.Ordinal));
         using var connection = database.CreateConnection();
-        var promoted = connection.ExecuteScalar<int>(new CommandDefinition(
-            "SELECT COUNT(*) FROM view_shared_assets WHERE item_id = @itemId OR origin_item_id = @itemId;",
-            new { itemId }, cancellationToken: ct)) > 0;
+        var promoted = ViewSharedTransferStoreRepository.IsInSharedAssets(connection, itemId, ct);
         return new ViewSharedTransferPreviewDto(itemId, move ? "move" : "copy", files.Count,
             files.Sum(file => file.ByteSize), DestinationRoot(item, kind, folderName, ct), kind, move, promoted);
     }
@@ -136,31 +129,9 @@ public sealed class ViewSharedTransferService(
             var sourceManifest = JsonSerializer.Serialize(files.Select(file => new SourceManifestFile(
                 file.FileId, file.FilePath, file.ContentHash, file.ByteSize, file.Role)), JsonOptions);
             var destinationManifest = SerializeDestinations(planned);
-            await WriteAsync((connection, transaction) => connection.Execute("""
-                INSERT INTO view_shared_transfers
-                    (id, item_id, contribution_item_id, operation, state, source_manifest_json, destination_manifest_json,
-                     error, created_at, updated_at, completed_at)
-                VALUES (@transferId, @itemId, @contributionItemId, @operation, 'planned', @sourceManifest,
-                        @destinationManifest, NULL, @now, @now, NULL)
-                ON CONFLICT(item_id) DO UPDATE SET
-                    operation = excluded.operation,
-                    contribution_item_id = excluded.contribution_item_id,
-                    state = excluded.state,
-                    source_manifest_json = excluded.source_manifest_json,
-                    destination_manifest_json = excluded.destination_manifest_json,
-                    error = NULL,
-                    updated_at = excluded.updated_at,
-                    completed_at = NULL;
-                """, new
-            {
-                transferId,
-                itemId,
-                contributionItemId,
-                operation = preview.Operation,
-                sourceManifest,
-                destinationManifest,
-                now,
-            }, transaction), ct);
+            await WriteAsync((connection, transaction) => ViewSharedTransferStoreRepository.UpsertPlannedTransfer(
+                connection, transaction, transferId, itemId, contributionItemId, preview.Operation, sourceManifest,
+                destinationManifest, now), ct);
 
             Guid? sharedItemToWrite = null;
             try
@@ -176,146 +147,58 @@ public sealed class ViewSharedTransferService(
                 {
                     // A contribution lands in its submitter's household library, created the first time it is needed.
                     var householdId = (item.OwnerProfileId is { } ownerId
-                            ? connection.QuerySingleOrDefault<Guid?>(
-                                "SELECT household_id FROM profiles WHERE id=@ownerId;", new { ownerId }, transaction)
+                            ? ViewSharedTransferStoreRepository.QueryHouseholdOfProfile(connection, transaction, ownerId)
                             : null)
-                        ?? connection.QuerySingleOrDefault<Guid?>(
-                            "SELECT household_id FROM profiles WHERE id=@actorProfileId;", new { actorProfileId }, transaction)
+                        ?? ViewSharedTransferStoreRepository.QueryHouseholdOfProfile(connection, transaction, actorProfileId)
                         // A person with no household (only possible before any account exists) shares into the server's own.
                         ?? ViewSharedLibraryRepository.EnsureServerHousehold(connection, transaction);
                     var sharedLibraryId = ViewSharedLibraryRepository.EnsureLibraryId(connection, transaction, householdId);
                     var sourceKey = preview.DestinationKind == "timeline"
                         ? "shared:timeline"
                         : "shared:folder:" + SanitizeFolderName(folderName).ToLowerInvariant();
-                    var sourceId = connection.QuerySingleOrDefault<Guid?>("""
-                        SELECT id FROM view_sources
-                         WHERE scope_kind='shared' AND library_id=@sharedLibraryId AND source_key=@sourceKey;
-                        """, new { sharedLibraryId, sourceKey }, transaction);
+                    var sourceId = ViewSharedTransferStoreRepository.QuerySharedSourceId(
+                        connection, transaction, sharedLibraryId, sourceKey);
                     if (sourceId is null)
                     {
                         sourceId = Guid.NewGuid();
-                        connection.Execute("""
-                            INSERT INTO view_sources
-                                (id,scope_kind,personal_space_id,library_id,source_type,name,source_key,
-                                 storage_mode,relative_path,external_path,include_subdirectories,enabled,
-                                 last_activity_at,created_at,updated_at)
-                            VALUES (@sourceId,'shared',NULL,@sharedLibraryId,'folder',@name,@sourceKey,
-                                    'managed',@relativePath,NULL,1,1,@now,@now,@now);
-                            """, new
-                        {
-                            sourceId,
-                            sharedLibraryId,
-                            sourceKey,
-                            name = preview.DestinationKind == "timeline" ? "Timeline" : SanitizeFolderName(folderName),
-                            relativePath = Path.GetRelativePath(storage.GetRootPath(),
+                        ViewSharedTransferStoreRepository.InsertSharedSource(
+                            connection, transaction, sourceId.Value, sharedLibraryId, sourceKey,
+                            preview.DestinationKind == "timeline" ? "Timeline" : SanitizeFolderName(folderName),
+                            Path.GetRelativePath(storage.GetRootPath(),
                                     preview.DestinationKind == "timeline"
                                         ? timelineRoot
                                         : preview.DestinationRoot)
                                 .Replace(Path.DirectorySeparatorChar, '/'),
-                            now,
-                        }, transaction);
+                            now);
                     }
 
-                    var sharedItemId = connection.QuerySingleOrDefault<Guid?>(
-                        "SELECT item_id FROM view_shared_assets WHERE origin_item_id=@itemId;",
-                        new { itemId }, transaction) ?? Guid.NewGuid();
+                    var sharedItemId = ViewSharedTransferStoreRepository.QuerySharedItemOfOrigin(connection, transaction, itemId)
+                        ?? Guid.NewGuid();
                     // Who the copy is recorded as added by: whoever contributed the item (the contribution item's original
                     // profile, else the contribution's submitter), never the administrator who accepted it. Without a
                     // contribution it is the owner of the item, else the person who moved it in.
                     sharedItemToWrite = sharedItemId;
                     var addedBy = (contributionItemId is { } contributionItem
-                            ? connection.QuerySingleOrDefault<Guid?>("""
-                                SELECT COALESCE(ci.original_profile_id, c.submitted_by_profile_id)
-                                  FROM view_shared_contribution_items ci
-                                  JOIN view_shared_contributions c ON c.id = ci.contribution_id
-                                 WHERE ci.id = @contributionItem;
-                                """, new { contributionItem }, transaction)
+                            ? ViewSharedTransferStoreRepository.QueryContributor(connection, transaction, contributionItem)
                             : null)
                         ?? item.OwnerProfileId
                         ?? actorProfileId;
-                    connection.Execute("""
-                        INSERT OR IGNORE INTO local_items
-                            (id,scope_kind,personal_space_id,owner_profile_id,library_id,media_kind,content_kind,
-                             added_by_profile_id,title,
-                             primary_file_name,primary_mime_type,captured_at,created_at,updated_at,
-                             favorite,hidden,archived_at,trashed_at)
-                        SELECT @sharedItemId,'shared',NULL,NULL,@sharedLibraryId,media_kind,content_kind,
-                               @addedBy,title,
-                               primary_file_name,primary_mime_type,captured_at,@now,@now,0,0,NULL,NULL
-                          FROM local_items WHERE id=@itemId;
-                        INSERT OR IGNORE INTO local_item_metadata
-                            (item_id,width,height,duration_seconds,page_count,device_make,device_model,
-                             latitude,longitude,location_name,document_text,text_source,metadata_json,updated_at)
-                        SELECT @sharedItemId,width,height,duration_seconds,page_count,device_make,device_model,
-                               latitude,longitude,location_name,document_text,text_source,metadata_json,@now
-                          FROM local_item_metadata WHERE item_id=@itemId;
-                        INSERT OR IGNORE INTO local_item_files(item_id,file_id,role,derivative_kind,position,added_at)
-                        SELECT @sharedItemId,file_id,role,derivative_kind,position,@now
-                          FROM local_item_files WHERE item_id=@itemId;
-                        INSERT OR IGNORE INTO local_item_tag_links(item_id,tag_id,added_at)
-                        SELECT @sharedItemId,tag_id,@now FROM local_item_tag_links WHERE item_id=@itemId;
-                        INSERT OR IGNORE INTO doc_item_details
-                            (item_id,document_date,correspondent_id,doc_type_id,archive_number,notes,filing_state,updated_at)
-                        SELECT @sharedItemId,document_date,correspondent_id,doc_type_id,archive_number,notes,'filed',@now
-                          FROM doc_item_details WHERE item_id=@itemId;
-                        INSERT OR IGNORE INTO doc_field_values
-                            (item_id,field_id,text_value,number_value,date_value,bool_value)
-                        SELECT @sharedItemId,field_id,text_value,number_value,date_value,bool_value
-                          FROM doc_field_values WHERE item_id=@itemId;
-                        INSERT OR IGNORE INTO doc_item_field_sources(item_id,slot,field_id,set_by)
-                        SELECT @sharedItemId,slot,field_id,set_by
-                          FROM doc_item_field_sources WHERE item_id=@itemId;
-                        """, new { sharedItemId, sharedLibraryId, itemId, addedBy, now }, transaction);
+                    ViewSharedTransferStoreRepository.CopyItemToShared(
+                        connection, transaction, sharedItemId, sharedLibraryId, itemId, addedBy, now);
                     // The copy is found by its words, tags, correspondent, type and notes from the moment it exists.
                     LocalAssetRepository.RebuildSearchDocument(connection, transaction, sharedItemId);
                     foreach (var file in planned)
                     {
-                        connection.Execute("""
-                            INSERT INTO local_file_sources
-                                (id, file_id, library_id, source_id, device_id, file_path, modified_at, indexed_at)
-                            VALUES (@id, @FileId, @sharedLibraryId, @sourceId, NULL, @Destination,
-                                    @ModifiedAt, @now)
-                            ON CONFLICT(library_id, file_path) DO NOTHING;
-                            """, new
-                        {
-                            id = Guid.NewGuid(),
-                            file.FileId,
-                            sharedLibraryId,
-                            sourceId,
-                            file.Destination,
-                            file.ModifiedAt,
-                            now,
-                        }, transaction);
+                        ViewSharedTransferStoreRepository.InsertSharedFileSource(
+                            connection, transaction, file.FileId, sharedLibraryId, sourceId, file.Destination,
+                            file.ModifiedAt, now);
                     }
-                    connection.Execute("""
-                        INSERT INTO view_shared_assets
-                            (item_id, origin_item_id, original_profile_id, destination_kind, destination_label,
-                             promoted_by_profile_id, promoted_at)
-                        VALUES (@sharedItemId, @itemId, @OwnerProfileId, @kind, @label, @actorProfileId, @now)
-                        ON CONFLICT(item_id) DO NOTHING;
-                        """, new
-                    {
-                        itemId,
-                        sharedItemId,
-                        item.OwnerProfileId,
-                        kind = preview.DestinationKind,
-                        label = preview.DestinationKind == "folder" ? SanitizeFolderName(folderName) : null,
-                        actorProfileId,
-                        now,
-                    }, transaction);
-                    connection.Execute("""
-                        UPDATE view_shared_transfers
-                           SET state = @state, destination_manifest_json = @destinationManifest,
-                               updated_at = @now, completed_at = @completedAt, error = NULL
-                         WHERE item_id = @itemId;
-                        """, new
-                    {
-                        itemId,
-                        state = preview.Operation == "move" ? "cleanup_pending" : "completed",
-                        destinationManifest,
-                        now,
-                        completedAt = preview.Operation == "move" ? (DateTimeOffset?)null : now,
-                    }, transaction);
+                    ViewSharedTransferStoreRepository.InsertSharedAsset(
+                        connection, transaction, itemId, sharedItemId, item.OwnerProfileId, preview.DestinationKind,
+                        preview.DestinationKind == "folder" ? SanitizeFolderName(folderName) : null, actorProfileId, now);
+                    ViewSharedTransferStoreRepository.UpdatePublishedTransfer(
+                        connection, transaction, itemId, preview.Operation == "move" ? "cleanup_pending" : "completed",
+                        destinationManifest, now, preview.Operation == "move" ? (DateTimeOffset?)null : now);
                 }, ct);
 
                 if (preview.Operation == "copy")
@@ -364,7 +247,7 @@ public sealed class ViewSharedTransferService(
     }
 
     private async Task<ViewSharedTransferResultDto> FinishCleanupAsync(
-        LocalAssetDto item, ExistingTransfer existing, CancellationToken ct)
+        LocalAssetDto item, ViewExistingTransferRow existing, CancellationToken ct)
     {
         var destinations = ParseDestinations(existing.Manifest);
         if (destinations.Count == 0)
@@ -420,30 +303,16 @@ public sealed class ViewSharedTransferService(
         {
             foreach (var file in updated.Where(value => value.SourceRemoved))
             {
-                connection.Execute("""
-                    DELETE FROM local_file_sources
-                     WHERE file_id = @FileId AND library_id = @LibraryId AND file_path = @Source;
-                    """, new { file.FileId, item.LibraryId, file.Source }, transaction);
+                ViewSharedTransferStoreRepository.DeleteFileSource(connection, transaction, file.FileId, item.LibraryId, file.Source);
             }
-            connection.Execute("""
-                UPDATE view_shared_transfers
-                   SET state = @state, destination_manifest_json = @manifest,
-                       error = @error, updated_at = @now,
-                       completed_at = CASE WHEN @cleanupPending = 0 THEN @now ELSE NULL END
-                 WHERE item_id = @itemId;
-                """, new
-            {
-                itemId = item.Id,
-                state = cleanupPending ? "cleanup_pending" : "completed",
-                manifest,
-                error = cleanupPending
+            ViewSharedTransferStoreRepository.UpdateCleanupTransfer(
+                connection, transaction, item.Id, cleanupPending ? "cleanup_pending" : "completed", manifest,
+                cleanupPending
                     ? refusal is null
                         ? "The Shared copy is safe, but one or more personal originals still need cleanup."
                         : OriginalNotRemovedMessage + refusal
                     : null,
-                now,
-                cleanupPending,
-            }, transaction);
+                now, cleanupPending);
         }, ct);
 
         return new ViewSharedTransferResultDto(item.Id,
@@ -468,9 +337,7 @@ public sealed class ViewSharedTransferService(
         Guid? sourceId;
         using (var connection = database.CreateConnection())
         {
-            sourceId = connection.QueryFirstOrDefault<Guid?>(new CommandDefinition(
-                "SELECT source_id FROM local_file_sources WHERE library_id = @LibraryId AND file_path = @path;",
-                new { item.LibraryId, path }, cancellationToken: ct));
+            sourceId = ViewSharedTransferStoreRepository.QuerySourceOfFilePath(connection, item.LibraryId, path, ct);
         }
 
         var source = sourceId is { } id
@@ -521,44 +388,26 @@ public sealed class ViewSharedTransferService(
         return (resolved.Path, null);
     }
 
-    private IReadOnlyList<TransferFile> GetFiles(Guid itemId, CancellationToken ct)
+    private IReadOnlyList<ViewTransferFileRow> GetFiles(Guid itemId, CancellationToken ct)
     {
         using var connection = database.CreateConnection();
-        return connection.Query<TransferFile>(new CommandDefinition("""
-            SELECT lf.id AS FileId, lfs.file_path AS FilePath, lf.content_hash AS ContentHash,
-                   lf.byte_size AS ByteSize, lif.role AS Role, lfs.modified_at AS ModifiedAt,
-                   COALESCE(vs.storage_mode, 'linked') AS StorageMode
-              FROM local_item_files lif
-              JOIN local_files lf ON lf.id = lif.file_id
-              JOIN local_items li ON li.id = lif.item_id
-              JOIN local_file_sources lfs ON lfs.file_id = lf.id AND lfs.library_id = li.library_id
-              LEFT JOIN view_sources vs ON vs.id = lfs.source_id
-             WHERE lif.item_id = @itemId
-             ORDER BY CASE COALESCE(vs.storage_mode, 'linked') WHEN 'managed' THEN 0 ELSE 1 END,
-                      lif.position, lfs.indexed_at DESC;
-            """, new { itemId }, cancellationToken: ct)).GroupBy(row => row.FileId)
+        return ViewSharedTransferStoreRepository.QueryTransferFiles(connection, itemId, ct).GroupBy(row => row.FileId)
             .Select(group => group.First()).ToList();
     }
 
-    private ExistingTransfer? GetExistingTransfer(Guid itemId, CancellationToken ct)
+    private ViewExistingTransferRow? GetExistingTransfer(Guid itemId, CancellationToken ct)
     {
         using var connection = database.CreateConnection();
-        return connection.QuerySingleOrDefault<ExistingTransfer>(new CommandDefinition("""
-            SELECT id AS Id, operation AS Operation, state AS State,
-                   destination_manifest_json AS Manifest
-              FROM view_shared_transfers WHERE item_id = @itemId;
-            """, new { itemId }, cancellationToken: ct));
+        return ViewSharedTransferStoreRepository.QueryExistingTransfer(connection, itemId, ct);
     }
 
     private bool IsSharedLibraryAsset(Guid itemId, CancellationToken ct)
     {
         using var connection = database.CreateConnection();
-        return connection.ExecuteScalar<int>(new CommandDefinition(
-            "SELECT COUNT(*) FROM view_shared_assets WHERE item_id=@itemId OR origin_item_id=@itemId;",
-            new { itemId }, cancellationToken: ct)) > 0;
+        return ViewSharedTransferStoreRepository.IsInSharedAssets(connection, itemId, ct);
     }
 
-    private static ViewSharedTransferResultDto ToResult(Guid itemId, ExistingTransfer row)
+    private static ViewSharedTransferResultDto ToResult(Guid itemId, ViewExistingTransferRow row)
     {
         var paths = ParseDestinations(row.Manifest).Select(value => value.Destination).ToList();
         return new ViewSharedTransferResultDto(itemId, row.State, row.Operation, paths.Count, paths,
@@ -566,8 +415,8 @@ public sealed class ViewSharedTransferService(
     }
 
     private IReadOnlyList<DestinationManifestFile> ReuseOrPlanDestinations(
-        ExistingTransfer? existing,
-        IReadOnlyList<TransferFile> files,
+        ViewExistingTransferRow? existing,
+        IReadOnlyList<ViewTransferFileRow> files,
         LocalAssetDto item,
         ViewSharedTransferPreviewDto preview,
         Guid transferId)
@@ -636,10 +485,8 @@ public sealed class ViewSharedTransferService(
         }
 
         using var connection = database.CreateConnection();
-        var household = connection.QueryFirstOrDefault<Guid?>(new CommandDefinition(
-            "SELECT household_id FROM profiles WHERE id = @owner;", new { owner }, cancellationToken: ct));
-        var server = connection.QueryFirstOrDefault<Guid?>(new CommandDefinition(
-            $"SELECT {ViewSharedLibraryRepository.ServerHouseholdSql};", cancellationToken: ct));
+        var household = ViewSharedTransferStoreRepository.QueryHouseholdOfProfile(connection, owner, ct);
+        var server = ViewSharedTransferStoreRepository.QueryServerHousehold(connection, ct);
         return household is not { } householdId || householdId == server
             ? storage.GetSharedRoot()
             : Path.Combine(storage.GetSharedRoot(), "Households", householdId.ToString("N", CultureInfo.InvariantCulture));
@@ -749,10 +596,8 @@ public sealed class ViewSharedTransferService(
         JsonSerializer.Serialize(values, JsonOptions);
 
     private Task SetStateAsync(Guid itemId, string state, string? error, CancellationToken ct) =>
-        WriteAsync((connection, transaction) => connection.Execute("""
-            UPDATE view_shared_transfers SET state = @state, error = @error, updated_at = @now
-             WHERE item_id = @itemId;
-            """, new { itemId, state, error, now = DateTimeOffset.UtcNow }, transaction), ct);
+        WriteAsync((connection, transaction) => ViewSharedTransferStoreRepository.UpdateTransferState(
+            connection, transaction, itemId, state, error, DateTimeOffset.UtcNow), ct);
 
     private Task WriteAsync(Action<System.Data.IDbConnection, System.Data.IDbTransaction> action, CancellationToken ct) =>
         database.ExecuteWriteAsync((connection, transaction, token) =>
@@ -764,17 +609,6 @@ public sealed class ViewSharedTransferService(
 
     private static StringComparer PathComparer => OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-
-    private sealed class TransferFile
-    {
-        public Guid FileId { get; init; }
-        public string FilePath { get; init; } = "";
-        public string ContentHash { get; init; } = "";
-        public long ByteSize { get; init; }
-        public string Role { get; init; } = "";
-        public string StorageMode { get; init; } = "linked";
-        public DateTimeOffset ModifiedAt { get; init; }
-    }
 
     private sealed record SourceManifestFile(
         Guid FileId, string FilePath, string ContentHash, long ByteSize, string Role);
@@ -789,13 +623,4 @@ public sealed class ViewSharedTransferService(
         DateTimeOffset ModifiedAt,
         bool SourceRemoved,
         Guid TransferId);
-
-    private sealed class ExistingTransfer
-    {
-        public Guid Id { get; init; }
-        public string Operation { get; init; } = "";
-        public string State { get; init; } = "";
-        public string? Manifest { get; init; }
-    }
-
 }

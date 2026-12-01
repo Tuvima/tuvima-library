@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.View;
 
 namespace MediaEngine.Api.Services.View;
 
@@ -136,57 +136,23 @@ public sealed class ViewSharedContributionService(
             token.ThrowIfCancellationRequested();
             foreach (var itemPreview in preview.Items)
             {
-                var alreadyPending = connection.ExecuteScalar<int>(new CommandDefinition("""
-                    SELECT COUNT(*)
-                      FROM view_shared_contribution_items ci
-                      JOIN view_shared_contributions c ON c.id = ci.contribution_id
-                     WHERE ci.item_id = @itemId AND c.submitted_by_profile_id = @actorProfileId
-                       AND c.status = 'pending';
-                    """, new { itemId = itemPreview.ItemId, actorProfileId }, transaction, cancellationToken: token));
+                var alreadyPending = ViewSharedContributionStoreRepository.CountPendingForItem(
+                    connection, transaction, itemPreview.ItemId, actorProfileId, token);
                 if (alreadyPending > 0)
                 {
                     throw new InvalidOperationException("A selected item already has a pending Shared Library contribution.");
                 }
             }
-            connection.Execute(new CommandDefinition("""
-                INSERT INTO view_shared_contributions
-                    (id, submitted_by_profile_id, submitted_by_name, status, destination_kind,
-                     destination_label, note, revision, idempotency_key, submitted_at, updated_at)
-                VALUES (@contributionId, @actorProfileId, @contributorName, 'pending', @destinationKind,
-                        @destinationLabel, @note, 1, @idempotencyKey, @now, @now);
-                """, new
-            {
-                contributionId,
-                actorProfileId,
-                contributorName,
-                destinationKind = preview.DestinationKind,
-                destinationLabel = preview.DestinationLabel,
-                note = NullIfWhiteSpace(request.Note),
-                idempotencyKey = request.IdempotencyKey.Trim(),
-                now,
-            }, transaction, cancellationToken: token));
+            ViewSharedContributionStoreRepository.InsertContribution(
+                connection, transaction, contributionId, actorProfileId, contributorName, preview.DestinationKind,
+                preview.DestinationLabel, NullIfWhiteSpace(request.Note), request.IdempotencyKey.Trim(), now, token);
 
             for (var index = 0; index < preview.Items.Count; index++)
             {
                 var itemPreview = preview.Items[index];
-                connection.Execute(new CommandDefinition("""
-                    INSERT INTO view_shared_contribution_items
-                        (id, contribution_id, item_id, original_profile_id, original_profile_name,
-                         position, operation, source_manifest_json, execution_state, updated_at)
-                    VALUES (@id, @contributionId, @itemId, @actorProfileId, @contributorName,
-                            @position, @operation, @manifest, 'waiting', @now);
-                    """, new
-                {
-                    id = Guid.NewGuid(),
-                    contributionId,
-                    itemId = itemPreview.ItemId,
-                    actorProfileId,
-                    contributorName,
-                    position = index,
-                    operation = itemPreview.Operation,
-                    manifest = JsonSerializer.Serialize(itemPreview, JsonOptions),
-                    now,
-                }, transaction, cancellationToken: token));
+                ViewSharedContributionStoreRepository.InsertContributionItem(
+                    connection, transaction, contributionId, itemPreview.ItemId, actorProfileId, contributorName, index,
+                    itemPreview.Operation, JsonSerializer.Serialize(itemPreview, JsonOptions), now, token);
             }
             InsertEvent(connection, transaction, contributionId, actorProfileId, contributorName,
                 "submitted", $"{preview.Items.Count} item(s) submitted.", now, token);
@@ -239,40 +205,9 @@ public sealed class ViewSharedContributionService(
         var normalizedStatus = NormalizeStatusFilter(status);
         var blockedKinds = policy.BlockedContentKinds;
         using var connection = database.CreateConnection();
-        var ids = connection.Query<Guid>(new CommandDefinition("""
-            SELECT id FROM view_shared_contributions
-             WHERE ((@review = 1 AND (@serverReviewer = 1 OR EXISTS (
-                        -- A household administrator only sees what people in their own household submitted.
-                        SELECT 1 FROM profiles submitter
-                         WHERE submitter.id = view_shared_contributions.submitted_by_profile_id
-                           AND submitter.household_id = @reviewerHousehold)))
-                    OR submitted_by_profile_id = @actorProfileId)
-               AND (@status IS NULL OR status = @status)
-               -- Without a kind, a contribution that holds only items of the kinds the profile may not use is left out entirely.
-               AND (@hasBlockedKinds = 0 OR EXISTS (
-                        SELECT 1 FROM view_shared_contribution_items ci
-                          LEFT JOIN local_items li ON li.id = ci.item_id
-                         -- An item removed by Empty Trash leaves its history row with no item; that row is not a hidden kind.
-                         WHERE ci.contribution_id = view_shared_contributions.id
-                           AND (li.id IS NULL
-                                OR ((@documentsAllowed = 1 OR li.media_kind <> 'document')
-                                    AND (li.content_kind IS NULL OR li.content_kind NOT IN @blockedKinds)))))
-             ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, submitted_at DESC
-             LIMIT @take OFFSET @offset;
-            """, new
-        {
-            review = review ? 1 : 0,
-            serverReviewer = reviewer.Kind == ReviewerKind.Server ? 1 : 0,
-            reviewerHousehold = reviewer.HouseholdId,
-            actorProfileId,
-            status = normalizedStatus,
-            documentsAllowed = blockedKinds.Contains(ViewContentKinds.Documents) ? 0 : 1,
-            hasBlockedKinds = blockedKinds.Count == 0 ? 0 : 1,
-            blockedKinds = blockedKinds.Count == 0 ? new[] { ViewContentKinds.Photos } : blockedKinds.ToArray(),
-            take = limit + 1,
-            offset,
-        },
-            cancellationToken: ct)).ToList();
+        var ids = ViewSharedContributionStoreRepository.QueryContributionIds(
+            connection, review, reviewer.Kind == ReviewerKind.Server, reviewer.HouseholdId, actorProfileId,
+            normalizedStatus, blockedKinds, limit + 1, offset, ct);
         var hasMore = ids.Count > limit;
         if (hasMore)
         {
@@ -314,8 +249,7 @@ public sealed class ViewSharedContributionService(
         // A contribution that holds only items of a kind the profile may not use does not exist as far as it can tell.
         var contribution = Read(connection, contributionId, blockedKinds, ct) ?? throw new KeyNotFoundException();
         var submitterHousehold = contribution.SubmittedByProfileId is { } submitter
-            ? connection.QuerySingleOrDefault<Guid?>(
-                "SELECT household_id FROM profiles WHERE id = @submitter;", new { submitter })
+            ? ViewSharedContributionStoreRepository.QueryHouseholdOfProfile(connection, submitter)
             : null;
         var canReview = reviewer.Kind switch
         {
@@ -359,10 +293,7 @@ public sealed class ViewSharedContributionService(
     /// <summary>True when both profiles live in the same household (a profile with no household matches nobody).</summary>
     private static bool InSameHousehold(System.Data.IDbConnection connection, Guid? profileId, Guid otherProfileId) =>
         profileId is { } first
-        && connection.ExecuteScalar<int>("""
-            SELECT COUNT(*) FROM profiles a JOIN profiles b ON b.household_id = a.household_id
-             WHERE a.id = @first AND b.id = @otherProfileId;
-            """, new { first, otherProfileId }) > 0;
+        && ViewSharedContributionStoreRepository.InSameHousehold(connection, first, otherProfileId);
 
     /// <summary>
     /// A household member can send their own items, and any visible (not hidden) item in the Personal Space of
@@ -497,26 +428,15 @@ public sealed class ViewSharedContributionService(
     public IReadOnlyList<Guid> GetRecoverableIds(CancellationToken ct = default)
     {
         using var connection = database.CreateConnection();
-        return connection.Query<Guid>(new CommandDefinition("""
-            SELECT DISTINCT c.id
-              FROM view_shared_contributions c
-              JOIN view_shared_contribution_items ci ON ci.contribution_id = c.id
-             WHERE c.status = 'accepted'
-               -- An item removed by Empty Trash has no item left to copy; its history row is only history.
-               AND ci.item_id IS NOT NULL
-               AND ci.execution_state IN ('waiting', 'transferring', 'cleanup_pending', 'needs_attention', 'failed')
-               -- An exact copy already in the Shared Library was refused for good; there is nothing to retry.
-               AND COALESCE(ci.error, '') <> @alreadyInShared;
-            """, new { alreadyInShared = ViewSharedTransferService.AlreadyInSharedMessage }, cancellationToken: ct)).ToList();
+        return ViewSharedContributionStoreRepository.QueryRecoverableIds(
+            connection, ViewSharedTransferService.AlreadyInSharedMessage, ct);
     }
 
     public async Task ProcessAsync(Guid contributionId, CancellationToken ct = default)
     {
         using var readConnection = database.CreateConnection();
         var batch = Read(readConnection, contributionId, blockedKinds: [], ct)!;
-        var actorProfileId = readConnection.QuerySingle<Guid?>(new CommandDefinition(
-            "SELECT decided_by_profile_id FROM view_shared_contributions WHERE id = @contributionId;",
-            new { contributionId }, cancellationToken: ct))
+        var actorProfileId = ViewSharedContributionStoreRepository.QueryDecidedByProfile(readConnection, contributionId, ct)
             ?? throw new InvalidOperationException("The accepting household administrator is unavailable.");
         foreach (var item in batch.Items.Where(value => value.ItemId != Guid.Empty
             && value.ExecutionState is "waiting" or "failed" or "needs_attention" or "cleanup_pending"
@@ -622,28 +542,9 @@ public sealed class ViewSharedContributionService(
     {
         var changed = await database.ExecuteWriteAsync((connection, transaction, token) =>
         {
-            var affected = connection.Execute(new CommandDefinition("""
-                UPDATE view_shared_contributions
-                   SET status = @status, revision = revision + 1, decided_at = @now,
-                       decided_by_profile_id = @actorId, decided_by_name = @actorName,
-                       decision_reason = @reason,
-                       destination_kind = COALESCE(@destinationKind, destination_kind),
-                       destination_label = CASE WHEN @destinationKind IS NULL THEN destination_label ELSE @destinationLabel END,
-                       updated_at = @now
-                 WHERE id = @id AND status = 'pending' AND revision = @revision;
-                """, new
-            {
-                id,
-                revision,
-                status,
-                now = DateTimeOffset.UtcNow,
-                actorId,
-                actorName,
-                reason = NullIfWhiteSpace(reason),
-                destinationKind,
-                destinationLabel = NullIfWhiteSpace(destinationLabel)
-            },
-                transaction, cancellationToken: token));
+            var affected = ViewSharedContributionStoreRepository.UpdateDecision(
+                connection, transaction, id, revision, status, DateTimeOffset.UtcNow, actorId, actorName,
+                NullIfWhiteSpace(reason), destinationKind, NullIfWhiteSpace(destinationLabel), token);
             if (affected > 0)
             {
                 InsertEvent(connection, transaction, id, actorId, actorName, status,
@@ -661,16 +562,11 @@ public sealed class ViewSharedContributionService(
     private Task SetItemStateAsync(Guid id, string state, string? error, CancellationToken ct) =>
         database.ExecuteWriteAsync((connection, transaction, token) =>
         {
-            var contributionId = connection.QuerySingle<Guid>(new CommandDefinition(
-                "SELECT contribution_id FROM view_shared_contribution_items WHERE id = @id;",
-                new { id }, transaction, cancellationToken: token));
+            var contributionId = ViewSharedContributionStoreRepository.QueryItemContribution(
+                connection, transaction, id, token);
             var now = DateTimeOffset.UtcNow;
-            connection.Execute(new CommandDefinition("""
-                UPDATE view_shared_contribution_items
-                   SET execution_state = @state, error = @error, updated_at = @now
-                 WHERE id = @id;
-                UPDATE view_shared_contributions SET updated_at = @now WHERE id = @contributionId;
-                """, new { id, contributionId, state, error, now }, transaction, cancellationToken: token));
+            ViewSharedContributionStoreRepository.UpdateItemState(
+                connection, transaction, id, contributionId, state, error, now, token);
             InsertEvent(connection, transaction, contributionId, null, "Library",
                 $"transfer_{state}", error, now, token);
             return true;
@@ -679,17 +575,13 @@ public sealed class ViewSharedContributionService(
     private Guid? FindByIdempotency(Guid profileId, string key, CancellationToken ct)
     {
         using var connection = database.CreateConnection();
-        return connection.QuerySingleOrDefault<Guid?>(new CommandDefinition("""
-            SELECT id FROM view_shared_contributions
-             WHERE submitted_by_profile_id = @profileId AND idempotency_key = @key;
-            """, new { profileId, key }, cancellationToken: ct));
+        return ViewSharedContributionStoreRepository.QueryIdByIdempotency(connection, profileId, key, ct);
     }
 
     private string GetProfileName(Guid profileId, CancellationToken ct)
     {
         using var connection = database.CreateConnection();
-        return connection.QuerySingleOrDefault<string>(new CommandDefinition(
-            "SELECT display_name FROM profiles WHERE id = @profileId;", new { profileId }, cancellationToken: ct))
+        return ViewSharedContributionStoreRepository.QueryProfileName(connection, profileId, ct)
             ?? throw new KeyNotFoundException("The profile was not found.");
     }
 
@@ -701,33 +593,16 @@ public sealed class ViewSharedContributionService(
     private static ViewSharedContributionDto? Read(
         System.Data.IDbConnection connection, Guid id, IReadOnlyCollection<string> blockedKinds, CancellationToken ct)
     {
-        var row = connection.QuerySingleOrDefault<ContributionRow>(new CommandDefinition("""
-            SELECT id AS Id, submitted_by_profile_id AS SubmittedByProfileId,
-                   submitted_by_name AS SubmittedByName, status AS Status,
-                   destination_kind AS DestinationKind, destination_label AS DestinationLabel,
-                   note AS Note, revision AS Revision, submitted_at AS SubmittedAt,
-                   decided_at AS DecidedAt, decided_by_name AS DecidedByName,
-                   decision_reason AS DecisionReason
-              FROM view_shared_contributions WHERE id = @id;
-            """, new { id }, cancellationToken: ct));
+        var row = ViewSharedContributionStoreRepository.QueryContribution(connection, id, ct);
         if (row is null)
         {
             return null;
         }
 
-        var items = connection.Query<ContributionItemRow>(new CommandDefinition("""
-            SELECT sci.id AS Id, sci.item_id AS ItemId,
-                   CASE WHEN li.id IS NULL THEN 'Removed item' ELSE COALESCE(li.title, li.primary_file_name) END AS Title,
-                   COALESCE(li.media_kind, 'other') AS MediaKind, li.content_kind AS ContentKind,
-                   sci.operation AS Operation,
-                   sci.execution_state AS ExecutionState, sci.error AS Error
-              FROM view_shared_contribution_items sci
-              LEFT JOIN local_items li ON li.id = sci.item_id
-             WHERE sci.contribution_id = @id ORDER BY sci.position;
-            """, new { id }, cancellationToken: ct)).ToList();
+        var items = ViewSharedContributionStoreRepository.QueryContributionItems(connection, id, ct);
         // Hidden by its View kind (a picture of paper in a Documents folder counts as a document), or by being a document.
         var includeDocuments = !blockedKinds.Contains(ViewContentKinds.Documents);
-        bool IsHidden(ContributionItemRow value) =>
+        bool IsHidden(ViewContributionItemRow value) =>
             (!includeDocuments && value.MediaKind == LocalAssetMediaKinds.Document)
             || (value.ContentKind is { } kind && blockedKinds.Contains(kind));
         var hidden = blockedKinds.Count == 0 ? 0 : items.Count(IsHidden);
@@ -740,12 +615,7 @@ public sealed class ViewSharedContributionService(
             .Select(value => new ViewSharedContributionItemDto(
                 value.Id, value.ItemId ?? Guid.Empty, value.Title ?? "Untitled", value.MediaKind, value.Operation,
                 value.ExecutionState, value.Error)).ToList();
-        var events = connection.Query<ContributionEventRow>(new CommandDefinition("""
-            SELECT id AS Id, actor_name AS ActorName, event_type AS EventType,
-                   detail AS Detail, occurred_at AS OccurredAt
-              FROM view_shared_contribution_events
-             WHERE contribution_id = @id ORDER BY occurred_at, id;
-            """, new { id }, cancellationToken: ct))
+        var events = ViewSharedContributionStoreRepository.QueryContributionEvents(connection, id, ct)
             .Where(value => hidden == 0 || !value.EventType.StartsWith("transfer_", StringComparison.Ordinal))
             .Select(value => new ViewSharedContributionEventDto(
                 value.Id, value.ActorName, value.EventType,
@@ -794,47 +664,7 @@ public sealed class ViewSharedContributionService(
 
     private static void InsertEvent(System.Data.IDbConnection connection, System.Data.IDbTransaction transaction,
         Guid contributionId, Guid? actorId, string actorName, string eventType, string? detail,
-        DateTimeOffset occurredAt, CancellationToken ct) => connection.Execute(new CommandDefinition("""
-            INSERT INTO view_shared_contribution_events
-                (id, contribution_id, actor_profile_id, actor_name, event_type, detail, occurred_at)
-            VALUES (@id, @contributionId, @actorId, @actorName, @eventType, @detail, @occurredAt);
-            """, new { id = Guid.NewGuid(), contributionId, actorId, actorName, eventType, detail, occurredAt },
-            transaction, cancellationToken: ct));
-
-    private sealed class ContributionRow
-    {
-        public Guid Id { get; init; }
-        public Guid? SubmittedByProfileId { get; init; }
-        public string SubmittedByName { get; init; } = "";
-        public string Status { get; init; } = "";
-        public string DestinationKind { get; init; } = "";
-        public string? DestinationLabel { get; init; }
-        public string? Note { get; init; }
-        public int Revision { get; init; }
-        public DateTimeOffset SubmittedAt { get; init; }
-        public DateTimeOffset? DecidedAt { get; init; }
-        public string? DecidedByName { get; init; }
-        public string? DecisionReason { get; init; }
-    }
-
-    private sealed class ContributionItemRow
-    {
-        public Guid Id { get; init; }
-        public Guid? ItemId { get; init; }
-        public string? Title { get; init; }
-        public string MediaKind { get; init; } = "";
-        public string? ContentKind { get; init; }
-        public string Operation { get; init; } = "";
-        public string ExecutionState { get; init; } = "";
-        public string? Error { get; init; }
-    }
-
-    private sealed class ContributionEventRow
-    {
-        public Guid Id { get; init; }
-        public string ActorName { get; init; } = "";
-        public string EventType { get; init; } = "";
-        public string? Detail { get; init; }
-        public DateTimeOffset OccurredAt { get; init; }
-    }
+        DateTimeOffset occurredAt, CancellationToken ct) =>
+        ViewSharedContributionStoreRepository.InsertEvent(
+            connection, transaction, contributionId, actorId, actorName, eventType, detail, occurredAt, ct);
 }
