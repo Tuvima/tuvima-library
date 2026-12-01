@@ -3116,7 +3116,16 @@ public sealed partial class PlaybackSessionController
         }
 
         _measuredConnectionMbps = megabitsPerSecond;
+        _measuredConnectionAt = DateTimeOffset.UtcNow;
     }
+
+    // A measurement is trusted for a while only: after that the next start asks for the full picture again, so a connection that
+    // recovered is not held to a smaller picture for the rest of the session (a slow one is simply measured again).
+    private static readonly TimeSpan MeasuredConnectionTrustedFor = TimeSpan.FromMinutes(15);
+    private DateTimeOffset _measuredConnectionAt;
+
+    private double? TrustedMeasuredConnectionMbps =>
+        _measuredConnectionMbps is { } measured && DateTimeOffset.UtcNow - _measuredConnectionAt < MeasuredConnectionTrustedFor ? measured : null;
 
     private const double MinMeasuredConnectionMbps = 0.1;
     private const double MaxMeasuredConnectionMbps = 100_000;
@@ -3125,7 +3134,7 @@ public sealed partial class PlaybackSessionController
     {
         ConnectionPath = _clientContext.ConnectionPath,
         RemoteConnectivityProvider = _clientContext.RemoteConnectivityProvider,
-        EstimatedBandwidthMbps = _measuredConnectionMbps ?? _clientContext.EstimatedBandwidthMbps,
+        EstimatedBandwidthMbps = TrustedMeasuredConnectionMbps ?? _clientContext.EstimatedBandwidthMbps,
         LatencyMs = _clientContext.LatencyMs,
         RoomId = _clientContext.RoomId,
     };
