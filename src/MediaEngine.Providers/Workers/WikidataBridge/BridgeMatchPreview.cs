@@ -1,16 +1,49 @@
 using MediaEngine.Domain;
-using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Adapters;
+using MediaEngine.Providers.Contracts;
+using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Models;
+using static MediaEngine.Providers.Workers.WikidataBridge.BridgeLookupHints;
+using static MediaEngine.Providers.Workers.WikidataBridge.BridgeResolutionRules;
 
-namespace MediaEngine.Providers.Workers;
+namespace MediaEngine.Providers.Workers.WikidataBridge;
 
-public sealed partial class WikidataBridgeWorker
+/// <summary>The editor's read-only preview of what the Wikidata stage would match, run through the same lookup request.</summary>
+public sealed class BridgeMatchPreview
 {
+    private readonly IEnumerable<IExternalMetadataProvider> _providers;
+    private readonly IIdentityJobRepository _jobRepo;
+    private readonly IWorkRepository _workRepo;
+    private readonly IBridgeIdRepository _bridgeIdRepo;
+    private readonly ICanonicalValueRepository _canonicalRepo;
+    private readonly BridgeIdHelper _bridgeIdHelper;
+    private readonly BridgeResolutionSettings _settings;
+    private readonly IRetailMatchScoringService _retailMatchScoring;
+
+    public BridgeMatchPreview(
+        IEnumerable<IExternalMetadataProvider> providers,
+        IIdentityJobRepository jobRepo,
+        IWorkRepository workRepo,
+        IBridgeIdRepository bridgeIdRepo,
+        ICanonicalValueRepository canonicalRepo,
+        BridgeIdHelper bridgeIdHelper,
+        BridgeResolutionSettings settings,
+        IRetailMatchScoringService retailMatchScoring)
+    {
+        _providers = providers;
+        _jobRepo = jobRepo;
+        _workRepo = workRepo;
+        _bridgeIdRepo = bridgeIdRepo;
+        _canonicalRepo = canonicalRepo;
+        _bridgeIdHelper = bridgeIdHelper;
+        _settings = settings;
+        _retailMatchScoring = retailMatchScoring;
+    }
+
     /// <summary>
     /// Runs an entity-scoped, read-only preview through the exact Stage 2 resolver used by
     /// automatic ingestion. The editor may override evidence, but it does not use the
@@ -70,7 +103,7 @@ public sealed partial class WikidataBridgeWorker
         var canonicals = CollectScopedCanonicalsForResolution(entityId, lineage, allCanonicals);
         bridgeIds = MergeCanonicalBridgeIdsForResolution(entityId, mediaType, lineage, bridgeIds, canonicals);
         var resolutionScope = ResolveBridgeResolutionScope(mediaType);
-        bridgeIds = OrderBridgeIdsForResolution(mediaType, resolutionScope, bridgeIds);
+        bridgeIds = _settings.OrderBridgeIdsForResolution(mediaType, resolutionScope, bridgeIds);
 
         var bridgeDict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var wikidataProps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -117,7 +150,7 @@ public sealed partial class WikidataBridgeWorker
             }
         }
 
-        var ctx = new JobContext(
+        var ctx = new BridgeJobContext(
             job,
             mediaType,
             bridgeIds,
@@ -135,7 +168,7 @@ public sealed partial class WikidataBridgeWorker
             hints.IssueNumber);
 
         var result = await reconAdapter.ResolveAsync(
-            BuildResolveRequest(ctx, $"preview:{entityId:N}"), ct).ConfigureAwait(false);
+            _settings.BuildResolveRequest(ctx, $"preview:{entityId:N}"), ct).ConfigureAwait(false);
 
         var ranked = result.RankedBridgeCandidates
             .GroupBy(candidate => candidate.Qid, StringComparer.OrdinalIgnoreCase)

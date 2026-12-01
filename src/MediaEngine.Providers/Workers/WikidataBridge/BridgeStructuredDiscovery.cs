@@ -1,15 +1,23 @@
-using MediaEngine.Domain.Capabilities;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Providers.Models;
 
-namespace MediaEngine.Providers.Workers;
+namespace MediaEngine.Providers.Workers.WikidataBridge;
 
-public sealed partial class WikidataBridgeWorker
+/// <summary>Records which structured discovery fields Wikidata answered for an item, one capability row per field.</summary>
+public sealed class BridgeStructuredDiscovery
 {
-    private async Task MarkStructuredDiscoveryObservedAsync(
+    private readonly IEntityCapabilityStateRepository _capabilityStates;
+
+    public BridgeStructuredDiscovery(
+        IEntityCapabilityStateRepository capabilityStates)
+    {
+        _capabilityStates = capabilityStates;
+    }
+
+    internal async Task MarkStructuredDiscoveryObservedAsync(
         Guid assetId,
         WorkLineage? lineage,
         MediaType mediaType,
