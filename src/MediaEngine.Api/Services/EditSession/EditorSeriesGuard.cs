@@ -1,7 +1,7 @@
-using Dapper;
 using MediaEngine.Application.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.EditSession;
 
 namespace MediaEngine.Api.Services.EditSession;
 
@@ -37,7 +37,7 @@ public sealed class EditorSeriesGuard(IDatabaseConnection db, IMediaEditorNaviga
     private bool CanBeASeries(Guid workId)
     {
         using var connection = db.CreateConnection();
-        var mediaType = connection.ExecuteScalar<string?>("SELECT media_type FROM works WHERE id = @id;", new { id = GuidSql.ToBlob(workId) });
+        var mediaType = EditorSeriesReadRepository.QueryMediaType(connection, workId);
         return mediaType is not null && SeriesMediaTypes.Contains(mediaType);
     }
 }
