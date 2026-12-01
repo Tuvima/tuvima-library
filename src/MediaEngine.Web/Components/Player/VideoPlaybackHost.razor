@@ -1664,6 +1664,12 @@
     private async Task RestoreVideoAsync()
     {
         if (!Playback.HasQueue || !Playback.IsVideoMode) return;
+        // A film remembered across a page reload has no stream yet: the player page loads it, which is the person asking to watch it.
+        if (Playback.RestoredVideoNeedsStart && Playback.CurrentItem?.WorkId is Guid restoredWork && restoredWork != Guid.Empty)
+        {
+            Nav.NavigateTo($"/watch/player/{restoredWork:D}");
+            return;
+        }
         _restoringFromPictureInPicture = true;
         try { await JS.InvokeVoidAsync("listenPlayback.exitPictureInPicture"); }
         finally { _restoringFromPictureInPicture = false; }
