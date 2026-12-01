@@ -1,4 +1,3 @@
-using Dapper;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Contracts;
@@ -39,19 +38,6 @@ public sealed class AudiobookChapterNamingService(
     private async Task<bool> OwnsAudiobookAssetAsync(Guid workId, Guid assetId, CancellationToken ct)
     {
         using var connection = db.CreateConnection();
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            """
-            SELECT EXISTS (
-                SELECT 1
-                FROM works w
-                INNER JOIN editions e ON e.work_id = w.id
-                INNER JOIN media_assets ma ON ma.edition_id = e.id
-                WHERE w.id = @workId
-                  AND ma.id = @assetId
-                  AND LOWER(w.media_type) IN ('audiobook', 'audiobooks', 'audio')
-            );
-            """,
-            new { workId, assetId },
-            cancellationToken: ct));
+        return await AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync(connection, workId, assetId, ct);
     }
 }

@@ -48,6 +48,7 @@ public sealed class PlayerEndpointRouteTests
         var schema = File.ReadAllText(GetRepoFilePath("src/MediaEngine.Storage/Schema/schema.snapshot.sql"));
         var repositorySource = File.ReadAllText(GetRepoFilePath("src/MediaEngine.Storage/Playback/PlayerSessionRepository.cs"));
         var serviceSource = File.ReadAllText(GetRepoFilePath("src/MediaEngine.Api/Services/Playback/PlayerService.cs"));
+        var playableWorkSource = File.ReadAllText(GetRepoFilePath("src/MediaEngine.Storage/Playback/PlayerPlayableWorkReadRepository.cs"));
 
         Assert.Contains("CREATE TABLE player_sessions", schema, StringComparison.Ordinal);
         Assert.Contains("CREATE TABLE player_queue_items", schema, StringComparison.Ordinal);
@@ -75,9 +76,10 @@ public sealed class PlayerEndpointRouteTests
         Assert.Contains("StaleSessionWindow", serviceSource, StringComparison.Ordinal);
         Assert.Contains("position_seconds", serviceSource, StringComparison.Ordinal);
         Assert.Contains("ProgressPct = Math.Clamp(progressPct, 0, 100)", serviceSource, StringComparison.Ordinal);
-        Assert.Contains("'music', 'audiobooks', 'audiobook', 'audio',", serviceSource, StringComparison.Ordinal);
-        Assert.Contains("'movie', 'movies', 'film', 'films'", serviceSource, StringComparison.Ordinal);
-        Assert.Contains("'tv', 'television', 'tvepisode', 'episode'", serviceSource, StringComparison.Ordinal);
+        Assert.Contains("'music', 'audiobooks', 'audiobook', 'audio',", playableWorkSource, StringComparison.Ordinal);
+        Assert.Contains("'movie', 'movies', 'film', 'films'", playableWorkSource, StringComparison.Ordinal);
+        Assert.Contains("'tv', 'television', 'tvepisode', 'episode'", playableWorkSource, StringComparison.Ordinal);
+        Assert.Contains("PlayerPlayableWorkReadRepository.QueryPlayableWork(conn, workId, allowedAsset.Value, profileId)", serviceSource, StringComparison.Ordinal);
         Assert.Contains("PlayerQueueMutationItemDto", serviceSource, StringComparison.Ordinal);
         Assert.Contains("requested.PositionSeconds", serviceSource, StringComparison.Ordinal);
         Assert.Contains("StartIndex", serviceSource, StringComparison.Ordinal);
