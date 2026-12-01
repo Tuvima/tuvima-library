@@ -110,15 +110,20 @@ public sealed class CollectionDisplayWorkRow
 /// </summary>
 public static class CollectionCatalogReadRepository
 {
-    public static Task<int> CountSongsAsync(IDbConnection conn, Guid sourceWorkId, CancellationToken ct) => Task.FromResult<int>(conn.ExecuteScalar<int>(new CommandDefinition(
+    public static Task<int> CountSongsAsync(IDbConnection conn, Guid sourceWorkId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<int>(conn.ExecuteScalar<int>(new CommandDefinition(
             "-- readiness: an id lookup of one work the caller already named\nSELECT COUNT(*) FROM works WHERE id = @sourceWorkId AND media_type = 'Music' AND work_kind <> 'parent';",
             new { sourceWorkId },
             cancellationToken: ct)));
+    }
 
     /// <summary>The album and duration values of the given works and files.</summary>
     public static Task<IEnumerable<SongValueRow>> QuerySongValuesAsync(
         IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var ids = chunk.Select(GuidSql.ToBlob).ToArray();
         return Task.FromResult<IEnumerable<SongValueRow>>(conn.Query<SongValueRow>(new CommandDefinition(
             """
@@ -135,6 +140,7 @@ public static class CollectionCatalogReadRepository
     public static Task<IEnumerable<SongParentRow>> QuerySongParentsAsync(
         IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var ids = chunk.Select(GuidSql.ToBlob).ToArray();
         return Task.FromResult<IEnumerable<SongParentRow>>(conn.Query<SongParentRow>(new CommandDefinition(
             "-- readiness: the album work and kind of works the page already lists\nSELECT w.id AS WorkId, w.parent_work_id AS ParentWorkId, w.work_kind AS WorkKind FROM works w WHERE w.id IN @Ids;",
@@ -144,7 +150,10 @@ public static class CollectionCatalogReadRepository
 
     /// <summary>The album name kept on the album work of songs a page already lists.</summary>
     public static Task<IEnumerable<SongValueRow>> QueryAlbumValuesAsync(
-        IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct) => Task.FromResult<IEnumerable<SongValueRow>>(conn.Query<SongValueRow>(new CommandDefinition(
+        IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IEnumerable<SongValueRow>>(conn.Query<SongValueRow>(new CommandDefinition(
             """
             -- readiness: reads the album name kept on the album work of songs the page already lists
             SELECT cv.entity_id AS EntityId, cv.key AS Key, CAST(cv.value AS TEXT) AS Value
@@ -153,10 +162,14 @@ public static class CollectionCatalogReadRepository
             """,
             new { Ids = chunk.Select(GuidSql.ToBlob).ToArray() },
             cancellationToken: ct)));
+    }
 
     /// <summary>The given works and every ancestor of them.</summary>
     public static Task<IEnumerable<CollectionDisplayWorkRow>> QueryWorksWithAncestorsAsync(
-        IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct) => Task.FromResult<IEnumerable<CollectionDisplayWorkRow>>(conn.Query<CollectionDisplayWorkRow>(new CommandDefinition(
+        IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IEnumerable<CollectionDisplayWorkRow>>(conn.Query<CollectionDisplayWorkRow>(new CommandDefinition(
             """
             -- readiness: ancestors of works whose ids come from Ready-gated reads
             WITH RECURSIVE ancestors(WorkId, ParentId) AS (
@@ -172,10 +185,14 @@ public static class CollectionCatalogReadRepository
             """,
             new { WorkIds = chunk.Select(GuidSql.ToBlob).ToArray() },
             cancellationToken: ct)));
+    }
 
     /// <summary>The display root of each given work.</summary>
     public static Task<IEnumerable<CollectionDisplayWorkRow>> QueryFoldedRootsAsync(
-        IDbConnection conn, IReadOnlyCollection<Guid> chunk, bool songsAreMembers, CancellationToken ct) => Task.FromResult<IEnumerable<CollectionDisplayWorkRow>>(conn.Query<CollectionDisplayWorkRow>(new CommandDefinition(
+        IDbConnection conn, IReadOnlyCollection<Guid> chunk, bool songsAreMembers, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IEnumerable<CollectionDisplayWorkRow>>(conn.Query<CollectionDisplayWorkRow>(new CommandDefinition(
             """
             -- readiness: turns work ids into their display roots; the ids come from Ready-gated reads
             SELECT w.id AS SourceWorkId,
@@ -192,11 +209,13 @@ public static class CollectionCatalogReadRepository
             """,
             new { WorkIds = chunk.Select(GuidSql.ToBlob).ToArray(), SongsAreMembers = songsAreMembers ? 1 : 0 },
             cancellationToken: ct)));
+    }
 
     /// <summary>The given works that are, or have below them, a visible, Ready, non-Vault owned file.</summary>
     public static Task<IEnumerable<CollectionDisplayWorkRow>> QueryOwnedRootsAsync(
         IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         return Task.FromResult<IEnumerable<CollectionDisplayWorkRow>>(conn.Query<CollectionDisplayWorkRow>(new CommandDefinition(
             $"""
@@ -227,6 +246,7 @@ public static class CollectionCatalogReadRepository
     /// <summary>Every work that has a visible, Ready, non-Vault owned file.</summary>
     public static Task<List<Guid>> QueryOwnedLeafWorkIdsAsync(IDbConnection conn, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         return Task.FromResult<List<Guid>>((conn.Query<CollectionDisplayWorkRow>(new CommandDefinition(
             $"""
@@ -242,16 +262,23 @@ public static class CollectionCatalogReadRepository
     }
 
     /// <summary>The parent of every work that has one.</summary>
-    public static Task<Dictionary<Guid, Guid?>> QueryWorkParentsAsync(IDbConnection conn, CancellationToken ct) => Task.FromResult<Dictionary<Guid, Guid?>>((conn.Query<WorkParentRow>(new CommandDefinition(
+    public static Task<Dictionary<Guid, Guid?>> QueryWorkParentsAsync(IDbConnection conn, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<Dictionary<Guid, Guid?>>((conn.Query<WorkParentRow>(new CommandDefinition(
             """
             -- readiness: parent links only; the owned leaves above are already Ready-gated
             SELECT id AS WorkId, parent_work_id AS ParentId FROM works WHERE parent_work_id IS NOT NULL;
             """,
             cancellationToken: ct))).ToDictionary(row => row.WorkId, row => row.ParentId));
+    }
 
     /// <summary>The media type and year of the given works.</summary>
     public static Task<IEnumerable<CollectionMediaMetadataRow>> QueryMediaMetadataAsync(
-        IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct) => Task.FromResult<IEnumerable<CollectionMediaMetadataRow>>(conn.Query<CollectionMediaMetadataRow>(new CommandDefinition(
+        IDbConnection conn, IReadOnlyCollection<Guid> chunk, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IEnumerable<CollectionMediaMetadataRow>>(conn.Query<CollectionMediaMetadataRow>(new CommandDefinition(
             """
             -- readiness: type and year of works whose ids come from Ready-gated reads
             SELECT w.media_type AS MediaType,
@@ -269,10 +296,14 @@ public static class CollectionCatalogReadRepository
             """,
             new { WorkIds = chunk.Select(GuidSql.ToBlob).ToArray() },
             cancellationToken: ct)));
+    }
 
     /// <summary>The display roots of the given works (one list parameter, however many ids).</summary>
     public static Task<List<CollectionDisplayWorkRow>> QueryDisplayRootsAsync(
-        IDbConnection conn, IReadOnlyCollection<Guid> workIds, CancellationToken ct) => Task.FromResult<List<CollectionDisplayWorkRow>>((conn.Query<CollectionDisplayWorkRow>(new CommandDefinition(
+        IDbConnection conn, IReadOnlyCollection<Guid> workIds, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<List<CollectionDisplayWorkRow>>((conn.Query<CollectionDisplayWorkRow>(new CommandDefinition(
             $"""
             -- readiness: turns work ids into their display roots; the ids come from Ready-gated reads
             WITH RECURSIVE source_roots(SourceWorkId, RootWorkId, RootMediaType) AS (
@@ -325,6 +356,7 @@ public static class CollectionCatalogReadRepository
             """,
             new { WorkIds = GuidSql.ToJsonHexArray(workIds) },
             cancellationToken: ct))).ToList());
+    }
 
     /// <summary>The item rows of the given display works for one collection.</summary>
     public static Task<IEnumerable<GeneratedCollectionItemRow>> QueryGeneratedItemsAsync(
@@ -334,6 +366,7 @@ public static class CollectionCatalogReadRepository
         IReadOnlySet<Guid>? allowedMemberIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         return Task.FromResult<IEnumerable<GeneratedCollectionItemRow>>(conn.Query<GeneratedCollectionItemRow>(new CommandDefinition(
@@ -470,6 +503,7 @@ public static class CollectionCatalogReadRepository
         IReadOnlySet<Guid>? allowedMemberIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         return Task.FromResult<List<CollectionArtworkItemRow>>((conn.Query<CollectionArtworkItemRow>(new CommandDefinition(

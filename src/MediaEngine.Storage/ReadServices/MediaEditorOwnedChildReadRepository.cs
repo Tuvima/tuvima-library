@@ -30,8 +30,10 @@ public sealed record OwnedChildQuery(
 public static class MediaEditorOwnedChildReadRepository
 {
     public static List<OwnedChildRow> QueryRowsForAssets(
-        IDbConnection connection, IDbTransaction? transaction, IReadOnlyCollection<Guid> assetIds, CancellationToken ct) =>
-        connection.Query<OwnedChildRow>(new CommandDefinition("""
+        IDbConnection connection, IDbTransaction? transaction, IReadOnlyCollection<Guid> assetIds, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.Query<OwnedChildRow>(new CommandDefinition("""
             SELECT ma.id AS AssetId, e.id AS EditionId, w.id AS WorkId,
                    w.parent_work_id AS ParentWorkId,
                    COALESCE(grandparent.id, parent.id, w.id) AS RootWorkId,
@@ -49,9 +51,13 @@ public static class MediaEditorOwnedChildReadRepository
               AND ma.is_orphaned = 0 AND w.ownership = 'Owned';
             """, new { assetIds = assetIds.Select(GuidSql.ToBlob).ToArray() },
             transaction, cancellationToken: ct)).ToList();
+    }
 
     public static Task<List<TRow>> QueryAccessSegmentsAsync<TRow>(
-        IDbConnection connection, Guid parentWorkId, CancellationToken ct) => Task.FromResult<List<TRow>>((connection.Query<TRow>(new CommandDefinition("""
+        IDbConnection connection, Guid parentWorkId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<List<TRow>>((connection.Query<TRow>(new CommandDefinition("""
             WITH RECURSIVE work_tree(id) AS (
                 SELECT @parentWorkId
                 UNION ALL
@@ -67,6 +73,7 @@ public static class MediaEditorOwnedChildReadRepository
               AND ma.library_id IS NOT NULL
             GROUP BY ma.library_id, w.media_type;
             """, new { parentWorkId }, cancellationToken: ct))).ToList());
+    }
 
     public static Guid? ResolveRootWorkId(IDbConnection connection, IDbTransaction? transaction, Guid resolvedParentWorkId) =>
         connection.QueryFirstOrDefault<Guid?>("""
@@ -100,8 +107,11 @@ public static class MediaEditorOwnedChildReadRepository
         connection.QuerySingle<int>(BuildCountSql(), Parameters(query), transaction);
 
     public static List<OwnedChildRow> QueryOwnedChildRows(
-        IDbConnection connection, IDbTransaction? transaction, OwnedChildQuery query, CancellationToken ct) =>
-        connection.Query<OwnedChildRow>(new CommandDefinition(BuildRowsSql(), Parameters(query), transaction, cancellationToken: ct)).ToList();
+        IDbConnection connection, IDbTransaction? transaction, OwnedChildQuery query, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.Query<OwnedChildRow>(new CommandDefinition(BuildRowsSql(), Parameters(query), transaction, cancellationToken: ct)).ToList();
+    }
 
     // The statement's parameter names are lower-case; Dapper matches them to property names exactly.
     private static object Parameters(OwnedChildQuery query) => new
@@ -124,8 +134,10 @@ public static class MediaEditorOwnedChildReadRepository
 
     public static List<IdentityPiece> QueryIdentityPieces(
         IDbConnection connection, IDbTransaction? transaction, IReadOnlyCollection<Guid> entityIds,
-        IReadOnlyList<string> identityKeys, CancellationToken ct) =>
-        connection.Query<IdentityPiece>(new CommandDefinition("""
+        IReadOnlyList<string> identityKeys, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.Query<IdentityPiece>(new CommandDefinition("""
             SELECT entity_id AS EntityId, 'canonical' AS Kind,
                    key AS IdentityKey, value AS IdentityValue
             FROM canonical_values
@@ -137,6 +149,7 @@ public static class MediaEditorOwnedChildReadRepository
             WHERE entity_id IN @idBlobs;
             """, new { idBlobs = entityIds.Select(GuidSql.ToBlob).ToArray(), identityKeys },
             transaction, cancellationToken: ct)).ToList();
+    }
 
     private static string BuildCountSql() => $"""
         WITH RECURSIVE work_tree(id, parent_work_id, depth) AS (

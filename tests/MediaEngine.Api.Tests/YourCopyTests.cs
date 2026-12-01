@@ -10,6 +10,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Tests;
 

@@ -30,6 +30,7 @@ public static class DetailContributorReadRepository
         IReadOnlyList<Guid>? authorizedAssetIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<OwnedFormatRow>>(conn.Query<OwnedFormatRow>(new CommandDefinition(
             """
             SELECT e.id AS EditionId,
@@ -64,6 +65,7 @@ public static class DetailContributorReadRepository
     /// <summary>A Work with the top Work above it and its first file, the records that carry its credits.</summary>
     public static Task<ContributorTargetRow?> FindContributorTargetAsync(IDbConnection conn, Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<ContributorTargetRow?>(conn.QueryFirstOrDefault<ContributorTargetRow>(new CommandDefinition(
             """
             -- readiness: detail page of one item opened by id
@@ -85,6 +87,7 @@ public static class DetailContributorReadRepository
     /// <summary>The claims that name the contributors of one field of an item, in the order they were made.</summary>
     public static Task<IEnumerable<ContributorClaimRow>> QueryContributorClaimsAsync(IDbConnection conn, Guid entityId, string canonicalArrayKey, string qidKey, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<ContributorClaimRow>>(conn.Query<ContributorClaimRow>(new CommandDefinition(
             """
             SELECT mc.rowid       AS RowNumber,
@@ -103,6 +106,7 @@ public static class DetailContributorReadRepository
     /// <summary>The people (among the given ids) whose details are still being gathered: no enrichment yet and work still queued or running for a file they are credited on.</summary>
     public static IEnumerable<Guid> QueryPeopleStillUpdating(IDbConnection conn, byte[][] ids, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return conn.Query<Guid>(new CommandDefinition("""
             SELECT DISTINCT p.id FROM persons p
             WHERE p.id IN @ids AND p.enriched_at IS NULL AND EXISTS (

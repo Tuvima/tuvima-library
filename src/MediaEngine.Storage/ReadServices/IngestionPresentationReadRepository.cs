@@ -168,6 +168,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
         bool eligibleOnly,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var eligibilityFilter = eligibleOnly ? "AND HasPrimaryCover = 1 AND ActivityRank < 3" : string.Empty;
         using var conn = db.CreateConnection();
         return Task.FromResult<List<PresentationGroupKeyRow>>((conn.Query<PresentationGroupKeyRow>(new CommandDefinition($"""
@@ -195,6 +196,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
         bool addedOnly,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var searchFilter = string.IsNullOrWhiteSpace(search) ? "" : $"AND {HistorySearchSql}";
         var laneFilter = lane switch
         {
@@ -291,6 +293,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
         IReadOnlyCollection<string> bypassIdentityLibraryIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var addedFilter = addedOnly ? $"AND {AddedAtSql} IS NOT NULL" : "";
         var groupIdHexes = groupIds.Select(GuidHex).ToArray();
         var selectedGroups = groupIdHexes.Length > 0
@@ -382,6 +385,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
         Guid[] entityIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         return Task.FromResult<List<PresentationOperationRow>>((conn.Query<PresentationOperationRow>(new CommandDefinition("""
             SELECT entity_id AS EntityId, operation_type AS OperationType,
@@ -410,6 +414,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
     // One row per media type; the snapshot's totals are their sums.
     public Task<IReadOnlyList<CurrentGroupFacts>> ReadCurrentGroupFactsAsync(DateTimeOffset? periodStart, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         return Task.FromResult<IReadOnlyList<CurrentGroupFacts>>((conn.Query<CurrentGroupFacts>(new CommandDefinition($"""
             WITH {LiveScopeCtes(withRanking: false)}
@@ -431,6 +436,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
         DateTimeOffset tomorrowStart,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return Task.FromResult<HistoryAggregateFacts>(conn.QuerySingle<HistoryAggregateFacts>(new CommandDefinition($"""
             WITH {LatestLogsCte},
             scoped AS (
@@ -459,6 +465,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
 
     public Task<CurrentOperationFacts> ReadCurrentOperationFactsAsync(string staleBefore, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         return Task.FromResult<CurrentOperationFacts>(conn.QuerySingle<CurrentOperationFacts>(new CommandDefinition($"""
             SELECT
@@ -479,6 +486,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
     // Finished rows are filtered inside each inner SELECT so they never reach the type lookup or the union.
     public Task<IReadOnlyList<CurrentOperationTypeFacts>> ReadCurrentOperationFactsByTypeAsync(string staleBefore, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         return Task.FromResult<IReadOnlyList<CurrentOperationTypeFacts>>((conn.Query<CurrentOperationTypeFacts>(new CommandDefinition($"""
             SELECT MediaType,
@@ -512,6 +520,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
 
     public Task<List<BackgroundWorkRow>> ReadBackgroundWorkRowsAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         return Task.FromResult<List<BackgroundWorkRow>>((conn.Query<BackgroundWorkRow>(new CommandDefinition($"""
             SELECT operation_type AS OperationType, COUNT(*) AS Total
@@ -528,6 +537,7 @@ public sealed class IngestionPresentationReadRepository(IDatabaseConnection db)
         IReadOnlyCollection<string> canonicalShownTypes,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         // The number the Needs Review list shows: Wikidata-only items (matched, only the Wikidata link missing) are neither listed nor counted.
         return Task.FromResult<int>(conn.ExecuteScalar<int>(new CommandDefinition($"""

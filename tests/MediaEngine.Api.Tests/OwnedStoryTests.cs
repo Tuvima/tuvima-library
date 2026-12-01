@@ -2,6 +2,7 @@ using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Tests;
 

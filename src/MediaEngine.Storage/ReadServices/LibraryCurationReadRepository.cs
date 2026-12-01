@@ -63,6 +63,7 @@ public static class LibraryCurationReadRepository
     /// <summary>The selected id is a work or a media asset; either way the batch edits the work's presentation overrides.</summary>
     public static List<LibraryCurationSelectedRow> FindSelectedWorks(IDbConnection conn, Guid[] ids, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return QueryByIds<LibraryCurationSelectedRow>(conn, ids, values =>
             $"""
             WITH requested(input_id) AS (VALUES {values})
@@ -84,6 +85,7 @@ public static class LibraryCurationReadRepository
     /// <summary>The chain above each work, nearest first, for values a work shows from its show, season or album.</summary>
     public static List<LibraryCurationAncestorRow> FindAncestors(IDbConnection conn, Guid[] workIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return QueryByIds<LibraryCurationAncestorRow>(conn, workIds, values =>
             $"""
             WITH RECURSIVE requested(input_id) AS (VALUES {values}),
@@ -103,6 +105,7 @@ public static class LibraryCurationReadRepository
     /// <summary>Every record that can carry a value for a work: the work, its editions and their files.</summary>
     public static List<LibraryCurationOwnerRow> FindOwners(IDbConnection conn, Guid[] workIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return QueryByIds<LibraryCurationOwnerRow>(conn, workIds, values =>
             $"""
             WITH requested(input_id) AS (VALUES {values})
@@ -122,6 +125,7 @@ public static class LibraryCurationReadRepository
     /// <summary>Stored presentation overrides. SQLite reads the JSON, so a malformed document simply has no entries.</summary>
     public static List<LibraryCurationOverrideRow> ReadOverrides(IDbConnection conn, Guid[] workIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return QueryByIds<LibraryCurationOverrideRow>(conn, workIds, values =>
             $"""
             WITH requested(input_id) AS (VALUES {values})
@@ -136,6 +140,7 @@ public static class LibraryCurationReadRepository
     /// <summary>The multi-valued provider data on those records for the wanted fields.</summary>
     public static List<LibraryCurationValueRow> ReadArrayValues(IDbConnection conn, Guid[] ownerIds, string[] wantedKeys, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return QueryByIds<LibraryCurationValueRow>(conn, ownerIds, values =>
             $"""
             WITH requested(input_id) AS (VALUES {values})
@@ -149,6 +154,7 @@ public static class LibraryCurationReadRepository
     /// <summary>The single-valued provider data on those records for the wanted fields.</summary>
     public static List<LibraryCurationValueRow> ReadScalarValues(IDbConnection conn, Guid[] ownerIds, string[] wantedKeys, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return QueryByIds<LibraryCurationValueRow>(conn, ownerIds, values =>
             $"""
             WITH requested(input_id) AS (VALUES {values})
@@ -162,6 +168,7 @@ public static class LibraryCurationReadRepository
     /// <summary>The given ids that are an Edition, a collection or a person rather than a title.</summary>
     public static List<LibraryCurationIdRow> FindNonTitleIds(IDbConnection conn, Guid[] ids, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return QueryByIds<LibraryCurationIdRow>(conn, ids, values =>
             $"""
             WITH requested(input_id) AS (VALUES {values})

@@ -53,6 +53,7 @@ public sealed class ViewerAccessGuardrailTests
         ["src/MediaEngine.Api/Services/ReadServices/LinkedPersonVisibility.cs"] = ("viewer-catalogue", "people reached through a link are shown only when the viewer could open them"),
         ["src/MediaEngine.Api/Endpoints/PersonEndpoints.cs"] = ("viewer-catalogue", "asks the access service for the catalogue and passes it on"),
         ["src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs"] = ("viewer-scoped", "credits are kept only for files of the authorized works list"),
+        ["src/MediaEngine.Storage/Display/ContributorShelfReadRepository.cs"] = ("caller-scoped", "raw primary credits for the contributor shelves in ContributorShelfReadService.cs, which keeps only the credits of files on the viewer's authorized works list"),
         ["src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"] = ("vault-predicate", "raw reads carry the Vault predicate; grouped reads are scoped by the viewer's work ids"),
         ["src/MediaEngine.Storage/ReadServices/ArtworkLibraryReadRepository.cs"] = ("vault-predicate", "artwork library (administrators): counts and people carry the Vault predicate"),
         ["src/MediaEngine.Storage/Details/DetailCollectionReadRepository.cs"] = ("vault-predicate", "the albums offered under an artist carry the Vault predicate"),
@@ -86,16 +87,21 @@ public sealed class ViewerAccessGuardrailTests
 
     private static readonly string[] CreditRecords = ["primary_person_media_credits", "person_media_links"];
 
+    // The Storage blueprints that read raw primary credits with no Vault filter of their own (mechanism "caller-scoped"), each with the mechanism
+    // every file that names it must be reviewed under. Naming one is reading credits: a file that names it must be a reviewed reader, and each must
+    // keep only what the viewer may see (by the viewer's catalogue, or by the viewer-aware works list).
+    private static readonly Dictionary<string, string> CallerScopedCreditReaders = new(StringComparer.Ordinal)
+    {
+        ["PersonLinkReadRepository"] = "viewer-catalogue",
+        ["ContributorShelfReadRepository"] = "viewer-scoped",
+    };
+
     private static readonly string[] PeopleReads =
     [
         "GetPresenceBatchAsync", "GetPresenceCreditsAsync", "GetCreditedFilesAsync", "IPersonPresenceReadService", "IPersonAssetScopeReadService",
         "PersonPresenceReadService", "PersonAssetScopeReadService", "GetPresenceAsync", "GetCanonicalPersonIdsAsync", "GetCanonicalRoleCountsAsync",
-        CallerScopedCreditReader,
+        .. CallerScopedCreditReaders.Keys,
     ];
-
-    // The Storage blueprint that reads raw primary credits with no Vault filter of its own (mechanism "caller-scoped"). Naming it is reading
-    // credits: a file that names it must be a reviewed reader, and each must take the viewer's catalogue.
-    private const string CallerScopedCreditReader = "PersonLinkReadRepository";
 
     // ── Routes ────────────────────────────────────────────────────────────────────────────────────
 
@@ -305,6 +311,23 @@ public sealed class ViewerAccessGuardrailTests
     }
 
     [Fact]
+    public void TheSourceScanner_FlagsACallerOfTheContributorCreditReader_ThatIsNotReviewedAsScopedByTheViewersWorksList()
+    {
+        const string reader = "src/MediaEngine.Storage/Display/ContributorShelfReadRepository.cs";
+        var offences = FindSourceOffences(
+        [
+            (reader, "FROM primary_person_media_credits"),
+            ("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", "IDisplayProjectionReadService; ContributorShelfReadRepository.QueryContributorCredits(conn, ct)"),
+            ("src/MediaEngine.Api/Endpoints/LeakyEndpoints.cs", "ContributorShelfReadRepository.QueryContributorCredits(conn, ct);"),
+            ("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; ContributorShelfReadRepository.QueryContributorCredits(conn, ct)"),
+        ]);
+
+        Assert.Contains(offences, offence => offence.Contains("LeakyEndpoints.cs", StringComparison.Ordinal) && offence.Contains("ContributorShelfReadRepository.cs", StringComparison.Ordinal));
+        Assert.Contains(offences, offence => offence.StartsWith("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", StringComparison.Ordinal) && offence.Contains("authorized works list", StringComparison.Ordinal));
+        Assert.DoesNotContain(offences, offence => offence.StartsWith("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheRealSourceTree_IsScanned()
     {
         var files = ReadSourceFiles();
@@ -458,13 +481,17 @@ public sealed class ViewerAccessGuardrailTests
 
             if (ReviewedReaders.TryGetValue(path, out var callerScoped) && callerScoped.Mechanism == "caller-scoped")
             {
-                // Its raw credit reads are only safe when every file that calls it keeps just what the viewer's catalogue may see.
+                // Its raw credit reads are only safe when every file that calls it keeps just what the viewer may see.
+                var readerName = Path.GetFileNameWithoutExtension(path);
+                var required = CallerScopedCreditReaders.GetValueOrDefault(readerName, "viewer-catalogue");
                 foreach (var (otherPath, otherText) in all)
                 {
-                    if (otherPath != path && otherText.Contains(CallerScopedCreditReader, StringComparison.Ordinal)
-                        && !(ReviewedReaders.TryGetValue(otherPath, out var caller) && caller.Mechanism == "viewer-catalogue"))
+                    if (otherPath != path && otherText.Contains(readerName, StringComparison.Ordinal)
+                        && !(ReviewedReaders.TryGetValue(otherPath, out var caller) && caller.Mechanism == required))
                     {
-                        offences.Add($"{otherPath} calls {path}, which reads raw credits with no Vault filter, but is not reviewed as taking the viewer's catalogue");
+                        offences.Add(required == "viewer-catalogue"
+                            ? $"{otherPath} calls {path}, which reads raw credits with no Vault filter, but is not reviewed as taking the viewer's catalogue"
+                            : $"{otherPath} calls {path}, which reads raw credits with no Vault filter, but is not reviewed as scoped by the viewer's authorized works list");
                     }
                 }
             }

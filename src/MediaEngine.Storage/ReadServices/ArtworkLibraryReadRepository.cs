@@ -82,17 +82,21 @@ public static class ArtworkLibraryReadRepository
 {
     /// <summary>The Works and people with their artwork counts, narrowed by kind and artwork type.</summary>
     public static List<ArtworkLibraryRow> ReadBaseRows(
-        System.Data.IDbConnection connection, string? entityKind, string? artworkType, CancellationToken ct) =>
-        connection.Query<ArtworkLibraryRow>(new CommandDefinition(BaseSql, new
+        System.Data.IDbConnection connection, string? entityKind, string? artworkType, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.Query<ArtworkLibraryRow>(new CommandDefinition(BaseSql, new
         {
             EntityKind = entityKind,
             ArtworkType = artworkType,
         }, cancellationToken: ct)).AsList();
+    }
 
     /// <summary>The Universes (optionally narrowed by a name search) with the artwork each holds.</summary>
     public static List<UniverseArtworkRow> ReadUniverseRows(
         System.Data.IDbConnection connection, string? search, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return connection.Query<UniverseArtworkRow>(new CommandDefinition($"""
             SELECT collection.id AS EntityId,
                    collection.display_name AS DisplayTitle,
@@ -127,6 +131,7 @@ public static class ArtworkLibraryReadRepository
     public static List<UniverseEntityArtworkRow> ReadUniverseEntityRows(
         System.Data.IDbConnection connection, string universeQid, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         return connection.Query<UniverseEntityArtworkRow>(new CommandDefinition("""
             SELECT entity.id AS EntityId,
                    entity.label AS DisplayTitle,
@@ -157,6 +162,7 @@ public static class ArtworkLibraryReadRepository
         IReadOnlyCollection<Guid> entityIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (entityIds.Count == 0)
         {
             return [];
@@ -189,6 +195,7 @@ public static class ArtworkLibraryReadRepository
         IReadOnlyCollection<Guid> collectionIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (collectionIds.Count == 0)
         {
             return [];
@@ -231,6 +238,7 @@ public static class ArtworkLibraryReadRepository
         string? search,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(search))
         {
             return new HashSet<Guid>();

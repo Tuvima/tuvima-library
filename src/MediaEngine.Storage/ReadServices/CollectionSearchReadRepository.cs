@@ -28,6 +28,7 @@ public sealed class CollectionSearchReadRepository(IDatabaseConnection db)
 {
     public Task<List<CollectionSearchRow>> ReadMatchesAsync(IReadOnlyCollection<Guid> matchedWorkIds, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
         // The borrowed audiobook year is worked out once, for the (at most 20) rows of the result page only.

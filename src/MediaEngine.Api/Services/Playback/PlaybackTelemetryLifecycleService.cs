@@ -6,6 +6,7 @@ using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Playback;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Services.Playback;
 

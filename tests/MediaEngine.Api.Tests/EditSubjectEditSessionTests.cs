@@ -9,6 +9,7 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Api.Tests;
@@ -816,7 +817,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
 
     private sealed class OneRowDisplay(Guid shelf) : Api.Services.Display.IDisplayProjectionReadService
     {
-        private readonly IReadOnlyList<Api.Services.Display.DisplayWorkRow> _rows =
+        private readonly IReadOnlyList<Storage.Display.DisplayWorkRow> _rows =
         [
             new()
             {
@@ -832,9 +833,9 @@ public sealed class EditSubjectEditSessionTests : IDisposable
             },
         ];
 
-        public Task<IReadOnlyList<Api.Services.Display.DisplayWorkRow>> LoadWorksAsync(CancellationToken ct) => Task.FromResult(_rows);
-        public Task<IReadOnlyList<Api.Services.Display.DisplayJourneyRow>> LoadStatesAsync(Guid? profileId, string? lane, CancellationToken ct) => LoadJourneyAsync(profileId, lane, ct);
-        public Task<IReadOnlyList<Api.Services.Display.DisplayJourneyRow>> LoadJourneyAsync(Guid? profileId, string? lane, CancellationToken ct) => Task.FromResult<IReadOnlyList<Api.Services.Display.DisplayJourneyRow>>([]);
+        public Task<IReadOnlyList<Storage.Display.DisplayWorkRow>> LoadWorksAsync(CancellationToken ct) => Task.FromResult(_rows);
+        public Task<IReadOnlyList<Storage.Display.DisplayJourneyRow>> LoadStatesAsync(Guid? profileId, string? lane, CancellationToken ct) => LoadJourneyAsync(profileId, lane, ct);
+        public Task<IReadOnlyList<Storage.Display.DisplayJourneyRow>> LoadJourneyAsync(Guid? profileId, string? lane, CancellationToken ct) => Task.FromResult<IReadOnlyList<Storage.Display.DisplayJourneyRow>>([]);
         public Task<IReadOnlySet<Guid>> LoadFavoriteWorkIdsAsync(Guid? profileId, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
         public Task<IReadOnlyList<Api.Services.Display.DisplayHomeCollectionRow>> LoadHomeCollectionsAsync(Guid? profileId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Api.Services.Display.DisplayHomeCollectionRow>>([]);
     }

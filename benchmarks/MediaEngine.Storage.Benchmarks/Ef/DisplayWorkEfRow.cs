@@ -1,7 +1,7 @@
 namespace MediaEngine.Storage.Benchmarks.Ef;
 
 /// <summary>
-/// EF-side twin of <c>MediaEngine.Api.Services.Display.DisplayWorkRow</c> (src/MediaEngine.Api/Services/Display/DisplayProjectionRows.cs,
+/// EF-side twin of <c>MediaEngine.Storage.Display.DisplayWorkRow</c> (src/MediaEngine.Storage/Display/DisplayProjectionRows.cs,
 /// commit 2210bc763), property for property. The only difference: <see cref="CollectionManifestTotalCount"/> is
 /// <c>int?</c>. The production type declares a non-nullable <c>int</c> for a column that is NULL for most rows;
 /// Dapper leaves default(int) in that case, whereas EF refuses to read NULL into a non-nullable property (a real port

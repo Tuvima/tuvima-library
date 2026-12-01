@@ -44,6 +44,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
     /// <summary>The characters whose name (or the name the user gave) contains the text.</summary>
     public static List<Guid> FindCharacterIdsMatching(IDbConnection conn, string query, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         // A character the profile has not reached neither matches the search nor is named beside an actor ("Plays ...").
         return (conn.Query<Guid>(new CommandDefinition(
             """
@@ -65,6 +66,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
         IReadOnlyCollection<Guid> hiddenCharacterIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         // Credits are worked out only for the files that could credit the people the text matches (never for the whole
         // library), and the files the caller may see arrive as one JSON list, not one value per file.
         var candidateAssetsCte = PersonCreditSql.CandidateAssetsCte(
@@ -159,6 +161,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
         Guid? profileId,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         // The works the caller may see arrive as one JSON list, so a library of any size stays under SQLite's value limit.
         var workIds = GuidSql.ToJsonHexArray(allowedWorkIds);
         using var conn = db.CreateConnection();
@@ -240,6 +243,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
         IReadOnlyCollection<Guid> collectionIds,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var members = conn.Query<UniversalSearchCollectionMemberRow>(new CommandDefinition(
             """

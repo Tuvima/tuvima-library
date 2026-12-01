@@ -5,6 +5,7 @@ using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
+using MediaEngine.Storage.Display;
 using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Api.Services.Playback;

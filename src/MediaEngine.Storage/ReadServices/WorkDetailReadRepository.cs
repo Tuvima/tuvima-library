@@ -57,6 +57,7 @@ public sealed class WorkDetailReadRepository(IDatabaseConnection db)
 {
     public Task<WorkDetailRows?> ReadAsync(Guid workId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var connection = db.CreateConnection();
         workId = WorkRedirects.Resolve(connection, workId);
 
