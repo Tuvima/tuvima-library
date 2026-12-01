@@ -31,7 +31,7 @@ public sealed class PlayerService
     private readonly PlayerCatalogueScope _scope;
     private readonly PlaybackTelemetryLifecycleService _telemetry;
     private readonly PlayerDeviceStateRepository _deviceStates;
-    private readonly ConcurrentDictionary<Guid, PlaybackConnectionContextDto> _connectionContexts = new();
+    private readonly ConcurrentDictionary<(Guid ProfileId, string DeviceId), PlaybackConnectionContextDto> _connectionContexts = new();
 
     public PlayerService(
         PlayerSessionRepository sessions,
@@ -187,6 +187,18 @@ public sealed class PlayerService
             ?? EmptyState(profileId, NormalizeDeviceId(request.DeviceId), NormalizeClient(request.Client));
         state = await _scope.FilterStateAsync(state, ct);
 
+        // A player that is closing names the film it showed: it stops counting as a viewer of that film, even when its place in the
+        // queue is gone. The one exception is that same film being on the shared player while the stop is for something gone: another
+        // device (or a newer start) is on the film then, perhaps paused, and its conversion must stay (issue 1477).
+        if (command == PlayerCommands.Stop && request.AssetId is { } closedAsset)
+        {
+            await _scope.RequireAssetAsync(closedAsset, ct);
+            if (ClosingPlayerLeavesItsFilm(state, request))
+            {
+                _telemetry.NotePlayerClosed(profileId, closedAsset);
+            }
+        }
+
         if (request.QueueItemId.HasValue && !state.Queue.Any(item => item.QueueItemId == request.QueueItemId))
         {
             throw new PlayerResourceDeniedException();
@@ -194,11 +206,6 @@ public sealed class PlayerService
 
         // A player that closes says which item it was showing. If that is no longer the item playing, or another device holds the shared
         // player by now, the stop is for something already gone and must not end what the other device is watching (issue 1477).
-        // A player that is closing names the film it showed: it stops counting as a viewer of that film whatever the shared player holds.
-        if (command == PlayerCommands.Stop && request.AssetId is { } closedAsset)
-        {
-            _telemetry.NotePlayerClosed(profileId, closedAsset);
-        }
 
         if (command == PlayerCommands.Stop && StopIsForSomethingGone(state, request))
         {
@@ -352,7 +359,7 @@ public sealed class PlayerService
 
         if (heartbeat.Connection is not null)
         {
-            _connectionContexts[profileId] = NormalizeConnection(heartbeat.Connection);
+            _connectionContexts[(profileId, deviceId)] = NormalizeConnection(heartbeat.Connection);
         }
         var trustedPlayerSessionId = activeSession?.SessionId ?? Guid.NewGuid();
         await _sessions.EnsureSessionAsync(profileId, trustedPlayerSessionId, deviceId, client, ct);
@@ -861,7 +868,7 @@ public sealed class PlayerService
     private async Task<PlayerStateDto> EnrichStateAsync(PlayerStateDto state, CancellationToken ct)
     {
         state = await _scope.FilterStateAsync(state, ct);
-        var connection = _connectionContexts.GetValueOrDefault(state.ProfileId) ?? new PlaybackConnectionContextDto();
+        var connection = _connectionContexts.GetValueOrDefault((state.ProfileId, NormalizeDeviceId(state.DeviceId))) ?? new PlaybackConnectionContextDto();
         var current = state.CurrentItem;
         if (current?.AssetId is null)
         {
@@ -1346,6 +1353,14 @@ public sealed class PlayerService
         ((request.QueueItemId is { } closing && state.CurrentItem?.QueueItemId != closing) ||
          (request.AssetId is { } closingAsset && state.CurrentItem?.AssetId != closingAsset) ||
          !string.Equals(state.DeviceId, NormalizeDeviceId(request.DeviceId), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// A closing player that names its film stops counting as that film's viewer, unless another device holds the shared player on that
+    /// very film: that device is the viewer then (it may be paused and silent), so the film's conversions stay.
+    /// </summary>
+    internal static bool ClosingPlayerLeavesItsFilm(PlayerStateDto state, PlayerCommandRequestDto request) =>
+        !(request.AssetId is { } closing && state.CurrentItem?.AssetId == closing &&
+          !string.Equals(state.DeviceId, NormalizeDeviceId(request.DeviceId), StringComparison.OrdinalIgnoreCase));
 
     private static string NormalizeDeviceId(string? deviceId) =>
         string.IsNullOrWhiteSpace(deviceId) ? "web" : deviceId.Trim();

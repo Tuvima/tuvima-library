@@ -109,7 +109,9 @@ export function attach(host, video, owner) {
 export function errorSample(host) {
     const state = states.get(host), video = state?.video; if (!video) return null;
     const hls = video._tuvimaHls;
-    return { detail: video.dataset.playbackError || null, hlsMbps: hls && Number.isFinite(hls.bandwidthEstimate) && hls.bandwidthEstimate > 0 ? hls.bandwidthEstimate / 1e6 : null };
+    // The reason is read once: a later error on this element must not be mistaken for the one before it.
+    const detail = video.dataset.playbackError || null; delete video.dataset.playbackError;
+    return { detail, hlsMbps: hls && Number.isFinite(hls.bandwidthEstimate) && hls.bandwidthEstimate > 0 ? hls.bandwidthEstimate / 1e6 : null };
 }
 export function bindSource(host, profile, work, asset, request) {
     const state = states.get(host); if (!state) return;
