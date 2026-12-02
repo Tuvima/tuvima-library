@@ -1,5 +1,5 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Models;
+using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Persons;

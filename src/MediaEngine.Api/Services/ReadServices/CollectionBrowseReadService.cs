@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Collections;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.Services;

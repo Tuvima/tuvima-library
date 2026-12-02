@@ -48,6 +48,8 @@ internal static class CollectionEndpointAdapters
             CollectionOutcomeKind.NotFound => ApiErrors.NotFound(detail!),
             CollectionOutcomeKind.Forbidden => ApiErrors.Forbidden(detail!),
             CollectionOutcomeKind.Conflict => ApiErrors.Conflict(detail!),
+            CollectionOutcomeKind.Forbid => Results.Forbid(),
+            // A kind this switch does not know refuses (fails closed), as it always has.
             _ => Results.Forbid(),
         };
 }
