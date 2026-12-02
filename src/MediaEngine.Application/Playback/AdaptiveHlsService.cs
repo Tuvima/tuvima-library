@@ -1318,6 +1318,33 @@ public sealed class EncodeSlotGate(Func<int> limit)
         }
     }
 
+    /// <summary>True when a slot is free right now.</summary>
+    public bool HasFreeSlot
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _active < Math.Max(1, limit());
+            }
+        }
+    }
+
+    /// <summary>Takes a slot only when one is free right now; false when every slot is in use. Background work uses this so it never queues ahead of a viewer.</summary>
+    public bool TryAcquire()
+    {
+        lock (_gate)
+        {
+            if (_active < Math.Max(1, limit()))
+            {
+                _active++;
+                return true;
+            }
+
+            return false;
+        }
+    }
+
     public void Release()
     {
         lock (_gate)

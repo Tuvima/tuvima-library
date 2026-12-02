@@ -451,6 +451,45 @@ public sealed class EncodeQueueService : BackgroundService
         };
     }
 
+    /// <summary>
+    /// The ffmpeg arguments for one piece of a film copy (mobile versions spec D9): <paramref name="lengthSeconds"/> of the film from
+    /// <paramref name="startSeconds"/>, converted exactly as the whole copy would be, into a part file that is joined to the others later. A piece
+    /// starts on a keyframe and the pieces are a multiple of <see cref="KeyframeSeconds"/> long, so the joined copy keeps the same two-second
+    /// beat. Side subtitle files are not part of a piece (<see cref="BuildSideSubtitleArguments"/> writes them once for the whole film).
+    /// </summary>
+    internal static string BuildFilmPieceArguments(
+        string inputPath, string partPath, string profileKey, double startSeconds, double lengthSeconds,
+        MediaProbeResult? probe, string encoder, EncodeLanguages languages)
+    {
+        var film = FilmProfileFor(EncodeProfiles.Normalize(profileKey))
+            ?? throw new ArgumentException($"'{profileKey}' is not a film profile.", nameof(profileKey));
+        var plan = EncodeTrackSelector.Plan(probe, languages);
+        var burned = plan.BurnedSubtitleStreamIndex;
+        var video = VideoArguments(encoder, probe, film.Height, film.Crf, film.VideoKbps, burned, film);
+        var videoMap = burned is null ? "-map 0:v:0? " : string.Empty;
+        var audioMap = plan.AudioIndex is { } audio ? $"-map 0:a:{audio}" : "-map 0:a:0?";
+        var start = startSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        var length = lengthSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        return $"-y -ss {start} -t {length} -i {Quote(inputPath)} {videoMap}{audioMap} {video} -c:a aac -ac 2 -b:a {film.AudioKbps}k -sn -dn -f mp4 {Quote(partPath)}";
+    }
+
+    /// <summary>
+    /// The ffmpeg arguments that write the text subtitles a film copy keeps as small WebVTT files beside <paramref name="copyPath"/>, in one run
+    /// over the whole film; null when the film has none to keep.
+    /// </summary>
+    internal static string? BuildSideSubtitleArguments(string inputPath, string copyPath, MediaProbeResult? probe, EncodeLanguages languages)
+    {
+        var plan = EncodeTrackSelector.Plan(probe, languages);
+        if (plan.SideSubtitles.Count == 0)
+        {
+            return null;
+        }
+
+        var outputs = string.Concat(plan.SideSubtitles.Select(subtitle =>
+            $" -map 0:{subtitle.StreamIndex} -c:s webvtt -f webvtt {Quote(SideSubtitlePath(copyPath, subtitle.Language))}"));
+        return $"-y -i {Quote(inputPath)}{outputs}";
+    }
+
     private static string BuildFilmArguments(string input, string output, string outputPath, FilmProfile film, MediaProbeResult? probe, string encoder, EncodeLanguages languages)
     {
         var plan = EncodeTrackSelector.Plan(probe, languages);
