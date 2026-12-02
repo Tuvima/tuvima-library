@@ -271,7 +271,7 @@ public sealed class TextTrackRefreshStatusEndpointTests : IDisposable
         builder.Services.AddHttpClient();
         // Every stream route is built when the application is, so each service type a handler asks for must be known; only the route
         // metadata is read here, so they are placeholders.
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Metadata.ArtworkScopeService>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Metadata.ArtworkScopeService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Application.Details.DetailComposerService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Processors.Contracts.IByteStreamer>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.ICanonicalValueRepository>(_ => null!);
@@ -283,7 +283,7 @@ public sealed class TextTrackRefreshStatusEndpointTests : IDisposable
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.ITextTrackRepository>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IWorkRepository>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IEntityAssetRepository>(_ => null!);
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Artwork.IArtworkRenditionService>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Artwork.IArtworkRenditionService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Api.Security.IRequestAuthorityResolver>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Providers.Workers.TextTrackEnrichmentWorker>(_ => null!);
         var app = builder.Build();

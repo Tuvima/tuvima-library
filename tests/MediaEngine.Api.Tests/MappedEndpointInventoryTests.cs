@@ -523,9 +523,9 @@ public sealed class MappedEndpointInventoryTests
         builder.Services.AddSingleton<TimelineRecorder>();
         builder.Services.AddSingleton<MediaEngine.Providers.Services.SeriesPlacementChoiceService>(_ => throw new InvalidOperationException(
             "Endpoint inventory must not resolve collection placement."));
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Metadata.MediaTypeReclassifyService>(_ => throw new InvalidOperationException(
+        builder.Services.AddSingleton<MediaEngine.Application.Metadata.MediaTypeReclassifyService>(_ => throw new InvalidOperationException(
             "Endpoint inventory must not resolve the media type change."));
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Review.IReviewChooseService>(_ => throw new InvalidOperationException(
+        builder.Services.AddSingleton<MediaEngine.Application.Review.IReviewChooseService>(_ => throw new InvalidOperationException(
             "Endpoint inventory must not resolve the review choice."));
         builder.Services.AddSingleton<Tuvima.Wikidata.WikidataReconciler>(_ => throw new InvalidOperationException(
             "Endpoint inventory must not resolve external reconciliation."));

@@ -120,7 +120,7 @@ public sealed class ItemEndpointRouteTests
         // The endpoint file still injects and calls the typed data service directly for its own
         // work (ResolveWorkAssetContextAsync); the identity-artifact deletion call now lives in
         // the extracted service, so it is asserted there instead.
-        var candidateBuilder = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Canonical/CanonicalCandidateBuilder.cs"));
+        var candidateBuilder = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Canonical/CanonicalCandidateBuilder.cs"));
 
         Assert.Contains("IItemCanonicalRepository itemCanonicalData", source, StringComparison.Ordinal);
         Assert.Contains("itemCanonicalData.ResolveWorkAssetContextAsync", source, StringComparison.Ordinal);
@@ -139,7 +139,7 @@ public sealed class ItemEndpointRouteTests
     [Fact]
     public void ItemCanonicalEndpoints_SupportRetailAndWikidataSearchModes()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ItemCanonical/ItemCanonicalSearchService.cs"));
+        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ItemCanonical/ItemCanonicalSearchService.cs"));
         var models = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Matching/MatchingDtos.cs"));
 
         Assert.Contains("SearchMode", models, StringComparison.Ordinal);
@@ -168,7 +168,7 @@ public sealed class ItemEndpointRouteTests
     {
         // The Wikidata match action lives in ItemWikidataMatchService; the connection point only calls it.
         var contracts = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Matching/MatchingDtos.cs"));
-        var route = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ItemCanonical/ItemWikidataMatchService.cs"));
+        var route = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ItemCanonical/ItemWikidataMatchService.cs"));
 
         Assert.Contains("AcceptedSuggestedKeys", contracts, StringComparison.Ordinal);
         Assert.Contains("SuggestedFields", contracts, StringComparison.Ordinal);
@@ -205,9 +205,9 @@ public sealed class ItemEndpointRouteTests
     // The item services, the one retail-match write path and the scope rules they use.
     private static string ServiceSource() => string.Join(
         "\n",
-        Directory.GetFiles(Path.GetDirectoryName(GetRepoFilePath(@"src/MediaEngine.Api/Services/ItemCanonical/ItemCanonicalOutcome.cs"))!, "*.cs")
+        Directory.GetFiles(Path.GetDirectoryName(GetRepoFilePath(@"src/MediaEngine.Application/ItemCanonical/ItemCanonicalOutcome.cs"))!, "*.cs")
             .Concat(Directory.GetFiles(Path.GetDirectoryName(GetRepoFilePath(@"src/MediaEngine.Api/Services/Matching/RetailMatchWriter.cs"))!, "RetailMatchWriter*.cs"))
-            .Append(GetRepoFilePath(@"src/MediaEngine.Api/Services/Canonical/CanonicalTargetPolicies.cs"))
+            .Append(GetRepoFilePath(@"src/MediaEngine.Application/Canonical/CanonicalTargetPolicies.cs"))
             .Select(File.ReadAllText));
 
     private static string GetRepoFilePath(

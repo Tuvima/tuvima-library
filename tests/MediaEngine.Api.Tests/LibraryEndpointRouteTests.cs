@@ -54,7 +54,7 @@ public sealed class LibraryEndpointRouteTests
     public void LibraryEndpoints_BatchEditDelegatesToTheServiceAndChecksEachItem()
     {
         var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/LibraryEndpoints.cs"));
-        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/BatchEdit/LibraryBatchEditService.cs"));
+        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/BatchEdit/LibraryBatchEditService.cs"));
         var readSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/LibraryCurationReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/LibraryCurationReadRepository.cs"));
 
         Assert.Contains("batchEdit.ApplyAsync(request.EntityIds, changes, refusals, ct)", source, StringComparison.Ordinal);
