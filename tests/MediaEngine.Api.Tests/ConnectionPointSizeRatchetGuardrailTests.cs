@@ -80,7 +80,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
     private static readonly Regex ConnectionPointImport = new(
-        @"^using\s+(static\s+)?MediaEngine\.Api\.Endpoints\b",
+        @"^[ \t]*(global\s+)?using\s+(static\s+)?(\w+\s*=\s*)?MediaEngine\.Api\.Endpoints\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
     // Whole-line comments (// and ///) and block comments, so a mention in prose does not count.
