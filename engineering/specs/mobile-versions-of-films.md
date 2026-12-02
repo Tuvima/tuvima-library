@@ -1,6 +1,6 @@
 # Spec: Automatic mobile versions of films
 
-> **Status:** Locked · **Version:** 3 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
+> **Status:** Locked · **Version:** 4 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
 
 ## 0. Product walkthrough (plain English)
 
@@ -23,6 +23,10 @@
 - A4. A new film appears in the queue within a minute of being identified and is made inside the window or while idle, never while someone is playing at the cost of that playback.
 - A7. Outside the active hours, or while paused, no background conversion starts, a running film stops within one piece and later resumes from where it was; live playback still works.
 - A5. "Make now" on a film starts it ahead of the automatic queue; the phone shows Preparing, then Ready.
+- A8. A film gets `- Mobile` beside it in a Managed folder, never in a Read-only folder, and is never imported as a second film.
+- A9. An extra rule for Action films makes Medium only for them, after all Mobile versions.
+- A10. Nothing is removed while storage is under 90%; an extra unused for 30 days is removed only at 90% or more, after the warning, and Keep stops it.
+- A11. A phone streaming a film with a Mobile version causes no live conversion; with Mobile and Medium, a slow connection moves down and later up with no restart.
 - A6. Android, iPhone/iPad and the Dashboard on a phone all show the same state and size text.
 
 ## 1. Goal
@@ -33,7 +37,10 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 
 **In scope**
 - Measuring conversion speed per quality and encoder, stored with date and hardware, re-run on demand and when hardware changes.
-- One mobile size for films, built automatically and on demand.
+- One default mobile size for films (Mobile), built automatically, plus optional extra versions (Medium, High) made on demand or by Settings rules.
+- Where the copies live and what they are called (beside the film, Plex/Jellyfin style), and how Library's own scanner recognises them.
+- Automatic clean-up of unused extra versions, with warnings first.
+- Choosing a ready version when streaming to phones and tablets, and switching between versions during playback as the connection changes.
 - A queue with schedule (window plus idle), priority (on demand first, then newest films), pause, run now, estimates.
 - What is kept and cut inside a copy (audio, subtitles, picture, colour).
 - Storage cap and clean-up rules for automatic copies.
@@ -42,7 +49,7 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 **Out of scope**
 - Laptop "smaller copy" through the future desktop app (backlog, Shy 12-02).
 - TV episodes, music, audiobooks, photos and videos in folders (later, same machinery).
-- Changing live playback conversion (Playback path spec).
+- Changing how live playback conversion itself works (Playback path spec). This spec only adds choosing a ready version before any live conversion is needed.
 - HEVC/AV1 offline copies (see Q4).
 
 ## 3. Decisions made
@@ -54,11 +61,16 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 - **D5.** All films get the mobile version automatically, newest first, overnight and whenever the Engine is idle (Q2A).
 - **D6.** One audio track, stereo, profile language else original; text subtitles kept as side files; picture subtitles dropped, burned in only for foreign-language films with no text subtitle (Q3a A, Q3b A).
 - **D7.** H.264 now; HEVC maybe later (Q4A).
-- **D8.** Storage cap 500 GB (existing setting), stop and tell when full; automatic copies kept until the film is removed (Q5A).
+- **D8.** Storage cap 500 GB (existing setting), stop and tell when full. Amended by D16 for extra versions; the Mobile version is never removed automatically.
 - **D9.** Pause and resume mid-film is part of the first build (Shy 12-02: a server shared with other things must be able to stop background work). A film is converted in pieces of about 10 minutes, so a pause, a closed window or a viewer needing the slot stops it at the next piece and it later resumes without starting over (Q6A, moved up).
 - **D12.** (Version 2, Shy 12-02) Active hours are a weekly grid of hours switched on or off by click or drag, not typed start and end times.
 - **D13.** (Version 3, Shy 12-02) The film page only shows the state in the "..." menu; the controls live in an editor tab (Mobile version) whose buttons act at once like artwork.
 - **D11.** Settings for when conversion may run (Shy 12-02): see section 6b. They govern background and automatic conversions. A person watching is never blocked: live playback conversion is unaffected by the window, only by the slot limit.
+- **D14.** (Version 4, Shy 12-02) Mobile stays the default and is always made first, for every film. Extra versions are optional: **Medium** (720p, stereo, about 1 GB per hour) and **High** (1080p, keeps surround, about 2.5 GB per hour), a short fixed list with no sliders. They are made on demand from the editor's Versions tab and by Settings rules ("Also make Medium for films that match…": library or folder, genre, tag, rating, added in the last N days, on My List), built with the Collections rule builder, with an estimate before saving ("140 films, about 340 GB, about 6 nights"). A newly added film's extras go ahead of older films' extras, but only after every Mobile version. This amends D4: one size by default, extras only if someone asks.
+- **D15.** Copies live beside the film in Managed folders, named `Title (Year) - Mobile.mp4`, `- Medium.mp4`, `- High.mp4` (the Plex and Jellyfin version pattern; the labels are fixed words). In Read-only folders, or when File write-back is off, Library never writes there: those copies go to one "Versions folder" the administrator picks (default inside Library's data), with the same layout. Library's own scanner recognises these names as versions of the film, not new films. After a move or rebuild Library finds existing copies by name, checks them against the film and only remakes missing or non-matching ones. So a film backup covers them.
+- **D16.** Clean-up: an extra version is removed only when it has been unused for 30 days (not streamed, not downloaded, not listed as downloaded by a connected device) AND storage is at 90% of the limit or more. Plenty of space means nothing is removed. Oldest unused High goes first, then Medium, until usage is under 80%. The Mobile version is never removed automatically. Warnings come first: at 85% a banner in Settings and a notification say what will go and how much space that frees; the planned removals are listed for 3 days, each with Keep, and the editor's Versions tab has Keep for good per film. Every removal is a line in Library activity. A removed extra is not remade by rules; it returns only by Make again. Thresholds, the 3 days and the 30 days are settings with these defaults.
+- **D17.** Streaming from ready versions (Shy 12-02): playback picks the version that suits the device (screen size and measured abilities), the connection (measured speed, data saver) and the person's audio language. A phone or small tablet streams Mobile; a larger tablet streams Medium when it exists; TVs and computers keep the original quality path. Where more than one version exists, playback switches up and down between them during a film as the connection changes, like Netflix, and never restarts the film. Original quality is chosen only at the start (an Original quality choice always wins), because the original can't be switched into mid-film. When no suitable version exists, the existing live conversion applies. Casting follows the screen being cast to.
+- **D18.** Every version is made for streaming as well as downloading: a bitrate ceiling so busy scenes don't stall, a keyframe every 2 seconds at the same moments in every version (so switching is seamless), and the same single audio track and subtitles in all versions.
 - **D10.** A request before the first measurement measures first, one-time wait (Q7A).
 
 ## 4. Netflix research and the size targets
@@ -106,6 +118,24 @@ Today's "small" is about twice Netflix's Standard; the new single size replaces 
 
 Phones, tablets, desktop show the same wording. TV apps do not download.
 
+### 6c. Extra versions, clean-up and choosing a version
+
+| Situation | What the person sees |
+|---|---|
+| Settings > Playback > Mobile versions > Extra versions (administrator) | Each extra (Medium, High) has a switch and its rules ("Films that match: Genre is Action and Added in the last 60 days"), the estimate before saving, and the Collections-style rule builder. Also the 30-day and 90% clean-up settings |
+| Settings, warning | At 85% a banner: "Library will start removing unused extra versions in 3 days. 37 versions, 62 GB." with Review and Keep all |
+| Editor, Versions tab (films) | A list: Mobile (always first), then each extra with size, state and last used; Add a version (Medium or High, with its size estimate); Make again; Remove; Keep for good |
+| Phone or tablet download sheet | Shows only the versions that exist, with sizes, only when a film has more than one; otherwise the single Download button |
+| Playback | No new screens; the player shows nothing new. The Playing now list names which version is being streamed |
+
+### 6d. Which version plays
+
+1. If the person chose Original quality, play the original (existing path).
+2. Otherwise take the versions that exist and hold the person's audio language.
+3. Pick the largest one that fits the device's screen (phone and small tablet: Mobile; larger tablet: Medium; TV and computer: none) and the measured connection speed with a safety margin; on data saver, one step lower.
+4. During playback, move to a smaller version when the connection falls behind and back up when it recovers; the film never restarts.
+5. If nothing qualifies, use the existing playback ladder (direct play, repackage, convert sound, encode picture).
+
 ### 6b. Settings: when and how much (Settings > Playback > Mobile versions)
 
 | Setting | Behaviour |
@@ -120,6 +150,9 @@ Phones, tablets, desktop show the same wording. TV apps do not download.
 Phone and desktop show the same Settings page (admin only).
 
 ## 7. Data / model changes
+
+- Per version: label (Mobile, Medium, High), file location, state, size, what it holds, when last streamed or downloaded, "removed on purpose" and "keep for good" flags.
+- Rules for extra versions (filters and which extra), clean-up settings (days unused, space thresholds, warning delay), Versions folder location.
 
 - Conversion speed measurements, per computer, encoder and quality, with date (extends the capacity measurement kept next to the data store).
 - Mobile versions become a first-class "automatic" kind with state (waiting, preparing, ready, failed), size, quality and which audio and subtitles it holds; film variants list gains size and kept languages for the apps (contract and fixtures update together).
@@ -152,6 +185,30 @@ Phone and desktop show the same Settings page (admin only).
 - **Depends on:** WP3 (built in the same wave) · **Size:** Complex
 - **Done when:** a test shows Pause and a closing window stop work at the next piece and resume later, and a live viewer takes a slot within one piece and the film then finishes with no restart.
 
+### WP8 — Where copies live and how they are recognised
+- **What it does:** Writes copies beside the film in Managed folders (or to the Versions folder for Read-only folders and write-back off) with the `- Mobile/Medium/High` names; scanner and ingestion recognise them as versions and never as new films; restore finds and checks existing copies.
+- **Files likely touched:** ingestion/scanner file recogniser, `EncodeQueueService.cs`, write-back rules, variant repository (to be confirmed)
+- **Depends on:** WP2 · **Size:** Complex
+- **Done when:** a test with a folder holding `Dune (2021).mkv` and `Dune (2021) - Mobile.mp4` yields one film with one version; a Read-only folder gets nothing written; a rebuilt data store re-attaches existing copies without converting.
+
+### WP9 — Extra versions and rules
+- **What it does:** Medium and High presets, the editor's Versions tab (Add a version, Make again, Remove), Settings rules built with the Collections rule builder, estimates before saving, ordering (all Mobile first, then new films' extras, then older).
+- **Files likely touched:** `EncodeQueueService.cs`, queue/scheduler, collection rule builder reuse, Dashboard components (to be confirmed)
+- **Depends on:** WP3, WP5 · **Size:** Complex
+- **Done when:** a rule for Action films makes only those extras after every Mobile version is done, and the estimate matches the queue.
+
+### WP10 — Clean-up and warnings
+- **What it does:** Last-used tracking, the 30-day and 90% rule, 85% warning banner and notification, 3-day planned-removals list with Keep, Keep for good, removed-on-purpose flag, Library activity lines.
+- **Files likely touched:** variant repository, `AdaptiveHlsCleanupService.cs`, notifications, Settings components (to be confirmed)
+- **Depends on:** WP9 · **Size:** Complex
+- **Done when:** tests show nothing is removed with plenty of space, an unused High goes only after 30 days and 90%, Keep stops it, Mobile is never removed.
+
+### WP11 — Choose and switch versions while streaming
+- **What it does:** The rule in 6d: pick by device, connection and audio language; build one playlist across the versions (same keyframe moments) so players switch smoothly; fall back to the existing ladder.
+- **Files likely touched:** `PlaybackLadder.cs`, `PlayerService.cs`, `AdaptiveHlsService.cs`, client playback preferences (to be confirmed)
+- **Depends on:** WP2, WP8 · **Size:** Complex
+- **Done when:** a phone profile streams Mobile with no live conversion; with two versions a throttled connection steps down and back without restarting; Original quality still plays the original.
+
 ### WP5 — Dashboard and Settings
 - **What it does:** "..." menu row, editor Mobile version tab (CLAUDE.md's editor tab list and the editor specs gain this tab), Settings > Playback > Mobile versions card, estimates; phone and desktop identical.
 - **Files likely touched:** `src/MediaEngine.Web` playback settings and details components (to be confirmed)
@@ -175,6 +232,10 @@ Phone and desktop show the same Settings page (admin only).
 - **L3.** Let a night run; morning shows how many films finished, and a film started during the evening was not slowed while someone watched.
 - **L4.** Real iPhone and Android phone: same states and sizes as the Dashboard on a phone.
 
+- **L5.** On the real library, add the three versions to a few films and confirm Plex or Jellyfin (if installed) show them as versions of one film, and that Library does not list them as separate films.
+- **L6.** Fill storage near the limit with test files; see the warning, the 3-day list, Keep, and that nothing is removed with space free.
+- **L7.** Stream on a real phone over home Wi-Fi and over a throttled connection; no restarts when quality changes.
+
 ## 10. Risks and open questions
 
 **Risks.**
@@ -184,7 +245,11 @@ Phone and desktop show the same Settings page (admin only).
 - **Quality of H.264 at 480p, 700 kbps** is acceptable on a phone but visibly soft on a tablet; If it looks too soft on a tablet we raise the one size later.
 - Netflix sizes above come from search snippets of their help page and reviewers, not Netflix download tests; the final numbers are measured in L2.
 
-**Open questions.** None. Q1–Q8 were answered by Shy on 2026-12-02 (Q1 one size; Q2–Q7 as recommended; Q8 withdrawn). Locked by Shy 2026-12-02.
+- **Assumptions to confirm on reading (my defaults, easy to change):** the 85% warning and 80% target, the 3-day delay before removal, 1080p High keeps surround.
+- **Players:** switching needs HLS support, which browsers and the native apps have; an older player falls back to the existing path.
+- **Other servers:** Plex or Jellyfin pointed at the same folders will show the copies as versions of the film.
+
+**Open questions.** None. Everything was answered by Shy on 2026-12-02. Locked 2026-12-02; Versions 2 to 4 are Shy's changes of the same day.
 
 ## Plain English summary
 
