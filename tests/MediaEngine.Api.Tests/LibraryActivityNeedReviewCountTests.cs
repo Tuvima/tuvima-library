@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
@@ -165,7 +166,7 @@ public sealed class LibraryActivityNeedReviewCountTests : IDisposable
         return assetId;
     }
 
-    private sealed class FixedQueueProgress(IngestionQueueProgressDto current) : MediaEngine.Api.Services.IIngestionQueueProgressService
+    private sealed class FixedQueueProgress(IngestionQueueProgressDto current) : MediaEngine.Application.Services.IIngestionQueueProgressService
     {
         public IngestionQueueProgressDto Current { get; } = current;
     }

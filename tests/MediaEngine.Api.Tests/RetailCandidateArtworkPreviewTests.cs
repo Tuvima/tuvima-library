@@ -1,5 +1,6 @@
 using System.Net;
 using MediaEngine.Api.Services.Canonical;
+using MediaEngine.Application.Canonical;
 using Microsoft.Extensions.Caching.Memory;
 using SkiaSharp;
 

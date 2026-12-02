@@ -1,6 +1,7 @@
 using System.Globalization;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Taste;
 using MediaEngine.Contracts.Taste;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;
