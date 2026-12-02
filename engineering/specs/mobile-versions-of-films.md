@@ -1,6 +1,6 @@
 # Spec: Automatic mobile versions of films
 
-> **Status:** Locked · **Version:** 8 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
+> **Status:** Locked · **Version:** 9 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
 
 ## 0. Product walkthrough (plain English)
 
@@ -8,7 +8,7 @@
 
 **Proposed.**
 1. **The Engine measures this computer first.** A short test encode on the real encoder (graphics card if it works, processor otherwise) tells the Engine how many times faster than the film's running time it can convert, for each quality. Until a computer has been measured, no conversion starts and nothing is guessed from core counts. If someone asks for a copy before the first measurement, the app shows "Checking this computer" once (about a minute or two), then continues.
-2. **Every film gets a mobile version automatically.** After a film is identified, the version is queued at low priority. It runs only in the active hours, 1 AM to 6 AM every night unless changed. An optional "also when idle" switch, off by default, lets it run at other quiet times too. Newest films first.
+2. **Every film gets a mobile version automatically.** After a film is identified, the version is queued at low priority. It runs only in the active hours, 1 AM to 5 AM every night unless changed. An optional "also when idle" switch, off by default, lets it run at other quiet times too. Newest films first.
 3. **Anyone can ask for a copy now.** "Make mobile version now" (Dashboard, phone, tablet) jumps the queue. There is one mobile size only (Shy 12-02), so there is no quality choice anywhere.
 4. **Conversions run on a schedule and on demand, both visible.** Settings > Playback shows the measured speed, the schedule (window plus "also when idle"), how many films are done, how many are waiting, and a time estimate based on the measurement. Pause, Run now and Measure again buttons.
 5. **Sizes aim at Netflix's offline downloads.** The one size mirrors Netflix Standard: ≈ 0.35 GB per hour (a two-hour film ≈ 0.7 GB). To get there we keep one audio track in stereo, keep text subtitles as tiny side files, drop picture subtitles and surround sound, and turn HDR into normal colour.
@@ -58,7 +58,7 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 - **D2.** Conversions run on demand and on a schedule (Shy 12-02). Films get a mobile version automatically (Shy 12-02).
 - **D3.** Size target mirrors Netflix's Standard offline download (Shy 12-02), checked against what Netflix publishes and what reviewers measured (section 4).
 - **D4.** Only one smaller size (Shy 12-02). Today's mobile-small, mobile-standard choice goes away for films.
-- **D5.** All films get the mobile version automatically, newest first, in the active hours: 1 AM to 6 AM every night by default (Shy 12-02, after hours). "Also when idle" exists but is off by default.
+- **D5.** All films get the mobile version automatically, newest first, in the active hours: 1 AM to 5 AM every night by default (Shy 12-02, after hours; confirmed after a 6 AM suggestion). "Also when idle" exists but is off by default.
 - **D6.** One audio track, stereo, profile language else original; text subtitles kept as side files; picture subtitles dropped, burned in only for foreign-language films with no text subtitle (Q3a A, Q3b A).
 - **D7.** H.264 now; HEVC maybe later (Q4A).
 - **D8.** Storage cap 500 GB (existing setting), stop and tell when full. Amended by D16 for extra versions; the Mobile version is never removed automatically.
@@ -71,6 +71,7 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 - **D16.** Clean-up: an extra version (High) is removed only when it has been unused for 30 days (not streamed, not downloaded, not listed as downloaded by a connected device) AND storage is at 90% of the limit or more. Plenty of space means nothing is removed. The oldest unused High goes first, until usage is under 80%. The Mobile version is never removed automatically. Warnings come first: at 85% a banner in Settings and a notification say what will go and how much space that frees; the planned removals are listed for 3 days, each with Keep, and the editor's Versions tab has Keep for good per film. Every removal is a line in Library activity. A removed extra is not remade by rules; it returns only by Make again. Thresholds, the 3 days and the 30 days are settings with these defaults.
 - **D17.** (Version 5) Streaming picks a version from what the player really reports, not from the device's name. Library already learns each device's maximum resolution, codecs, HDR and sound channels (Playback path D15, D12) and the person's Video quality, mobile-data and Data saver choices. Rules: (1) a device that can play the original directly at the connection it has does so, at home on Wi-Fi a recent iPhone or iPad plays 1080p and 4K files itself, so Mobile is not forced on phones; (2) Mobile is used when the original cannot play directly (HDR or codecs the device does not handle, which would otherwise need live conversion), when the connection is weak or cellular, or when Data saver is on; (3) High is used for a device that can show 1080p but needs less than the original (a 4K film), (4) never above the device's reported maximum resolution; (5) an Original quality choice always wins; (6) casting follows the screen being cast to. Where more than one version can serve a device, playback moves down and up among them during a film as the connection changes, and never restarts. If no ready version suits, the existing live conversion applies.
 - **D18.** (Version 5) Sound never changes when the picture quality changes. Picture versions are switched by the connection, sound is chosen once by the device: the player is given the original's sound (including surround when the device and receiver can use it, per the per-device Surround sound setting) or a stereo track when it cannot, as a separate sound track alongside the picture versions. Every picture version is made for streaming too: a bitrate ceiling, and keyframes at the same moments as the original's (so the original, High and Mobile can be switched cleanly), measured on real films in a Local check. If an original's keyframes are too irregular to line up, the original is chosen only at the start and High and Mobile still switch with each other.
+- **D19.** (Version 9, Shy 12-02) First-run setup tells people about this and lets them turn it off. On the Tools step, under the graphics hardware row, one new row: "Mobile versions. Make a phone-sized copy of every film overnight, 1:00 AM to 5:00 AM." with a switch, on by default, and a note that hours can be changed later in Settings > Playback. Off stops all automatic conversion (on-demand copies still work) and the speed measurement still runs. The row is hidden when no library is a Managed film library yet, and the Libraries step's folder handling decides what is on. It never blocks Continue.
 - **D10.** A request before the first measurement measures first, one-time wait (Q7A). (Version 7, Shy 12-02) The graphics-card check from setup (does encoding work, Playback path) is reused, not repeated: the measurement only adds how fast, per quality, using the encoder that check found. The speed measurement also runs once at the end of first-run setup, so the one-time wait is rare.
 
 ## 4. Netflix research and the size targets
@@ -141,12 +142,12 @@ Phones, tablets, desktop show the same wording. TV apps do not download.
 
 | Setting | Behaviour |
 |---|---|
-| Active hours | A weekly grid of hours (7 days by 24 hours): click or drag to mark hours active or inactive, like the active-hours controls in other apps; shortcuts for common patterns and Clear. Default: every night 1 AM to 6 AM active. Replaces the single maintenance window for this job. Outside active hours nothing background starts and a running piece finishes, then stops. On a phone: pick a day, tap hours. |
+| Active hours | A weekly grid of hours (7 days by 24 hours): click or drag to mark hours active or inactive, like the active-hours controls in other apps; shortcuts for common patterns and Clear. Default: every night 1 AM to 5 AM active. Replaces the single maintenance window for this job. Outside active hours nothing background starts and a running piece finishes, then stops. On a phone: pick a day, tap hours. |
 | Also when idle | On/off, default OFF (Shy 12-02: keep it to after hours unless the administrator chooses otherwise). Runs outside windows only while nobody is playing and no ingestion is running. |
 | Pause | One button: "Pause all conversions" (until I resume, or for 1/4/8 hours). Takes effect at the next piece, normally within minutes. |
 | How much of this computer | Background conversions use at most N of the measured slots (default half) and run at low processor priority, so other things on a shared server stay responsive. |
 | Per-film | "Make now" ignores windows and the idle rule but not Pause; "Cancel" for one film. |
-| What the page shows | Current state in words ("Running until 6:00 AM", "Waiting for 1:00 AM", "Paused until 3 PM", "Paused: someone is watching"), films done and waiting, estimate. |
+| What the page shows | Current state in words ("Running until 5:00 AM", "Waiting for 1:00 AM", "Paused until 3 PM", "Paused: someone is watching"), films done and waiting, estimate. |
 
 Phone and desktop show the same Settings page (admin only).
 
@@ -222,6 +223,12 @@ Phone and desktop show the same Settings page (admin only).
 - **Depends on:** WP2, WP3 · **Size:** Standard
 - **Done when:** app unit tests pass and contract snapshots are refreshed.
 
+### WP12 — Setup row
+- **What it does:** The Tools step row from D19, the stored switch, and the end-of-setup speed measurement.
+- **Files likely touched:** first-run setup components and setup state (to be confirmed)
+- **Depends on:** WP1, WP3 · **Size:** Standard
+- **Done when:** a setup test shows the row on by default, the switch persists, Continue is never blocked, and turning it off stops automatic conversions.
+
 ### WP7 — Docs
 - **What it does:** Public docs and the playback guide.
 - **Depends on:** WP5 · **Size:** Mechanical · **Done when:** docs build passes.
@@ -240,7 +247,7 @@ Phone and desktop show the same Settings page (admin only).
 ## 10. Risks and open questions
 
 **Risks.**
-- **Time.** At 3× real time, a 2-hour film takes 40 minutes; a five-hour night window finishes about 7 films. A 500-film library would take months in the window alone, which is why "also when idle" and the graphics card matter. The measurement turns this into an honest estimate shown to Shy.
+- **Time.** At 3× real time, a 2-hour film takes 40 minutes; a four-hour night window finishes about 6 films. A 500-film library would take months in the window alone, which is why "also when idle" and the graphics card matter. The measurement turns this into an honest estimate shown to Shy.
 - **Heat, noise, power.** Long conversions load the computer. Mitigation: window, idle-only, Pause.
 - **Disk.** 500 films at 0.7 GB ≈ 350 GB. Cap and clear message.
 - **Quality of H.264 at 480p, 700 kbps** is acceptable on a phone but visibly soft on a tablet; If it looks too soft on a tablet we raise the one size later.
