@@ -73,6 +73,7 @@ public sealed class ConfigurationDirectoryLoader : IConfigurationLoader, IDispos
     private const string TranscodingFileName = "transcoding.json";
     private const string OcrFileName = "ocr.json";
     private const string PhotoFilingFileName = "photo_filing.json";
+    private const string LiveTvFileName = "live_tv.json";
     private const string ToolDownloadsFileName = "tool_downloads.json";
     private const string NetworkFileName = "network.json";
     private const string FieldPrioritiesFileName = "field_priorities.json";
@@ -194,6 +195,10 @@ public sealed class ConfigurationDirectoryLoader : IConfigurationLoader, IDispos
     /// <inheritdoc/>
     public void SavePhotoFiling(PhotoFilingSettings settings) =>
         SaveFile(PhotoFilingFileName, settings);
+
+    /// <inheritdoc/>
+    public LiveTvSettings LoadLiveTv() =>
+        LoadFile<LiveTvSettings>(LiveTvFileName) ?? new();
 
     /// <inheritdoc/>
     public ToolDownloadSettings LoadToolDownloads()

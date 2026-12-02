@@ -123,6 +123,9 @@ public static class MediaOperationType
     /// <summary>Merges one existing folder, once, into a managed folder with the same naming, duplicate and tag rules.</summary>
     public const string MergeFolder = "merge_folder";
 
+    /// <summary>Re-reads one Live TV source: a tuner's channel lineup or an IPTV playlist, then its guide (spec live-tv-and-dvr WP1, WP1b, WP2).</summary>
+    public const string LiveTvSourceRefresh = "live_tv.source_refresh";
+
     /// <summary>Changes what a folder is (Library setup D40(c)): moves it to a library of another kind in the same area and identifies its files again under that kind.</summary>
     public const string ChangeFolderKind = "change_folder_kind";
 }
@@ -138,6 +141,9 @@ public static class MediaOperationQueue
 
     /// <summary>Long folder jobs (organising a folder, merging folders). They run one at a time.</summary>
     public const string FolderJobs = "folder_jobs";
+
+    /// <summary>Live TV source refreshes. One source at a time per worker pass; a provider call can be slow.</summary>
+    public const string LiveTv = "live_tv";
 }
 
 public static class MediaOperationStage
