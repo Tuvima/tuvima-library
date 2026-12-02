@@ -474,6 +474,11 @@ else
                     {
                         <AppButton ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Filled.Add" Label="@L["PlaylistAddSongs_Title"].Value" OnClick="AddSongsToActivePlaylistAsync" data-playlist-add-songs="hero" />
                     }
+                    @if (IsCollectionPlaylistPage && ActivePlaylistTracks.Count > 0)
+                    {
+                        @* A radio that starts from this playlist's songs (spec music-similar-songs-and-radio D5). *@
+                        <AppButton ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.Podcasts" Label="@L["MusicRadio_StartRadio"].Value" OnClick="StartActivePlaylistRadioAsync" data-playlist-start-radio="hero" />
+                    }
                     @if (CanSaveActivePlaylist)
                     {
                         <AppButton ButtonStyle="AppButtonStyle.Outlined"

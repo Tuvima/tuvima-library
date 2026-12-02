@@ -1,0 +1,87 @@
+/* Similar songs window: a hint, quiet notes, then one row per song with its reason chips and two 44 px buttons. */
+.similar-songs__hint {
+    margin: 0 0 var(--tl-space-2);
+    color: var(--tl-text-muted);
+    line-height: 1.5;
+}
+
+.similar-songs__note {
+    margin: 0 0 var(--tl-space-2);
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.4;
+}
+
+.similar-songs__list {
+    display: flex;
+    flex-direction: column;
+    max-height: min(55vh, 460px);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.similar-songs__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 6px 4px;
+}
+
+.similar-songs__row + .similar-songs__row {
+    border-top: 1px solid var(--tl-divider);
+}
+
+.similar-songs__art {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--tl-radius-xs, 4px);
+    overflow: hidden;
+    background: var(--tl-bg-surface-raised);
+    color: var(--tl-text-disabled);
+}
+
+.similar-songs__art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.similar-songs__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.similar-songs__title,
+.similar-songs__sub {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.similar-songs__title {
+    color: var(--tl-text-primary);
+    font-weight: 500;
+}
+
+.similar-songs__sub {
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.similar-songs__reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}

@@ -1070,12 +1070,10 @@ public sealed partial class DisplayComposerService
         return shelves;
     }
 
+    // A song with several credited artists is listed under every one of them (music similar songs and radio spec D6).
     private IReadOnlyList<DisplayCardDto> BuildMusicArtistCards(IReadOnlyList<DisplayWorkRow> works) =>
-        works
-            .Select(work => new { Artist = StringHelpers.FirstNonBlank(work.Artist, work.Author), Work = work })
-            .Where(item => !string.IsNullOrWhiteSpace(item.Artist))
-            .GroupBy(item => item.Artist!, StringComparer.OrdinalIgnoreCase)
-            .Select(group => ToMusicArtistCard(group.Key, group.Select(item => item.Work).ToList()))
+        CreditedArtistGrouping.GroupByArtist(works, work => StringHelpers.FirstNonBlank(work.Artist, work.Author))
+            .Select(group => ToMusicArtistCard(group.Key, group.ToList()))
             .OrderByDescending(card => card.SortTimestamp)
             .ToList();
 

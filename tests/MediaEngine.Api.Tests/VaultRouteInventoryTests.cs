@@ -60,6 +60,7 @@ public sealed class VaultRouteInventoryTests
         ("/api/v1/household-messages/{id:guid}/dismiss", "The id is a household message the signed-in profile was sent, not a catalogue item; the route only records that this profile closed it and reads no item or file"),
         ("/api/v1/weekly-digests/{id:guid}/dismiss", "The id is a weekly digest of the signed-in profile's own counts, not a catalogue item; the route only records that this profile closed it and reads no item or file"),
         ("/api/v1/display/lanes/{place}/hidden/{collectionId:guid}", "Only stores the profile's own hide for a lane it already has; no item or file is read"),
+        ("/api/v1/music/songs/{workId:guid}/similar", "The handler takes the works the caller may see from the authorized display projection and answers not found for a song outside them; it only returns songs from that list, and a Vault song is never a playable song"),
         ("/api/v1/collections/{id:guid}", "Items are limited by the authorized projection"),
         ("/api/v1/collections/{id:guid}/items", "Items are limited by the authorized projection"),
         ("/collections/{id:guid}/set", "The id is a Set, a parent collection with no items or files of its own; the service answers not found for anything that is not a Set the caller may edit, and the route needs collections-write"),

@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0100 player_conveniences).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0101 music_similar_songs_and_radio).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -1261,6 +1261,27 @@ CREATE TABLE ingestion_log (
     updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+CREATE TABLE internet_radio_favourites (
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    station_uuid  TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    stream_url    TEXT NOT NULL,
+    homepage_url  TEXT,
+    favicon_url   TEXT,
+    country       TEXT,
+    tags          TEXT,
+    codec         TEXT,
+    bitrate_kbps  INTEGER,
+    added_at      TEXT NOT NULL,                -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, station_uuid)
+);
+
+CREATE TABLE internet_radio_settings (
+    id          INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    enabled     INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+    updated_at  TEXT    NOT NULL                -- ISO 8601 UTC
+);
+
 CREATE TABLE item_extra_groups (
     id          BLOB NOT NULL PRIMARY KEY,
     item_folder TEXT NOT NULL COLLATE NOCASE,
@@ -2448,6 +2469,12 @@ CREATE TABLE profile_pinned_playlists (
     PRIMARY KEY (profile_id, collection_id)
 );
 
+CREATE TABLE profile_radio_settings (
+    profile_id  BLOB NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    variety     TEXT NOT NULL DEFAULT 'Mixed' CHECK (variety IN ('Familiar', 'Mixed', 'Adventurous')),
+    updated_at  TEXT NOT NULL                   -- ISO 8601 UTC
+);
+
 CREATE TABLE "profile_reactions" (
     profile_id   BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     entity_kind  TEXT NOT NULL CHECK(entity_kind IN ('Movie','TvShow','Book','Comic','Audiobook','Album','Song','Collection','Playlist')),
@@ -2779,6 +2806,15 @@ CREATE TABLE setup_codes (
     failed_attempts INTEGER NOT NULL DEFAULT 0,
     consumed_at TEXT,
     invalidated_at TEXT
+);
+
+CREATE TABLE song_fingerprints (
+    work_id              BLOB    NOT NULL PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
+    fingerprint_version  INTEGER NOT NULL,
+    tags_json            TEXT    NOT NULL,
+    sound_vector         BLOB,
+    sound_analyser       TEXT,
+    analysed_at          TEXT    NOT NULL       -- ISO 8601 UTC
 );
 
 CREATE TABLE storage_metadata (
@@ -4042,6 +4078,8 @@ CREATE INDEX idx_series_members_series
 
 CREATE INDEX idx_setup_codes_active
     ON setup_codes(consumed_at, invalidated_at, expires_at);
+
+CREATE INDEX idx_song_fingerprints_version ON song_fingerprints(fingerprint_version);
 
 CREATE INDEX idx_subtitle_index_tracks_asset ON subtitle_index_tracks(asset_id);
 

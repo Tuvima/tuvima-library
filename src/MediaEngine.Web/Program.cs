@@ -422,6 +422,7 @@ builder.Services.AddScoped<MediaReactionService>();
 builder.Services.AddSingleton(dashboardConfig.LoadPlaybackClientSettings());
 builder.Services.AddSingleton(dashboardConfig.LoadAppStoreLinks());
 builder.Services.AddScoped<PlaybackSessionController>();
+builder.Services.AddScoped<MusicRadioSession>();
 builder.Services.AddScoped<AudiobookBookmarkActionService>(services =>
 {
     var nativeOwner = services.GetRequiredService<IAudiobookBookmarkNativeOwner>();
