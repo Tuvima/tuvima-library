@@ -5,7 +5,7 @@
 # Selected libraries and the content limit out of its answer. ViewerAccessGuardrailTests fails the build when a mapped route is in
 # none of these lists, when a rule here matches no route, and when the file named for a rule has stopped using its mechanism.
 #
-# Format: <route pattern> | <mechanism> | <file under src/MediaEngine.Api, + joins several> | <why>
+# Format: <route pattern> | <mechanism> | <file under src/MediaEngine.Api (a file that moved into the Application module is written ../MediaEngine.Application/...), + joins several> | <why>
 # A pattern is an exact route, or a prefix ending in * . The first rule that matches a route decides it.
 # Mechanisms (the evidence each one needs in the named file is in ViewerAccessGuardrailTests.Mechanisms):
 #   viewer-access-service    asks IViewerAccessService, so people and counts start from the viewer's catalogue
@@ -22,7 +22,7 @@
 # return anything the viewer may not see.
 
 /access/* | own-data | Endpoints/AccountEndpoints.cs | sign-in methods, devices, self-service notices of the signed-in person
-/api/v1/activity* | personal-scope | Services/Activity/PersonalActivityReadService.cs | a person's own activity; others only through the scope authorizer
+/api/v1/activity* | personal-scope | ../MediaEngine.Application/Activity/PersonalActivityReadService.cs | a person's own activity; others only through the scope authorizer
 /api/v1/taste | personal-scope | Services/Taste/PersonalTasteService.cs | a person's own taste
 /api/v1/collections* | display-projection | Endpoints/CollectionClientEndpoints.cs | native app collection reads over the authorized projection
 /api/v1/universe/* | display-projection | Endpoints/CollectionClientEndpoints.cs | universe reads limited to works the viewer may see

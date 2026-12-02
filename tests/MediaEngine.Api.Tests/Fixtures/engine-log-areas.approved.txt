@@ -107,8 +107,6 @@ Other	MediaEngine.Api.DevSupport.RealMediaProtectionService
 Other	MediaEngine.Api.DevSupport.ViewPhotoHarnessService
 Other	MediaEngine.Api.Endpoints.ApplicationEndpoints
 Other	MediaEngine.Api.Endpoints.PluginEndpoints
-Other	MediaEngine.Api.Services.Activity.PersonalActivityArtworkService
-Other	MediaEngine.Api.Services.Activity.PersonalActivityRecorder
 Other	MediaEngine.Api.Services.ActivityPruningService
 Other	MediaEngine.Api.Services.ActivityRunRecorder
 Other	MediaEngine.Api.Services.AiUnavailableQuarantineRecoveryHostedService
@@ -275,6 +273,8 @@ Other	MediaEngine.Api.Services.View.ViewTrashRecoveryHostedService
 Other	MediaEngine.Api.Services.View.ViewTrashRecoveryService
 Other	MediaEngine.Api.Services.Webhooks.ApplicationWebhookWorker
 Other	MediaEngine.Api.Services.WorkReadinessService
+Other	MediaEngine.Application.Activity.PersonalActivityArtworkService
+Other	MediaEngine.Application.Activity.PersonalActivityRecorder
 Other	MediaEngine.Domain.Contracts.ITextTrackExportService
 Other	MediaEngine.Intelligence.ParentCollectionResolver
 Other	MediaEngine.Intelligence.PriorityCascadeEngine

@@ -156,7 +156,8 @@ public sealed class MediaOperationWorkerGuardrailTests
     private static IEnumerable<(string Path, string Source)> ApiSources()
     {
         var root = FindRepoRoot();
-        return Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Api"), "*.cs", SearchOption.AllDirectories)
+        return new[] { "MediaEngine.Api", "MediaEngine.Application" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, "src", project), "*.cs", SearchOption.AllDirectories))
             .Where(file => !IsBuildOutput(file))
             .Select(file => (Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file)));
     }

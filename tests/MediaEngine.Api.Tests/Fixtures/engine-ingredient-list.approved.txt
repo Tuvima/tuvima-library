@@ -50,9 +50,6 @@ Singleton MediaEngine.Api.Security.PlayerCatalogueScope -> MediaEngine.Api.Secur
 Transient MediaEngine.Api.Security.TuvimaAuthenticationHandler -> MediaEngine.Api.Security.TuvimaAuthenticationHandler
 Singleton MediaEngine.Api.Security.VaultAccessResolver -> MediaEngine.Api.Security.VaultAccessResolver
 Scoped    MediaEngine.Api.Services.AccountNoticeService -> MediaEngine.Api.Services.AccountNoticeService
-Singleton MediaEngine.Api.Services.Activity.PersonalActivityArtworkService -> MediaEngine.Api.Services.Activity.PersonalActivityArtworkService
-Scoped    MediaEngine.Api.Services.Activity.PersonalActivityReadService -> MediaEngine.Api.Services.Activity.PersonalActivityReadService
-Singleton MediaEngine.Api.Services.Activity.PersonalActivityRecorder -> MediaEngine.Api.Services.Activity.PersonalActivityRecorder
 Singleton MediaEngine.Api.Services.ActivityRetentionPruner -> MediaEngine.Api.Services.ActivityRetentionPruner
 Singleton MediaEngine.Api.Services.AiConfigurationService -> MediaEngine.Api.Services.AiConfigurationService
 Scoped    MediaEngine.Api.Services.ApplicationAdministrationService -> MediaEngine.Api.Services.ApplicationAdministrationService
@@ -574,6 +571,9 @@ Scoped    MediaEngine.Api.Services.Webhooks.ApplicationWebhookTestSender -> Medi
 Singleton MediaEngine.Api.Services.Webhooks.IWebhookDnsResolver -> MediaEngine.Api.Services.Webhooks.WebhookDnsResolver
 Singleton MediaEngine.Api.Services.Webhooks.IWebhookTransport -> MediaEngine.Api.Services.Webhooks.WebhookTransport
 Singleton MediaEngine.Api.Services.Webhooks.WebhookDestinationPolicy -> MediaEngine.Api.Services.Webhooks.WebhookDestinationPolicy
+Singleton MediaEngine.Application.Activity.PersonalActivityArtworkService -> MediaEngine.Application.Activity.PersonalActivityArtworkService
+Scoped    MediaEngine.Application.Activity.PersonalActivityReadService -> MediaEngine.Application.Activity.PersonalActivityReadService
+Singleton MediaEngine.Application.Activity.PersonalActivityRecorder -> MediaEngine.Application.Activity.PersonalActivityRecorder
 Singleton MediaEngine.Application.Services.IActivityLogReadService -> MediaEngine.Api.Services.ReadServices.ActivityLogReadService
 Singleton MediaEngine.Application.Services.ICollectionBrowseReadService -> MediaEngine.Api.Services.ReadServices.CollectionBrowseReadService
 Singleton MediaEngine.Application.Services.ICollectionMediaLookupReadService -> MediaEngine.Api.Services.ReadServices.CollectionMediaLookupReadService

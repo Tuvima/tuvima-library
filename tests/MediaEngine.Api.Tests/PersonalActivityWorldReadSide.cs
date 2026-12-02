@@ -1,6 +1,7 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Activity;
 using MediaEngine.Domain.Authorization;
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 
 namespace MediaEngine.TestSupport;

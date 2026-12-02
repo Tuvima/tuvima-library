@@ -452,9 +452,11 @@ public sealed class QueryTextAllowListGuardrailTests
     private static IReadOnlyList<string> FilesHoldingQueryText()
     {
         var root = FindRepoRoot();
-        var shell = Path.Combine(root, "src", "MediaEngine.Api");
         var found = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(shell, "*.cs", SearchOption.AllDirectories))
+
+        // The shell and the Application module (where the shell's services are moving): neither holds query text.
+        foreach (var path in new[] { "MediaEngine.Api", "MediaEngine.Application" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, "src", project), "*.cs", SearchOption.AllDirectories)))
         {
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
             if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal))
