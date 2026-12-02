@@ -15,6 +15,9 @@ public sealed record SongFingerprintRow(
 /// <summary>Where the fingerprints stand: how many songs the Library has, and how many already have a current fingerprint.</summary>
 public sealed record SongFingerprintProgress(int TotalSongs, int Analysed);
 
+/// <summary>One playable song and whether it already has a current fingerprint, so a caller can count only the songs a person may see.</summary>
+public sealed record SongFingerprintState(Guid WorkId, bool Analysed);
+
 /// <summary>
 /// The stored song fingerprints (spec music-similar-songs-and-radio WP1, WP2), backed by <c>song_fingerprints</c>. Every row is rebuilt from
 /// the Library's own data, so nothing here is precious.
@@ -54,6 +57,23 @@ public sealed class SongFingerprintRepository(IDatabaseConnection database)
             """,
             new { currentVersion }, cancellationToken: ct));
         return Task.FromResult(new SongFingerprintProgress(row.Total, row.Analysed));
+    }
+
+    /// <summary>Every playable song with whether it has a current fingerprint (ids only, so thousands of songs stay cheap).</summary>
+    public Task<IReadOnlyList<SongFingerprintState>> ListStatesAsync(int currentVersion, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        var rows = connection.Query<(Guid WorkId, long Analysed)>(new CommandDefinition(
+            $"""
+            SELECT w.id AS WorkId,
+                   CASE WHEN f.fingerprint_version >= @currentVersion THEN 1 ELSE 0 END AS Analysed
+            FROM works w
+            LEFT JOIN song_fingerprints f ON f.work_id = w.id
+            WHERE {SongSql.PlayableSongPredicate("w")};
+            """,
+            new { currentVersion }, cancellationToken: ct));
+        return Task.FromResult<IReadOnlyList<SongFingerprintState>>([.. rows.Select(row => new SongFingerprintState(row.WorkId, row.Analysed == 1))]);
     }
 
     /// <summary>A cheap fingerprint of the whole table (how many rows, and the newest analysis), so a cache can tell when to reload.</summary>

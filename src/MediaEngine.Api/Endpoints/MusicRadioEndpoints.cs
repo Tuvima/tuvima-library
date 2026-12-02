@@ -1,11 +1,13 @@
 using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Collections;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Music;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Music;
-using MediaEngine.Storage.Music;
+using MediaEngine.Contracts.Paging;
+using MediaEngine.Domain.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MediaEngine.Api.Endpoints;
@@ -46,24 +48,15 @@ public static class MusicRadioEndpoints
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireClientScope(ClientApiScopes.LibraryRead);
 
-        group.MapGet("/songs/{workId:guid}/cue-tracks", async (
-            Guid workId,
-            [FromServices] CueSheetService service,
+        group.MapGet("/analysis", async (
+            [FromServices] SongAnalysisService analysis,
             [FromServices] IDisplayProjectionReadService display,
             CancellationToken ct) =>
         {
+            // Counted over the songs this caller may see, so a hidden library never shows in the numbers.
             var allowed = await display.LoadVisibleWorkIdsAsync(ct).ConfigureAwait(false);
-            var result = await service.ReadAsync(workId, allowed, ct).ConfigureAwait(false);
-            return result is null ? ApiErrors.NotFound("That song has no CUE sheet.") : Results.Ok(ToDto(result));
+            return Results.Ok(ToDto(await analysis.GetProgressAsync(allowed, ct).ConfigureAwait(false)));
         })
-        .WithName("GetSongCueTracks")
-        .WithSummary("Returns the tracks listed by the CUE sheet beside a one-file album (FLAC, APE or WV). The audio file is never changed.")
-        .Produces<CueTracksResponse>()
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .RequireClientScope(ClientApiScopes.LibraryRead);
-
-        group.MapGet("/analysis", async ([FromServices] SongAnalysisService analysis, CancellationToken ct) =>
-            Results.Ok(ToDto(await analysis.GetProgressAsync(ct).ConfigureAwait(false))))
         .WithName("GetMusicAnalysisProgress")
         .WithSummary("Returns how many songs have been analysed for similar songs and radio, out of how many.")
         .Produces<MusicAnalysisProgressDto>()
@@ -88,6 +81,7 @@ public static class MusicRadioEndpoints
             StartRadioRequest request,
             ClaimsPrincipal user,
             [FromServices] RadioService service,
+            [FromServices] PlaylistSongLookup playlists,
             [FromServices] IDisplayProjectionReadService display,
             CancellationToken ct) =>
         {
@@ -101,8 +95,16 @@ public static class MusicRadioEndpoints
                 return ApiErrors.BadRequest("A radio starts from a song, album, artist, playlist, genre or mood.");
             }
 
+            var seed = new RadioSeedRequest(request.Kind, request.Id, request.Text);
+            if (request.Kind == RadioSeedKinds.Playlist)
+            {
+                // A playlist the person may not open reads as one that does not exist.
+                var opened = request.Id is { } playlistId ? await playlists.GetAsync(profileId, playlistId, ct).ConfigureAwait(false) : null;
+                seed = seed with { Label = opened?.Name, SeedWorkIds = opened?.WorkIds };
+            }
+
             var allowed = await display.LoadVisibleWorkIdsAsync(ct).ConfigureAwait(false);
-            var batch = await service.StartAsync(profileId, new RadioSeedRequest(request.Kind, request.Id, request.Text), allowed, ct).ConfigureAwait(false);
+            var batch = await service.StartAsync(profileId, seed, allowed, ct).ConfigureAwait(false);
             return batch is null ? ApiErrors.NotFound("There are no songs to start a radio from there.") : Results.Ok(ToDto(batch));
         })
         .WithName("StartMusicRadio")
@@ -161,7 +163,7 @@ public static class MusicRadioEndpoints
                 return Unauthenticated();
             }
 
-            if (!RadioSettingsRepository.IsKnownVariety(request.Variety))
+            if (!RadioService.IsKnownVariety(request.Variety))
             {
                 return ApiErrors.BadRequest("The radio choice must be Familiar, Mixed or Adventurous.");
             }
@@ -201,7 +203,9 @@ public static class MusicRadioEndpoints
             string? name, string? tag, string? country, int? limit,
             [FromServices] InternetRadioService service, CancellationToken ct) =>
         {
-            var result = await service.SearchAsync(new InternetRadioQuery(name, tag, country, limit), ct).ConfigureAwait(false);
+            // Without a limit the directory's own configured default applies (config/music-radio.json).
+            int? take = limit is null ? null : PagedRequest.From(null, limit, maxLimit: 100).Limit;
+            var result = await service.SearchAsync(new InternetRadioQuery(name, tag, country, take), ct).ConfigureAwait(false);
             return Respond(result);
         })
         .WithName("SearchInternetRadioStations")
@@ -310,22 +314,6 @@ public static class MusicRadioEndpoints
         Variety = batch.Variety,
         Items = [.. batch.Items.Select(ToDto)],
         Analysis = ToDto(batch.Progress),
-    };
-
-    private static CueTracksResponse ToDto(CueTracksResult result) => new()
-    {
-        WorkId = result.WorkId,
-        AssetId = result.AssetId,
-        AlbumTitle = result.AlbumTitle,
-        Year = result.Year,
-        Tracks = [.. result.Tracks.Select(track => new CueTrackDto
-        {
-            Number = track.Number,
-            Title = track.Title,
-            Artist = track.Artist,
-            StartSeconds = track.StartSeconds,
-            DurationSeconds = track.DurationSeconds,
-        })],
     };
 
     private static InternetRadioStationDto ToDto(InternetRadioStation station) => new()

@@ -1,6 +1,6 @@
-using MediaEngine.Application.Collections;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Music;
 using MediaEngine.Storage.Playback;
 
@@ -19,9 +19,7 @@ public sealed class RadioService(
     RadioSettingsRepository settings,
     IProfileStateRepository profileState,
     MusicPlayStatsRepository playStats,
-    ICollectionRepository collections,
-    IProfileRepository profiles,
-    RadioSessionStore sessions,
+    RunningRadios sessions,
     MusicRadioConfigurationProvider configuration,
     TimeProvider clock,
     Random? random = null)
@@ -34,10 +32,12 @@ public sealed class RadioService(
     private const double LikedSongBoost = 0.12;
     private const double SessionLikeSteer = 0.25;
     private const double SessionDislikeSteer = 0.35;
+
+    // A song this close to one the person thumbed down during this radio (same artist, genre and feel) is left out altogether.
+    private const double DislikeAvoidScore = 0.8;
     private const double VarietyLean = 0.20;
     private const int SessionReactionLimit = 20;
     private const int PlayCountForFullFamiliarity = 10;
-    private const int MaxPlaylistItems = 5000;
 
     private readonly Random _random = random ?? Random.Shared;
 
@@ -67,7 +67,7 @@ public sealed class RadioService(
             }
 
             var picks = await PickAsync(session, batchSize, allowed, ct).ConfigureAwait(false);
-            var batch = await BuildBatchAsync(session, [.. opening, .. picks], ct).ConfigureAwait(false);
+            var batch = await BuildBatchAsync(session, [.. opening, .. picks], allowed, ct).ConfigureAwait(false);
             sessions.Add(session);
             return batch;
         }
@@ -92,7 +92,7 @@ public sealed class RadioService(
             session.Touch(clock.GetUtcNow());
             var take = Math.Clamp(count ?? configuration.Current.Radio.BatchSize, 1, 50);
             var picks = await PickAsync(session, take, allowed, ct).ConfigureAwait(false);
-            return await BuildBatchAsync(session, picks, ct).ConfigureAwait(false);
+            return await BuildBatchAsync(session, picks, allowed, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -101,6 +101,9 @@ public sealed class RadioService(
     }
 
     public bool End(Guid profileId, Guid sessionId) => sessions.Remove(sessionId, profileId);
+
+    /// <summary>True for Familiar, Mixed and Adventurous (the choices the Engine accepts).</summary>
+    public static bool IsKnownVariety(string? variety) => RadioSettingsRepository.IsKnownVariety(variety);
 
     public Task<string> GetVarietyAsync(Guid profileId, CancellationToken ct) => settings.GetVarietyAsync(profileId, ct);
 
@@ -119,61 +122,54 @@ public sealed class RadioService(
         switch (request.Kind)
         {
             case RadioSeedKinds.Song when request.Id is { } songId && MayUse(songId):
-            {
-                var fingerprint = await PrepareAsync(songId, all, ct).ConfigureAwait(false);
-                if (fingerprint is null)
                 {
-                    return null;
-                }
+                    var fingerprint = await PrepareAsync(songId, all, ct).ConfigureAwait(false);
+                    if (fingerprint is null)
+                    {
+                        return null;
+                    }
 
-                var title = (await facts.GetAsync([songId], ct).ConfigureAwait(false)).FirstOrDefault()?.Title ?? string.Empty;
-                return new ResolvedSeed(title, [fingerprint], [songId]);
-            }
+                    var title = (await facts.GetAsync([songId], ct).ConfigureAwait(false)).FirstOrDefault()?.Title ?? string.Empty;
+                    return new ResolvedSeed(title, [fingerprint], [songId]);
+                }
 
             case RadioSeedKinds.Album when request.Id is { } albumId:
-            {
-                var (title, songIds) = await facts.GetAlbumAsync(albumId, ct).ConfigureAwait(false);
-                var usable = songIds.Where(MayUse).ToList();
-                return usable.Count == 0 || title is null ? null : await FromSongsAsync(title, usable, [usable[0]], all, ct).ConfigureAwait(false);
-            }
-
-            case RadioSeedKinds.Playlist when request.Id is { } playlistId:
-            {
-                var collection = await collections.GetByIdAsync(playlistId, ct).ConfigureAwait(false);
-                var profile = await profiles.GetByIdAsync(profileId, ct).ConfigureAwait(false);
-                if (collection is null || collection.CollectionType != CollectionType.Playlist || !CollectionAccessPolicy.CanAccess(collection, profile))
                 {
-                    return null;
+                    var (title, songIds) = await facts.GetAlbumAsync(albumId, ct).ConfigureAwait(false);
+                    var usable = songIds.Where(MayUse).ToList();
+                    return usable.Count == 0 || title is null ? null : await FromSongsAsync(title, usable, [usable[0]], all, ct).ConfigureAwait(false);
                 }
 
-                var items = await collections.GetCollectionItemsAsync(playlistId, MaxPlaylistItems, ct).ConfigureAwait(false);
-                var inIndex = all.Select(fp => fp.WorkId).ToHashSet();
-                var usable = items.OrderBy(item => item.SortOrder).Select(item => item.WorkId).Where(id => MayUse(id) && inIndex.Contains(id)).Distinct().ToList();
-                return usable.Count == 0 ? null : await FromSongsAsync(collection.DisplayName ?? string.Empty, usable, [usable[0]], all, ct).ConfigureAwait(false);
-            }
+            case RadioSeedKinds.Playlist when request.Label is { } playlistName && request.SeedWorkIds is { } playlistSongs:
+                {
+                    // The playlist's songs come from the caller, who has already checked that this person may open the playlist.
+                    var inIndex = all.Select(fp => fp.WorkId).ToHashSet();
+                    var usable = playlistSongs.Where(id => MayUse(id) && inIndex.Contains(id)).Distinct().ToList();
+                    return usable.Count == 0 ? null : await FromSongsAsync(playlistName, usable, [usable[0]], all, ct).ConfigureAwait(false);
+                }
 
             case RadioSeedKinds.Artist when !string.IsNullOrWhiteSpace(text):
-            {
-                var matches = all.Where(fp => MayUse(fp.WorkId) && fp.Artists.Contains(text.ToLowerInvariant())).ToList();
-                return matches.Count == 0 ? null : FromPrepared(text, matches, openingCount: 1);
-            }
-
-            case RadioSeedKinds.Genre or RadioSeedKinds.Mood when !string.IsNullOrWhiteSpace(text):
-            {
-                var wanted = text.ToLowerInvariant();
-                var isGenre = request.Kind == RadioSeedKinds.Genre;
-                var matches = all.Where(fp => MayUse(fp.WorkId) && (isGenre ? fp.Genres : fp.Moods).Contains(wanted)).ToList();
-                if (matches.Count == 0)
                 {
-                    return null;
+                    var matches = all.Where(fp => MayUse(fp.WorkId) && fp.Artists.Contains(text.ToLowerInvariant())).ToList();
+                    return matches.Count == 0 ? null : FromPrepared(text, matches, openingCount: 1);
                 }
 
-                // The seed is the tag itself: a stand-in song that is only that genre or mood.
-                var tags = new SongTags(isGenre ? [text] : [], isGenre ? [] : [text], [], [], null, null);
-                var standIn = new PreparedFingerprint(new SongFingerprint(Guid.Empty, tags, null, null));
-                var opening = SampleOpening(matches, 1);
-                return new ResolvedSeed(text, [standIn], opening);
-            }
+            case RadioSeedKinds.Genre or RadioSeedKinds.Mood when !string.IsNullOrWhiteSpace(text):
+                {
+                    var wanted = text.ToLowerInvariant();
+                    var isGenre = request.Kind == RadioSeedKinds.Genre;
+                    var matches = all.Where(fp => MayUse(fp.WorkId) && (isGenre ? fp.Genres : fp.Moods).Contains(wanted)).ToList();
+                    if (matches.Count == 0)
+                    {
+                        return null;
+                    }
+
+                    // The seed is the tag itself: a stand-in song that is only that genre or mood.
+                    var tags = new SongTags(isGenre ? [text] : [], isGenre ? [] : [text], [], [], null, null);
+                    var standIn = new PreparedFingerprint(new SongFingerprint(Guid.Empty, tags, null, null));
+                    var opening = SampleOpening(matches, 1);
+                    return new ResolvedSeed(text, [standIn], opening);
+                }
 
             default:
                 return null;
@@ -234,35 +230,73 @@ public sealed class RadioService(
         var liked = reactions.Where(reaction => reaction.Reaction == ProfileReactionKind.Like).Select(reaction => reaction.EntityId).ToHashSet();
         var byWork = all.ToDictionary(fp => fp.WorkId);
 
+        var chosen = new List<Guid>();
+
         List<PreparedFingerprint> Candidates() => all
-            .Where(fp => !session.HasPlayed(fp.WorkId) && !disliked.Contains(fp.WorkId) && (allowed is null || allowed.Contains(fp.WorkId)))
+            .Where(fp => !session.HasPlayed(fp.WorkId) && !chosen.Contains(fp.WorkId) && !disliked.Contains(fp.WorkId)
+                && (allowed is null || allowed.Contains(fp.WorkId)))
             .ToList();
-
-        var candidates = Candidates();
-        if (candidates.Count < count && session.PlayedCount > 0)
-        {
-            // The whole library has been played through: start over, but never repeat the latest songs.
-            session.ForgetOlderThanLast(settingsNow.Radio.NeverRepeatLast);
-            candidates = Candidates();
-        }
-
-        if (candidates.Count == 0)
-        {
-            return [];
-        }
 
         var scorer = new SongSimilarityScorer(settingsNow.Similarity);
         var last = session.Last.Count > 0 && byWork.TryGetValue(session.Last[^1], out var lastPrint) ? lastPrint : null;
         var steerLiked = SessionReactions(reactions, ProfileReactionKind.Like, session, byWork);
         var steerDisliked = SessionReactions(reactions, ProfileReactionKind.Dislike, session, byWork);
-
         var variety = await settings.GetVarietyAsync(session.ProfileId, ct).ConfigureAwait(false);
+
+        var picked = await ChooseAsync(session, Candidates(), count, scorer, last, steerLiked, steerDisliked, liked, variety, ct).ConfigureAwait(false);
+        chosen.AddRange(picked);
+        foreach (var id in picked)
+        {
+            session.MarkPlayed(id);
+        }
+
+        if (chosen.Count < count && session.PlayedCount > 0)
+        {
+            // The whole library has been played through: start over, but never repeat the latest songs (nor any chosen just now).
+            session.ForgetOlderThanLast(settingsNow.Radio.NeverRepeatLast);
+            var more = await ChooseAsync(session, Candidates(), count - chosen.Count, scorer, last, steerLiked, steerDisliked, liked, variety, ct).ConfigureAwait(false);
+            chosen.AddRange(more);
+            foreach (var id in more)
+            {
+                session.MarkPlayed(id);
+            }
+        }
+
+        return chosen;
+    }
+
+    private async Task<List<Guid>> ChooseAsync(
+        RadioSession session,
+        List<PreparedFingerprint> candidates,
+        int count,
+        SongSimilarityScorer scorer,
+        PreparedFingerprint? last,
+        IReadOnlyList<PreparedFingerprint> steerLiked,
+        IReadOnlyList<PreparedFingerprint> steerDisliked,
+        IReadOnlySet<Guid> liked,
+        string variety,
+        CancellationToken ct)
+    {
+        if (candidates.Count == 0 || count <= 0)
+        {
+            return [];
+        }
+
         var (poolFactor, exponent) = variety switch
         {
             RadioSettingsRepository.Familiar => (3, 3.0),
             RadioSettingsRepository.Adventurous => (10, 1.0),
             _ => (5, 2.0),
         };
+
+        if (steerDisliked.Count > 0)
+        {
+            var kept = candidates.Where(candidate => steerDisliked.All(print => scorer.Compare(print, candidate).Score < DislikeAvoidScore)).ToList();
+            if (kept.Count > 0)
+            {
+                candidates = kept;
+            }
+        }
 
         // First pass: closeness to the seed and to what just played, for every candidate.
         var scored = candidates.Select(candidate =>
@@ -307,19 +341,12 @@ public sealed class RadioService(
 
         // Pick from the best pool at random, weighted by score, so the radio stays varied and a flatter weight (Adventurous) wanders further.
         var pool = final.Take(Math.Max(count, count * poolFactor)).ToList();
-        var chosen = pool
+        return pool
             .Select(item => (item.Candidate.WorkId, Key: Math.Pow(NextUnit(), 1d / Math.Pow(Math.Max(item.Total, 0.001), exponent))))
             .OrderByDescending(item => item.Key)
             .Take(count)
             .Select(item => item.WorkId)
             .ToList();
-
-        foreach (var id in chosen)
-        {
-            session.MarkPlayed(id);
-        }
-
-        return chosen;
     }
 
     private static double SeedScore(SongSimilarityScorer scorer, IReadOnlyList<PreparedFingerprint> seeds, PreparedFingerprint candidate)
@@ -352,7 +379,7 @@ public sealed class RadioService(
         return value;
     }
 
-    private async Task<RadioBatch> BuildBatchAsync(RadioSession session, IReadOnlyList<Guid> ids, CancellationToken ct)
+    private async Task<RadioBatch> BuildBatchAsync(RadioSession session, IReadOnlyList<Guid> ids, IReadOnlySet<Guid>? allowed, CancellationToken ct)
     {
         var songs = (await facts.GetAsync(ids, ct).ConfigureAwait(false)).ToDictionary(song => song.WorkId);
         var items = new List<MusicSongItem>(ids.Count);
@@ -368,6 +395,9 @@ public sealed class RadioService(
         }
 
         var variety = await settings.GetVarietyAsync(session.ProfileId, ct).ConfigureAwait(false);
-        return new RadioBatch(session.Id, session.SeedKind, session.SeedLabel, variety, items, await analysis.GetProgressAsync(ct).ConfigureAwait(false));
+        var progress = allowed is null
+            ? await analysis.GetProgressAsync(ct).ConfigureAwait(false)
+            : await analysis.GetProgressAsync(allowed, ct).ConfigureAwait(false);
+        return new RadioBatch(session.Id, session.SeedKind, session.SeedLabel, variety, items, progress);
     }
 }

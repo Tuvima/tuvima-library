@@ -1,4 +1,4 @@
-namespace MediaEngine.Application.Music;
+namespace MediaEngine.Domain.Services;
 
 /// <summary>Whether a credited artist is a main artist of a song or featured on it.</summary>
 public enum ArtistCreditRole

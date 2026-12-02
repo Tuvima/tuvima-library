@@ -1,3 +1,4 @@
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Music;
 
 namespace MediaEngine.Application.Music;
@@ -63,7 +64,9 @@ public sealed class SimilarSongsService(
             .ToList();
 
         var items = await ToItemsAsync(ranked.Select(pair => (pair.Candidate.WorkId, pair.Result.Score, pair.Result.Reasons)), ct).ConfigureAwait(false);
-        var progress = await analysis.GetProgressAsync(ct).ConfigureAwait(false);
+        var progress = allowedWorkIds is null
+            ? await analysis.GetProgressAsync(ct).ConfigureAwait(false)
+            : await analysis.GetProgressAsync(allowedWorkIds, ct).ConfigureAwait(false);
         return new SimilarSongsResult(items, !progress.SoundAnalysisAvailable || !seed.Fingerprint.HasSound, progress);
     }
 

@@ -1,4 +1,5 @@
 using Dapper;
+using MediaEngine.Application.Collections;
 using MediaEngine.Application.Music;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Music;
@@ -37,7 +38,8 @@ internal sealed class FakeSoundAnalyser(string name = "fake") : ISongSoundAnalys
 /// <summary>A real temp data store with a small music library, and the real similar-songs and radio services over it.</summary>
 internal sealed class MusicWorld : IDisposable
 {
-    public static readonly DateTimeOffset Start = new(2026, 12, 2, 20, 0, 0, TimeSpan.Zero);
+    // The real time at the start of the test run: thumbs are stamped with the real clock by the data store.
+    public static readonly DateTimeOffset Start = DateTimeOffset.UtcNow;
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-music-radio-{Guid.NewGuid():N}");
 
@@ -67,8 +69,9 @@ internal sealed class MusicWorld : IDisposable
         PlayStats = new MusicPlayStatsRepository(Database);
         Collections = new CollectionRepository(Database);
         Profiles = new ProfileRepository(Database);
-        Sessions = new RadioSessionStore(Configuration, Clock);
-        Radio = new RadioService(Index, Facts, Analysis, RadioSettings, ProfileState, PlayStats, Collections, Profiles, Sessions, Configuration, Clock, new Random(seed));
+        Sessions = new RunningRadios(Configuration, Clock);
+        Radio = new RadioService(Index, Facts, Analysis, RadioSettings, ProfileState, PlayStats, Sessions, Configuration, Clock, new Random(seed));
+        Playlists = new PlaylistSongLookup(Collections, Profiles);
     }
 
     public string Root => _root;
@@ -86,8 +89,9 @@ internal sealed class MusicWorld : IDisposable
     public MusicPlayStatsRepository PlayStats { get; }
     public CollectionRepository Collections { get; }
     public ProfileRepository Profiles { get; }
-    public RadioSessionStore Sessions { get; }
+    public RunningRadios Sessions { get; }
     public RadioService Radio { get; }
+    public PlaylistSongLookup Playlists { get; }
 
     private readonly Dictionary<Guid, Guid> _assets = [];
 
@@ -139,7 +143,11 @@ internal sealed class MusicWorld : IDisposable
                 """,
                 new
                 {
-                    workId, editionId, assetId, album, ordinal,
+                    workId,
+                    editionId,
+                    assetId,
+                    album,
+                    ordinal,
                     readyAt = ready ? "2026-01-01T00:00:00.0000000+00:00" : null,
                     hash = $"hash_{workId:N}",
                     path = path ?? $"/music/{title}.flac",

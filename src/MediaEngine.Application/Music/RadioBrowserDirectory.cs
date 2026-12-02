@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Music;
 
 namespace MediaEngine.Application.Music;

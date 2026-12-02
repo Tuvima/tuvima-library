@@ -25,6 +25,8 @@
         {
             <PlaybackListTabs Tabs="@Tabs" Active="@Tab" ActiveChanged="SelectTabAsync" AriaLabel="@L["QueuePanel_Sections"].Value" IdPrefix="@_idPrefix" />
         }
+        @* A running radio's choice, Save as playlist and Stop (spec music-similar-songs-and-radio D4); nothing when no radio is playing. *@
+        <MusicRadioControls />
     </Header>
     <ChildContent>
         @if (Tab == HistoryTab)

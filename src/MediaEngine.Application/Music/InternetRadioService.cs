@@ -1,3 +1,4 @@
+using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Music;
 
 namespace MediaEngine.Application.Music;

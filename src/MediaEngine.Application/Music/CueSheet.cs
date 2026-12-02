@@ -38,20 +38,20 @@ public static class CueSheetParser
             switch (command.ToUpperInvariant())
             {
                 case "REM":
-                {
-                    var (field, value) = SplitCommand(rest);
-                    if (current is null && field.Equals("GENRE", StringComparison.OrdinalIgnoreCase))
                     {
-                        genre = Unquote(value);
-                    }
-                    else if (current is null && field.Equals("DATE", StringComparison.OrdinalIgnoreCase)
-                        && int.TryParse(Unquote(value).AsSpan(0, Math.Min(4, Unquote(value).Length)), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
-                    {
-                        year = parsed;
-                    }
+                        var (field, value) = SplitCommand(rest);
+                        if (current is null && field.Equals("GENRE", StringComparison.OrdinalIgnoreCase))
+                        {
+                            genre = Unquote(value);
+                        }
+                        else if (current is null && field.Equals("DATE", StringComparison.OrdinalIgnoreCase)
+                            && int.TryParse(Unquote(value).AsSpan(0, Math.Min(4, Unquote(value).Length)), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+                        {
+                            year = parsed;
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "FILE":
                     currentFile = FileName(rest);
@@ -94,15 +94,15 @@ public static class CueSheetParser
                     break;
 
                 case "INDEX" when current is not null:
-                {
-                    var parts = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    if (parts.Length == 2 && parts[0] == "01" && TryParseTime(parts[1], out var seconds))
                     {
-                        current.Start = seconds;
-                    }
+                        var parts = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (parts.Length == 2 && parts[0] == "01" && TryParseTime(parts[1], out var seconds))
+                        {
+                            current.Start = seconds;
+                        }
 
-                    break;
-                }
+                        break;
+                    }
             }
         }
 

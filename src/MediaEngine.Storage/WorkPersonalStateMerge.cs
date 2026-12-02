@@ -39,6 +39,8 @@ internal static class WorkPersonalStateMerge
         "works",
         // Provider data about the title that is removed with it (the surviving title keeps its own).
         "tv_episode_credits",
+        // Derived from the title's own tags, so it is removed with it; the surviving title keeps its own and the background job makes it again if it is missing.
+        "song_fingerprints",
     };
 
     /// <summary>
