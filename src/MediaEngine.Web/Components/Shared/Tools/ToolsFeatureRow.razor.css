@@ -45,3 +45,15 @@
         grid-column: 1 / -1;
     }
 }
+
+.tool-feature__status {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.tool-feature__count {
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    line-height: 1.35;
+}

@@ -1,0 +1,194 @@
+@namespace MediaEngine.Web.Components.Settings.MobileVersions
+@using System.Globalization
+@using MediaEngine.Web.Services.Settings
+@using MediaEngine.Web.Services.Theming
+@implements IDisposable
+@inject DeviceContextService DeviceContext
+@inject IStringLocalizer<SharedStrings> L
+
+@* The weekly grid of active hours (mobile versions spec D12, mock screen 3 part 4 and screen 6 part 2): seven days by 24 hours, click or drag to switch
+   hours on or off, with shortcuts for common patterns and Clear. A phone picks a day, then taps hours in two strips of 12, and has "Copy Monday to
+   every day". Both arrangements edit the same grid and save when a drag or a tap ends. *@
+<section class="mv-hours" data-testid="mv-hours" data-layout="@(DeviceContext.IsPhone ? "phone" : "week")" aria-label="@L["MobileVersions_ActiveHours"].Value"
+         @onpointerup="EndPaint" @onpointerleave="EndPaint" @onpointercancel="EndPaint">
+    <h3 class="mv-hours__title">@L["MobileVersions_ActiveHours"]</h3>
+    <p class="mv-hours__helper">
+        @if (DeviceContext.IsPhone)
+        {
+            @:Tap an hour to switch it on or off.
+        }
+        else
+        {
+            @:Library makes mobile versions only in the highlighted hours. Click or drag to switch hours on or off. A film in progress stops within a few minutes when its hour ends and carries on later.
+        }
+    </p>
+
+    @if (DeviceContext.IsPhone)
+    {
+        <div class="mv-hours__days" data-testid="mv-day-picker">
+            <AppSegmentedControl Options="DayOptions" Value="@_day.ToString(CultureInfo.InvariantCulture)" ValueChanged="PickDay" AriaLabel="@L["MobileVersions_Day"].Value" Size="AppControlSize.Large" />
+        </div>
+        @foreach (var half in new[] { 0, 12 })
+        {
+            <div class="mv-hours__strip" data-testid="mv-strip">
+                @for (var hour = half; hour < half + 12; hour++)
+                {
+                    <span class="mv-hours__label">@MobileVersionHoursGrid.HourLabel(hour)</span>
+                }
+                @for (var hour = half; hour < half + 12; hour++)
+                {
+                    var capturedHour = hour;
+                    var on = Grid.IsOn(_day, capturedHour);
+                    <AppRowButton Class="mv-hours__cell mv-hours__cell--tap" data-on="@(on ? "true" : "false")" aria-pressed="@(on ? "true" : "false")"
+                                  AriaLabel="@MobileVersionHoursGrid.CellName(_day, capturedHour, on)" Disabled="@Disabled"
+                                  OnClick="@(() => TapAsync(_day, capturedHour))" />
+                }
+            </div>
+        }
+        <div class="mv-hours__legend">
+            <span><i class="mv-hours__swatch mv-hours__swatch--on"></i>@L["MobileVersions_Active"]</span>
+            <span><i class="mv-hours__swatch"></i>@L["MobileVersions_Inactive"]</span>
+        </div>
+        <AppButton Label="@($"Copy {MobileVersionHoursGrid.DayNames[_day]} to every day")" Size="AppControlSize.Large" FullWidth="true" Disabled="@Disabled"
+                   OnClick="CopyDayAsync" data-testid="mv-copy-day" />
+    }
+    else
+    {
+        <div class="mv-hours__grid" data-testid="mv-grid" role="group" aria-label="@L["MobileVersions_HoursOfTheWeek"].Value">
+            <span></span>
+            @for (var hour = 0; hour < MobileVersionHoursGrid.HourCount; hour++)
+            {
+                <span class="mv-hours__label">@(hour % 3 == 0 ? MobileVersionHoursGrid.HourLabel(hour) : string.Empty)</span>
+            }
+            @for (var day = 0; day < MobileVersionHoursGrid.DayCount; day++)
+            {
+                var capturedDay = day;
+                <span class="mv-hours__day">@MobileVersionHoursGrid.DayNames[day]</span>
+                @for (var hour = 0; hour < MobileVersionHoursGrid.HourCount; hour++)
+                {
+                    var capturedHour = hour;
+                    var on = Grid.IsOn(capturedDay, capturedHour);
+                    <AppRowButton Class="mv-hours__cell" data-on="@(on ? "true" : "false")" aria-pressed="@(on ? "true" : "false")"
+                                  AriaLabel="@MobileVersionHoursGrid.CellName(capturedDay, capturedHour, on)" Disabled="@Disabled"
+                                  @onpointerdown="@(() => BeginPaint(capturedDay, capturedHour))"
+                                  @onpointerenter="@(() => ContinuePaint(capturedDay, capturedHour))"
+                                  OnClick="@(args => KeyboardAsync(args, capturedDay, capturedHour))" />
+                }
+            }
+        </div>
+        <div class="mv-hours__legend">
+            <span><i class="mv-hours__swatch mv-hours__swatch--on"></i>@L["MobileVersions_Active"]</span>
+            <span><i class="mv-hours__swatch"></i>@L["MobileVersions_Inactive"]</span>
+            <span class="mv-hours__shortcuts">
+                <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Primary" Disabled="@Disabled" OnClick="NightsAsync" data-testid="mv-shortcut-nights">@L["MobileVersions_NightsShortcut", MobileVersionHoursGrid.ClockText(1), MobileVersionHoursGrid.ClockText(5)]</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Primary" Disabled="@Disabled" OnClick="EveryHourAsync" data-testid="mv-shortcut-every-hour">@L["MobileVersions_EveryHour"]</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Primary" Disabled="@Disabled" OnClick="ClearAsync" data-testid="mv-shortcut-clear">@L["MobileVersions_Clear"]</AppButton>
+            </span>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>The hours as they are now; this editor changes this grid in place and says when a change is finished.</summary>
+    [Parameter, EditorRequired] public MobileVersionHoursGrid Grid { get; set; } = new();
+
+    /// <summary>Raised when a drag, a tap or a shortcut is finished, so the page saves once.</summary>
+    [Parameter] public EventCallback<MobileVersionHoursGrid> Changed { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    private bool _painting;
+    private bool _paintValue;
+    private bool _dirty;
+    private int _day;
+
+    private static readonly IReadOnlyList<AppSelectOption> DayOptions =
+        [.. MobileVersionHoursGrid.ShortDayNames.Select((name, index) => new AppSelectOption(index.ToString(CultureInfo.InvariantCulture), name))];
+
+    protected override void OnInitialized() => DeviceContext.OnChanged += DeviceChanged;
+
+    public void Dispose() => DeviceContext.OnChanged -= DeviceChanged;
+
+    private void DeviceChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void PickDay(string value)
+    {
+        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var day) && day is >= 0 and < MobileVersionHoursGrid.DayCount)
+        {
+            _day = day;
+        }
+    }
+
+    // The first cell decides what the drag paints: pressing an off hour switches hours on, pressing an on hour switches them off.
+    private void BeginPaint(int day, int hour)
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        _painting = true;
+        _paintValue = !Grid.IsOn(day, hour);
+        Paint(day, hour);
+    }
+
+    private void ContinuePaint(int day, int hour)
+    {
+        if (_painting)
+        {
+            Paint(day, hour);
+        }
+    }
+
+    private void Paint(int day, int hour)
+    {
+        if (Grid.IsOn(day, hour) != _paintValue)
+        {
+            Grid.Set(day, hour, _paintValue);
+            _dirty = true;
+        }
+    }
+
+    private async Task EndPaint()
+    {
+        if (!_painting)
+        {
+            return;
+        }
+
+        _painting = false;
+        if (_dirty)
+        {
+            _dirty = false;
+            await Changed.InvokeAsync(Grid);
+        }
+    }
+
+    // A pointer press already toggled the hour; a click with no pointer behind it (Detail 0) is the keyboard's Enter or Space.
+    private Task KeyboardAsync(MouseEventArgs args, int day, int hour) => args.Detail == 0 ? TapAsync(day, hour) : Task.CompletedTask;
+
+    private async Task TapAsync(int day, int hour)
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        Grid.Toggle(day, hour);
+        await Changed.InvokeAsync(Grid);
+    }
+
+    private Task NightsAsync() => ApplyAsync(() => Grid.FillNights());
+
+    private Task EveryHourAsync() => ApplyAsync(() => Grid.FillEveryHour());
+
+    private Task ClearAsync() => ApplyAsync(() => Grid.Clear());
+
+    private Task CopyDayAsync() => ApplyAsync(() => Grid.CopyDayToAll(_day));
+
+    private async Task ApplyAsync(Action change)
+    {
+        change();
+        await Changed.InvokeAsync(Grid);
+    }
+}
