@@ -6,6 +6,8 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Playback.MobileVersions;
 using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Models;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Storage;
@@ -32,6 +34,8 @@ public sealed class MobileVersionEndpointTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima_mobile_versions_api_{Guid.NewGuid():N}");
     private readonly DatabaseConnection _database;
     private readonly ConfigurationDirectoryLoader _configuration;
+    private readonly FakeFfmpeg _ffmpeg = new();
+    private readonly ConversionSpeedMeasurementRunner _runner;
 
     public MobileVersionEndpointTests()
     {
@@ -41,10 +45,14 @@ public sealed class MobileVersionEndpointTests : IDisposable
         _database.InitializeSchema();
         _database.RunStartupChecks();
         _configuration = new ConfigurationDirectoryLoader(Path.Combine(_root, "config"));
+        _runner = new ConversionSpeedMeasurementRunner(
+            _ffmpeg, _configuration, new ConversionSpeedMeasurementRepository(_database), TimeProvider.System,
+            NullLogger<ConversionSpeedMeasurementRunner>.Instance);
     }
 
     public void Dispose()
     {
+        _runner.Dispose();
         _database.Dispose();
         _configuration.Dispose();
         try
@@ -95,7 +103,7 @@ public sealed class MobileVersionEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task AFreshComputer_ReportsNotMeasured_AndMeasureAnswersAcceptedWithoutStartingAnythingYet()
+    public async Task AFreshComputer_ReportsNotMeasured_AndMeasureAnswersAcceptedAndReallyStartsTheMeasurement()
     {
         await using var app = await StartAsync();
 
@@ -103,10 +111,37 @@ public sealed class MobileVersionEndpointTests : IDisposable
         using var measure = await app.Client.PostAsync("/settings/mobile-versions/measure", null);
 
         Assert.Equal("not_measured", status.State);
+        Assert.True(status.NeedsMeasuring);
         Assert.Empty(status.Measurements);
         Assert.Equal(HttpStatusCode.Accepted, measure.StatusCode);
+
+        MobileVersionStatusDto measured;
+        var give = DateTime.UtcNow.AddSeconds(15);
+        do
+        {
+            await Task.Delay(25);
+            measured = (await app.Client.GetFromJsonAsync<MobileVersionStatusDto>("/settings/mobile-versions/status"))!;
+        }
+        while (measured.Measurements.Count < 2 && DateTime.UtcNow < give);
+
+        Assert.Equal([MobileVersionWire.LabelMobile, MobileVersionWire.LabelHigh], measured.Measurements.Select(row => row.Quality));
+        Assert.All(measured.Measurements, row => Assert.True(row.TimesRealTime > 0));
+        Assert.False(measured.NeedsMeasuring);
+        Assert.Equal(2, _ffmpeg.Runs);
+    }
+
+    [Fact]
+    public async Task MeasureWhenTheVideoToolIsNotReady_IsStillAccepted_ButNothingIsMeasured()
+    {
+        _ffmpeg.Available = false;
+        await using var app = await StartAsync();
+
+        using var measure = await app.Client.PostAsync("/settings/mobile-versions/measure", null);
         var answer = (await measure.Content.ReadFromJsonAsync<MobileVersionStatusDto>())!;
-        Assert.Equal("not_measured", answer.State);
+
+        Assert.Equal(HttpStatusCode.Accepted, measure.StatusCode);
+        Assert.Equal(("not_measured", false), (answer.State, answer.Measuring));
+        Assert.Equal(0, _ffmpeg.Runs);
     }
 
     [Fact]
@@ -149,8 +184,8 @@ public sealed class MobileVersionEndpointTests : IDisposable
         builder.Services.AddSingleton(new MobileVersionStatusService(
             new MobileVersionSettingsStore(_configuration, NullLogger<MobileVersionSettingsStore>.Instance),
             new MediaVersionRepository(_database),
-            new ConversionSpeedMeasurementRepository(_database),
-            new NotYetMeasuredMeasurementRunner(),
+            _runner,
+            _runner,
             _configuration,
             new NoFolders(),
             TimeProvider.System));
@@ -161,6 +196,33 @@ public sealed class MobileVersionEndpointTests : IDisposable
         await app.StartAsync();
         var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>();
         return new TestApplication(app, new Uri(addresses!.Addresses.Single()));
+    }
+
+    /// <summary>A video tool whose test conversions all succeed after a short wait.</summary>
+    private sealed class FakeFfmpeg : IFFmpegService
+    {
+        private int _runs;
+
+        public bool Available { get; set; } = true;
+
+        public int Runs => Volatile.Read(ref _runs);
+
+        public string? FfmpegPath => null;
+
+        public string? FfprobePath => null;
+
+        public bool IsAvailable => Available;
+
+        public HardwareCapabilities HardwareCapabilities { get; } = new();
+
+        public Task<MediaProbeResult?> ProbeAsync(string filePath, CancellationToken ct = default) => Task.FromResult<MediaProbeResult?>(null);
+
+        public async Task<(int ExitCode, string Output, string Error)> RunAsync(string arguments, CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref _runs);
+            await Task.Delay(20, ct);
+            return (0, string.Empty, string.Empty);
+        }
     }
 
     private sealed class NoFolders : ILibraryFolderResolver

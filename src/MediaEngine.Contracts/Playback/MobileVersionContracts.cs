@@ -121,6 +121,10 @@ public sealed class MobileVersionMeasurementDto
 
     [JsonPropertyName("measured_at")]
     public DateTimeOffset MeasuredAt { get; set; }
+
+    /// <summary>How many conversions of this quality background work may run together at the current share setting (from the measured speed).</summary>
+    [JsonPropertyName("slots")]
+    public int Slots { get; set; }
 }
 
 /// <summary>One library and whether mobile versions are made for it. Off has a plain reason, for example "folder is read-only".</summary>
@@ -181,7 +185,7 @@ public sealed class MobileVersionCleanupWarningDto
 }
 
 /// <summary>
-/// The status Settings and the status row show. <see cref="State"/> is a code (off, paused, not_measured, running, waiting, idle,
+/// The status Settings and the status row show. <see cref="State"/> is a code (off, paused, measuring, not_measured, running, waiting, idle,
 /// up_to_date); <see cref="StateText"/> is the sentence ("Waiting for 1:00 AM").
 /// </summary>
 public sealed class MobileVersionStatusDto
@@ -221,7 +225,15 @@ public sealed class MobileVersionStatusDto
     [JsonPropertyName("paused_until_resumed")]
     public bool PausedUntilResumed { get; set; }
 
-    /// <summary>The last measurement per quality; empty until this computer has been measured.</summary>
+    /// <summary>True while the speed of this computer is being measured ("Checking this computer").</summary>
+    [JsonPropertyName("measuring")]
+    public bool Measuring { get; set; }
+
+    /// <summary>True when this computer has no current speed measurement (never measured, or the encoder or hardware changed since).</summary>
+    [JsonPropertyName("needs_measuring")]
+    public bool NeedsMeasuring { get; set; }
+
+    /// <summary>The last measurement per quality for this computer as it is now; empty until it has been measured.</summary>
     [JsonPropertyName("measurements")]
     public List<MobileVersionMeasurementDto> Measurements { get; set; } = [];
 
