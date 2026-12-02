@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
@@ -14,10 +15,9 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Caching.Memory;
 using SkiaSharp;
-using MediaEngine.Api.Services.Metadata;
 using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
-using static MediaEngine.Api.Services.Metadata.TvdbShowOrderRules;
 using static MediaEngine.Api.Services.Metadata.TvdbPreviewUrls;
+using static MediaEngine.Api.Services.Metadata.TvdbShowOrderRules;
 
 namespace MediaEngine.Api.Endpoints;
 

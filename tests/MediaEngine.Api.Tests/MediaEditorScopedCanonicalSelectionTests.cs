@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Metadata;
 
