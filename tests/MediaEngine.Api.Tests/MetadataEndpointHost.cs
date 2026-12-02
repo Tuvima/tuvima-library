@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Application.EditSession;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
@@ -312,7 +311,7 @@ internal sealed class MetadataEndpointHost : IDisposable
 
             var ns = serviceType.Namespace ?? string.Empty;
             object? built = null;
-            if (ns.StartsWith("MediaEngine.Api.", StringComparison.Ordinal))
+            if (ns.StartsWith("MediaEngine.Api.", StringComparison.Ordinal) || ns.StartsWith("MediaEngine.Application.Metadata", StringComparison.Ordinal))
             {
                 built = ActivatorUtilities.CreateInstance(this, serviceType);
             }

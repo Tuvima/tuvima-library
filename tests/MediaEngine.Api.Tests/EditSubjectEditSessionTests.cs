@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Aggregates;
@@ -57,7 +58,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
         var items = new ItemCanonicalRepository(_db, NullLogger<ItemCanonicalRepository>.Instance);
         var activity = new SystemActivityRepository(_db);
         _details = new DetailsEditSessionChangeHandler(items, activity, _subjects);
-        _artworkHandler = new ArtworkEditSessionChangeHandler(_artwork, items, activity, new MediaEngine.Api.Services.Metadata.ArtworkCanonicalSync(new CanonicalValueRepository(_db), new EntityAssetRepository(_db)), _subjects);
+        _artworkHandler = new ArtworkEditSessionChangeHandler(_artwork, items, activity, new MediaEngine.Application.Metadata.ArtworkCanonicalSync(new CanonicalValueRepository(_db), new EntityAssetRepository(_db)), _subjects);
     }
 
     public void Dispose()

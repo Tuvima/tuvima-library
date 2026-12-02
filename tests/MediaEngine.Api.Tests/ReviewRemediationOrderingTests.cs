@@ -23,7 +23,7 @@ public sealed class ReviewRemediationOrderingTests
     [Fact]
     public void MatchEndpoints_ResolveReviewAfterRemediationSideEffects()
     {
-        var source = ReadSource("src/MediaEngine.Api/Services/ItemCanonical/ItemWikidataMatchService.cs")
+        var source = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemWikidataMatchService.cs")
             + ReadSource("src/MediaEngine.Api/Services/Matching/RetailMatchWriter.Core.cs");
         var retailPublish = source.IndexOf("new RetailMetadataHarvestedEvent", StringComparison.Ordinal);
         var retailResolve = source.IndexOf("UpdateStatusAsync(reviewItemId", retailPublish, StringComparison.Ordinal);

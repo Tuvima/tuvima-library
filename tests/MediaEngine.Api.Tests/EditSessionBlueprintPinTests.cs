@@ -74,7 +74,7 @@ public sealed class EditSessionBlueprintPinTests : IDisposable
     [InlineData("EditorProviderMatchReader.cs", "ReadKeyValues(connection, firstFile.Values.Select(id => id.ToString(\"N\")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), keys)", null)]
     public void TheEditorShells_HandTheMovedReadsTheSameArguments_AsTheQueriesTheyReplaced(string file, string call, string? alsoPinned)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "EditSession", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "EditSession", file));
 
         Assert.Contains(call, source, StringComparison.Ordinal);
         if (alsoPinned is not null)

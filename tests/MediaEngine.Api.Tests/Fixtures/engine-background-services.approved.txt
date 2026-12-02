@@ -47,7 +47,7 @@
 044  MediaEngine.Application.LocalAssets.Ocr.DocumentOcrOperationWorker
 045  MediaEngine.Application.Faces.FaceScanWorker
 046  MediaEngine.Api.Services.ArtworkRenditionRepairStartupService
-047  MediaEngine.Api.Services.Artwork.ArtworkRenditionBackgroundService
+047  MediaEngine.Application.Artwork.ArtworkRenditionBackgroundService
 048  MediaEngine.Api.Services.RejectedFileCleanupService
 049  MediaEngine.Api.Services.ImportUploadSweepHostedService
 050  MediaEngine.Application.LocalAssets.ViewSourceIndexingHostedService

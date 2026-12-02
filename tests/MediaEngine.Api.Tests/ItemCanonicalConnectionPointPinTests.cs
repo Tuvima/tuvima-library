@@ -7,7 +7,7 @@ using Dapper;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.Security;
 using MediaEngine.Application.Services;
@@ -1204,7 +1204,7 @@ public sealed class ItemCanonicalConnectionPointPinTests : IDisposable
         builder.Services.AddSingleton<IConfigurationLoader>(new ConfigurationDirectoryLoader(_configDirectory));
         builder.Services.AddSingleton(new MediaEngine.Application.Display.BrowseFolderScope(null!, null!));
         builder.Services.AddSingleton(new MediaEngine.Domain.Services.AssetPathService(Path.Combine(Path.GetTempPath(), "tuvima_item_canonical_pins_library")));
-        builder.Services.AddSingleton<MediaEngine.Api.Services.ArtworkAssetService>();
+        builder.Services.AddSingleton<MediaEngine.Application.Artwork.ArtworkAssetService>();
         builder.Services.AddSingleton<IVaultLibraryRepository>(new FixedVaultLibraries());
         builder.Services.AddSingleton<IHouseholdLibraryAccessRepository, TestLibraryVisibility.NoHouseholdLibraries>();
         builder.Services.AddSingleton<LibraryVisibilityRule>();

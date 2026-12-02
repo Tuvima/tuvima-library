@@ -21,7 +21,7 @@ public sealed class MatchingBlueprintPinTests
     [InlineData("TvPairingLocalTargetReadService.cs", "TvPairingLocalTargetReadRepository.QueryLocalTargets(connection, showWorkId, tvdbSeriesId, ids, ct)")]
     public void TheMatchingShells_HandTheMovedQueriesTheSameArguments_AsTheQueriesTheyReplaced(string file, string call)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Matching", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "Matching", file));
 
         Assert.Contains(call, Squash(source), StringComparison.Ordinal);
     }
@@ -32,7 +32,7 @@ public sealed class MatchingBlueprintPinTests
     [InlineData("TvPairingLocalTargetReadService.cs")]
     public void TheMatchingShells_HoldNoQueryText_AndDoNotUseDapperDirectly(string file)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Matching", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "Matching", file));
 
         Assert.DoesNotContain("using Dapper;", source, StringComparison.Ordinal);
         Assert.DoesNotContain("CommandDefinition", source, StringComparison.Ordinal);
@@ -44,7 +44,7 @@ public sealed class MatchingBlueprintPinTests
     [InlineData("if (scope is not (\"TvShow\" or \"TvSeason\")) { return null; } using var connection = db.CreateConnection(); var existing = EpisodeStillReviewReadRepository.QuerySharedImpact(")]
     public void AnUnsupportedScopeIsRefusedBeforeTheShellReads_AsBeforeTheMove(string guardedRead)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Matching", "EpisodeStillReviewReadService.cs"));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "Matching", "EpisodeStillReviewReadService.cs"));
 
         Assert.Contains(guardedRead, Squash(source), StringComparison.Ordinal);
     }

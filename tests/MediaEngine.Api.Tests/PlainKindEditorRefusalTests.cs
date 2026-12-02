@@ -1,7 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.ItemCanonical;
+using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
@@ -109,7 +109,7 @@ public sealed class PlainKindEditorRefusalTests : IDisposable
 
         // The search body is shared by the older canonical-search route and the Match tab's search (universal editor v5): both call it.
         Assert.Contains("search.SearchAsync(", source[source.IndexOf("/{entityId:guid}/canonical-search\"", StringComparison.Ordinal)..], StringComparison.Ordinal);
-        var search = File.ReadAllText(RepoFile("src/MediaEngine.Api/Services/ItemCanonical/ItemCanonicalSearchService.cs"));
+        var search = File.ReadAllText(RepoFile("src/MediaEngine.Application/ItemCanonical/ItemCanonicalSearchService.cs"));
         search = search[search.IndexOf("public async Task<ItemCanonicalOutcome<ItemCanonicalSearchResponseDto>> SearchAsync(", StringComparison.Ordinal)..];
         var searchRefusal = search.IndexOf("RefuseInLibraryThatNeverLooksAnythingUpAsync", StringComparison.Ordinal);
         Assert.True(searchRefusal >= 0);
@@ -117,7 +117,7 @@ public sealed class PlainKindEditorRefusalTests : IDisposable
         Assert.True(searchRefusal < search.IndexOf("wikidataMatchPreview.", StringComparison.Ordinal));
 
         Assert.Contains("preview.PreviewAsync(", source[source.IndexOf("/{entityId:guid}/retail-match-preview\"", StringComparison.Ordinal)..], StringComparison.Ordinal);
-        var preview = File.ReadAllText(RepoFile("src/MediaEngine.Api/Services/ItemCanonical/ItemRetailMatchMovePreviewService.cs"));
+        var preview = File.ReadAllText(RepoFile("src/MediaEngine.Application/ItemCanonical/ItemRetailMatchMovePreviewService.cs"));
         var previewRefusal = preview.IndexOf("RefuseInLibraryThatNeverLooksAnythingUpAsync", StringComparison.Ordinal);
         Assert.True(previewRefusal >= 0);
         Assert.True(previewRefusal < preview.IndexOf("VerifyTvdbEpisodeMoveAsync(", StringComparison.Ordinal));
