@@ -1,7 +1,7 @@
 ---
 paths:
   - "src/MediaEngine.Web/**"
-  - "src/MediaEngine.Api/Services/Details/**"
+  - "src/MediaEngine.Application/Details/**"
   - "tests/MediaEngine.Web.Tests/**"
 ---
 

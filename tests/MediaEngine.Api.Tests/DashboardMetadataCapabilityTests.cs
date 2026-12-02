@@ -1,5 +1,5 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Details.Internals;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -85,7 +85,7 @@ public sealed class DashboardMetadataCapabilityTests : IDisposable
     public void ProjectorAndDetailPolicy_AskTheSameHelperAndNeitherRepeatsTheAdministratorCheck()
     {
         var root = FindRepoRoot();
-        var policy = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Services", "Details", "Internals", "DetailActionAuthorizationPolicy.cs"));
+        var policy = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Application", "Details", "Internals", "DetailActionAuthorizationPolicy.cs"));
         var projector = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Security", "DashboardAuthorityProjector.cs"));
 
         Assert.Contains("DetailActionAuthorizationPolicy.MayManageMetadataAsHumanAsync(", projector);

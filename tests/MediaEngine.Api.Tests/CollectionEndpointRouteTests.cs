@@ -1,4 +1,5 @@
 using System.IO;
+using MediaEngine.Application.Details;
 using MediaEngine.Application.Display;
 
 namespace MediaEngine.Api.Tests;
@@ -312,7 +313,7 @@ public sealed class CollectionEndpointRouteTests
     private static string ReadDetailComposerSource()
     {
         var detailsRoot = Path.GetDirectoryName(
-            GetRepoFilePath(@"src/MediaEngine.Api/Services/Details/DetailComposerService.cs"))!;
+            GetRepoFilePath(@"src/MediaEngine.Application/Details/DetailComposerService.cs"))!;
         return string.Join(
             "\n",
             new[] { Path.Combine(detailsRoot, "DetailComposerService.cs") }

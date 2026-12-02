@@ -4,7 +4,7 @@ paths:
   - "src/MediaEngine.Web/Components/Universe/**"
   - "src/MediaEngine.Web/Components/Details/**"
   - "src/MediaEngine.Web/Components/Editor/**"
-  - "src/MediaEngine.Api/Services/Details/**"
+  - "src/MediaEngine.Application/Details/**"
 ---
 
 # Dashboard rules: Collections, People and TV
