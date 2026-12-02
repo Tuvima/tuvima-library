@@ -275,7 +275,7 @@ public sealed class TextTrackRefreshStatusEndpointTests : IDisposable
         builder.Services.AddSingleton<MediaEngine.Processors.Contracts.IByteStreamer>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.ICanonicalValueRepository>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.ICollectionRepository>(_ => null!);
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Display.IDisplayProjectionReadService>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Display.IDisplayProjectionReadService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Api.Security.IViewerAccessService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IMediaAssetRepository>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IMediaOperationRepository>(_ => null!);

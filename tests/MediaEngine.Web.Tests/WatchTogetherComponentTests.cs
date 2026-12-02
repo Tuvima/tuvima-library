@@ -109,6 +109,7 @@ public sealed class WatchTogetherComponentTests : AsyncBunitContext
                     IsKidsProfile = _kidsProfile,
                     AllowInvites = update.AllowInvites ?? true,
                     KidsMayJoin = update.KidsMayJoin ?? false,
+                    AnnounceSessions = update.AnnounceSessions ?? true,
                 }));
             });
             stub.SetHandler(nameof(IEngineApiClient.GetLibraryItemDetailAsync), _ => Task.FromResult<MediaEngine.Web.Models.ViewDTOs.LibraryItemDetailViewModel?>(null));
@@ -296,7 +297,7 @@ public sealed class WatchTogetherComponentTests : AsyncBunitContext
         Assert.Single(own.FindAll("[role=\"switch\"], input[type=\"checkbox\"]"));
 
         var parent = Render<WatchTogetherProfileSettings>(p => p.Add(c => c.ProfileId, Maya).Add(c => c.IsSelf, false));
-        parent.WaitForAssertion(() => Assert.Equal(2, parent.FindAll("[role=\"switch\"], input[type=\"checkbox\"]").Count));
+        parent.WaitForAssertion(() => Assert.Equal(3, parent.FindAll("[role=\"switch\"], input[type=\"checkbox\"]").Count));
     }
 
     [Fact]
@@ -305,11 +306,24 @@ public sealed class WatchTogetherComponentTests : AsyncBunitContext
         Wire();
         _kidsProfile = true;
         var cut = Render<WatchTogetherProfileSettings>(p => p.Add(c => c.ProfileId, Maya).Add(c => c.IsSelf, false));
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[role=\"switch\"], input[type=\"checkbox\"]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("[role=\"switch\"], input[type=\"checkbox\"]").Count));
 
         cut.FindAll("[role=\"switch\"], input[type=\"checkbox\"]")[1].Change(true);
 
         cut.WaitForAssertion(() => Assert.Equal(true, Assert.Single(_settingsSaved).KidsMayJoin));
+    }
+
+    [Fact]
+    public void ProfileSettings_SaveTheAnnounceSwitchForAKidsProfileAtOnce()
+    {
+        Wire();
+        _kidsProfile = true;
+        var cut = Render<WatchTogetherProfileSettings>(p => p.Add(c => c.ProfileId, Maya).Add(c => c.IsSelf, false));
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("[role=\"switch\"], input[type=\"checkbox\"]").Count));
+
+        cut.FindAll("[role=\"switch\"], input[type=\"checkbox\"]")[2].Change(false);
+
+        cut.WaitForAssertion(() => Assert.Equal(false, Assert.Single(_settingsSaved).AnnounceSessions));
     }
 
     [Fact]

@@ -62,6 +62,12 @@ public sealed partial class EngineApiClient
     public Task<WatchTogetherOutcome<WatchTogetherSettingsDto>> UpdateWatchTogetherSettingsAsync(Guid profileId, WatchTogetherSettingsUpdateDto update, CancellationToken ct = default) =>
         WatchTogetherSendAsync<WatchTogetherSettingsUpdateDto, WatchTogetherSettingsDto>(HttpMethod.Put, $"{WatchTogetherBase}/settings/{profileId:D}", update, ct);
 
+    public Task<WatchTogetherOutcome<WatchTogetherAnnouncementSettingsDto>> GetWatchTogetherAnnouncementSettingsAsync(CancellationToken ct = default) =>
+        WatchTogetherGetAsync<WatchTogetherAnnouncementSettingsDto>($"{WatchTogetherBase}/announcements", ct);
+
+    public Task<WatchTogetherOutcome<WatchTogetherAnnouncementSettingsDto>> UpdateWatchTogetherAnnouncementSettingsAsync(WatchTogetherAnnouncementSettingsUpdateDto update, CancellationToken ct = default) =>
+        WatchTogetherSendAsync<WatchTogetherAnnouncementSettingsUpdateDto, WatchTogetherAnnouncementSettingsDto>(HttpMethod.Put, $"{WatchTogetherBase}/announcements", update, ct);
+
     private async Task<WatchTogetherOutcome<T>> WatchTogetherGetAsync<T>(string path, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
@@ -102,6 +108,12 @@ public sealed partial class EngineApiClient
 
                 var value = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
                 return value is null ? WatchTogetherOutcome<T>.Down() : WatchTogetherOutcome<T>.Ok(value);
+            }
+
+            // The Engine may ask for an approval first (a plain-words statement to show); that is an answer, not a refusal.
+            if (await ApprovalResponses.TryReadAsync(response, _logger, ct) is { } approval)
+            {
+                return WatchTogetherOutcome<T>.NeedsApproval(approval);
             }
 
             // Not signed in, not allowed, not found, or full: the Engine's own sentence, shown as it is. Anything else is a real failure.

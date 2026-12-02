@@ -1,10 +1,10 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Artwork;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Artwork;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -12,7 +12,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
-using static MediaEngine.Api.Services.ReadServices.UniverseConnectionsReadService;
+using static MediaEngine.Application.ReadServices.UniverseConnectionsReadService;
 
 namespace MediaEngine.Api.Endpoints;
 

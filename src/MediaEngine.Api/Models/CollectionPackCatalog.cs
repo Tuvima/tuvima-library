@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Collections;
+using MediaEngine.Application.Collections;
 using MediaEngine.Domain.Models;
 
 namespace MediaEngine.Api.Models;

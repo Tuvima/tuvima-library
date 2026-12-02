@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.WatchTogether;
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -8,6 +9,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Identity.Contracts;
 using MediaEngine.Storage;
 using MediaEngine.TestSupport;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Api.Tests;
 
@@ -30,6 +32,7 @@ public sealed class WatchTogetherPermissionTests : IDisposable
     private readonly SpyWatchTogetherPublisher _publisher = new();
     private readonly WatchTogetherSessionService _sessions;
     private readonly WatchTogetherAccessService _access;
+    private readonly WatchTogetherAnnouncementSettingsSource _announcementSettings;
     private readonly WatchTogetherService _service;
 
     public WatchTogetherPermissionTests()
@@ -42,9 +45,10 @@ public sealed class WatchTogetherPermissionTests : IDisposable
         _accounts = new AccountRepository(_database);
         _profiles = new ProfileRepository(_database);
         _settings = new WatchTogetherSettingsRepository(_database);
-        _sessions = new WatchTogetherSessionService(_publisher, new WatchTogetherClock(Now));
+        _sessions = new WatchTogetherSessionService(_publisher, new WatchTogetherClock(Now), MediaEngine.Application.WatchTogether.NullWatchTogetherAnnouncer.Instance);
         _access = new WatchTogetherAccessService(_titles, _settings, _accounts, _profiles, _outside, new NoOnePresent());
-        _service = new WatchTogetherService(_sessions, _access, _settings, _profiles);
+        _announcementSettings = new WatchTogetherAnnouncementSettingsSource(new NotificationRepository(_database), TimeProvider.System, NullLogger<WatchTogetherAnnouncementSettingsSource>.Instance);
+        _service = new WatchTogetherService(_sessions, _access, _settings, _profiles, _announcementSettings);
     }
 
     // ---- no profile, no join -----------------------------------------------------------------------------------------

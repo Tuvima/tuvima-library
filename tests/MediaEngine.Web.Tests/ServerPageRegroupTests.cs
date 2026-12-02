@@ -107,7 +107,7 @@ public sealed class ServerPageRegroupTests
         Assert.DoesNotContain(rows, node => node.Label == "Streaming");
         Assert.Equal(["Home network", "Remote access", "Advanced"],
             rows.Single(node => node.Section == SettingsSection.Network).Tabs.Select(tab => tab.Label));
-        Assert.Equal(["Quality", "Advanced"],
+        Assert.Equal(["Quality", "Watch together", "Advanced"],
             rows.Single(node => node.Section == SettingsSection.Playback).Tabs.Select(tab => tab.Label));
         Assert.Equal(["Status and models", "Advanced"],
             rows.Single(node => node.Section == SettingsSection.LocalAi).Tabs.Select(tab => tab.Label));

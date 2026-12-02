@@ -9,7 +9,6 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Details.Internals;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Metadata;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Metadata;

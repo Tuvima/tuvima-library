@@ -1,9 +1,10 @@
 using MediaEngine.Api.Models;
+using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
-using static MediaEngine.Api.Services.Collections.CollectionResponseFormatting;
+using static MediaEngine.Application.Collections.CollectionResponseFormatting;
 
 namespace MediaEngine.Api.Services.Collections;
 

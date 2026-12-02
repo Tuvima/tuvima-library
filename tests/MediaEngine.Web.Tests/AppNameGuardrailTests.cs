@@ -70,6 +70,7 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Api/Services/Plugins/Files/PluginFileEditor.cs", "Tuvima's version", "The company's own copy of a plugin file that ships with Library; the reset and reload messages name it (Plugins screens v5 D55)."),
         new("src/MediaEngine.Api/Services/Plugins/Files/PluginFileEditor.cs", "no Tuvima version", "The company's own copy of a plugin file, which a private plugin does not have (Plugins screens v5 D55)."),
         new("src/MediaEngine.Api/Endpoints/PluginEndpoints.cs", "Puts Tuvima's pristine copy", "The company's own copy of a plugin file that ships with Library (Plugins screens v5 D55)."),
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Chat is part of Tuvima.", "The company's subscription: the one quiet line on the Watch together Chat card, worded by Locked spec watch-together-v2 D16."),
     ];
 
     [Fact]

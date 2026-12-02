@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Activity;

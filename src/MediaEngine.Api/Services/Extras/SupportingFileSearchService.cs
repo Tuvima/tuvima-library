@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;

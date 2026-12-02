@@ -24,6 +24,10 @@
                 <AppSwitchRow Label="@L["WatchTogetherSettings_KidsMayJoin"].Value"
                               Description="@L["WatchTogetherSettings_KidsMayJoinHelp"].Value"
                               Value="@settings.KidsMayJoin" ValueChanged="KidsMayJoinChangedAsync" Disabled="@_busy" />
+                @* A parent's choice (watch-together spec v2 D18): whether this Kids profile's sessions are announced to the administrator's chat channels and webhooks. *@
+                <AppSwitchRow Label="@L["WatchTogetherSettings_AnnounceSessions"].Value"
+                              Description="@L["WatchTogetherSettings_AnnounceSessionsHelp"].Value"
+                              Value="@settings.AnnounceSessions" ValueChanged="AnnounceSessionsChangedAsync" Disabled="@_busy" />
             }
             <AppSavedNote @ref="_saved" />
         </SettingsSectionPanel>
@@ -58,6 +62,8 @@
     private Task AllowInvitesChangedAsync(bool on) => SaveAsync(new WatchTogetherSettingsUpdateDto { AllowInvites = on });
 
     private Task KidsMayJoinChangedAsync(bool on) => SaveAsync(new WatchTogetherSettingsUpdateDto { KidsMayJoin = on });
+
+    private Task AnnounceSessionsChangedAsync(bool on) => SaveAsync(new WatchTogetherSettingsUpdateDto { AnnounceSessions = on });
 
     private async Task SaveAsync(WatchTogetherSettingsUpdateDto update)
     {

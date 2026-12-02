@@ -41,6 +41,17 @@ public static class TuvimaReadServiceCollectionExtensions
         services.AddSingleton<MediaEditorSelectionHistoryReadService>();
         services.AddSingleton<HierarchyAlignmentService>();
         services.AddSingleton<IHierarchyAlignmentService>(sp => sp.GetRequiredService<HierarchyAlignmentService>());
+        services.AddSingleton<CollectionCatalogReadService>();
+        services.AddSingleton<CollectionLaneReadService>();
+        services.AddScoped<CharacterFirstSeenReader>();
+        services.AddScoped<CharacterSpoilerService>();
+        services.AddScoped<UniverseConnectionsReadService>();
+        services.AddScoped<UniverseClientReadService>();
+        services.AddScoped<UniverseContentsReadService>();
+        services.AddScoped<UniversePageReadService>();
+        services.AddScoped<CompanionContextReadService>();
+        services.AddSingleton<ArtworkLibraryReadService>();
+        services.AddScoped<ProfileStateAccessService>();
         return services;
     }
 }

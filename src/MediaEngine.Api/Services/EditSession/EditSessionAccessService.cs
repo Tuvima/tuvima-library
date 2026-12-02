@@ -1,6 +1,7 @@
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.BatchEdit;
+using MediaEngine.Application.Collections;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
 

@@ -296,12 +296,18 @@ public sealed record WatchTogetherSettingsDto
     /// <summary>For a Kid's profile: a parent allows it to join sessions. Ignored for every other profile.</summary>
     [JsonPropertyName("kidsMayJoin")] public bool KidsMayJoin { get; init; }
     [JsonPropertyName("isKidsProfile")] public bool IsKidsProfile { get; init; }
+
+    /// <summary>For a Kid's profile: whether sessions it takes part in may be announced to Notifications and webhooks (spec v2 D18). On unless a parent turns it off. Ignored for every other profile.</summary>
+    [JsonPropertyName("announceSessions")] public bool AnnounceSessions { get; init; } = true;
 }
 
 public sealed record WatchTogetherSettingsUpdateDto
 {
     [JsonPropertyName("allowInvites")] public bool? AllowInvites { get; init; }
     [JsonPropertyName("kidsMayJoin")] public bool? KidsMayJoin { get; init; }
+
+    /// <summary>A parent's choice for a Kid's profile: announce its sessions or not.</summary>
+    [JsonPropertyName("announceSessions")] public bool? AnnounceSessions { get; init; }
 }
 
 /// <summary>"About 4 Mbps per person at 1080p": the plain estimate shown to the host before inviting remote friends (spec D10).</summary>
