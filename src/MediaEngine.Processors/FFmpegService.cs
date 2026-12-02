@@ -533,6 +533,7 @@ public sealed class FFmpegService : IFFmpegService
             string? audioProfile = null, audioChannelLayout = null;
             string? videoCodec = null;
             string? videoProfile = null;
+            string? videoCodecTag = null;
             string? pixelFormat = null, colorTransfer = null, colorPrimaries = null;
             var hasDolbyVision = false;
             var hasHdr10Plus = false;
@@ -625,6 +626,10 @@ public sealed class FFmpegService : IFFmpegService
                             videoCodec = codecName;
                             videoProfile = stream.TryGetProperty("profile", out var vp) && vp.GetString() is { Length: > 0 } profileText
                                 && !profileText.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? profileText : null;
+                            // ffprobe writes "[0][0][0][0]" for a container that has no such label.
+                            videoCodecTag = stream.TryGetProperty("codec_tag_string", out var tag) && tag.GetString() is { Length: > 0 } tagText && !tagText.StartsWith('[')
+                                ? tagText.ToLowerInvariant()
+                                : null;
                             pixelFormat = stream.TryGetProperty("pix_fmt", out var pf) ? pf.GetString() : null;
                             colorTransfer = stream.TryGetProperty("color_transfer", out var tr) ? tr.GetString() : null;
                             colorPrimaries = stream.TryGetProperty("color_primaries", out var cp) ? cp.GetString() : null;
@@ -754,6 +759,7 @@ public sealed class FFmpegService : IFFmpegService
                 AudioChannelLayout = MediaFormatDetection.NormalizeChannelLayout(audioChannelLayout),
                 VideoCodec = videoCodec,
                 VideoProfile = videoProfile,
+                VideoCodecTag = videoCodecTag,
                 PixelFormat = pixelFormat,
                 ColorTransfer = colorTransfer,
                 ColorPrimaries = colorPrimaries,
