@@ -57,18 +57,9 @@ public static class ApiReadServiceCollectionExtensions
         services.AddSingleton<IEditSessionFileWrites, EditSessionFileWrites>();
         services.AddSingleton<IEditSessionService, EditSessionService>();
         services.AddScoped<IUniversalSearchReadService, UniversalSearchReadService>();
-        services.AddSingleton<CollectionCatalogReadService>();
-        services.AddSingleton<CollectionLaneReadService>();
-        services.AddScoped<CharacterFirstSeenReader>();
-        services.AddScoped<CharacterSpoilerService>();
         services.AddScoped<CharacterCreditSpoilerFilter>();
-        services.AddScoped<UniverseConnectionsReadService>();
-        services.AddScoped<UniverseClientReadService>();
-        services.AddScoped<UniverseContentsReadService>();
-        services.AddScoped<UniversePageReadService>();
         services.AddScoped<EntityAppearanceReadService>();
         services.AddSingleton<ICompanionChapterSource, CompanionChapterSource>();
-        services.AddScoped<CompanionContextReadService>();
         services.AddScoped<CollectionPersonalMediaService>();
         services.AddScoped<CollectionBrowseService>();
         services.AddScoped<CollectionGroupDetailService>();
@@ -83,7 +74,6 @@ public static class ApiReadServiceCollectionExtensions
         services.AddScoped<CollectionPackPlanner>();
         services.AddScoped<CollectionPackService>();
         services.AddScoped<IPackFileImporter>(sp => sp.GetRequiredService<CollectionPackService>());
-        services.AddSingleton<ArtworkLibraryReadService>();
         services.AddSingleton<ArtworkAssetService>();
         services.AddSingleton<ArtworkCanonicalSync>();
         services.AddSingleton<IEditSessionChangeHandler, ArtworkEditSessionChangeHandler>();

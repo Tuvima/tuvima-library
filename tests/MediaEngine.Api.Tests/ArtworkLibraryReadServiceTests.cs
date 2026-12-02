@@ -1,6 +1,8 @@
 using Dapper;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Storage;
 using MediaEngine.Storage.ReadServices;
 using MediaEngine.TestSupport;

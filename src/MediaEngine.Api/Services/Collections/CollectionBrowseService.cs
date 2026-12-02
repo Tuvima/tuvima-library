@@ -1,12 +1,13 @@
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Collections;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Contracts.Search;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
-using static MediaEngine.Api.Services.Collections.CollectionResponseFormatting;
+using static MediaEngine.Application.Collections.CollectionResponseFormatting;
 using CollectionDto = MediaEngine.Contracts.Collections.CollectionDto;
 using ParentCollectionDto = MediaEngine.Contracts.Collections.ParentCollectionDto;
 using RelatedCollectionsResponse = MediaEngine.Contracts.Collections.RelatedCollectionsResponse;

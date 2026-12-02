@@ -5,6 +5,7 @@ using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Artwork;
 using MediaEngine.Application.Collections;
+using MediaEngine.Application.Display;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Persons;
@@ -15,7 +16,7 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using Microsoft.Extensions.Logging;
-using static MediaEngine.Api.Services.Collections.CollectionResponseFormatting;
+using static MediaEngine.Application.Collections.CollectionResponseFormatting;
 using static MediaEngine.Api.Services.Collections.CollectionStreamUrls;
 
 namespace MediaEngine.Api.Services.Collections;

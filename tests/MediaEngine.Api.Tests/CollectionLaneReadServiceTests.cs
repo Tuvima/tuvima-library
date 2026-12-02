@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Collections;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Entities;
