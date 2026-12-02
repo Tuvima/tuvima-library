@@ -41,6 +41,14 @@ public static class AuthenticationRateLimitPartition
     public const int PerSessionPermitLimit = 30;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// Token requests a minute from one address (<see cref="ForToken"/>). A TV or phone waiting for approval asks every 5 seconds (12 a
+    /// minute), and every paired app reaches the Engine from the Dashboard's one address, so the sign-in allowance of 10 made a pairing
+    /// that took more than about 45 seconds fail (issue 1508). The codes and tokens asked about are long random values, so guessing them is
+    /// not what this limit protects against; it only stops a flood.
+    /// </summary>
+    public const int TokenPermitLimit = 120;
+
     public static RateLimitPartition<string> For(HttpContext context)
     {
         var recognizer = context.RequestServices.GetService<DashboardServiceCredentialRecognizer>();
@@ -55,6 +63,11 @@ public static class AuthenticationRateLimitPartition
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => Options(PerAddressPermitLimit));
     }
+
+    /// <summary>Partitioning for the <c>"oauth-token"</c> policy: its own allowance per address, apart from the sign-in allowance.</summary>
+    public static RateLimitPartition<string> ForToken(HttpContext context) => RateLimitPartition.GetFixedWindowLimiter(
+        "token:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+        _ => Options(TokenPermitLimit));
 
     /// <summary>
     /// Partitioning for the <c>"authentication-session"</c> policy, used by actions a signed-in person repeats, such

@@ -619,7 +619,7 @@ POST	/api/v1/nsfw/keepalive	policy human_self_service	-
 POST	/api/v1/nsfw/lock	policy human_self_service	-
 POST	/api/v1/nsfw/unlock	policy human_self_service	-
 POST	/api/v1/oauth/device_authorization	anonymous	authentication
-POST	/api/v1/oauth/token	anonymous	authentication
+POST	/api/v1/oauth/token	anonymous	oauth-token
 POST	/api/v1/pairing/decision	policy dashboard_interactive	-
 POST	/api/v1/playback/encode/jobs/{jobId:guid}/cancel	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/cast	policy authenticated_user	cast_grants
