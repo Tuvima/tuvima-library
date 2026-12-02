@@ -1,4 +1,5 @@
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 
@@ -40,7 +41,7 @@ public static class VaultLibrarySettings
     /// </summary>
     public static async Task RemoveEntryAsync(IConfigurationLoader configuration, string libraryId, CancellationToken ct)
     {
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var settings = configuration.LoadLibraries();
@@ -51,7 +52,7 @@ public static class VaultLibrarySettings
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
     }
 

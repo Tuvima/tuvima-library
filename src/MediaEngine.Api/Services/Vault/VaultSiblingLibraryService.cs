@@ -1,4 +1,5 @@
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
@@ -155,7 +156,7 @@ public sealed class VaultSiblingLibraryService(
     public async Task<VaultSiblingOutcome> SetOnlineLookupAsync(string libraryId, bool enabled, CancellationToken ct)
     {
         var vaultIds = await vaultLibraries.GetIdsAsync(ct).ConfigureAwait(false);
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var settings = configuration.LoadLibraries();
@@ -182,7 +183,7 @@ public sealed class VaultSiblingLibraryService(
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
     }
 

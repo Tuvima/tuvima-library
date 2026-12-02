@@ -105,7 +105,7 @@ public sealed class ImportFolderTests
     {
         var config = AllTypes(label => label == "Movies" ? AsIs(label) : Managed(label));
 
-        var dto = MediaEngine.Api.Endpoints.SettingsContractMapper.ToContract(config);
+        var dto = SettingsContractMapper.ToContract(config);
 
         Assert.Equal(7, dto.ImportFolderStatus.Destinations.Count);
         Assert.Null(dto.ImportFolderStatus.Destinations.Single(destination => destination.MediaType == "Movies").DestinationSourceId);
