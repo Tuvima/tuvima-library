@@ -1,0 +1,82 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@* Who may record (spec live-tv-and-dvr D8): guide and live viewing follow library access, recording needs a permission the administrator gives
+   per profile. Everyone is allowed unless stopped, a Kids profile is off by default, and "Use the default" goes back to that. *@
+<SettingsSectionPanel Title="@L["LiveTvSettings_PermissionsTitle"].Value" Description="@L["LiveTvSettings_PermissionsDescription"].Value">
+    <ChildContent>
+        @if (_problem is not null)
+        {
+            <AppAlert Tone="AppUiTone.Warning" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _problem = null; })" data-live-tv-permission-problem>@_problem</AppAlert>
+        }
+
+        @if (_loading)
+        {
+            <AppSkeleton Height="56px" />
+        }
+        else
+        {
+            @foreach (var person in _people)
+            {
+                var current = person;
+                <div class="live-tv-permissions__row" data-live-tv-permission="@current.ProfileId">
+                    <AppSwitchRow Label="@current.Name" Description="@Note(current)" Value="@current.CanRecord"
+                                  ValueChanged="@(on => SetAsync(current, on))" />
+                    @if (!current.IsDefault)
+                    {
+                        <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="@(() => SetAsync(current, null))" data-live-tv-permission-default>@L["LiveTvSettings_UseDefault"]</AppButton>
+                    }
+                </div>
+            }
+        }
+    </ChildContent>
+</SettingsSectionPanel>
+
+@code {
+    private readonly List<LiveTvRecordingPermissionDto> _people = [];
+    private bool _loading = true;
+    private string? _problem;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        var outcome = await Api.GetLiveTvRecordingPermissionsAsync();
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        _people.Clear();
+        _people.AddRange(outcome.Value?.Items ?? []);
+    }
+
+    private string Note(LiveTvRecordingPermissionDto person)
+    {
+        var kind = person.IsAdministrator ? L["LiveTvSettings_PermissionAdministrator"].Value
+            : person.IsKids ? L["LiveTvSettings_PermissionKids"].Value
+            : L["LiveTvSettings_PermissionMember"].Value;
+        return person.IsDefault ? $"{kind} · {L["LiveTvSettings_PermissionDefault"].Value}" : kind;
+    }
+
+    private async Task SetAsync(LiveTvRecordingPermissionDto person, bool? allowed)
+    {
+        var outcome = await Api.SetLiveTvRecordingPermissionAsync(person.ProfileId, new SetLiveTvRecordingPermissionRequest { CanRecord = allowed });
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        _problem = null;
+        await LoadAsync();
+    }
+}

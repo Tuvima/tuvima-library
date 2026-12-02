@@ -1,0 +1,67 @@
+@namespace MediaEngine.Web.Components.LiveTv
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.LiveTv
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@* The tuners are busy (spec live-tv-and-dvr D7): the Engine's plain sentence, what is using each stream, and the choice to stop one. Never a
+   silent failure. A live viewer is stopped through the stream, a recording through the recording; the Engine decides who may stop what. *@
+<section class="live-tv-busy" data-live-tv-busy aria-label="@L["LiveTv_BusyTitle"].Value">
+    <p class="live-tv-busy__message" data-live-tv-busy-message>@Busy.Message</p>
+    @if (_problem is not null)
+    {
+        <AppAlert Tone="AppUiTone.Error" Dense="true" data-live-tv-busy-problem>@_problem</AppAlert>
+    }
+    <ul class="live-tv-busy__uses">
+        @foreach (var use in Busy.InUse)
+        {
+            var current = use;
+            <li class="live-tv-busy__use" data-live-tv-busy-use="@current.Kind">
+                <div class="live-tv-busy__text">
+                    <span class="live-tv-busy__what">@UseTitle(current)</span>
+                    <span class="live-tv-busy__who">@UseLine(current)</span>
+                </div>
+                @if (current.CanStop)
+                {
+                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@_working" OnClick="@(() => StopAsync(current))" data-live-tv-busy-stop>@L["LiveTv_Stop"]</AppButton>
+                }
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public LiveTvBusyResponse Busy { get; set; } = new();
+
+    /// <summary>Raised after one use was stopped, so the page can try what it was doing again.</summary>
+    [Parameter] public EventCallback Stopped { get; set; }
+
+    private bool _working;
+    private string? _problem;
+
+    private string UseTitle(LiveTvTunerUseDto use) => use.Kind == "recording"
+        ? string.Format(L["LiveTv_BusyRecording"].Value, string.IsNullOrWhiteSpace(use.Title) ? use.ChannelName : use.Title)
+        : string.Format(L["LiveTv_BusyWatching"].Value, use.ChannelName);
+
+    private string UseLine(LiveTvTunerUseDto use) => string.IsNullOrWhiteSpace(use.ProfileName)
+        ? string.Format(L["LiveTv_BusySince"].Value, LiveTvText.Time(use.StartedAt))
+        : string.Format(L["LiveTv_BusyByPerson"].Value, use.ProfileName, LiveTvText.Time(use.StartedAt));
+
+    private async Task StopAsync(LiveTvTunerUseDto use)
+    {
+        _working = true;
+        _problem = null;
+        var outcome = use.Kind == "recording"
+            ? await Api.RemoveLiveTvRecordingAsync(use.Id)
+            : await Api.StopLiveTvStreamAsync(use.Id);
+        _working = false;
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        await Stopped.InvokeAsync();
+    }
+}

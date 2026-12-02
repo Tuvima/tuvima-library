@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Artwork;
@@ -5,6 +6,7 @@ using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Application.Artwork;
 using MediaEngine.Application.Details;
+using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;
@@ -315,7 +317,9 @@ public static class StreamEndpoints
         group.MapGet("/{assetId:guid}/text-tracks/{trackId:guid}", async (
             Guid assetId,
             Guid trackId,
+            ClaimsPrincipal user,
             ITextTrackRepository textTrackRepo,
+            [FromServices] PlayerConvenienceService conveniences,
             CancellationToken ct) =>
         {
             var track = await textTrackRepo.FindByIdAsync(trackId, ct);
@@ -330,6 +334,13 @@ public static class StreamEndpoints
             }
 
             var bytes = await File.ReadAllBytesAsync(track.LocalPath, ct);
+            if (track.Kind == TextTrackKind.Subtitles)
+            {
+                // This person's timing nudge for the file (spec player-conveniences D3); the file on disk is never changed.
+                bytes = System.Text.Encoding.UTF8.GetBytes(
+                    await conveniences.ApplySubtitleOffsetAsync(ActiveProfileId(user), assetId, System.Text.Encoding.UTF8.GetString(bytes), ct));
+            }
+
             var contentType = track.Kind == TextTrackKind.Lyrics
                 ? "text/plain; charset=utf-8"
                 : "text/vtt; charset=utf-8";
@@ -694,7 +705,9 @@ public static class StreamEndpoints
         group.MapGet("/{assetId:guid}/subtitles", async (
             Guid assetId,
             string? language,
+            ClaimsPrincipal user,
             ITextTrackRepository textTrackRepo,
+            [FromServices] PlayerConvenienceService conveniences,
             CancellationToken ct) =>
         {
             var track = await textTrackRepo.GetPreferredAsync(assetId, TextTrackKind.Subtitles, language, ct);
@@ -703,8 +716,9 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound("No subtitles found for this asset.");
             }
 
-            var bytes = await File.ReadAllBytesAsync(track.LocalPath, ct);
-            return Results.File(bytes, "text/vtt; charset=utf-8", Path.GetFileName(track.LocalPath));
+            // This person's timing nudge for the file (spec player-conveniences D3) is applied to what is served; the file on disk is never changed.
+            var text = await conveniences.ApplySubtitleOffsetAsync(ActiveProfileId(user), assetId, await File.ReadAllTextAsync(track.LocalPath, ct), ct);
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(text), "text/vtt; charset=utf-8", Path.GetFileName(track.LocalPath));
         })
         .WithName("GetAssetSubtitles")
         .WithSummary("Serve the preferred normalized WebVTT subtitles for a media asset.")
@@ -716,8 +730,10 @@ public static class StreamEndpoints
         group.MapGet("/{assetId:guid}/subtitles/embedded/{streamIndex:int}", async (
             Guid assetId,
             int streamIndex,
+            ClaimsPrincipal user,
             IMediaAssetRepository assetRepo,
             [FromServices] IFFmpegService ffmpeg,
+            [FromServices] PlayerConvenienceService conveniences,
             ILoggerFactory loggerFactory,
             CancellationToken ct) =>
         {
@@ -731,7 +747,8 @@ public static class StreamEndpoints
             var path = await EmbeddedSubtitleCache.GetOrExtractAsync(ffmpeg, logger, assetId, asset.FilePathRoot, streamIndex, ct);
             return path is null
                 ? ApiErrors.NotFound("That subtitle track could not be read as text.")
-                : Results.File(await File.ReadAllBytesAsync(path, ct), "text/vtt; charset=utf-8");
+                : Results.File(System.Text.Encoding.UTF8.GetBytes(
+                    await conveniences.ApplySubtitleOffsetAsync(ActiveProfileId(user), assetId, await File.ReadAllTextAsync(path, ct), ct)), "text/vtt; charset=utf-8");
         })
         .WithName("GetAssetEmbeddedSubtitles")
         .WithSummary("Serve one subtitle track that is inside the video file, turned into WebVTT on first use.")
@@ -1013,6 +1030,9 @@ public static class StreamEndpoints
 
     // The message is the Engine's own wording: a summary the lookup stored, or fixed words. A raw error (which can carry an exception's text)
     // is never sent to the caller.
+    private static Guid? ActiveProfileId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(TuvimaClaimTypes.ActiveProfileId), out var value) && value != Guid.Empty ? value : null;
+
     private static RefreshTextTracksResponse ToTextTrackRefreshResponse(MediaOperation operation, Guid assetId, EnrichmentType type)
     {
         var finished = operation.Status is MediaOperationStatus.Succeeded
