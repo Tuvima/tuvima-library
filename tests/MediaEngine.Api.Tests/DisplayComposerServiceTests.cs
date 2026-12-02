@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Tests;

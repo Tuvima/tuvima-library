@@ -1799,6 +1799,17 @@ Which plugins' Home slides a person switched off for themselves (Home page redes
 | `plugin_id` | TEXT | The plugin's manifest id. Part of the primary key. |
 | `updated_at` | TEXT | ISO 8601 UTC. |
 
+### profile_watch_together_settings
+
+What a person chose about Watch Together (watch-together spec D7 and section 5). Added by upgrade step `0097_profile_watch_together_settings`. One row per profile; a profile with no row gets the defaults (invites allowed, a Kid's profile not allowed to join). This is the only thing Watch Together stores: the session itself (title, position, who is in) lives in the Engine's memory and is gone when the last person leaves. Deleting a profile removes its row.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | BLOB | The profile. References `profiles(id)` with `ON DELETE CASCADE`. Primary key. |
+| `allow_invites` | INTEGER | 1 lets other people invite this person to watch together, 0 stops invites. |
+| `kids_may_join` | INTEGER | 1 is a parent's yes for a Kid's profile to join a session; read only for a Kid's profile. |
+| `updated_at` | TEXT | ISO 8601 UTC. |
+
 ### profile_grid_preferences
 
 The order a person last chose on each "View all" grid (Watch, Read, Listen, My list, Liked), remembered per profile so it follows them to every device. Added by upgrade step `0016_profile_grid_preferences`. One row per profile and grid; a grid with no row uses its default order. Deleting a profile removes its rows.

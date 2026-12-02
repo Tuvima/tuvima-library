@@ -3,6 +3,7 @@ using MediaEngine.Api.Models;
 using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Aggregates;

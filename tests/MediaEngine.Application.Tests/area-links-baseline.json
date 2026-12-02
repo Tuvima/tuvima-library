@@ -1,0 +1,7 @@
+{
+  "note": "For each ordered pair of areas in the Application module, how many files of the first import the second (health pass WP22a). Each value is a chain of the numbers it has had, oldest first; the last is in force. A chain only ever goes down: when a link is removed, append the lower number. A new pair, or a higher number, fails AreaLinkRatchetTests. WP23 to WP28 add the pairs of the areas they move.",
+  "pairs": {
+    "Activity->Artwork": [1],
+    "Activity->Display": [3]
+  }
+}

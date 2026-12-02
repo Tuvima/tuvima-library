@@ -1,0 +1,85 @@
+.watch-together-strip {
+    position: absolute;
+    z-index: 2;
+    top: max(28px, var(--tl-safe-area-top));
+    right: max(16px, var(--tl-safe-area-right));
+    display: grid;
+    justify-items: end;
+    gap: 8px;
+    max-width: min(440px, calc(100% - 32px));
+    color: var(--playback-text);
+}
+
+/* The phone header takes the top row; the strip starts under it, full width, like the rating card. */
+.watch-together-strip--below-header {
+    top: calc(max(20px, var(--tl-safe-area-top)) + var(--playback-control-target) + 8px);
+    right: max(12px, var(--tl-safe-area-right));
+    left: max(12px, var(--tl-safe-area-left));
+    max-width: none;
+    justify-items: start;
+}
+
+.watch-together-strip__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.watch-together-strip--below-header .watch-together-strip__row {
+    justify-content: flex-start;
+}
+
+.watch-together-strip__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 3px;
+    background: var(--tl-accent-primary-soft);
+    color: var(--playback-text);
+    font-size: var(--tl-type-caption-size);
+}
+
+.watch-together-strip__people {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.watch-together-strip__person {
+    width: 30px;
+    height: 30px;
+    flex: none;
+    overflow: hidden;
+    border-radius: 50%;
+}
+
+.watch-together-strip__person--behind {
+    opacity: 0.6;
+}
+
+.watch-together-strip__lines {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.watch-together-strip--below-header .watch-together-strip__lines {
+    justify-content: flex-start;
+}
+
+.watch-together-strip__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 3px;
+    background: var(--tl-bg-surface-raised);
+    color: var(--playback-text);
+    font-size: var(--tl-type-caption-size);
+}

@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -6,7 +6,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Playback;
 using MediaEngine.Storage.Display;
 
-namespace MediaEngine.Api.Services.Activity;
+namespace MediaEngine.Application.Activity;
 
 /// <summary>
 /// Keeps each person's own activity record up to date from playback and from My list. Writing is best effort: a

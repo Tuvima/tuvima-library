@@ -47,6 +47,7 @@ else
                 <section id="playback" class="profile-detail__preferences" aria-labelledby="profile-prefs-watching">
                     <h2 id="profile-prefs-watching" class="profile-detail__section-heading">@L["ProfileDetailPage_Watching"]</h2>
                     <PlaybackSettingsPage ProfileId="@ProfileId" Embedded="true" />
+                    <WatchTogetherProfileSettings ProfileId="@ProfileId" IsSelf="@IsSelf" />
                 </section>
                 break;
         }

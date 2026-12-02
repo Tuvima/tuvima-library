@@ -20,6 +20,8 @@
 @inject ILogger<VideoPlaybackHost> Logger
 @implements IAsyncDisposable
 @inject IStringLocalizer<SharedStrings> L
+@inject MediaEngine.Web.Services.WatchTogether.WatchTogetherState Together
+@inject MediaEngine.Web.Services.WatchTogether.WatchTogetherLauncher WatchTogether
 
 <section @ref="_hostRef" class="@StageClass"
          data-subtitle-size="@SubtitleSizeValue" data-subtitle-background="@SubtitleBackgroundValue"
@@ -73,6 +75,8 @@
         @* Unified player v2 D25 (mockup screen 14): the rating card at the top-left (the content rating, never the audience score), and the paused details at
            the bottom-left above the bar. The details hide while a panel is open or the end card is up, and come back when it closes. *@
         <VideoRatingCard ContentRating="@Playback.CurrentItem.ContentRating" Playing="@VideoIsPlaying" BelowHeader="@IsPhoneVideo" @key="@VideoInstanceKey" />
+        @* Watch together: who is here, who just paused, Invite and Leave (spec section 4). Drawn only while this person is in a room. *@
+        <WatchTogetherStrip BelowHeader="@IsPhoneVideo" />
         <VideoPausedDetails Content="@PausedDetails" Visible="@(!VideoIsPlaying && Playback.Phase != PlaybackPhase.Loading && string.IsNullOrWhiteSpace(Playback.CurrentError) && Tools.OpenToolId is null && !_endCard.Visible)" />
         <PlaybackVideoChrome HeaderContent="@(IsPhoneVideo ? PhoneHeader : null)">
             <BottomContent>
@@ -98,7 +102,7 @@
                     <MediaEngine.Web.Components.Player.PlaybackIdentityLink Href="@PlaybackItemRoutes.ForVideoLink(link.Kind, link.Id, BarShowWorkId, Playback.CurrentItem)" Text="@link.Text" />
                 </LinkContent>
                 <IdentityActions>
-                    <PlaybackIdentityActions Media="@BarMedia" Item="@Playback.CurrentItem" Surface="video" ShowWorkId="@BarShowWorkId" SeasonId="@BarSeasonId" OnStatusChanged="ShowStatusUndo" />
+                    <PlaybackIdentityActions Media="@BarMedia" Item="@Playback.CurrentItem" Surface="video" ShowWorkId="@BarShowWorkId" SeasonId="@BarSeasonId" OnStatusChanged="ShowStatusUndo" ExtraMenuRows="@WatchTogetherMenuRows" />
                 </IdentityActions>
                 <TimelineContent>
             <PlaybackSeekRail Position="@Playback.CurrentTimeSeconds" Duration="@Playback.DurationSeconds" ValueChanged="SeekOnHostAsync" ChapterTicks="@ShownChapterTicks" ChapterLabel="ChapterTickLabel" Surface="video"
@@ -186,6 +190,34 @@
 @code {
     private UndoOffer? _statusUndo;
     private Guid? _statusUndoWorkId;
+    // "Watch together" in the "..." menu (spec D6): one row, for a film or episode that has a file to play. In a room it reads Invite and opens the same window.
+    private RenderFragment WatchTogetherMenuRows => builder =>
+    {
+        if (Playback.CurrentItem is not { AssetId: not null } item || item.WorkId == Guid.Empty) return;
+        builder.OpenComponent<WatchTogetherMenuRow>(0);
+        builder.AddAttribute(1, nameof(WatchTogetherMenuRow.Label), Together.InSession ? "Invite people to watch together" : "Watch together");
+        builder.AddAttribute(2, nameof(WatchTogetherMenuRow.Activated), EventCallback.Factory.Create(this, OpenWatchTogetherAsync));
+        builder.CloseComponent();
+    };
+
+    private async Task OpenWatchTogetherAsync()
+    {
+        Tools.Close();
+        if (Playback.CurrentItem is not { } item) return;
+        await WatchTogether.OpenAsync(item.WorkId, item.Title, item.AssetId, VideoHeightPixels(item.Quality));
+    }
+
+    // "1080p" (or "4K") from the bar's quality label, for the host's "about 4 Mbps per person" line; the Engine uses 1080 when this is unknown.
+    private static int? VideoHeightPixels(string? quality) => quality?.Trim().ToLowerInvariant() switch
+    {
+        "4k" or "2160p" => 2160,
+        "1440p" => 1440,
+        "1080p" => 1080,
+        "720p" => 720,
+        "480p" => 480,
+        _ => null,
+    };
+
     private Task ShowStatusUndo(UndoOffer offer) { _statusUndo = offer; _statusUndoWorkId = Playback.CurrentItem?.WorkId; return Task.CompletedTask; }
     private Task ClearStatusUndo() { _statusUndo = null; return Task.CompletedTask; }
 

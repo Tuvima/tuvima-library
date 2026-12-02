@@ -1,11 +1,11 @@
 using System.Globalization;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Display;
 
-namespace MediaEngine.Api.Services.Activity;
+namespace MediaEngine.Application.Activity;
 
 /// <summary>
 /// Takes the snapshot an activity entry keeps of its item from the work's current canonical values (never the file
