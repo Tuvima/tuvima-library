@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Api.Services.Libraries.Moves;
 using MediaEngine.Domain.Configuration;
@@ -238,7 +237,7 @@ public sealed class FolderKindChangeRunner
 
     private async Task<bool> ApplyFolderMoveAsync(FolderKindChangePlan plan, CancellationToken ct)
     {
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var libraries = _configuration.LoadLibraries();
@@ -284,7 +283,7 @@ public sealed class FolderKindChangeRunner
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
     }
 

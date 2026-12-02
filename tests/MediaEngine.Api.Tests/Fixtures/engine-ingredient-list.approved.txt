@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1205 registrations
+# 1217 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -490,11 +490,23 @@ Singleton MediaEngine.Api.Services.ScheduledTasks.ScheduledTaskRunner -> MediaEn
 Scoped    MediaEngine.Api.Services.Security.RecentSignInGuard -> MediaEngine.Api.Services.Security.RecentSignInGuard
 Scoped    MediaEngine.Api.Services.Security.SecureAccountGate -> MediaEngine.Api.Services.Security.SecureAccountGate
 Singleton MediaEngine.Api.Services.SeriesAlignmentRunner -> MediaEngine.Api.Services.SeriesAlignmentRunner
+Scoped    MediaEngine.Api.Services.Settings.AuthSettingsService -> MediaEngine.Api.Services.Settings.AuthSettingsService
 Singleton MediaEngine.Api.Services.Settings.ImportFolderApplier -> MediaEngine.Api.Services.Settings.ImportFolderApplier
 Singleton MediaEngine.Api.Services.Settings.LibraryKindListService -> MediaEngine.Api.Services.Settings.LibraryKindListService
+Scoped    MediaEngine.Api.Services.Settings.LibrarySettingsReadService -> MediaEngine.Api.Services.Settings.LibrarySettingsReadService
+Scoped    MediaEngine.Api.Services.Settings.LibrarySettingsWriteService -> MediaEngine.Api.Services.Settings.LibrarySettingsWriteService
+Scoped    MediaEngine.Api.Services.Settings.MediaTypeSettingsService -> MediaEngine.Api.Services.Settings.MediaTypeSettingsService
+Scoped    MediaEngine.Api.Services.Settings.OrganizationTemplateService -> MediaEngine.Api.Services.Settings.OrganizationTemplateService
+Scoped    MediaEngine.Api.Services.Settings.PathProbeService -> MediaEngine.Api.Services.Settings.PathProbeService
 Singleton MediaEngine.Api.Services.Settings.PipelineFlowEditor -> MediaEngine.Api.Services.Settings.PipelineFlowEditor
+Scoped    MediaEngine.Api.Services.Settings.PipelineSettingsService -> MediaEngine.Api.Services.Settings.PipelineSettingsService
+Scoped    MediaEngine.Api.Services.Settings.ProviderIconService -> MediaEngine.Api.Services.Settings.ProviderIconService
+Scoped    MediaEngine.Api.Services.Settings.ProviderSampleService -> MediaEngine.Api.Services.Settings.ProviderSampleService
+Scoped    MediaEngine.Api.Services.Settings.ProviderSettingsService -> MediaEngine.Api.Services.Settings.ProviderSettingsService
 Singleton MediaEngine.Api.Services.Settings.ServerFolderBrowserService -> MediaEngine.Api.Services.Settings.ServerFolderBrowserService
+Scoped    MediaEngine.Api.Services.Settings.ServerGeneralSettingsService -> MediaEngine.Api.Services.Settings.ServerGeneralSettingsService
 Singleton MediaEngine.Api.Services.Settings.SetupMediaLocationValidationService -> MediaEngine.Api.Services.Settings.SetupMediaLocationValidationService
+Scoped    MediaEngine.Api.Services.Settings.WriteBackSettingsService -> MediaEngine.Api.Services.Settings.WriteBackSettingsService
 Singleton MediaEngine.Api.Services.SetupPreflightService -> MediaEngine.Api.Services.SetupPreflightService
 Singleton MediaEngine.Api.Services.SetupSessionService -> MediaEngine.Api.Services.SetupSessionService
 Singleton MediaEngine.Api.Services.StartupReadinessService -> MediaEngine.Api.Services.StartupReadinessService

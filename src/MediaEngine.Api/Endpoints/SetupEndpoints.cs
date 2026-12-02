@@ -325,11 +325,11 @@ public static class SetupEndpoints
 
             MediaEngine.Api.Services.Vault.VaultLibrarySettings.KeepVault(configuration.LoadLibraries(), config, vaultIds);
             libraryKinds.NormaliseLookupFields(config);
-            var error = SettingsEndpoints.ValidateViewStorage(config)
-                ?? SettingsEndpoints.ValidateViewRootChange(configuration.LoadLibraries(), config)
+            var error = LibraryConfigurationValidation.ValidateViewStorage(config)
+                ?? LibraryConfigurationValidation.ValidateViewRootChange(configuration.LoadLibraries(), config)
                 ?? ImportFolderValidation.Validate(config)
                 ?? libraryKinds.ValidateLibraries(MediaEngine.Api.Services.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds))
-                ?? SettingsEndpoints.ValidateConfiguredPaths(config);
+                ?? LibraryConfigurationValidation.ValidateConfiguredPaths(config);
             if (error is not null)
             {
                 return ApiErrors.BadRequest(error);
@@ -341,7 +341,7 @@ public static class SetupEndpoints
                 return ApiErrors.BadRequest(string.Join(" ", validationErrors));
             }
 
-            var sourceError = SettingsEndpoints.ValidateLibrarySources(config, folders, organizer);
+            var sourceError = LibraryConfigurationValidation.ValidateLibrarySources(config, folders, organizer);
             if (sourceError is not null)
             {
                 return ApiErrors.BadRequest(sourceError);

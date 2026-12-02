@@ -1110,11 +1110,10 @@ public static class AuthenticationEndpoints
                 .ToList()
             : [];
 
-    internal static bool IsExternalSignInEnabled(AuthSettings policy) =>
-        policy.ExternalSignInEnabled && policy.Mode is "Optional" or "Required";
+    internal static bool IsExternalSignInEnabled(AuthSettings policy) => AuthenticationReadiness.IsExternalSignInEnabled(policy);
 
     /// <summary>The one public address (<c>network.remote.public_hostname</c>) is set and valid.</summary>
-    internal static bool IsCanonicalOriginReady(NetworkSettings network) => network.HasValidPublicAddress();
+    internal static bool IsCanonicalOriginReady(NetworkSettings network) => AuthenticationReadiness.IsCanonicalOriginReady(network);
 
     internal static async Task<bool> HasUsableAccountSignInAsync(
         AuthSettings policy,
