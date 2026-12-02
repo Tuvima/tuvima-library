@@ -14,6 +14,7 @@ namespace MediaEngine.Api.Services.Playback;
 /// <param name="TenBitVideoCodecs">Video codecs the player reported it plays at 10 bits per color; null when the player did not measure it (a fixed list), so nothing is assumed.</param>
 /// <param name="StereoOnly">True when the device chose "Stereo only" (playback-path spec D15): surround sound is never copied, so the sound is converted.</param>
 /// <param name="StreamableCopyReason">The plain reason that goes with <paramref name="ForceStreamableCopy"/>; null uses the alternate-audio-track wording.</param>
+/// <param name="MaxAudioChannels">The most sound channels the player reported it plays; null when it did not report it, so no surround is assumed for a format it has not listed.</param>
 public sealed record PlaybackLadderInput(
     string Extension,
     PlaybackProfileDto Profile,
@@ -24,29 +25,116 @@ public sealed record PlaybackLadderInput(
     string? MinimumRung = null,
     IReadOnlyList<string>? TenBitVideoCodecs = null,
     bool StereoOnly = false,
-    string? StreamableCopyReason = null);
+    string? StreamableCopyReason = null,
+    int? MaxAudioChannels = null);
+
+/// <summary>
+/// How sound that is not copied is converted (hdr-and-surround spec D3). Surround is never downmixed when the player can play it: the sound goes to the best
+/// format the player accepts (Dolby Digital Plus, then Dolby Digital) with its channels kept, and only a player with neither gets AAC, in surround when it
+/// reported it plays that many channels and in stereo otherwise.
+/// </summary>
+/// <param name="Codec">The FFmpeg encoder name: "eac3", "ac3" or "aac".</param>
+/// <param name="MaxChannels">The most channels the converted sound keeps; a source with more is mixed down to this, a source with fewer keeps its own.</param>
+public sealed record AudioConversion(string Codec, int MaxChannels)
+{
+    /// <summary>The most channels Dolby Digital and Dolby Digital Plus carry here (5.1).</summary>
+    public const int SurroundChannels = 6;
+
+    /// <summary>The conversion every sound track used before surround was kept: AAC in stereo.</summary>
+    public static AudioConversion StereoAac { get; } = new("aac", 2);
+
+    /// <summary>True when the converted sound keeps more than two channels.</summary>
+    public bool KeepsSurround => MaxChannels > 2;
+
+    /// <summary>The plain name of the converted sound, for the reason text ("Dolby Digital Plus 5.1").</summary>
+    public string Label => Codec switch
+    {
+        "eac3" => "Dolby Digital Plus 5.1",
+        "ac3" => "Dolby Digital 5.1",
+        _ => MaxChannels > 2 ? "AAC 5.1" : "AAC stereo",
+    };
+
+    /// <summary>
+    /// The best conversion for a player. Stereo only (or a source with no more than two channels) is AAC stereo; otherwise the first of Dolby Digital Plus
+    /// and Dolby Digital the player accepts; otherwise AAC, in surround only when the player reported six or more channels.
+    /// </summary>
+    public static AudioConversion Choose(PlaybackProfileDto profile, int? sourceChannels, int? deviceMaxChannels, bool stereoOnly)
+    {
+        if (stereoOnly || sourceChannels is <= 2)
+        {
+            return StereoAac;
+        }
+
+        var accepted = profile.SupportedAudioCodecs.Select(PlaybackCapabilitiesService.NormalizeCodecName).ToArray();
+        if (accepted.Contains("eac3", StringComparer.OrdinalIgnoreCase))
+        {
+            return new AudioConversion("eac3", SurroundChannels);
+        }
+
+        if (accepted.Contains("ac3", StringComparer.OrdinalIgnoreCase))
+        {
+            return new AudioConversion("ac3", SurroundChannels);
+        }
+
+        return deviceMaxChannels is >= SurroundChannels ? new AudioConversion("aac", SurroundChannels) : StereoAac;
+    }
+
+    /// <summary>How many channels the first sound track of the file has, or for track <paramref name="index"/> when the file's facts name it; null when unknown.</summary>
+    public static int? SourceChannels(MediaProbeResult probe, int index)
+    {
+        var stream = probe.AudioStreams.FirstOrDefault(candidate => candidate.Index == index);
+        return stream?.Channels is > 0 ? stream.Channels : index == 0 && probe.Channels is > 0 ? probe.Channels : null;
+    }
+
+    /// <summary>The conversion for one track: this one, or AAC stereo when the track itself has no more than two channels.</summary>
+    public AudioConversion ForTrack(int? sourceChannels) => sourceChannels is <= 2 ? StereoAac : this;
+
+    /// <summary>The FFmpeg arguments that convert one sound track; a track with more channels than <see cref="MaxChannels"/> is mixed down to it.</summary>
+    public string[] Arguments(int? sourceChannels)
+    {
+        var channels = MaxChannels <= 2 ? 2 : Math.Min(sourceChannels is > 0 ? sourceChannels.Value : MaxChannels, MaxChannels);
+        // A track of unknown width is left to FFmpeg unless the conversion is stereo, so surround is never squeezed by a guess.
+        var bitrate = Codec switch
+        {
+            "eac3" => channels > 2 ? 768 : 224,
+            "ac3" => channels > 2 ? 640 : 192,
+            _ => channels > 2 ? 384 : 160,
+        };
+        return sourceChannels is null && MaxChannels > 2
+            ? ["-c:a", Codec, "-b:a", $"{bitrate}k"]
+            : ["-c:a", Codec, "-b:a", $"{bitrate}k", "-ac", channels.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+    }
+}
 
 /// <summary>The ladder's answer for one start (playback-path spec D1 to D3).</summary>
 /// <param name="Rung">One of <see cref="PlaybackRungs"/>.</param>
 /// <param name="Reason">The plain reason, without the trailing copy/convert summary.</param>
 /// <param name="CopyVideo">True when the picture is copied, never re-encoded.</param>
 /// <param name="Code">A short fixed word for why, safe to write to the Engine log (the reason text carries file and player names).</param>
-/// <param name="CopyAudioCodecs">Audio codecs the prepared stream keeps as they are; any other audio track is converted to AAC.</param>
+/// <param name="CopyAudioCodecs">Audio codecs the prepared stream keeps as they are; any other audio track is converted as <paramref name="AudioConversionPlan"/> says.</param>
+/// <param name="AudioConversionPlan">How sound that is not kept is converted; null is AAC stereo.</param>
 public sealed record PlaybackDecision(
     string Rung,
     string Reason,
     bool CopyVideo,
     IReadOnlyList<string> CopyAudioCodecs,
-    string Code = "player-needs-stream")
+    string Code = "player-needs-stream",
+    AudioConversion? AudioConversionPlan = null)
 {
+    /// <summary>How sound that is not copied is converted.</summary>
+    public AudioConversion Conversion => AudioConversionPlan ?? AudioConversion.StereoAac;
+
     /// <summary>What happens to the picture and sound, for the log line and the reason text.</summary>
     public string Summary => Rung switch
     {
         PlaybackRungs.Direct => "played as it is",
         PlaybackRungs.Repackage => "video copied, audio copied",
-        PlaybackRungs.ConvertSound => "video copied, audio converted",
-        _ => "video encoded, audio converted",
+        PlaybackRungs.ConvertSound => $"video copied, audio converted{ConversionTarget}",
+        _ => $"video encoded, audio converted{ConversionTarget}",
     };
+
+    // Stereo AAC stays unnamed; surround is named so the label shows what the player gets ("audio converted to Dolby Digital Plus 5.1").
+    private string ConversionTarget => Conversion.KeepsSurround ? $" to {Conversion.Label}" : string.Empty;
 
     /// <summary>The full reason shown in the log, the manifest and Playing now.</summary>
     public string FullReason => Rung == PlaybackRungs.Direct ? Reason : $"{Reason}; {Summary}";
@@ -79,7 +167,11 @@ public static class PlaybackLadder
         _ => PlaybackRungs.EncodePicture,
     };
 
-    public static PlaybackDecision Decide(PlaybackLadderInput input) => ApplyStereoOnly(input, DecideCore(input));
+    public static PlaybackDecision Decide(PlaybackLadderInput input)
+    {
+        var decision = ApplyStereoOnly(input, DecideCore(input));
+        return decision with { AudioConversionPlan = AudioConversion.Choose(input.Profile, input.Probe?.Channels, input.MaxAudioChannels, input.StereoOnly) };
+    }
 
     /// <summary>
     /// "Stereo only" never copies surround: a start that would have kept multi-channel sound as it is converts the sound instead (or

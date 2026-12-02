@@ -369,8 +369,7 @@ public sealed record ItemQuality(string Label, long Rank)
                 : height >= 1000 || width >= 1800 ? "1080p"
                 : height >= 700 || width >= 1200 ? "720p"
                 : "SD";
-            var hdr = string.Equals(probe.ColorTransfer, "smpte2084", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(probe.ColorTransfer, "arib-std-b67", StringComparison.OrdinalIgnoreCase);
+            var hdr = MediaFormatDetection.IsHdr(probe);
             return new ItemQuality(hdr ? $"{label} HDR" : label, Math.Max(height, 1) * 10L + (hdr ? 1 : 0) + 1_000_000L);
         }
 
