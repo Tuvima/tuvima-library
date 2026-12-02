@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Reflection;
 using Dapper;
-using MediaEngine.Api.Services.Details;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Collections;
@@ -188,7 +189,7 @@ public sealed class SeriesReaderAgreementTests : IDisposable
         }
 
         var offset = Array.IndexOf(mediaTypes, mediaType);
-        var composer = new MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator(
+        var composer = new MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator(
             _db, null!, null!, null!, null!, null!, null!, null!);
         var items = new List<SequenceItemViewModel>
         {
@@ -246,7 +247,7 @@ public sealed class SeriesReaderAgreementTests : IDisposable
     public async Task AWorkInTwoSeries_ShowsEachSeriesItsOwnNumber_OnTheSeriesPage()
     {
         var seeded = await SeedTwoSeriesAsync();
-        var composer = new MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator(
+        var composer = new MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator(
             _db, null!, null!, null!, null!, null!, null!, null!);
 
         var trilogy = await LoadSeriesPageWorkAsync(composer, seeded.TrilogyShelf, [seeded.Opener, seeded.Both], "Both");
@@ -260,7 +261,7 @@ public sealed class SeriesReaderAgreementTests : IDisposable
     public async Task AWorkInTwoSeries_ShowsTheSelectedSeriesNumber_OnTheItemPage()
     {
         var seeded = await SeedTwoSeriesAsync();
-        var composer = new MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator(
+        var composer = new MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator(
             _db, null!, null!, null!, null!, new SeriesManifestRepository(_db), null!, null!);
         var detail = new LibraryItemDetail { EntityId = seeded.Both, Title = "Both", MediaType = "Books", Series = "Trilogy" };
 
@@ -600,7 +601,7 @@ public sealed class SeriesReaderAgreementTests : IDisposable
     private (List<string> Run, List<string> Also) SeriesPageOrder()
     {
         var orchestrator = typeof(DetailComposerService).Assembly.GetType(
-            "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator", throwOnError: true)!;
+            "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator", throwOnError: true)!;
         var summaryType = orchestrator.GetNestedType("CollectionWorkSummary", BindingFlags.NonPublic)!;
 
         var works = Expanse9.Select(book =>
@@ -803,7 +804,7 @@ public sealed class SeriesReaderAgreementTests : IDisposable
     private static object? InvokeNullable(string name, params object?[] args)
     {
         var orchestrator = typeof(DetailComposerService).Assembly.GetType(
-            "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator", throwOnError: true)!;
+            "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator", throwOnError: true)!;
         var method = orchestrator.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
         return method!.Invoke(null, args);
@@ -812,7 +813,7 @@ public sealed class SeriesReaderAgreementTests : IDisposable
     private static T InvokeStatic<T>(string name, params object?[] args)
     {
         var orchestrator = typeof(DetailComposerService).Assembly.GetType(
-            "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator", throwOnError: true)!;
+            "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator", throwOnError: true)!;
         var method = orchestrator.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
         return Assert.IsType<T>(method!.Invoke(null, args));

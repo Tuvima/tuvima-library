@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain;

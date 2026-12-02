@@ -5,6 +5,7 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Artwork;
+using MediaEngine.Application.Details;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -278,7 +279,7 @@ public sealed class RightSizedPictureEndpointTests : IDisposable
         // Every person and stream route is built when the host starts, so each service type a handler asks for must be
         // known; only the face and stored-picture routes are ever called, so the others are placeholders.
         builder.Services.AddSingleton<MediaEngine.Api.Services.Metadata.ArtworkScopeService>(_ => null!);
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Details.DetailComposerService>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Details.DetailComposerService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Processors.Contracts.IByteStreamer>(_ => null!);
         builder.Services.AddSingleton<ICanonicalValueRepository>(_ => null!);
         builder.Services.AddSingleton<ICollectionRepository>(_ => null!);

@@ -39,6 +39,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The editor's numbers and per-kind rules (universal editor v5 D34), read by EditorConfigurationProvider. The config folder's copy wins; this one is used when that folder predates it. The embed entry moved here with the provider (it was in the shell's project file); the resource name is unchanged. -->
+    <EmbeddedResource Include="..\..\config\editor.json" LogicalName="MediaEngine.Api.editor.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!--
       The shell (Web SDK) imports these namespaces implicitly; a service file moved here keeps working with no added
       import lines. The ASP.NET ones are deliberately absent.

@@ -1,4 +1,5 @@
 using Dapper;
+using MediaEngine.Application.Details;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Storage;
@@ -31,7 +32,7 @@ public sealed class IngestionPresentationReadServiceTests : IDisposable
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => IngestionAvailability.IsUpdatingAsync(null!, Guid.NewGuid(), cancellation.Token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new MediaEngine.Api.Services.Details.ContributorReadiness(null!).ApplyAsync(new MediaEngine.Contracts.Details.DetailPageViewModel(), cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new MediaEngine.Application.Details.ContributorReadiness(null!).ApplyAsync(new MediaEngine.Contracts.Details.DetailPageViewModel(), cancellation.Token));
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public sealed class IngestionPresentationReadServiceTests : IDisposable
             FullContributorGroups = [new() { Credits = [duplicate] }],
             PreviewContributors = [unrelated],
         };
-        var readiness = new MediaEngine.Api.Services.Details.ContributorReadiness(_db);
+        var readiness = new MediaEngine.Application.Details.ContributorReadiness(_db);
         await readiness.ApplyAsync(detail, CancellationToken.None);
         Assert.True(first.IsUpdatingDetails);
         Assert.True(duplicate.IsUpdatingDetails);

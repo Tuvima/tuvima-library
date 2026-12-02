@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Models;
@@ -290,7 +291,7 @@ internal static class SnapshotCommand
     private static async Task<IReadOnlyList<object>> LoadSeriesPageAsync(DatabaseConnection database, SeriesPageSample page, CancellationToken ct)
     {
         var type = typeof(DisplayWorkProjectionReader).Assembly.GetType(
-                "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator",
+                "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator",
                 throwOnError: false)
             ?? throw new InvalidOperationException("DetailCompositionOrchestrator was not found.");
         var orchestrator = RuntimeHelpers.GetUninitializedObject(type);
