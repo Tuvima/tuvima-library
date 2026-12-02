@@ -188,7 +188,8 @@ public sealed class MobileVersionEndpointTests : IDisposable
             _runner,
             _configuration,
             new NoFolders(),
-            TimeProvider.System));
+            TimeProvider.System,
+            new NobodyBusy()));
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -223,6 +224,15 @@ public sealed class MobileVersionEndpointTests : IDisposable
             await Task.Delay(20, ct);
             return (0, string.Empty, string.Empty);
         }
+    }
+
+    private sealed class NobodyBusy : IMobileVersionActivity
+    {
+        public bool IsSomeonePlaying => false;
+
+        public bool IsIngesting => false;
+
+        public int RunningCount => 0;
     }
 
     private sealed class NoFolders : ILibraryFolderResolver

@@ -1,4 +1,5 @@
 using MediaEngine.Application.Playback.MobileVersions;
+using MediaEngine.Ingestion.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -21,6 +22,18 @@ public static class TuvimaMobileVersionServiceCollectionExtensions
         services.AddSingleton<IMobileVersionMeasurementRunner>(sp => sp.GetRequiredService<ConversionSpeedMeasurementRunner>());
         services.AddSingleton<IMeasurementReadiness>(sp => sp.GetRequiredService<ConversionSpeedMeasurementRunner>());
         services.AddHostedService<ConversionSpeedMeasurementWatcher>();
+
+        // Making the copies (spec WP3, WP4, WP8): films are queued as they are identified, converted in pieces beside the film in a Managed
+        // folder, and a copy that is already beside a film is attached by the scanner's hand-over instead of being made again.
+        services.AddSingleton<MobileVersionFolderPolicy>();
+        services.AddSingleton<MobileVersionActivity>();
+        services.AddSingleton<IMobileVersionActivity>(sp => sp.GetRequiredService<MobileVersionActivity>());
+        services.AddHostedService<MobileVersionQueueingService>();
+        services.AddSingleton<MobileVersionConversionService>();
+        services.AddHostedService(sp => sp.GetRequiredService<MobileVersionConversionService>());
+        services.AddSingleton<MobileVersionFileAttacher>();
+        services.AddHostedService(sp => sp.GetRequiredService<MobileVersionFileAttacher>());
+        services.Replace(ServiceDescriptor.Singleton<IVideoVersionFileObserver>(sp => sp.GetRequiredService<MobileVersionFileAttacher>()));
         services.AddSingleton<MobileVersionStatusService>();
         return services;
     }
