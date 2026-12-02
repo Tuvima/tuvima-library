@@ -84,8 +84,13 @@ public sealed class MobileVersionHoursGrid
     public MobileVersionHoursGrid FillEveryHour()
     {
         for (var day = 0; day < DayCount; day++)
+        {
             for (var hour = 0; hour < HourCount; hour++)
+            {
                 _on[day, hour] = true;
+            }
+        }
+
         return this;
     }
 
@@ -94,8 +99,13 @@ public sealed class MobileVersionHoursGrid
     {
         Clear();
         for (var day = 0; day < DayCount; day++)
+        {
             for (var hour = 1; hour < 5; hour++)
+            {
                 _on[day, hour] = true;
+            }
+        }
+
         return this;
     }
 
@@ -108,8 +118,13 @@ public sealed class MobileVersionHoursGrid
         }
 
         for (var day = 0; day < DayCount; day++)
+        {
             for (var hour = 0; hour < HourCount; hour++)
+            {
                 _on[day, hour] = _on[fromDay, hour];
+            }
+        }
+
         return this;
     }
 
@@ -125,9 +140,16 @@ public sealed class MobileVersionHoursGrid
         get
         {
             for (var day = 1; day < DayCount; day++)
+            {
                 for (var hour = 0; hour < HourCount; hour++)
+                {
                     if (_on[day, hour] != _on[0, hour])
+                    {
                         return false;
+                    }
+                }
+            }
+
             return true;
         }
     }
