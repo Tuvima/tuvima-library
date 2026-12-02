@@ -39,7 +39,7 @@ Tuvima is two programs that run on the person's computer or server:
 | `Identity` | Accounts, profiles, authentication. |
 | `Admin` | Host-side admin console (password reset, recovery). |
 | `Plugins` + `Plugin.*` | Plugin contracts and in-process plugins (segment detection, Fandom lore). |
-| `Api` | The Engine: composition root, endpoints, SignalR hubs, the scheduled file-write run (`Services/FileWrites/`, View writer in `Services/LocalAssets/FileWrites/`) and helper tools (`Services/Tools/`, including the ExifTool runner). |
+| `Api` | The Engine: composition root, endpoints, SignalR hubs, the scheduled file-write run (`Services/FileWrites/`, View writer in `MediaEngine.Application/LocalAssets/FileWrites/`) and helper tools (`Services/Tools/`; the ExifTool runner is in `MediaEngine.Application/Tools/ExifTool/`). |
 | `Web` | The Dashboard (Blazor Server). Code map: `src/MediaEngine.Web/CLAUDE.md`. |
 
 Tests: one `tests/MediaEngine.<X>.Tests` project per source project, plus `Performance.Tests`. Native clients: `clients/` (outside the solution).
