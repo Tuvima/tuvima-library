@@ -1,5 +1,5 @@
 // Theme music (spec small-extras D3): a short tune played softly on a title's page.
-// It plays through the Web Audio API (the file is read once, decoded and looped), not an <audio> element, so the browser never lists it
+// It plays through the Web Audio API (the file is read once, decoded and looped), not a media element, so the browser never lists it
 // among the media controls on a phone's lock screen or notification shade, and it never takes over the media keys. Nothing is stored.
 // A browser that blocks sound until the person has touched the page leaves the tune silent ("blocked"); the speaker button starts it.
 
@@ -46,11 +46,11 @@ export async function start(url, volume) {
         if (mine !== token) {
             return 'failed';
         }
-        const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
-        if (!Audio) {
+        const ContextType = globalThis.AudioContext || globalThis.webkitAudioContext;
+        if (!ContextType) {
             return 'failed';
         }
-        context = new Audio();
+        context = new ContextType();
         const buffer = await context.decodeAudioData(bytes);
         if (mine !== token) {
             stopNow();
