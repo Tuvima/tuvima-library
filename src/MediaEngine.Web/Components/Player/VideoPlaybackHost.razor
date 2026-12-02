@@ -88,7 +88,7 @@
                 {
                     <div class="video-playback-host__skip-segment" data-auto-skip-notice="@segment.Kind" role="status">
                         <span>@L["VideoPlaybackHost_SkippingSegment", SegmentDescription(segment.Kind).ToLowerInvariant()]</span>
-                        <AppRowButton Bare Type="button" Class="video-playback-host__undo-skip" data-auto-skip-undo="true" OnClick="UndoAutoSkipAsync">@L["Common_Undo"]</AppRowButton>
+                        <AppButton Label="@L["Common_Undo"].Value" ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" data-auto-skip-undo="true" OnClick="UndoAutoSkipAsync" />
                     </div>
                 }
                 else

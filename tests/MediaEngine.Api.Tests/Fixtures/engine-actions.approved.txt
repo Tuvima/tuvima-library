@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1128 actions
+# 1136 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -30,6 +30,7 @@ DELETE	/api/v1/devices/current/downloads/photos/{itemId:guid}	policy authenticat
 DELETE	/api/v1/devices/current/downloads/{variantId:guid}	policy authenticated_user + policy authenticated_user	-
 DELETE	/api/v1/devices/{deviceId:guid}	policy authenticated_user	-
 DELETE	/api/v1/display/artwork/links/{linkId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+DELETE	/api/v1/playback/{assetId:guid}/conveniences/show-choice	policy authenticated_user	-
 DELETE	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
 DELETE	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides/{assetId:guid}/{chapterIndex:int}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 DELETE	/api/v1/player/queue/items/{queueItemId:guid}	policy authenticated_user	-
@@ -166,9 +167,11 @@ GET	/api/v1/extras/{id:guid}/thumbnail	policy authenticated_user	-
 GET	/api/v1/household-messages/	policy authenticated_user	-
 GET	/api/v1/nsfw/status	policy human_self_service	-
 GET	/api/v1/pairing/review/{userCode}	policy dashboard_interactive	-
+GET	/api/v1/playback/conveniences/options	policy authenticated_user	-
 GET	/api/v1/playback/diagnostics	policy authenticated_user	-
 GET	/api/v1/playback/encode/jobs	policy authenticated_user	-
 GET	/api/v1/playback/video-options	policy authenticated_user	-
+GET	/api/v1/playback/{assetId:guid}/conveniences	policy authenticated_user	-
 GET	/api/v1/playback/{assetId:guid}/manifest	policy authenticated_user	-
 GET	/api/v1/playback/{assetId:guid}/offline/{variantId:guid}	policy authenticated_user	streaming
 GET	/api/v1/player/audiobooks/{workId:guid}/bookmarks	policy authenticated_user	-
@@ -656,6 +659,7 @@ POST	/api/v1/oauth/token	anonymous	oauth-token
 POST	/api/v1/pairing/decision	policy dashboard_interactive	-
 POST	/api/v1/playback/encode/jobs/{jobId:guid}/cancel	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/cast	policy authenticated_user	cast_grants
+POST	/api/v1/playback/{assetId:guid}/conveniences/subtitle-sync	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/encode	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/failure	policy authenticated_user	-
 POST	/api/v1/player/audiobooks/{workId:guid}/bookmarks	policy authenticated_user	-
@@ -1006,7 +1010,11 @@ PUT	/api/v1/display/lanes/{place}/shared	DenyAnonymousAuthorization + Administra
 PUT	/api/v1/nsfw/idle	policy human_self_service	-
 PUT	/api/v1/nsfw/navigation	policy human_self_service	-
 PUT	/api/v1/playback/browser-capabilities	policy authenticated_user	-
+PUT	/api/v1/playback/conveniences/options	policy authenticated_user	-
 PUT	/api/v1/playback/video-options	policy authenticated_user	-
+PUT	/api/v1/playback/{assetId:guid}/conveniences/show-choice	policy authenticated_user	-
+PUT	/api/v1/playback/{assetId:guid}/conveniences/subtitle-offset	policy authenticated_user	-
+PUT	/api/v1/playback/{assetId:guid}/conveniences/track-name	policy authenticated_user	-
 PUT	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
 PUT	/api/v1/player/queue/order	policy authenticated_user	-
 PUT	/api/v1/profile-state/reactions/{entityKind}/{entityId:guid}/{reaction}	policy authenticated_user + policy authenticated_user	-

@@ -11,27 +11,29 @@
 <div class="asc" data-audio-subtitles-conveniences>
     @if (CanUseForShow)
     {
-        <AppSwitchRow Label="@L["AudioSubtitles_UseForThisShow"].Value" Description="@L["AudioSubtitles_UseForThisShowHelp"].Value"
-                      Value="@ShowChoiceSaved" Disabled="@Busy" ValueChanged="UseForShowChanged" data-asc-use-for-show="true" />
+        <div data-asc-use-for-show="true">
+            <AppSwitchRow Label="@L["AudioSubtitles_UseForThisShow"].Value" Description="@L["AudioSubtitles_UseForThisShowHelp"].Value"
+                          Value="@ShowChoiceSaved" Disabled="@Busy" ValueChanged="UseForShowChanged" />
+        </div>
     }
     @if (HasSubtitles)
     {
         <div class="asc__timing" data-asc-timing>
             <span class="asc__label">@L["AudioSubtitles_Timing"]</span>
-            <AppRowButton Bare Type="button" Class="asc__step" Disabled="@Busy" AriaLabel="@L["AudioSubtitles_TimingEarlier"].Value" data-asc-nudge="earlier"
-                          OnClick="@(() => OnNudge.InvokeAsync(-1))">-0.1</AppRowButton>
+            <AppButton Label="-0.1" Size="AppControlSize.Compact" Disabled="@Busy" aria-label="@L["AudioSubtitles_TimingEarlier"].Value" data-asc-nudge="earlier"
+                       OnClick="@(() => OnNudge.InvokeAsync(-1))" />
             <span class="asc__value" aria-live="polite" data-asc-offset="@OffsetSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)">@PlayerConvenienceRules.NudgeWords(OffsetSeconds)</span>
-            <AppRowButton Bare Type="button" Class="asc__step" Disabled="@Busy" AriaLabel="@L["AudioSubtitles_TimingLater"].Value" data-asc-nudge="later"
-                          OnClick="@(() => OnNudge.InvokeAsync(1))">+0.1</AppRowButton>
+            <AppButton Label="+0.1" Size="AppControlSize.Compact" Disabled="@Busy" aria-label="@L["AudioSubtitles_TimingLater"].Value" data-asc-nudge="later"
+                       OnClick="@(() => OnNudge.InvokeAsync(1))" />
             @if (OffsetSeconds != 0)
             {
-                <AppRowButton Bare Type="button" Class="asc__link" Disabled="@Busy" data-asc-nudge="reset" OnClick="OnResetNudge">@L["AudioSubtitles_TimingReset"]</AppRowButton>
+                <AppButton Label="@L["AudioSubtitles_TimingReset"].Value" ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" Disabled="@Busy" data-asc-nudge="reset" OnClick="OnResetNudge" />
             }
         </div>
         @if (CanSync)
         {
             <div class="asc__sync">
-                <AppRowButton Bare Type="button" Class="asc__link" Disabled="@Busy" data-asc-sync="true" OnClick="OnSync">@L["AudioSubtitles_SyncAutomatically"]</AppRowButton>
+                <AppButton Label="@L["AudioSubtitles_SyncAutomatically"].Value" ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" Disabled="@Busy" data-asc-sync="true" OnClick="OnSync" />
             </div>
         }
         @if (!string.IsNullOrWhiteSpace(SyncMessage))
@@ -42,7 +44,7 @@
     @if (RenameTargets.Count > 0)
     {
         <div class="asc__rename" data-asc-rename>
-            <AppSelect Label="@L["AudioSubtitles_RenameATrack"].Value" Value="@_target" Options="@TargetOptions" ValueChanged="@(value => ChooseTarget(value))" />
+            <AppSelect Native="true" Label="@L["AudioSubtitles_RenameATrack"].Value" Value="@_target" Options="@TargetOptions" ValueChanged="@(value => ChooseTarget(value))" />
             @if (SelectedTarget is { } selected)
             {
                 <AppTextField Label="@L["AudioSubtitles_TrackName"].Value" Value="@_name" ValueChanged="@(value => { _name = value ?? string.Empty; })" MaxLength="80" />

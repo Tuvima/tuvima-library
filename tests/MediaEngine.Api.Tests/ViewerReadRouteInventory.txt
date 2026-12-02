@@ -36,6 +36,7 @@
 /api/v1/display/* | display-projection | Endpoints/DisplayEndpoints.cs | Home, browse, search, shelves and grids composed from the authorized projection
 /api/v1/nsfw/status | own-data | Endpoints/VaultEndpoints.cs | whether the caller's own session has Vault mode on
 /api/v1/pairing/review/* | own-data | Endpoints/ClientAuthorizationEndpoints.cs | a pairing code the caller is approving
+/api/v1/playback/conveniences/options | own-data | Endpoints/PlayerConvenienceEndpoints.cs | the Skipping and skip lengths list: the caller's own playback choices, no catalogue content
 /api/v1/playback/diagnostics | system | Endpoints/PlaybackEndpoints.cs | tool readiness only
 /api/v1/playback/encode/jobs | own-data | Endpoints/PlaybackEndpoints.cs | the caller's own device's offline encode jobs
 /api/v1/playback/video-options | own-data | Endpoints/PlaybackEndpoints.cs | the Video quality and devices list: the caller's own playback choices and own device, no catalogue content

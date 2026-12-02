@@ -31,8 +31,10 @@
     </div>
     @if (CanThisShowOnly)
     {
-        <AppSwitchRow Label="@L["SubtitleAppearance_ThisShowOnly"].Value" Description="@L["SubtitleAppearance_ThisShowOnlyHelp"].Value"
-                      Value="@ThisShowOnly" ValueChanged="ThisShowOnlyChanged" data-sav-this-show-only="true" />
+        <div data-sav-this-show-only="true">
+            <AppSwitchRow Label="@L["SubtitleAppearance_ThisShowOnly"].Value" Description="@L["SubtitleAppearance_ThisShowOnlyHelp"].Value"
+                          Value="@ThisShowOnly" ValueChanged="ThisShowOnlyChanged" />
+        </div>
     }
     <div class="sav__row sav__row--first">
         <span>@L["SubtitleAppearance_Background"]</span>

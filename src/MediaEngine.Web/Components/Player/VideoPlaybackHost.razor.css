@@ -13,8 +13,6 @@
 .video-playback-host__status { position:absolute; top:20%; left:50%; transform:translateX(-50%); padding:12px 20px; background:var(--tl-scrim-dark-5); border-radius:8px; }
 .video-playback-host__undo { position:absolute; left:0; bottom:100%; max-width:calc(100% - 16px); padding:0 var(--tl-space-3); }
 .video-playback-host__skip-segment { position:absolute; right:0; bottom:100%; display:flex; align-items:center; gap:8px; padding:4px 6px 4px 14px; background:color-mix(in srgb, var(--tl-viewer-black) 65%, transparent); border:1px solid color-mix(in srgb, var(--tl-text-primary) 35%, transparent); border-radius:8px; color:var(--tl-on-scrim); }
-/* The "Skipping intro" notice (player conveniences D4): the same chip as the Skip button, with a text Undo. */
-.video-playback-host__skip-segment ::deep .video-playback-host__undo-skip { background:transparent; border:0; border-radius:6px; color:var(--tl-on-scrim); cursor:pointer; font:inherit; font-weight:600; padding:4px 10px; text-decoration:underline; }
 @media(max-height:450px) { .video-playback-host__controls { gap:0; } }
 .video-playback-restore {
     position: fixed;

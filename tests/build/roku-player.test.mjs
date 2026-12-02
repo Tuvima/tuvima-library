@@ -201,7 +201,7 @@ test('Playback settings: skip seconds and Autoplay stay on this Roku, there is n
     assert.deepEqual([...body.matchAll(/value: "([a-z-]+)"/g)].map((match) => match[1]), ['skip-back', 'skip-forward', 'info', 'reset']);
     assert.doesNotMatch(body, /Playback speed/);
     assert.match(logic, /function plSkipBackChoices\(\) as Object\s+return \[5, 10, 15, 30\]/);
-    assert.match(logic, /function plSkipForwardChoices\(\) as Object\s+return \[10, 30, 60, 90\]/);
+    assert.match(logic, /function plSkipForwardChoices\(\) as Object\s+return \[10, 15, 30, 60\]/);
     assert.match(controls, /m\.registry\.Write\("skip_back", value\)/);
     assert.match(controls, /m\.registry\.Write\("autoplay", boolFlag\(p\.device\.autoplay\)\)/);
     assert.match(logic, /prefs\.skipBackSeconds[\s\S]*?prefs\.skipForwardSeconds/);
