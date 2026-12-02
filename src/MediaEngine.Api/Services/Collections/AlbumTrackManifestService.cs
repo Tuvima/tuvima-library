@@ -7,7 +7,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
-using static MediaEngine.Api.Services.Collections.CollectionResponseFormatting;
+using static MediaEngine.Application.Collections.CollectionResponseFormatting;
 
 namespace MediaEngine.Api.Services.Collections;
 

@@ -1,22 +1,12 @@
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Api.Services.ReadServices;
-
-/// <summary>One chapter of a book or audiobook as the companion lists it.</summary>
-public sealed record CompanionChapter(int Index, string Title, double? StartSeconds = null);
-
-/// <summary>Where the companion gets chapter names from, so the context read does not depend on files or players.</summary>
-public interface ICompanionChapterSource
-{
-    /// <summary>The chapters of the Work's file in reading or listening order; empty when none are known.</summary>
-    Task<IReadOnlyList<CompanionChapter>> GetChaptersAsync(DisplayWorkRow row, Guid? profileId, CancellationToken ct = default);
-}
 
 /// <summary>
 /// Audiobook chapters come from the same playback manifest the player uses; book chapters are the top level of the EPUB's

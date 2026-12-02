@@ -4,6 +4,7 @@ using MediaEngine.AI.EngineRoom;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Llama;
 using MediaEngine.Api.Services.LocalAssets.Ocr;
+using MediaEngine.Application.Diagnostics;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Storage.Contracts;

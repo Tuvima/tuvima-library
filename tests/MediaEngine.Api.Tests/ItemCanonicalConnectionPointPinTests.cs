@@ -1202,7 +1202,7 @@ public sealed class ItemCanonicalConnectionPointPinTests : IDisposable
         builder.Services.AddTuvimaStorage();
         builder.Services.AddTuvimaDisplay();
         builder.Services.AddSingleton<IConfigurationLoader>(new ConfigurationDirectoryLoader(_configDirectory));
-        builder.Services.AddSingleton(new MediaEngine.Api.Services.Display.BrowseFolderScope(null!, null!));
+        builder.Services.AddSingleton(new MediaEngine.Application.Display.BrowseFolderScope(null!, null!));
         builder.Services.AddSingleton(new MediaEngine.Domain.Services.AssetPathService(Path.Combine(Path.GetTempPath(), "tuvima_item_canonical_pins_library")));
         builder.Services.AddSingleton<MediaEngine.Api.Services.ArtworkAssetService>();
         builder.Services.AddSingleton<IVaultLibraryRepository>(new FixedVaultLibraries());

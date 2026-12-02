@@ -121,7 +121,7 @@ public sealed class PersonAndWorkEndpointRouteTests
     {
         // The Cast action is a thin call; the read itself lives in the shared connections read service.
         var graphSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/UniverseGraphEndpoints.cs"))
-            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/UniverseConnectionsReadService.cs"));
+            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/UniverseConnectionsReadService.cs"));
 
         Assert.Contains("IPersonRepository people", graphSource, StringComparison.Ordinal);
         Assert.Contains("people.GetCharacterPerformersAsync(", graphSource, StringComparison.Ordinal);

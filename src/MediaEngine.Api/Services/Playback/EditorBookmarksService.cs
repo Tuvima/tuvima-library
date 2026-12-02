@@ -1,6 +1,5 @@
 using System.Globalization;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
