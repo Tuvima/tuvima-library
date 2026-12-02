@@ -1,0 +1,107 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@* An IPTV playlist's groups (spec live-tv-and-dvr D11): a big playlist opens with every group hidden except the ones the person ticks, so this
+   is a searchable list of ticks. Each tick saves at once. *@
+<div class="live-tv-groups" data-live-tv-groups>
+    <div class="live-tv-groups__head">
+        <span class="live-tv-groups__title">@L["LiveTvSettings_GroupsTitle"]</span>
+        <span class="live-tv-groups__sub">@L["LiveTvSettings_GroupsHelp"]</span>
+    </div>
+    <AppTextField Label="@L["LiveTvSettings_GroupsSearch"].Value" Value="@_search" Immediate="false" ValueChanged="SearchAsync" />
+
+    @if (_problem is not null)
+    {
+        <AppAlert Tone="AppUiTone.Warning" Dense="true" data-live-tv-groups-problem>@_problem</AppAlert>
+    }
+
+    @if (_loading)
+    {
+        <AppSkeleton Height="40px" />
+    }
+    else if (_groups.Count == 0)
+    {
+        <p class="live-tv-groups__empty">@L["LiveTvSettings_GroupsNone"]</p>
+    }
+    else
+    {
+        @foreach (var group in _groups)
+        {
+            var current = group;
+            <AppSwitchRow Label="@current.Name" Description="@string.Format(L["LiveTvSettings_ChannelCount"].Value, current.ChannelCount)"
+                          Value="@current.IsEnabled" ValueChanged="@(on => SetAsync(current, on))" />
+        }
+
+        @if (_groups.Count < _total)
+        {
+            <div class="live-tv-groups__more">
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="MoreAsync" data-live-tv-groups-more>@L["LiveTvSettings_ShowMoreGroups"]</AppButton>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private const int PageSize = 50;
+
+    [Parameter, EditorRequired] public Guid SourceId { get; set; }
+
+    /// <summary>Raised after a tick changed which channels are shown.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private readonly List<LiveTvGroupDto> _groups = [];
+    private string _search = string.Empty;
+    private int _total;
+    private bool _loading = true;
+    private string? _problem;
+
+    protected override Task OnInitializedAsync() => LoadAsync(reset: true);
+
+    private Task SearchAsync(string? value)
+    {
+        _search = (value ?? string.Empty).Trim();
+        return LoadAsync(reset: true);
+    }
+
+    private Task MoreAsync() => LoadAsync(reset: false);
+
+    private async Task LoadAsync(bool reset)
+    {
+        var outcome = await Api.GetLiveTvSourceGroupsAsync(SourceId, string.IsNullOrEmpty(_search) ? null : _search, PageSize, reset ? 0 : _groups.Count);
+        if (outcome.IsOk && outcome.Value is { } page)
+        {
+            if (reset)
+            {
+                _groups.Clear();
+            }
+
+            _groups.AddRange(page.Items);
+            _total = page.Total;
+            _problem = null;
+        }
+        else
+        {
+            _problem = outcome.Message;
+        }
+
+        _loading = false;
+    }
+
+    private async Task SetAsync(LiveTvGroupDto group, bool enabled)
+    {
+        var request = new SetLiveTvGroupsRequest { Groups = [new LiveTvGroupChoiceDto { Name = group.Name, IsEnabled = enabled }] };
+        var outcome = await Api.SetLiveTvSourceGroupsAsync(SourceId, request);
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        _problem = null;
+        group.IsEnabled = enabled;
+        await Changed.InvokeAsync();
+    }
+}

@@ -1,0 +1,234 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.LiveTv
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@* Adds a source (spec live-tv-and-dvr D2, D11, D12). A network tuner: the home network is searched by itself and the person confirms the box
+   (or types its address). IPTV: a playlist address or file, an optional guide, how many streams the provider allows and how often to refresh.
+   An address may hold a password, so it is stored encrypted by the Engine and never shown again. USB tuners are listed with the models this
+   computer supports; a USB tuner needs its driver and cannot be added from here yet. *@
+<AppDialogShell Title="@L["LiveTvSettings_AddTitle"].Value" Size="Small" OnClose="Cancel">
+    <ChildContent>
+        <div class="app-dialog-shell__pad app-dialog-shell__pad--flow live-tv-add" data-live-tv-add-dialog>
+            <AppSegmentedControl Options="@KindOptions" Value="@_kind" ValueChanged="ChooseKindAsync"
+                                 AriaLabel="@L["LiveTvSettings_AddKind"].Value" Disabled="@_working" />
+
+            @if (_kind == LiveTvSourceKindNames.NetworkTuner)
+            {
+                @if (_searching)
+                {
+                    <AppSkeleton Height="48px" />
+                }
+                else
+                {
+                    @foreach (var tuner in _tuners)
+                    {
+                        var current = tuner;
+                        <div class="live-tv-add__tuner" data-live-tv-found-tuner>
+                            <div class="live-tv-add__tuner-text">
+                                <span class="live-tv-add__tuner-name">@current.Name</span>
+                                <span class="live-tv-add__tuner-sub">@current.Model · @current.Address · @string.Format(L["LiveTvSettings_TunerCount"].Value, current.TunerCount)</span>
+                            </div>
+                            <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="@(_working || current.AlreadyAdded)"
+                                       OnClick="@(() => ConfirmAsync(current))" data-live-tv-confirm-tuner>@(current.AlreadyAdded ? L["LiveTvSettings_AlreadyAdded"] : L["LiveTvSettings_UseThisBox"])</AppButton>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(_discoverNote))
+                    {
+                        <p class="live-tv-add__note" data-live-tv-discover-note>@_discoverNote</p>
+                    }
+                }
+
+                <div class="live-tv-add__address">
+                    <AppTextField Label="@L["LiveTvSettings_TunerAddress"].Value" HelpText="@L["LiveTvSettings_TunerAddressHelp"].Value"
+                                  Value="@_address" ValueChanged="@(value => _address = value ?? string.Empty)" Disabled="@_working" />
+                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_working || string.IsNullOrWhiteSpace(_address))"
+                               OnClick="LookHereAsync" data-live-tv-look-here>@L["LiveTvSettings_LookHere"]</AppButton>
+                </div>
+
+                @if (_usb is { } usb)
+                {
+                    <div class="live-tv-add__usb" data-live-tv-usb>
+                        <span class="live-tv-add__usb-title">@L["LiveTvSettings_UsbTitle"]</span>
+                        @if (usb.Found.Count > 0)
+                        {
+                            @foreach (var found in usb.Found)
+                            {
+                                <span class="live-tv-add__usb-line">@found.Name</span>
+                            }
+                        }
+                        else if (usb.SupportedModels.Count == 0)
+                        {
+                            <span class="live-tv-add__usb-line">@L["LiveTvSettings_UsbNoneSupported"]</span>
+                        }
+                        else
+                        {
+                            <span class="live-tv-add__usb-line">@string.Format(L["LiveTvSettings_UsbSupported"].Value, string.Join(", ", usb.SupportedModels))</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(usb.Note))
+                        {
+                            <span class="live-tv-add__usb-line">@usb.Note</span>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <AppTextField Label="@L["LiveTvSettings_IptvName"].Value" Value="@_name" ValueChanged="@(value => _name = value ?? string.Empty)"
+                              MaxLength="80" Disabled="@_working" />
+                <AppTextField Label="@L["LiveTvSettings_Playlist"].Value" HelpText="@L["LiveTvSettings_PlaylistHelp"].Value"
+                              Value="@_playlist" ValueChanged="@(value => _playlist = value ?? string.Empty)" Disabled="@_working" />
+                <AppSwitchRow Label="@L["LiveTvSettings_PlaylistIsFile"].Value" Value="@_playlistIsFile"
+                              ValueChanged="@(value => _playlistIsFile = value)" Disabled="@_working" />
+                <AppTextField Label="@L["LiveTvSettings_Guide"].Value" HelpText="@L["LiveTvSettings_GuideHelp"].Value"
+                              Value="@_guide" ValueChanged="@(value => _guide = value ?? string.Empty)" Disabled="@_working" />
+                <AppSwitchRow Label="@L["LiveTvSettings_GuideIsFile"].Value" Value="@_guideIsFile"
+                              ValueChanged="@(value => _guideIsFile = value)" Disabled="@_working" />
+                <div class="live-tv-add__pair">
+                    <AppNumericField Label="@L["LiveTvSettings_StreamsAtOnce"].Value" HelpText="@L["LiveTvSettings_StreamsAtOnceHelp"].Value"
+                                     Min="1" Max="16" Value="@_streams" ValueChanged="@(value => _streams = value)" Disabled="@_working" />
+                    <AppSelect Label="@L["LiveTvSettings_RefreshLabel"].Value" Options="@RefreshOptions" Value="@_refresh"
+                               ValueChanged="@(value => _refresh = value ?? "1440")" Disabled="@_working" />
+                </div>
+            }
+
+            @if (_problem is not null)
+            {
+                <AppAlert Tone="AppUiTone.Warning" Dense="true" data-live-tv-add-problem>@_problem</AppAlert>
+            }
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="Cancel">@L["LiveTv_Cancel"]</AppButton>
+        @if (_kind == LiveTvSourceKindNames.Iptv)
+        {
+            <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Loading="@_working"
+                       Disabled="@(_working || string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_playlist))"
+                       OnClick="AddIptvAsync" data-live-tv-add-iptv-save>@L["LiveTvSettings_AddIptvSave"]</AppButton>
+        }
+    </FooterContent>
+</AppDialogShell>
+
+@code {
+    [CascadingParameter] private IAppDialogContext Dialog { get; set; } = default!;
+
+    [Parameter] public string InitialKind { get; set; } = LiveTvSourceKindNames.NetworkTuner;
+
+    private string _kind = LiveTvSourceKindNames.NetworkTuner;
+    private bool _searching;
+    private bool _working;
+    private string? _problem;
+    private string? _discoverNote;
+    private List<DiscoveredTunerDto> _tuners = [];
+    private UsbTunersResponse? _usb;
+    private string _address = string.Empty;
+    private string _name = string.Empty;
+    private string _playlist = string.Empty;
+    private bool _playlistIsFile;
+    private string _guide = string.Empty;
+    private bool _guideIsFile;
+    private int _streams = 1;
+    private string _refresh = "1440";
+
+    private IReadOnlyList<AppSelectOption> KindOptions =>
+    [
+        new(LiveTvSourceKindNames.NetworkTuner, L["LiveTvSettings_KindTuner"].Value),
+        new(LiveTvSourceKindNames.Iptv, L["LiveTvSettings_KindIptv"].Value),
+    ];
+
+    // Shown as words, never as a bare number of minutes (LiveTvText.RefreshEvery is the one place that writes them).
+    private IReadOnlyList<AppSelectOption> RefreshOptions { get; } =
+        new[] { 0, 60, 1440, 10080 }.Select(minutes => new AppSelectOption(minutes.ToString(System.Globalization.CultureInfo.InvariantCulture), LiveTvText.RefreshEvery(minutes))).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _kind = InitialKind == LiveTvSourceKindNames.Iptv ? LiveTvSourceKindNames.Iptv : LiveTvSourceKindNames.NetworkTuner;
+        if (_kind == LiveTvSourceKindNames.NetworkTuner)
+        {
+            await SearchAsync(null);
+        }
+    }
+
+    private async Task ChooseKindAsync(string kind)
+    {
+        _kind = kind;
+        _problem = null;
+        if (kind == LiveTvSourceKindNames.NetworkTuner && _tuners.Count == 0 && !_searching)
+        {
+            await SearchAsync(null);
+        }
+    }
+
+    private async Task SearchAsync(string? address)
+    {
+        _searching = true;
+        _problem = null;
+        StateHasChanged();
+        var found = await Api.DiscoverLiveTvTunersAsync(address);
+        if (found.IsOk)
+        {
+            _tuners = found.Value?.Tuners ?? [];
+            _discoverNote = found.Value?.Note;
+        }
+        else
+        {
+            _problem = found.Message;
+        }
+
+        if (_usb is null)
+        {
+            var usb = await Api.GetLiveTvUsbTunersAsync();
+            _usb = usb.IsOk ? usb.Value : null;
+        }
+
+        _searching = false;
+    }
+
+    private Task LookHereAsync() => SearchAsync(_address.Trim());
+
+    private async Task ConfirmAsync(DiscoveredTunerDto tuner)
+    {
+        _working = true;
+        _problem = null;
+        var outcome = await Api.ConfirmLiveTvTunerAsync(new ConfirmTunerRequest { Address = tuner.Address, Name = tuner.Name });
+        _working = false;
+        if (outcome.IsOk && outcome.Value is { } source)
+        {
+            await Dialog.CloseAsync(AppDialogResult.Ok(source));
+            return;
+        }
+
+        _problem = outcome.Message;
+    }
+
+    private async Task AddIptvAsync()
+    {
+        _working = true;
+        _problem = null;
+        var request = new AddIptvSourceRequest
+        {
+            Name = _name.Trim(),
+            PlaylistLocation = _playlist.Trim(),
+            PlaylistIsFile = _playlistIsFile,
+            GuideLocation = string.IsNullOrWhiteSpace(_guide) ? null : _guide.Trim(),
+            GuideIsFile = _guideIsFile,
+            StreamsAtOnce = Math.Clamp(_streams, 1, 16),
+            RefreshIntervalMinutes = int.TryParse(_refresh, out var minutes) ? minutes : 1440,
+        };
+        var outcome = await Api.AddLiveTvIptvSourceAsync(request);
+        _working = false;
+        if (outcome.IsOk && outcome.Value is { } source)
+        {
+            await Dialog.CloseAsync(AppDialogResult.Ok(source));
+            return;
+        }
+
+        _problem = outcome.Message;
+    }
+
+    private void Cancel() => Dialog.Cancel();
+}

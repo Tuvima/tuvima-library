@@ -1,0 +1,77 @@
+.live-tv-channels {
+    display: grid;
+    gap: var(--tl-space-3, 12px);
+    min-width: 0;
+}
+
+.live-tv-channels__head {
+    display: grid;
+}
+
+.live-tv-channels__title {
+    color: var(--tl-text-primary);
+    font-weight: 600;
+}
+
+.live-tv-channels__sub,
+.live-tv-channels__empty {
+    margin: 0;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-body-size);
+}
+
+.live-tv-channels__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--tl-space-3, 12px);
+    padding: var(--tl-space-2, 8px) 0;
+    border-bottom: 1px solid var(--tl-border-default);
+}
+
+.live-tv-channels__number {
+    display: none;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-body-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.live-tv-channels__name {
+    display: grid;
+    min-width: 0;
+}
+
+.live-tv-channels__warn {
+    color: var(--tl-status-warning);
+    font-size: var(--tl-type-caption-size);
+}
+
+.live-tv-channels__move {
+    display: flex;
+}
+
+.live-tv-channels__unmatched {
+    display: grid;
+    gap: var(--tl-space-1, 4px);
+}
+
+.live-tv-channels__unmatched-name {
+    color: var(--tl-text-primary);
+    font-size: var(--tl-type-body-size);
+    overflow-wrap: anywhere;
+}
+
+.live-tv-channels__more {
+    display: flex;
+    justify-content: center;
+}
+
+@media (min-width: 600px) {
+    .live-tv-channels__row {
+        grid-template-columns: 48px minmax(0, 1fr) auto auto;
+    }
+
+    .live-tv-channels__number {
+        display: block;
+    }
+}

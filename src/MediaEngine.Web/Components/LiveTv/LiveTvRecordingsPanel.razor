@@ -1,0 +1,250 @@
+@namespace MediaEngine.Web.Components.LiveTv
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.LiveTv
+@using MediaEngine.Web.Services.Ui
+@implements IDisposable
+@inject LiveTvRecordingsState Recordings
+@inject DashboardSessionAccessor Session
+@inject IAppDialogService Dialogs
+@inject TimeProvider Clock
+@inject IStringLocalizer<SharedStrings> L
+
+@* Recordings (spec live-tv-and-dvr section 4, mock-up 10): space used, the plain warning when new recordings are paused for lack of room,
+   then Recording now, Upcoming, anything that needs a look and the Recorded shows grouped by show. Recorded shows are ordinary TV in the
+   Library, so this page only lists them and clears a row; it never deletes a file the Library keeps. *@
+<div class="live-tv-recordings" data-live-tv-recordings>
+    @if (!Recordings.Loaded)
+    {
+        <AppSkeleton />
+    }
+    else if (Recordings.Failed || Recordings.Summary is null)
+    {
+        <AppErrorState Title="@L["LiveTv_RecordingsCouldNotLoad"].Value" Message="@(Recordings.Message ?? L["LiveTv_RecordingsCouldNotLoadMessage"].Value)"
+                       Retry="@(() => Recordings.LoadAsync())" />
+    }
+    else
+    {
+        var summary = Recordings.Summary;
+        @if (summary.Warning is not null)
+        {
+            <AppAlert Tone="AppUiTone.Warning" data-live-tv-warning>@summary.Warning</AppAlert>
+        }
+
+        @if (!summary.IsSetUp)
+        {
+            <AppAlert Tone="AppUiTone.Info" data-live-tv-not-set-up>
+                @if (IsAdministrator)
+                {
+                    @L["LiveTv_NotSetUpAdmin"]
+                    <AppLink Href="/settings/live-tv/recording">@L["LiveTv_ChooseFolder"]</AppLink>
+                }
+                else
+                {
+                    @L["LiveTv_NotSetUp"]
+                }
+            </AppAlert>
+        }
+        else if (!summary.CanRecord)
+        {
+            <AppQuietNote data-live-tv-cannot-record>@L["LiveTv_CannotRecord"]</AppQuietNote>
+        }
+
+        @if (_problem is not null)
+        {
+            <AppAlert Tone="AppUiTone.Error" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _problem = null; })" data-live-tv-recordings-problem>@_problem</AppAlert>
+        }
+
+        <p class="live-tv-recordings__space" data-live-tv-space>@SpaceLine(summary)</p>
+
+        @if (Recordings.RecordingNow.Count > 0)
+        {
+            <SettingsSectionPanel Title="@L["LiveTv_RecordingNow"].Value">
+                @foreach (var item in Recordings.RecordingNow)
+                {
+                    <div class="live-tv-recordings__row" data-live-tv-recording-now="@item.Id">
+                        <AppStatusDot Tone="AppStatusDotTone.Broken" Tick="true" Sentence="@L["LiveTv_RecordingNow"].Value" />
+                        <div class="live-tv-recordings__text">
+                            <span class="live-tv-recordings__title">@item.Title</span>
+                            <span class="live-tv-recordings__sub">@string.Format(L["LiveTv_UntilLine"].Value, item.ChannelName, LiveTvText.Time(item.EndsAt))</span>
+                        </div>
+                        @if (item.CanManage)
+                        {
+                            <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="@(() => StopAsync(item))" data-live-tv-stop-recording>@L["LiveTv_Stop"]</AppButton>
+                        }
+                    </div>
+                }
+            </SettingsSectionPanel>
+        }
+
+        <SettingsSectionPanel Title="@L["LiveTv_Upcoming"].Value">
+            @if (Recordings.Upcoming.Count == 0)
+            {
+                <AppQuietNote data-live-tv-no-upcoming>@L["LiveTv_NoUpcoming"]</AppQuietNote>
+            }
+
+            @foreach (var item in Recordings.Upcoming)
+            {
+                <div class="live-tv-recordings__row" data-live-tv-upcoming="@item.Id">
+                    <div class="live-tv-recordings__text">
+                        <span class="live-tv-recordings__title">@item.Title</span>
+                        <span class="live-tv-recordings__sub">@string.Format(L["LiveTv_WhenLine"].Value, LiveTvText.DayAndTime(item.ProgramStartsAt, Clock.GetUtcNow()), item.ChannelName)</span>
+                        @if (item.State == LiveTvRecordingStates.Conflict)
+                        {
+                            <span class="live-tv-recordings__warn" data-live-tv-conflict>@(item.Note ?? L["LiveTv_ConflictNote"].Value)</span>
+                        }
+                    </div>
+                    @if (item.CanManage)
+                    {
+                        <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="@(() => CancelAsync(item))" data-live-tv-cancel-recording>@L["LiveTv_Cancel"]</AppButton>
+                    }
+                </div>
+            }
+        </SettingsSectionPanel>
+
+        @if (Attention.Count > 0)
+        {
+            <SettingsSectionPanel Title="@L["LiveTv_NeedsALook"].Value">
+                @foreach (var item in Attention)
+                {
+                    <div class="live-tv-recordings__row" data-live-tv-attention="@item.Id">
+                        <div class="live-tv-recordings__text">
+                            <span class="live-tv-recordings__title">@item.Title</span>
+                            <span class="live-tv-recordings__sub">@LiveTvText.RecordingState(item.State) · @LiveTvText.DayAndTime(item.ProgramStartsAt, Clock.GetUtcNow())</span>
+                            @if (!string.IsNullOrWhiteSpace(item.Note))
+                            {
+                                <span class="live-tv-recordings__warn">@item.Note</span>
+                            }
+                        </div>
+                        @if (item.CanManage)
+                        {
+                            <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="@(() => ClearAsync(item))" data-live-tv-clear-recording>@L["LiveTv_Clear"]</AppButton>
+                        }
+                    </div>
+                }
+            </SettingsSectionPanel>
+        }
+
+        <SettingsSectionPanel Title="@L["LiveTv_Recorded"].Value" Description="@L["LiveTv_RecordedHelp"].Value">
+            @if (Recordings.Shows.Count == 0)
+            {
+                <AppQuietNote data-live-tv-no-recorded>@L["LiveTv_NoRecorded"]</AppQuietNote>
+            }
+
+            @foreach (var show in Recordings.Shows)
+            {
+                var current = show;
+                var open = _open == current.ShowKey;
+                <div class="live-tv-recordings__show" data-live-tv-show="@current.ShowKey">
+                    <div class="live-tv-recordings__row">
+                        <div class="live-tv-recordings__text">
+                            <span class="live-tv-recordings__title">@current.Title</span>
+                            <span class="live-tv-recordings__sub">@string.Format(L["LiveTv_ShowLine"].Value, EpisodeCount(current), LiveTvText.Size(current.TotalBytes))</span>
+                        </div>
+                        <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="@(() => ToggleShowAsync(current))" data-live-tv-show-toggle>@(open ? L["LiveTv_Hide"] : L["LiveTv_Episodes"])</AppButton>
+                    </div>
+                    @if (open)
+                    {
+                        @foreach (var episode in _episodes)
+                        {
+                            var item = episode;
+                            <div class="live-tv-recordings__row live-tv-recordings__row--episode" data-live-tv-episode="@item.Id">
+                                <div class="live-tv-recordings__text">
+                                    <span class="live-tv-recordings__title">@(LiveTvText.EpisodeLine(item.SeasonNumber, item.EpisodeNumber, item.Subtitle) ?? item.Title)</span>
+                                    <span class="live-tv-recordings__sub">@LiveTvText.DayAndTime(item.ProgramStartsAt, Clock.GetUtcNow()) · @LiveTvText.Size(item.FileBytes)@(item.InLibrary ? " · " + L["LiveTv_InLibrary"].Value : string.Empty)</span>
+                                    @if (!string.IsNullOrWhiteSpace(item.Note))
+                                    {
+                                        <span class="live-tv-recordings__warn">@item.Note</span>
+                                    }
+                                </div>
+                                @if (item.CanManage)
+                                {
+                                    <AppIconButton Icon="@AppMaterialIcons.Outlined.Delete" Tooltip="@L["LiveTv_Remove"].Value" AriaLabel="@L["LiveTv_Remove"].Value"
+                                                   ButtonStyle="AppButtonStyle.Text" OnClick="@(() => RemoveRecordedAsync(item))" data-live-tv-remove-recording />
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        </SettingsSectionPanel>
+    }
+</div>
+
+@code {
+    private string? _problem;
+    private string? _open;
+    private IReadOnlyList<LiveTvRecordingDto> _episodes = [];
+
+    private bool IsAdministrator => Session.Authority?.EffectiveAdministrator == true;
+
+    // Conflicts already sit under Upcoming, so only the other problems (ended early, failed, missed) get this list.
+    private IReadOnlyList<LiveTvRecordingDto> Attention =>
+        [.. Recordings.NeedsAttention.Where(item => item.State != LiveTvRecordingStates.Conflict)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Recordings.Changed += Refresh;
+        await Recordings.LoadAsync();
+    }
+
+    public void Dispose() => Recordings.Changed -= Refresh;
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private string SpaceLine(LiveTvRecordingSummaryDto summary) =>
+        summary.SpaceUsedBytes <= 0 ? L["LiveTv_SpaceNone"].Value
+        : summary.FreeBytes is { } free
+            ? string.Format(L["LiveTv_SpaceLineFree"].Value, LiveTvText.Size(summary.SpaceUsedBytes), LiveTvText.Size(free))
+            : string.Format(L["LiveTv_SpaceLine"].Value, LiveTvText.Size(summary.SpaceUsedBytes));
+
+    private string EpisodeCount(LiveTvRecordedShowDto show) =>
+        show.Recordings == 1 ? L["LiveTv_OneEpisode"].Value : string.Format(L["LiveTv_ManyEpisodes"].Value, show.Recordings);
+
+    private async Task ToggleShowAsync(LiveTvRecordedShowDto show)
+    {
+        if (_open == show.ShowKey)
+        {
+            _open = null;
+            _episodes = [];
+            return;
+        }
+
+        _open = show.ShowKey;
+        _episodes = await Recordings.EpisodesAsync(show.ShowKey);
+    }
+
+    private Task StopAsync(LiveTvRecordingDto item) => ChangeAsync(item);
+
+    private Task CancelAsync(LiveTvRecordingDto item) => ChangeAsync(item);
+
+    private Task ClearAsync(LiveTvRecordingDto item) => ChangeAsync(item);
+
+    private async Task RemoveRecordedAsync(LiveTvRecordingDto item)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            L["LiveTv_RemoveTitle"].Value,
+            item.InLibrary ? L["LiveTv_RemoveInLibrary"].Value : L["LiveTv_RemoveMessage"].Value,
+            yesText: L["LiveTv_Remove"].Value, cancelText: L["LiveTv_Keep"].Value, options: AppDialogOptions.DestructiveConfirm);
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeAsync(item);
+        if (_open is { } key)
+        {
+            _episodes = await Recordings.EpisodesAsync(key);
+        }
+    }
+
+    private async Task ChangeAsync(LiveTvRecordingDto item)
+    {
+        _problem = null;
+        var outcome = await Recordings.RemoveAsync(item.Id);
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+        }
+    }
+}
