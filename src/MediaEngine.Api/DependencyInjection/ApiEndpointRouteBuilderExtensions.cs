@@ -98,6 +98,8 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapPluginSourceEndpoints();
         app.MapNotificationEndpoints();
         app.MapBackupDestinationEndpoints();
+        app.MapLiveTvEndpoints();
+        app.MapLiveTvChannelEndpoints();
         app.MapPluginHostEndpoints();
         app.MapPluginPageEndpoints();
         app.MapApprovalEndpoints();
