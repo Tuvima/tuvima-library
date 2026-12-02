@@ -12,8 +12,18 @@ internal sealed partial class DetailCompositionOrchestrator
         Key = "play-from-beginning",
         Label = "Restart from beginning",
         Icon = "restart_alt",
-        Route = route is null ? null : Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(route, "restart", "true"),
+        Route = route is null ? null : AddRestartQuery(route),
     };
+
+    // The same text the web framework's QueryHelpers.AddQueryString(route, "restart", "true") gave: the query joins with "?" or "&", before any
+    // "#" fragment. The Application module may not use web hosting types; "restart" and "true" need no escaping.
+    private static string AddRestartQuery(string route)
+    {
+        var fragmentAt = route.IndexOf('#');
+        var path = fragmentAt == -1 ? route : route[..fragmentAt];
+        var fragment = fragmentAt == -1 ? string.Empty : route[fragmentAt..];
+        return path + (path.Contains('?') ? "&" : "?") + "restart=true" + fragment;
+    }
 
     private async Task AddPersonalActionsAsync(
         DetailPageViewModel model,
