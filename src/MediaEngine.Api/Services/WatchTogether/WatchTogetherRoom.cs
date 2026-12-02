@@ -29,10 +29,11 @@ internal sealed class WatchTogetherRoom
     private readonly List<Member> _members = [];
     private readonly Dictionary<Guid, Invite> _invites = [];
 
-    public WatchTogetherRoom(Guid id, Guid assetId, bool hostOnlyControl, WatchTogetherPerson host, DateTimeOffset now)
+    public WatchTogetherRoom(Guid id, Guid assetId, bool hostOnlyControl, WatchTogetherPerson host, DateTimeOffset now, Guid? workId = null)
     {
         Id = id;
         AssetId = assetId;
+        WorkId = workId;
         HostOnlyControl = hostOnlyControl;
         HostProfileId = host.ProfileId;
         _members.Add(new Member(host, now));
@@ -42,6 +43,7 @@ internal sealed class WatchTogetherRoom
     public object Gate { get; } = new();
     public Guid Id { get; }
     public Guid AssetId { get; private set; }
+    public Guid? WorkId { get; private set; }
     public bool HostOnlyControl { get; }
     public Guid HostProfileId { get; private set; }
     public bool Ended { get; set; }
@@ -188,9 +190,10 @@ internal sealed class WatchTogetherRoom
     }
 
     /// <summary>The chosen episode (or next title) changed: everyone starts it from the beginning, together.</summary>
-    public void ChangeTitle(Member actor, Guid assetId, DateTimeOffset now)
+    public void ChangeTitle(Member actor, Guid assetId, DateTimeOffset now, Guid? workId = null)
     {
         AssetId = assetId;
+        WorkId = workId;
         AnchorPosition = 0d;
         AnchorTime = now;
         State = WatchTogetherPlayStates.Playing;
@@ -246,6 +249,7 @@ internal sealed class WatchTogetherRoom
     {
         SessionId = Id,
         AssetId = AssetId,
+        WorkId = WorkId,
         State = State,
         PositionSeconds = PositionAt(now),
         Rate = Rate,

@@ -12662,6 +12662,7 @@ MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTog
   PositionSeconds: System.Double? | nullability=nullable | accessors=get,init
   Rate: System.Double? | nullability=nullable | accessors=get,init
   AssetId: System.Guid? | nullability=nullable | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherEndedDto
   SessionId: System.Guid | nullability=not-null | accessors=get,init
@@ -12671,6 +12672,7 @@ MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTog
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteDto
   SessionId: System.Guid | nullability=not-null | accessors=get,init
   AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
   HostDisplayName: System.String | nullability=not-null | accessors=get,init
   InvitedAtUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
@@ -12727,6 +12729,7 @@ MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTog
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSessionDto
   SessionId: System.Guid | nullability=not-null | accessors=get,init
   AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
   State: System.String | nullability=not-null | accessors=get,init
   PositionSeconds: System.Double | nullability=not-null | accessors=get,init
   Rate: System.Double | nullability=not-null | accessors=get,init
@@ -12749,6 +12752,7 @@ MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTog
 
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherStartRequestDto
   AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
   HostOnlyControl: System.Boolean | nullability=not-null | accessors=get,init
   InviteProfileIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
 

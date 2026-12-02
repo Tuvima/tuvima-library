@@ -30,7 +30,7 @@ public sealed class WatchTogetherService(
             return Fail<WatchTogetherStartResultDto>(WatchTogetherRefusals.NotSignedIn, "Sign in as a person with a profile to watch together.", StatusCodes.Status403Forbidden);
         }
 
-        var created = sessions.Create(person, request.AssetId, request.HostOnlyControl);
+        var created = sessions.Create(person, request.AssetId, request.HostOnlyControl, request.WorkId);
         if (!created.IsOk)
         {
             return FromOutcome<WatchTogetherStartResultDto>(created.Outcome);
@@ -140,7 +140,7 @@ public sealed class WatchTogetherService(
             }
 
             var without = await access.MembersWithoutAccessAsync(sessions.MembersOf(sessionId), newAsset, ct).ConfigureAwait(false);
-            result = sessions.ChangeTitle(sessionId, profileId, newAsset, without);
+            result = sessions.ChangeTitle(sessionId, profileId, newAsset, without, request.WorkId);
         }
         else
         {
@@ -186,6 +186,7 @@ public sealed class WatchTogetherService(
                 {
                     SessionId = invite.SessionId,
                     AssetId = invite.AssetId,
+                    WorkId = invite.WorkId,
                     HostDisplayName = invite.HostDisplayName,
                     InvitedAtUtc = invite.InvitedAtUtc,
                 })

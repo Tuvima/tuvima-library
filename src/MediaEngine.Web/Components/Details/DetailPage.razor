@@ -63,7 +63,7 @@ else if (Model is not null)
                         CanDelete="@CanDeleteFromLibrary"
                         CanAddToCollection="@CanAddToCollection"
                         DeleteActions="GroupDeleteMenuActions"
-                        ExtraActions="SetMenuActions"
+                        ExtraActions="MenuExtraActions"
                         OnActionSelected="HandleDetailActionAsync"
                         OnTabRequested="SetActiveTabAsync"
                         ActionAttributes="@(IsAudiobook ? AudiobookActionAttributes : null)" />

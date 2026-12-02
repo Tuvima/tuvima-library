@@ -121,6 +121,8 @@ public sealed record WatchTogetherSessionDto
 
     /// <summary>The file everyone is playing (the chosen episode for a show). Each member streams it from this Engine.</summary>
     [JsonPropertyName("assetId")] public Guid AssetId { get; init; }
+    /// <summary>The title's page id, as the person who chose it knew it; a joiner opens the player with it. Null when the chooser sent none (a client that only knows files).</summary>
+    [JsonPropertyName("workId")] public Guid? WorkId { get; init; }
 
     /// <summary>One of <see cref="WatchTogetherPlayStates"/>.</summary>
     [JsonPropertyName("state")] public string State { get; init; } = WatchTogetherPlayStates.Paused;
@@ -158,6 +160,8 @@ public sealed record WatchTogetherEndedDto
 public sealed record WatchTogetherStartRequestDto
 {
     [JsonPropertyName("assetId")] public Guid AssetId { get; init; }
+    /// <summary>The title's page id, as the person who chose it knew it; a joiner opens the player with it. Null when the chooser sent none (a client that only knows files).</summary>
+    [JsonPropertyName("workId")] public Guid? WorkId { get; init; }
     [JsonPropertyName("hostOnlyControl")] public bool HostOnlyControl { get; init; }
 
     /// <summary>People to invite when the session starts (more can be invited later).</summary>
@@ -197,6 +201,8 @@ public sealed record WatchTogetherInviteDto
 {
     [JsonPropertyName("sessionId")] public Guid SessionId { get; init; }
     [JsonPropertyName("assetId")] public Guid AssetId { get; init; }
+    /// <summary>The title's page id, as the person who chose it knew it; a joiner opens the player with it. Null when the chooser sent none (a client that only knows files).</summary>
+    [JsonPropertyName("workId")] public Guid? WorkId { get; init; }
     [JsonPropertyName("hostDisplayName")] public string HostDisplayName { get; init; } = string.Empty;
     [JsonPropertyName("invitedAtUtc")] public DateTimeOffset InvitedAtUtc { get; init; }
 }
@@ -219,6 +225,8 @@ public sealed record WatchTogetherControlRequestDto
 
     /// <summary>For <c>changeTitle</c>: the new file. Anyone in the room who may not watch it is taken out of the room, never shown it.</summary>
     [JsonPropertyName("assetId")] public Guid? AssetId { get; init; }
+    /// <summary>With <see cref="AssetId"/> on a title change: the new title's page id, as the chooser knew it.</summary>
+    [JsonPropertyName("workId")] public Guid? WorkId { get; init; }
 }
 
 /// <summary>What a member's player tells the Engine every couple of seconds (and the moment it starts or stops buffering).</summary>

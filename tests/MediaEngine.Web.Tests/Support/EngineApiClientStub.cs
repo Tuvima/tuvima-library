@@ -65,6 +65,12 @@ internal class EngineApiClientStub : DispatchProxy
 
     private void RegisterDefaults()
     {
+        // Most tests do not care about Watch together: nobody has invited this person, and the Engine shows no switches for it.
+        _handlers[nameof(IEngineApiClient.GetWatchTogetherInvitesAsync)] =
+            _ => Task.FromResult(MediaEngine.Web.Services.WatchTogether.WatchTogetherOutcome<MediaEngine.Contracts.WatchTogether.WatchTogetherInviteListDto>.Ok(new()));
+        _handlers[nameof(IEngineApiClient.GetWatchTogetherSettingsAsync)] =
+            _ => Task.FromResult(MediaEngine.Web.Services.WatchTogether.WatchTogetherOutcome<MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsDto>.Down());
+
         // Most tests do not care about the editor's Series block: an item with no Series support shows nothing.
         _handlers[nameof(IEngineApiClient.GetSeriesPlacementAsync)] =
             _ => Task.FromResult<SeriesPlacementDto?>(new SeriesPlacementDto { SupportsSeries = false });

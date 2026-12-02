@@ -22,7 +22,7 @@ public readonly record struct WatchTogetherResult<T>(WatchTogetherOutcome Outcom
 }
 
 /// <summary>An invitation as the session service holds it (the Engine's memory only).</summary>
-public sealed record WatchTogetherPendingInvite(Guid SessionId, Guid AssetId, string HostDisplayName, DateTimeOffset InvitedAtUtc);
+public sealed record WatchTogetherPendingInvite(Guid SessionId, Guid AssetId, string HostDisplayName, DateTimeOffset InvitedAtUtc, Guid? WorkId = null);
 
 /// <summary>
 /// The in-memory rooms (watch-together spec WP1). It knows rooms and members, never permissions: whether a person may join or be invited is
@@ -35,7 +35,7 @@ public interface IWatchTogetherSessionService
     int ActiveSessionCount { get; }
 
     /// <summary>Starts a room with the caller as host. A person is in one room at a time: any earlier room of theirs is left first.</summary>
-    WatchTogetherResult<WatchTogetherSessionDto> Create(WatchTogetherPerson host, Guid assetId, bool hostOnlyControl);
+    WatchTogetherResult<WatchTogetherSessionDto> Create(WatchTogetherPerson host, Guid assetId, bool hostOnlyControl, Guid? workId = null);
 
     /// <summary>A member (the host only, in a host-only room) invites another profile. Inviting someone already in the room is a no-op that succeeds.</summary>
     WatchTogetherResult<WatchTogetherPendingInvite> Invite(Guid sessionId, Guid actorProfileId, Guid inviteeProfileId);
@@ -56,7 +56,7 @@ public interface IWatchTogetherSessionService
     /// Changes the title for everyone. <paramref name="removeProfileIds"/> are members who may not watch the new title: they are taken out
     /// of the room in the same step, never shown it.
     /// </summary>
-    WatchTogetherResult<WatchTogetherSessionDto> ChangeTitle(Guid sessionId, Guid actorProfileId, Guid assetId, IReadOnlyCollection<Guid> removeProfileIds);
+    WatchTogetherResult<WatchTogetherSessionDto> ChangeTitle(Guid sessionId, Guid actorProfileId, Guid assetId, IReadOnlyCollection<Guid> removeProfileIds, Guid? workId = null);
 
     /// <summary>A player's position report: updates the room and answers what that player should do to stay in step.</summary>
     WatchTogetherResult<WatchTogetherSyncAdviceDto> Report(Guid sessionId, Guid profileId, WatchTogetherReportDto report);
