@@ -3,6 +3,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Collections;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Collections;
+using MediaEngine.Contracts.Paging;
 using MediaEngine.Contracts.Search;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -119,7 +120,8 @@ public static class CollectionEndpoints
             CollectionBrowseService browse,
             CancellationToken ct) =>
         {
-            return (await browse.GetRelatedAsync(id, limit, ct)).ToResult();
+            var page = PagedRequest.From(null, limit, defaultLimit: 20);
+            return (await browse.GetRelatedAsync(id, page, ct)).ToResult();
         })
         .WithName("GetRelatedCollections")
         .WithSummary("Related collections via cascade: series → author → genre → explore.")
@@ -278,7 +280,8 @@ public static class CollectionEndpoints
             CollectionFieldValueService fieldValues,
             CancellationToken ct) =>
         {
-            return Results.Ok(await fieldValues.GetFieldValuesAsync(field, q, limit, mediaTypes, ct));
+            var page = PagedRequest.From(null, limit, defaultLimit: 50);
+            return Results.Ok(await fieldValues.GetFieldValuesAsync(field, q, page, mediaTypes, ct));
         })
         .WithName("GetFieldValues")
         .WithSummary("Returns distinct values for a metadata field (used for collection builder autocomplete).")
@@ -293,7 +296,8 @@ public static class CollectionEndpoints
             CollectionFieldValueService fieldValues,
             CancellationToken ct) =>
         {
-            return (await fieldValues.GetEntityFieldValuesAsync(field, q, limit, mediaTypes, ct)).ToResult();
+            var page = PagedRequest.From(null, limit, defaultLimit: 100);
+            return (await fieldValues.GetEntityFieldValuesAsync(field, q, page, mediaTypes, ct)).ToResult();
         })
         .WithName("GetEntityFieldValues")
         .WithSummary("Returns local QID-backed values and labels for the collection rule editor.")

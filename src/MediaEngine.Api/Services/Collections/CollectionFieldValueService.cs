@@ -16,9 +16,8 @@ internal sealed class CollectionFieldValueService(
     ICollectionBrowseReadService browseReadService,
     IOptionsMonitor<IngestionOptions> ingestionOptions)
 {
-    public async Task<IReadOnlyList<string>> GetFieldValuesAsync(string field, string? q, int? limit, string? mediaTypes, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> GetFieldValuesAsync(string field, string? q, PagedRequest page, string? mediaTypes, CancellationToken ct)
     {
-        var page = PagedRequest.From(null, limit, defaultLimit: 50);
         var values = await browseReadService.GetFieldValuesAsync(field, q, page.Limit, SplitMediaTypes(mediaTypes), ct);
         return values;
     }
@@ -26,7 +25,7 @@ internal sealed class CollectionFieldValueService(
     public async Task<CollectionOutcome<IReadOnlyList<CollectionRuleValueDto>>> GetEntityFieldValuesAsync(
         string field,
         string? q,
-        int? limit,
+        PagedRequest page,
         string? mediaTypes,
         CancellationToken ct)
     {
@@ -37,7 +36,6 @@ internal sealed class CollectionFieldValueService(
             return CollectionOutcome.BadRequest("The requested collection field is not entity-backed.");
         }
 
-        var page = PagedRequest.From(null, limit, defaultLimit: 100);
         if (field == "library")
         {
             // Library folders live in configuration, not the data store: offer each configured library by name.

@@ -43,8 +43,7 @@ internal sealed class CollectionCatalogService(
         string? q,
         string? mediaTypes,
         Guid? collectionId,
-        int? offset,
-        int? limit,
+        PagedRequest page,
         Profile? activeProfile,
         CancellationToken ct)
     {
@@ -68,7 +67,6 @@ internal sealed class CollectionCatalogService(
                 .ToHashSet();
         }
 
-        var page = PagedRequest.From(offset, limit, defaultLimit: 24);
         var allowedWorkIds = await display.LoadVisibleWorkIdsAsync(ct);
         var results = await mediaLookupReadService.LookupAsync(
             q, mediaTypes, existingWorkIds, allowedWorkIds, page.Offset, page.Limit, ct);
@@ -84,10 +82,8 @@ internal sealed class CollectionCatalogService(
             : summary;
     }
 
-    public async Task<CollectionOutcome<List<CollectionItemDto>>> GetItemsAsync(Guid id, int? limit, Profile? activeProfile, CancellationToken ct)
+    public async Task<CollectionOutcome<List<CollectionItemDto>>> GetItemsAsync(Guid id, PagedRequest page, Profile? activeProfile, CancellationToken ct)
     {
-        // A playlist page asks for the whole list (a long playlist is thousands of songs), so this read may go up to the most one list holds.
-        var page = PagedRequest.From(null, limit, defaultLimit: 20, maxLimit: CollectionCatalogReadService.MaxPagedItems);
         var take = page.Limit;
         var allowedWorkIds = await display.LoadVisibleWorkIdsAsync(ct);
         var result = await catalogReadService.GetItemsAsync(id, activeProfile, take, ct, allowedWorkIds);
