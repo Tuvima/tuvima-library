@@ -787,6 +787,18 @@ public sealed class DatabaseStartupSafetyTests
             ("vault_move_items", "new_asset_id"),
             ("bookmark_definitive_sets", "work_id"),
             ("bookmark_definitive_sets", "made_by"),
+            ("household_messages", "id"),
+            ("household_messages", "sent_by_profile_id"),
+            ("household_message_recipients", "message_id"),
+            ("household_message_recipients", "profile_id"),
+            ("household_message_dismissals", "message_id"),
+            ("household_message_dismissals", "profile_id"),
+            ("profile_extras_settings", "profile_id"),
+            ("profile_extras_settings", "digest_copy_to_profile_id"),
+            ("weekly_digests", "id"),
+            ("weekly_digests", "profile_id"),
+            ("weekly_digest_dismissals", "digest_id"),
+            ("weekly_digest_dismissals", "profile_id"),
         ];
 
         foreach (var (table, column) in internalGuidColumns)

@@ -1,0 +1,89 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.SmallExtras
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* A person's two small switches (spec small-extras D3, D4): theme music on title pages and the weekly digest. Both are off until the
+   person turns them on. Each change saves at once. On a Kids profile, an administrator can also choose who else sees the Kids digest;
+   the Kids profile itself never sees that choice. The Engine decides who may open this (the person, or an administrator of their household). *@
+@if (_loading)
+{
+    <AppSkeleton Height="120px" />
+}
+else if (_settings is null)
+{
+    <AppAlert Severity="AppSeverity.Warning" Variant="AppVariant.Outlined">@L["Common_YouCanTChangeThis"]</AppAlert>
+}
+else
+{
+    <div class="profile-extras" data-testid="profile-extras">
+        @if (_failure is not null)
+        {
+            <AppAlert Tone="AppUiTone.Error" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _failure = null; })">@_failure</AppAlert>
+        }
+        <AppSwitchRow Label="@L["ProfileExtrasSettings_ThemeMusic"].Value"
+                      Description="@L["ProfileExtrasSettings_ThemeMusicHelp"].Value"
+                      Value="_settings.ThemeMusicEnabled"
+                      Disabled="_busy"
+                      ValueChanged="@(on => SaveAsync(on, _settings.DigestEnabled, _settings.DigestCopyToProfileId))" />
+        <AppSwitchRow Label="@L["ProfileExtrasSettings_WeeklyDigest"].Value"
+                      Description="@L["ProfileExtrasSettings_WeeklyDigestHelp"].Value"
+                      Value="_settings.DigestEnabled"
+                      Disabled="_busy"
+                      ValueChanged="@(on => SaveAsync(_settings.ThemeMusicEnabled, on, _settings.DigestCopyToProfileId))" />
+        @if (_settings.DigestEnabled && _settings.IsKidsProfile && _settings.ParentChoices.Count > 0)
+        {
+            <AppSelect Label="@L["ProfileExtrasSettings_AlsoShowTheDigestTo"].Value"
+                       Value="@(_settings.DigestCopyToProfileId?.ToString("D") ?? string.Empty)"
+                       Options="ParentOptions"
+                       Disabled="_busy"
+                       ValueChanged="@(value => SaveAsync(_settings.ThemeMusicEnabled, _settings.DigestEnabled, Guid.TryParse(value, out var id) ? id : null))"
+                       data-testid="profile-extras-parent" />
+        }
+        <AppSavedNote @ref="_savedNote" />
+    </div>
+}
+
+@code {
+    /// <summary>The person whose switches these are.</summary>
+    [Parameter, EditorRequired] public Guid ProfileId { get; set; }
+
+    private ProfileExtrasSettingsDto? _settings;
+    private AppSavedNote? _savedNote;
+    private string? _failure;
+    private bool _loading = true;
+    private bool _busy;
+
+    private IReadOnlyList<AppSelectOption> ParentOptions =>
+        [new(string.Empty, L["ProfileExtrasSettings_NoOne"].Value), .. _settings!.ParentChoices.Select(choice => new AppSelectOption(choice.ProfileId.ToString("D"), choice.DisplayName))];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _settings = await ApiClient.GetProfileExtrasSettingsAsync(ProfileId);
+        _loading = false;
+    }
+
+    private async Task SaveAsync(bool themeMusic, bool digest, Guid? copyTo)
+    {
+        _busy = true;
+        _failure = null;
+        var saved = await ApiClient.SaveProfileExtrasSettingsAsync(ProfileId, new SaveProfileExtrasSettingsRequest
+        {
+            ThemeMusicEnabled = themeMusic,
+            DigestEnabled = digest,
+            DigestCopyToProfileId = copyTo,
+        });
+        if (saved is null)
+        {
+            _failure = L["ProfileExtrasSettings_ThatChangeCouldNotBeSaved"].Value;
+        }
+        else
+        {
+            _settings = saved;
+            _savedNote?.Show();
+        }
+
+        _busy = false;
+    }
+}

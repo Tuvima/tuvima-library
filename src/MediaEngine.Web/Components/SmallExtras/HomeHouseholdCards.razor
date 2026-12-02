@@ -1,0 +1,131 @@
+@namespace MediaEngine.Web.Components.SmallExtras
+@using System.Globalization
+@using MediaEngine.Contracts.SmallExtras
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* The small extras on Home (spec small-extras D1, D4): the messages an administrator sent to this profile and, on the digest day, the
+   weekly digest card. Both are plain cards in the same look as Now playing, each closed with a bare icon button; there are no pop-ups
+   and no toasts. The Engine decides what this profile may see; nothing is drawn when there is nothing to show or the Engine cannot
+   be reached. *@
+@if (_messages.Count > 0 || _digests.Count > 0)
+{
+    <div class="home-extras" data-testid="home-extras">
+        @foreach (var message in _messages)
+        {
+            <section class="home-extras__card" aria-label="@L["HomeHouseholdCards_MessageFromYourHousehold"].Value" data-household-message="@message.Id">
+                <div class="home-extras__copy">
+                    <p class="home-extras__eyebrow">@L["HomeHouseholdCards_MessageFromYourHousehold"]</p>
+                    <p class="home-extras__body">@message.Body</p>
+                </div>
+                <AppIconButton Icon="@AppMaterialIcons.Outlined.Close"
+                               AriaLabel="@L["Common_Close"].Value"
+                               Tooltip="@L["Common_Close"].Value"
+                               ButtonStyle="AppButtonStyle.Text"
+                               Disabled="_busy"
+                               OnClick="@(() => DismissMessageAsync(message))" />
+            </section>
+        }
+        @foreach (var digest in _digests)
+        {
+            <section class="home-extras__card" aria-label="@DigestTitle(digest)" data-weekly-digest="@digest.Id">
+                <div class="home-extras__copy">
+                    <p class="home-extras__eyebrow">@DigestTitle(digest)</p>
+                    <p class="home-extras__range">@WeekRange(digest)</p>
+                    @if (IsQuiet(digest))
+                    {
+                        <p class="home-extras__body">@L["HomeHouseholdCards_AQuietWeek"]</p>
+                    }
+                    else
+                    {
+                        <ul class="home-extras__lines">
+                            @if (digest.WatchedTitles > 0)
+                            {
+                                <li>@L["HomeHouseholdCards_Watched", Titles(digest.WatchedTitles), Duration(digest.WatchedMinutes)]</li>
+                            }
+                            @if (digest.ListenedItems > 0)
+                            {
+                                <li>@L["HomeHouseholdCards_Listened", Items(digest.ListenedItems), Duration(digest.ListenedMinutes)]</li>
+                            }
+                            @if (digest.ReadTitles > 0)
+                            {
+                                <li>@L["HomeHouseholdCards_Read", Titles(digest.ReadTitles), Duration(digest.ReadMinutes)]</li>
+                            }
+                            @if (digest.FinishedTitles > 0)
+                            {
+                                <li>@L["HomeHouseholdCards_Finished", Titles(digest.FinishedTitles)]</li>
+                            }
+                        </ul>
+                    }
+                    @if (digest.AddedTitles > 0)
+                    {
+                        <p class="home-extras__added">@L["HomeHouseholdCards_AddedToTheLibrary", digest.AddedCapped ? $"{digest.AddedTitles}+" : digest.AddedTitles.ToString(CultureInfo.CurrentCulture)]</p>
+                    }
+                </div>
+                <AppIconButton Icon="@AppMaterialIcons.Outlined.Close"
+                               AriaLabel="@L["Common_Close"].Value"
+                               Tooltip="@L["Common_Close"].Value"
+                               ButtonStyle="AppButtonStyle.Text"
+                               Disabled="_busy"
+                               OnClick="@(() => DismissDigestAsync(digest))" />
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<HouseholdMessageDto> _messages = [];
+    private IReadOnlyList<WeeklyDigestDto> _digests = [];
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var messages = ApiClient.GetHouseholdMessagesAsync();
+        var digests = ApiClient.GetWeeklyDigestsAsync();
+        _messages = (await messages)?.Messages ?? [];
+        _digests = (await digests)?.Digests ?? [];
+    }
+
+    private async Task DismissMessageAsync(HouseholdMessageDto message)
+    {
+        _busy = true;
+        if (await ApiClient.DismissHouseholdMessageAsync(message.Id))
+        {
+            _messages = [.. _messages.Where(other => other.Id != message.Id)];
+        }
+
+        _busy = false;
+    }
+
+    private async Task DismissDigestAsync(WeeklyDigestDto digest)
+    {
+        _busy = true;
+        if (await ApiClient.DismissWeeklyDigestAsync(digest.Id))
+        {
+            _digests = [.. _digests.Where(other => other.Id != digest.Id)];
+        }
+
+        _busy = false;
+    }
+
+    private string DigestTitle(WeeklyDigestDto digest) =>
+        digest.IsOwn ? L["HomeHouseholdCards_YourWeek"].Value : L["HomeHouseholdCards_PersonsWeek", digest.ProfileName].Value;
+
+    private static bool IsQuiet(WeeklyDigestDto digest) =>
+        digest.WatchedTitles == 0 && digest.ListenedItems == 0 && digest.ReadTitles == 0;
+
+    private static string WeekRange(WeeklyDigestDto digest) =>
+        DateOnly.TryParseExact(digest.WeekStart, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var first)
+        && DateOnly.TryParseExact(digest.WeekEnd, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var last)
+            ? $"{first.ToString("MMM d", CultureInfo.CurrentCulture)} to {last.ToString("MMM d", CultureInfo.CurrentCulture)}"
+            : string.Empty;
+
+    private string Titles(int count) =>
+        count == 1 ? L["HomeHouseholdCards_OneTitle"].Value : L["HomeHouseholdCards_ManyTitles", count].Value;
+
+    private string Items(int count) =>
+        count == 1 ? L["HomeHouseholdCards_OneItem"].Value : L["HomeHouseholdCards_ManyItems", count].Value;
+
+    private static string Duration(int minutes) =>
+        minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60} min";
+}
