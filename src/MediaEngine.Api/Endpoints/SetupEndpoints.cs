@@ -348,7 +348,7 @@ public static class SetupEndpoints
             }
 
             // Folders chosen in setup are new folders too: their first check starts before they are saved (setup has no Vault libraries).
-            if (context.RequestServices.GetService<MediaEngine.Api.Services.Libraries.FolderFirstCheckService>() is { } firstChecks)
+            if (context.RequestServices.GetService<MediaEngine.Application.Libraries.FolderFirstCheckService>() is { } firstChecks)
             {
                 await firstChecks.SaveLibrariesWithFirstChecksAsync(
                     configuration.SaveLibraries, configuration.LoadLibraries(), config, vaultIds, ct);

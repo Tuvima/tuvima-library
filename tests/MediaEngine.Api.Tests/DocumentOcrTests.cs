@@ -1,5 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
+using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;

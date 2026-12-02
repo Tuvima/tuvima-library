@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Application.Services;

@@ -1,5 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.Collections;
+using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Collections;
 
 namespace MediaEngine.Api.Endpoints;

@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Filing;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Filing;
+using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Pipeline;
 
 namespace MediaEngine.Api.Tests;
 

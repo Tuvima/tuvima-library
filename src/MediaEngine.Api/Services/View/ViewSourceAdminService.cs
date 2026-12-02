@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.LocalAssets;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Contracts;

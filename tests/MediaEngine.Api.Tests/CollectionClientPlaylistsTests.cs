@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dapper;
-using MediaEngine.Api.Services.Collections;
+using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Models;
 

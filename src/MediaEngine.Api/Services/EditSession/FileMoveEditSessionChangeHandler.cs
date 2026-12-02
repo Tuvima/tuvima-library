@@ -1,5 +1,5 @@
 using System.Globalization;
-using MediaEngine.Api.Services.Libraries.Moves;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;

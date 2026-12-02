@@ -1,5 +1,4 @@
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.Playback;
@@ -163,7 +162,7 @@ public static class ProfileEndpoints
             IAccountRepository accounts,
             IProfileService profileService,
             IViewProfileRepository viewProfiles,
-            MediaEngine.Api.Services.LocalAssets.ViewStorageService viewStorage,
+            MediaEngine.Application.LocalAssets.ViewStorageService viewStorage,
             CancellationToken ct) =>
         {
             var profile = await profileService.GetProfileAsync(id, ct);

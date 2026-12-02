@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;

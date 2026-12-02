@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Libraries;
+using MediaEngine.Application.Libraries;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Api.Tests;

@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text;
-using MediaEngine.Api.Services.Collections;
+using MediaEngine.Application.Collections;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;

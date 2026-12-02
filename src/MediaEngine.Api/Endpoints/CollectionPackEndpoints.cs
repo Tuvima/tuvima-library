@@ -1,7 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Collections;
-using MediaEngine.Api.Services.Collections.Packs;
+using MediaEngine.Application.Collections.Packs;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;

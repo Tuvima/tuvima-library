@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Libraries;
+using MediaEngine.Application.Libraries;
 using MediaEngine.Contracts.Settings;
 using Microsoft.AspNetCore.Mvc;
 
