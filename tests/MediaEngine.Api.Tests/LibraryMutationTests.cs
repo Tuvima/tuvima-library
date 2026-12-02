@@ -1,4 +1,5 @@
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Settings;
 using MediaEngine.Contracts.Settings;
 
 namespace MediaEngine.Api.Tests;

@@ -254,7 +254,7 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var ownerEntityId = await ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
+            var ownerEntityId = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
             var preferredVariant = await entityAssetRepo.GetPreferredAsync(ownerEntityId.ToString(), "CoverArt", ct);
             var localArtworkResult = await ServeStableAsync(renditions, preferredVariant, size, ct);
             if (localArtworkResult is not null)
@@ -888,7 +888,7 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var ownerEntityId = await ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
+            var ownerEntityId = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
             var preferredVariant = await entityAssetRepo.GetPreferredAsync(ownerEntityId.ToString(), "CoverArt", ct);
             var localArtworkResult = await ServeStableAsync(renditions, preferredVariant, "s", ct);
             if (localArtworkResult is not null)
@@ -922,7 +922,7 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var ownerEntityId = await ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
+            var ownerEntityId = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
             var preferredVariant = await entityAssetRepo.GetPreferredAsync(ownerEntityId.ToString(), "Background", ct);
             var localArtworkResult = await ServeStableAsync(renditions, preferredVariant, size, ct);
             if (localArtworkResult is not null)
@@ -952,7 +952,7 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var ownerEntityId = await ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
+            var ownerEntityId = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
             var preferredVariant = await entityAssetRepo.GetPreferredAsync(ownerEntityId.ToString(), "Logo", ct);
             var localArtworkResult = CreateLocalArtworkResult(preferredVariant?.LocalImagePath);
             if (localArtworkResult is not null)
@@ -1033,27 +1033,6 @@ public static class StreamEndpoints
             message = finished
                 ? operation.ResultSummary ?? operation.MissingReason ?? "The text-track refresh finished."
                 : "The text-track refresh is still running.",
-        };
-    }
-
-    internal static async Task<Guid> ResolveArtworkOwnerEntityIdAsync(
-        Guid assetId,
-        IWorkRepository workRepo,
-        CancellationToken ct,
-        Guid? fallbackOwnerEntityId = null)
-    {
-        var lineage = await workRepo.GetLineageByAssetAsync(assetId, ct);
-        if (lineage is null)
-        {
-            return fallbackOwnerEntityId ?? assetId;
-        }
-
-        return lineage.MediaType switch
-        {
-            MediaEngine.Domain.Enums.MediaType.Books
-                or MediaEngine.Domain.Enums.MediaType.Audiobooks
-                or MediaEngine.Domain.Enums.MediaType.Comics => lineage.TargetForSelfScope,
-            _ => lineage.TargetForParentScope,
         };
     }
 

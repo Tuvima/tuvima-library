@@ -69,6 +69,22 @@ sub init()
     m.subtitleLanguage = invalid
     m.sideMode = ""
     m.lastTitle = ""
+    ' Remote navigation (spec tv-speed-and-remote-navigation): where each list had focus, the list on screen, the open dialogs.
+    m.settingsGroup = m.top.findNode("settingsGroup")
+    m.settingsList = m.top.findNode("settingsList")
+    m.skeleton = m.top.findNode("skeleton")
+    m.skeletonPulse = m.top.findNode("skeletonPulse")
+    m.rowHint = m.top.findNode("rowHint")
+    m.focusMemory = {}
+    m.pendingRestore = invalid
+    m.viewKey = ""
+    m.pendingViewKey = ""
+    m.skeletonDrawn = ""
+    m.exitDialog = invalid
+    m.pinDialog = invalid
+    m.top.findNode("settingsButton").observeField("buttonSelected", "showSettings")
+    m.settingsList.observeField("itemSelected", "onSettingSelected")
+    loadSettings()
     initPlayer()
 
     server = m.registry.Read("server")
@@ -155,6 +171,7 @@ sub clearBrowseState()
 end sub
 
 sub loadHome()
+    if not beginLoading("home") then return
     clearBrowseState()
     m.homePage = invalid
     m.continuePage = invalid
@@ -162,12 +179,19 @@ sub loadHome()
     m.photosPage = invalid
     runApi("home", {})
 end sub
-sub loadWatch(): clearBrowseState(): runApi("browse", { lane: "watch" }): end sub
-sub loadRead(): clearBrowseState(): runApi("browse", { lane: "read" }): end sub
-sub loadListen(): clearBrowseState(): runApi("browse", { lane: "listen" }): end sub
+sub loadWatch(): loadLane("watch"): end sub
+sub loadRead(): loadLane("read"): end sub
+sub loadListen(): loadLane("listen"): end sub
+
+sub loadLane(lane as String)
+    if not beginLoading("lane:" + lane) then return
+    clearBrowseState()
+    runApi("browse", { lane: lane })
+end sub
 
 sub showSearch()
     m.libraryGroup.visible = false
+    m.settingsGroup.visible = false
     m.searchGroup.visible = true
     m.top.findNode("searchKeyboard").setFocus(true)
 end sub
@@ -175,6 +199,127 @@ end sub
 sub submitSearch()
     query = m.top.findNode("searchKeyboard").text
     if query <> "" then runApi("search", { query: query })
+end sub
+
+' ---- Loading placeholders and focus (spec tv-speed-and-remote-navigation D5, section 4) --------------------------------
+' While a list loads, quiet tile shapes stand where the rows will be. The list on screen is hidden, not thrown away, so a
+' failed load puts it back; when the new content arrives focus stays where it is and each list returns to the spot it had.
+
+' Starts a load that replaces the list on screen. False when the shared task is busy (nothing is changed then).
+function beginLoading(viewKey as String) as Boolean
+    if m.api.state = "RUN" then return false
+    m.pendingViewKey = viewKey
+    m.serverGroup.visible = false
+    m.pairingGroup.visible = false
+    m.profileGroup.visible = false
+    m.searchGroup.visible = false
+    m.settingsGroup.visible = false
+    m.libraryGroup.visible = true
+    ' A screen that is being left must not keep the remote: the scene takes it until the rows (or the person) say otherwise.
+    if not m.libraryGroup.isInFocusChain() then m.top.setFocus(true)
+    drawSkeleton()
+    m.rows.visible = false
+    m.skeleton.visible = true
+    if not m.reduceAnimation then m.skeletonPulse.control = "start"
+    return true
+end function
+
+sub endLoading()
+    m.skeleton.visible = false
+    m.skeletonPulse.control = "stop"
+    m.rows.visible = true
+end sub
+
+sub drawSkeleton()
+    if m.skeletonDrawn = m.density then return
+    m.skeletonDrawn = m.density
+    shape = navDensity(m.density)
+    while m.skeleton.getChildCount() > 0
+        m.skeleton.removeChildIndex(0)
+    end while
+    tiles = navSkeletonTiles(m.density)
+    for r = 0 to shape.rows - 1
+        label = CreateObject("roSGNode", "Rectangle")
+        label.width = 220
+        label.height = 22
+        label.color = "#1B1824"
+        label.translation = [0, r * shape.rowH + 4]
+        m.skeleton.appendChild(label)
+        for c = 0 to tiles - 1
+            tile = CreateObject("roSGNode", "Rectangle")
+            tile.width = shape.tile[0]
+            tile.height = shape.tile[1]
+            tile.color = "#1B1824"
+            tile.translation = [c * (shape.tile[0] + shape.spacing), r * shape.rowH + 40]
+            m.skeleton.appendChild(tile)
+        end for
+    end for
+end sub
+
+' ---- Per-device settings (D4 and D6): row density and Reduce animation, kept in the registry -------------------------
+
+sub loadSettings()
+    m.density = m.registry.Read("row_density")
+    if m.density <> "compact" and m.density <> "large" then m.density = "normal"
+    info = CreateObject("roDeviceInfo")
+    uiName = ""
+    resolution = info.GetUIResolution()
+    if resolution <> invalid and resolution.name <> invalid then uiName = resolution.name
+    lowEnd = navLowEndDevice(info.GetGraphicsPlatform(), uiName)
+    m.reduceAnimation = navReduceAnimation(m.registry.Read("reduce_animation"), lowEnd)
+    applyDensity()
+    applyAnimation()
+end sub
+
+sub applyDensity()
+    shape = navDensity(m.density)
+    m.rows.itemSize = [1760, shape.rowH]
+    m.rows.rowItemSize = [shape.tile]
+    m.rows.rowItemSpacing = [[shape.spacing, 0]]
+    m.rows.numRows = shape.rows
+end sub
+
+sub applyAnimation()
+    if m.reduceAnimation
+        m.rows.focusAnimationStyle = "fixedFocus"
+        m.rows.rowFocusAnimationStyle = "fixedFocus"
+        m.skeletonPulse.control = "stop"
+    else
+        m.rows.focusAnimationStyle = "floatingFocus"
+        m.rows.rowFocusAnimationStyle = "floatingFocus"
+    end if
+end sub
+
+sub showSettings()
+    m.libraryGroup.visible = false
+    m.settingsGroup.visible = true
+    drawSettings(0)
+    m.settingsList.setFocus(true)
+end sub
+
+sub drawSettings(focusIndex as Integer)
+    root = CreateObject("roSGNode", "ContentNode")
+    for each line in navSettingsRows(m.density, m.reduceAnimation)
+        entry = root.CreateChild("ContentNode")
+        entry.title = line
+    end for
+    m.settingsList.content = root
+    m.settingsList.jumpToItem = focusIndex
+end sub
+
+sub onSettingSelected()
+    index = m.settingsList.itemSelected
+    if index = 0
+        m.density = navNextDensity(m.density)
+        m.registry.Write("row_density", m.density)
+        applyDensity()
+    else if index = 1
+        m.reduceAnimation = not m.reduceAnimation
+        m.registry.Write("reduce_animation", navStoredFlag(m.reduceAnimation))
+        applyAnimation()
+    end if
+    m.registry.Flush()
+    drawSettings(index)
 end sub
 
 sub runApi(operation as String, payload as Object)
@@ -226,7 +371,7 @@ sub onApiResult()
         m.photosPage = value
         showHomeRows()
     else if operation = "browse"
-        showLibrary(value)
+        showLibrary(value, m.pendingViewKey)
     else if operation = "collectionItems"
         showCollectionItems(value)
     else if operation = "universe"
@@ -294,6 +439,8 @@ sub onApiError()
             return
         end if
     end if
+    ' A failed load puts the list that was on screen back.
+    endLoading()
     m.status.text = error.description
 end sub
 
@@ -301,7 +448,11 @@ function photoDeniedText() as String
     return "Photo access was not allowed for this device. Re-pair and tick photos and videos to enable it"
 end function
 
-sub showLibrary(page as Object)
+sub showLibrary(page as Object, viewKey as String)
+    ' Focus that is already on this screen (the rows or the top buttons) stays where the person put it; it only goes to the
+    ' rows when it was somewhere else (spec tv-speed-and-remote-navigation D5).
+    keepFocus = m.libraryGroup.visible and m.libraryGroup.isInFocusChain()
+    endLoading()
     ' Every fresh list starts outside a collection / Universe; the callers that are one set their flag after this returns.
     m.inCollection = false
     m.inUniverse = false
@@ -337,8 +488,16 @@ sub showLibrary(page as Object)
             item.AddFields(playFields(card))
         end for
     end for
+    counts = []
+    for each shelf in page.shelves
+        counts.Push(shelf.items.Count())
+    end for
+    restore = navSavedPosition(m.focusMemory, viewKey, counts)
+    m.viewKey = viewKey
+    m.pendingRestore = restore
     m.rows.content = root
-    m.rows.setFocus(true)
+    if counts.Count() > 0 then m.rows.jumpToRowItem = restore
+    if navFocusAfterLoad(keepFocus) = "rows" then m.rows.setFocus(true)
 end sub
 
 ' What the player needs to know about a card (the work, the show, the episode), read again when the card is selected.
@@ -359,9 +518,17 @@ end function
 sub onItemFocused()
     location = m.rows.rowItemFocused
     if location = invalid or m.rows.content = invalid then return
-    item = m.rows.content.getChild(location[0]).getChild(location[1])
+    ' New content first reports item 0 of row 0 before the jump back to the remembered spot; that one is not a choice.
+    if m.pendingRestore <> invalid
+        if location[0] = 0 and location[1] = 0 and (m.pendingRestore[0] <> 0 or m.pendingRestore[1] <> 0) then return
+        m.pendingRestore = invalid
+    end if
+    m.focusMemory[m.viewKey] = [location[0], location[1]]
+    row = m.rows.content.getChild(location[0])
+    item = row.getChild(location[1])
     m.top.findNode("detailTitle").text = item.title
     m.top.findNode("detailText").text = item.description
+    m.rowHint.text = navRowHint(location[1], row.getChildCount())
 end sub
 
 sub onItemSelected()
@@ -370,19 +537,29 @@ sub onItemSelected()
     m.lastTitle = item.title
     if item.kind = "collection"
         ' A plain collection opened from Home: Back returns Home, not to a Universe.
-        m.universePage = invalid
         m.collectionName = item.title
+        if not beginLoading("collection:" + item.title) then return
+        m.universePage = invalid
         runApi("collectionItems", { id: item.entityId })
     else if item.kind = "universe"
         m.universeName = item.title
+        if not beginLoading("universe:" + item.title) then return
         runApi("universe", { qid: item.entityId })
     else if item.kind = "universeSeries"
         ' m.universePage stays set so Back from the items returns to the Series list.
         m.collectionName = item.title
+        if not beginLoading("collection:" + item.title) then return
         runApi("collectionItems", { id: item.entityId })
     else if item.kind = "photo"
         openPhoto(item)
-    else if item.assetId <> ""
+    else
+        startItem(item)
+    end if
+end sub
+
+' Starts a title: straight to its stream when the card carries one, otherwise through its details.
+sub startItem(item as Object)
+    if item.assetId <> ""
         m.pendingMeta = metaFromItem(item)
         runApi("manifest", { assetId: item.assetId })
     else if item.entityId <> ""
@@ -390,6 +567,26 @@ sub onItemSelected()
         if m.pendingMeta.workId = "" then m.pendingMeta.workId = item.entityId
         runApi("details", { entityType: item.entityType, id: item.entityId })
     end if
+end sub
+
+' The remote's Play key on a focused tile plays it; collections, Universes and photos only open with Select.
+sub playFocusedTile()
+    location = m.rows.rowItemFocused
+    if location = invalid or m.rows.content = invalid then return
+    item = m.rows.content.getChild(location[0]).getChild(location[1])
+    if item = invalid then return
+    if not navPlayable(item.kind) then return
+    m.lastTitle = item.title
+    startItem(item)
+end sub
+
+' Rewind and Fast-forward move a page along a long row and wrap at its ends.
+sub jumpAlongRow(key as String)
+    location = m.rows.rowItemFocused
+    if location = invalid or m.rows.content = invalid then return
+    count = m.rows.content.getChild(location[0]).getChildCount()
+    target = navJumpColumn(key, location[1], count)
+    if target <> location[1] then m.rows.jumpToRowItem = [location[0], target]
 end sub
 
 sub showHomeRows()
@@ -452,7 +649,7 @@ sub showHomeRows()
         end for
         if shelf.items.Count() > 0 then page.shelves.Push(shelf)
     end if
-    showLibrary(page)
+    showLibrary(page, "home")
 end sub
 
 sub showCollectionItems(response as Object)
@@ -470,7 +667,7 @@ sub showCollectionItems(response as Object)
             actions: []
         })
     end for
-    showLibrary({ shelves: [shelf] })
+    showLibrary({ shelves: [shelf] }, "collection:" + m.collectionName)
     m.inCollection = true
 end sub
 
@@ -559,10 +756,11 @@ sub showUniverseSeries(page as Object)
     end if
     if row.items.Count() = 0
         m.universePage = invalid
+        endLoading()
         m.status.text = "This Universe has no Series to show yet."
         return
     end if
-    showLibrary({ shelves: [row] })
+    showLibrary({ shelves: [row] }, "universe:" + m.universeName)
     m.inUniverse = true
 end sub
 
@@ -640,7 +838,75 @@ sub onPinButton()
     pin = m.pinDialog.pin
     index = m.pinDialog.buttonSelected
     m.pinDialog.close = true
+    m.pinDialog = invalid
     if index = 0 and pin <> "" then runApi("switchProfile", { profile_id: m.pendingProfileId, pin: pin })
+end sub
+
+' True while the PIN dialog is the dialog on screen (it is also cleared when the person backs out of it).
+function pinDialogOpen() as Boolean
+    if m.pinDialog = invalid or m.top.dialog = invalid then return false
+    return m.top.dialog.isSameNode(m.pinDialog)
+end function
+
+' ---- Leaving the app (spec tv-speed-and-remote-navigation D5): Back asks first, and only from Home -----------------------
+
+sub showExitDialog()
+    dialog = CreateObject("roSGNode", "Dialog")
+    dialog.title = navExitTitle()
+    dialog.message = [navExitMessage()]
+    dialog.buttons = navExitButtons()
+    dialog.observeField("buttonSelected", "onExitButton")
+    m.exitDialog = dialog
+    m.top.dialog = dialog
+end sub
+
+sub onExitButton()
+    index = m.exitDialog.buttonSelected
+    m.exitDialog.close = true
+    m.exitDialog = invalid
+    if index = 1 then m.top.exitRequested = true
+end sub
+
+function currentScreen() as String
+    if m.serverGroup.visible then return "server"
+    if m.pairingGroup.visible then return "pairing"
+    if m.settingsGroup.visible then return "settings"
+    if m.profileGroup.visible then return "profiles"
+    if m.searchGroup.visible then return "search"
+    if m.libraryGroup.visible then return "library"
+    return ""
+end function
+
+' Back goes up one level. The only way out of the app is Back on Home (or the address screen), and it asks first.
+sub goBack()
+    context = {
+        screen: currentScreen(),
+        view: navViewKind(m.viewKey),
+        inCollection: m.inCollection,
+        inUniverse: m.inUniverse,
+        fromUniverse: m.universePage <> invalid,
+        searchResultsShown: m.viewKey = "search"
+    }
+    action = navBackAction(context)
+    if action = "pairing-to-server"
+        m.pairingTimer.control = "stop"
+        m.deviceCode = invalid
+        showServer()
+    else if action = "show-library"
+        m.profileGroup.visible = false
+        m.settingsGroup.visible = false
+        m.searchGroup.visible = false
+        m.libraryGroup.visible = true
+        if m.rows.content <> invalid then m.rows.setFocus(true) else m.top.findNode("homeButton").setFocus(true)
+    else if action = "show-search"
+        showSearch()
+    else if action = "home"
+        loadHome()
+    else if action = "universe-series"
+        showUniverseSeries(m.universePage)
+    else
+        showExitDialog()
+    end if
 end sub
 
 sub showSearchResults(response as Object)
@@ -660,7 +926,7 @@ sub showSearchResults(response as Object)
         end for
         page.shelves.Push(shelf)
     end for
-    showLibrary(page)
+    showLibrary(page, "search")
 end sub
 
 sub showDetails(detail as Object)
@@ -1153,6 +1419,16 @@ end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    ' PIN entry: number keys from a keyboard or the Roku mobile app fill the PIN dialog (the remote has none).
+    if pinDialogOpen()
+        entered = m.pinDialog.pin
+        updated = navPinApply(entered, key, navPinLength())
+        if updated <> entered
+            m.pinDialog.pin = updated
+            return true
+        end if
+        if navDigitFromKey(key) <> "" then return true
+    end if
     ' While a video plays under the player's own controls, the remote belongs to them first (the contract's tv-keys table).
     if m.p <> invalid and m.video.visible and not m.findWindow.visible and not m.photoGroup.visible
         return playerKey(key)
@@ -1169,22 +1445,21 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
         return true
     end if
-    if key = "back" and m.profileGroup.visible
-        m.profileGroup.visible = false
-        m.libraryGroup.visible = true
-        m.rows.setFocus(true)
-        return true
-    end if
-    if key = "back" and m.inCollection and m.libraryGroup.visible
-        ' Items opened from a Universe's Series list go back to that list; any other collection goes Home.
-        if m.universePage <> invalid then showUniverseSeries(m.universePage) else loadHome()
-        return true
-    end if
-    if key = "back" and m.inUniverse and m.libraryGroup.visible
-        loadHome()
+    if key = "back" and not m.video.visible
+        goBack()
         return true
     end if
     if m.libraryGroup.visible and not m.video.visible
+        if m.rows.isInFocusChain() and m.rows.rowItemFocused <> invalid
+            ' Play on a focused tile plays it; Rewind and Fast-forward jump along a long row.
+            if key = "play"
+                playFocusedTile()
+                return true
+            else if key = "rev" or key = "fwd"
+                jumpAlongRow(key)
+                return true
+            end if
+        end if
         ' Rows and the top navigation are separate focus owners: up from the first row reaches the buttons, down returns to the rows.
         if key = "up" and m.rows.isInFocusChain() and m.rows.rowItemFocused <> invalid and m.rows.rowItemFocused[0] = 0
             m.top.findNode("homeButton").setFocus(true)

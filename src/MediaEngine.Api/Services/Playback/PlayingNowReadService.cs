@@ -68,6 +68,7 @@ public sealed class PlayingNowReadService(
                 DurationSeconds = watch?.DurationSeconds,
                 Heaviness = encode.WaitingForSlot ? null : encode.Heaviness,
                 RanOn = encode.WaitingForSlot ? null : EncodeHeaviness.PlaceWords(encode.RanOn),
+                ToneMapRanOn = encode.WaitingForSlot ? null : encode.ToneMapRanOn,
                 IsWatched = watched,
                 StopsInSeconds = stopsIn,
                 OfflineQuality = encode.Quality,

@@ -397,7 +397,7 @@ public sealed partial class CollectionClientEndpointsTests
             UniverseClientReadService universes,
             CancellationToken ct) =>
         {
-            var profile = await MediaEngine.Api.Endpoints.CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var link = await universes.GetUniverseLinkAsync(qid, profile, ct);
             var summary = onlyLink == true ? null : await universes.GetMembershipSummaryAsync(qid, profile, ct);
             return Results.Ok(new

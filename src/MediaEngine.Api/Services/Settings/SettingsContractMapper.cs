@@ -9,7 +9,7 @@ using StorageLibraryPreferences = MediaEngine.Domain.Configuration.LibraryPrefer
 using StoragePipelineConfiguration = MediaEngine.Domain.Configuration.PipelineConfiguration;
 using StorageTranscodingSettings = MediaEngine.Domain.Configuration.TranscodingSettings;
 
-namespace MediaEngine.Api.Endpoints;
+namespace MediaEngine.Api.Services.Settings;
 
 internal static class SettingsContractMapper
 {

@@ -553,6 +553,7 @@ builder.Services.AddTuvimaToolRequirements();
 builder.Services.AddTuvimaNotifications();
 builder.Services.AddTuvimaWatchTogether();
 builder.Services.AddTuvimaBackupDestinations();
+builder.Services.AddTuvimaLiveTv();
 
 builder.Services.AddSingleton<StartupReadinessService>();
 builder.Services.AddHealthChecks()

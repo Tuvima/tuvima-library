@@ -236,7 +236,7 @@ public static class AccountEndpoints
             var linkedLogins = await externalLogins.GetByAccountAsync(account.Id, ct).ConfigureAwait(false);
 
             var passkeyReady = policy.PasskeySignInEnabled
-                && AuthenticationEndpoints.IsCanonicalOriginReady(network);
+                && AuthenticationReadiness.IsCanonicalOriginReady(network);
             var availableProviders = AuthenticationEndpoints.AvailableExternalProviders(
                 policy, network, originalClientIngress, originalClientIsHttps);
 

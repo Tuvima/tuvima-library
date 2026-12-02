@@ -67,7 +67,7 @@ public sealed class NeedsReviewRowContextReadService(IDatabaseConnection db) : I
         return Task.FromResult(new NeedsReviewRowContexts { ByAsset = byAsset, ByWork = byWork });
     }
 
-    // The same split the asset cover route makes (StreamEndpoints.ResolveArtworkOwnerEntityIdAsync).
+    // The same split the asset cover route makes (ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync).
     private static bool IsSelfScoped(string? mediaType) =>
         string.Equals(mediaType, "Books", StringComparison.OrdinalIgnoreCase)
         || string.Equals(mediaType, "Audiobooks", StringComparison.OrdinalIgnoreCase)

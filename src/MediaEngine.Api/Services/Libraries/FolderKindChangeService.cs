@@ -1,4 +1,3 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Settings;
@@ -118,7 +117,7 @@ public sealed class FolderKindChangeService
     /// </summary>
     public async Task<FolderJobStatusDto> StartAsync(string sourceIdText, FolderKindChangeRequest request, CancellationToken ct, Guid? startedByProfileId = null)
     {
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var context = await ResolveAsync(sourceIdText, request, forPreview: false, ct).ConfigureAwait(false);
@@ -161,7 +160,7 @@ public sealed class FolderKindChangeService
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
     }
 

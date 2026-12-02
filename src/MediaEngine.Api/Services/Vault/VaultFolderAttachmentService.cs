@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
@@ -90,7 +90,7 @@ public sealed class VaultFolderAttachmentService(
             return new VaultFolderAttachmentOutcome(VaultFolderAttachmentStatus.FolderNotFound, FolderNotFoundMessage);
         }
 
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var settings = configuration.LoadLibraries();
@@ -148,7 +148,7 @@ public sealed class VaultFolderAttachmentService(
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
 
         logger.LogInformation("A folder was added to the Vault.");
