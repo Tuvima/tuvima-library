@@ -21,6 +21,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\PersonalActivityTestKit.cs" Link="Shared\PersonalActivityTestKit.cs" />
     <Compile Include="..\Shared\ReadyWorks.cs" Link="Shared\ReadyWorks.cs" />
+    <Compile Include="..\Shared\RealFfmpeg.cs" Link="Shared\RealFfmpeg.cs" />
   </ItemGroup>
 
   <ItemGroup>
