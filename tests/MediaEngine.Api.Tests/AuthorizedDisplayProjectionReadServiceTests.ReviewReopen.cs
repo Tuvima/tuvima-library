@@ -1,5 +1,6 @@
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Dapper;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Search;
 using MediaEngine.Storage;

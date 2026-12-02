@@ -4,6 +4,7 @@ using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.Matching;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Paging;

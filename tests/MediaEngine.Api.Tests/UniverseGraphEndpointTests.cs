@@ -2,6 +2,7 @@ using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Entities;
 

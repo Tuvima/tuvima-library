@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Api.Services.Matching;
 using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Canonical;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;

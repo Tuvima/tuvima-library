@@ -2,7 +2,7 @@
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
 # 94 background services
 001  Microsoft.AspNetCore.DataProtection.Internal.DataProtectionHostedService
-002  MediaEngine.Api.Services.LocalAssets.PersonalMediaActivityRecorder
+002  MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder
 003  MediaEngine.Api.Services.View.ViewSharedContributionHostedService
 004  MediaEngine.Api.Services.Playback.PlaybackTelemetryMaintenanceService
 005  MediaEngine.Api.Services.Networking.RouterPortMappingCoordinator

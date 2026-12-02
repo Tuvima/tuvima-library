@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;

@@ -1,5 +1,6 @@
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
@@ -333,7 +334,7 @@ public sealed class ActivityRunRecorderTests : IDisposable
 
     private ActivityRunRecorder RecorderWith(QueueStub queue) => new(
         _store, new VaultStub([VaultLibrary]), _clock, NullLogger<ActivityRunRecorder>.Instance,
-        new ServiceCollection().AddSingleton<MediaEngine.Api.Services.IIngestionQueueProgressService>(queue).BuildServiceProvider());
+        new ServiceCollection().AddSingleton<MediaEngine.Application.Services.IIngestionQueueProgressService>(queue).BuildServiceProvider());
 
     private async Task<Guid> AddMovieAsync(string title, ActivityRunRecorder? recorder = null)
     {
@@ -397,7 +398,7 @@ public sealed class ActivityRunRecorderTests : IDisposable
         public override DateTimeOffset GetUtcNow() => _now;
     }
 
-    private sealed class QueueStub(DateTimeOffset periodStart) : MediaEngine.Api.Services.IIngestionQueueProgressService
+    private sealed class QueueStub(DateTimeOffset periodStart) : MediaEngine.Application.Services.IIngestionQueueProgressService
     {
         public DateTimeOffset PeriodStart { get; set; } = periodStart;
         public string State { get; set; } = "working";

@@ -8,6 +8,7 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.FileWrites;
+using MediaEngine.Application.Security;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;

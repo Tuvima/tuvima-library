@@ -3,6 +3,7 @@ using Dapper;
 using MediaEngine.Api.Services.Details;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
