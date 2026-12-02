@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
@@ -82,9 +83,9 @@ public sealed class WorkReadinessServiceTests : IDisposable
         // The page names a Ready row "ready" once no enrichment is left open on it.
         SetJob(assetId, "Ready", DateTimeOffset.UtcNow);
 
-        var log = await new MediaEngine.Api.Services.ReadServices.ActivityLogReadService(_activity)
+        var log = await new MediaEngine.Application.ReadServices.ActivityLogReadService(_activity)
             .GetLogAsync(MediaEngine.Contracts.Activity.ActivityLogCategoryValues.Added, null, 0, 50);
-        var snapshot = await new MediaEngine.Api.Services.ReadServices.IngestionPresentationReadService(_db, bypassLibraries: _bypass)
+        var snapshot = await new MediaEngine.Application.ReadServices.IngestionPresentationReadService(_db, bypassLibraries: _bypass)
             .GetSnapshotAsync();
 
         var entry = Assert.Single(log.Items);

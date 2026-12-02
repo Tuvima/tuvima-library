@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;

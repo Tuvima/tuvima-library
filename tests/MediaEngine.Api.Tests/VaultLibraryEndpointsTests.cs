@@ -7,6 +7,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Contracts.Vault;
 using MediaEngine.Domain.Authorization;

@@ -20,10 +20,12 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\PersonalActivityTestKit.cs" Link="Shared\PersonalActivityTestKit.cs" />
+    <Compile Include="..\Shared\ReadyWorks.cs" Link="Shared\ReadyWorks.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="MediaEngine.TestSupport" />
   </ItemGroup>
 
 </Project>

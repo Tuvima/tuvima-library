@@ -5,6 +5,7 @@ using MediaEngine.Api.Services.Details;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadModels;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Paging;
