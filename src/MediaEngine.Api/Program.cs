@@ -373,6 +373,7 @@ builder.Services.AddSingleton<IConfigurationLoader>(configLoader);
                 }));
         options.AddPolicy("authentication", context => AuthenticationRateLimitPartition.For(context));
         options.AddPolicy("authentication-session", context => AuthenticationRateLimitPartition.ForSession(context));
+        options.AddPolicy("oauth-token", context => AuthenticationRateLimitPartition.ForToken(context));
         // Live updates: the token mint and each hub keep separate budgets (see LiveUpdatesRateLimitPolicies).
         options.AddPolicy(LiveUpdatesRateLimitPolicies.TokenMint, LiveUpdatesRateLimitPolicies.ForTokenMint);
         options.AddPolicy(LiveUpdatesRateLimitPolicies.IntercomHub, LiveUpdatesRateLimitPolicies.ForHub);
