@@ -1,7 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Libraries.Moves;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain.Constants;

@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.LocalAssets.Ocr;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 

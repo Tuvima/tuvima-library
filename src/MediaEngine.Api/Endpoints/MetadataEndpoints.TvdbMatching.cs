@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;

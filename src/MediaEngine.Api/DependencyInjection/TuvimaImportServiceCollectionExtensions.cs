@@ -1,7 +1,8 @@
-using MediaEngine.Api.Services.Collections.ListImport;
 using MediaEngine.Api.Services.Collections.ListImport.Sources;
 using MediaEngine.Api.Services.Import;
 using MediaEngine.Api.Services.Plugins.Trakt;
+using MediaEngine.Application.Collections.ListImport;
+using MediaEngine.Application.Collections.ListImport.Sources;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MediaEngine.Api.DependencyInjection;

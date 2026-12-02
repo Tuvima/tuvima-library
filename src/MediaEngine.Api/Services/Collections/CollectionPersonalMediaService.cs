@@ -1,5 +1,4 @@
 using System.Text.Json;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Collections;

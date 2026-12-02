@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using MediaEngine.Api.Services.Tools.ExifTool;
+using MediaEngine.Application.Tools.ExifTool;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
