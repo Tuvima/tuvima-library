@@ -172,6 +172,16 @@ public sealed class PlaybackCapabilitiesService
             warnings.Add(hdrOffReason);
         }
 
+        // A screen that cannot show the picture's HDR range gets the colours converted to SDR (hdr-and-surround spec D2): HDR off for the profile
+        // converts them whatever the screen shows, and a screen that did not measure itself is never assumed to lack HDR.
+        var toneMap = !isVideoFile ? null
+            : choices.AllowHdr ? HdrScreen.Need(probe, negotiatedCapabilities) : HdrScreen.TurnedOff(probe);
+        if (toneMap is { TurnedOff: false } && networkCap is null)
+        {
+            recommendedDelivery = PlaybackDeliveryModes.Hls;
+            conversionReason = toneMap.Reason(profile.DisplayName);
+        }
+
         // A viewer's browser cannot switch audio tracks of a direct-play file, so the player asks for the adaptive stream, which carries
         // every audio track as a selectable rendition (video-player-controls-and-bookmarks D10).
         var forceStreamableCopy = false;
@@ -205,7 +215,7 @@ public sealed class PlaybackCapabilitiesService
             decision = PlaybackLadder.Decide(new PlaybackLadderInput(
                 extension, profile, probe, forceStreamableCopy, networkCap is not null || hdrOffReason is not null,
                 networkCap is not null ? conversionReason : hdrOffReason, learnedMinimum, tenBitCodecs,
-                choices.StereoOnly, streamableCopyReason));
+                choices.StereoOnly, streamableCopyReason, negotiatedCapabilities?.MaxAudioChannels, toneMap));
             recommendedDelivery = decision.Rung == PlaybackRungs.Direct ? PlaybackDeliveryModes.DirectStream : PlaybackDeliveryModes.Hls;
         }
 
@@ -216,7 +226,7 @@ public sealed class PlaybackCapabilitiesService
         if (burn is not null && isVideoFile)
         {
             decision = new PlaybackDecision(PlaybackRungs.EncodePicture, "A picture subtitle was chosen, so it is burned into the video", false,
-                decision?.CopyAudioCodecs ?? [], "burn-subtitle");
+                decision?.CopyAudioCodecs ?? [], "burn-subtitle", decision?.AudioConversionPlan, decision?.ToneMap);
             recommendedDelivery = PlaybackDeliveryModes.Hls;
             conversionReason = "A picture subtitle was chosen, so it is burned into the video";
         }
@@ -224,9 +234,10 @@ public sealed class PlaybackCapabilitiesService
         // One line for every playback decision, so a stream that behaves oddly can be explained from the log (issue 1053): what the file is,
         // what the player was told to do and why.
         _logger.LogInformation(
-            "Play decision for asset {AssetId}: {Delivery}, rung {Rung}, because {Code}; file {Extension} video {VideoCodec} {Height}p audio {AudioCodec}; picture subtitle burned: {Burned}",
+            "Play decision for asset {AssetId}: {Delivery}, rung {Rung}, because {Code}; file {Extension} video {VideoCodec} {Height}p {HdrFormat} audio {AudioCodec}; picture subtitle burned: {Burned}; colours converted for the screen: {ToneMap}",
             assetId, recommendedDelivery, decision?.Rung ?? "none", decision?.Code ?? "no ladder", extension.TrimStart('.'),
-            probe?.VideoCodec ?? "none", probe?.Height ?? 0, probe?.AudioCodec ?? "none", burn is not null);
+            probe?.VideoCodec ?? "none", probe?.Height ?? 0, MediaFormatDetection.HdrFormatOf(probe) ?? "unknown range", probe?.AudioCodec ?? "none", burn is not null,
+            decision?.ToneMap?.Describe ?? "no");
 
         var audioTracks = BuildAudioTracks(probe);
         string? hlsUrl = null;
@@ -928,7 +939,9 @@ public sealed class PlaybackCapabilitiesService
             Channels = probe?.Channels is > 0 ? probe.Channels : null,
             FileName = FileNameOnly(filePath),
             FileSizeBytes = probe?.FileSizeBytes is > 0 ? probe.FileSizeBytes : null,
-            ColorFormat = ColorFormatFor(probe?.ColorTransfer),
+            ColorFormat = MediaFormatDetection.HdrFormatOf(probe),
+            AudioFormat = string.IsNullOrWhiteSpace(probe?.AudioFormat) ? null : probe.AudioFormat,
+            ChannelLayout = string.IsNullOrWhiteSpace(probe?.AudioChannelLayout) ? null : probe.AudioChannelLayout,
             VideoProfile = string.IsNullOrWhiteSpace(probe?.VideoProfile) ? null : probe.VideoProfile.Trim(),
         };
     }
@@ -952,14 +965,8 @@ public sealed class PlaybackCapabilitiesService
         return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 
-    /// <summary>SDR, HDR10 or HLG from the video stream's transfer characteristic; null when it is missing or not one the player can name.</summary>
-    internal static string? ColorFormatFor(string? colorTransfer) => colorTransfer?.Trim().ToLowerInvariant() switch
-    {
-        "smpte2084" => "HDR10",
-        "arib-std-b67" => "HLG",
-        "bt709" or "smpte170m" or "bt470bg" or "bt470m" or "smpte240m" or "bt2020-10" or "bt2020-12" or "iec61966-2-1" or "iec61966-2-4" or "srgb" => "SDR",
-        _ => null,
-    };
+    /// <summary>SDR, HDR10 or HLG from the video stream's transfer characteristic; null when it is missing or not one the player can name. Dolby Vision and HDR10+ need the stream's side data and come from the stored range.</summary>
+    internal static string? ColorFormatFor(string? colorTransfer) => MediaFormatDetection.ClassifyHdr(colorTransfer, hasDolbyVision: false, hasHdr10Plus: false);
 
     private async Task<(IReadOnlyList<PlaybackSubtitleTrackDto> Tracks, bool Preparing)> BuildSubtitleTracksAsync(
         Guid assetId,

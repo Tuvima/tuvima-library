@@ -11,6 +11,15 @@ const videoProbes = [
     { codec: 'av1', contentType: 'video/mp4; codecs="av01.0.08M.08"', tenBit: 'video/mp4; codecs="av01.0.08M.10"' },
 ];
 
+// The picture ranges a screen can show (hdr-and-surround spec WP2). Each is asked of the browser's media capability check as an HEVC (Dolby Vision: its own codec) stream with that
+// range's colour description and metadata, and counts only when the display itself is a high dynamic range one.
+const hdrProbes = [
+    { format: 'hdr10', video: { contentType: 'video/mp4; codecs="hvc1.2.4.L153.B0"', colorGamut: 'rec2020', transferFunction: 'pq', hdrMetadataType: 'smpteSt2086' } },
+    { format: 'hdr10+', video: { contentType: 'video/mp4; codecs="hvc1.2.4.L153.B0"', colorGamut: 'rec2020', transferFunction: 'pq', hdrMetadataType: 'smpteSt2094-40' } },
+    { format: 'hlg', video: { contentType: 'video/mp4; codecs="hvc1.2.4.L153.B0"', colorGamut: 'rec2020', transferFunction: 'hlg' } },
+    { format: 'dolby-vision', video: { contentType: 'video/mp4; codecs="dvh1.08.06"', colorGamut: 'rec2020', transferFunction: 'pq', hdrMetadataType: 'smpteSt2094-10' } },
+];
+
 const audioProbes = [
     { codec: 'aac', contentType: 'audio/mp4; codecs="mp4a.40.2"' },
     { codec: 'mp3', contentType: 'audio/mpeg' },
@@ -73,7 +82,7 @@ export function canOpen(element, type) {
 /**
  * Turns the raw answers into the Engine's capabilities record (version 2). Pure, so it can be tested without a browser.
  * @param {{ video: Record<string, {supported: boolean, smooth: boolean, efficient: boolean, tenBit: boolean, maxHeight: number}>,
- *           audio: Record<string, boolean>, surround: boolean, hdrDisplay: boolean,
+ *           audio: Record<string, boolean>, surround: boolean, hdrDisplay: boolean, hdr?: Record<string, boolean>,
  *           containers: string[], audioContainers: string[] }} measured
  */
 export function buildReport(measured) {
@@ -105,6 +114,12 @@ export function buildReport(measured) {
         audioCodecs.push('pcm_s16le');
     }
 
+    // A browser that was asked about each HDR range reports the ranges it showed; one that was not asked keeps the plain "has an HDR screen" answer.
+    const hdrFormats = measured.hdrDisplay && measured.hdr
+        ? hdrProbes.filter(probe => measured.hdr[probe.format] === true).map(probe => probe.format)
+        : [];
+    const supportsHdr = measured.hdrDisplay && tenBit.length > 0 && (measured.hdr === undefined || hdrFormats.length > 0);
+
     return {
         schema_version: 2,
         containers: [...measured.containers, ...measured.audioContainers, ...documentContainers],
@@ -113,7 +128,8 @@ export function buildReport(measured) {
         subtitle_formats: ['vtt'],
         max_height: maxHeight > 0 ? maxHeight : null,
         max_audio_channels: measured.surround ? 6 : 2,
-        supports_hdr: measured.hdrDisplay && tenBit.length > 0,
+        supports_hdr: supportsHdr,
+        hdr_formats: hdrFormats,
         supports_playback_speed: true,
         supports_offline_downloads: true,
         hardware_decode_video_codecs: hardware,
@@ -209,5 +225,14 @@ export async function measure(environment = globalThis) {
         // A browser that does not know the query has no HDR display to report.
     }
 
-    return { ...buildReport({ video, audio, surround, hdrDisplay, containers, audioContainers }), video_options: readVideoOptions(environment) };
+    // Only a high dynamic range display is asked about each range; an ordinary screen shows none of them.
+    const hdr = {};
+    if (hdrDisplay) {
+        for (const probe of hdrProbes) {
+            const answer = await decode(mediaCapabilities, { type: 'file', video: { ...probe.video, width: 3840, height: 2160, bitrate: 25_000_000, framerate: 30 } });
+            hdr[probe.format] = answer.supported;
+        }
+    }
+
+    return { ...buildReport({ video, audio, surround, hdrDisplay, hdr, containers, audioContainers }), video_options: readVideoOptions(environment) };
 }

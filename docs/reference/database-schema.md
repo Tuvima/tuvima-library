@@ -1801,7 +1801,7 @@ Which plugins' Home slides a person switched off for themselves (Home page redes
 
 ### profile_watch_together_settings
 
-What a person chose about Watch Together (watch-together spec D7 and section 5). Added by upgrade step `0096_profile_watch_together_settings`. One row per profile; a profile with no row gets the defaults (invites allowed, a Kid's profile not allowed to join). This is the only thing Watch Together stores: the session itself (title, position, who is in) lives in the Engine's memory and is gone when the last person leaves. Deleting a profile removes its row.
+What a person chose about Watch Together (watch-together spec D7 and section 5). Added by upgrade step `0097_profile_watch_together_settings`. One row per profile; a profile with no row gets the defaults (invites allowed, a Kid's profile not allowed to join). This is the only thing Watch Together stores: the session itself (title, position, who is in) lives in the Engine's memory and is gone when the last person leaves. Deleting a profile removes its row.
 
 | Column | Type | Meaning |
 |---|---|---|

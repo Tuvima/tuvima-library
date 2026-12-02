@@ -106,6 +106,15 @@ public sealed record PlaybackPathDto
 
     /// <summary>The Engine's own error text for "Show details" when <see cref="Phase"/> is failed.</summary>
     public string? FailureDetail { get; init; }
+
+    /// <summary>True when the picture is HDR and this start converts its colours to SDR because the screen cannot show it (hdr-and-surround spec D2).</summary>
+    public bool ToneMapped { get; init; }
+
+    /// <summary>Where the colour conversion runs: one of <see cref="PlaybackEncodePlaces"/>; <see cref="PlaybackEncodePlaces.None"/> when the colours are not converted.</summary>
+    public string ToneMapRanOn { get; init; } = PlaybackEncodePlaces.None;
+
+    /// <summary>The warning shown when the colour conversion runs on the processor (slower, heavier), or null.</summary>
+    public string? ToneMapWarning { get; init; }
 }
 
 public sealed record PlaybackTechnicalInfoDto
@@ -126,8 +135,14 @@ public sealed record PlaybackTechnicalInfoDto
 
     public long? FileSizeBytes { get; init; }
 
-    /// <summary>"SDR", "HDR10" or "HLG"; null when the file's transfer characteristic is not known.</summary>
+    /// <summary>"SDR", "HDR10", "HDR10+", "HLG" or "Dolby Vision"; null when the file's picture range is not known.</summary>
     public string? ColorFormat { get; init; }
+
+    /// <summary>The sound format's own name when it has one ("Dolby Atmos", "DTS:X", "DTS-HD Master Audio", "Dolby TrueHD", "Dolby Digital Plus"); null otherwise.</summary>
+    public string? AudioFormat { get; init; }
+
+    /// <summary>The sound's channel layout as a number group ("2.0", "5.1", "7.1", "7.1.4"); null when the file does not say.</summary>
+    public string? ChannelLayout { get; init; }
 
     /// <summary>The video stream's profile as ffprobe names it (for example "Main 10" or "High"); null when not known.</summary>
     public string? VideoProfile { get; init; }

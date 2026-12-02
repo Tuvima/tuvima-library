@@ -31,6 +31,11 @@ public static class PlaybackPathBuilder
         };
 
         var ranOn = !encoding ? PlaybackEncodePlaces.None : run?.RanOn ?? PlaybackEncodePlaces.Processor;
+        // The colour conversion is the run's own word when a run is known; a ready package with no run still says the colours were converted.
+        var toneMapOn = !encoding ? PlaybackEncodePlaces.None
+            : run is not null && run.ToneMapRanOn != PlaybackEncodePlaces.None ? run.ToneMapRanOn
+            : decision.ToneMap is not null ? ranOn : PlaybackEncodePlaces.None;
+        var toneMapped = toneMapOn != PlaybackEncodePlaces.None;
         return new PlaybackPathDto
         {
             Rung = decision.Rung,
@@ -38,6 +43,9 @@ public static class PlaybackPathBuilder
             Encoder = !encoding ? "copy" : run?.Encoder ?? "libx264",
             RanOn = ranOn,
             FallbackReason = encoding ? run?.FallbackReason : null,
+            ToneMapped = toneMapped,
+            ToneMapRanOn = toneMapOn,
+            ToneMapWarning = toneMapOn == PlaybackEncodePlaces.Processor ? HdrToneMap.ProcessorWarning : null,
             Phase = phase,
             PercentPrepared = run?.PercentPrepared,
             FailureDetail = phase == PlaybackPathPhases.Failed ? error : null,
@@ -45,7 +53,7 @@ public static class PlaybackPathBuilder
             {
                 PlaybackPathPhases.WaitingForSlot => WaitingForSlotLabel,
                 PlaybackPathPhases.Failed => "This title could not be prepared",
-                _ => LabelFor(decision.Rung, ranOn, encoding ? run?.FallbackReason : null),
+                _ => toneMapped ? HdrToneMap.WaitingLabel(toneMapOn) : LabelFor(decision.Rung, ranOn, encoding ? run?.FallbackReason : null),
             },
         };
     }

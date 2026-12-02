@@ -411,9 +411,12 @@ public sealed class AdaptiveHlsService
             // Android's stalls (issue 1502). The sound goes the same way, so one package uses one kind of piece.
             var fragmented = copyVideo && PlaybackCapabilitiesService.NormalizeCodecName(probe.VideoCodec) == "hevc";
             // Every sound track a viewer can pick is named in the stream list, so a player knows it can play the group.
+            // A track that is converted is named by what it is converted to (Dolby Digital Plus keeps surround), not always AAC.
             var soundLabels = (audioTracks.Count > 0 ? audioTracks.Select(track => track.Codec) : [probe.AudioCodec])
-                .Select(codec => PlaybackCapabilitiesService.NormalizeCodecName(codec))
-                .Select(codec => HevcStreamInfo.SoundLabel(codec, plan.Decision.CopyAudioCodecs.Contains(codec, StringComparer.OrdinalIgnoreCase)))
+                .Select((codec, index) => (Codec: PlaybackCapabilitiesService.NormalizeCodecName(codec), Index: index))
+                .Select(track => plan.Decision.CopyAudioCodecs.Contains(track.Codec, StringComparer.OrdinalIgnoreCase)
+                    ? HevcStreamInfo.SoundLabel(track.Codec, copied: true)
+                    : HevcStreamInfo.SoundLabel(plan.Decision.Conversion.ForTrack(AudioConversion.SourceChannels(probe, track.Index)).Codec, copied: true))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
             var copiedFacts = fragmented
@@ -430,10 +433,15 @@ public sealed class AdaptiveHlsService
             {
                 tracked.RanOn = choice.RanOn;
             }
+            // An HDR picture that is encoded is converted to SDR. The graphics card does it when the encoder has a matching filter and no picture
+            // subtitle is drawn over the picture; otherwise the processor does, which is slow and is said so (hdr-and-surround spec D2, D6).
+            var toneMapping = !copyVideo && HdrToneMap.AppliesTo(probe);
+            var hardwareToneMap = toneMapping && plan.BurnSubtitleRelativeIndex is null && HdrToneMap.CanUseGraphicsCard(encoder, _ffmpeg.HardwareCapabilities);
+            SetToneMapPlace(run, tracked, toneMapping ? hardwareToneMap ? PlaybackEncodePlaces.GraphicsCard : PlaybackEncodePlaces.Processor : PlaybackEncodePlaces.None);
             _logger.LogInformation(
-                "Play: {Rung}, because {Code}; encoder {Encoder}, runs on {RanOn}{Fallback} (asset {AssetId})",
+                "Play: {Rung}, because {Code}; encoder {Encoder}, runs on {RanOn}{Fallback}; colours {ToneMap} (asset {AssetId})",
                 plan.Decision.Rung, plan.Decision.Code, encoder, choice.RanOn,
-                choice.FallbackReason is null ? string.Empty : $" ({choice.FallbackReason})", package.AssetId);
+                choice.FallbackReason is null ? string.Empty : $" ({choice.FallbackReason})", HdrToneMap.LogWords(run.ToneMapRanOn), package.AssetId);
             if (audioTracks.Count == 0 && !string.IsNullOrWhiteSpace(probe.AudioCodec))
             {
                 audioTracks = [new PlaybackTrackDto { Index = 0, Codec = probe.AudioCodec, Language = probe.AudioLanguage, DisplayName = "Audio", IsDefault = true }];
@@ -441,7 +449,7 @@ public sealed class AdaptiveHlsService
             if (audioTracks.Count > 0)
             {
                 Directory.CreateDirectory(Path.Combine(staging, "a0"));
-                firstAudio = EncodeAudioAsync(asset.FilePathRoot, Path.Combine(staging, "a0"), 0, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[0].Codec, startSeconds, fragmented, ct);
+                firstAudio = EncodeAudioAsync(asset.FilePathRoot, Path.Combine(staging, "a0"), 0, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[0].Codec, plan.Decision.Conversion.ForTrack(AudioConversion.SourceChannels(probe, 0)), AudioConversion.SourceChannels(probe, 0), startSeconds, fragmented, ct);
             }
             for (var index = 0; index < renditions.Length; index++)
             {
@@ -456,7 +464,8 @@ public sealed class AdaptiveHlsService
                 var result = await RunVideoAsync(
                     token => copyVideo
                         ? CopyVideoAsync(asset.FilePathRoot, directory, settings.AdaptiveHls.SegmentSeconds, startSeconds, fragmented, token)
-                        : EncodeVideoAsync(asset.FilePathRoot, directory, rendition, encoder, settings.AdaptiveHls.SegmentSeconds, probe, plan.BurnSubtitleRelativeIndex, startSeconds, token),
+                        : EncodeVideoAsync(asset.FilePathRoot, directory, rendition, encoder, settings.AdaptiveHls.SegmentSeconds, probe, plan.BurnSubtitleRelativeIndex, startSeconds,
+                            hardwareToneMap ? HdrToneMap.HardwareFor(encoder, _ffmpeg.HardwareCapabilities, rendition.Height) : null, token),
                     directory, watchStart: !copyVideo && encoder != "libx264",
                     firstRendition ? AudioReady : null, firstRendition ? Publish : null, ct).ConfigureAwait(false);
                 if (result.ExitCode != 0 && !copyVideo && !string.Equals(encoder, "libx264", StringComparison.Ordinal))
@@ -473,10 +482,12 @@ public sealed class AdaptiveHlsService
                         tracked.RanOn = PlaybackEncodePlaces.Processor;
                     }
                     run.FallbackReason = reason;
+                    hardwareToneMap = false;
+                    SetToneMapPlace(run, tracked, toneMapping ? PlaybackEncodePlaces.Processor : PlaybackEncodePlaces.None);
                     DeleteDirectory(directory);
                     Directory.CreateDirectory(directory);
                     result = await RunVideoAsync(
-                        token => EncodeVideoAsync(asset.FilePathRoot, directory, rendition, encoder, settings.AdaptiveHls.SegmentSeconds, probe, plan.BurnSubtitleRelativeIndex, startSeconds, token),
+                        token => EncodeVideoAsync(asset.FilePathRoot, directory, rendition, encoder, settings.AdaptiveHls.SegmentSeconds, probe, plan.BurnSubtitleRelativeIndex, startSeconds, null, token),
                         directory, watchStart: false,
                         firstRendition ? AudioReady : null, firstRendition ? Publish : null, ct).ConfigureAwait(false);
                 }
@@ -495,7 +506,7 @@ public sealed class AdaptiveHlsService
                 Directory.CreateDirectory(directory);
                 var result = await (index == 0 && firstAudio is not null
                         ? firstAudio
-                        : EncodeAudioAsync(asset.FilePathRoot, directory, index, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[index].Codec, startSeconds, fragmented, ct))
+                        : EncodeAudioAsync(asset.FilePathRoot, directory, index, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[index].Codec, plan.Decision.Conversion.ForTrack(AudioConversion.SourceChannels(probe, index)), AudioConversion.SourceChannels(probe, index), startSeconds, fragmented, ct))
                     .ConfigureAwait(false);
                 if (result.ExitCode != 0)
                 {
@@ -640,6 +651,7 @@ public sealed class AdaptiveHlsService
         MediaEngine.Domain.Models.MediaProbeResult probe,
         int? burnSubtitleRelativeIndex,
         double startSeconds,
+        HardwareToneMapPipeline? hardwareToneMap,
         CancellationToken ct)
     {
         var playlist = Path.Combine(directory, "index.m3u8");
@@ -676,7 +688,17 @@ public sealed class AdaptiveHlsService
         {
             // When the graphics card encodes it also decodes (frames are copied back for the scaling step), so the processor
             // is not left decoding the source. FFmpeg falls back to software decoding by itself when the card cannot (issue 1082).
-            arguments.InsertRange(arguments.IndexOf("-i"), ["-hwaccel", "auto"]);
+            // A graphics-card colour conversion keeps the picture on the card from decoding to encoding, so it names its own decoder setup and filter.
+            if (hardwareToneMap is not null)
+            {
+                var filterIndex = arguments.IndexOf("-vf");
+                arguments[filterIndex + 1] = hardwareToneMap.Filter;
+                arguments.InsertRange(arguments.IndexOf("-i"), hardwareToneMap.InputArguments);
+            }
+            else
+            {
+                arguments.InsertRange(arguments.IndexOf("-i"), ["-hwaccel", "auto"]);
+            }
             if (encoder == "h264_videotoolbox")
             {
                 // The Mac's encoder takes the bitrate settings above; Main profile is what phones decode. No "-allow_sw": if the Mac's
@@ -686,6 +708,15 @@ public sealed class AdaptiveHlsService
         }
 
         return await _ffmpeg.RunAsync(arguments, ct).ConfigureAwait(false);
+    }
+
+    private static void SetToneMapPlace(AdaptiveHlsRunInfo run, EncodeEntry? tracked, string ranOn)
+    {
+        run.ToneMapRanOn = ranOn;
+        if (tracked is not null)
+        {
+            tracked.ToneMapRanOn = EncodeHeaviness.PlaceWords(ranOn);
+        }
     }
 
     /// <summary>
@@ -730,6 +761,8 @@ public sealed class AdaptiveHlsService
         int segmentSeconds,
         IReadOnlyList<string> copyCodecs,
         string? sourceCodec,
+        AudioConversion conversion,
+        int? sourceChannels,
         double startSeconds,
         bool fragmented,
         CancellationToken ct) => _ffmpeg.RunAsync(
@@ -738,7 +771,7 @@ public sealed class AdaptiveHlsService
             "-map", $"0:a:{streamIndex}", "-vn", "-sn",
             ..(copyCodecs.Contains(PlaybackCapabilitiesService.NormalizeCodecName(sourceCodec), StringComparer.OrdinalIgnoreCase)
                 ? new[] { "-c:a", "copy" }
-                : new[] { "-c:a", "aac", "-b:a", "160k", "-ac", "2" }),
+                : conversion.Arguments(sourceChannels)),
             "-f", "hls", "-hls_time", segmentSeconds.ToString(CultureInfo.InvariantCulture),
             "-hls_playlist_type", "event", "-hls_flags", "temp_file", ..SegmentArguments(directory, fragmented),
             Path.Combine(directory, "index.m3u8"),
@@ -1061,8 +1094,8 @@ public sealed class AdaptiveHlsService
     {
         var json = JsonSerializer.Serialize(settings);
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..16];
-        var audio = string.Join('+', plan.Decision.CopyAudioCodecs.Order(StringComparer.Ordinal));
-        return $"progressive-v4:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}:{fingerprint}";
+        var audio = string.Join('+', plan.Decision.CopyAudioCodecs.Order(StringComparer.Ordinal)) + $">{plan.Decision.Conversion.Codec}{plan.Decision.Conversion.MaxChannels}";
+        return $"progressive-v5:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}:{fingerprint}";
     }
 
     private static bool HasPublishedSegment(string directory)
@@ -1225,6 +1258,9 @@ public sealed class AdaptiveHlsRunInfo
     public string Encoder { get; set; } = "libx264";
     public string RanOn { get; set; } = PlaybackEncodePlaces.Processor;
     public string? FallbackReason { get; set; }
+
+    /// <summary>Where the HDR-to-SDR colour conversion runs (a <see cref="PlaybackEncodePlaces"/> value); <see cref="PlaybackEncodePlaces.None"/> when the colours are not converted.</summary>
+    public string ToneMapRanOn { get; set; } = PlaybackEncodePlaces.None;
     public int? PercentPrepared { get; init; }
     internal double DurationSeconds { get; set; }
 
@@ -1234,6 +1270,7 @@ public sealed class AdaptiveHlsRunInfo
         Encoder = Encoder,
         RanOn = RanOn,
         FallbackReason = FallbackReason,
+        ToneMapRanOn = ToneMapRanOn,
         PercentPrepared = percent,
         DurationSeconds = DurationSeconds,
     };

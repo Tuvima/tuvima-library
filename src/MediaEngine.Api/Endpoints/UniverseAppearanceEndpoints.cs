@@ -51,7 +51,7 @@ public static class UniverseAppearanceEndpoints
 
         if (entityQid is not null)
         {
-            var profile = await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var byEntity = await appearances.GetForEntityAsync(qid, entityQid, profile, ct, reachedWorkId);
             return byEntity is null
                 ? ApiErrors.NotFound($"Entity '{entityQid}' not found.")
