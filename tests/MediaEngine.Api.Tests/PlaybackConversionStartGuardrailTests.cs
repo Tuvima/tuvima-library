@@ -14,7 +14,9 @@ public sealed class PlaybackConversionStartGuardrailTests
     {
         var root = FindRepoRoot();
         var offenders = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Api"), "*.cs", SearchOption.AllDirectories))
+        foreach (var file in new[] { "MediaEngine.Api", "MediaEngine.Application" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, "src", project), "*.cs", SearchOption.AllDirectories))
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
         {
             var name = Path.GetFileName(file);
             if (name is "PlaybackCapabilitiesService.cs" or "PlaybackEndpoints.cs")
