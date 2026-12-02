@@ -11,7 +11,7 @@ Packaging for the shared TV web client in `clients/tv-web`. Nothing here is a se
 - `index.html` gets one extra line, `<script src="webos-keys.js">`, before `api.js`
 
 `appinfo.json` sets `disableBackHistoryAPI: true` because the shared client handles Back itself
-(`nav.js` maps 461 to its back stack, and leaves through `webOS.platformBack()` or `window.close()` from the first screen).
+(`nav.js` maps 461 to its back stack: Back goes up one level, and leaves through `webOS.platformBack()` or `window.close()` only from Home, after a "Leave Library?" confirmation). The number keys (48 to 57) need no registration on webOS and work in the PIN pad.
 
 `webos-keys.js` lists the webOS remote codes (Back 461, Play 415, Pause 19, Stop 413, Rewind 412, Fast-forward 417).
 `nav.js` already turns them into actions, so no change to the shared client was needed. In desktop Chrome it does nothing.
