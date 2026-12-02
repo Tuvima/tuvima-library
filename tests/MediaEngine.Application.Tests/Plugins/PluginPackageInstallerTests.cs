@@ -11,7 +11,7 @@ using MediaEngine.Storage;
 using MediaEngine.Storage.Secrets;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Install, update and remove from the plugin directory (Developer tools spec WP19): a tampered package is refused, a

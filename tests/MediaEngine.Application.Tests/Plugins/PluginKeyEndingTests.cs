@@ -1,7 +1,7 @@
 
 using MediaEngine.Application.Plugins.Setup;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>The Connection row says "key ending 3f2a" (plugins screens v6 D61); a short key shows nothing, so four characters never give a key away.</summary>
 public sealed class PluginKeyEndingTests

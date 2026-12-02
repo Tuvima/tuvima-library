@@ -4,7 +4,7 @@ using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>The shared declaration block (Plugin architecture spec PA1): reading, refusing, approving and showing it.</summary>
 public sealed class PluginDeclarationTests
