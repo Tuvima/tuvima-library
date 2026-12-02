@@ -12,7 +12,10 @@ Find out whether a friend away from home can reach a Library server with no VPN 
 2. Is the WebRTC library's licence compatible with AGPLv3 (licence check before any use)?
 3. Does a plain `<label>.tuvima.app` address let a normal web client (the Roku app) reach a home server directly? (Answer comes from the Tuvima team; ask in the reply.)
 4. What share of test homes connect directly, with UPnP and IPv6?
-5. The mandatory certificate check: which certificate, and how an app learns its fingerprint (needs the Tuvima contract).
+5. The mandatory certificate check (answered by Tuvima, 2026-12-02): the Engine gets a Let's Encrypt certificate for its Tuvima address by asking Tuvima ID to publish the DNS check record, keeps the private key at home, and signs both connection fingerprints in the channel; the app checks the chain and hostname. The test confirms an ACME client with an AGPL-compatible licence works in the Engine. This overlaps remote-access's later built-in HTTPS spec.
+6. If data channels are too slow, would video as WebRTC media tracks (transcoding to WebRTC codecs) be acceptable?
+7. Roku and similar apps use the plain `publicUrl` only when the router lets the connection in (forwarded port, UPnP or NAT-PMP); IPv6 comes later from Tuvima.
+8. The address is a random hidden name per server made by Tuvima ID when remote access is turned on (sign-in spec A12); the owner never manages it.
 
 ## Out of scope
 Building the feature, Roku WebRTC, relays.
