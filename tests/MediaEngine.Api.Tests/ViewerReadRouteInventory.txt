@@ -29,6 +29,9 @@
 /api/v1/companion/context | display-projection | Services/ReadServices/CompanionContextReadService.cs | the companion's context card over the authorized projection
 /api/v1/companion/* | own-data | Endpoints/CompanionEndpoints.cs | the paired devices and session of the signed-in person
 /api/v1/extras/* | catalogue-authorization | Endpoints/ExtrasEndpoints.cs | an Extra opens only when the caller may open a file of its title (CatalogueResourceAuthorizationService); a Vault library has no Extras
+/api/v1/household-messages* | own-data | Endpoints/SmallExtrasEndpoints.cs | the messages addressed to the signed-in profile (the profile comes from the caller's own claim); no catalogue content
+/api/v1/theme-music/* | catalogue-authorization | Endpoints/SmallExtrasEndpoints.cs | a theme file opens only when the caller may open a file of its title (CatalogueResourceAuthorizationService); a Vault library has no title folders here
+/api/v1/weekly-digests* | own-data | Endpoints/SmallExtrasEndpoints.cs | the signed-in profile's own weekly counts (their own activity, and the additions Home's Recently added would list for them); a Kids digest only reaches the parent chosen for it; no titles, names or pictures
 /api/v1/devices* | own-data | Endpoints/ClientAuthorizationEndpoints.cs | the caller's own paired devices and downloads
 /api/v1/display/* | display-projection | Endpoints/DisplayEndpoints.cs | Home, browse, search, shelves and grids composed from the authorized projection
 /api/v1/nsfw/status | own-data | Endpoints/VaultEndpoints.cs | whether the caller's own session has Vault mode on
@@ -51,6 +54,10 @@
 /livetv/status | system | Endpoints/LiveTvEndpoints.cs | whether any Live TV source exists; no listing, title or count
 /livetv/channels | system | Endpoints/LiveTvChannelEndpoints.cs | the Live TV channel list: broadcast and provider listings, not catalogue titles, never part of the Vault, a hidden library or the Work graph; per-profile access (spec live-tv-and-dvr D8, D10) arrives with WP8
 /livetv/guide/* | system | Endpoints/LiveTvChannelEndpoints.cs | the Live TV guide (now and next): broadcast listings, not catalogue titles; per-profile access and content limits (spec live-tv-and-dvr D8, D10) arrive with WP8
+/livetv/streams/* | own-data | Endpoints/LiveTvStreamEndpoints.cs | a live stream is the caller's own (an administrator may see any): the channel's name, what is on now and next, and a grant for its pieces; a profile with a content limit is refused a channel whose program is rated above it when the stream starts
+/livetv/tuners | system | Endpoints/LiveTvStreamEndpoints.cs | how many streams each Live TV source allows and who is watching or recording on it (the same sentence a refused start shows); channel and show names from the broadcast guide, never a catalogue title
+/livetv/recordings* | system | Endpoints/LiveTvRecordingEndpoints.cs | recordings of broadcast programs the Engine made, not catalogue titles: they never touch the Vault, a hidden library or the Work graph until the library files them as TV; a profile with a content limit never sees a program rated above it
+/livetv/recording-rules | own-data | Endpoints/LiveTvRecordingEndpoints.cs | a person's own series rules (an administrator sees everyone's); show names from the broadcast guide only
 /network/* | system | Endpoints/NetworkEndpoints.cs | network facts of this machine
 /persons | viewer-access-service | Endpoints/PersonEndpoints.cs | the people list starts from the viewer's catalogue (leak 2)
 /persons/presence | viewer-access-service | Endpoints/PersonEndpoints.cs | presence counts start from the viewer's catalogue (leak 2)

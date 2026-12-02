@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0097 profile_watch_together_settings).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0099 live_tv_recording).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -1146,6 +1146,28 @@ CREATE TABLE household_library_hidden (
     PRIMARY KEY (household_id, library_id)
 );
 
+CREATE TABLE household_message_dismissals (
+    message_id    BLOB NOT NULL REFERENCES household_messages(id) ON DELETE CASCADE,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    dismissed_at  TEXT NOT NULL,
+    PRIMARY KEY (message_id, profile_id)
+);
+
+CREATE TABLE household_message_recipients (
+    message_id  BLOB NOT NULL REFERENCES household_messages(id) ON DELETE CASCADE,
+    profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    PRIMARY KEY (message_id, profile_id)
+);
+
+CREATE TABLE household_messages (
+    id                  BLOB NOT NULL PRIMARY KEY,
+    body                TEXT NOT NULL,
+    audience            TEXT NOT NULL CHECK (audience IN ('everyone', 'chosen')),
+    sent_by_profile_id  BLOB REFERENCES profiles(id) ON DELETE SET NULL,
+    created_at          TEXT NOT NULL,       -- ISO 8601 UTC
+    expires_at          TEXT NOT NULL        -- ISO 8601 UTC
+);
+
 CREATE TABLE households (
     id         BLOB NOT NULL PRIMARY KEY,
     name       TEXT NOT NULL,
@@ -1314,6 +1336,69 @@ CREATE TABLE live_tv_guide_entries (
     season_number  INTEGER NULL,
     episode_number INTEGER NULL,
     UNIQUE (channel_id, origin, starts_at)
+);
+
+CREATE TABLE live_tv_recording_permissions (
+    profile_id BLOB PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    allowed    INTEGER NOT NULL CHECK (allowed IN (0, 1)),
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE live_tv_recording_rules (
+    id                  BLOB PRIMARY KEY,
+    profile_id          BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    scope               TEXT NOT NULL CHECK (scope IN ('series_new', 'series_all')),
+    title               TEXT NOT NULL,
+    title_key           TEXT NOT NULL,
+    channel_id          BLOB NOT NULL,
+    channel_name        TEXT NOT NULL,
+    keep_last           INTEGER NULL CHECK (keep_last IS NULL OR keep_last >= 1),
+    start_early_seconds INTEGER NOT NULL DEFAULT 0 CHECK (start_early_seconds >= 0),
+    end_late_seconds    INTEGER NOT NULL DEFAULT 0 CHECK (end_late_seconds >= 0),
+    status              TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused')),
+    last_note           TEXT NULL,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
+);
+
+CREATE TABLE live_tv_recording_settings (
+    id                     INTEGER PRIMARY KEY CHECK (id = 1),
+    recordings_folder      TEXT NULL,
+    destination_library_id TEXT NULL,
+    destination_source_id  TEXT NULL,
+    updated_at             TEXT NOT NULL
+);
+
+CREATE TABLE live_tv_recordings (
+    id                  BLOB PRIMARY KEY,
+    rule_id             BLOB NULL REFERENCES live_tv_recording_rules(id) ON DELETE SET NULL,
+    profile_id          BLOB NULL REFERENCES profiles(id) ON DELETE SET NULL,
+    channel_id          BLOB NOT NULL,
+    channel_name        TEXT NOT NULL,
+    source_id           BLOB NOT NULL,
+    source_name         TEXT NOT NULL,
+    title               TEXT NOT NULL,
+    title_key           TEXT NOT NULL,
+    subtitle            TEXT NULL,
+    description         TEXT NULL,
+    season_number       INTEGER NULL,
+    episode_number      INTEGER NULL,
+    content_rating      TEXT NULL,
+    program_key         TEXT NOT NULL,
+    program_starts_at   TEXT NOT NULL,
+    program_ends_at     TEXT NOT NULL,
+    starts_at           TEXT NOT NULL,
+    ends_at             TEXT NOT NULL,
+    status              TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'conflict', 'recording', 'recorded', 'partial', 'failed', 'missed', 'cancelled')),
+    status_note         TEXT NULL,
+    attempts            INTEGER NOT NULL DEFAULT 0,
+    file_path           TEXT NULL,
+    file_bytes          INTEGER NOT NULL DEFAULT 0,
+    started_at          TEXT NULL,
+    finished_at         TEXT NULL,
+    handed_to_library_at TEXT NULL,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
 );
 
 CREATE TABLE live_tv_source_groups (
@@ -2294,6 +2379,15 @@ CREATE TABLE profile_credentials (
     updated_at           TEXT NOT NULL,
     last_used_at         TEXT,
     UNIQUE(profile_id, credential_kind)
+);
+
+CREATE TABLE profile_extras_settings (
+    profile_id                 BLOB    NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    theme_music_enabled        INTEGER NOT NULL DEFAULT 0 CHECK (theme_music_enabled IN (0, 1)),
+    digest_enabled             INTEGER NOT NULL DEFAULT 0 CHECK (digest_enabled IN (0, 1)),
+    digest_copy_to_profile_id  BLOB    REFERENCES profiles(id) ON DELETE SET NULL,
+    digest_enabled_at          TEXT,              -- ISO 8601 UTC; when the digest was last switched on, so a new week is not built for a week before it was on
+    updated_at                 TEXT    NOT NULL   -- ISO 8601 UTC
 );
 
 CREATE TABLE profile_grid_preferences (
@@ -3339,6 +3433,22 @@ CREATE TABLE waiting_personal_state (
     last_checked_at TEXT
 );
 
+CREATE TABLE weekly_digest_dismissals (
+    digest_id     BLOB NOT NULL REFERENCES weekly_digests(id) ON DELETE CASCADE,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    dismissed_at  TEXT NOT NULL,
+    PRIMARY KEY (digest_id, profile_id)
+);
+
+CREATE TABLE weekly_digests (
+    id            BLOB NOT NULL PRIMARY KEY,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    week_start    TEXT NOT NULL,
+    generated_at  TEXT NOT NULL,       -- ISO 8601 UTC
+    payload_json  TEXT NOT NULL,
+    UNIQUE (profile_id, week_start)
+);
+
 CREATE TABLE wikidata_bridge_candidates (
     id                    BLOB PRIMARY KEY,
     job_id                BLOB NOT NULL REFERENCES identity_jobs(id) ON DELETE CASCADE,
@@ -3642,6 +3752,10 @@ CREATE INDEX idx_folder_organise_log_old_path
 CREATE INDEX idx_folder_organise_log_source
   ON folder_organise_log(source_id, at);
 
+CREATE INDEX idx_household_message_recipients_profile ON household_message_recipients(profile_id);
+
+CREATE INDEX idx_household_messages_expires ON household_messages(expires_at);
+
 CREATE INDEX idx_identity_audit_profile_occurred
     ON identity_audit_events(profile_id, occurred_at DESC);
 
@@ -3678,6 +3792,18 @@ CREATE INDEX idx_live_tv_guide_channel_time ON live_tv_guide_entries(channel_id,
 CREATE INDEX idx_live_tv_guide_ends ON live_tv_guide_entries(ends_at);
 
 CREATE INDEX idx_live_tv_guide_source_origin ON live_tv_guide_entries(source_id, origin);
+
+CREATE INDEX idx_live_tv_recording_rules_status ON live_tv_recording_rules(status);
+
+CREATE INDEX idx_live_tv_recordings_program ON live_tv_recordings(channel_id, program_key);
+
+CREATE INDEX idx_live_tv_recordings_rule ON live_tv_recordings(rule_id, program_starts_at);
+
+CREATE INDEX idx_live_tv_recordings_show ON live_tv_recordings(title_key, program_starts_at);
+
+CREATE INDEX idx_live_tv_recordings_source_time ON live_tv_recordings(source_id, starts_at, ends_at);
+
+CREATE INDEX idx_live_tv_recordings_status_start ON live_tv_recordings(status, starts_at);
 
 CREATE UNIQUE INDEX idx_live_tv_sources_device ON live_tv_sources(device_id) WHERE device_id IS NOT NULL;
 

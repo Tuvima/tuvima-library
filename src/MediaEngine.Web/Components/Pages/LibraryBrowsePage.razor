@@ -63,6 +63,7 @@
         <div class="home-discovery-content-shell">
             <div class="home-discovery-shelves">
                 <CompanionNowPlayingCard />
+                <MediaEngine.Web.Components.SmallExtras.HomeHouseholdCards />
                 @foreach (var shelf in VisibleShelves.Where(s => s.Kind == MediaTileShelfKind.Continue).Select(s => PickUpShelf(s, _recentType)).Where(s => s.Items.Count > 0))
                 {
                     <MediaTileShelf Shelf="@shelf" UseContinueWatchingOrListeningTiles="true" @key="shelf.Key" />
