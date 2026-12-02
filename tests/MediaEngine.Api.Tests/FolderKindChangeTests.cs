@@ -12,7 +12,6 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Libraries.Moves;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;

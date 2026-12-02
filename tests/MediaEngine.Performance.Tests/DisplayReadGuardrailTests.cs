@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Dapper;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;

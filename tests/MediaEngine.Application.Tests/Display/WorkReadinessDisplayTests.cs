@@ -1,12 +1,11 @@
 using Dapper;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Display;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Home, the hero, the lanes and Watch show a Work only once it is Ready: matched, placed in its show and with its

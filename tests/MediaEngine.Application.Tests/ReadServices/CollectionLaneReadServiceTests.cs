@@ -1,6 +1,4 @@
 using Dapper;
-using MediaEngine.Api.Services.Collections;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Aggregates;
@@ -11,7 +9,7 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Lanes (Collections and lists spec WP4): a collection with Show on Home is a lane for the profiles that may see it,

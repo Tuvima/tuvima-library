@@ -2,7 +2,6 @@ using System.Collections;
 using System.Reflection;
 using Dapper;
 using MediaEngine.Api.Services.Details.Internals;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Storage;

@@ -1,6 +1,5 @@
 using System.Globalization;
 using MediaEngine.Api.Services.Details.Internals;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;

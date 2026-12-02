@@ -4,7 +4,6 @@ using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.Collections.ListImport;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Collections;

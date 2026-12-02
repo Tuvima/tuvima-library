@@ -1,7 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Artwork;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Artwork;

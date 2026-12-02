@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Reflection;
 using Dapper;
 using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Collections;
@@ -213,10 +211,10 @@ public sealed class SeriesReaderAgreementTests : IDisposable
     public void TheNativeUniversePath_ReadsEveryMemberShelfsManifestRowsInOneCall()
     {
         var source = File.ReadAllText(Path.Combine(
-            FindRepoRoot(), "src", "MediaEngine.Api", "Services", "ReadServices", "UniverseClientReadService.cs"));
+            FindRepoRoot(), "src", "MediaEngine.Application", "ReadServices", "UniverseClientReadService.cs"));
         // The placements are read by the shared Series split, which the shelf's see-all list uses too.
         var split = File.ReadAllText(Path.Combine(
-            FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Display", "SeriesShelfRows.cs"));
+            FindRepoRoot(), "src", "MediaEngine.Application", "Display", "SeriesShelfRows.cs"));
 
         Assert.Contains("SeriesShelfSplit.LoadPlacementsAsync(manifests, members.Select(member => member.Id).ToList(), ct)", source);
         Assert.Contains("GetLinkedItemsByCollectionIdsAsync", split);

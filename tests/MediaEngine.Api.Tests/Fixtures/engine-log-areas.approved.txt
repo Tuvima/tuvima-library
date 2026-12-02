@@ -129,8 +129,6 @@ Other	MediaEngine.Api.Services.Collections.ListImport.Sources.TraktListSource
 Other	MediaEngine.Api.Services.Collections.Packs.CollectionPackService
 Other	MediaEngine.Api.Services.Details.DetailComposerService
 Other	MediaEngine.Api.Services.Details.DetailExtrasService
-Other	MediaEngine.Api.Services.Display.DisplayProjectionReadService
-Other	MediaEngine.Api.Services.Display.DisplayWorkProjectionReader
 Other	MediaEngine.Api.Services.EditSession.ArtworkEditSessionChangeHandler
 Other	MediaEngine.Api.Services.EditSession.EditSessionFileWrites
 Other	MediaEngine.Api.Services.EditSession.EditSessionService
@@ -226,8 +224,6 @@ Other	MediaEngine.Api.Services.Plugins.PluginUniverseLoreService
 Other	MediaEngine.Api.Services.Plugins.Service.PluginServiceHost
 Other	MediaEngine.Api.Services.Plugins.Setup.PluginPageModelService
 Other	MediaEngine.Api.Services.Plugins.Sources.PluginMetadataSourceFiles
-Other	MediaEngine.Api.Services.ReadServices.CollectionCatalogReadService
-Other	MediaEngine.Api.Services.ReadServices.CollectionLaneReadService
 Other	MediaEngine.Api.Services.ReadServices.CompanionChapterSource
 Other	MediaEngine.Api.Services.RejectedFileCleanupService
 Other	MediaEngine.Api.Services.Review.ReviewChooseService
@@ -275,9 +271,13 @@ Other	MediaEngine.Api.Services.Webhooks.ApplicationWebhookWorker
 Other	MediaEngine.Api.Services.WorkReadinessService
 Other	MediaEngine.Application.Activity.PersonalActivityArtworkService
 Other	MediaEngine.Application.Activity.PersonalActivityRecorder
+Other	MediaEngine.Application.Display.DisplayProjectionReadService
+Other	MediaEngine.Application.Display.DisplayWorkProjectionReader
 Other	MediaEngine.Application.Display.SharedListCache
 Other	MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder
 Other	MediaEngine.Application.ReadServices.CollectionBrowseReadService
+Other	MediaEngine.Application.ReadServices.CollectionCatalogReadService
+Other	MediaEngine.Application.ReadServices.CollectionLaneReadService
 Other	MediaEngine.Application.ReadServices.MediaEditorSelectionHistoryReadService
 Other	MediaEngine.Application.ReadServices.NeedsReviewListReadService
 Other	MediaEngine.Domain.Contracts.ITextTrackExportService

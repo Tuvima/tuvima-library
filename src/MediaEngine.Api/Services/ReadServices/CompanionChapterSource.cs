@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;

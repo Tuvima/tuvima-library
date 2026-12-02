@@ -1,11 +1,10 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Display;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// TV speed and remote navigation spec D7 and WP3: Home can send smaller rows (a few cards each) and say which rows have more, and the rest is

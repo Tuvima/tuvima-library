@@ -1,7 +1,7 @@
 using System.Text.Json;
 using MediaEngine.Contracts.Display;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class DisplayContractTests
 {
@@ -125,9 +125,9 @@ public sealed class DisplayContractTests
     [Fact]
     public void DisplayBrowse_LaneRequestsUseRichConsumerPageComposition()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Display/DisplayComposerService.cs"));
-        var cardBuilderSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Display/DisplayCardBuilder.cs"));
-        var shelfBuilderSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Display/DisplayShelfBuilder.cs"));
+        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Display/DisplayComposerService.cs"));
+        var cardBuilderSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Display/DisplayCardBuilder.cs"));
+        var shelfBuilderSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Display/DisplayShelfBuilder.cs"));
 
         Assert.Contains("BuildLaneAsync(normalizedLane, includeCatalog, profileId, ct)", source, StringComparison.Ordinal);
         Assert.Contains("DisplayShelfBuilder", source, StringComparison.Ordinal);
