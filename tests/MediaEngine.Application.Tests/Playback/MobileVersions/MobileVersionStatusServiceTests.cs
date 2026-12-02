@@ -21,7 +21,7 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
     private readonly DatabaseConnection _database;
     private readonly ConfigurationDirectoryLoader _configuration;
     private readonly SpyResolver _folders = new();
-    private readonly SpyMeasurementRunner _runner = new();
+    private readonly SpyMeasurementRunner _runner;
     private readonly TestClock _clock = new(Now);
     private readonly MediaVersionRepository _versions;
     private readonly ConversionSpeedMeasurementRepository _measurements;
@@ -41,6 +41,7 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
         _configuration = new ConfigurationDirectoryLoader(ConfigDirectory);
         _versions = new MediaVersionRepository(_database);
         _measurements = new ConversionSpeedMeasurementRepository(_database);
+        _runner = new SpyMeasurementRunner(_measurements);
         _store = new MobileVersionSettingsService(_configuration, NullLogger<MobileVersionSettingsService>.Instance);
     }
 
@@ -260,6 +261,44 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TheStatus_ReportsMeasuredSpeedWithDateAndSlotsPerQuality_AndTheSlotsComeFromTheSpeedNotTheCores()
+    {
+        await _measurements.SaveAsync(new ConversionSpeedMeasurementRow("box", "libx264", MediaVersionLabels.Mobile, 8.4, Now.AddDays(-2)));
+        await _measurements.SaveAsync(new ConversionSpeedMeasurementRow("box", "libx264", MediaVersionLabels.High, 2.6, Now.AddDays(-2)));
+
+        var status = await Service().GetStatusAsync(CancellationToken.None);
+
+        Assert.False(status.NeedsMeasuring);
+        Assert.Equal([MobileVersionWire.LabelMobile, MobileVersionWire.LabelHigh], status.Measurements.Select(m => m.Quality));
+        // The share setting is one half by default: 8.4 times real time carries 8 conversions, half of them is 4; 2.6 carries 2, half is 1.
+        Assert.Equal([4, 1], status.Measurements.Select(m => m.Slots));
+        Assert.Equal([Now.AddDays(-2), Now.AddDays(-2)], status.Measurements.Select(m => m.MeasuredAt));
+    }
+
+    [Fact]
+    public async Task AMeasurementFromOtherHardware_NoLongerCounts_SoTheComputerNeedsMeasuringAgain()
+    {
+        await _measurements.SaveAsync(new ConversionSpeedMeasurementRow("old-card", "h264_nvenc", MediaVersionLabels.Mobile, 30, Now.AddDays(-9)));
+        await _measurements.SaveAsync(new ConversionSpeedMeasurementRow("old-card", "h264_nvenc", MediaVersionLabels.High, 10, Now.AddDays(-9)));
+
+        var status = await Service().GetStatusAsync(CancellationToken.None);
+
+        Assert.Equal("not_measured", status.State);
+        Assert.True(status.NeedsMeasuring);
+        Assert.Empty(status.Measurements);
+    }
+
+    [Fact]
+    public async Task WhileTheComputerIsBeingMeasured_TheStatusSaysCheckingThisComputer()
+    {
+        _runner.IsMeasuring = true;
+
+        var status = await Service().GetStatusAsync(CancellationToken.None);
+
+        Assert.Equal(("measuring", "Checking this computer", true), (status.State, status.StateText, status.Measuring));
+    }
+
+    [Fact]
     public async Task InsideTheActiveHours_TheStatusSaysItIsRunning()
     {
         var film = SeedFilm("Movies");
@@ -456,7 +495,7 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────
 
     private MobileVersionStatusService Service() =>
-        new(_store, _versions, _measurements, _runner, _configuration, _folders, _clock);
+        new(_store, _versions, _runner, _runner, _configuration, _folders, _clock);
 
     private static MediaVersionRow Row(Guid assetId, string label, string state) => new(
         Guid.NewGuid(), assetId, label, state, null, 0, 0, null, null, null, null, Now, null, null, false, false, null, null, 0);
@@ -534,15 +573,27 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
         public void Advance(TimeSpan by) => _now += by;
     }
 
-    private sealed class SpyMeasurementRunner : IMobileVersionMeasurementRunner
+    /// <summary>Stands in for the speed measurement: this computer's fingerprint is "box", measuring is switched by the test, and it records what was asked.</summary>
+    private sealed class SpyMeasurementRunner(ConversionSpeedMeasurementRepository measurements) : IMobileVersionMeasurementRunner, IMeasurementReadiness
     {
         public int Requests { get; private set; }
+
+        public bool IsMeasuring { get; set; }
+
+        public string CurrentFingerprint { get; set; } = "box";
 
         public Task<bool> RequestMeasurementAsync(CancellationToken cancellationToken)
         {
             Requests++;
             return Task.FromResult(false);
         }
+
+        public Task<MeasurementOutcome> MeasureAsync(CancellationToken cancellationToken) => Task.FromResult(MeasurementOutcome.Failed("spy"));
+
+        public Task<bool> RemeasureIfHardwareChangedAsync(CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public async Task<MeasurementReadinessSnapshot> GetAsync(CancellationToken cancellationToken) =>
+            MeasurementReadinessSnapshot.From(await measurements.ListAsync(cancellationToken), CurrentFingerprint, IsMeasuring);
     }
 
     /// <summary>Resolves a file under the "films" folder to a managed writable folder, and anything else to a read-only one.</summary>

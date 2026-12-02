@@ -654,7 +654,7 @@ public sealed record OfflineVariantDto
 
 public sealed record QueueEncodeRequestDto
 {
-    public string ProfileKey { get; init; } = "mobile-standard";
+    public string ProfileKey { get; init; } = "mobile";
     public DateTimeOffset? ScheduledFor { get; init; }
 }
 
