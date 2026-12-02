@@ -18,6 +18,27 @@ public sealed class PlaybackLadderTests
             forceEncode,
             forceEncode ? "Remote streaming quality is capped at 720p for this connection." : null));
 
+    private static PlaybackDecision DecideHevc(string extension, string? tag) =>
+        PlaybackLadder.Decide(new PlaybackLadderInput(extension, Web with { SupportedVideoCodecs = ["h264", "hevc"] },
+            new MediaProbeResult { VideoCodec = "hevc", AudioCodec = "aac", Height = 1080, VideoCodecTag = tag }));
+
+    [Fact]
+    public void HevcInAnMp4LabelledHev1_IsRepackagedSoApplePlayersShowAPicture()
+    {
+        var decision = DecideHevc(".mp4", "hev1");
+
+        Assert.Equal(PlaybackRungs.Repackage, decision.Rung);
+        Assert.True(decision.CopyVideo);
+        Assert.Equal("picture-label", decision.Code);
+    }
+
+    [Fact]
+    public void HevcLabelledHvc1_OrNotInspectedForItsLabel_StillPlaysDirectly()
+    {
+        Assert.Equal(PlaybackRungs.Direct, DecideHevc(".mp4", "hvc1").Rung);
+        Assert.Equal(PlaybackRungs.Direct, DecideHevc(".mp4", null).Rung);
+    }
+
     [Fact]
     public void Mp4WithH264AndAac_PlaysDirectly() =>
         Assert.Equal(PlaybackRungs.Direct, Decide(".mp4", "h264", "aac").Rung);
