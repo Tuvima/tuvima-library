@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1273 registrations
+# 1280 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -640,6 +640,11 @@ Singleton MediaEngine.Application.SmallExtras.ProfileExtrasService -> MediaEngin
 Singleton MediaEngine.Application.SmallExtras.SmallExtrasConfigurationProvider -> MediaEngine.Application.SmallExtras.SmallExtrasConfigurationProvider
 Singleton MediaEngine.Application.SmallExtras.ThemeMusicService -> MediaEngine.Application.SmallExtras.ThemeMusicService
 Scoped    MediaEngine.Application.SmallExtras.WeeklyDigestService -> MediaEngine.Application.SmallExtras.WeeklyDigestService
+Singleton MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncementSettingsSource -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementSettingsSource
+Singleton MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncer -> factory in MediaEngine.Application.DependencyInjection.TuvimaWatchTogetherServiceCollectionExtensions
+Singleton MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementReach -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementReach
+Singleton MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementService -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementService
+Singleton MediaEngine.Application.WatchTogether.WatchTogetherAnnouncer -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncer
 Singleton MediaEngine.Domain.Authorization.PermissionDefinition -> instance of MediaEngine.Domain.Authorization.PermissionDefinition
 Singleton MediaEngine.Domain.Capabilities.CapabilityPlanner -> MediaEngine.Domain.Capabilities.CapabilityPlanner
 Singleton MediaEngine.Domain.Capabilities.CapabilityRegistry -> MediaEngine.Domain.Capabilities.CapabilityRegistry
@@ -1111,6 +1116,7 @@ Singleton MediaEngine.Storage.Contracts.IScheduledTaskRunRepository -> MediaEngi
 Singleton MediaEngine.Storage.Contracts.IViewCatalogueRepository -> MediaEngine.Storage.ViewCatalogueRepository
 Singleton MediaEngine.Storage.Contracts.IViewDiscoveryRepository -> MediaEngine.Storage.ViewDiscoveryRepository
 Singleton MediaEngine.Storage.Contracts.IViewMissingFileRepository -> MediaEngine.Storage.ViewMissingFileRepository
+Singleton MediaEngine.Storage.Contracts.IWatchTogetherTitleReadRepository -> MediaEngine.Storage.WatchTogetherTitleReadRepository
 Singleton MediaEngine.Storage.DataStoreVersionRepository -> MediaEngine.Storage.DataStoreVersionRepository
 Singleton MediaEngine.Storage.FolderFirstCheckSignal -> MediaEngine.Storage.FolderFirstCheckSignal
 Singleton MediaEngine.Storage.ItemQuickFactsRepository -> MediaEngine.Storage.ItemQuickFactsRepository
@@ -1252,6 +1258,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Service
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Notifications.NotificationDispatchWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Notifications.NotificationSummaryWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.WatchTogether.WatchTogetherSweepWorker
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Backups.WaitingStateReattachHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.LiveTv.LiveStreamReaper

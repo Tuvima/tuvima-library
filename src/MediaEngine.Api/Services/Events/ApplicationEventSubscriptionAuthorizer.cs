@@ -77,6 +77,13 @@ public sealed class ApplicationEventSubscriptionAuthorizer(
         }
         if (authority.PrincipalKind == PrincipalKind.DelegatedUserClient)
         {
+            // Watch Together announcements go to Notifications and server integrations only (spec v2 D14); an app acting for a person
+            // follows its own session through the Watch Together live channel and never hears about other people's.
+            if (eventTypes.Any(ApplicationEventRegistry.IsWatchTogether))
+            {
+                return false;
+            }
+
             if (libraryIds.Count == 0 || authority.AccountId is null)
             {
                 return false;
@@ -129,6 +136,11 @@ public sealed class ApplicationEventSubscriptionAuthorizer(
         CancellationToken ct = default)
     {
         var authority = subscriber.Authority;
+        if (ApplicationEventRegistry.IsWatchTogether(value.EventType))
+        {
+            return false;
+        }
+
         if (authority.PrincipalKind != PrincipalKind.DelegatedUserClient || authority.AccountId is null ||
             authority.ActiveProfileId is null || authority.DeviceId is null || subscriber.TokenId is null ||
             !registry.TryGet(value.EventType, out var definition))

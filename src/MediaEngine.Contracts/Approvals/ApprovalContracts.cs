@@ -11,6 +11,9 @@ public static class ApprovalKinds
     /// <summary>An integration's existing keys gaining permissions, or the integration being switched back on while it holds keys. The item id is the application id.</summary>
     public const string Application = "application";
     public const string Webhook = "webhook";
+
+    /// <summary>Allowing Watch Together announcements to name the film or episode. The item id is <c>announcements</c>.</summary>
+    public const string WatchTogetherTitles = "watch_together_titles";
 }
 
 /// <summary>The error code of an <see cref="ApprovalRequiredResponse"/>.</summary>

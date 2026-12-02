@@ -15,7 +15,7 @@ public sealed class WatchTogetherSessionServiceTests
     private readonly WatchTogetherPerson _guest = WatchTogetherPeople.Person("Guest");
     private readonly WatchTogetherPerson _third = WatchTogetherPeople.Person("Third");
 
-    public WatchTogetherSessionServiceTests() => _sessions = new WatchTogetherSessionService(_publisher, _clock);
+    public WatchTogetherSessionServiceTests() => _sessions = new WatchTogetherSessionService(_publisher, _clock, MediaEngine.Application.WatchTogether.NullWatchTogetherAnnouncer.Instance);
 
     private Guid Start(bool hostOnly = false, params WatchTogetherPerson[] others)
     {
@@ -278,9 +278,10 @@ public sealed class WatchTogetherSessionServiceTests
     [Fact]
     public void TheSessionService_HasNoWayToStoreAnything()
     {
-        // Nothing but the live channel and the clock is handed in: no database, repository, file or cache can be written by a room (spec D4).
+        // Nothing but the live channel, the clock and the outbound announcer (an in-memory line that stores nothing) is handed in: no database,
+        // repository, file or cache can be written by a room (spec D4).
         var dependencies = typeof(WatchTogetherSessionService).GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToArray();
-        Assert.Equal([typeof(IWatchTogetherPublisher), typeof(TimeProvider)], dependencies);
+        Assert.Equal([typeof(IWatchTogetherPublisher), typeof(TimeProvider), typeof(MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncer)], dependencies);
 
         var fields = typeof(WatchTogetherSessionService).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
             .Select(field => field.FieldType.FullName ?? string.Empty);

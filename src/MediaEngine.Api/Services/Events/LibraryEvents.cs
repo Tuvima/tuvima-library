@@ -1,4 +1,5 @@
 using MediaEngine.Contracts.Notifications;
+using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 
@@ -38,6 +39,20 @@ internal static class LibraryEvents
         new("playback.paused", ApplicationPermissionIds.PlaybackSessionsRead, true, true),
         new("playback.stopped", ApplicationPermissionIds.PlaybackSessionsRead, true, true),
         new("playback.completed", ApplicationPermissionIds.PlaybackSessionsRead, true, true),
+        // Watch Together announcements (watch-together spec v2 D14). Raised by the Watch Together announcer, not by the notification
+        // service, so the notification service does not also publish them; a notification destination gets one only when the
+        // administrator routes it there (nowhere by default). Not library or profile scoped: they say what happened in a session by display
+        // name, and the delivery authorizer keeps them from apps that act for a person.
+        new(WatchTogetherAnnouncementEvents.Started, ApplicationPermissionIds.PlaybackSessionsRead, false,
+            Notification: new("A Watch Together session started", "Someone started watching with others.", true, Nowhere)),
+        new(WatchTogetherAnnouncementEvents.Joined, ApplicationPermissionIds.PlaybackSessionsRead, false,
+            Notification: new("Someone joined a Watch Together session", "Someone joined a session that is already running.", true, Nowhere)),
+        new(WatchTogetherAnnouncementEvents.Left, ApplicationPermissionIds.PlaybackSessionsRead, false,
+            Notification: new("Someone left a Watch Together session", "Someone left a session that carries on.", true, Nowhere)),
+        new(WatchTogetherAnnouncementEvents.PlaybackChanged, ApplicationPermissionIds.PlaybackSessionsRead, false,
+            Notification: new("A Watch Together session was played or paused", "Someone played, paused, skipped or changed the speed or the title for everyone in a session.", true, Nowhere)),
+        new(WatchTogetherAnnouncementEvents.Ended, ApplicationPermissionIds.PlaybackSessionsRead, false,
+            Notification: new("A Watch Together session ended", "A session is over.", true, Nowhere)),
         new("library.item_added", ApplicationPermissionIds.LibraryChangesRead, true),
         new("library.item_removed", ApplicationPermissionIds.LibraryChangesRead, true),
         new("library.item_updated", ApplicationPermissionIds.LibraryChangesRead, true),
