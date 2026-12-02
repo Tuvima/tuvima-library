@@ -2,6 +2,7 @@ using System.Reflection;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Vault;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion;
 using MediaEngine.Storage;

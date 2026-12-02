@@ -1,10 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Security;
-using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Vault;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -17,7 +14,7 @@ using MediaEngine.TestSupport;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 // Creating a Vault library or opening Vault access to a profile asks for the administrator's own profile PIN again at that moment when
 // the administrator has one; a PIN is strongly suggested but never required (Vault sections D44, which replaced Videos spec D25). Vault mode itself follows the profile's mode, the profile's one PIN and the five-wrong-tries pause

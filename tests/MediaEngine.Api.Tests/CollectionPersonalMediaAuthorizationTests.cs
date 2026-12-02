@@ -1,5 +1,7 @@
 using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Collections;
+using MediaEngine.Application.View;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;

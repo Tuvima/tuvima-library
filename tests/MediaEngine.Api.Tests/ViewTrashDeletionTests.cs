@@ -11,6 +11,7 @@ using MediaEngine.Api.Services.View;
 using MediaEngine.Application.EditSession;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Filing;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -154,7 +155,7 @@ public sealed partial class ViewTrashDeletionTests : IAsyncLifetime
         typeof(ViewSharedContributionService),
         typeof(ViewSharedSourceService),
         typeof(ViewSourceIndexingHostedService),
-        typeof(MediaEngine.Api.Services.Settings.ServerFolderBrowserService),
+        typeof(MediaEngine.Application.Settings.ServerFolderBrowserService),
         typeof(ViewLibraryCapacityService),
         typeof(ViewScopeService),
         typeof(ViewAssetListingService),

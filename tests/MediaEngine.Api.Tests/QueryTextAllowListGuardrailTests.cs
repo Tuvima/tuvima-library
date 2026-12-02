@@ -218,7 +218,8 @@ public sealed class QueryTextAllowListGuardrailTests
     public void ViewHoldsNoQueryText()
     {
         var holding = FilesHoldingQueryText()
-            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/View/", StringComparison.Ordinal))
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/View/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/View/", StringComparison.Ordinal))
             .ToList();
 
         Assert.True(holding.Count == 0, "View services call blueprints in src/MediaEngine.Storage/View:" + Environment.NewLine + string.Join(Environment.NewLine, holding));

@@ -5,6 +5,7 @@ using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Application.Collections.ListImport;
 using MediaEngine.Application.Collections.Packs;
+using MediaEngine.Application.Import;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Import;

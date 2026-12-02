@@ -11,16 +11,29 @@ internal static class ViewSurfaceSource
 
     public static string Root { get; } = FindRepoRoot();
 
-    public static string Read(string relativeToApi) =>
-        File.ReadAllText(Path.Combine(Root, "src", "MediaEngine.Api", relativeToApi.Replace('/', Path.DirectorySeparatorChar)));
+    public static string Read(string relativeToApi)
+    {
+        var inShell = Path.Combine(Root, "src", "MediaEngine.Api", relativeToApi.Replace('/', Path.DirectorySeparatorChar));
+        if (File.Exists(inShell) || !relativeToApi.StartsWith("Services/View/", StringComparison.Ordinal))
+        {
+            return File.ReadAllText(inShell);
+        }
+
+        // The View services moved into the Application module (health pass WP24 part 2).
+        return File.ReadAllText(Path.Combine(Root, "src", "MediaEngine.Application", "View", relativeToApi["Services/View/".Length..]));
+    }
 
     /// <summary>The main route file followed by every route file split from it.</summary>
     public static string Routes() => string.Concat(RouteFiles().Select(File.ReadAllText));
 
-    /// <summary>Every file in the View services folder.</summary>
-    public static string Services() => string.Concat(Directory
-        .EnumerateFiles(Path.Combine(Root, "src", "MediaEngine.Api", "Services", "View"), "*.cs")
-        .OrderBy(path => path, StringComparer.Ordinal).Select(File.ReadAllText));
+    /// <summary>Every file in the View services folders (the Application module and what is left in the shell).</summary>
+    public static string Services() => string.Concat(new[]
+        {
+            Path.Combine(Root, "src", "MediaEngine.Application", "View"),
+            Path.Combine(Root, "src", "MediaEngine.Api", "Services", "View"),
+        }
+        .SelectMany(folder => Directory.EnumerateFiles(folder, "*.cs"))
+        .OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal).Select(File.ReadAllText));
 
     public static IEnumerable<string> RouteFiles() => Directory
         .EnumerateFiles(Path.Combine(Root, "src", "MediaEngine.Api", "Endpoints"), "ViewEndpoints*.cs")

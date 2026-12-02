@@ -1,8 +1,8 @@
-using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class ViewSmartGalleryQueryServiceTests
 {

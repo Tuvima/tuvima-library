@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Domain.PersonalMedia;
 
 namespace MediaEngine.Api.Tests;
@@ -29,7 +30,7 @@ public sealed class ViewEndpointRouteTests
         Assert.Contains("ApiErrors.Forbidden", route, StringComparison.Ordinal);
 
         // Every read of another household goes through the one authorization boundary, which records it.
-        var authorization = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Services", "View", "ViewResourceAuthorization.cs"));
+        var authorization = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Application", "View", "ViewResourceAuthorization.cs"));
         Assert.Contains("otherPeople.RecordOpenAsync", authorization, StringComparison.Ordinal);
     }
 

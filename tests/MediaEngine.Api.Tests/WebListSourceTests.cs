@@ -6,6 +6,7 @@ using MediaEngine.Api.Services.Import;
 using MediaEngine.Api.Services.Plugins.Sources;
 using MediaEngine.Application.Collections.ListImport;
 using MediaEngine.Application.Collections.ListImport.Sources;
+using MediaEngine.Application.Import;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Import;

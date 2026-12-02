@@ -1,6 +1,6 @@
-using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>The name that kept photos carry in the Shared Library when a person is removed.</summary>
 public sealed class ProfilePhotoDisposerTests

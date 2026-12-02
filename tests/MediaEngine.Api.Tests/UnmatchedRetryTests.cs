@@ -3,6 +3,8 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Api.Services.Unmatched;
+using MediaEngine.Application.FileWrites;
+using MediaEngine.Application.Unmatched;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

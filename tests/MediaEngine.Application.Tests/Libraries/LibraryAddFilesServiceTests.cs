@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
-using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Storage;
@@ -9,7 +9,7 @@ using MediaEngine.Storage.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Add files (Libraries spec D8, D26) against real folders and the real configuration loader: the copy never touches the originals, a selection
