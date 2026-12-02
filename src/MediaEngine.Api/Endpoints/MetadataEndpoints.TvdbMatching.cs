@@ -14,6 +14,8 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Caching.Memory;
 using SkiaSharp;
+using MediaEngine.Api.Services.Metadata;
+using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

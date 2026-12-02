@@ -6,6 +6,8 @@ using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Caching.Memory;
+using MediaEngine.Api.Services.Metadata;
+using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

@@ -10,6 +10,8 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using MediaEngine.Api.Services.Metadata;
+using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 
