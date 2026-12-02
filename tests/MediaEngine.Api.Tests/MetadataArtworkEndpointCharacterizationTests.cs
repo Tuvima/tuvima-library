@@ -534,13 +534,77 @@ public sealed class MetadataArtworkEndpointCharacterizationTests : IDisposable
         var pattern = $"{Prefix}/{{entityId:guid}}/artwork/{{scopeId}}/refresh-provider";
 
         var noScope = await _host.SendAsync("POST", pattern, new { entityId = workId, scopeId = "season" });
-        _host.Evaluator.Allow = false;
+        _host.Evaluator.AllowOnlyTheFirst = 1; // the route's own entry check passes, the action's own scope check refuses
         var refused = await _host.SendAsync("POST", pattern, new { entityId = workId, scopeId = "book" });
 
         Assert.Equal(404, noScope.Status);
         Assert.Equal($"Scope 'season' was not found for {workId}.", noScope.Detail);
         Assert.Equal(404, refused.Status);
+        Assert.Equal("Artwork scope was not found.", refused.Detail);
         Assert.Empty(_host.Images.Refreshed);
+    }
+
+    // ---- the resource checks that refuse part-way through: the same answer as the checks made before the move ----------------------
+
+    [Fact]
+    public async Task RefreshProviderArtwork_AnswersNotFound_WhenTheScopeCheckPassesButTheFileCheckRefuses()
+    {
+        var workId = _host.World.Work("Movies", "standalone", "Alien");
+        var assetId = _host.AddFile(workId, "alien.mkv");
+        await SeedCanonicalAsync(workId, BridgeIdKeys.TmdbId, "348");
+        await SeedCanonicalAsync(assetId, "wikidata_qid", "Q103569");
+        _host.Evaluator.AllowOnlyTheFirst = 2; // the route's own entry check and the action's scope check pass; the file check refuses
+
+        var response = await _host.SendAsync(
+            "POST", $"{Prefix}/{{entityId:guid}}/artwork/{{scopeId}}/refresh-provider", new { entityId = workId, scopeId = "item" });
+
+        Assert.Equal(3, _host.Evaluator.Calls);
+        Assert.Equal(404, response.Status);
+        Assert.Equal("Artwork scope was not found.", response.Detail);
+        Assert.Empty(_host.Images.Refreshed);
+    }
+
+    [Fact]
+    public async Task ScopedArtworkRead_AnswersNotFound_WhenTheResourceCheckRefuses()
+    {
+        var (workId, _) = _host.AddBook();
+        _host.Evaluator.AllowOnlyTheFirst = 1; // the route's own entry check passes, the action's own scope check refuses
+
+        var response = await _host.SendAsync("GET", $"{Prefix}/{{entityId:guid}}/artwork/{{scopeId}}", new { entityId = workId, scopeId = "book" });
+
+        Assert.Equal(404, response.Status);
+        Assert.Equal("Artwork scope was not found.", response.Detail);
+    }
+
+    [Fact]
+    public async Task ScopedUpload_AnswersNotFound_WhenTheResourceCheckRefuses_AndSavesNothing()
+    {
+        var (workId, _) = _host.AddBook();
+        _host.Evaluator.AllowOnlyTheFirst = 1; // the route's own entry check passes, the action's own scope check refuses
+
+        var response = await _host.SendAsync(
+            "POST", $"{Prefix}/{{entityId:guid}}/artwork/{{scopeId}}/{{assetType}}", new { entityId = workId, scopeId = "book", assetType = "cover" },
+            file: MetadataEndpointHost.Upload(MetadataEndpointHost.TinyPng(), "image/png"), multipart: true);
+
+        Assert.Equal(404, response.Status);
+        Assert.Equal("Artwork scope was not found.", response.Detail);
+        Assert.Empty(_host.Exports.Calls);
+    }
+
+    [Fact]
+    public async Task ScopedDownload_AnswersNotFound_WhenTheResourceCheckRefuses_AndFetchesNothing()
+    {
+        var (workId, _) = _host.AddBook();
+        _host.Evaluator.AllowOnlyTheFirst = 1; // the route's own entry check passes, the action's own scope check refuses
+
+        var response = await _host.SendAsync(
+            "POST", $"{Prefix}/{{entityId:guid}}/artwork/{{scopeId}}/{{assetType}}/from-url", new { entityId = workId, scopeId = "book", assetType = "cover" },
+            json: new { image_url = "https://img/a.png" });
+
+        Assert.Equal(404, response.Status);
+        Assert.Equal("Artwork scope was not found.", response.Detail);
+        Assert.Empty(_host.Downloaded);
+        Assert.Empty(_host.Exports.Calls);
     }
 
     // ---- scopes that take no picture of their own, pictures that are too big, and the rest of the refusals -------------------------
