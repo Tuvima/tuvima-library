@@ -161,7 +161,7 @@ public sealed class CollectionEndpointRouteTests
     {
         var source = CollectionSurfaceSource.Service("CollectionStreamUrls.cs");
 
-        Assert.Contains("using MediaEngine.Api.Services.Display;", source, StringComparison.Ordinal);
+        Assert.Contains("using MediaEngine.Application.Display;", source, StringComparison.Ordinal);
         Assert.Contains("DisplayArtworkUrlResolver.Resolve(value, assetId, streamKind, state)", source, StringComparison.Ordinal);
         Assert.Contains("SuppressExternalProviderArtworkUrl(value)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("return w.CanonicalValues\r\n            .FirstOrDefault(c =>\r\n                string.Equals(c.Key, MetadataFieldConstants.CoverUrl", source, StringComparison.Ordinal);

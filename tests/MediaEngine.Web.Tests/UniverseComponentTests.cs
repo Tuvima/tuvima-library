@@ -172,7 +172,7 @@ public sealed class UniverseComponentTests : AsyncBunitContext
     {
         var repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
         var panel = File.ReadAllText(Path.Combine(repo, "src", "MediaEngine.Web", "Components", "Details", "SequencePlacementPanel.razor"));
-        var page = File.ReadAllText(Path.Combine(repo, "src", "MediaEngine.Api", "Services", "ReadServices", "UniversePageReadService.cs"));
+        var page = File.ReadAllText(Path.Combine(repo, "src", "MediaEngine.Application", "ReadServices", "UniversePageReadService.cs"));
 
         Assert.Contains("SeriesMissingItemVisibility.PolicyKey(", panel, StringComparison.Ordinal);
         Assert.Contains("SeriesMissingItemVisibility.PolicyKey(", page, StringComparison.Ordinal);

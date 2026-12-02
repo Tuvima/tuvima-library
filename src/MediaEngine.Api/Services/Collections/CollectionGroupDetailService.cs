@@ -14,8 +14,8 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using Microsoft.Extensions.Logging;
-using static MediaEngine.Application.Collections.CollectionResponseFormatting;
 using static MediaEngine.Api.Services.Collections.CollectionStreamUrls;
+using static MediaEngine.Application.Collections.CollectionResponseFormatting;
 
 namespace MediaEngine.Api.Services.Collections;
 
