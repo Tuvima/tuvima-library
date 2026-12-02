@@ -11801,6 +11801,61 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupStepStatusDto
 
 MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupWorkflow
 
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.HouseholdMessageDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Body: System.String | nullability=not-null | accessors=get,set
+  SentAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.HouseholdMessageListResponse
+  Messages: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.HouseholdMessageDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.ProfileExtrasParentChoiceDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,set
+  DisplayName: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.ProfileExtrasSettingsDto
+  ThemeMusicEnabled: System.Boolean | nullability=not-null | accessors=get,set
+  DigestEnabled: System.Boolean | nullability=not-null | accessors=get,set
+  DigestCopyToProfileId: System.Guid? | nullability=nullable | accessors=get,set
+  IsKidsProfile: System.Boolean | nullability=not-null | accessors=get,set
+  ParentChoices: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.ProfileExtrasParentChoiceDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.SaveProfileExtrasSettingsRequest
+  ThemeMusicEnabled: System.Boolean | nullability=not-null | accessors=get,set
+  DigestEnabled: System.Boolean | nullability=not-null | accessors=get,set
+  DigestCopyToProfileId: System.Guid? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.SendHouseholdMessageRequest
+  Body: System.String | nullability=not-null | accessors=get,set
+  Everyone: System.Boolean | nullability=not-null | accessors=get,set
+  ProfileIds: System.Collections.Generic.List<System.Guid> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.ThemeMusicDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  Available: System.Boolean | nullability=not-null | accessors=get,set
+  Volume: System.Double | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.WeeklyDigestDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  ProfileId: System.Guid | nullability=not-null | accessors=get,set
+  ProfileName: System.String | nullability=not-null | accessors=get,set
+  IsOwn: System.Boolean | nullability=not-null | accessors=get,set
+  WeekStart: System.String | nullability=not-null | accessors=get,set
+  WeekEnd: System.String | nullability=not-null | accessors=get,set
+  WatchedTitles: System.Int32 | nullability=not-null | accessors=get,set
+  WatchedMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  ListenedItems: System.Int32 | nullability=not-null | accessors=get,set
+  ListenedMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  ReadTitles: System.Int32 | nullability=not-null | accessors=get,set
+  ReadMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  FinishedTitles: System.Int32 | nullability=not-null | accessors=get,set
+  AddedTitles: System.Int32 | nullability=not-null | accessors=get,set
+  AddedCapped: System.Boolean | nullability=not-null | accessors=get,set
+  GeneratedAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.WeeklyDigestListResponse
+  Digests: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.WeeklyDigestDto> | nullability=not-null | accessors=get,set
+
 MediaEngine.Contracts.Startup.MediaEngine.Contracts.Startup.ProcessInstanceLease
   IsAcquired: System.Boolean | nullability=not-null | accessors=get
 
