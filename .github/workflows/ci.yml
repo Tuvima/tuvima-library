@@ -185,7 +185,8 @@ jobs:
             projects: tests/MediaEngine.Web.Tests
           - name: Everything else
             projects: >-
-              tests/MediaEngine.AI.Tests tests/MediaEngine.Admin.Tests tests/MediaEngine.Contracts.Tests
+              tests/MediaEngine.AI.Tests tests/MediaEngine.Admin.Tests tests/MediaEngine.Application.Tests
+              tests/MediaEngine.Contracts.Tests
               tests/MediaEngine.Domain.Tests tests/MediaEngine.Identity.Tests tests/MediaEngine.Ingestion.Tests
               tests/MediaEngine.Intelligence.Tests tests/MediaEngine.Performance.Tests
               tests/MediaEngine.Processors.Tests tests/MediaEngine.Providers.Tests

@@ -3,6 +3,7 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;

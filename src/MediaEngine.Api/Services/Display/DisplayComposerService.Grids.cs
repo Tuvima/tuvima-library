@@ -1,4 +1,5 @@
 using System.Globalization;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Enums;

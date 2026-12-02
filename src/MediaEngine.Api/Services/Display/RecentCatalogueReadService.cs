@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
