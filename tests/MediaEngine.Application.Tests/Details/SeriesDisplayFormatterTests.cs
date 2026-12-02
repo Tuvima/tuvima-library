@@ -1,6 +1,6 @@
 using MediaEngine.Application.Details;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class SeriesDisplayFormatterTests
 {

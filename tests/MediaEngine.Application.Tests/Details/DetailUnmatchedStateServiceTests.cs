@@ -5,7 +5,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The "..." menu's Unmatched entries and the page's Unmatched file list (Library setup spec D34, D40): an administrator sees them for the

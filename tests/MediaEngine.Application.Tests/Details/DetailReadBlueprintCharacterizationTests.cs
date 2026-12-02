@@ -7,7 +7,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.TestSupport;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Pins three detail-page reads that no other test reaches (more albums by the same artist, the fallback manifest rows

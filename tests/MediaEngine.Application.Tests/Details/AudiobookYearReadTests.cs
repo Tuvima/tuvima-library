@@ -6,7 +6,7 @@ using MediaEngine.Application.Display;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// An audiobook with no original year of its own borrows the year of the book with the same title and an author in common.

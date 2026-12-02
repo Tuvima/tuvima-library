@@ -9,7 +9,7 @@ using MediaEngine.Storage.Contracts;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The TV show details page used to read every episode with about nine statements each. These tests pin that the

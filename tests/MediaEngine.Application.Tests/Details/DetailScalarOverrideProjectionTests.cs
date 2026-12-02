@@ -1,7 +1,7 @@
 using MediaEngine.Application.Details.Internals;
 using MediaEngine.Domain.Models;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class DetailScalarOverrideProjectionTests
 {

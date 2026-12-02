@@ -2,7 +2,7 @@ using MediaEngine.Application.Details;
 using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Details;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The tab set each detail page type offers (item-detail spec, section 4). No page offers a Universe,

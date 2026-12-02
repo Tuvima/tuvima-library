@@ -1,6 +1,6 @@
 using MediaEngine.Application.Details.Internals;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>The AI results on an item's detail page: shown when an AI plugin left something, absent otherwise.</summary>
 public sealed class DetailAiResultsTests

@@ -1,7 +1,7 @@
 using MediaEngine.Application.Details;
 using MediaEngine.Storage.Display;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class NextEpisodesPlannerTests
 {

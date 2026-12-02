@@ -1,8 +1,7 @@
-using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Application.EditSession;
 using MediaEngine.Domain.Configuration;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>config/editor.json (universal editor v5, D34): the editor's numbers and per-kind rules, with the shipped rules as the fallback.</summary>
 public sealed class EditorConfigurationProviderTests : IDisposable

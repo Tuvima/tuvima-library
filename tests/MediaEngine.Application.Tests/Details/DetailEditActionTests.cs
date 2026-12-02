@@ -1,7 +1,7 @@
 using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Details;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The "..." menu's edit entry names what it edits (details overlay spec D2) and, while the item is still
