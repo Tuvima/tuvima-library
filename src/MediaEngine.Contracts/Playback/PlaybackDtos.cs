@@ -106,6 +106,15 @@ public sealed record PlaybackPathDto
 
     /// <summary>The Engine's own error text for "Show details" when <see cref="Phase"/> is failed.</summary>
     public string? FailureDetail { get; init; }
+
+    /// <summary>True when the picture is HDR and this start converts its colours to SDR because the screen cannot show it (hdr-and-surround spec D2).</summary>
+    public bool ToneMapped { get; init; }
+
+    /// <summary>Where the colour conversion runs: one of <see cref="PlaybackEncodePlaces"/>; <see cref="PlaybackEncodePlaces.None"/> when the colours are not converted.</summary>
+    public string ToneMapRanOn { get; init; } = PlaybackEncodePlaces.None;
+
+    /// <summary>The warning shown when the colour conversion runs on the processor (slower, heavier), or null.</summary>
+    public string? ToneMapWarning { get; init; }
 }
 
 public sealed record PlaybackTechnicalInfoDto

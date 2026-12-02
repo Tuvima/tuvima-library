@@ -37,6 +37,11 @@
             {
                 <span class="pnow-row__sub">@PlaceWords(place)</span>
             }
+            @if (Row.ToneMapRanOn is { } toneMapPlace)
+            {
+                @* The cost of converting HDR colors for a screen that cannot show them (hdr-and-surround spec D6); the processor's is a warning. *@
+                <span class="pnow-row__sub" data-testid="playing-now-color-conversion">@L["PlayingNow_ColorConversion", PlaceWords(toneMapPlace).ToString()]@(toneMapPlace == "Graphics card" ? null : " · " + L["PlayingNow_ColorConversionSlow"])</span>
+            }
         }
         else if (Row.WaitingForSlot)
         {

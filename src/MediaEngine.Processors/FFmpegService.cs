@@ -332,6 +332,7 @@ public sealed class FFmpegService : IFFmpegService
             var output = p.StandardOutput.ReadToEnd();
             p.WaitForExit(10_000);
             var muxers = QueryCapabilityOutput(ffmpegPath, "-hide_banner -muxers");
+            var filters = QueryCapabilityOutput(ffmpegPath, "-hide_banner -filters");
 
             bool hasNvenc = ListsCapability(output, "h264_nvenc");
             bool hasQsv = ListsCapability(output, "h264_qsv");
@@ -356,6 +357,23 @@ public sealed class FFmpegService : IFFmpegService
 
             bool useVideoToolbox = !softwareOnly && hasVideoToolbox && (mode is "auto" or "videotoolbox") && !useNvenc && !useQsv && !useVaapi;
 
+            // A graphics encoder converts HDR colours on the card only when FFmpeg also lists the matching filter (NVIDIA tonemap_cuda, Intel vpp_qsv, VAAPI tonemap_vaapi).
+            var toneMapEncoders = new List<string>();
+            if (hasNvenc && ListsCapability(filters, "tonemap_cuda"))
+            {
+                toneMapEncoders.Add("h264_nvenc");
+            }
+
+            if (hasQsv && ListsCapability(filters, "vpp_qsv"))
+            {
+                toneMapEncoders.Add("h264_qsv");
+            }
+
+            if (hasVaapi && ListsCapability(filters, "tonemap_vaapi"))
+            {
+                toneMapEncoders.Add("h264_vaapi");
+            }
+
             string encoder = useNvenc ? "h264_nvenc" : useQsv ? "h264_qsv" : useVaapi ? "h264_vaapi" : useVideoToolbox ? "h264_videotoolbox" : "libx264";
             string? accelName = useNvenc ? "NVIDIA NVENC" : useQsv ? "Intel Quick Sync" : useVaapi ? "VAAPI" : useVideoToolbox ? "Apple video encoder" : null;
 
@@ -369,6 +387,7 @@ public sealed class FFmpegService : IFFmpegService
                 DetectedAccelerator = accelName,
                 ProbeFailures = failures,
                 GpuName = ReadGpuName(),
+                HardwareToneMapEncoders = toneMapEncoders,
                 HasHlsMuxer = hasHls,
                 HasH264Encoder = hasLibx264 || hasNvenc || hasQsv || hasVaapi || hasVideoToolbox,
                 HasAacEncoder = hasAac,
