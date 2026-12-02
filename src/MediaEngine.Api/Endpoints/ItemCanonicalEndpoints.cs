@@ -27,6 +27,7 @@ using MediaEngine.Providers.Contracts;
 using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Providers.Workers;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Caching.Memory;
@@ -2298,10 +2299,10 @@ public static partial class ItemCanonicalEndpoints
             return ApiErrors.Conflict("The selected TheTVDB episode does not belong to that show.");
         }
 
-        var season = MetadataEndpoints.FindDefaultTvdbSeason(show, seasonNumber);
+        var season = TvdbShowOrderRules.FindDefaultTvdbSeason(show, seasonNumber);
         var ordered = orderedEpisodes.FirstOrDefault(node => Value(node, "id") == episodeId);
         if (season is null || ordered is null
-            || !MetadataEndpoints.IsTvdbEpisodeInSeason(ordered, season)
+            || !TvdbShowOrderRules.IsTvdbEpisodeInSeason(ordered, season)
             || Value(episode, "seasonNumber") != seasonNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)
             || Value(episode, "number") != episodeNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)
             || Value(ordered, "number") != episodeNumber.ToString(System.Globalization.CultureInfo.InvariantCulture))
