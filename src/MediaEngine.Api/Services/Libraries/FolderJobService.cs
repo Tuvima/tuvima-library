@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;

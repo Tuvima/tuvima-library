@@ -1,4 +1,3 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Settings;

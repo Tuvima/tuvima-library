@@ -12,7 +12,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     // Every ceiling is a chain of the values it has had, oldest first; the last one is the ceiling in force. Lowering a ceiling appends the
     // new value, so the old one stays visible in the diff, and the chain must never rise (TheCeilingChainsOnlyGoDown).
 
-    // The line count of the largest connection-point file in the Engine (ViewEndpoints.cs today; it was CollectionEndpoints.cs until WP19 file 2, ItemCanonicalEndpoints.cs until WP19 file 3 and SettingsEndpoints.cs until WP19 file 5).
+    // The line count of the largest connection-point file in the Engine (PluginEndpoints.cs today; it was CollectionEndpoints.cs until WP19 file 2, ItemCanonicalEndpoints.cs until WP19 file 3, ViewEndpoints.cs until file 4 and SettingsEndpoints.cs until file 5).
     private static readonly int[] LargestConnectionPointFileChain = [2786, 2414, 1972, 1954, 1599];
 
     // Every file in the Metadata connection point (MetadataEndpoints*.cs) holds at most this many lines (done in WP19 file 1; the largest is lower).
