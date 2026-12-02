@@ -1,7 +1,7 @@
-using MediaEngine.Api.Services.Metadata;
 using System.Reflection;
 using Dapper;
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;

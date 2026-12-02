@@ -3,11 +3,11 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Extras;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
-using MediaEngine.Api.Services.Metadata;
 using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
