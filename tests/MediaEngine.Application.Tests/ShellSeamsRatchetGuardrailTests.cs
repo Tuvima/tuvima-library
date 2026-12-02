@@ -16,7 +16,7 @@ public sealed class ShellSeamsRatchetGuardrailTests
     private static readonly int[] FilesNamingTheSecurityModuleChain = [39, 38];
 
     // Service files that name the shell's request modules (MediaEngine.Api.Http, .Realtime and .Models).
-    private static readonly int[] FilesNamingTheRequestModulesChain = [50, 46];
+    private static readonly int[] FilesNamingTheRequestModulesChain = [50, 46, 40];
 
     // Service files that use web hosting types (ASP.NET namespaces, the request in flight, live-connection hubs).
     private static readonly int[] FilesUsingWebHostingChain = [29];
