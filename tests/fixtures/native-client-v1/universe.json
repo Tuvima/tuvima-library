@@ -236,7 +236,8 @@
             "universeQid": null
           }
         ],
-        "seeAllRoute": "/api/v1/display/groups/6f0c2a3e-0000-0000-0000-000000000001"
+        "seeAllRoute": "/api/v1/display/groups/6f0c2a3e-0000-0000-0000-000000000001",
+        "hasMore": false
       },
       "also_in_this_world": null,
       "also_in_this_world_count": 0
@@ -465,7 +466,8 @@
             "universeQid": null
           }
         ],
-        "seeAllRoute": "/api/v1/display/groups/6f0c2a3e-0000-0000-0000-000000000006"
+        "seeAllRoute": "/api/v1/display/groups/6f0c2a3e-0000-0000-0000-000000000006",
+        "hasMore": false
       },
       "also_in_this_world": null,
       "also_in_this_world_count": 0
@@ -479,7 +481,8 @@
         "title": "Series Gamma",
         "subtitle": "0 items",
         "items": [],
-        "seeAllRoute": "/api/v1/display/groups/6f0c2a3e-0000-0000-0000-000000000020"
+        "seeAllRoute": "/api/v1/display/groups/6f0c2a3e-0000-0000-0000-000000000020",
+        "hasMore": false
       },
       "also_in_this_world": {
         "key": "6f0c2a3e-0000-0000-0000-000000000020:also-in-this-world",
@@ -594,7 +597,8 @@
             "universeQid": null
           }
         ],
-        "seeAllRoute": null
+        "seeAllRoute": null,
+        "hasMore": false
       },
       "also_in_this_world_count": 1
     }

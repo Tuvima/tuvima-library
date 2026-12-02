@@ -109,7 +109,8 @@
           "continuationState": "Unstarted"
         }
       ],
-      "seeAllRoute": null
+      "seeAllRoute": null,
+      "hasMore": false
     }
   ],
   "catalog": [],
