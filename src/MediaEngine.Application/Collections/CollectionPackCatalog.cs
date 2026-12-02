@@ -39,7 +39,7 @@ public sealed record StarterPack(string Id, string Name, string Description, boo
 
 /// <summary>
 /// The built-in starter packs (spec 4e) and the small rule-building helpers every pack uses. The packs themselves are
-/// generated from the person's own library by <see cref="Services.Collections.Packs.CollectionPackPlanner"/>; nothing
+/// generated from the person's own library by <see cref="Packs.CollectionPackPlanner"/>; nothing
 /// is downloaded.
 /// </summary>
 public static class CollectionPackCatalog
