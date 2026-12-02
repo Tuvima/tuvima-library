@@ -2,7 +2,7 @@ using System.Text.Json;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Plugins;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// A plugin manifest says where its plugin connects (<c>network</c>), and the Library refuses a manifest whose

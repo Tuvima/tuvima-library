@@ -16,7 +16,7 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The web list sources (Collections and lists spec D7, D8, 4d, 4h): TMDb lists and collections, MDBList, Open Library lists and

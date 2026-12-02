@@ -4,7 +4,7 @@ using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Plugins;
 using MediaEngine.Plugins;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>Every failure raised inside a plugin lands on one cause from the fixed list (Plugin architecture spec C17).</summary>
 public sealed class PluginFailureClassifierTests

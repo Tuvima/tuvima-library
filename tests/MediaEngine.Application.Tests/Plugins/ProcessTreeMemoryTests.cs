@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using MediaEngine.Application.Plugins.Service;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class ProcessTreeMemoryTests
 {

@@ -1,7 +1,7 @@
 using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Plugins;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>The Engine's single list of "what it provides" sentences (Plugins and Integrations screens v5 D53).</summary>
 public sealed class PluginProvidesSentencesTests

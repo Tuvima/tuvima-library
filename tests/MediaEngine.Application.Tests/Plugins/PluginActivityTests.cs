@@ -6,7 +6,7 @@ using MediaEngine.Domain.Plugins;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>Activity, failure reasons, the automatic pause, redaction and the people-action log (Plugin architecture spec D10, C10, C17, C25).</summary>
 public sealed class PluginActivityTests

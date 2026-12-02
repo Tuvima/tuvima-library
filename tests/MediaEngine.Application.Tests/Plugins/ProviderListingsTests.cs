@@ -2,7 +2,7 @@ using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>Metadata providers as tiles in the Plugins list (Plugins and Integrations screens v3 D15).</summary>
 public sealed class ProviderListingsTests : IDisposable
