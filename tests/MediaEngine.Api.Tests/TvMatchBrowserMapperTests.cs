@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.Matching;
 using MediaEngine.Contracts.Metadata;
 
@@ -100,7 +100,7 @@ public sealed class TvMatchBrowserMapperTests
         var show = JsonNode.Parse("""{ "id": "300", "seasons": [ { "id": "9001", "number": "1", "type": { "type": "official" } } ] }""");
         var foreign = JsonNode.Parse("""{ "id": "7003", "seriesId": "999", "seasonNumber": "1", "number": "3" }""");
 
-        var refused = ItemCanonicalEndpoints.ValidateTvdbEpisodeMoveEvidence("300", "7003", 1, 3, show, foreign, []);
+        var refused = RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("300", "7003", 1, 3, show, foreign, []);
 
         Assert.NotNull(refused);
     }

@@ -7,7 +7,9 @@ public sealed class Phase5EditorEndpointRouteTests
     {
         var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs");
         var navigator = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.MediaEditorNavigator.cs");
-        var canonical = ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs");
+        // The item connection point is three files; the item services hold what the actions do (health pass WP19 file 3).
+        var canonical = ReadFolder("src/MediaEngine.Api/Endpoints", "ItemCanonicalEndpoints*.cs")
+            + ReadFolder("src/MediaEngine.Api/Services/ItemCanonical", "*.cs");
         var review = ReadSource("src/MediaEngine.Api/Endpoints/ReviewEndpoints.cs");
 
         Assert.Contains("group.MapGet(\"/{entityId:guid}/editor-context\"", metadata, StringComparison.Ordinal);
@@ -98,8 +100,10 @@ public sealed class Phase5EditorEndpointRouteTests
     public void RetailReplacement_UsesExplicitScopeProviderProvenanceAndPipelineJob()
     {
         // The retail-match write lives in its own file so the editor's action and the edit session's identity change share it.
-        var canonical = ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs")
-            + ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.RetailMatch.cs");
+        var canonical = ReadFolder("src/MediaEngine.Api/Endpoints", "ItemCanonicalEndpoints*.cs")
+            + ReadFolder("src/MediaEngine.Api/Services/ItemCanonical", "*.cs")
+            + ReadFolder("src/MediaEngine.Api/Services/Matching", "RetailMatchWriter*.cs")
+            + ReadSource("src/MediaEngine.Api/Services/Canonical/CanonicalTargetPolicies.cs");
         var models = ReadSource("src/MediaEngine.Contracts/Matching/MatchingDtos.cs");
 
         Assert.Contains("ResolveTargetPolicy(context.MediaType, request.TargetKind, request.TargetFieldGroup)", canonical, StringComparison.Ordinal);
@@ -132,13 +136,16 @@ public sealed class Phase5EditorEndpointRouteTests
     [Fact]
     public void ExplicitCanonicalSearch_DoesNotReuseCurrentParentAsARequiredSearchField()
     {
-        var canonical = ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs");
+        var canonical = ReadSource("src/MediaEngine.Api/Services/ItemCanonical/ItemCanonicalSearchService.cs");
         var builder = ReadSource("src/MediaEngine.Api/Services/Canonical/CanonicalCandidateBuilder.cs");
 
         Assert.Contains("BuildRetailSearchContext(", canonical, StringComparison.Ordinal);
         Assert.Contains("SearchFields: MergeLookupFields(retailSearch.SearchFields", canonical, StringComparison.Ordinal);
         Assert.DoesNotContain("Episode matching must stay inside the selected series/season context.", builder, StringComparison.Ordinal);
     }
+
+    private static string ReadFolder(string relativeFolder, string pattern) =>
+        string.Join("\n", Directory.GetFiles(Path.Combine(FindRepoRoot(), relativeFolder), pattern).Select(File.ReadAllText));
 
     private static string ReadSource(string relativePath) =>
         File.ReadAllText(Path.Combine(FindRepoRoot(), relativePath));

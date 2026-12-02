@@ -1,6 +1,7 @@
 using Dapper;
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Services;
+using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
@@ -72,11 +73,12 @@ public sealed class PlainKindEditorRefusalTests : IDisposable
     [Fact]
     public async Task ApplyingARetailMatch_ToAnItemInAPlainKindLibrary_IsRefusedWithAPlainSentence_AndAMusicItemIsNot()
     {
-        var refused = await ItemCanonicalEndpoints.RefuseInLibraryThatNeverLooksAnythingUpAsync(_guard, _plain.Asset, CancellationToken.None);
-        var allowed = await ItemCanonicalEndpoints.RefuseInLibraryThatNeverLooksAnythingUpAsync(_guard, _music.Asset, CancellationToken.None);
+        var refusal = await ItemCanonicalRefusals.RefuseInLibraryThatNeverLooksAnythingUpAsync(_guard, _plain.Asset, CancellationToken.None);
+        var allowed = await ItemCanonicalRefusals.RefuseInLibraryThatNeverLooksAnythingUpAsync(_guard, _music.Asset, CancellationToken.None);
 
-        Assert.NotNull(refused);
+        Assert.NotNull(refusal);
         Assert.Null(allowed);
+        var refused = refusal.Value.ToResult();
         var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider() };
         http.Response.Body = new MemoryStream();
         await refused.ExecuteAsync(http);
@@ -91,7 +93,7 @@ public sealed class PlainKindEditorRefusalTests : IDisposable
     public void TheRetailMatchRoute_RefusesBeforeItValidatesOrWritesAnything()
     {
         // The retail-match write (shared by the route and the edit session) lives in its own file.
-        var route = File.ReadAllText(RepoFile("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.RetailMatch.cs"));
+        var route = File.ReadAllText(RepoFile("src/MediaEngine.Api/Services/Matching/RetailMatchWriter.Core.cs"));
 
         var refusal = route.IndexOf("RefuseInLibraryThatNeverLooksAnythingUpAsync", StringComparison.Ordinal);
         Assert.True(refusal >= 0);
@@ -103,18 +105,19 @@ public sealed class PlainKindEditorRefusalTests : IDisposable
     [Fact]
     public void TheSearchAndPreviewRoutes_RefuseBeforeTheyAskAnyProvider()
     {
-        var source = File.ReadAllText(RepoFile("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"));
+        var source = File.ReadAllText(RepoFile("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.Match.cs"));
 
         // The search body is shared by the older canonical-search route and the Match tab's search (universal editor v5): both call it.
-        Assert.Contains("SearchCanonicalCandidatesAsync(", source[source.IndexOf("/{entityId:guid}/canonical-search\"", StringComparison.Ordinal)..], StringComparison.Ordinal);
-        var search = source[source.IndexOf("internal static async Task<IResult> SearchCanonicalCandidatesAsync(", StringComparison.Ordinal)..];
+        Assert.Contains("search.SearchAsync(", source[source.IndexOf("/{entityId:guid}/canonical-search\"", StringComparison.Ordinal)..], StringComparison.Ordinal);
+        var search = File.ReadAllText(RepoFile("src/MediaEngine.Api/Services/ItemCanonical/ItemCanonicalSearchService.cs"));
+        search = search[search.IndexOf("public async Task<ItemCanonicalOutcome<ItemCanonicalSearchResponseDto>> SearchAsync(", StringComparison.Ordinal)..];
         var searchRefusal = search.IndexOf("RefuseInLibraryThatNeverLooksAnythingUpAsync", StringComparison.Ordinal);
         Assert.True(searchRefusal >= 0);
         Assert.True(searchRefusal < search.IndexOf("retailMatchPreview.SearchAsync", StringComparison.Ordinal));
         Assert.True(searchRefusal < search.IndexOf("wikidataMatchPreview.", StringComparison.Ordinal));
 
-        var preview = source[source.IndexOf("/{entityId:guid}/retail-match-preview\"", StringComparison.Ordinal)..];
-        preview = preview[..preview.IndexOf("/{entityId:guid}/retail-match\"", StringComparison.Ordinal)];
+        Assert.Contains("preview.PreviewAsync(", source[source.IndexOf("/{entityId:guid}/retail-match-preview\"", StringComparison.Ordinal)..], StringComparison.Ordinal);
+        var preview = File.ReadAllText(RepoFile("src/MediaEngine.Api/Services/ItemCanonical/ItemRetailMatchMovePreviewService.cs"));
         var previewRefusal = preview.IndexOf("RefuseInLibraryThatNeverLooksAnythingUpAsync", StringComparison.Ordinal);
         Assert.True(previewRefusal >= 0);
         Assert.True(previewRefusal < preview.IndexOf("VerifyTvdbEpisodeMoveAsync(", StringComparison.Ordinal));
