@@ -350,10 +350,32 @@ internal sealed class MetadataEndpointHost : IDisposable
     {
         public bool Allow { get; set; } = true;
 
+        /// <summary>
+        /// When set, only this many checks (counted from the moment it is set) are allowed and every later one is refused, so a test can pass the
+        /// route's own entry check and refuse a later check the action makes itself.
+        /// </summary>
+        public int? AllowOnlyTheFirst
+        {
+            get => _allowOnlyTheFirst;
+            set
+            {
+                _allowOnlyTheFirst = value;
+                Calls = 0;
+            }
+        }
+
+        private int? _allowOnlyTheFirst;
+
+        public int Calls { get; private set; }
+
         public ValueTask<AuthorizationDecision> EvaluateAsync(
             RequestAuthority authority, AuthorizationRequirement requirement, ResourceAuthorizationContext? resource,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(Allow ? AuthorizationDecision.Allow() : AuthorizationDecision.Deny(AuthorizationDenialReason.DisabledPrincipal));
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            var allowed = Allow && (AllowOnlyTheFirst is not { } first || Calls <= first);
+            return ValueTask.FromResult(allowed ? AuthorizationDecision.Allow() : AuthorizationDecision.Deny(AuthorizationDenialReason.DisabledPrincipal));
+        }
     }
 
     internal sealed class SpyPublisher : IEventPublisher
