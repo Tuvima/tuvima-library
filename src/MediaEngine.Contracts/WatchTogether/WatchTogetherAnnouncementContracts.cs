@@ -58,7 +58,7 @@ public sealed record WatchTogetherAnnouncementPayload
     [JsonPropertyName("member_count")] public int MemberCount { get; init; }
 
     /// <summary>The name of the film or episode. Only present when the administrator allowed titles; otherwise the field is absent.</summary>
-    [JsonPropertyName("title")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Title { get; init; }
+    [JsonPropertyName("title")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Title { get; init; }
 }
 
 /// <summary>One announcement event as the Settings card lists it.</summary>
