@@ -1,12 +1,12 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using Dapper;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Helpers;
+using MediaEngine.Storage.Artwork;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Api.Services;
@@ -58,201 +58,22 @@ public sealed class ArtworkAssetService(
             ? null
             : query.TargetSourceAssetType.Trim();
 
-        var where = new StringBuilder("WHERE NULLIF(asset.original_path, '') IS NOT NULL");
-        if (search is not null)
-        {
-            var direct = search.Length < 3
-                ? "EXISTS (SELECT 1 FROM artwork_asset_context context WHERE context.artwork_asset_id = asset.id AND context.search_text LIKE @likeSearch COLLATE NOCASE)"
-                : "asset.id IN (SELECT artwork_asset_id FROM artwork_asset_search WHERE artwork_asset_search MATCH @ftsSearch)";
-            where.Append($" AND ({direct} OR {RelatedSearchPredicate})");
-        }
-        if (normalizedRoles.Length > 0)
-        {
-            where.Append(" AND EXISTS (SELECT 1 FROM entity_artwork_links role_link WHERE role_link.artwork_asset_id = asset.id AND role_link.role IN @roles)");
-        }
-        if (aspects.Length > 0)
-        {
-            where.Append(" AND asset.aspect_class IN @aspects");
-        }
-        if (mediaTypes.Length > 0)
-        {
-            where.Append(" AND EXISTS (SELECT 1 FROM artwork_asset_context media_context WHERE media_context.artwork_asset_id = asset.id AND LOWER(TRIM(media_context.media_type)) IN @mediaTypes)");
-        }
-        if (providers.Length > 0)
-        {
-            where.Append(" AND COALESCE(asset.source_provider, '') IN @providers");
-        }
-        if (years.Length > 0)
-        {
-            where.Append(" AND EXISTS (SELECT 1 FROM artwork_asset_context year_context WHERE year_context.artwork_asset_id = asset.id AND year_context.year IN @years)");
-        }
-        if (entityTypes.Length > 0)
-        {
-            where.Append(" AND EXISTS (SELECT 1 FROM artwork_asset_context entity_context WHERE entity_context.artwork_asset_id = asset.id AND LOWER(TRIM(entity_context.entity_type)) IN @entityTypes)");
-        }
-        if (query.RelatedEntityId.HasValue)
-        {
-            where.Append(" AND EXISTS (SELECT 1 FROM artwork_asset_context related_context WHERE related_context.artwork_asset_id = asset.id AND related_context.entity_id = @relatedEntityId");
-            if (!string.IsNullOrWhiteSpace(query.RelatedEntityType))
-            {
-                where.Append(" AND related_context.entity_type = @relatedEntityType");
-            }
-            where.Append(')');
-        }
-        if (query.MinimumWidth.HasValue)
-        {
-            where.Append(" AND COALESCE(asset.width_px, 0) >= @minimumWidth");
-        }
-        if (query.MinimumHeight.HasValue)
-        {
-            where.Append(" AND COALESCE(asset.height_px, 0) >= @minimumHeight");
-        }
-
-        if (query.TargetEntityId.HasValue)
-        {
-            var targetPredicate = "linked.entity_id = @targetEntityId AND (@targetEntityType IS NULL OR linked.entity_type = @targetEntityType) AND (@targetRole IS NULL OR linked.role = @targetRole) AND (@targetSourceAssetType IS NULL OR COALESCE(linked.source_asset_type, '') = @targetSourceAssetType)";
-            if (query.Usage == ArtworkUsageFilter.Linked)
-            {
-                where.Append($" AND EXISTS (SELECT 1 FROM entity_artwork_links linked WHERE linked.artwork_asset_id = asset.id AND {targetPredicate})");
-            }
-            else if (query.Usage == ArtworkUsageFilter.Selected)
-            {
-                where.Append($" AND EXISTS (SELECT 1 FROM entity_artwork_links linked WHERE linked.artwork_asset_id = asset.id AND linked.is_preferred = 1 AND {targetPredicate})");
-            }
-            else if (query.Usage == ArtworkUsageFilter.Unlinked)
-            {
-                where.Append($" AND NOT EXISTS (SELECT 1 FROM entity_artwork_links linked WHERE linked.artwork_asset_id = asset.id AND {targetPredicate})");
-            }
-
-            if (query.PickerScope is ArtworkPickerScope.Related)
-            {
-                where.Append(" AND (EXISTS (SELECT 1 FROM entity_artwork_links linked WHERE linked.artwork_asset_id = asset.id AND linked.entity_id = @targetEntityId) OR EXISTS (SELECT 1 FROM artwork_asset_context target_context WHERE target_context.artwork_asset_id = asset.id AND target_context.entity_id = @targetEntityId))");
-            }
-        }
-        else
-        {
-            if (query.Usage == ArtworkUsageFilter.Linked)
-            {
-                where.Append(" AND EXISTS (SELECT 1 FROM entity_artwork_links linked WHERE linked.artwork_asset_id = asset.id)");
-            }
-            else if (query.Usage == ArtworkUsageFilter.Selected)
-            {
-                where.Append(" AND EXISTS (SELECT 1 FROM entity_artwork_links linked WHERE linked.artwork_asset_id = asset.id AND linked.is_preferred = 1)");
-            }
-            else if (query.Usage == ArtworkUsageFilter.Unlinked)
-            {
-                where.Append(" AND NOT EXISTS (SELECT 1 FROM entity_artwork_links linked WHERE linked.artwork_asset_id = asset.id)");
-            }
-        }
-
-        var baseOrderBy = query.Sort switch
-        {
-            ArtworkAssetSort.Resolution => "COALESCE(asset.width_px, 0) * COALESCE(asset.height_px, 0) DESC, asset.id",
-            ArtworkAssetSort.Newest => "asset.created_at DESC, asset.id",
-            ArtworkAssetSort.RecentlyUpdated => "COALESCE(asset.updated_at, asset.created_at) DESC, asset.id",
-            _ when search is not null => $"""
-                CASE
-                    WHEN EXISTS (SELECT 1 FROM artwork_asset_context rank_context
-                                 WHERE rank_context.artwork_asset_id=asset.id
-                                   AND LOWER(rank_context.entity_label)=LOWER(@search)) THEN 0
-                    WHEN EXISTS (SELECT 1 FROM artwork_asset_context rank_context
-                                 WHERE rank_context.artwork_asset_id=asset.id
-                                   AND rank_context.search_text LIKE @likeSearch COLLATE NOCASE) THEN 1
-                    WHEN {CharacterSearchPredicate} THEN 2
-                    WHEN {RelatedSearchPredicate} THEN 3
-                    ELSE 4
-                END, COALESCE(asset.updated_at, asset.created_at) DESC, asset.id
-                """,
-            _ => "COALESCE(asset.updated_at, asset.created_at) DESC, asset.id",
-        };
-        var orderBy = query.PickerScope == ArtworkPickerScope.Recommended && query.TargetEntityId.HasValue
-            ? $"""
-                CASE
-                    WHEN EXISTS (SELECT 1 FROM entity_artwork_links recommendation_link
-                                 WHERE recommendation_link.artwork_asset_id = asset.id
-                                   AND recommendation_link.entity_id = @targetEntityId
-                                   AND (@targetRole IS NULL OR recommendation_link.role = @targetRole)
-                                   AND (@targetSourceAssetType IS NULL OR COALESCE(recommendation_link.source_asset_type, '') = @targetSourceAssetType)) THEN 0
-                    WHEN EXISTS (SELECT 1 FROM artwork_asset_context recommendation_context
-                                 WHERE recommendation_context.artwork_asset_id = asset.id
-                                   AND recommendation_context.entity_id = @targetEntityId) THEN 1
-                    WHEN @targetRole IS NOT NULL AND EXISTS (SELECT 1 FROM entity_artwork_links suitable_link
-                                 WHERE suitable_link.artwork_asset_id = asset.id AND suitable_link.role = @targetRole) THEN 2
-                    ELSE 3
-                END, {baseOrderBy}
-                """
-            : baseOrderBy;
-
         using var connection = database.CreateConnection();
-        var parameters = new DynamicParameters();
-        parameters.Add("likeSearch", search is null ? null : $"%{search}%");
-        parameters.Add("search", search);
-        parameters.Add("ftsSearch", search is null || search.Length < 3 ? null : $"\"{search.Replace("\"", "\"\"")}\"");
-        parameters.Add("roles", normalizedRoles);
-        parameters.Add("aspects", aspects);
-        parameters.Add("mediaTypes", mediaTypes);
-        parameters.Add("providers", providers);
-        parameters.Add("years", years);
-        parameters.Add("entityTypes", entityTypes);
-        parameters.Add("relatedEntityId", query.RelatedEntityId);
-        parameters.Add("relatedEntityType", string.IsNullOrWhiteSpace(query.RelatedEntityType) ? null : query.RelatedEntityType.Trim());
-        parameters.Add("minimumWidth", query.MinimumWidth);
-        parameters.Add("minimumHeight", query.MinimumHeight);
-        parameters.Add("targetEntityId", query.TargetEntityId);
-        parameters.Add("targetEntityType", string.IsNullOrWhiteSpace(query.TargetEntityType) ? null : query.TargetEntityType.Trim());
-        parameters.Add("targetRole", targetRole);
-        parameters.Add("targetSourceAssetType", targetSourceAssetType);
-        parameters.Add("offset", boundedOffset);
-        parameters.Add("limit", boundedLimit);
-        var total = await connection.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM artwork_assets asset {where};", parameters);
-        var assets = (await connection.QueryAsync<ArtworkAssetRow>($"""
-            SELECT asset.id AS Id,
-                   asset.width_px AS Width,
-                   asset.height_px AS Height,
-                   asset.aspect_class AS Aspect,
-                   asset.source_provider AS SourceProvider,
-                   asset.source_url AS SourceUrl,
-                   asset.created_at AS CreatedAt,
-                   asset.updated_at AS UpdatedAt,
-                   (SELECT COUNT(*) FROM entity_artwork_links all_links WHERE all_links.artwork_asset_id = asset.id) AS LinkCount,
-                   (SELECT COUNT(*) FROM entity_artwork_links preferred_links WHERE preferred_links.artwork_asset_id = asset.id AND preferred_links.is_preferred = 1) AS PreferredLinkCount,
-                   CASE WHEN @targetEntityId IS NOT NULL AND EXISTS (
-                       SELECT 1 FROM entity_artwork_links linked
-                       WHERE linked.artwork_asset_id = asset.id AND linked.entity_id = @targetEntityId
-                         AND (@targetEntityType IS NULL OR linked.entity_type = @targetEntityType)
-                         AND (@targetRole IS NULL OR linked.role = @targetRole)
-                         AND (@targetSourceAssetType IS NULL OR COALESCE(linked.source_asset_type, '') = @targetSourceAssetType))
-                   THEN 1 ELSE 0 END AS AlreadyLinked,
-                   CASE WHEN @targetEntityId IS NOT NULL AND EXISTS (
-                       SELECT 1 FROM entity_artwork_links linked
-                       WHERE linked.artwork_asset_id = asset.id AND linked.entity_id = @targetEntityId
-                         AND linked.is_preferred = 1
-                         AND (@targetEntityType IS NULL OR linked.entity_type = @targetEntityType)
-                         AND (@targetRole IS NULL OR linked.role = @targetRole)
-                         AND (@targetSourceAssetType IS NULL OR COALESCE(linked.source_asset_type, '') = @targetSourceAssetType))
-                   THEN 1 ELSE 0 END AS IsPreferredForTarget
-            FROM artwork_assets asset
-            {where}
-            ORDER BY {orderBy}
-            LIMIT @limit OFFSET @offset;
-            """, parameters)).ToList();
-
-        var contexts = assets.Count == 0
-            ? []
-            : (await connection.QueryAsync<ArtworkContextRow>("""
-                SELECT artwork_asset_id AS ArtworkAssetId,
-                       entity_id AS EntityId,
-                       entity_type AS EntityType,
-                       entity_label AS EntityLabel,
-                       media_type AS MediaType,
-                       year AS Year,
-                       role AS Role,
-                       provider AS Provider,
-                       canonical_id AS CanonicalId
-                FROM artwork_asset_context
-                WHERE artwork_asset_id IN @assetIds
-                ORDER BY entity_label COLLATE NOCASE, role;
-                """, new { assetIds = assets.Select(asset => MediaEngine.Storage.GuidSql.ToBlob(asset.Id)).ToArray() })).ToList();
+        var page = ArtworkAssetRepository.QueryBrowse(connection, query, new ArtworkBrowseFilter(
+            search,
+            normalizedRoles,
+            aspects,
+            mediaTypes,
+            providers,
+            years,
+            entityTypes,
+            targetRole,
+            targetSourceAssetType,
+            boundedOffset,
+            boundedLimit));
+        var total = page.Total;
+        var assets = page.Assets;
+        var contexts = page.Contexts;
         var byAsset = contexts.ToLookup(context => context.ArtworkAssetId);
         var items = assets.Select(asset => ToDto(asset, byAsset[asset.Id], query)).ToList();
         return new ArtworkAssetPageDto(items, boundedOffset, boundedLimit, total);
@@ -291,25 +112,7 @@ public sealed class ArtworkAssetService(
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        var rows = (await connection.QueryAsync<ArtworkVariantRow>("""
-            SELECT link.id AS LinkId,
-                   link.artwork_asset_id AS ArtworkAssetId,
-                   link.role AS Role,
-                   NULLIF(link.context, '') AS Context,
-                   link.source_asset_type AS SourceAssetType,
-                   link.is_preferred AS IsPreferred,
-                   link.is_user_override AS IsUserOverride,
-                   asset.width_px AS Width,
-                   asset.height_px AS Height,
-                   asset.aspect_class AS Aspect,
-                   asset.source_provider AS SourceProvider,
-                   asset.source_url AS SourceUrl,
-                   asset.original_path AS OriginalPath
-            FROM entity_artwork_links link
-            JOIN artwork_assets asset ON asset.id = link.artwork_asset_id
-            WHERE link.entity_id = @entityId AND link.entity_type = @entityType
-            ORDER BY link.role, link.is_preferred DESC, link.sort_order, link.created_at;
-            """, new { entityId, entityType })).ToList();
+        var rows = ArtworkAssetRepository.QueryEntityVariants(connection, entityId, entityType);
 
         return new ArtworkEntityWorkspaceDto(entityId, entityType, rows.Select(ToVariantDto).ToList())
         {
@@ -332,17 +135,7 @@ public sealed class ArtworkAssetService(
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        var ids = (await connection.QueryAsync<Guid>("""
-            WITH RECURSIVE ancestors(id, parent_work_id, depth) AS (
-                SELECT id, parent_work_id, 0 FROM works WHERE id = @workId
-                UNION ALL
-                SELECT parent.id, parent.parent_work_id, ancestors.depth + 1
-                FROM ancestors
-                JOIN works parent ON parent.id = ancestors.parent_work_id
-                WHERE ancestors.depth < 8
-            )
-            SELECT id FROM ancestors ORDER BY depth;
-            """, new { workId })).ToList();
+        var ids = ArtworkAssetRepository.QueryWorkAncestorIds(connection, workId);
         if (ids.Count == 0)
         {
             return null;
@@ -410,38 +203,25 @@ public sealed class ArtworkAssetService(
             await database.ExecuteWriteAsync((connection, transaction, token) =>
             {
                 token.ThrowIfCancellationRequested();
-                connection.Execute("""
-                    INSERT INTO artwork_assets (
-                        id, content_hash, original_path, small_path, medium_path, large_path,
-                        width_px, height_px, aspect_class, primary_hex, secondary_hex, accent_hex,
-                        source_provider, source_url, created_at)
-                    VALUES (
-                        @id, @hash, @originalPath, @smallPath, @mediumPath, @largePath,
-                        @width, @height, @aspect, @primary, @secondary, @accent,
-                        @provider, @sourceUrl, @createdAt);
-                    INSERT OR IGNORE INTO image_cache(content_hash, file_path, source_url, downloaded_at, is_user_override)
-                    VALUES (@hash, @originalPath, @sourceUrl, @createdAt, 1);
-                    """, new
-                {
-                    id = assetId,
+                ArtworkAssetRepository.InsertAsset(connection, transaction, new NewArtworkAsset(
+                    assetId,
                     hash,
                     originalPath,
-                    smallPath = legacyShape.LocalImagePathSmall,
-                    mediumPath = legacyShape.LocalImagePathMedium,
-                    largePath = legacyShape.LocalImagePathLarge,
-                    width = legacyShape.WidthPx,
-                    height = legacyShape.HeightPx,
-                    aspect = legacyShape.AspectClass,
-                    primary = legacyShape.PrimaryHex,
-                    secondary = legacyShape.SecondaryHex,
-                    accent = legacyShape.AccentHex,
-                    provider = sourceProvider,
+                    legacyShape.LocalImagePathSmall,
+                    legacyShape.LocalImagePathMedium,
+                    legacyShape.LocalImagePathLarge,
+                    legacyShape.WidthPx,
+                    legacyShape.HeightPx,
+                    legacyShape.AspectClass,
+                    legacyShape.PrimaryHex,
+                    legacyShape.SecondaryHex,
+                    legacyShape.AccentHex,
+                    sourceProvider,
                     sourceUrl,
-                    createdAt = DateTimeOffset.UtcNow.ToString("O"),
-                }, transaction);
+                    DateTimeOffset.UtcNow.ToString("O")));
                 return true;
             }, ct);
-            asset = new ArtworkAssetRow
+            asset = new ArtworkLibraryAssetRow
             {
                 Id = assetId,
                 Width = legacyShape.WidthPx,
@@ -529,54 +309,17 @@ public sealed class ArtworkAssetService(
             var context = request.Context?.Trim() ?? string.Empty;
             if (request.Preferred)
             {
-                connection.Execute("""
-                    UPDATE entity_artwork_links
-                    SET is_preferred = 0, updated_at = @now
-                    WHERE entity_id = @entityId AND entity_type = @entityType
-                      AND role = @role AND context = @context;
-                    """, new { entityId, entityType, role, context, now = DateTimeOffset.UtcNow.ToString("O") }, transaction);
+                ArtworkAssetRepository.ClearPreferredLinks(
+                    connection, transaction, entityId, entityType, role, context, DateTimeOffset.UtcNow.ToString("O"));
             }
 
             var linkId = Guid.NewGuid();
-            connection.Execute("""
-                INSERT INTO entity_artwork_links (
-                    id, entity_id, entity_type, artwork_asset_id, role, context,
-                    source_asset_type, is_preferred, is_user_override, created_at)
-                VALUES (@linkId, @entityId, @entityType, @assetId, @role, @context, @sourceAssetType,
-                        @preferred, 1, @now)
-                ON CONFLICT(entity_id, entity_type, artwork_asset_id, role, context) DO UPDATE SET
-                    source_asset_type = COALESCE(excluded.source_asset_type, entity_artwork_links.source_asset_type),
-                    is_preferred = MAX(entity_artwork_links.is_preferred, excluded.is_preferred),
-                    is_user_override = 1,
-                    updated_at = excluded.created_at;
+            ArtworkAssetRepository.UpsertLink(connection, transaction, BuildLinkWrite(linkId, entityId, entityType, role, context, request));
 
-                INSERT INTO artwork_asset_context (
-                    artwork_asset_id, entity_id, entity_type, entity_label, media_type,
-                    year, role, provider, search_text, created_at)
-                SELECT @assetId, @entityId, @entityType, @label, @mediaType,
-                       @year, @role, source_provider,
-                       trim(@label || ' ' || @entityType || ' ' || COALESCE(@mediaType, '') || ' ' ||
-                            COALESCE(@year, '') || ' ' || @role || ' ' || COALESCE(source_provider, '')),
-                       @now
-                FROM artwork_assets WHERE id = @assetId
-                ON CONFLICT(artwork_asset_id, entity_id, entity_type, role) DO UPDATE SET
-                    entity_label = excluded.entity_label,
-                    media_type = excluded.media_type,
-                    year = excluded.year,
-                    provider = excluded.provider,
-                    search_text = excluded.search_text,
-                    updated_at = excluded.created_at;
-                """, BuildLinkParameters(linkId, entityId, entityType, role, context, request), transaction);
+            var durableLinkId = ArtworkAssetRepository.QueryLinkId(
+                connection, transaction, entityId, entityType, request.ArtworkAssetId, role, context);
 
-            var durableLinkId = connection.ExecuteScalar<Guid>("""
-                SELECT id FROM entity_artwork_links
-                WHERE entity_id=@entityId AND entity_type=@entityType AND artwork_asset_id=@assetId
-                  AND role=@role AND context=@context
-                LIMIT 1;
-                """, new { entityId, entityType, assetId = request.ArtworkAssetId, role, context }, transaction);
-
-            var durablePreferred = connection.ExecuteScalar<bool>(
-                "SELECT is_preferred FROM entity_artwork_links WHERE id=@durableLinkId;", new { durableLinkId }, transaction);
+            var durablePreferred = ArtworkAssetRepository.QueryLinkIsPreferred(connection, transaction, durableLinkId);
             // Unselected additions stay in the canonical variant store. Mirroring them as
             // user overrides would promote them on older surfaces that rank overrides first.
             if (durablePreferred && entityType is "Work" or "Person" or "Universe" or "FictionalEntity")
@@ -584,65 +327,30 @@ public sealed class ArtworkAssetService(
                 var legacyType = LegacyAssetType(role, request.SourceAssetType, entityType);
                 if (request.Preferred)
                 {
-                    connection.Execute("""
-                        UPDATE entity_assets SET is_preferred=0, updated_at=@now
-                        WHERE entity_id=@entityId AND entity_type=@entityType AND asset_type=@legacyType;
-                        """, new { entityId, entityType, legacyType, now = DateTimeOffset.UtcNow.ToString("O") }, transaction);
+                    ArtworkAssetRepository.ClearPreferredMirrors(
+                        connection, transaction, entityId, entityType, legacyType, DateTimeOffset.UtcNow.ToString("O"));
                 }
-                connection.Execute("""
-                    INSERT INTO entity_assets (
-                        id, entity_id, entity_type, asset_type, image_url,
-                        local_image_path, local_image_path_s, local_image_path_m, local_image_path_l,
-                        source_provider, width_px, height_px, aspect_class,
-                        primary_hex, secondary_hex, accent_hex, asset_class, storage_location, owner_scope,
-                        is_preferred, is_user_override, created_at)
-                    SELECT @linkId, @entityId, @entityType, @legacyType,
-                           '/api/v1/display/artwork/assets/' || lower(hex(artwork.id)) || '/content',
-                           artwork.original_path, artwork.small_path, artwork.medium_path, artwork.large_path,
-                           artwork.source_provider, artwork.width_px, artwork.height_px, artwork.aspect_class,
-                           artwork.primary_hex, artwork.secondary_hex, artwork.accent_hex,
-                           'Artwork', 'Central', COALESCE(NULLIF(@context,''), @entityType),
-                           @preferred, 1, @now
-                    FROM artwork_assets artwork WHERE artwork.id=@assetId
-                    ON CONFLICT(id) DO UPDATE SET
-                        asset_type=excluded.asset_type,
-                        local_image_path=excluded.local_image_path,
-                        local_image_path_t=NULL,
-                        local_image_path_s=excluded.local_image_path_s,
-                        local_image_path_m=excluded.local_image_path_m,
-                        local_image_path_l=excluded.local_image_path_l,
-                        is_preferred=MAX(entity_assets.is_preferred, excluded.is_preferred),
-                        is_user_override=1,
-                        updated_at=excluded.created_at;
-                    """, new
-                {
-                    linkId = durableLinkId,
+                ArtworkAssetRepository.UpsertMirror(
+                    connection,
+                    transaction,
+                    durableLinkId,
                     entityId,
                     entityType,
                     legacyType,
-                    assetId = request.ArtworkAssetId,
+                    request.ArtworkAssetId,
                     context,
-                    preferred = durablePreferred ? 1 : 0,
-                    now = DateTimeOffset.UtcNow.ToString("O"),
-                }, transaction);
+                    durablePreferred ? 1 : 0,
+                    DateTimeOffset.UtcNow.ToString("O"));
             }
 
             if (request.Preferred && string.Equals(entityType, "Collection", StringComparison.OrdinalIgnoreCase))
             {
-                var stored = connection.QuerySingleOrDefault<ArtworkStoredPathRow>("""
-                    SELECT original_path AS OriginalPath FROM artwork_assets WHERE id = @assetId;
-                    """, new { assetId = request.ArtworkAssetId }, transaction);
+                var stored = ArtworkAssetRepository.QueryStoredOriginalPath(connection, transaction, request.ArtworkAssetId);
                 if (!string.IsNullOrWhiteSpace(stored?.OriginalPath))
                 {
                     var mimeType = Path.GetExtension(stored.OriginalPath).Equals(".png", StringComparison.OrdinalIgnoreCase)
                         ? "image/png" : "image/jpeg";
-                    var update = role switch
-                    {
-                        "Background" => "UPDATE collections SET background_artwork_path=@path, background_artwork_mime_type=@mime WHERE id=@entityId;",
-                        "Logo" => "UPDATE collections SET logo_artwork_path=@path, logo_artwork_mime_type=@mime WHERE id=@entityId;",
-                        _ => "UPDATE collections SET cover_artwork_path=@path, cover_artwork_mime_type=@mime WHERE id=@entityId;",
-                    };
-                    connection.Execute(update, new { path = stored.OriginalPath, mime = mimeType, entityId }, transaction);
+                    ArtworkAssetRepository.SetCollectionArtwork(connection, transaction, role, stored.OriginalPath, mimeType, entityId);
                 }
             }
             return true;
@@ -652,35 +360,17 @@ public sealed class ArtworkAssetService(
         database.ExecuteWriteAsync((connection, transaction, token) =>
         {
             token.ThrowIfCancellationRequested();
-            var removed = connection.QuerySingleOrDefault<RemovedLinkRow>("""
-                SELECT artwork_asset_id AS ArtworkAssetId, entity_id AS EntityId, entity_type AS EntityType, role AS Role,
-                       is_preferred AS IsPreferred
-                FROM entity_artwork_links WHERE id = @linkId;
-                """, new { linkId }, transaction);
-            connection.Execute("DELETE FROM entity_artwork_links WHERE id = @linkId;", new { linkId }, transaction);
-            connection.Execute("DELETE FROM entity_assets WHERE id = @linkId AND is_user_override = 1;", new { linkId }, transaction);
+            var removed = ArtworkAssetRepository.QueryLink(connection, transaction, linkId);
+            ArtworkAssetRepository.DeleteLink(connection, transaction, linkId);
+            ArtworkAssetRepository.DeleteUserMirror(connection, transaction, linkId);
             if (removed is not null)
             {
-                connection.Execute("""
-                    DELETE FROM artwork_asset_context
-                     WHERE artwork_asset_id=@ArtworkAssetId AND entity_id=@EntityId
-                       AND entity_type=@EntityType AND role=@Role
-                       AND NOT EXISTS (
-                           SELECT 1 FROM entity_artwork_links link
-                            WHERE link.artwork_asset_id=@ArtworkAssetId AND link.entity_id=@EntityId
-                              AND link.entity_type=@EntityType AND link.role=@Role);
-                    """, removed, transaction);
+                ArtworkAssetRepository.DeleteOrphanedContext(connection, transaction, removed);
             }
             if (removed is { IsPreferred: true }
                 && string.Equals(removed.EntityType, "Collection", StringComparison.OrdinalIgnoreCase))
             {
-                var update = removed.Role switch
-                {
-                    "Background" => "UPDATE collections SET background_artwork_path=NULL, background_artwork_mime_type=NULL WHERE id=@entityId;",
-                    "Logo" => "UPDATE collections SET logo_artwork_path=NULL, logo_artwork_mime_type=NULL WHERE id=@entityId;",
-                    _ => "UPDATE collections SET cover_artwork_path=NULL, cover_artwork_mime_type=NULL WHERE id=@entityId;",
-                };
-                connection.Execute(update, new { entityId = removed.EntityId }, transaction);
+                ArtworkAssetRepository.ClearCollectionArtwork(connection, transaction, removed.Role, removed.EntityId);
             }
             return true;
         }, ct);
@@ -704,8 +394,7 @@ public sealed class ArtworkAssetService(
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        return await connection.ExecuteScalarAsync<bool>(
-            "SELECT EXISTS (SELECT 1 FROM artwork_assets WHERE id = @assetId);", new { assetId });
+        return ArtworkAssetRepository.AssetExists(connection, assetId);
     }
 
     /// <summary>
@@ -716,9 +405,7 @@ public sealed class ArtworkAssetService(
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        return await connection.ExecuteScalarAsync<bool>(
-            "SELECT EXISTS (SELECT 1 FROM entity_artwork_links WHERE entity_id = @entityId AND artwork_asset_id = @assetId);",
-            new { entityId, assetId });
+        return ArtworkAssetRepository.AssetBelongsToEntity(connection, assetId, entityId);
     }
 
     /// <summary>The kind of entity (Work, Person, ...) the stored links of this id belong to, or null when it has none yet.</summary>
@@ -726,8 +413,7 @@ public sealed class ArtworkAssetService(
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<string?>(
-            "SELECT entity_type FROM entity_artwork_links WHERE entity_id = @entityId LIMIT 1;", new { entityId });
+        return ArtworkAssetRepository.QueryLinkedEntityType(connection, entityId);
     }
 
     /// <summary>The picture currently chosen for a role of an entity, or null when none is chosen.</summary>
@@ -735,13 +421,10 @@ public sealed class ArtworkAssetService(
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        return await connection.QueryFirstOrDefaultAsync<ChosenArtwork>("""
-            SELECT artwork_asset_id AS ArtworkAssetId, NULLIF(context, '') AS Context, source_asset_type AS SourceAssetType
-            FROM entity_artwork_links
-            WHERE entity_id = @entityId AND entity_type = @entityType AND role = @role AND is_preferred = 1
-            ORDER BY updated_at DESC, created_at DESC
-            LIMIT 1;
-            """, new { entityId, entityType, role });
+        var chosen = ArtworkAssetRepository.QueryChosen(connection, entityType, entityId, role);
+        return chosen is null
+            ? null
+            : new ChosenArtwork { ArtworkAssetId = chosen.ArtworkAssetId, Context = chosen.Context, SourceAssetType = chosen.SourceAssetType };
     }
 
     /// <summary>The context an existing link of this image for the entity and role carries (so choosing it again stays in that context).</summary>
@@ -749,11 +432,7 @@ public sealed class ArtworkAssetService(
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        return await connection.QueryFirstOrDefaultAsync<string?>("""
-            SELECT NULLIF(context, '') FROM entity_artwork_links
-            WHERE entity_id = @entityId AND entity_type = @entityType AND role = @role AND artwork_asset_id = @assetId
-            LIMIT 1;
-            """, new { entityId, entityType, role, assetId });
+        return ArtworkAssetRepository.QueryLinkContext(connection, entityType, entityId, role, assetId);
     }
 
     /// <summary>
@@ -764,23 +443,10 @@ public sealed class ArtworkAssetService(
         {
             token.ThrowIfCancellationRequested();
             var now = DateTimeOffset.UtcNow.ToString("O");
-            connection.Execute("""
-                UPDATE entity_assets SET is_preferred = 0, updated_at = @now
-                WHERE is_preferred = 1 AND id IN (
-                    SELECT id FROM entity_artwork_links
-                    WHERE entity_id = @entityId AND entity_type = @entityType AND role = @role AND is_preferred = 1);
-                UPDATE entity_artwork_links SET is_preferred = 0, updated_at = @now
-                WHERE entity_id = @entityId AND entity_type = @entityType AND role = @role AND is_preferred = 1;
-                """, new { entityId, entityType, role, now }, transaction);
+            ArtworkAssetRepository.ClearChosen(connection, transaction, entityId, entityType, role, now);
             if (string.Equals(entityType, "Collection", StringComparison.OrdinalIgnoreCase))
             {
-                var update = role switch
-                {
-                    "Background" => "UPDATE collections SET background_artwork_path=NULL, background_artwork_mime_type=NULL WHERE id=@entityId;",
-                    "Logo" => "UPDATE collections SET logo_artwork_path=NULL, logo_artwork_mime_type=NULL WHERE id=@entityId;",
-                    _ => "UPDATE collections SET cover_artwork_path=NULL, cover_artwork_mime_type=NULL WHERE id=@entityId;",
-                };
-                connection.Execute(update, new { entityId }, transaction);
+                ArtworkAssetRepository.ClearCollectionArtwork(connection, transaction, role, entityId);
             }
 
             return true;
@@ -798,11 +464,7 @@ public sealed class ArtworkAssetService(
     public string? ResolveContentPath(Guid assetId, string? size)
     {
         using var connection = database.CreateConnection();
-        var row = connection.QuerySingleOrDefault<ArtworkPathRow>("""
-            SELECT original_path AS OriginalPath, small_path AS SmallPath,
-                   medium_path AS MediumPath, large_path AS LargePath
-            FROM artwork_assets WHERE id = @assetId;
-            """, new { assetId });
+        var row = ArtworkAssetRepository.QueryContentPaths(connection, assetId);
         var selected = size?.ToLowerInvariant() switch
         {
             // The editor's artwork library keeps no tiny copy: a tiny request gets the small one.
@@ -814,20 +476,16 @@ public sealed class ArtworkAssetService(
         return !string.IsNullOrWhiteSpace(selected) && File.Exists(selected) ? selected : null;
     }
 
-    private async Task<ArtworkAssetRow?> FindAssetByHashAsync(string hash, CancellationToken ct)
+    private async Task<ArtworkLibraryAssetRow?> FindAssetByHashAsync(string hash, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<ArtworkAssetRow>("""
-            SELECT id AS Id, width_px AS Width, height_px AS Height,
-                   aspect_class AS Aspect, source_provider AS SourceProvider, source_url AS SourceUrl
-            FROM artwork_assets WHERE content_hash = @hash LIMIT 1;
-            """, new { hash });
+        return ArtworkAssetRepository.QueryAssetByHash(connection, hash);
     }
 
     private static ArtworkAssetDto ToDto(
-        ArtworkAssetRow asset,
-        IEnumerable<ArtworkContextRow> contexts,
+        ArtworkLibraryAssetRow asset,
+        IEnumerable<ArtworkLibraryContextRow> contexts,
         ArtworkAssetQuery? query = null)
     {
         var contextList = contexts.Select(context => new ArtworkAssetContextDto(
@@ -865,7 +523,7 @@ public sealed class ArtworkAssetService(
         };
     }
 
-    private static ArtworkEntityVariantDto ToVariantDto(ArtworkVariantRow row) =>
+    private static ArtworkEntityVariantDto ToVariantDto(ArtworkLibraryVariantRow row) =>
         new(row.LinkId, row.ArtworkAssetId, row.Role, row.Context, row.SourceAssetType,
             row.IsPreferred, row.IsUserOverride,
             $"/api/v1/display/artwork/assets/{row.ArtworkAssetId:D}/content?size=l",
@@ -934,66 +592,25 @@ public sealed class ArtworkAssetService(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-    private const string CharacterSearchPredicate = """
-        EXISTS (
-            SELECT 1 FROM artwork_asset_context relation_context
-            JOIN character_performer_links portrayal
-              ON relation_context.entity_type='Person' AND portrayal.person_id=relation_context.entity_id
-            JOIN fictional_entities character ON character.id=portrayal.fictional_entity_id
-            LEFT JOIN fictional_entity_user_overrides character_user ON character_user.entity_id=character.id
-            WHERE relation_context.artwork_asset_id=asset.id
-              AND COALESCE(NULLIF(character_user.label,''), character.label) LIKE @likeSearch COLLATE NOCASE)
-        """;
-
-    private const string RelatedSearchPredicate = """
-        EXISTS (
-            SELECT 1 FROM artwork_asset_context relation_context
-            WHERE relation_context.artwork_asset_id=asset.id AND (
-                (relation_context.entity_type='Person' AND EXISTS (
-                    SELECT 1 FROM primary_person_media_credits credit
-                    JOIN media_assets media ON media.id=credit.media_asset_id
-                    JOIN editions edition ON edition.id=media.edition_id
-                    JOIN canonical_values title ON title.entity_id=edition.work_id AND title.key='title'
-                    WHERE credit.person_id=relation_context.entity_id
-                      AND title.value LIKE @likeSearch COLLATE NOCASE))
-                OR (relation_context.entity_type='Work' AND EXISTS (
-                    SELECT 1 FROM editions edition
-                    JOIN media_assets media ON media.edition_id=edition.id
-                    JOIN primary_person_media_credits credit ON credit.media_asset_id=media.id
-                    WHERE edition.work_id=relation_context.entity_id
-                      AND credit.person_name LIKE @likeSearch COLLATE NOCASE))
-                OR (relation_context.entity_type='Person' AND EXISTS (
-                    SELECT 1 FROM character_performer_links portrayal
-                    JOIN fictional_entities character ON character.id=portrayal.fictional_entity_id
-                    LEFT JOIN fictional_entity_user_overrides character_user ON character_user.entity_id=character.id
-                    WHERE portrayal.person_id=relation_context.entity_id
-                      AND COALESCE(NULLIF(character_user.label,''), character.label) LIKE @likeSearch COLLATE NOCASE))
-            ))
-        """;
-
-    private static DynamicParameters BuildLinkParameters(
+    private static ArtworkLinkWrite BuildLinkWrite(
         Guid linkId,
         Guid entityId,
         string entityType,
         string role,
         string context,
-        ArtworkLinkRequest request)
-    {
-        var parameters = new DynamicParameters();
-        parameters.Add("linkId", linkId);
-        parameters.Add("entityId", entityId);
-        parameters.Add("entityType", entityType);
-        parameters.Add("assetId", request.ArtworkAssetId);
-        parameters.Add("role", role);
-        parameters.Add("context", context);
-        parameters.Add("sourceAssetType", string.IsNullOrWhiteSpace(request.SourceAssetType) ? null : request.SourceAssetType.Trim());
-        parameters.Add("preferred", request.Preferred ? 1 : 0);
-        parameters.Add("label", string.IsNullOrWhiteSpace(request.EntityLabel) ? entityType : request.EntityLabel.Trim());
-        parameters.Add("mediaType", request.MediaType);
-        parameters.Add("year", request.Year);
-        parameters.Add("now", DateTimeOffset.UtcNow.ToString("O"));
-        return parameters;
-    }
+        ArtworkLinkRequest request) => new(
+        linkId,
+        entityId,
+        entityType,
+        request.ArtworkAssetId,
+        role,
+        context,
+        string.IsNullOrWhiteSpace(request.SourceAssetType) ? null : request.SourceAssetType.Trim(),
+        request.Preferred ? 1 : 0,
+        string.IsNullOrWhiteSpace(request.EntityLabel) ? entityType : request.EntityLabel.Trim(),
+        request.MediaType,
+        request.Year,
+        DateTimeOffset.UtcNow.ToString("O"));
 
     private static DateTimeOffset? ParseDate(string? value) =>
         DateTimeOffset.TryParse(value, out var parsed) ? parsed : null;
@@ -1016,73 +633,5 @@ public sealed class ArtworkAssetService(
             "Logo" => "Logo",
             _ => "CoverArt",
         };
-    }
-
-    private sealed class ArtworkAssetRow
-    {
-        public Guid Id { get; init; }
-        public int? Width { get; init; }
-        public int? Height { get; init; }
-        public string? Aspect { get; init; }
-        public string? SourceProvider { get; init; }
-        public string? SourceUrl { get; init; }
-        public bool AlreadyLinked { get; init; }
-        public bool IsPreferredForTarget { get; init; }
-        public int LinkCount { get; init; }
-        public int PreferredLinkCount { get; init; }
-        public string? CreatedAt { get; init; }
-        public string? UpdatedAt { get; init; }
-    }
-
-    private sealed class ArtworkContextRow
-    {
-        public Guid ArtworkAssetId { get; init; }
-        public Guid EntityId { get; init; }
-        public string EntityType { get; init; } = string.Empty;
-        public string EntityLabel { get; init; } = string.Empty;
-        public string? MediaType { get; init; }
-        public string? Year { get; init; }
-        public string? Role { get; init; }
-        public string? Provider { get; init; }
-        public string? CanonicalId { get; init; }
-    }
-
-    private sealed class ArtworkVariantRow
-    {
-        public Guid LinkId { get; init; }
-        public Guid ArtworkAssetId { get; init; }
-        public string Role { get; init; } = string.Empty;
-        public string? Context { get; init; }
-        public string? SourceAssetType { get; init; }
-        public bool IsPreferred { get; init; }
-        public bool IsUserOverride { get; init; }
-        public int? Width { get; init; }
-        public int? Height { get; init; }
-        public string? Aspect { get; init; }
-        public string? SourceProvider { get; init; }
-        public string? SourceUrl { get; init; }
-        public string? OriginalPath { get; init; }
-    }
-
-    private sealed class ArtworkPathRow
-    {
-        public string? OriginalPath { get; init; }
-        public string? SmallPath { get; init; }
-        public string? MediumPath { get; init; }
-        public string? LargePath { get; init; }
-    }
-
-    private sealed class ArtworkStoredPathRow
-    {
-        public string? OriginalPath { get; init; }
-    }
-
-    private sealed class RemovedLinkRow
-    {
-        public Guid ArtworkAssetId { get; init; }
-        public Guid EntityId { get; init; }
-        public string EntityType { get; init; } = string.Empty;
-        public string Role { get; init; } = string.Empty;
-        public bool IsPreferred { get; init; }
     }
 }

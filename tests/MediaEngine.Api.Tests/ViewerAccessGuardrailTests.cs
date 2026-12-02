@@ -59,7 +59,7 @@ public sealed class ViewerAccessGuardrailTests
         ["src/MediaEngine.Storage/Details/DetailCollectionReadRepository.cs"] = ("vault-predicate", "the albums offered under an artist carry the Vault predicate"),
         ["src/MediaEngine.Storage/ReadServices/IngestionPresentationReadRepository.cs"] = ("vault-predicate", "administrator operations: every count carries the Vault predicate"),
         ["src/MediaEngine.Api/Security/CatalogueResourceAuthorization.cs"] = ("resource-check", "asks which files credit a person, then authorizes each file for the caller"),
-        ["src/MediaEngine.Api/Services/ArtworkAssetService.cs"] = ("administrator-only", "artwork library search, reached only from administrator routes (open item: Vault titles in related search)"),
+        ["src/MediaEngine.Storage/Artwork/ArtworkAssetRepository.cs"] = ("administrator-only", "artwork library search, reached only from administrator routes through ArtworkAssetService (open item: Vault titles in related search)"),
         ["src/MediaEngine.Storage/Details/DetailContributorReadRepository.cs"] = ("internal", "marks credits still updating for a detail page; reveals no name or count"),
         ["src/MediaEngine.Api/DevSupport/BaselineExport.cs"] = ("development", "development-only baseline export"),
         ["src/MediaEngine.Api/DevSupport/BaselineWait.cs"] = ("development", "development-only baseline wait"),
