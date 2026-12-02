@@ -39,6 +39,7 @@ public sealed class CollectionConnectionPointPinTests : IDisposable
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"tuvima_collection_pins_{Guid.NewGuid():N}.db");
     private readonly DatabaseConnection _database;
     private readonly Guid _library = Guid.NewGuid();
+    private readonly FixedVaultLibraries _vault = new();
     private readonly Guid _account = Guid.NewGuid();
     private readonly Guid _me = Guid.NewGuid();
     private readonly Guid _someoneElse = Guid.NewGuid();
@@ -675,6 +676,72 @@ public sealed class CollectionConnectionPointPinTests : IDisposable
         Assert.Equal("Renamed", Scalar<string>("SELECT display_name FROM collections WHERE id = @mine", new { mine }));
     }
 
+    // ── The Vault refusals: a Vault title never goes into a collection other people can see ──
+
+    private const string VaultRefusal = "Vault titles can only be added to a collection that only you see.";
+
+    [Fact]
+    public async Task TheItemAdd_RefusesAVaultTitleForASharedCollection_WritesNothing_AndStillAddsItToAPrivateOne()
+    {
+        var kept = SeedWork("Arrival");
+        var secret = SeedWork("Hidden");
+        _vault.VaultEntities.Add(secret);
+        var shared = SeedCollection("Shared", "Custom", ownerProfile: null, kept);
+        var mine = SeedCollection("Mine", "Custom", ownerProfile: _me, kept);
+        await using var app = await StartAsync(Caller.Administrator);
+
+        using var refused = await app.Client.PostAsJsonAsync($"/collections/{shared}/items", new CollectionItemAddRequest { WorkIds = [kept, secret] });
+        var members = Scalar<int>("SELECT COUNT(*) FROM collection_items WHERE collection_id = @shared", new { shared });
+        using var allowed = await app.Client.PostAsJsonAsync($"/collections/{mine}/items", new CollectionItemAddRequest { WorkId = secret });
+
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Contains(VaultRefusal, await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(1, members);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+    }
+
+    [Fact]
+    public async Task ACreate_RefusesAVaultTitleForASharedCollection_CreatesNothing_AndStillCreatesAPrivateOne()
+    {
+        var secret = SeedWork("Hidden");
+        _vault.VaultEntities.Add(secret);
+        await using var app = await StartAsync(Caller.Administrator);
+
+        using var refused = await app.Client.PostAsJsonAsync("/collections", new CollectionCreateRequest
+        {
+            Name = "Shared hidden",
+            CollectionType = "Custom",
+            OwnerKind = "Library",
+            Audience = "Everyone",
+            WorkIds = [secret],
+        });
+        var created = Scalar<int>("SELECT COUNT(*) FROM collections WHERE display_name = 'Shared hidden'");
+        using var allowed = await app.Client.PostAsJsonAsync("/collections", new CollectionCreateRequest { Name = "Mine hidden", CollectionType = "Custom", WorkIds = [secret] });
+
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Contains(VaultRefusal, await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(0, created);
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnUpdate_RefusesAVaultTitleForASharedCollection_ChangesNothing()
+    {
+        var kept = SeedWork("Arrival");
+        var secret = SeedWork("Hidden");
+        _vault.VaultEntities.Add(secret);
+        var shared = SeedCollection("Shared", "Custom", ownerProfile: null, kept);
+        await using var app = await StartAsync(Caller.Administrator);
+
+        using var refused = await app.Client.PutAsJsonAsync($"/collections/{shared}", new CollectionUpdateRequest { Name = "Renamed", WorkIds = [secret] });
+        var name = Scalar<string>("SELECT display_name FROM collections WHERE id = @shared", new { shared });
+
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Contains(VaultRefusal, await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal("Shared", name);
+        Assert.Single(Items(shared));
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private enum Caller { Adult, Administrator, Kid }
@@ -850,7 +917,7 @@ public sealed class CollectionConnectionPointPinTests : IDisposable
             Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Providers.Services.MusicBrainzReleaseClient>.Instance));
         builder.Services.AddSingleton(new MediaEngine.Domain.Services.AssetPathService(Path.Combine(Path.GetTempPath(), "tuvima_collection_pins_library")));
         builder.Services.AddSingleton<MediaEngine.Api.Services.ArtworkAssetService>();
-        builder.Services.AddSingleton<IVaultLibraryRepository>(new FixedVaultLibraries());
+        builder.Services.AddSingleton<IVaultLibraryRepository>(_vault);
         builder.Services.AddSingleton<IHouseholdLibraryAccessRepository, TestLibraryVisibility.NoHouseholdLibraries>();
         builder.Services.AddSingleton<LibraryVisibilityRule>();
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new FixedAuthorityResolver(authority));
