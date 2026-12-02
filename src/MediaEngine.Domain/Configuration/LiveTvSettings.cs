@@ -63,6 +63,69 @@ public sealed class LiveTvSettings
     [JsonPropertyName("guide_future_days")]
     public int GuideFutureDays { get; set; } = 14;
 
+    /// <summary>How long each piece of a live stream is, in seconds. Shorter starts sooner; longer is lighter on the Engine.</summary>
+    [JsonPropertyName("live_segment_seconds")]
+    public int LiveSegmentSeconds { get; set; } = 4;
+
+    /// <summary>How many minutes a live stream keeps so a viewer can pause and rewind to when they tuned in (never longer than they have watched).</summary>
+    [JsonPropertyName("live_buffer_minutes")]
+    public int LiveBufferMinutes { get; set; } = 120;
+
+    /// <summary>A live stream nobody has fetched or asked about for this many minutes ends and gives its tuner back. A viewer who paused keeps it this long.</summary>
+    [JsonPropertyName("live_idle_minutes")]
+    public int LiveIdleMinutes { get; set; } = 30;
+
+    /// <summary>How long a start waits for the first piece of the live stream before it says the channel did not start.</summary>
+    [JsonPropertyName("live_start_timeout_seconds")]
+    public int LiveStartTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>How long looking at a channel's stream (to choose how to play it) may take.</summary>
+    [JsonPropertyName("live_probe_timeout_seconds")]
+    public int LiveProbeTimeoutSeconds { get; set; } = 15;
+
+    /// <summary>How often the recording scheduler looks for a recording to start, one to stop, a rule to apply and the disk to check.</summary>
+    [JsonPropertyName("recording_tick_seconds")]
+    public int RecordingTickSeconds { get; set; } = 15;
+
+    /// <summary>
+    /// New recordings pause while the recordings folder's drive has less free space than this many gigabytes. Nothing already recorded is ever
+    /// deleted to make room.
+    /// </summary>
+    [JsonPropertyName("recording_low_space_gigabytes")]
+    public double RecordingLowSpaceGigabytes { get; set; } = 10;
+
+    /// <summary>A recording that is running stops (keeping what it has) when free space falls below this many gigabytes.</summary>
+    [JsonPropertyName("recording_stop_space_gigabytes")]
+    public double RecordingStopSpaceGigabytes { get; set; } = 2;
+
+    /// <summary>The most minutes a person may start early or end late.</summary>
+    [JsonPropertyName("recording_max_padding_minutes")]
+    public int RecordingMaxPaddingMinutes { get; set; } = 180;
+
+    /// <summary>How long "Record this" records when the guide does not say when the program ends.</summary>
+    [JsonPropertyName("record_now_default_minutes")]
+    public int RecordNowDefaultMinutes { get; set; } = 60;
+
+    /// <summary>How many times a recording whose stream drops reconnects before it ends early and says so.</summary>
+    [JsonPropertyName("recording_max_reconnects")]
+    public int RecordingMaxReconnects { get; set; } = 5;
+
+    /// <summary>How many seconds a recording whose stream dropped waits before it reconnects.</summary>
+    [JsonPropertyName("recording_reconnect_seconds")]
+    public int RecordingReconnectSeconds { get; set; } = 3;
+
+    /// <summary>A finished recording smaller than this many bytes counts as failed: nothing usable was written.</summary>
+    [JsonPropertyName("recording_min_file_bytes")]
+    public long RecordingMinFileBytes { get; set; } = 1024 * 1024;
+
+    /// <summary>How many days ahead of now the guide is looked at when applying series rules.</summary>
+    [JsonPropertyName("recording_rule_horizon_days")]
+    public int RecordingRuleHorizonDays { get; set; } = 7;
+
+    /// <summary>The most series rules one Library holds.</summary>
+    [JsonPropertyName("max_recording_rules")]
+    public int MaxRecordingRules { get; set; } = 200;
+
     /// <summary>
     /// The USB tuners Library supports, per operating system (spec: "which are supported per operating system"). A USB tuner needs a driver and
     /// operating system support, so this list is the only thing that decides what is offered. Each entry is a name and the USB vendor and

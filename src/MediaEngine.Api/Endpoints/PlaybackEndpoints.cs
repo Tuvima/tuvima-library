@@ -33,7 +33,7 @@ public static class PlaybackEndpoints
         user.FindFirstValue(TuvimaClaimTypes.ClientId) ?? client;
 
     /// <summary>What the calling device reported: the paired device's record, or this browser's report for the signed-in person.</summary>
-    private static async Task<ClientCapabilitiesDto?> CallerCapabilitiesAsync(
+    internal static async Task<ClientCapabilitiesDto?> CallerCapabilitiesAsync(
         ClaimsPrincipal user,
         string? browser,
         ClientAuthorizationService authorization,
@@ -470,7 +470,7 @@ public static class PlaybackEndpoints
             ? ClaimGuid(user, TuvimaClaimTypes.DeviceId)
             : null;
 
-    private static Guid? ClaimGuid(ClaimsPrincipal user, string type) =>
+    internal static Guid? ClaimGuid(ClaimsPrincipal user, string type) =>
         Guid.TryParse(user.FindFirstValue(type), out var value) ? value : null;
 
     private static bool TryGetNativeOwner(ClaimsPrincipal user, out Guid profileId, out Guid deviceId)
