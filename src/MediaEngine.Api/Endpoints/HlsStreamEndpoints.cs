@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.LiveTv;
+using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Api.Endpoints;

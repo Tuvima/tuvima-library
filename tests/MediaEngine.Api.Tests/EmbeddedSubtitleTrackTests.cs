@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Models;
 

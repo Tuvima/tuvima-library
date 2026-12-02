@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;

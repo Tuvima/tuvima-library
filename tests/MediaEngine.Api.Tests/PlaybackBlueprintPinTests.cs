@@ -82,16 +82,16 @@ public sealed class PlaybackBlueprintPinTests : IDisposable
     }
 
     [Theory]
-    [InlineData("AudiobookChapterNamingService.cs", "AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync(connection, workId, assetId, ct)")]
-    [InlineData("PlaybackCapabilitiesService.cs", "PlaybackManifestReadRepository.IsVaultAsset(conn, assetId)")]
-    [InlineData("PlaybackCapabilitiesService.cs", "PlaybackManifestReadRepository.QueryMediaType(conn, asset.Id)")]
-    [InlineData("PlaybackCapabilitiesService.cs", "PlaybackManifestReadRepository.QueryResume(conn, activeProfileId, assetId)")]
-    [InlineData("PlayerService.cs", "PlayerPlayableWorkReadRepository.QueryPlayableWork(conn, workId, allowedAsset.Value, profileId)")]
-    [InlineData("UserPlaybackSettingsService.cs", "UserPlaybackSettingsStoreRepository.QuerySettings(conn, tx, profileId)")]
-    [InlineData("UserPlaybackSettingsService.cs", "UserPlaybackSettingsStoreRepository.UpsertSettings(conn, tx, profileId, json, normalized.UpdatedAt.ToString(\"O\"))")]
+    [InlineData("MediaEngine.Application/Playback/AudiobookChapterNamingService.cs", "AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync(connection, workId, assetId, ct)")]
+    [InlineData("MediaEngine.Api/Services/Playback/PlaybackCapabilitiesService.cs", "PlaybackManifestReadRepository.IsVaultAsset(conn, assetId)")]
+    [InlineData("MediaEngine.Api/Services/Playback/PlaybackCapabilitiesService.cs", "PlaybackManifestReadRepository.QueryMediaType(conn, asset.Id)")]
+    [InlineData("MediaEngine.Api/Services/Playback/PlaybackCapabilitiesService.cs", "PlaybackManifestReadRepository.QueryResume(conn, activeProfileId, assetId)")]
+    [InlineData("MediaEngine.Api/Services/Playback/PlayerService.cs", "PlayerPlayableWorkReadRepository.QueryPlayableWork(conn, workId, allowedAsset.Value, profileId)")]
+    [InlineData("MediaEngine.Application/Playback/UserPlaybackSettingsService.cs", "UserPlaybackSettingsStoreRepository.QuerySettings(conn, tx, profileId)")]
+    [InlineData("MediaEngine.Application/Playback/UserPlaybackSettingsService.cs", "UserPlaybackSettingsStoreRepository.UpsertSettings(conn, tx, profileId, json, normalized.UpdatedAt.ToString(\"O\"))")]
     public void ThePlaybackShells_HandTheMovedReadsTheSameArguments_AsTheQueriesTheyReplaced(string file, string call)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Playback", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", file));
 
         Assert.Contains(call, source, StringComparison.Ordinal);
     }

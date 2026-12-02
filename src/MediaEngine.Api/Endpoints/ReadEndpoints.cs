@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Reading;
+using MediaEngine.Application.Reading;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Reading;
 using MediaEngine.Domain.Authorization;

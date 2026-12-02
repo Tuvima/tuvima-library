@@ -1,6 +1,5 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.DependencyInjection;

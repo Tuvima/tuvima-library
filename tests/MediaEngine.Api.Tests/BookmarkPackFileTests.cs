@@ -3,7 +3,7 @@ using System.Text;
 using Dapper;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Backups;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;

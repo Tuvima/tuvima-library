@@ -68,7 +68,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
                 nsfwAccess: new NsfwAccessRepository(_database)));
             builder.Services.AddSingleton<IIdentityRepository>(new IdentityRepository(_database));
             builder.Services.AddSingleton<MediaEngine.Application.Playback.IUserPlaybackSettingsService>(
-                new MediaEngine.Api.Services.Playback.UserPlaybackSettingsService(_database, new ProfileRepository(_database)));
+                new MediaEngine.Application.Playback.UserPlaybackSettingsService(_database, new ProfileRepository(_database)));
             builder.Services.AddSingleton<RecentSignInGuard>(sp => new RecentSignInGuard(
                 (IFirstPartyIdentityService)sp.GetRequiredService<IProfilePinVerifier>()));
             builder.Services.AddSingleton<VaultAdministrationService>(sp => new VaultAdministrationService(
