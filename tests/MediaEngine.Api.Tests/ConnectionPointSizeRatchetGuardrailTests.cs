@@ -12,11 +12,14 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     // Every ceiling is a chain of the values it has had, oldest first; the last one is the ceiling in force. Lowering a ceiling appends the
     // new value, so the old one stays visible in the diff, and the chain must never rise (TheCeilingChainsOnlyGoDown).
 
-    // The line count of the largest connection-point file in the Engine (CollectionEndpoints.cs today).
-    private static readonly int[] LargestConnectionPointFileChain = [2786];
+    // The line count of the largest connection-point file in the Engine (ItemCanonicalEndpoints.cs today; it was CollectionEndpoints.cs until WP19 file 2).
+    private static readonly int[] LargestConnectionPointFileChain = [2786, 2414];
 
     // Every file in the Metadata connection point (MetadataEndpoints*.cs) holds at most this many lines (done in WP19 file 1; the largest is lower).
     private static readonly int[] MetadataFileChain = [800];
+
+    // Every file in the Collection connection point (Collection*Endpoints.cs) holds at most this many lines (done in WP19 file 2; the largest is lower).
+    private static readonly int[] CollectionFileChain = [800];
 
     // Connection-point files that do not have a ceiling of their own may not pass the largest of them today (PluginEndpoints.cs).
     private static readonly int[] UnlistedFileChain = [1599];
@@ -25,12 +28,12 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     private static readonly int[] FilesHoldingTheirOwnConnectionChain = [2];
 
     // Connection points that import the data store module at all (repositories and read services included).
-    private static readonly int[] FilesImportingTheDataStoreModuleChain = [45];
+    private static readonly int[] FilesImportingTheDataStoreModuleChain = [45, 44];
 
-    // The four large files that are still to be thinned (WP19 files 2 to 5). Each later change appends a lower number to its own chain.
+    // The large files WP19 is thinning (files 3 to 5 are still to do). Each change appends a lower number to the file's own chain; CollectionEndpoints.cs is done and now sits at the Collection cap.
     private static readonly Dictionary<string, int[]> LargeFileChains = new(StringComparer.Ordinal)
     {
-        ["CollectionEndpoints.cs"] = [2786],
+        ["CollectionEndpoints.cs"] = [2786, 800],
         ["ItemCanonicalEndpoints.cs"] = [2414],
         ["SettingsEndpoints.cs"] = [1972],
         ["ViewEndpoints.cs"] = [1954],
@@ -39,6 +42,8 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     private static int LargestConnectionPointFile => LargestConnectionPointFileChain[^1];
 
     private static int MetadataFileCeiling => MetadataFileChain[^1];
+
+    private static int CollectionFileCeiling => CollectionFileChain[^1];
 
     private static int UnlistedFileCeiling => UnlistedFileChain[^1];
 
@@ -92,6 +97,16 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     }
 
     [Fact]
+    public void EveryCollectionConnectionPointFile_HoldsAtMostEightHundredLines()
+    {
+        var offenders = Sizes()
+            .Where(item => item.Name.StartsWith("Collection", StringComparison.Ordinal) && item.Lines > CollectionFileCeiling)
+            .Select(item => $"{item.Name}: {item.Lines}").ToList();
+
+        Assert.True(offenders.Count == 0, "Collection connection-point files hold more than " + CollectionFileCeiling + " lines; move the logic into a service: " + string.Join("; ", offenders));
+    }
+
+    [Fact]
     public void ALargeConnectionPointFile_NeverGrowsPastItsCeiling()
     {
         var sizes = Sizes().ToDictionary(item => item.Name, item => item.Lines, StringComparer.Ordinal);
@@ -109,6 +124,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
         var offenders = Sizes()
             .Where(item => !LargeFileCeilings.ContainsKey(item.Name)
                 && !item.Name.StartsWith("MetadataEndpoint", StringComparison.Ordinal)
+                && !item.Name.StartsWith("Collection", StringComparison.Ordinal)
                 && item.Lines > UnlistedFileCeiling)
             .Select(item => $"{item.Name}: {item.Lines}").ToList();
 
@@ -142,6 +158,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
         {
             [nameof(LargestConnectionPointFileChain)] = LargestConnectionPointFileChain,
             [nameof(MetadataFileChain)] = MetadataFileChain,
+            [nameof(CollectionFileChain)] = CollectionFileChain,
             [nameof(UnlistedFileChain)] = UnlistedFileChain,
             [nameof(FilesHoldingTheirOwnConnectionChain)] = FilesHoldingTheirOwnConnectionChain,
             [nameof(FilesImportingTheDataStoreModuleChain)] = FilesImportingTheDataStoreModuleChain,
@@ -162,7 +179,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     [Fact]
     public void ThePlainCeilingsStayInOrder()
     {
-        Assert.True(MetadataFileCeiling <= UnlistedFileCeiling && UnlistedFileCeiling <= LargestConnectionPointFile);
+        Assert.True(MetadataFileCeiling <= UnlistedFileCeiling && CollectionFileCeiling <= UnlistedFileCeiling && UnlistedFileCeiling <= LargestConnectionPointFile);
         Assert.All(LargeFileCeilings.Values, ceiling => Assert.True(ceiling <= LargestConnectionPointFile));
     }
 

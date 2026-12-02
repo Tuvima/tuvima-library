@@ -1,6 +1,6 @@
 using System.Reflection;
 using Dapper;
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
@@ -38,7 +38,7 @@ public sealed class StoredCreditReadTests : IDisposable
         await SetCreditsAsync(album.RootWorkId, "artist", "Guest Singer", "Main Band");
         await SetCreditsAsync(album.RootWorkId, "album_artist", "Main Band");
 
-        var creator = await CollectionEndpoints.ResolveGroupCreatorAsync(_arrays, album.RootWorkId, isMusic: true, CancellationToken.None);
+        var creator = await CollectionGroupDetailService.ResolveGroupCreatorAsync(_arrays, album.RootWorkId, isMusic: true, CancellationToken.None);
 
         Assert.Equal("Main Band", creator);
     }
@@ -49,7 +49,7 @@ public sealed class StoredCreditReadTests : IDisposable
         var album = await InsertAlbumAsync();
         await SetCreditsAsync(album.RootWorkId, "artist", "First Artist", "Second Artist");
 
-        var creator = await CollectionEndpoints.ResolveGroupCreatorAsync(_arrays, album.RootWorkId, isMusic: true, CancellationToken.None);
+        var creator = await CollectionGroupDetailService.ResolveGroupCreatorAsync(_arrays, album.RootWorkId, isMusic: true, CancellationToken.None);
 
         Assert.Equal("First Artist", creator);
     }
@@ -62,7 +62,7 @@ public sealed class StoredCreditReadTests : IDisposable
         await SetCreditsAsync(seriesRootId, "author", "Lead Author", "Co-Author");
         await SetCreditsAsync(seriesRootId, "creator", "Original Creator");
 
-        var creator = await CollectionEndpoints.ResolveGroupCreatorAsync(
+        var creator = await CollectionGroupDetailService.ResolveGroupCreatorAsync(
             _arrays, seriesRootId, isMusic: false, CancellationToken.None);
 
         Assert.Equal("Lead Author", creator);
@@ -74,7 +74,7 @@ public sealed class StoredCreditReadTests : IDisposable
         var seriesRootId = Guid.NewGuid();
         await SetCreditsAsync(seriesRootId, "creator", "Original Creator");
 
-        var creator = await CollectionEndpoints.ResolveGroupCreatorAsync(
+        var creator = await CollectionGroupDetailService.ResolveGroupCreatorAsync(
             _arrays, seriesRootId, isMusic: false, CancellationToken.None);
 
         Assert.Equal("Original Creator", creator);
@@ -86,7 +86,7 @@ public sealed class StoredCreditReadTests : IDisposable
         var seriesRootId = Guid.NewGuid();
         await SetCreditsAsync(seriesRootId, "creator", "Jerry Siegel", "Joe Shuster", "jerry siegel");
 
-        var creator = await CollectionEndpoints.ResolveGroupCreatorAsync(
+        var creator = await CollectionGroupDetailService.ResolveGroupCreatorAsync(
             _arrays, seriesRootId, isMusic: false, CancellationToken.None);
 
         Assert.Equal("Jerry Siegel, Joe Shuster", creator);
@@ -104,7 +104,7 @@ public sealed class StoredCreditReadTests : IDisposable
         var album = await InsertAlbumAsync();
         await SetCreditsAsync(album.RootWorkId, "creator", "Someone Else");
 
-        var creator = await CollectionEndpoints.ResolveGroupCreatorAsync(
+        var creator = await CollectionGroupDetailService.ResolveGroupCreatorAsync(
             _arrays, album.RootWorkId, isMusic: true, CancellationToken.None);
 
         Assert.Null(creator);
@@ -113,8 +113,8 @@ public sealed class StoredCreditReadTests : IDisposable
     [Fact]
     public async Task GroupHeader_WithNoCreditsOrNoRootWork_NamesNobody()
     {
-        Assert.Null(await CollectionEndpoints.ResolveGroupCreatorAsync(_arrays, Guid.NewGuid(), isMusic: false, CancellationToken.None));
-        Assert.Null(await CollectionEndpoints.ResolveGroupCreatorAsync(_arrays, null, isMusic: false, CancellationToken.None));
+        Assert.Null(await CollectionGroupDetailService.ResolveGroupCreatorAsync(_arrays, Guid.NewGuid(), isMusic: false, CancellationToken.None));
+        Assert.Null(await CollectionGroupDetailService.ResolveGroupCreatorAsync(_arrays, null, isMusic: false, CancellationToken.None));
     }
 
     [Fact]

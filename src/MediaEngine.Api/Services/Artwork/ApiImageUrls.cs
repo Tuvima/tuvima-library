@@ -1,6 +1,6 @@
 using MediaEngine.Domain;
 
-namespace MediaEngine.Api.Endpoints;
+namespace MediaEngine.Api.Services.Artwork;
 
 /// <summary>
 /// Addresses the Engine hands out for faces. A local picture carries its change marker (<c>?v=</c>) so a

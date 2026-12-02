@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1179 registrations
+# 1189 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -74,7 +74,17 @@ Scoped    MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService -> Me
 Singleton MediaEngine.Api.Services.Canonical.CanonicalCandidateBuilder -> MediaEngine.Api.Services.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Api.Services.CollectionBackfillService -> MediaEngine.Api.Services.CollectionBackfillService
 Singleton MediaEngine.Api.Services.Collections.AlbumTrackManifestService -> MediaEngine.Api.Services.Collections.AlbumTrackManifestService
+Scoped    MediaEngine.Api.Services.Collections.CollectionArtworkService -> MediaEngine.Api.Services.Collections.CollectionArtworkService
+Scoped    MediaEngine.Api.Services.Collections.CollectionAuthoringService -> MediaEngine.Api.Services.Collections.CollectionAuthoringService
+Scoped    MediaEngine.Api.Services.Collections.CollectionBrowseService -> MediaEngine.Api.Services.Collections.CollectionBrowseService
+Scoped    MediaEngine.Api.Services.Collections.CollectionCatalogService -> MediaEngine.Api.Services.Collections.CollectionCatalogService
+Scoped    MediaEngine.Api.Services.Collections.CollectionContentGroupService -> MediaEngine.Api.Services.Collections.CollectionContentGroupService
+Scoped    MediaEngine.Api.Services.Collections.CollectionFieldValueService -> MediaEngine.Api.Services.Collections.CollectionFieldValueService
+Scoped    MediaEngine.Api.Services.Collections.CollectionGroupDetailService -> MediaEngine.Api.Services.Collections.CollectionGroupDetailService
+Scoped    MediaEngine.Api.Services.Collections.CollectionItemService -> MediaEngine.Api.Services.Collections.CollectionItemService
+Scoped    MediaEngine.Api.Services.Collections.CollectionManagementService -> MediaEngine.Api.Services.Collections.CollectionManagementService
 Scoped    MediaEngine.Api.Services.Collections.CollectionPersonalMediaService -> MediaEngine.Api.Services.Collections.CollectionPersonalMediaService
+Scoped    MediaEngine.Api.Services.Collections.CollectionSystemViewService -> MediaEngine.Api.Services.Collections.CollectionSystemViewService
 Singleton MediaEngine.Api.Services.Collections.ListImport.IListSourceFetcher -> factory in MediaEngine.Api.DependencyInjection.TuvimaImportServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.Collections.ListImport.IListSourceFetcher -> factory in MediaEngine.Api.DependencyInjection.TuvimaImportServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.Collections.ListImport.IListSourceFetcher -> factory in MediaEngine.Api.DependencyInjection.TuvimaImportServiceCollectionExtensions
