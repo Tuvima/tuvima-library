@@ -79,6 +79,45 @@ public sealed class LiveTvGuideRepository(IDatabaseConnection database)
             """, new { ids = GuidSql.ToJsonHexArray(channelIds), at = at.ToUniversalTime() }).ToList());
     }
 
+    /// <summary>One guide entry by its id, or null when it has left the window.</summary>
+    public Task<LiveTvGuideEntry?> FindEntryAsync(long id, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        return Task.FromResult(connection.QuerySingleOrDefault<LiveTvGuideEntry>($"SELECT {Fields} FROM live_tv_guide_entries WHERE id = @id;", new { id }));
+    }
+
+    /// <summary>Every program of the given channels that starts in a time span, earliest first, from both origins (the caller picks the origin to trust).</summary>
+    public Task<IReadOnlyList<LiveTvGuideEntry>> ListStartingBetweenAsync(IReadOnlyList<Guid> channelIds, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (channelIds.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<LiveTvGuideEntry>>([]);
+        }
+
+        using var connection = database.CreateConnection();
+        return Task.FromResult<IReadOnlyList<LiveTvGuideEntry>>(connection.Query<LiveTvGuideEntry>(
+            $"""
+            SELECT {Fields} FROM live_tv_guide_entries
+            WHERE channel_id IN (SELECT unhex(value) FROM json_each(@ids)) AND starts_at >= @from AND starts_at < @to
+            ORDER BY starts_at, id;
+            """, new { ids = GuidSql.ToJsonHexArray(channelIds), from = from.ToUniversalTime(), to = to.ToUniversalTime() }).ToList());
+    }
+
+    /// <summary>The program on a channel at a moment (the tuner's own guide first, as everywhere), or null when the guide has nothing for it.</summary>
+    public Task<LiveTvGuideEntry?> FindOnAtAsync(Guid channelId, DateTimeOffset at, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        return Task.FromResult(connection.QueryFirstOrDefault<LiveTvGuideEntry>(
+            $"""
+            SELECT {Fields} FROM live_tv_guide_entries
+            WHERE channel_id = @channelId AND starts_at <= @at AND ends_at > @at
+            ORDER BY CASE origin WHEN 'tuner' THEN 0 ELSE 1 END, starts_at DESC, id LIMIT 1;
+            """, new { channelId, at = at.ToUniversalTime() }));
+    }
+
     public Task<int> CountAsync(Guid sourceId, string origin, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
