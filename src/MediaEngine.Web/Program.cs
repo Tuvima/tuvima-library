@@ -400,6 +400,11 @@ builder.Services.AddScoped(services => new MediaEngine.Web.Services.WatchTogethe
     services.GetRequiredService<IActiveProfileAccessor>(),
     services.GetRequiredService<TimeProvider>()));
 builder.Services.AddScoped<MediaEngine.Web.Services.WatchTogether.WatchTogetherLauncher>();
+// Live TV and recording (spec live-tv-and-dvr WP6): whether Watch shows Live TV at all, the guide window, the player's stream and the Recordings page.
+builder.Services.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvAvailabilityState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvGuideState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvPlayerState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvRecordingsState>();
 builder.Services.AddScoped<IngestionLiveDashboardState>();
 builder.Services.AddScoped<CollectionEditorLauncherService>();
 builder.Services.AddScoped<EditorHost>();

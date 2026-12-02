@@ -1,0 +1,204 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@* A source's channels for managing (spec live-tv-and-dvr WP1): rename a channel, hide or show it and move it up or down the list. Hidden channels
+   stay in the list so they can be brought back. Moving needs the whole list in order, so it is off while a search narrows the list. Channels the
+   guide file had no match for are named under the list, with the Engine's own words about why. *@
+<div class="live-tv-channels" data-live-tv-channels>
+    <div class="live-tv-channels__head">
+        <span class="live-tv-channels__title">@L["LiveTvSettings_ChannelsTitle"]</span>
+        <span class="live-tv-channels__sub">@string.Format(L["LiveTvSettings_ChannelsShown"].Value, Source.VisibleChannelCount, Source.ChannelCount)</span>
+    </div>
+    <AppTextField Label="@L["LiveTvSettings_ChannelsSearch"].Value" Value="@_search" Immediate="false" ValueChanged="SearchAsync" />
+
+    @if (_problem is not null)
+    {
+        <AppAlert Tone="AppUiTone.Warning" Dense="true" data-live-tv-channels-problem>@_problem</AppAlert>
+    }
+
+    @if (_loading)
+    {
+        <AppSkeleton Height="40px" />
+    }
+    else if (_channels.Count == 0)
+    {
+        <p class="live-tv-channels__empty">@L["LiveTvSettings_ChannelsNone"]</p>
+    }
+    else
+    {
+        @for (var index = 0; index < _channels.Count; index++)
+        {
+            var channel = _channels[index];
+            var position = index;
+            <div class="live-tv-channels__row" data-live-tv-channel="@channel.Id">
+                <span class="live-tv-channels__number">@(channel.Number ?? string.Empty)</span>
+                <div class="live-tv-channels__name">
+                    <AppTextField Label="@L["LiveTvSettings_ChannelName"].Value" HideLabel="true" Value="@channel.Name" Immediate="false" MaxLength="80"
+                                  Placeholder="@channel.OriginalName" ValueChanged="@(value => RenameAsync(channel, value))" />
+                    @if (channel.GuideMatch is LiveTvGuideMatchNames.Unmatched)
+                    {
+                        <span class="live-tv-channels__warn">@L["LiveTvSettings_NoGuideMatch"]</span>
+                    }
+                </div>
+                <AppSwitchRow Label="@L["LiveTvSettings_ChannelShown"].Value" Value="@(!channel.IsHidden)"
+                              ValueChanged="@(on => SetHiddenAsync(channel, !on))" Class="live-tv-channels__switch" />
+                <div class="live-tv-channels__move">
+                    <AppIconButton Icon="@AppMaterialIcons.Outlined.ArrowUpward" ButtonStyle="AppButtonStyle.Text" Tooltip="@L["LiveTvSettings_MoveUp"].Value" AriaLabel="@L["LiveTvSettings_MoveUp"].Value"
+                                   Disabled="@(position == 0 || _search.Length > 0)" OnClick="@(() => MoveAsync(position, -1))" />
+                    <AppIconButton Icon="@AppMaterialIcons.Outlined.ArrowDownward" ButtonStyle="AppButtonStyle.Text" Tooltip="@L["LiveTvSettings_MoveDown"].Value" AriaLabel="@L["LiveTvSettings_MoveDown"].Value"
+                                   Disabled="@(position == _channels.Count - 1 || _search.Length > 0)" OnClick="@(() => MoveAsync(position, 1))" />
+                </div>
+            </div>
+        }
+
+        @if (_channels.Count < _total)
+        {
+            <div class="live-tv-channels__more">
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="MoreAsync" data-live-tv-channels-more>@L["LiveTvSettings_ShowMoreChannels"]</AppButton>
+            </div>
+        }
+    }
+
+    @if (Source.UnmatchedChannelCount > 0)
+    {
+        <div class="live-tv-channels__unmatched" data-live-tv-unmatched>
+            <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="ToggleUnmatchedAsync" data-live-tv-unmatched-toggle>
+                @string.Format(L["LiveTvSettings_UnmatchedToggle"].Value, Source.UnmatchedChannelCount)
+            </AppButton>
+            @if (_showUnmatched)
+            {
+                <p class="live-tv-channels__sub">@L["LiveTvSettings_UnmatchedHelp"]</p>
+                @foreach (var channel in _unmatched)
+                {
+                    <span class="live-tv-channels__unmatched-name">@channel.Name</span>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 50;
+
+    [Parameter, EditorRequired] public LiveTvSourceDto Source { get; set; } = default!;
+
+    private readonly List<LiveTvChannelDto> _channels = [];
+    private string _search = string.Empty;
+    private int _total;
+    private bool _loading = true;
+    private string? _problem;
+    private bool _showUnmatched;
+    private List<LiveTvChannelDto> _unmatched = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync(reset: true);
+
+    private Task SearchAsync(string? value)
+    {
+        _search = (value ?? string.Empty).Trim();
+        return LoadAsync(reset: true);
+    }
+
+    private Task MoreAsync() => LoadAsync(reset: false);
+
+    private async Task ToggleUnmatchedAsync()
+    {
+        _showUnmatched = !_showUnmatched;
+        if (!_showUnmatched)
+        {
+            return;
+        }
+
+        var outcome = await Api.GetLiveTvUnmatchedChannelsAsync(Source.Id, 200, 0);
+        if (outcome.IsOk)
+        {
+            _unmatched = outcome.Value?.Items ?? [];
+            _problem = null;
+        }
+        else
+        {
+            _problem = outcome.Message;
+        }
+    }
+
+    private async Task LoadAsync(bool reset)
+    {
+        var outcome = await Api.GetLiveTvSourceChannelsAsync(Source.Id, string.IsNullOrEmpty(_search) ? null : _search, PageSize, reset ? 0 : _channels.Count);
+        if (outcome.IsOk && outcome.Value is { } page)
+        {
+            if (reset)
+            {
+                _channels.Clear();
+            }
+
+            _channels.AddRange(page.Items);
+            _total = page.Total;
+            _problem = null;
+        }
+        else
+        {
+            _problem = outcome.Message;
+        }
+
+        _loading = false;
+    }
+
+    private async Task RenameAsync(LiveTvChannelDto channel, string? value)
+    {
+        var name = (value ?? string.Empty).Trim();
+        // An empty name goes back to the channel's own (the Engine's rule); a name left as it was is not sent.
+        if (name == channel.Name)
+        {
+            return;
+        }
+
+        var outcome = await Api.EditLiveTvChannelsAsync(new EditLiveTvChannelsRequest { Channels = [new EditLiveTvChannelDto { Id = channel.Id, Name = name }] });
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        _problem = null;
+        channel.UserName = name.Length == 0 ? null : name;
+        channel.Name = name.Length == 0 ? channel.OriginalName : name;
+    }
+
+    private async Task SetHiddenAsync(LiveTvChannelDto channel, bool hidden)
+    {
+        var outcome = await Api.EditLiveTvChannelsAsync(new EditLiveTvChannelsRequest { Channels = [new EditLiveTvChannelDto { Id = channel.Id, IsHidden = hidden }] });
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        _problem = null;
+        channel.IsHidden = hidden;
+    }
+
+    private async Task MoveAsync(int position, int step)
+    {
+        var target = position + step;
+        if (target < 0 || target >= _channels.Count)
+        {
+            return;
+        }
+
+        // The loaded channels are the start of the source's list, so putting them first in the new order is the move.
+        var reordered = _channels.ToList();
+        (reordered[position], reordered[target]) = (reordered[target], reordered[position]);
+        var outcome = await Api.ReorderLiveTvChannelsAsync(Source.Id, new ReorderLiveTvChannelsRequest { ChannelIds = reordered.Select(channel => channel.Id).ToList() });
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        _problem = null;
+        _channels.Clear();
+        _channels.AddRange(reordered);
+    }
+}

@@ -419,7 +419,7 @@ public sealed class SettingsNavTests
         Assert.Equal(["Personal", "Library", "Server", "Developer"], groups.Select(group => group.Label));
 
         Assert.Equal(["My profile", "Security & Devices", "Household"], Labels(groups, "personal"));
-        Assert.Equal(["Libraries", "Playback"], Labels(groups, "library"));
+        Assert.Equal(["Libraries", "Playback", "Live TV"], Labels(groups, "library"));
         Assert.Equal(
             ["General", "Users & Households", "Network & Remote Access", "Tools", "Local AI", "Plugins", "Integrations", "Backups", "System"],
             Labels(groups, "server"));

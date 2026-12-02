@@ -1,0 +1,16 @@
+@page "/watch/live-tv/channel/{ChannelId:guid}"
+@namespace MediaEngine.Web.Components.Pages
+@using MediaEngine.Web.Components.LiveTv
+@inject IStringLocalizer<SharedStrings> L
+
+<PageTitle>@L["LiveTv_Title"]</PageTitle>
+
+@* Watching one channel live (spec live-tv-and-dvr WP3, section 4). The player starts the channel through the Engine, ends it when the page is
+   left, and says plainly when every tuner is in use. *@
+<div class="live-tv-player-page" data-live-tv-player-page>
+    <LiveTvPlayer ChannelId="@ChannelId" />
+</div>
+
+@code {
+    [Parameter] public Guid ChannelId { get; set; }
+}

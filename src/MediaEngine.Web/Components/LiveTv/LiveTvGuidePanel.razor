@@ -1,0 +1,300 @@
+@namespace MediaEngine.Web.Components.LiveTv
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.LiveTv
+@using MediaEngine.Web.Services.Theming
+@using MediaEngine.Web.Services.Ui
+@implements IDisposable
+@inject LiveTvGuideState Guide
+@inject LiveTvRecordingsState Recordings
+@inject DeviceContextService Device
+@inject DashboardSessionAccessor Session
+@inject IAppDialogService Dialogs
+@inject NavigationManager Nav
+@inject IStringLocalizer<SharedStrings> L
+
+@* The guide (spec live-tv-and-dvr section 4, mock-ups 6 and 7). Desktop and tablet: time across in half hours, channels down, the program on now
+   highlighted and a dot on what will be recorded. Phone: a list of channels with now and next. Choosing a program shows Watch now and the Record
+   choices. A channel the guide knows nothing about still plays and says "No guide data". *@
+<div class="live-tv-guide" data-live-tv-guide>
+    <div class="live-tv-guide__toolbar">
+        <div class="live-tv-guide__search">
+            <AppSearchField Placeholder="@L["LiveTv_SearchChannels"].Value" Label="@L["LiveTv_SearchChannels"].Value" HideLabel="true"
+                            Value="@_search" ValueChanged="SearchChangedAsync" DebounceInterval="300" />
+        </div>
+        <div class="live-tv-guide__time">
+            @if (!Device.IsPhone)
+            {
+                <AppIconButton Icon="@AppMaterialIcons.Outlined.ChevronLeft" Tooltip="@L["LiveTv_Earlier"].Value" AriaLabel="@L["LiveTv_Earlier"].Value"
+                               OnClick="@(() => Guide.StepAsync(-2))" data-live-tv-earlier />
+            }
+            <AppSelect Options="@TimeOptions" Value="@WindowValue" ValueChanged="TimeChangedAsync" AriaLabel="@L["LiveTv_JumpTo"].Value"
+                       FullWidth="false" Class="live-tv-guide__jump" data-live-tv-jump />
+            @if (!Device.IsPhone)
+            {
+                <AppIconButton Icon="@AppMaterialIcons.Outlined.ChevronRight" Tooltip="@L["LiveTv_Later"].Value" AriaLabel="@L["LiveTv_Later"].Value"
+                               OnClick="@(() => Guide.StepAsync(2))" data-live-tv-later />
+            }
+            @if (!Guide.IsAtNow)
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="@(() => Guide.JumpToNowAsync())" data-live-tv-now>@L["LiveTv_Now"]</AppButton>
+            }
+        </div>
+    </div>
+
+    @if (_note is not null)
+    {
+        <AppAlert Tone="AppUiTone.Info" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _note = null; })" data-live-tv-note>@_note</AppAlert>
+    }
+
+    @if (_selected is { } selected)
+    {
+        <LiveTvProgramCard Program="@selected.Program" ChannelName="@selected.Channel.Name" IsOn="@IsOn(selected.Program)"
+                           CanRecord="@(Recordings.CanRecord && selected.Program.EndsAt > Guide.Now)"
+                           WatchNow="@(() => WatchNow(selected.Channel))" Record="@(scope => RecordAsync(selected, scope))"
+                           Close="@(() => { _selected = null; })" />
+    }
+
+    @if (Guide.Failed)
+    {
+        <AppErrorState Title="@L["LiveTv_GuideCouldNotLoad"].Value" Message="@(Guide.Message ?? L["LiveTv_GuideCouldNotLoadMessage"].Value)"
+                       Retry="@(() => Guide.LoadAsync(Guide.WindowStart, Guide.Search))" />
+    }
+    else if (Guide.Loading && Guide.Rows.Count == 0)
+    {
+        <AppSkeleton />
+    }
+    else if (Guide.Rows.Count == 0)
+    {
+        <AppEmptyState Title="@L["LiveTv_NoChannels"].Value"
+                       Message="@(string.IsNullOrWhiteSpace(Guide.Search) ? L["LiveTv_NoChannelsMessage"].Value : L["LiveTv_NoChannelsFound"].Value)"
+                       Icon="@AppMaterialIcons.Outlined.LiveTv" />
+    }
+    else if (Device.IsPhone)
+    {
+        <ul class="live-tv-guide__list" data-live-tv-guide-list>
+            @foreach (var row in Guide.Rows)
+            {
+                var channel = row.Channel;
+                var now = Around(row, Guide.WindowStart);
+                var next = now is null ? row.Programs.FirstOrDefault(p => p.StartsAt > Guide.WindowStart) : row.Programs.FirstOrDefault(p => p.StartsAt >= now.EndsAt);
+                <li class="live-tv-guide__channel" data-live-tv-channel="@channel.Id">
+                    <div class="live-tv-guide__select" role="button" tabindex="0"
+                         aria-label="@ChannelLabel(channel, now)"
+                         @onclick="@(() => Choose(channel, now ?? next))"
+                         @onkeydown="@(args => KeyChoose(args, channel, now ?? next))">
+                        <span class="live-tv-guide__name">@ChannelName(channel)</span>
+                        @if (now is null && next is null)
+                        {
+                            <span class="live-tv-guide__sub">@L["LiveTv_NoGuideData"]</span>
+                        }
+                        else
+                        {
+                            <span class="live-tv-guide__title">@(now?.Title ?? L["LiveTv_NothingOn"].Value)</span>
+                            <span class="live-tv-guide__sub">@NowNextLine(now, next)</span>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <div class="live-tv-guide__grid" role="grid" aria-label="@L["LiveTv_GuideGrid"].Value" data-live-tv-guide-grid>
+            <div class="live-tv-guide__head" role="row">
+                <span class="live-tv-guide__corner" role="columnheader">@L["LiveTv_Channel"]</span>
+                @foreach (var slot in LiveTvGuideLayout.Slots(Guide.WindowStart, LiveTvGuideState.Slots))
+                {
+                    <span class="live-tv-guide__slot" role="columnheader">@LiveTvText.Time(slot)</span>
+                }
+            </div>
+            @foreach (var row in Guide.Rows)
+            {
+                var channel = row.Channel;
+                var cells = LiveTvGuideLayout.Row(row.Programs, Guide.WindowStart, LiveTvGuideState.Slots, Guide.Now);
+                <div class="live-tv-guide__row" role="row" data-live-tv-channel="@channel.Id">
+                    <span class="live-tv-guide__channelname" role="rowheader">@ChannelName(channel)</span>
+                    @if (LiveTvGuideLayout.HasNoGuide(cells))
+                    {
+                        <span class="live-tv-guide__noguide" role="gridcell" data-live-tv-no-guide>
+                            @L["LiveTv_NoGuideData"]
+                            @if (CanAddGuide)
+                            {
+                                <AppLink Href="/settings/live-tv" Class="live-tv-guide__addguide">@L["LiveTv_AddGuideSource"]</AppLink>
+                            }
+                        </span>
+                    }
+                    else
+                    {
+                        @foreach (var cell in cells)
+                        {
+                            var shown = cell;
+                            @if (shown.Program is null)
+                            {
+                                <span class="@CellClass(shown, false, false)" role="gridcell" aria-hidden="true"></span>
+                            }
+                            else
+                            {
+                                var program = shown.Program;
+                                var recording = IsBooked(channel, program);
+                                <div class="@CellClass(shown, true, recording)" role="gridcell" tabindex="0"
+                                     aria-label="@(program.Title + (recording ? ", " + L["LiveTv_Booked"].Value : string.Empty))"
+                                     data-live-tv-program-cell
+                                     @onclick="@(() => Choose(channel, program))"
+                                     @onkeydown="@(args => KeyChoose(args, channel, program))">
+                                    <span class="live-tv-guide__celltitle">@program.Title</span>
+                                    <span class="live-tv-guide__cellsub">@CellSub(shown, program, recording)</span>
+                                </div>
+                            }
+                        }
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (Guide.CanShowMore && !Guide.Failed)
+    {
+        <div class="live-tv-guide__more">
+            <AppButton ButtonStyle="AppButtonStyle.Outlined" Loading="@Guide.Loading" OnClick="@(() => Guide.ShowMoreAsync())" data-live-tv-more>@L["LiveTv_ShowMore"]</AppButton>
+        </div>
+    }
+</div>
+
+@code {
+    private sealed record Chosen(LiveTvChannelDto Channel, LiveTvProgramDto Program);
+
+    private Chosen? _selected;
+    private string? _note;
+    private string? _search;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Guide.Changed += GuideChanged;
+        Recordings.Changed += GuideChanged;
+        await Task.WhenAll(Guide.LoadAsync(), Recordings.LoadAsync());
+    }
+
+    public void Dispose()
+    {
+        Guide.Changed -= GuideChanged;
+        Recordings.Changed -= GuideChanged;
+    }
+
+    private void GuideChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private bool CanAddGuide => Session.Authority?.EffectiveAdministrator == true && !Device.IsPhone;
+
+    private string WindowValue => Guide.WindowStart.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    // Every half hour from three hours back to a day ahead, so a person can jump to tonight's schedule or look at what just finished.
+    private IReadOnlyList<AppSelectOption> TimeOptions
+    {
+        get
+        {
+            var first = LiveTvGuideLayout.RoundDownToSlot(Guide.Now).AddHours(-3);
+            var options = Enumerable.Range(0, 54)
+                .Select(index => first.AddMinutes(index * LiveTvGuideLayout.SlotMinutes))
+                .Select(moment => new AppSelectOption(moment.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), LiveTvText.DayAndTime(moment, Guide.Now)))
+                .ToList();
+            if (options.All(option => option.Value != WindowValue))
+            {
+                options.Add(new AppSelectOption(WindowValue, LiveTvText.DayAndTime(Guide.WindowStart, Guide.Now)));
+            }
+
+            return options;
+        }
+    }
+
+    private Task TimeChangedAsync(string? value) =>
+        long.TryParse(value, out var seconds) ? Guide.LoadAsync(DateTimeOffset.FromUnixTimeSeconds(seconds), Guide.Search) : Task.CompletedTask;
+
+    private Task SearchChangedAsync(string? value)
+    {
+        _search = value;
+        return Guide.LoadAsync(Guide.WindowStart, value);
+    }
+
+    private static string ChannelName(LiveTvChannelDto channel) =>
+        string.IsNullOrWhiteSpace(channel.Number) ? channel.Name : $"{channel.Number} {channel.Name}";
+
+    private string ChannelLabel(LiveTvChannelDto channel, LiveTvProgramDto? now) =>
+        now is null ? ChannelName(channel) : $"{ChannelName(channel)}, {now.Title}";
+
+    private static LiveTvProgramDto? Around(LiveTvGuideRow row, DateTimeOffset moment) =>
+        row.Programs.FirstOrDefault(program => program.StartsAt <= moment && moment < program.EndsAt);
+
+    private string NowNextLine(LiveTvProgramDto? now, LiveTvProgramDto? next)
+    {
+        var lead = Guide.IsAtNow ? L["LiveTv_Now"].Value : LiveTvText.Time(Guide.WindowStart);
+        return next is null
+            ? lead
+            : string.Format(L["LiveTv_NowThen"].Value, lead, next.Title, LiveTvText.Time(next.StartsAt));
+    }
+
+    private bool IsOn(LiveTvProgramDto program) => program.StartsAt <= Guide.Now && Guide.Now < program.EndsAt;
+
+    private bool IsBooked(LiveTvChannelDto channel, LiveTvProgramDto program) =>
+        Recordings.RecordingNow.Concat(Recordings.Upcoming).Any(item => item.ChannelId == channel.Id && item.ProgramStartsAt == program.StartsAt
+            && item.State is LiveTvRecordingStates.Scheduled or LiveTvRecordingStates.Recording);
+
+    private static string CellClass(LiveTvGuideCell cell, bool program, bool booked) =>
+        $"live-tv-guide__cell is-start-{Math.Clamp(cell.StartSlot, 0, 7)} is-span-{Math.Clamp(cell.SpanSlots, 1, 8)}"
+        + (program ? " live-tv-guide__cell--program" : " live-tv-guide__cell--empty")
+        + (cell.IsNow ? " is-now" : string.Empty)
+        + (booked ? " is-booked" : string.Empty);
+
+    private string CellSub(LiveTvGuideCell cell, LiveTvProgramDto program, bool booked) =>
+        booked ? L["LiveTv_Booked"].Value
+        : cell.IsNow ? string.Format(L["LiveTv_NowEnds"].Value, LiveTvText.Time(program.EndsAt))
+        : LiveTvText.Time(program.StartsAt);
+
+    private void Choose(LiveTvChannelDto channel, LiveTvProgramDto? program)
+    {
+        _selected = program is null ? null : new Chosen(channel, program);
+        if (program is null)
+        {
+            // A channel with nothing in the guide still plays.
+            WatchNow(channel);
+        }
+    }
+
+    private void KeyChoose(KeyboardEventArgs args, LiveTvChannelDto channel, LiveTvProgramDto? program)
+    {
+        if (args.Key is "Enter" or " ")
+        {
+            Choose(channel, program);
+        }
+    }
+
+    private void WatchNow(LiveTvChannelDto channel) => Nav.NavigateTo($"/watch/live-tv/channel/{channel.Id:D}");
+
+    private async Task RecordAsync(Chosen chosen, string scope)
+    {
+        var parameters = new AppDialogParameters<LiveTvRecordDialog>
+        {
+            { dialog => dialog.ChannelId, chosen.Channel.Id },
+            { dialog => dialog.SourceId, chosen.Channel.SourceId },
+            { dialog => dialog.ChannelName, chosen.Channel.Name },
+            { dialog => dialog.Program, chosen.Program },
+            { dialog => dialog.InitialScope, scope },
+        };
+        var reference = await Dialogs.ShowAsync<LiveTvRecordDialog>(
+            string.Empty,
+            parameters,
+            new AppDialogOptions { MaxWidth = AppMaxWidth.Small, FullWidth = true, CloseButton = false, NoHeader = true, CloseOnEscapeKey = true, Sheet = AppDialogSheetMode.PhoneAndTablet });
+        var result = await reference.Result;
+        if (result is not { Canceled: false, Data: ScheduleLiveTvRecordingResponse booked })
+        {
+            return;
+        }
+
+        _note = booked.Note ?? BookedSentence(booked);
+        await Recordings.LoadAsync();
+    }
+
+    private string BookedSentence(ScheduleLiveTvRecordingResponse booked) =>
+        booked.Rule is not null
+            ? string.Format(L["LiveTv_BookedRule"].Value, booked.Rule.Title, booked.Booked, booked.Conflicts)
+            : L["LiveTv_BookedOnce"].Value;
+}
