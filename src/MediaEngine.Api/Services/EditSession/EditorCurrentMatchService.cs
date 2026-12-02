@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
@@ -139,7 +139,7 @@ public sealed class EditorCurrentMatchService(
 
         // A provider's picture is shown through the Engine, never as the provider's own address: TheTVDB through its preview, any other approved
         // provider by a small copy the Engine fetches (the card's cover or album art, v8 D10). The file's own cover is the fallback.
-        var imageUrl = MetadataEndpoints.CreateTvdbPreviewUrl(previews, entityId, launch.WorkId, facts.ImageUrl)
+        var imageUrl = TvdbPreviewUrls.CreateTvdbPreviewUrl(previews, entityId, launch.WorkId, facts.ImageUrl)
             ?? await ProviderPictureAsync(source, facts.ImageUrl, LocalPicture(own) ?? (IsMusic(launch.MediaType) ? LocalPicture(root) : null), ct).ConfigureAwait(false);
         // Nothing from the provider could be shown (no picture saved, a provider that sends none, or one that cannot be fetched): the card shows the
         // picture Library holds for the item, then for its album or show, the same one the editor's header shows, so a match never has an empty cover.

@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Metadata;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaEngine.Api.Tests;
@@ -8,7 +8,7 @@ public sealed class TvdbPreviewUrlTests
     [Fact]
     public void ProviderRelativeBannerUrlIsNormalizedToTheAllowedArtworkHost()
     {
-        var valid = MetadataEndpoints.TryNormalizeTvdbImageUrl(
+        var valid = TvdbPreviewUrls.TryNormalizeTvdbImageUrl(
             "/banners/v4/episode/7979142/screencap/6580af81ebb87.jpg", out var result);
 
         Assert.True(valid);
@@ -27,7 +27,7 @@ public sealed class TvdbPreviewUrlTests
     [InlineData("ftp://artworks.thetvdb.com/banners/episode/still.jpg")]
     public void UnsafeOrUnsupportedImageUrlsAreRejected(string imageUrl)
     {
-        Assert.False(MetadataEndpoints.TryNormalizeTvdbImageUrl(imageUrl, out _));
+        Assert.False(TvdbPreviewUrls.TryNormalizeTvdbImageUrl(imageUrl, out _));
     }
 
     [Fact]
@@ -37,9 +37,9 @@ public sealed class TvdbPreviewUrlTests
         var entityId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
 
-        var relativePreview = MetadataEndpoints.CreateTvdbPreviewUrl(cache, entityId, ownerId,
+        var relativePreview = TvdbPreviewUrls.CreateTvdbPreviewUrl(cache, entityId, ownerId,
             "/banners/v4/episode/7979142/screencap/6580af81ebb87.jpg");
-        var missingPreview = MetadataEndpoints.CreateTvdbPreviewUrl(cache, entityId, ownerId, null);
+        var missingPreview = TvdbPreviewUrls.CreateTvdbPreviewUrl(cache, entityId, ownerId, null);
 
         Assert.Matches($"^/metadata/{entityId:D}/tvdb-match/previews/[0-9a-f]{{32}}$", relativePreview);
         Assert.Null(missingPreview);

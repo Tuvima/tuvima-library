@@ -10,6 +10,7 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Api.Services.Metadata;
 using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
+using static MediaEngine.Api.Services.Metadata.TvdbShowOrderRules;
 
 namespace MediaEngine.Api.Endpoints;
 
