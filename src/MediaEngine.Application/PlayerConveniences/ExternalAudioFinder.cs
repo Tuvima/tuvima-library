@@ -19,8 +19,19 @@ public static class ExternalAudioFinder
 
     private static readonly IReadOnlyDictionary<string, string> Extensions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        [".ac3"] = "ac3", [".eac3"] = "eac3", [".ec3"] = "eac3", [".dts"] = "dts", [".thd"] = "truehd", [".aac"] = "aac", [".m4a"] = "aac",
-        [".mka"] = "aac", [".flac"] = "flac", [".mp3"] = "mp3", [".opus"] = "opus", [".ogg"] = "vorbis", [".wav"] = "pcm",
+        [".ac3"] = "ac3",
+        [".eac3"] = "eac3",
+        [".ec3"] = "eac3",
+        [".dts"] = "dts",
+        [".thd"] = "truehd",
+        [".aac"] = "aac",
+        [".m4a"] = "aac",
+        [".mka"] = "aac",
+        [".flac"] = "flac",
+        [".mp3"] = "mp3",
+        [".opus"] = "opus",
+        [".ogg"] = "vorbis",
+        [".wav"] = "pcm",
     };
 
     public static bool IsAudioExtension(string extension) => Extensions.ContainsKey(extension);

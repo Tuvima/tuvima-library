@@ -4,6 +4,8 @@ using MediaEngine.Web.Components.Player;
 using MediaEngine.Web.Components.Shared;
 using MediaEngine.Web.Services.Playback;
 using MediaEngine.Web.Tests.Support;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
 namespace MediaEngine.Web.Tests;
@@ -184,7 +186,7 @@ public sealed class PlayerConveniencesTests : AsyncBunitContext
         var cut = Render<AudioSubtitlesConveniences>(parameters => parameters
             .Add(c => c.HasSubtitles, true)
             .Add(c => c.OffsetSeconds, 0.3)
-            .Add(c => c.OnNudge, Microsoft.AspNetCore.Components.EventCallback.Factory.Create<int>(this, step => steps.Add(step))));
+            .Add(c => c.OnNudge, EventCallback.Factory.Create<int>(this, step => steps.Add(step))));
 
         await cut.InvokeAsync(() => cut.Find("[data-asc-nudge=earlier]").Click());
         await cut.InvokeAsync(() => cut.Find("[data-asc-nudge=later]").Click());
@@ -215,7 +217,7 @@ public sealed class PlayerConveniencesTests : AsyncBunitContext
         var cut = Render<AudioSubtitlesConveniences>(parameters => parameters
             .Add(c => c.CanUseForShow, true)
             .Add(c => c.ShowChoiceSaved, false)
-            .Add(c => c.UseForShowChanged, Microsoft.AspNetCore.Components.EventCallback.Factory.Create<bool>(this, value => chosen = value)));
+            .Add(c => c.UseForShowChanged, EventCallback.Factory.Create<bool>(this, value => chosen = value)));
 
         await cut.InvokeAsync(() => cut.Find("[data-asc-use-for-show] input[role=switch]").Change(true));
 
@@ -228,10 +230,10 @@ public sealed class PlayerConveniencesTests : AsyncBunitContext
         TrackRename? renamed = null;
         var cut = Render<AudioSubtitlesConveniences>(parameters => parameters
             .Add(c => c.RenameTargets, [new TrackRenameTarget(PlaybackTrackKinds.Audio, "a:1", "English, 5.1", false)])
-            .Add(c => c.OnRename, Microsoft.AspNetCore.Components.EventCallback.Factory.Create<TrackRename>(this, value => renamed = value)));
+            .Add(c => c.OnRename, EventCallback.Factory.Create<TrackRename>(this, value => renamed = value)));
 
         await cut.InvokeAsync(() => cut.Find("[data-asc-rename] select").Change("audio|a:1"));
-        await cut.InvokeAsync(() => cut.Find("[data-asc-rename] input[type=text]").Change("Director talk"));
+        await cut.InvokeAsync(() => cut.Find("[data-asc-rename] input[type=text]").Input("Director talk"));
         await cut.InvokeAsync(() => cut.Find("[data-asc-rename-save]").Click());
 
         Assert.Equal(new TrackRename(PlaybackTrackKinds.Audio, "a:1", "Director talk"), renamed);
@@ -244,11 +246,37 @@ public sealed class PlayerConveniencesTests : AsyncBunitContext
         TrackRename? renamed = null;
         var cut = Render<AudioSubtitlesConveniences>(parameters => parameters
             .Add(c => c.RenameTargets, [new TrackRenameTarget(PlaybackTrackKinds.Subtitle, "s:3", "My name", true)])
-            .Add(c => c.OnRename, Microsoft.AspNetCore.Components.EventCallback.Factory.Create<TrackRename>(this, value => renamed = value)));
+            .Add(c => c.OnRename, EventCallback.Factory.Create<TrackRename>(this, value => renamed = value)));
 
         await cut.InvokeAsync(() => cut.Find("[data-asc-rename] select").Change("subtitle|s:3"));
         await cut.InvokeAsync(() => cut.Find("[data-asc-rename-reset]").Click());
 
         Assert.Equal(new TrackRename(PlaybackTrackKinds.Subtitle, "s:3", null), renamed);
+    }
+
+    // ---- The look of the subtitles, for this show only ----
+
+    [Fact]
+    public void TheThisShowOnlySwitch_IsOfferedOnlyWhenTheTitleHasAShow()
+    {
+        var without = Render<SubtitleAppearanceView>(parameters => parameters.Add(c => c.Look, new SubtitleLanguageSettingsDto()).Add(c => c.CanThisShowOnly, false));
+        var with = Render<SubtitleAppearanceView>(parameters => parameters.Add(c => c.Look, new SubtitleLanguageSettingsDto()).Add(c => c.CanThisShowOnly, true));
+
+        Assert.Empty(without.FindAll("[data-sav-this-show-only]"));
+        Assert.Single(with.FindAll("[data-sav-this-show-only]"));
+    }
+
+    [Fact]
+    public async Task TheThisShowOnlySwitch_ReportsTheNewChoice()
+    {
+        bool? chosen = null;
+        var cut = Render<SubtitleAppearanceView>(parameters => parameters
+            .Add(c => c.Look, new SubtitleLanguageSettingsDto())
+            .Add(c => c.CanThisShowOnly, true)
+            .Add(c => c.ThisShowOnlyChanged, EventCallback.Factory.Create<bool>(this, value => chosen = value)));
+
+        await cut.InvokeAsync(() => cut.Find("[data-sav-this-show-only] input[role=switch]").Change(true));
+
+        Assert.True(chosen);
     }
 }

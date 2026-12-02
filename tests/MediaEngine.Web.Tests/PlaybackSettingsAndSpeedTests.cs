@@ -274,12 +274,12 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task PlaybackSettings_SkipBackOffersFiveTenFifteenAndThirtySecondsAndSkipForwardTenThirtySixtyAndNinety()
+    public async Task PlaybackSettings_SkipBackOffersFiveTenFifteenAndThirtySecondsAndSkipForwardTenFifteenThirtyAndSixty()
     {
         var cut = await OpenSettingsAsync(PlaybackBarMedia.Movie);
 
         Assert.Equal(["5", "10", "15", "30"], cut.FindAll("[data-psp-row='skip-back'] option").Select(option => option.GetAttribute("value")));
-        Assert.Equal(["10", "30", "60", "90"], cut.FindAll("[data-psp-row='skip-forward'] option").Select(option => option.GetAttribute("value")));
+        Assert.Equal(["10", "15", "30", "60"], cut.FindAll("[data-psp-row='skip-forward'] option").Select(option => option.GetAttribute("value")));
         Assert.Equal("10", cut.Find("[data-psp-row='skip-back'] select").GetAttribute("value"));
         Assert.Equal("30", cut.Find("[data-psp-row='skip-forward'] select").GetAttribute("value"));
     }
@@ -976,7 +976,7 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
 
     [Theory]
     [InlineData(true, PlaybackSkipDirection.Back, new[] { 5, 10, 15, 30 })]
-    [InlineData(true, PlaybackSkipDirection.Forward, new[] { 10, 30, 60, 90 })]
+    [InlineData(true, PlaybackSkipDirection.Forward, new[] { 10, 15, 30, 60 })]
     [InlineData(false, PlaybackSkipDirection.Back, new[] { 10, 15, 30 })]
     [InlineData(false, PlaybackSkipDirection.Forward, new[] { 15, 30, 60 })]
     public void SkipChoices_OfferExactlyTheLengthsTheEngineAcceptsForEachMedia(bool video, PlaybackSkipDirection direction, int[] expected)

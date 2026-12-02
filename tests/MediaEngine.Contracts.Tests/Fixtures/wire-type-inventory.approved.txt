@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1614; api=0; web-client=56
+# scopes: contracts=1625; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -9358,6 +9358,14 @@
   PlaybackRequestVersion: System.Int64 | json=playbackRequestVersion | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"mode":"sample","chosenMinutes":7,"deadlineUtc":"2025-01-02T03:04:05+00:00","timerGeneration":7,"profileId":"11111111-2222-3333-4444-555555555555","workId":"11111111-2222-3333-4444-555555555555","timerSessionId":"11111111-2222-3333-4444-555555555555","originAssetId":"11111111-2222-3333-4444-555555555555","originChapterIndex":7,"targetAssetId":"11111111-2222-3333-4444-555555555555","targetChapterIndex":7,"targetChapterTitle":"sample","targetEndSeconds":7,"boundAssetId":"11111111-2222-3333-4444-555555555555","playbackRequestVersion":7}
 
+[contracts] MediaEngine.Contracts.Playback.AutoSkipModesDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Intro: System.String | json=intro | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Credits: System.String | json=credits | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Recap: System.String | json=recap | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Commercials: System.String | json=commercials | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"intro":"sample","credits":"sample","recap":"sample","commercials":"sample"}
+
 [contracts] MediaEngine.Contracts.Playback.BookmarkPackChapterDto
   kind=class | converter=default | number-handling=default | unmapped=default
   Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -9925,6 +9933,22 @@
   RoomId: System.Guid? | json=roomId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"connectionPath":"sample","remoteConnectivityProvider":"sample","estimatedBandwidthMbps":7,"latencyMs":7,"roomId":"11111111-2222-3333-4444-555555555555"}
 
+[contracts] MediaEngine.Contracts.Playback.PlaybackConveniencesDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  AssetId: System.Guid | json=asset_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ShowId: System.Guid? | json=show_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AudioLanguage: System.String | json=audio_language | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SubtitleLanguage: System.String | json=subtitle_language | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  LanguageSource: System.String | json=language_source | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ShowChoiceSaved: System.Boolean | json=show_choice_saved | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | json=style | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  StyleIsShowOnly: System.Boolean | json=style_is_show_only | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SubtitleOffsetSeconds: System.Double | json=subtitle_offset_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AutoSkip: MediaEngine.Contracts.Playback.AutoSkipModesDto | json=auto_skip | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AutoSkipNoticeSeconds: System.Double | json=auto_skip_notice_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  TrackNames: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.TrackNameDto> | json=track_names | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"asset_id":"11111111-2222-3333-4444-555555555555","show_id":"11111111-2222-3333-4444-555555555555","audio_language":"sample","subtitle_language":"sample","language_source":"sample","show_choice_saved":true,"style":null,"style_is_show_only":true,"subtitle_offset_seconds":7,"auto_skip":null,"auto_skip_notice_seconds":7,"track_names":[]}
+
 [contracts] MediaEngine.Contracts.Playback.PlaybackDiagnosticsDto
   kind=class | converter=default | number-handling=default | unmapped=default
   FFmpegAvailable: System.Boolean | json=fFmpegAvailable | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -10063,7 +10087,10 @@
   IsPicture: System.Boolean | json=isPicture | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   IsEmbedded: System.Boolean | json=isEmbedded | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   StreamIndex: System.Int32? | json=streamIndex | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"index":7,"language":"sample","codec":"sample","displayName":"sample","isDefault":true,"isForced":true,"deliveryUrl":"sample","title":"sample","isHearingImpaired":true,"isPicture":true,"isEmbedded":true,"streamIndex":7}
+  Key: System.String | json=key | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  PlainName: System.String | json=plainName | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  CustomName: System.String | json=customName | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"index":7,"language":"sample","codec":"sample","displayName":"sample","isDefault":true,"isForced":true,"deliveryUrl":"sample","title":"sample","isHearingImpaired":true,"isPicture":true,"isEmbedded":true,"streamIndex":7,"key":"sample","plainName":"sample","customName":"sample"}
 
 [contracts] MediaEngine.Contracts.Playback.PlaybackTechnicalInfoDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10095,7 +10122,12 @@
   IsDefault: System.Boolean | json=isDefault | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Channels: System.Int32? | json=channels | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   BitrateKbps: System.Int32? | json=bitrateKbps | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"index":7,"kind":"sample","language":"sample","codec":"sample","displayName":"sample","isDefault":true,"channels":7,"bitrateKbps":7}
+  Role: System.String | json=role | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  IsExternal: System.Boolean | json=isExternal | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Key: System.String | json=key | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  PlainName: System.String | json=plainName | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  CustomName: System.String | json=customName | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"index":7,"kind":"sample","language":"sample","codec":"sample","displayName":"sample","isDefault":true,"channels":7,"bitrateKbps":7,"role":"sample","isExternal":true,"key":"sample","plainName":"sample","customName":"sample"}
 
 [contracts] MediaEngine.Contracts.Playback.PlayerCapabilitiesDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10385,6 +10417,13 @@
   message: System.String | json=message | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"operation_id":"11111111-2222-3333-4444-555555555555","asset_id":"11111111-2222-3333-4444-555555555555","enrichment_type":"sample","refreshed":true,"status":"sample","before_count":7,"after_count":7,"track_id":"11111111-2222-3333-4444-555555555555","message":"sample"}
 
+[contracts] MediaEngine.Contracts.Playback.SaveShowPlaybackChoiceRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  AudioLanguage: System.String | json=audio_language | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SubtitleLanguage: System.String | json=subtitle_language | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | json=style | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"audio_language":"sample","subtitle_language":"sample","style":null}
+
 [contracts] MediaEngine.Contracts.Playback.ScrubPreviewIndexDto
   kind=class | converter=default | number-handling=default | unmapped=default
   Version: System.Int32 | json=version | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -10405,12 +10444,32 @@
   FfmpegAvailable: System.Boolean | json=ffmpegAvailable | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"enabled":true,"bytesUsed":7,"ffmpegAvailable":true}
 
+[contracts] MediaEngine.Contracts.Playback.SetSubtitleOffsetRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  OffsetSeconds: System.Double | json=offset_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"offset_seconds":7}
+
+[contracts] MediaEngine.Contracts.Playback.SetTrackNameRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Kind: System.String | json=kind | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Key: System.String | json=key | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Name: System.String | json=name | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"kind":"sample","key":"sample","name":"sample"}
+
 [contracts] MediaEngine.Contracts.Playback.SetVideoOptionRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   Id: System.String | json=id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Value: System.String | json=value | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Browser: System.String | json=browser | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"id":"sample","value":"sample","browser":"sample"}
+
+[contracts] MediaEngine.Contracts.Playback.ShowPlaybackChoiceDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ShowId: System.Guid | json=show_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AudioLanguage: System.String | json=audio_language | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SubtitleLanguage: System.String | json=subtitle_language | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | json=style | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"show_id":"11111111-2222-3333-4444-555555555555","audio_language":"sample","subtitle_language":"sample","style":null}
 
 [contracts] MediaEngine.Contracts.Playback.StopUnwatchedResultDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10435,6 +10494,35 @@
   SubtitleBackgroundColor: System.String | json=subtitleBackgroundColor | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SubtitleBackgroundOpacity: System.Int32 | json=subtitleBackgroundOpacity | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"defaultSubtitleLanguage":"sample","alternateSubtitleLanguages":[],"lyricsLanguage":"sample","forcedSubtitlesMode":"sample","audioLanguage":"sample","subtitleSize":"sample","subtitleBackground":true,"subtitlePosition":"sample","subtitleStyle":"sample","subtitleFont":"sample","subtitleShadow":true,"subtitleColor":"sample","subtitleTextOpacity":7,"subtitleBackgroundColor":"sample","subtitleBackgroundOpacity":7}
+
+[contracts] MediaEngine.Contracts.Playback.SubtitleOffsetDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  AssetId: System.Guid | json=asset_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  OffsetSeconds: System.Double | json=offset_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"asset_id":"11111111-2222-3333-4444-555555555555","offset_seconds":7}
+
+[contracts] MediaEngine.Contracts.Playback.SubtitleStyleDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Size: System.String | json=size | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Color: System.String | json=color | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BackgroundColor: System.String | json=background_color | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BackgroundOpacity: System.Int32 | json=background_opacity | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Position: System.String | json=position | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"size":"sample","color":"sample","background_color":"sample","background_opacity":7,"position":"sample"}
+
+[contracts] MediaEngine.Contracts.Playback.SubtitleSyncRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Track: System.String | json=track | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReferenceTrack: System.String | json=reference_track | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"track":"sample","reference_track":"sample"}
+
+[contracts] MediaEngine.Contracts.Playback.SubtitleSyncResultDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Synced: System.Boolean | json=synced | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  OffsetSeconds: System.Double | json=offset_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  MatchedLines: System.Int32 | json=matched_lines | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Message: System.String | json=message | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"synced":true,"offset_seconds":7,"matched_lines":7,"message":"sample"}
 
 [contracts] MediaEngine.Contracts.Playback.TextTrackAlternativeDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10516,6 +10604,13 @@
   status: System.String | json=status | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"asset_id":"11111111-2222-3333-4444-555555555555","kind":"sample","status":"sample"}
 
+[contracts] MediaEngine.Contracts.Playback.TrackNameDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Kind: System.String | json=kind | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Key: System.String | json=key | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Name: System.String | json=name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"kind":"sample","key":"sample","name":"sample"}
+
 [contracts] MediaEngine.Contracts.Playback.UpdateAudiobookBookmarkRequestDto
   kind=class | converter=default | number-handling=default | unmapped=default
   Label: System.String | json=label | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -10596,7 +10691,11 @@
   MobileDataVideoQuality: System.String | json=mobileDataVideoQuality | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ConvertOnlyWhenNeeded: System.Boolean | json=convertOnlyWhenNeeded | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   AllowHdr: System.Boolean | json=allowHdr | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"defaultPlaybackSpeed":7,"skipBackSeconds":7,"skipForwardSeconds":7,"autoplayNextEpisode":true,"continueFromCredits":true,"preferHeroBanners":true,"rememberPerTitlePlaybackSpeed":true,"preferredVideoQuality":"sample","mobileDataVideoQuality":"sample","convertOnlyWhenNeeded":true,"allowHdr":true}
+  AutoSkipIntro: System.String | json=autoSkipIntro | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AutoSkipCredits: System.String | json=autoSkipCredits | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AutoSkipRecap: System.String | json=autoSkipRecap | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AutoSkipCommercials: System.String | json=autoSkipCommercials | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"defaultPlaybackSpeed":7,"skipBackSeconds":7,"skipForwardSeconds":7,"autoplayNextEpisode":true,"continueFromCredits":true,"preferHeroBanners":true,"rememberPerTitlePlaybackSpeed":true,"preferredVideoQuality":"sample","mobileDataVideoQuality":"sample","convertOnlyWhenNeeded":true,"allowHdr":true,"autoSkipIntro":"sample","autoSkipCredits":"sample","autoSkipRecap":"sample","autoSkipCommercials":"sample"}
 
 [contracts] MediaEngine.Contracts.Plugins.DiscoverUniverseLoreSourcesRequest
   kind=class | converter=default | number-handling=default | unmapped=default
