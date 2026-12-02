@@ -18,10 +18,6 @@ public sealed class ShellServicesShrinkGuardrailTests
     // allowed only until they move into the Application module; this second list may only get shorter and never takes a new line.
     private static readonly int[] AddedByOtherThreadsCountChain = [21];
 
-    private static string AddedByOtherThreadsPath => Path.Combine(SourceTree.Root, "tests", "MediaEngine.Application.Tests", "shell-services-added-by-other-threads.txt");
-
-    private static string BaselinePath => Path.Combine(SourceTree.Root, "tests", "MediaEngine.Application.Tests", "shell-services-baseline.txt");
-
     [Fact]
     public void NoNewFile_IsAddedToTheShellsServicesFolder()
     {
@@ -86,6 +82,14 @@ public sealed class ShellServicesShrinkGuardrailTests
     }
 
     [Fact]
+    public void OnlyTheNamedFolders_AreFolderExceptions()
+    {
+        Assert.Equal(
+            ShellServiceLists.AllowedExceptionFolders.OrderBy(folder => folder, StringComparer.Ordinal).ToList(),
+            ExceptionFolders().OrderBy(folder => folder, StringComparer.Ordinal).ToList());
+    }
+
+    [Fact]
     public void TheRecordedCountChain_OnlyGoesDown()
     {
         var rising = RecordedFileCountChain.Zip(RecordedFileCountChain.Skip(1), (older, newer) => newer > older).Any(rose => rose);
@@ -103,16 +107,9 @@ public sealed class ShellServicesShrinkGuardrailTests
 
     private static List<string> Present() => SourceTree.CsFiles(SourceTree.ShellServices).Select(file => file.Relative).ToList();
 
-    // Lines of the second list that end in "/" name a whole folder that is allowed whether or not its files exist yet (built concurrently
-    // by another thread, to be moved by the health pass); they never go stale and are not counted. Every other line is one file.
-    private static List<string> ExceptionFolders() => ReadList(AddedByOtherThreadsPath).Where(line => line.EndsWith('/')).ToList();
+    private static List<string> ListedAsAddedByOtherThreads() => ShellServiceLists.AddedByOtherThreads();
 
-    private static List<string> ListedAsAddedByOtherThreads() => ReadList(AddedByOtherThreadsPath).Where(line => !line.EndsWith('/')).ToList();
+    private static List<string> ExceptionFolders() => ShellServiceLists.ExceptionFolders();
 
-    private static List<string> Listed() => ReadList(BaselinePath);
-
-    private static List<string> ReadList(string path) => File.ReadAllLines(path)
-        .Select(line => line.Trim())
-        .Where(line => line.Length > 0 && !line.StartsWith('#'))
-        .ToList();
+    private static List<string> Listed() => ShellServiceLists.Baseline();
 }

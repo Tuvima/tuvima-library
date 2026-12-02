@@ -86,7 +86,10 @@ public sealed class ShellSeamsRatchetGuardrailTests
         Assert.True(rising.Count == 0, "A ceiling was raised (or its chain is empty); a chain only ever goes down: " + string.Join("; ", rising));
     }
 
+    // The folder exceptions of the shrink list (code other threads built concurrently, not yet moved) are not counted, so merging them
+    // never raises a ceiling; the files on the LiveTv list are counted like any other shell file.
     private static List<string> Naming(Regex pattern) => SourceTree.CsFiles(SourceTree.ShellServices)
+        .Where(file => !ShellServiceLists.ExceptionFolders().Any(folder => file.Relative.StartsWith(folder, StringComparison.Ordinal)))
         .Where(file => pattern.IsMatch(SourceTree.WithoutCommentsAndQuotedText(File.ReadAllText(file.FullPath))))
         .Select(file => file.Relative)
         .ToList();
