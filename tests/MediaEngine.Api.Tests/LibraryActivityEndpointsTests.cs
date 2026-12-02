@@ -7,6 +7,8 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

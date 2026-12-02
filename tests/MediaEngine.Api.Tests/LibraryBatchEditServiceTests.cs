@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Services.BatchEdit;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Constants;

@@ -7,6 +7,7 @@ using MediaEngine.Api.Services.LocalAssets.Intake;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Capabilities;
 using MediaEngine.Domain.Contracts;
