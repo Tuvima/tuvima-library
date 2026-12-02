@@ -22,15 +22,18 @@ public enum TuvimaIdCallOutcome
     /// <summary>The link record is here but the server's key is not (a restore without keys). Nothing was sent.</summary>
     NeedsLinkAgain,
 
-    /// <summary>Tuvima ID said the server's client no longer exists (<c>invalid_client</c> twice). The local link and key were removed: "Unlinked from Tuvima ID".</summary>
+    /// <summary>Tuvima ID said the server's client no longer exists (<c>invalid_client</c> twice). The link is marked "Unlinked from Tuvima ID"; the key is kept until the owner unlinks here or links again.</summary>
     UnlinkedByTuvimaId,
+
+    /// <summary>Tuvima ID refused the server's assertion and its clock differs from this computer's by more than a minute, so the refusal is put down to the clock. The link is left as it is.</summary>
+    ClockOff,
 
     /// <summary>Tuvima ID could not be reached, or sent an answer that cannot be used.</summary>
     Unreachable,
 }
 
 /// <summary>The answer to one call. <see cref="Body"/> is Tuvima ID's text, or null when it sent none.</summary>
-public sealed record TuvimaIdCallResult(TuvimaIdCallOutcome Outcome, int StatusCode = 0, string? Body = null)
+public sealed record TuvimaIdCallResult(TuvimaIdCallOutcome Outcome, int StatusCode = 0, string? Body = null, DateTimeOffset? ServerDate = null)
 {
     /// <summary>The call was answered with a 2xx status.</summary>
     public bool Succeeded => Outcome == TuvimaIdCallOutcome.Completed && StatusCode is >= 200 and < 300;
@@ -68,8 +71,11 @@ public sealed class TuvimaIdServerClient(
     private const int DefaultTokenSeconds = 900;
     private static readonly TimeSpan Skew = TimeSpan.FromSeconds(30);
 
+    /// <summary>The most this computer's clock may differ from Tuvima ID's (its <c>Date</c> header) before a refusal is put down to the clock.</summary>
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(60);
+
     // One token request at a time, and none while the key is being rotated: a request signed with the old key a moment after Tuvima ID
-    // accepted the new one would look like "unlinked".
+    // accepted the new one would look like "unlinked". The key is read again inside this gate, never before it.
     private readonly SemaphoreSlim _tokenGate = new(1, 1);
     private string? _token;
     private string? _tokenFor;
@@ -86,21 +92,72 @@ public sealed class TuvimaIdServerClient(
     public Task<TuvimaIdCallResult> DeleteAsync(string path, CancellationToken ct = default) => SendAsync(HttpMethod.Delete, path, null, ct, gateHeld: false);
 
     /// <summary>
-    /// Key rotation (contract 3.4): asks Tuvima ID to accept <paramref name="newKey"/>'s public half, authenticated with the current key, and runs
-    /// <paramref name="swap"/> only when Tuvima ID answered 204. No other call or token request runs in between.
+    /// Key rotation (contract 3.4), made safe against a crash or a lost answer. While no other call or token request runs:
+    /// <list type="number">
+    /// <item>a key left pending by an earlier rotation that did not finish is settled first (a token request finds which key Tuvima ID holds);</item>
+    /// <item><paramref name="newKey"/> is saved as the pending key BEFORE Tuvima ID is asked to accept it;</item>
+    /// <item>on 204 the pending key becomes the current key (the record first, the key file second, so a crash in between is finished by the next read);</item>
+    /// <item>on a definite refusal (400 <c>bad_key</c> and the like) the pending key is discarded; when no answer came (or a 5xx), it is kept so the next call settles which key Tuvima ID holds.</item>
+    /// </list>
     /// </summary>
-    internal async Task<TuvimaIdCallResult> RotateKeyAsync(ECDsa newKey, Func<CancellationToken, Task> swap, CancellationToken ct)
+    internal async Task<TuvimaIdCallResult> RotateKeyAsync(ECDsa newKey, CancellationToken ct)
     {
+        var settings = configuration.Current;
+        if (!settings.IsEnabled)
+        {
+            return new TuvimaIdCallResult(TuvimaIdCallOutcome.ComingSoon);
+        }
+
         await _tokenGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var result = await SendAsync(HttpMethod.Post, "me/keys", new JsonObject { ["publicKey"] = TuvimaIdJose.PublicJwk(newKey) }, ct, gateHeld: true).ConfigureAwait(false);
-            if (result is { Outcome: TuvimaIdCallOutcome.Completed, StatusCode: 204 })
+            bool unsettled;
+            using (var local = await store.ReadAsync(ct).ConfigureAwait(false))
             {
-                await swap(ct).ConfigureAwait(false);
-                InvalidateToken();
+                if (local.Record is not { IsLinked: true })
+                {
+                    return new TuvimaIdCallResult(TuvimaIdCallOutcome.NotLinked);
+                }
+
+                if (local.Key is null)
+                {
+                    return new TuvimaIdCallResult(TuvimaIdCallOutcome.NeedsLinkAgain);
+                }
+
+                unsettled = local.PendingKey is not null;
             }
 
+            var found = await discovery.GetAsync(ct).ConfigureAwait(false);
+            if (found.Endpoints is not { } endpoints)
+            {
+                return new TuvimaIdCallResult(TuvimaIdCallOutcome.Unreachable);
+            }
+
+            var target = Below(endpoints.ServersApi, "me/keys");
+            var token = await GetTokenAsync(endpoints, settings.ClientId, gateHeld: true, forceNew: unsettled, ct).ConfigureAwait(false);
+            if (token.Failure is { } failure)
+            {
+                return failure;
+            }
+
+            await store.SavePendingKeyAsync(newKey, ct).ConfigureAwait(false);
+            var result = await SendOnceAsync(HttpMethod.Post, target, token.Value!, new JsonObject { ["publicKey"] = TuvimaIdJose.PublicJwk(newKey) }, ct).ConfigureAwait(false);
+            if (result is { Outcome: TuvimaIdCallOutcome.Completed, StatusCode: 204 })
+            {
+                // Tuvima ID holds the new key. Finishing is a small local step, so it is not abandoned half way if the caller gives up now.
+                await store.PromotePendingKeyAsync(newKey, CancellationToken.None).ConfigureAwait(false);
+                InvalidateToken();
+                return result;
+            }
+
+            InvalidateToken();
+            if (result.Outcome != TuvimaIdCallOutcome.Completed || result.StatusCode >= 500)
+            {
+                // No clear answer: Tuvima ID may or may not have taken the key, so the pending key stays until a token request settles it.
+                return result;
+            }
+
+            await store.DiscardPendingKeyAsync(CancellationToken.None).ConfigureAwait(false);
             return result;
         }
         finally
@@ -117,15 +174,18 @@ public sealed class TuvimaIdServerClient(
             return new TuvimaIdCallResult(TuvimaIdCallOutcome.ComingSoon);
         }
 
-        using var local = await store.ReadAsync(ct).ConfigureAwait(false);
-        if (local.Record is not { IsLinked: true } record)
+        // A first look, only so that nothing at all is sent while unlinked or without a key. The key that signs is read again inside the token gate.
+        using (var local = await store.ReadAsync(ct).ConfigureAwait(false))
         {
-            return new TuvimaIdCallResult(TuvimaIdCallOutcome.NotLinked);
-        }
+            if (local.Record is not { IsLinked: true })
+            {
+                return new TuvimaIdCallResult(TuvimaIdCallOutcome.NotLinked);
+            }
 
-        if (local.Key is null)
-        {
-            return new TuvimaIdCallResult(TuvimaIdCallOutcome.NeedsLinkAgain);
+            if (local.Key is null)
+            {
+                return new TuvimaIdCallResult(TuvimaIdCallOutcome.NeedsLinkAgain);
+            }
         }
 
         var found = await discovery.GetAsync(ct).ConfigureAwait(false);
@@ -137,7 +197,7 @@ public sealed class TuvimaIdServerClient(
         var target = Below(endpoints.ServersApi, path);
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var token = await GetTokenAsync(local.Key, record.ClientId!, endpoints, settings.ClientId, gateHeld, forceNew: attempt > 0, ct).ConfigureAwait(false);
+            var token = await GetTokenAsync(endpoints, settings.ClientId, gateHeld, forceNew: attempt > 0, ct).ConfigureAwait(false);
             if (token.Failure is { } failure)
             {
                 return failure;
@@ -171,7 +231,7 @@ public sealed class TuvimaIdServerClient(
             var client = httpClients.CreateClient(TuvimaIdHttp.ClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            return new TuvimaIdCallResult(TuvimaIdCallOutcome.Completed, (int)response.StatusCode, string.IsNullOrEmpty(text) ? null : text);
+            return new TuvimaIdCallResult(TuvimaIdCallOutcome.Completed, (int)response.StatusCode, string.IsNullOrEmpty(text) ? null : text, response.Headers.Date);
         }
         catch (HttpRequestException ex)
         {
@@ -187,8 +247,7 @@ public sealed class TuvimaIdServerClient(
 
     private readonly record struct Token(string? Value, TuvimaIdCallResult? Failure);
 
-    private async Task<Token> GetTokenAsync(
-        ECDsa key, string serverClientId, TuvimaIdEndpoints endpoints, string appClientId, bool gateHeld, bool forceNew, CancellationToken ct)
+    private async Task<Token> GetTokenAsync(TuvimaIdEndpoints endpoints, string appClientId, bool gateHeld, bool forceNew, CancellationToken ct)
     {
         if (!gateHeld)
         {
@@ -197,49 +256,98 @@ public sealed class TuvimaIdServerClient(
 
         try
         {
+            // The link and key are read here, inside the gate, so a rotation that finished while this call waited is never signed over with the old key.
+            using var local = await store.ReadAsync(ct).ConfigureAwait(false);
+            if (local.Record is not { IsLinked: true } record)
+            {
+                return new Token(null, new TuvimaIdCallResult(TuvimaIdCallOutcome.NotLinked));
+            }
+
+            if (local.Key is null)
+            {
+                return new Token(null, new TuvimaIdCallResult(TuvimaIdCallOutcome.NeedsLinkAgain));
+            }
+
+            var serverClientId = record.ClientId!;
             if (!forceNew && _token is not null && _tokenFor == serverClientId && clock.GetUtcNow() < _tokenUntil)
             {
                 return new Token(_token, null);
             }
 
             InvalidateToken();
-            for (var attempt = 0; attempt < 2; attempt++)
+
+            // The current key first. When a rotation was left unfinished, the pending key is the other one Tuvima ID may hold, so it is tried too
+            // before this is believed to be an unlink.
+            var candidates = new List<(ECDsa Key, bool IsPending)> { (local.Key, false) };
+            if (local.PendingKey is not null)
             {
-                var assertion = TuvimaIdJose.CreateClientAssertion(key, serverClientId, endpoints.Issuer.AbsoluteUri, clock.GetUtcNow());
-                var form = new Dictionary<string, string>
-                {
-                    ["grant_type"] = "client_credentials",
-                    ["client_id"] = serverClientId,
-                    ["scope"] = "server",
-                    ["client_assertion_type"] = TuvimaIdJose.AssertionType,
-                    ["client_assertion"] = assertion,
-                };
-
-                var answer = await PostFormAsync(endpoints.Token, form, ct).ConfigureAwait(false);
-                if (answer.Outcome != TuvimaIdCallOutcome.Completed)
-                {
-                    return new Token(null, answer);
-                }
-
-                if (answer.StatusCode == 200 && TuvimaIdJson.String(answer.Body, "access_token") is { Length: > 0 } accessToken)
-                {
-                    var seconds = TuvimaIdJson.Int(answer.Body, "expires_in") is { } given and > 0 ? Math.Min(given, DefaultTokenSeconds) : DefaultTokenSeconds;
-                    _token = accessToken;
-                    _tokenFor = serverClientId;
-                    _tokenUntil = clock.GetUtcNow() + TimeSpan.FromSeconds(seconds) - Skew;
-                    return new Token(accessToken, null);
-                }
-
-                if (answer.ErrorCode != "invalid_client")
-                {
-                    logger.LogWarning("Tuvima ID refused a server token request ({Status}).", answer.StatusCode);
-                    return new Token(null, new TuvimaIdCallResult(TuvimaIdCallOutcome.Unreachable, answer.StatusCode));
-                }
-
-                // invalid_client: a second, freshly signed assertion is tried once before this is believed.
+                candidates.Add((local.PendingKey, true));
             }
 
-            await store.ClearAsync(unlinkedByTuvimaId: true, ct).ConfigureAwait(false);
+            TuvimaIdCallResult? refused = null;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                foreach (var (candidate, isPending) in candidates)
+                {
+                    var assertion = TuvimaIdJose.CreateClientAssertion(candidate, serverClientId, endpoints.Issuer.AbsoluteUri, clock.GetUtcNow());
+                    var form = new Dictionary<string, string>
+                    {
+                        ["grant_type"] = "client_credentials",
+                        ["client_id"] = serverClientId,
+                        ["scope"] = "server",
+                        ["client_assertion_type"] = TuvimaIdJose.AssertionType,
+                        ["client_assertion"] = assertion,
+                    };
+
+                    var answer = await PostFormAsync(endpoints.Token, form, ct).ConfigureAwait(false);
+                    if (answer.Outcome != TuvimaIdCallOutcome.Completed)
+                    {
+                        return new Token(null, answer);
+                    }
+
+                    if (answer.StatusCode == 200 && TuvimaIdJson.String(answer.Body, "access_token") is { Length: > 0 } accessToken)
+                    {
+                        var seconds = TuvimaIdJson.Int(answer.Body, "expires_in") is { } given and > 0 ? Math.Min(given, DefaultTokenSeconds) : DefaultTokenSeconds;
+                        _token = accessToken;
+                        _tokenFor = serverClientId;
+                        _tokenUntil = clock.GetUtcNow() + TimeSpan.FromSeconds(seconds) - Skew;
+                        store.ClearClockNotice();
+                        if (isPending)
+                        {
+                            // Tuvima ID holds the pending key: the rotation did go through, so it is finished here.
+                            await store.PromotePendingKeyAsync(candidate, ct).ConfigureAwait(false);
+                        }
+                        else if (local.PendingKey is not null)
+                        {
+                            // Tuvima ID still holds the current key: the rotation never took, so the pending key is let go.
+                            await store.DiscardPendingKeyAsync(ct).ConfigureAwait(false);
+                        }
+
+                        return new Token(accessToken, null);
+                    }
+
+                    if (answer.ErrorCode != "invalid_client")
+                    {
+                        logger.LogWarning("Tuvima ID refused a server token request ({Status}).", answer.StatusCode);
+                        return new Token(null, new TuvimaIdCallResult(TuvimaIdCallOutcome.Unreachable, answer.StatusCode));
+                    }
+
+                    // invalid_client: a freshly signed assertion (and the other key, when there is one) is tried before this is believed.
+                    refused = answer;
+                }
+            }
+
+            // Every key was refused. A clock that is far off makes Tuvima ID refuse a good assertion too, so that is ruled out before this is
+            // taken for an unlink: the answer's Date header says what time Tuvima ID thinks it is.
+            if (refused?.ServerDate is { } serverNow && (serverNow - clock.GetUtcNow()).Duration() > ClockTolerance)
+            {
+                var difference = serverNow - clock.GetUtcNow();
+                store.NoteClockOff(difference);
+                logger.LogWarning("Tuvima ID refused the server's assertion and this computer's clock differs from its clock by {Seconds} seconds.", (int)difference.TotalSeconds);
+                return new Token(null, new TuvimaIdCallResult(TuvimaIdCallOutcome.ClockOff, 401));
+            }
+
+            await store.MarkDroppedByTuvimaIdAsync(ct).ConfigureAwait(false);
             return new Token(null, new TuvimaIdCallResult(TuvimaIdCallOutcome.UnlinkedByTuvimaId, 401));
         }
         finally
@@ -266,7 +374,7 @@ public sealed class TuvimaIdServerClient(
             var client = httpClients.CreateClient(TuvimaIdHttp.ClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            return new TuvimaIdCallResult(TuvimaIdCallOutcome.Completed, (int)response.StatusCode, string.IsNullOrEmpty(text) ? null : text);
+            return new TuvimaIdCallResult(TuvimaIdCallOutcome.Completed, (int)response.StatusCode, string.IsNullOrEmpty(text) ? null : text, response.Headers.Date);
         }
         catch (HttpRequestException ex)
         {

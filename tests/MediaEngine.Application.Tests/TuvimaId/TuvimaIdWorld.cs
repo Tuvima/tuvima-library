@@ -37,6 +37,7 @@ internal sealed class TuvimaIdWorld : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-id-{Guid.NewGuid():N}");
     private readonly DatabaseConnection _database;
+    private readonly HandlerHttpClientFactory _factory;
 
     public TuvimaIdWorld(HttpMessageHandler? handler = null, bool enabled = true)
     {
@@ -58,11 +59,12 @@ internal sealed class TuvimaIdWorld : IDisposable
         Repository = new TuvimaIdLinkRepository(_database);
         Keys = new TuvimaIdServerKeys(Secrets);
         Configuration = new TuvimaIdConfigurationProvider(() => ConfigDirectory);
-        Store = new TuvimaIdLocalLink(Repository, Keys, NullLogger<TuvimaIdLocalLink>.Instance);
-        var discovery = new TuvimaIdDiscovery(factory, Configuration, Clock, NullLogger<TuvimaIdDiscovery>.Instance);
-        ServerClientImpl = new TuvimaIdServerClient(factory, Configuration, discovery, Store, Clock, NullLogger<TuvimaIdServerClient>.Instance);
+        Store = new TuvimaIdLocalLink(Repository, Keys, Clock, NullLogger<TuvimaIdLocalLink>.Instance);
+        _factory = factory;
+        Discovery = new TuvimaIdDiscovery(factory, Configuration, Clock, NullLogger<TuvimaIdDiscovery>.Instance);
+        ServerClientImpl = RestartedClient();
         Links = new TuvimaIdLinkService(
-            factory, Configuration, discovery, Store, Keys, Repository, ServerClientImpl, new TuvimaIdLinkOptions("1.0.0"), Clock, NullLogger<TuvimaIdLinkService>.Instance);
+            factory, Configuration, Discovery, Store, Keys, Repository, ServerClientImpl, new TuvimaIdLinkOptions("1.0.0"), Clock, NullLogger<TuvimaIdLinkService>.Instance);
 
         if (enabled)
         {
@@ -89,6 +91,12 @@ internal sealed class TuvimaIdWorld : IDisposable
     public TuvimaIdConfigurationProvider Configuration { get; }
 
     public TuvimaIdLocalLink Store { get; }
+
+    public TuvimaIdDiscovery Discovery { get; }
+
+    /// <summary>A server client with nothing remembered, as after the Engine restarted: it holds no token and no cached answer.</summary>
+    public TuvimaIdServerClient RestartedClient() =>
+        new(_factory, Configuration, Discovery, Store, Clock, NullLogger<TuvimaIdServerClient>.Instance);
 
     public TuvimaIdServerClient ServerClientImpl { get; }
 

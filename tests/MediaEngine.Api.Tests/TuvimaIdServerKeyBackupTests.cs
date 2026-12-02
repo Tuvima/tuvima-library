@@ -82,7 +82,13 @@ public sealed class TuvimaIdServerKeyBackupTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Best-effort cleanup of this test's own temporary folder: a file another process still holds open only leaves a stray temp folder, never a wrong result.
+        }
     }
 }

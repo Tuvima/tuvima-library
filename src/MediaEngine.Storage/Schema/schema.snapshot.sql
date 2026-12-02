@@ -2937,11 +2937,12 @@ CREATE TABLE tuvima_id_link (
     server_id             TEXT,
     client_id             TEXT,
     server_name           TEXT,
-    hostname_label        TEXT,
+    hostname              TEXT,
     plan_proof            TEXT,
     plan_proof_fetched_at TEXT,   -- ISO 8601 UTC
     key_thumbprint        TEXT,
     linked_at             TEXT,   -- ISO 8601 UTC
+    dropped_by_tuvima_id_at TEXT, -- ISO 8601 UTC
     created_at            TEXT    NOT NULL   -- ISO 8601 UTC
 );
 

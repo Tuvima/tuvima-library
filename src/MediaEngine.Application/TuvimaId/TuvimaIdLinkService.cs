@@ -23,6 +23,9 @@ public enum TuvimaIdKeyRotationOutcome
     NeedsLinkAgain,
     UnlinkedByTuvimaId,
 
+    /// <summary>Tuvima ID refused the server's assertion and this computer's clock is far from its clock. Nothing was changed.</summary>
+    ClockOff,
+
     /// <summary>Tuvima ID did not accept the new key. The old key is still the server's key.</summary>
     Rejected,
 
@@ -61,6 +64,9 @@ public sealed class TuvimaIdLinkService(
         public DateTimeOffset NextPollAt { get; set; }
         public string? LinkToken { get; set; }
         public DateTimeOffset LinkTokenExpiresAt { get; set; }
+
+        /// <summary>A registration went out and no clear answer came back, so Tuvima ID may have registered the server already.</summary>
+        public bool RegistrationUnsure { get; set; }
     }
 
     public async Task<TuvimaIdStatusResponse> GetStatusAsync(CancellationToken ct = default)
@@ -91,6 +97,9 @@ public sealed class TuvimaIdLinkService(
                 ServerName = record.ServerName,
                 LinkedAt = record.LinkedAt,
                 HasKey = true,
+                Message = store.ClockOffBy is not null
+                    ? "This computer's clock is off, so Tuvima ID can't check this server. Fix the date and time on this computer, then try again."
+                    : null,
             };
         }
 
@@ -103,7 +112,7 @@ public sealed class TuvimaIdLinkService(
         return new TuvimaIdStatusResponse
         {
             State = TuvimaIdLinkStates.NotLinked,
-            Message = store.UnlinkedByTuvimaIdAt is not null ? "Unlinked from Tuvima ID." : null,
+            Message = local.Record?.DroppedByTuvimaIdAt is not null ? "Unlinked from Tuvima ID." : null,
         };
     }
 
@@ -134,7 +143,12 @@ public sealed class TuvimaIdLinkService(
                     }
 
                     // A link whose key is gone cannot be used for anything; it is dropped here so a new link can start.
-                    await store.ClearAsync(unlinkedByTuvimaId: false, ct).ConfigureAwait(false);
+                    await store.ClearAsync(ct).ConfigureAwait(false);
+                }
+                else if (local.Record?.DroppedByTuvimaIdAt is not null)
+                {
+                    // Tuvima ID let go of this server earlier; linking again starts clean, with a fresh installation id and key.
+                    await store.ClearAsync(ct).ConfigureAwait(false);
                 }
             }
 
@@ -164,7 +178,7 @@ public sealed class TuvimaIdLinkService(
             var verification = TuvimaIdJson.String(answer.Body, "verification_uri");
             var complete = TuvimaIdJson.String(answer.Body, "verification_uri_complete") ?? verification;
             if (string.IsNullOrEmpty(deviceCode) || string.IsNullOrEmpty(userCode) || userCode.Length > 64
-                || !IsBrowserAddress(verification) || !IsBrowserAddress(complete))
+                || !IsBrowserAddress(verification, endpoints.Issuer) || !IsBrowserAddress(complete, endpoints.Issuer))
             {
                 logger.LogWarning("Tuvima ID's device code answer could not be used.");
                 return StartFailure(TuvimaIdStartOutcomes.Unreachable, "Tuvima ID sent an answer Library could not use. Try again in a moment.");
@@ -182,7 +196,7 @@ public sealed class TuvimaIdLinkService(
                 IntervalSeconds = interval,
                 NextPollAt = now.AddSeconds(interval),
             };
-            store.ClearUnlinkedNotice();
+            store.ClearClockNotice();
             return new TuvimaIdStartLinkResponse
             {
                 Outcome = TuvimaIdStartOutcomes.Started,
@@ -323,7 +337,9 @@ public sealed class TuvimaIdLinkService(
         pending.NextPollAt = clock.GetUtcNow().AddSeconds(pending.IntervalSeconds);
         if (answer.Outcome != TuvimaIdCallOutcome.Completed || answer.StatusCode >= 500)
         {
-            // The linking token is kept (it lives five minutes), so the next check tries the registration again.
+            // The linking token is kept (it lives five minutes), so the next check tries the registration again. The first try may still have
+            // reached Tuvima ID (its 201 lost on the way), which a later "unauthorized" would then be the sign of.
+            pending.RegistrationUnsure = true;
             return Poll(TuvimaIdPollOutcomes.Unreachable, "Tuvima ID can't be reached right now. Linking will keep trying for a few minutes.");
         }
 
@@ -333,13 +349,14 @@ public sealed class TuvimaIdLinkService(
         }
 
         _pending = null;
+        var unsure = pending.RegistrationUnsure;
         switch (answer.StatusCode, answer.ErrorCode)
         {
             case (402, "plan_required"):
                 return new TuvimaIdLinkPollResponse
                 {
                     Outcome = TuvimaIdPollOutcomes.PlanRequired,
-                    SubscribeUrl = SafeAddress(TuvimaIdJson.String(answer.Body, "subscribeUrl")),
+                    SubscribeUrl = SafeAddress(TuvimaIdJson.String(answer.Body, "subscribeUrl"), endpoints.Issuer),
                     Message = "Linking needs a plan on Tuvima ID.",
                 };
             case (409, "server_limit"):
@@ -351,6 +368,11 @@ public sealed class TuvimaIdLinkService(
                 };
             case (403, "app_unavailable"):
                 return Poll(TuvimaIdPollOutcomes.AppUnavailable, "Sign in with Tuvima ID isn't available for Library yet.");
+            case (401, "unauthorized") when unsure:
+                // An earlier try may have registered the server although its answer never arrived; the approval can be used only once.
+                return Poll(
+                    TuvimaIdPollOutcomes.Unauthorized,
+                    "The approval was already used, and Library did not hear back. Open \"Your servers\" on Tuvima ID, remove any leftover entry for this server, then start linking again.");
             case (401, "unauthorized"):
                 return Poll(TuvimaIdPollOutcomes.Unauthorized, "The approval ran out. Start again to get a new code.");
             case (400, "bad_key" or "bad_name" or "bad_redirect" or "bad_request"):
@@ -389,9 +411,9 @@ public sealed class TuvimaIdLinkService(
             proof = null;
         }
 
-        await links.EnsureInstallationAsync(NewInstallationId(), clock.GetUtcNow(), ct).ConfigureAwait(false);
+        // One write: the installation record (if it is somehow gone) and the link are saved together, never one without the other.
         await links.SaveLinkAsync(
-            new TuvimaIdLinkDetails(serverId, clientId, pending.ServerName, hostname, proof, TuvimaIdJose.Thumbprint(key), clock.GetUtcNow()),
+            new TuvimaIdLinkDetails(serverId, clientId, pending.ServerName, hostname, proof, TuvimaIdJose.Thumbprint(key), clock.GetUtcNow(), NewInstallationId()),
             ct).ConfigureAwait(false);
         _pending = null;
         logger.LogInformation("This server is now linked to Tuvima ID.");
@@ -407,10 +429,15 @@ public sealed class TuvimaIdLinkService(
             using var local = await store.ReadAsync(ct).ConfigureAwait(false);
             if (local.Record is not { IsLinked: true })
             {
-                // Linking may have been started and never finished: the unused key and installation id go too.
+                // Linking may have been started and never finished (the unused key and installation id go too), or Tuvima ID let go of the
+                // server earlier (the kept key goes now that the owner unlinks).
                 if (local.Record is not null)
                 {
-                    await store.ClearAsync(unlinkedByTuvimaId: false, ct).ConfigureAwait(false);
+                    await store.ClearAsync(ct).ConfigureAwait(false);
+                    if (local.Record.DroppedByTuvimaIdAt is not null)
+                    {
+                        return new TuvimaIdUnlinkResponse { Outcome = TuvimaIdUnlinkOutcomes.Unlinked };
+                    }
                 }
 
                 return new TuvimaIdUnlinkResponse { Outcome = TuvimaIdUnlinkOutcomes.NotLinked };
@@ -419,7 +446,7 @@ public sealed class TuvimaIdLinkService(
             if (local.Key is null)
             {
                 // Without its key this server cannot speak for itself on Tuvima ID. Only the local link is removed; the old entry is removed on Tuvima ID's own page.
-                await store.ClearAsync(unlinkedByTuvimaId: false, ct).ConfigureAwait(false);
+                await store.ClearAsync(ct).ConfigureAwait(false);
                 return new TuvimaIdUnlinkResponse { Outcome = TuvimaIdUnlinkOutcomes.Unlinked };
             }
 
@@ -427,9 +454,17 @@ public sealed class TuvimaIdLinkService(
             switch (call.Outcome)
             {
                 case TuvimaIdCallOutcome.UnlinkedByTuvimaId:
+                    // Tuvima ID had let go already; the owner asked to unlink, so the kept key and record go now.
+                    await store.ClearAsync(ct).ConfigureAwait(false);
                     return new TuvimaIdUnlinkResponse { Outcome = TuvimaIdUnlinkOutcomes.Unlinked };
+                case TuvimaIdCallOutcome.ClockOff:
+                    return new TuvimaIdUnlinkResponse
+                    {
+                        Outcome = TuvimaIdUnlinkOutcomes.Unreachable,
+                        Message = "This computer's clock is off, so Tuvima ID can't be asked. Fix the date and time on this computer, then try again.",
+                    };
                 case TuvimaIdCallOutcome.Completed when call.Succeeded || call.StatusCode == 404:
-                    await store.ClearAsync(unlinkedByTuvimaId: false, ct).ConfigureAwait(false);
+                    await store.ClearAsync(ct).ConfigureAwait(false);
                     return new TuvimaIdUnlinkResponse { Outcome = TuvimaIdUnlinkOutcomes.Unlinked };
                 default:
                     return new TuvimaIdUnlinkResponse
@@ -451,15 +486,7 @@ public sealed class TuvimaIdLinkService(
         try
         {
             using var next = TuvimaIdJose.NewKey();
-            var call = await serverClient.RotateKeyAsync(
-                next,
-                async token =>
-                {
-                    // The new key is saved first, then the record is told which key is current.
-                    await keys.SaveAsync(next, token).ConfigureAwait(false);
-                    await links.SaveKeyThumbprintAsync(TuvimaIdJose.Thumbprint(next), token).ConfigureAwait(false);
-                },
-                ct).ConfigureAwait(false);
+            var call = await serverClient.RotateKeyAsync(next, ct).ConfigureAwait(false);
 
             return call.Outcome switch
             {
@@ -467,8 +494,10 @@ public sealed class TuvimaIdLinkService(
                 TuvimaIdCallOutcome.NotLinked => TuvimaIdKeyRotationOutcome.NotLinked,
                 TuvimaIdCallOutcome.NeedsLinkAgain => TuvimaIdKeyRotationOutcome.NeedsLinkAgain,
                 TuvimaIdCallOutcome.UnlinkedByTuvimaId => TuvimaIdKeyRotationOutcome.UnlinkedByTuvimaId,
+                TuvimaIdCallOutcome.ClockOff => TuvimaIdKeyRotationOutcome.ClockOff,
                 TuvimaIdCallOutcome.Unreachable => TuvimaIdKeyRotationOutcome.Unreachable,
                 _ when call.StatusCode == 204 => TuvimaIdKeyRotationOutcome.Rotated,
+                _ when call.StatusCode >= 500 => TuvimaIdKeyRotationOutcome.Unreachable,
                 _ => TuvimaIdKeyRotationOutcome.Rejected,
             };
         }
@@ -484,7 +513,7 @@ public sealed class TuvimaIdLinkService(
         try
         {
             _pending = null;
-            await store.ClearAsync(unlinkedByTuvimaId: true, ct).ConfigureAwait(false);
+            await store.MarkDroppedByTuvimaIdAsync(ct).ConfigureAwait(false);
         }
         finally
         {
@@ -539,12 +568,16 @@ public sealed class TuvimaIdLinkService(
 
     private static TuvimaIdLinkPollResponse Poll(string outcome, string? message) => new() { Outcome = outcome, Message = message };
 
-    /// <summary>An address the owner's browser will be sent to or shown: https, or http to this computer only. Anything else is dropped.</summary>
-    private static string? SafeAddress(string? text) =>
+    /// <summary>
+    /// An address the owner's browser will be sent to or shown: https on Tuvima ID's own host (http only when Tuvima ID itself is on this computer).
+    /// Anything else is dropped, so a wrong or hijacked answer cannot send the owner to another site.
+    /// </summary>
+    private static string? SafeAddress(string? text, Uri issuer) =>
         Uri.TryCreate(text, UriKind.Absolute, out var uri) && string.IsNullOrEmpty(uri.UserInfo)
-        && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
+        && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback && issuer.IsLoopback))
+        && uri.Host.Equals(issuer.Host, StringComparison.OrdinalIgnoreCase)
             ? uri.AbsoluteUri
             : null;
 
-    private static bool IsBrowserAddress(string? text) => SafeAddress(text) is not null;
+    private static bool IsBrowserAddress(string? text, Uri issuer) => SafeAddress(text, issuer) is not null;
 }
