@@ -5,7 +5,7 @@ using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
-using static MediaEngine.Api.Services.Collections.CollectionResponseFormatting;
+using static MediaEngine.Application.Collections.CollectionResponseFormatting;
 
 namespace MediaEngine.Api.Services.Libraries.Moves;
 

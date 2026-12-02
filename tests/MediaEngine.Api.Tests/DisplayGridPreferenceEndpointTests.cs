@@ -5,7 +5,7 @@ using System.Text.Encodings.Web;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

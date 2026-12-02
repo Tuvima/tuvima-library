@@ -137,7 +137,7 @@ public sealed class ArchitectureBoundaryTests
                 "personRepo.FindByQidAsync(entry.Qid",
                 "personRepo.FindByNameAsync(entry.Name",
             ],
-            ["src/MediaEngine.Api/Services/ReadServices/CollectionCatalogReadService.cs"] =
+            ["src/MediaEngine.Application/ReadServices/CollectionCatalogReadService.cs"] =
             [
                 "personRepo.FindByQidAsync(reference.LookupValue",
                 "personRepo.FindByNameAsync(reference.LookupValue",

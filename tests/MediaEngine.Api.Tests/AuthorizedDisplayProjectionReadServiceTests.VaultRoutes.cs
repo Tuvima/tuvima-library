@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Text;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Review;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Constants;
@@ -271,7 +270,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new RequestAuthorityResolver(_accounts, _applications));
         // Only here so mapping can infer each route's parameters; the routes under test never ask for them.
         builder.Services.AddSingleton(typeof(MediaEngine.Api.Services.Vault.VaultAdministrationService), _ => throw new InvalidOperationException("Not used by these routes."));
-        builder.Services.AddSingleton(typeof(MediaEngine.Api.Services.Playback.IUserPlaybackSettingsService), _ => throw new InvalidOperationException("Not used by these routes."));
+        builder.Services.AddSingleton(typeof(MediaEngine.Application.Playback.IUserPlaybackSettingsService), _ => throw new InvalidOperationException("Not used by these routes."));
         builder.Services.AddSingleton(typeof(MediaEngine.Api.Services.Security.RecentSignInGuard), _ => throw new InvalidOperationException("Not used by these routes."));
         // The add-a-folder route: its refusals (not an administrator, locked) never reach the service, so a service with nothing behind it fails the test if touched.
         builder.Services.AddSingleton(new MediaEngine.Api.Services.Vault.VaultFolderAttachmentService(

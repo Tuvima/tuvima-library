@@ -52,7 +52,7 @@ public sealed class ViewerAccessGuardrailTests
         ["src/MediaEngine.Storage/ReadServices/PersonLinkReadRepository.cs"] = ("caller-scoped", "raw primary credits for the people read services in PersonReadServices.cs, which take the viewer's catalogue and keep only credits it may see"),
         ["src/MediaEngine.Application/ReadServices/LinkedPersonVisibility.cs"] = ("viewer-catalogue", "people reached through a link are shown only when the viewer could open them"),
         ["src/MediaEngine.Api/Endpoints/PersonEndpoints.cs"] = ("viewer-catalogue", "asks the access service for the catalogue and passes it on"),
-        ["src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs"] = ("viewer-scoped", "credits are kept only for files of the authorized works list"),
+        ["src/MediaEngine.Application/Display/ContributorShelfReadService.cs"] = ("viewer-scoped", "credits are kept only for files of the authorized works list"),
         ["src/MediaEngine.Storage/Display/ContributorShelfReadRepository.cs"] = ("caller-scoped", "raw primary credits for the contributor shelves in ContributorShelfReadService.cs, which keeps only the credits of files on the viewer's authorized works list"),
         ["src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"] = ("vault-predicate", "raw reads carry the Vault predicate; grouped reads are scoped by the viewer's work ids"),
         ["src/MediaEngine.Storage/ReadServices/ArtworkLibraryReadRepository.cs"] = ("vault-predicate", "artwork library (administrators): counts and people carry the Vault predicate"),
@@ -303,7 +303,7 @@ public sealed class ViewerAccessGuardrailTests
             (reader, "FROM primary_person_media_credits"),
             ("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; new PersonLinkReadRepository(db)"),
             ("src/MediaEngine.Api/Endpoints/LeakyEndpoints.cs", "new PersonLinkReadRepository(db).GetPrimaryCredits();"),
-            ("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", "IViewerAccessService; PersonLinkReadRepository"),
+            ("src/MediaEngine.Application/Display/ContributorShelfReadService.cs", "IViewerAccessService; PersonLinkReadRepository"),
         ]);
 
         Assert.Contains(offences, offence => offence.Contains("LeakyEndpoints.cs", StringComparison.Ordinal) && offence.Contains("PersonLinkReadRepository.cs", StringComparison.Ordinal));
@@ -318,14 +318,14 @@ public sealed class ViewerAccessGuardrailTests
         var offences = FindSourceOffences(
         [
             (reader, "FROM primary_person_media_credits"),
-            ("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", "IDisplayProjectionReadService; ContributorShelfReadRepository.QueryContributorCredits(conn, ct)"),
+            ("src/MediaEngine.Application/Display/ContributorShelfReadService.cs", "IDisplayProjectionReadService; ContributorShelfReadRepository.QueryContributorCredits(conn, ct)"),
             ("src/MediaEngine.Api/Endpoints/LeakyEndpoints.cs", "ContributorShelfReadRepository.QueryContributorCredits(conn, ct);"),
             ("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; ContributorShelfReadRepository.QueryContributorCredits(conn, ct)"),
         ]);
 
         Assert.Contains(offences, offence => offence.Contains("LeakyEndpoints.cs", StringComparison.Ordinal) && offence.Contains("ContributorShelfReadRepository.cs", StringComparison.Ordinal));
         Assert.Contains(offences, offence => offence.StartsWith("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", StringComparison.Ordinal) && offence.Contains("authorized works list", StringComparison.Ordinal));
-        Assert.DoesNotContain(offences, offence => offence.StartsWith("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", StringComparison.Ordinal));
+        Assert.DoesNotContain(offences, offence => offence.StartsWith("src/MediaEngine.Application/Display/ContributorShelfReadService.cs", StringComparison.Ordinal));
     }
 
     [Fact]
