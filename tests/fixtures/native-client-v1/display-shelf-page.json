@@ -147,7 +147,8 @@
         "previewTotalCount": 1
       }
     ],
-    "seeAllRoute": null
+    "seeAllRoute": null,
+    "hasMore": false
   },
   "nextCursor": "24",
   "offset": 0,
