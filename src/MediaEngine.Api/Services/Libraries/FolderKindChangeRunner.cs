@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Api.Services.Libraries.Moves;
 using MediaEngine.Domain.Configuration;
