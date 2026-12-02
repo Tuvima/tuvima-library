@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.Services;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage.Contracts;

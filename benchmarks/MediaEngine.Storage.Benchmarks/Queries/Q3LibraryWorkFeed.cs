@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Storage;
@@ -11,7 +12,7 @@ namespace MediaEngine.Storage.Benchmarks.Queries;
 using Result = PagedResponse<LibraryWorkListItemDto>;
 
 /// <summary>
-/// Q3: <c>LibraryWorkFeedReadService.GetWorksAsync</c> (src/MediaEngine.Api/Services/ReadServices/LibraryWorkFeedReadService.cs:18)
+/// Q3: <c>LibraryWorkFeedReadService.GetWorksAsync</c> (src/MediaEngine.Application/ReadServices/LibraryWorkFeedReadService.cs:18)
 /// for a first page and a deep page. A window-function paging query (MIN OVER, ROW_NUMBER OVER) followed by three
 /// batched follow-up loads (canonical values for assets, for roots, and the author array) and in-memory composition.
 ///

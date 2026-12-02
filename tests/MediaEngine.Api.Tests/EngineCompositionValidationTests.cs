@@ -3,6 +3,7 @@ using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.DependencyInjection;
@@ -288,6 +289,7 @@ public sealed class EngineCompositionValidationTests
         services.AddSingleton(sp => new SystemResourcesService(sp.GetRequiredService<MediaEngine.AI.Infrastructure.ResourceMonitorService>(),
             sp.GetRequiredService<IOptions<MediaEngine.Ingestion.Models.IngestionOptions>>(), Path.Combine(Path.GetTempPath(), "tuvima_di_resources.db")));
         services.AddTuvimaDisplay();
+        services.AddTuvimaSmallExtras();
         services.AddTuvimaLibraryMoves();
         services.AddTuvimaIntelligence();
         services.AddTuvimaProviders(configLoader);

@@ -5,6 +5,7 @@ using MediaEngine.Api.Services.BatchEdit;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Library;

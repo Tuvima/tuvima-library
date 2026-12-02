@@ -1,5 +1,4 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage.Contracts;

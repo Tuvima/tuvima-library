@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1605; api=0; web-client=56
+# scopes: contracts=1614; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14073,6 +14073,79 @@
   Detail: System.String | json=detail | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   RepairTarget: System.String | json=repair_target | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   CompletedAt: System.DateTimeOffset? | json=completed_at | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.SmallExtras.HouseholdMessageDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Id: System.Guid | json=id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Body: System.String | json=body | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SentAt: System.DateTimeOffset | json=sent_at | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"id":"11111111-2222-3333-4444-555555555555","body":"sample","sent_at":"2025-01-02T03:04:05+00:00"}
+
+[contracts] MediaEngine.Contracts.SmallExtras.HouseholdMessageListResponse
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Messages: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.HouseholdMessageDto> | json=messages | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"messages":[]}
+
+[contracts] MediaEngine.Contracts.SmallExtras.ProfileExtrasParentChoiceDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ProfileId: System.Guid | json=profile_id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  DisplayName: System.String | json=display_name | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"profile_id":"11111111-2222-3333-4444-555555555555","display_name":"sample"}
+
+[contracts] MediaEngine.Contracts.SmallExtras.ProfileExtrasSettingsDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ThemeMusicEnabled: System.Boolean | json=theme_music_enabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  DigestEnabled: System.Boolean | json=digest_enabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  DigestCopyToProfileId: System.Guid? | json=digest_copy_to_profile_id | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  IsKidsProfile: System.Boolean | json=is_kids_profile | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ParentChoices: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.ProfileExtrasParentChoiceDto> | json=parent_choices | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"theme_music_enabled":true,"digest_enabled":true,"digest_copy_to_profile_id":"11111111-2222-3333-4444-555555555555","is_kids_profile":true,"parent_choices":[]}
+
+[contracts] MediaEngine.Contracts.SmallExtras.SaveProfileExtrasSettingsRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ThemeMusicEnabled: System.Boolean | json=theme_music_enabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  DigestEnabled: System.Boolean | json=digest_enabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  DigestCopyToProfileId: System.Guid? | json=digest_copy_to_profile_id | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"theme_music_enabled":true,"digest_enabled":true,"digest_copy_to_profile_id":"11111111-2222-3333-4444-555555555555"}
+
+[contracts] MediaEngine.Contracts.SmallExtras.SendHouseholdMessageRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Body: System.String | json=body | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Everyone: System.Boolean | json=everyone | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ProfileIds: System.Collections.Generic.List<System.Guid> | json=profile_ids | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"body":"sample","everyone":true,"profile_ids":[]}
+
+[contracts] MediaEngine.Contracts.SmallExtras.ThemeMusicDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Enabled: System.Boolean | json=enabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Available: System.Boolean | json=available | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Volume: System.Double | json=volume | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"enabled":true,"available":true,"volume":7}
+
+[contracts] MediaEngine.Contracts.SmallExtras.WeeklyDigestDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Id: System.Guid | json=id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ProfileId: System.Guid | json=profile_id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ProfileName: System.String | json=profile_name | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  IsOwn: System.Boolean | json=is_own | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WeekStart: System.String | json=week_start | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WeekEnd: System.String | json=week_end | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WatchedTitles: System.Int32 | json=watched_titles | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WatchedMinutes: System.Int32 | json=watched_minutes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ListenedItems: System.Int32 | json=listened_items | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ListenedMinutes: System.Int32 | json=listened_minutes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReadTitles: System.Int32 | json=read_titles | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReadMinutes: System.Int32 | json=read_minutes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FinishedTitles: System.Int32 | json=finished_titles | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AddedTitles: System.Int32 | json=added_titles | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AddedCapped: System.Boolean | json=added_capped | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  GeneratedAt: System.DateTimeOffset | json=generated_at | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"id":"11111111-2222-3333-4444-555555555555","profile_id":"11111111-2222-3333-4444-555555555555","profile_name":"sample","is_own":true,"week_start":"sample","week_end":"sample","watched_titles":7,"watched_minutes":7,"listened_items":7,"listened_minutes":7,"read_titles":7,"read_minutes":7,"finished_titles":7,"added_titles":7,"added_capped":true,"generated_at":"2025-01-02T03:04:05+00:00"}
+
+[contracts] MediaEngine.Contracts.SmallExtras.WeeklyDigestListResponse
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Digests: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.WeeklyDigestDto> | json=digests | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"digests":[]}
 
 [contracts] MediaEngine.Contracts.Startup.ProcessInstanceLease
   kind=class | converter=default | number-handling=default | unmapped=default

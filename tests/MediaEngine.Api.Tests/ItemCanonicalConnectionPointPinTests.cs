@@ -9,6 +9,7 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Application.ReadModels;
+using MediaEngine.Application.Security;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;

@@ -7,6 +7,7 @@ using MediaEngine.Api.Services.LocalAssets.Intake;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Capabilities;
 using MediaEngine.Domain.Contracts;
@@ -273,6 +274,9 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IPersonalActivityRepository, PersonalActivityRepository>();
         services.AddSingleton<IProfileGridPreferenceRepository, ProfileGridPreferenceRepository>();
         services.AddSingleton<IProfileHeroSettingsRepository, ProfileHeroSettingsRepository>();
+        services.AddSingleton<IHouseholdMessageRepository, HouseholdMessageRepository>();
+        services.AddSingleton<IProfileExtrasRepository, ProfileExtrasRepository>();
+        services.AddSingleton<IWeeklyDigestRepository, WeeklyDigestRepository>();
         services.AddSingleton<IWatchTogetherSettingsRepository, WatchTogetherSettingsRepository>();
         services.AddSingleton<ITasteOverrideRepository, TasteOverrideRepository>();
         services.TryAddSingleton<IIngestionQueueProgressRepository, IngestionQueueProgressRepository>();
