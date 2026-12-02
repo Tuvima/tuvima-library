@@ -16,7 +16,7 @@ public enum PlaybackSkipDirection
 public static class PlaybackSkipChoices
 {
     private static readonly int[] WatchingBack = [5, 10, 15, 30];
-    private static readonly int[] WatchingForward = [10, 30, 60, 90];
+    private static readonly int[] WatchingForward = [10, 15, 30, 60];
     private static readonly int[] ListeningBack = [10, 15, 30];
     private static readonly int[] ListeningForward = [15, 30, 60];
 

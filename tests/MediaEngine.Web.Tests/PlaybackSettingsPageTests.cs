@@ -34,6 +34,8 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
     private readonly CapturingLoggerProvider _logs = new();
     private bool _putThrows;
     private VideoPlaybackOptionsDto _videoOptions = new();
+    private readonly List<(string Id, string Value)> _conveniencesSaved = [];
+    private VideoPlaybackOptionsDto _conveniences = ConveniencesList(introMode: "ask");
     private UserPlaybackSettingsDto? _remote = UserPlaybackSettingsDto.CreateDefaults(ActiveId);
 
     public PlaybackSettingsPageTests()
@@ -57,6 +59,15 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
                 return Task.FromResult(Copy(id == OtherId ? _otherSettings : id == ActiveId ? _remote : UserPlaybackSettingsDto.CreateDefaults(id)));
             });
             stub.SetHandler(nameof(IEngineApiClient.GetVideoPlaybackOptionsAsync), _ => Task.FromResult<VideoPlaybackOptionsDto?>(_videoOptions));
+            stub.SetHandler(nameof(IEngineApiClient.GetPlayerConvenienceOptionsAsync), _ => Task.FromResult<VideoPlaybackOptionsDto?>(_conveniences));
+            stub.SetHandler(nameof(IEngineApiClient.SetPlayerConvenienceOptionAsync), args =>
+            {
+                var id = (string)args![0]!;
+                var value = (string)args[1]!;
+                _conveniencesSaved.Add((id, value));
+                _conveniences = id == "auto_skip_intro" ? ConveniencesList(value) : _conveniences;
+                return Task.FromResult<VideoPlaybackOptionsDto?>(_conveniences);
+            });
             stub.SetHandler(nameof(IEngineApiClient.SaveSpoilerLevelAsync), args =>
             {
                 var id = (Guid)args![0]!;
@@ -97,14 +108,14 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
             Assert.Contains("Resume where you left off", cut.Markup);
             // Unified player v2 D19: Autoplay next episode is in the Episodes panel; the "Chapter marks" row stays here.
             Assert.DoesNotContain("Autoplay next episode", cut.Markup);
-            // Unified player v2 D14: skip lengths, speed and the subtitle look live in the player, not here.
-            Assert.DoesNotContain("Skip back", cut.Markup);
-            Assert.DoesNotContain("Skip forward", cut.Markup);
+            // Unified player v2 D14: speed and the subtitle look live in the player, not here. Skip lengths and auto-skip are back as one section (player conveniences D4, D5).
+            Assert.Contains("Skip back", cut.Find("[data-playback-section='skipping']").TextContent);
+            Assert.Contains("Skip forward", cut.Find("[data-playback-section='skipping']").TextContent);
             Assert.DoesNotContain("Subtitle appearance", cut.Markup);
             Assert.DoesNotContain("Text size", cut.Markup);
             Assert.DoesNotContain("Show bookmarks on the bar", cut.Markup);
-            // Resume, Bar, Spoilers, Video quality and devices, On this device, Subtitles and audio.
-            Assert.Equal(6, cut.FindAll(".app-settings-group").Count);
+            // Resume, Bar, Spoilers, Video quality and devices, On this device, Skipping and skip lengths, Subtitles and audio.
+            Assert.Equal(7, cut.FindAll(".app-settings-group").Count);
             Assert.DoesNotContain("Default playback speed", cut.Markup);
             Assert.DoesNotContain("Audiobook default speed", cut.Markup);
             Assert.DoesNotContain("Adjust text while reading", cut.Markup);
@@ -278,7 +289,7 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
             var group = cut.Find("#subtitles");
             Assert.Contains("Subtitles &amp; audio", group.InnerHtml);
             Assert.Equal(new[] { "Audio language", "Subtitle language", "Second subtitle language", "Lyrics language", "Show subtitles" },
-                cut.FindComponents<AppSelect>().Select(select => (string)select.Instance.AdditionalAttributes!["aria-label"]).ToArray());
+                SubtitleSelects(cut).Select(select => (string)select.Instance.AdditionalAttributes!["aria-label"]).ToArray());
             Assert.Contains("Auto (only when audio is not my language)", group.InnerHtml);
             Assert.DoesNotContain("Position", group.InnerHtml);
             Assert.DoesNotContain("Style", group.InnerHtml);
@@ -289,7 +300,7 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
     public async Task LanguageAndShowSubtitlesSelects_SaveTheDisplayNameAndTheEngineValues()
     {
         var cut = Render<PlaybackSettingsPage>();
-        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindComponents<AppSelect>().Count));
+        cut.WaitForAssertion(() => Assert.Equal(5, SubtitleSelects(cut).Count));
 
         await cut.InvokeAsync(() => SelectNamed(cut, "Audio language").Instance.ValueChanged.InvokeAsync("Japanese"));
         await cut.InvokeAsync(() => SelectNamed(cut, "Subtitle language").Instance.ValueChanged.InvokeAsync("Spanish"));
@@ -456,6 +467,58 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
         });
         Assert.Contains(_logs.Entries, entry => entry.Level == LogLevel.Warning && entry.Exception is HttpRequestException);
     }
+
+    [Fact]
+    public void Skipping_OwnProfile_ShowsTheEngineServedRowsInTheirOwnSection()
+    {
+        var cut = Render<PlaybackSettingsPage>();
+
+        cut.WaitForAssertion(() =>
+        {
+            var section = cut.Find("[data-playback-section='skipping']");
+            Assert.Contains("Intros", section.TextContent, StringComparison.Ordinal);
+            Assert.Equal(["ask"], section.QuerySelectorAll("[data-video-option='auto_skip_intro'] select").Select(select => select.GetAttribute("value")!).ToArray());
+            Assert.Equal(["10", "15", "30", "60"], section.QuerySelectorAll("[data-video-option='skip_forward_seconds'] option").Select(option => option.GetAttribute("value")!).ToArray());
+        });
+    }
+
+    [Fact]
+    public void Skipping_ChoosingAutoSkipForIntros_SavesThatOneChoiceThroughTheEngine()
+    {
+        var cut = Render<PlaybackSettingsPage>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-video-option='auto_skip_intro'] select")));
+
+        cut.Find("[data-video-option='auto_skip_intro'] select").Change("auto");
+
+        cut.WaitForAssertion(() => Assert.Equal([("auto_skip_intro", "auto")], _conveniencesSaved));
+    }
+
+    /// <summary>The selects of the Subtitles and audio group; the skipping rows above it are the Engine-served list, drawn by their own panel.</summary>
+    private static IReadOnlyList<IRenderedComponent<AppSelect>> SubtitleSelects(IRenderedComponent<PlaybackSettingsPage> cut) =>
+        [.. cut.FindComponents<AppSelect>().Where(select => select.Instance.AdditionalAttributes?.ContainsKey("aria-label") == true
+            && (string)select.Instance.AdditionalAttributes["aria-label"] is not ("Intros" or "Skip back" or "Skip forward"))];
+
+    private static VideoPlaybackOptionsDto ConveniencesList(string introMode) => new()
+    {
+        Title = "Skipping and skip lengths",
+        Options =
+        [
+            ConveniencesRow("auto_skip_intro", "Intros", introMode, ["off", "ask", "auto"]),
+            ConveniencesRow("skip_back_seconds", "Skip back", "10", ["5", "10", "15", "30"]),
+            ConveniencesRow("skip_forward_seconds", "Skip forward", "30", ["10", "15", "30", "60"]),
+        ],
+    };
+
+    private static VideoOptionDto ConveniencesRow(string id, string label, string value, string[] choices) => new()
+    {
+        Id = id,
+        Label = label,
+        Kind = VideoOptionKinds.Choice,
+        Scope = VideoOptionScopes.Profile,
+        Value = value,
+        DefaultValue = value,
+        Choices = [.. choices.Select(choice => new VideoOptionChoiceDto { Value = choice, Label = choice })],
+    };
 
     [Fact]
     public void Save_WhenTheEngineCallThrows_LogsTheFailureAndShowsTheError()

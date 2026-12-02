@@ -98,6 +98,15 @@ else if (_settings is not null)
                     </SettingsSectionPanel>
                 </div>
 
+                @* Auto-skip for intros, credits, recaps and commercials, and the skip lengths: the same Engine-served list every app draws (player conveniences D4, D5, D8). *@
+                <div id="skipping" data-playback-section="skipping">
+                    <SettingsSectionPanel Title="@L["PlayerConveniences_Title"].Value"
+                                          Description="@L["PlayerConveniences_Description"].Value">
+                        <VideoOptionsPanel Scope="@VideoOptionScopes.Profile" ShowSummary="false"
+                                           Load="@(() => ApiClient.GetPlayerConvenienceOptionsAsync())"
+                                           Save="@((id, value) => ApiClient.SetPlayerConvenienceOptionAsync(id, value))" />
+                    </SettingsSectionPanel>
+                </div>
             }
 
             <div id="subtitles" class="playback-subtitles-group" data-playback-section="subtitles">

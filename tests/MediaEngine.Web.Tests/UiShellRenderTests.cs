@@ -895,8 +895,8 @@ public sealed partial class UiShellRenderTests : AsyncBunitContext
         cut.WaitForAssertion(() =>
         {
             Assert.Empty(cut.FindAll(".settings-subsection-nav"));
-            // Unified player v2 D14, D19: Resume, the progress-bar card, Subtitles & audio and the Spoilers card (U-WP11), Video quality and devices (playback-path D15) and On this device (settings-alignment D5); skips and subtitle look moved to the player.
-            Assert.Equal(6, cut.FindAll(".app-settings-group").Count);
+            // Unified player v2 D14, D19: Resume, the progress-bar card, Subtitles & audio and the Spoilers card (U-WP11), Video quality and devices (playback-path D15), On this device (settings-alignment D5) and Skipping and skip lengths (player conveniences D4, D5); the subtitle look is in the player.
+            Assert.Equal(7, cut.FindAll(".app-settings-group").Count);
             Assert.Contains("Spoilers", cut.Markup);
             Assert.NotEmpty(cut.FindAll(".app-settings-group__heading"));
             Assert.NotEmpty(cut.FindAll(".app-setting-row"));
