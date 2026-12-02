@@ -113,8 +113,17 @@ public sealed class LiveTvContractTests
         var at = new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.Zero);
         var stream = new LiveTvStreamDto
         {
-            Id = id, ChannelId = id, ChannelName = "KABC", State = LiveTvStreamStates.Live, IsLive = true, HlsUrl = "/livetv/stream/grant/" + id + "/index.m3u8",
-            TunedInAt = at, BufferedSeconds = 90, MaxRewindSeconds = 7200, CanRecord = true, IsRecording = false,
+            Id = id,
+            ChannelId = id,
+            ChannelName = "KABC",
+            State = LiveTvStreamStates.Live,
+            IsLive = true,
+            HlsUrl = "/livetv/stream/grant/" + id + "/index.m3u8",
+            TunedInAt = at,
+            BufferedSeconds = 90,
+            MaxRewindSeconds = 7200,
+            CanRecord = true,
+            IsRecording = false,
         };
 
         var json = JsonSerializer.Serialize(stream, MediaEngineJson.Web);
@@ -153,7 +162,8 @@ public sealed class LiveTvContractTests
         var busy = new LiveTvBusyResponse
         {
             Message = "Both tuners on HDHomeRun are busy: Alex is watching KABC and News is recording on KNBC. Stop one to continue.",
-            SourceName = "HDHomeRun", Limit = 2,
+            SourceName = "HDHomeRun",
+            Limit = 2,
             InUse = [new LiveTvTunerUseDto { Kind = "live", ChannelName = "KABC", ProfileName = "Alex", CanStop = true }, new LiveTvTunerUseDto { Kind = "recording", ChannelName = "KNBC", Title = "News" }],
         };
 

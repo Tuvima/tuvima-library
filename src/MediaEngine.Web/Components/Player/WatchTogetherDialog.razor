@@ -1,0 +1,266 @@
+@namespace MediaEngine.Web.Components.Player
+@using MediaEngine.Contracts.WatchTogether
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Ui
+@using MediaEngine.Web.Services.WatchTogether
+@inject IEngineApiClient Api
+@inject WatchTogetherState Together
+@inject DashboardSessionAccessor Session
+@inject IStringLocalizer<SharedStrings> L
+
+@* The "Watch together" window (watch-together spec D6; mock-up 2 and 7): the people who have a profile on this Library and may watch the title,
+   one switch each, a plain estimate before inviting friends who are away, and one Start. Only people the Engine lists are shown (they have access
+   to the title, allow invitations and, for a Kid's profile, have a parent's yes). Away friends who are not set up are named, with the way to set
+   them up for an administrator and a plain sentence for anyone else. *@
+<AppDialogShell Title="@L["WatchTogetherDialog_Title"].Value" Subtitle="@TitleText" Size="Small" OnClose="Cancel">
+    <ChildContent>
+        <div class="app-dialog-shell__pad app-dialog-shell__pad--flow watch-together-dialog" data-watch-together-dialog>
+            @if (_loading)
+            {
+                <div class="watch-together-dialog__loading"><AppSkeleton /></div>
+            }
+            else if (_problem is not null)
+            {
+                <AppAlert Severity="AppSeverity.Warning" Variant="AppVariant.Outlined" Dense="true" data-watch-together-problem>@_problem</AppAlert>
+            }
+            else if (_refused is not null)
+            {
+                <p class="watch-together-dialog__lead" data-watch-together-result>@ResultLead</p>
+                <ul class="watch-together-dialog__refused">
+                    @foreach (var line in _refused)
+                    {
+                        <li>@line</li>
+                    }
+                </ul>
+                @if (_awayHelpAvailable)
+                {
+                    <a class="watch-together-dialog__link" href="/settings/network/remote" data-watch-together-remote-link>@L["WatchTogetherDialog_SetUpRemoteToInvite"]</a>
+                }
+            }
+            else
+            {
+                @if (_invitees.Count == 0)
+                {
+                    <p class="watch-together-dialog__empty" data-watch-together-empty>@L["WatchTogetherDialog_NobodyYet"]</p>
+                }
+                else
+                {
+                    <ul class="watch-together-dialog__people" aria-label="@L["WatchTogetherDialog_PeopleToInvite"].Value">
+                        @foreach (var person in _invitees)
+                        {
+                            <li class="watch-together-dialog__person" data-watch-together-person="@person.ProfileId">
+                                <span class="watch-together-dialog__avatar" aria-hidden="true"><ProfileAvatar DisplayName="@person.DisplayName" Color="@person.AvatarColor" /></span>
+                                <AppSwitchRow Label="@person.DisplayName"
+                                              Description="@PersonLine(person)"
+                                              Value="@_picked.Contains(person.ProfileId)"
+                                              ValueChanged="@(on => PickAsync(person.ProfileId, on))"
+                                              Disabled="@_working" />
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (!InvitingMore)
+                {
+                    <AppSwitchRow Label="@L["WatchTogetherDialog_HostOnly"].Value"
+                                  Description="@L["WatchTogetherDialog_HostOnlyHelp"].Value"
+                                  Value="@_hostOnly" ValueChanged="@(on => _hostOnly = on)" Disabled="@_working" />
+                }
+
+                @if (AwayNote is { } note)
+                {
+                    <div class="watch-together-dialog__note" data-watch-together-away-note>
+                        <span>@note</span>
+                        @if (_awayHelpAvailable)
+                        {
+                            <a class="watch-together-dialog__link" href="/settings/network/remote">@L["WatchTogetherDialog_SetUpRemote"]</a>
+                        }
+                    </div>
+                }
+
+                @if (_estimate is { } estimate && _picked.Count > 0)
+                {
+                    <div class="watch-together-dialog__note" data-watch-together-estimate>
+                        <span>@string.Format(L["WatchTogetherDialog_EstimateLine"].Value, estimate.PerPersonText, estimate.TotalText)</span>
+                    </div>
+                }
+
+                @if (_startProblem is not null)
+                {
+                    <AppAlert Severity="AppSeverity.Warning" Variant="AppVariant.Outlined" Dense="true" data-watch-together-start-problem>@_startProblem</AppAlert>
+                }
+            }
+        </div>
+    </ChildContent>
+    <FooterContent>
+        @if (_refused is not null)
+        {
+            <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="Done">@L["WatchTogetherDialog_Done"]</AppButton>
+        }
+        else
+        {
+            <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="Cancel">@L["WatchTogetherDialog_Cancel"]</AppButton>
+            @if (_problem is null && !_loading)
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Loading="@_working" Disabled="@(_working || (InvitingMore && _picked.Count == 0))"
+                           OnClick="StartAsync" data-watch-together-start>@(InvitingMore ? "Invite" : "Start")</AppButton>
+            }
+        }
+    </FooterContent>
+</AppDialogShell>
+
+@code {
+    [CascadingParameter] private IAppDialogContext Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Guid AssetId { get; set; }
+
+    /// <summary>The title's page id; it goes into the room so a person who joins can open the player.</summary>
+    [Parameter] public Guid? WorkId { get; set; }
+
+    [Parameter] public string TitleText { get; set; } = string.Empty;
+
+    /// <summary>The picture height the host is watching, for the "about 4 Mbps" line; 1080 when unknown.</summary>
+    [Parameter] public int? HeightPixels { get; set; }
+
+    /// <summary>True when this person is already in a room for this title and is only adding people.</summary>
+    [Parameter] public bool InvitingMore { get; set; }
+
+    private readonly HashSet<Guid> _picked = [];
+    private IReadOnlyList<WatchTogetherInviteeDto> _invitees = [];
+    private WatchTogetherBandwidthEstimateDto? _estimate;
+    private IReadOnlyList<string>? _refused;
+    private string? _problem;
+    private string? _startProblem;
+    private bool _loading = true;
+    private bool _working;
+    private bool _hostOnly;
+    private bool _awayOn;
+    private bool _awayHelpAvailable;
+    private WatchTogetherDialogOutcome _outcome = WatchTogetherDialogOutcome.Started;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _awayHelpAvailable = Session.Authority?.EffectiveAdministrator == true;
+        var outcome = await Api.GetWatchTogetherInviteesAsync(AssetId);
+        if (outcome.IsOk && outcome.Value is { } list)
+        {
+            _invitees = list.Invitees;
+            _awayOn = list.AwayAccessOn;
+        }
+        else
+        {
+            _problem = outcome.Message;
+        }
+
+        _loading = false;
+    }
+
+    private static string PersonLine(WatchTogetherInviteeDto person) => (person.IsOnline, person.AwayReady) switch
+    {
+        (true, true) => "Online. Can join from away too",
+        (true, false) => "Online",
+        (false, true) => "Not online. Gets an invitation. Can join from away too",
+        _ => "Not online. Gets an invitation",
+    };
+
+    // Said once, in plain words, for everyone the host might want to reach from away who cannot be reached yet.
+    private string? AwayNote
+    {
+        get
+        {
+            if (_invitees.Count == 0)
+            {
+                return null;
+            }
+
+            if (!_awayOn)
+            {
+                return "Away from home is off, so people can join only from this network.";
+            }
+
+            var notReady = _invitees.Where(person => !person.AwayReady).Select(person => person.DisplayName).ToList();
+            return notReady.Count == 0
+                ? null
+                : $"{string.Join(", ", notReady)} can join only from home: not set up for away.";
+        }
+    }
+
+    private string ResultLead => _outcome == WatchTogetherDialogOutcome.Started
+        ? "Your room is open. These people could not be invited:"
+        : "These people could not be invited:";
+
+    private async Task PickAsync(Guid profileId, bool on)
+    {
+        if (on)
+        {
+            _picked.Add(profileId);
+        }
+        else
+        {
+            _picked.Remove(profileId);
+        }
+
+        _startProblem = null;
+        if (!_awayOn || _picked.Count == 0)
+        {
+            _estimate = null;
+            return;
+        }
+
+        var outcome = await Api.GetWatchTogetherEstimateAsync(HeightPixels ?? 1080, _picked.Count);
+        _estimate = outcome.IsOk ? outcome.Value : null;
+    }
+
+    private async Task StartAsync()
+    {
+        _working = true;
+        _startProblem = null;
+        try
+        {
+            _outcome = InvitingMore ? WatchTogetherDialogOutcome.Invited : WatchTogetherDialogOutcome.Started;
+            IReadOnlyList<WatchTogetherRefusedInviteDto> notInvited;
+            if (InvitingMore)
+            {
+                var invited = await Together.InviteMoreAsync(_picked.ToList());
+                if (!invited.IsOk || invited.Value is not { } result)
+                {
+                    _startProblem = invited.Message;
+                    return;
+                }
+
+                notInvited = result.NotInvited;
+            }
+            else
+            {
+                var started = await Together.StartAsync(AssetId, WorkId, _hostOnly, _picked.ToList());
+                if (!started.IsOk || started.Value is not { } result)
+                {
+                    _startProblem = started.Message;
+                    return;
+                }
+
+                notInvited = result.NotInvited;
+            }
+
+            if (notInvited.Count == 0)
+            {
+                await Dialog.CloseAsync(AppDialogResult.Ok(_outcome));
+                return;
+            }
+
+            _refused = notInvited
+                .Select(refused => $"{NameOf(refused.ProfileId)}: {refused.Message}")
+                .ToList();
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+
+    private string NameOf(Guid profileId) => _invitees.FirstOrDefault(person => person.ProfileId == profileId)?.DisplayName ?? "Someone";
+
+    private Task Done() => Dialog.CloseAsync(AppDialogResult.Ok(_outcome));
+
+    private void Cancel() => Dialog.Cancel();
+}

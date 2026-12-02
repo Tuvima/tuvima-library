@@ -1,7 +1,7 @@
 using Dapper;
 using MediaEngine.Application.LiveTv;
-using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;

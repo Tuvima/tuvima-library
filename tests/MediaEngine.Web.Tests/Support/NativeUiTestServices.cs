@@ -55,6 +55,20 @@ internal static class NativeUiTestServices
             provider.GetRequiredService<MediaEngine.Web.Services.Integration.IEngineApiClient>(),
             provider.GetRequiredService<MediaEngine.Web.Services.Integration.UIOrchestratorService>(),
             provider.GetRequiredService<MediaEngine.Web.Services.Integration.UniverseStateContainer>()));
+        // Watch together: the layout and the video player draw its strip and invitation card; with no live channel there is never a room.
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddScoped<MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource, FakeLive>();
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.WatchTogether.WatchTogetherState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource>(),
+            provider.GetService<MediaEngine.Web.Services.Integration.IActiveProfileAccessor>()));
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.WatchTogether.WatchTogetherLauncher(
+            provider.GetRequiredService<IAppDialogService>(),
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<MediaEngine.Web.Services.WatchTogether.WatchTogetherState>(),
+            provider.GetService<MediaEngine.Web.Services.Playback.PlaybackSessionController>()
+                ?? new MediaEngine.Web.Services.Playback.PlaybackSessionController(null!, null!),
+            provider.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()));
         return services;
     }
 }

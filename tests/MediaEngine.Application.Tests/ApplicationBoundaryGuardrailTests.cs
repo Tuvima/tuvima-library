@@ -75,6 +75,22 @@ public sealed class ApplicationBoundaryGuardrailTests
             + string.Join("; ", offenders));
     }
 
+    [Fact]
+    public void TheBuiltApplicationAssembly_ReferencesNoAspNetCoreAssembly()
+    {
+        // The Identity project brings the ASP.NET shared framework into the build, so the project file alone cannot prove it; the compiler
+        // writes a reference to an assembly only when the code uses one of its types, so the references of the built assembly can.
+        var referenced = typeof(MediaEngine.Application.Activity.PersonalActivityRecorder).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name ?? string.Empty)
+            .ToList();
+
+        Assert.Contains("MediaEngine.Domain", referenced);
+        var web = referenced
+            .Where(name => name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) || name == "Microsoft.Net.Http.Headers")
+            .ToList();
+        Assert.True(web.Count == 0, "The Application assembly uses web hosting assemblies: " + string.Join(", ", web));
+    }
+
     [Theory]
     [InlineData("using Microsoft.AspNetCore.Http;")]
     [InlineData("public Task Run(HttpContext context) => Task.CompletedTask;")]

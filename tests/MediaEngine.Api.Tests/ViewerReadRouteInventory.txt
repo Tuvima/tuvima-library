@@ -38,6 +38,9 @@
 /api/v1/playback/video-options | own-data | Endpoints/PlaybackEndpoints.cs | the Video quality and devices list: the caller's own playback choices and own device, no catalogue content
 /api/v1/player/* | catalogue-authorization | Endpoints/PlayerEndpoints.cs | player state and capabilities; every queued item passes the player catalogue scope
 /api/v1/profile-state/* | display-projection | Endpoints/ProfileStateEndpoints.cs | the profile's own reactions and saved items, narrowed to visible works
+/api/v1/watch-together/invitees | catalogue-authorization | Services/WatchTogether/CatalogueWatchTogetherTitleAccess.cs | names only people whose own profile passes the catalogue's asset rule for the title (area, hidden libraries, content limit, never the Vault); the caller must pass it first
+/api/v1/watch-together/estimate | system | Endpoints/WatchTogetherEndpoints.cs | a bandwidth figure by picture size; no media, people or counts
+/api/v1/watch-together/* | own-data | Endpoints/WatchTogetherEndpoints.cs | a room only to its own members (their access to its title was judged when they joined and again when the title changes), the caller's own invitations and settings
 /api/v1/progress/* | catalogue-authorization | Endpoints/ProgressEndpoints.cs | the profile's own progress, narrowed by the player catalogue scope
 /api/v1/vault/* | vault-area | Endpoints/VaultBrowseEndpoints.cs + Endpoints/VaultImageEndpoints.cs | the Vault area, behind the Vault gate
 /api/v1/view/* | view-scope | Endpoints/ViewClientEndpoints.cs | View for native apps, through View scopes

@@ -105,6 +105,44 @@ public sealed class AreaLinkRatchetTests : IDisposable
     }
 
     [Fact]
+    public void EveryFileInAnArea_HasANamespaceThatStartsWithItsAreaName()
+    {
+        // The link count reads the namespace an import names, so a file must live in the namespace of its folder.
+        var wrong = new List<string>();
+        foreach (var area in AreaLinks.AreasIn(SourceTree.ApplicationProject))
+        {
+            var expected = "MediaEngine.Application." + area;
+            foreach (var file in SourceTree.CsFiles(Path.Combine(SourceTree.ApplicationProject, area)))
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(file.FullPath), @"^\s*namespace\s+([\w.]+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+                if (!match.Success || (match.Groups[1].Value != expected && !match.Groups[1].Value.StartsWith(expected + ".", StringComparison.Ordinal)))
+                {
+                    wrong.Add(area + "/" + file.Relative);
+                }
+            }
+        }
+
+        Assert.True(wrong.Count == 0, "These files are not in the namespace of their area folder: " + string.Join(", ", wrong));
+    }
+
+    [Fact]
+    public void NoGlobalUsing_HidesALinkToAnArea()
+    {
+        // A global using would give every file a link the counter cannot see.
+        var areas = AreaLinks.AreasIn(SourceTree.ApplicationProject);
+        var offenders = new[] { SourceTree.ApplicationProject, SourceTree.Src("MediaEngine.Api") }
+            .SelectMany(root => SourceTree.CsFiles(root))
+            .Where(file => System.Text.RegularExpressions.Regex.IsMatch(
+                SourceTree.WithoutComments(File.ReadAllText(file.FullPath)),
+                @"^\s*global\s+using\s+(static\s+)?MediaEngine\.Application\.(" + string.Join("|", areas) + @")\b",
+                System.Text.RegularExpressions.RegexOptions.Multiline))
+            .Select(file => file.Relative)
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "A global using of an Application area hides links from the ratchet: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
     public void TheContractAndRegistrationFolders_AreNotAreas()
     {
         var areas = AreaLinks.AreasIn(SourceTree.ApplicationProject);

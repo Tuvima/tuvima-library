@@ -215,7 +215,10 @@ public sealed class LiveTvRecordingTests : IDisposable
 
         var newOnly = await _world.Service.ScheduleAsync(alex, new ScheduleLiveTvRecordingRequest
         {
-            ChannelId = channel.Id, ProgramStartsAt = first.StartsAt, Scope = LiveTvRuleScopeNames.SeriesNew, KeepLast = 3,
+            ChannelId = channel.Id,
+            ProgramStartsAt = first.StartsAt,
+            Scope = LiveTvRuleScopeNames.SeriesNew,
+            KeepLast = 3,
         }, default);
 
         Assert.Equal(2, newOnly.Booked);
@@ -225,7 +228,9 @@ public sealed class LiveTvRecordingTests : IDisposable
 
         var all = await _world.Service.ScheduleAsync(alex, new ScheduleLiveTvRecordingRequest
         {
-            ChannelId = channel.Id, ProgramStartsAt = first.StartsAt, Scope = LiveTvRuleScopeNames.SeriesAll,
+            ChannelId = channel.Id,
+            ProgramStartsAt = first.StartsAt,
+            Scope = LiveTvRuleScopeNames.SeriesAll,
         }, default);
 
         Assert.Equal(1, all.Booked);
@@ -245,7 +250,9 @@ public sealed class LiveTvRecordingTests : IDisposable
 
         var outcome = await _world.Service.ScheduleAsync(alex, new ScheduleLiveTvRecordingRequest
         {
-            ChannelId = other.Id, ProgramStartsAt = sports.StartsAt, Scope = LiveTvRuleScopeNames.SeriesAll,
+            ChannelId = other.Id,
+            ProgramStartsAt = sports.StartsAt,
+            Scope = LiveTvRuleScopeNames.SeriesAll,
         }, default);
 
         Assert.Equal(0, outcome.Booked);
@@ -601,8 +608,16 @@ public sealed class LiveTvRecordingTests : IDisposable
         var profile = alex.ProfileId;
         var rule = new LiveTvRecordingRule
         {
-            Id = Guid.NewGuid(), ProfileId = profile, Scope = LiveTvRuleScopes.SeriesAll, Title = "Mystery", TitleKey = LiveTvKeys.TitleKey("Mystery"),
-            ChannelId = channel.Id, ChannelName = "KABC", KeepLast = 1, CreatedAt = LiveTvWorld.Start, UpdatedAt = LiveTvWorld.Start,
+            Id = Guid.NewGuid(),
+            ProfileId = profile,
+            Scope = LiveTvRuleScopes.SeriesAll,
+            Title = "Mystery",
+            TitleKey = LiveTvKeys.TitleKey("Mystery"),
+            ChannelId = channel.Id,
+            ChannelName = "KABC",
+            KeepLast = 1,
+            CreatedAt = LiveTvWorld.Start,
+            UpdatedAt = LiveTvWorld.Start,
         };
         await _world.Recordings.AddRuleAsync(rule);
         var oldFiles = new List<string>();
@@ -614,11 +629,27 @@ public sealed class LiveTvRecordingTests : IDisposable
             oldFiles.Add(path);
             await _world.Recordings.AddAsync(new LiveTvRecording
             {
-                Id = Guid.NewGuid(), RuleId = rule.Id, ProfileId = profile, ChannelId = channel.Id, ChannelName = "KABC", SourceId = source.Id, SourceName = source.Name,
-                Title = "Mystery", TitleKey = rule.TitleKey, ProgramKey = "old" + day, ProgramStartsAt = LiveTvWorld.Start.AddDays(-10 + day),
-                ProgramEndsAt = LiveTvWorld.Start.AddDays(-10 + day).AddHours(1), StartsAt = LiveTvWorld.Start.AddDays(-10 + day), EndsAt = LiveTvWorld.Start.AddDays(-10 + day).AddHours(1),
-                Status = LiveTvRecordingStatuses.Recorded, FilePath = path, FileBytes = 100, FinishedAt = LiveTvWorld.Start, HandedToLibraryAt = LiveTvWorld.Start,
-                CreatedAt = LiveTvWorld.Start, UpdatedAt = LiveTvWorld.Start,
+                Id = Guid.NewGuid(),
+                RuleId = rule.Id,
+                ProfileId = profile,
+                ChannelId = channel.Id,
+                ChannelName = "KABC",
+                SourceId = source.Id,
+                SourceName = source.Name,
+                Title = "Mystery",
+                TitleKey = rule.TitleKey,
+                ProgramKey = "old" + day,
+                ProgramStartsAt = LiveTvWorld.Start.AddDays(-10 + day),
+                ProgramEndsAt = LiveTvWorld.Start.AddDays(-10 + day).AddHours(1),
+                StartsAt = LiveTvWorld.Start.AddDays(-10 + day),
+                EndsAt = LiveTvWorld.Start.AddDays(-10 + day).AddHours(1),
+                Status = LiveTvRecordingStatuses.Recorded,
+                FilePath = path,
+                FileBytes = 100,
+                FinishedAt = LiveTvWorld.Start,
+                HandedToLibraryAt = LiveTvWorld.Start,
+                CreatedAt = LiveTvWorld.Start,
+                UpdatedAt = LiveTvWorld.Start,
             });
         }
 

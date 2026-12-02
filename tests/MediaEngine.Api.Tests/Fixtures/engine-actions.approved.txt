@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1105 actions
+# 1118 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -220,6 +220,11 @@ GET	/api/v1/view/people/{key}/items	policy authenticated_user + policy authentic
 GET	/api/v1/view/places	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/places/{key}/items	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/timeline	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/watch-together/estimate	policy authenticated_user	-
+GET	/api/v1/watch-together/invitees	policy authenticated_user	-
+GET	/api/v1/watch-together/invites	policy authenticated_user	-
+GET	/api/v1/watch-together/sessions/{sessionId:guid}	policy authenticated_user	-
+GET	/api/v1/watch-together/settings	policy authenticated_user	-
 GET	/approvals/	policy administrator	-
 GET	/assets/{id:guid}/capabilities	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
 GET	/auth/bootstrap/status	policy dashboard_service	-
@@ -677,6 +682,13 @@ POST	/api/v1/vault/libraries/	DenyAnonymousAuthorization + EffectiveAdministrato
 POST	/api/v1/vault/libraries/{libraryId}/folders	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/vault/libraries/{libraryId}/remove	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/vault/search	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/control	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/decline	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/invite	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/join	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/leave	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/report	policy authenticated_user	-
 POST	/auth/account/secure	policy human_self_service	authentication
 POST	/auth/confirm	policy human_self_service	authentication
 POST	/auth/confirm/passkey-options	policy human_self_service	authentication
@@ -997,6 +1009,7 @@ PUT	/api/v1/vault/images/galleries/{galleryId:guid}	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/favorite	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/tags	policy authenticated_user	-
 PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+PUT	/api/v1/watch-together/settings/{profileId:guid}	policy authenticated_user	-
 PUT	/auth/profiles/{profileId:guid}/pin	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 PUT	/backup/settings	policy administrator	-
 PUT	/collections/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
