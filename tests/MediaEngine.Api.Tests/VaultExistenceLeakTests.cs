@@ -112,6 +112,7 @@ public sealed class VaultExistenceLeakTests : IAsyncLifetime
             ["EvaluateFeatureAsync"] = _ => ValueTask.FromResult(AuthorizationDecision.Allow()),
             ["EvaluateLibraryAsync"] = _ => ValueTask.FromResult(AuthorizationDecision.Allow()),
         }));
+        services.AddScoped<ViewLibraryCapacityService>();
 
         var (status, body) = await CallAsync(Route("GetLibraryCapacity"), services.BuildServiceProvider(), "?area=watch");
 

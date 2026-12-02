@@ -19,7 +19,7 @@ public sealed class ViewGalleryShareTargetTests
             ShareGalleries = false,
         });
 
-        var result = await ViewEndpoints.GetGalleryShareTargetsAsync(
+        var result = await ViewGalleryService.GetGalleryShareTargetsAsync(
             callerId, policies, new ScopeStore(target));
 
         Assert.Null(result);
@@ -42,7 +42,7 @@ public sealed class ViewGalleryShareTargetTests
             Entry(Guid.NewGuid(), "No space", viewEnabled: true, hasPersonalSpace: false));
 
         var targets = Assert.IsAssignableFrom<IReadOnlyList<ViewGalleryShareTargetDto>>(
-            await ViewEndpoints.GetGalleryShareTargetsAsync(callerId, policies, scopes));
+            await ViewGalleryService.GetGalleryShareTargetsAsync(callerId, policies, scopes));
 
         var target = Assert.Single(targets);
         Assert.Equal(enabledId, target.ProfileId);
@@ -59,18 +59,18 @@ public sealed class ViewGalleryShareTargetTests
         var targetId = Guid.NewGuid();
         ViewGalleryShareTargetDto[] targets = [new(targetId, "Sarah", "#7457D9", null)];
 
-        Assert.True(ViewEndpoints.TryValidateGalleryShares(
+        Assert.True(ViewGalleryService.TryValidateGalleryShares(
             [new(targetId, ViewGallerySharePermission.Contribute)], callerId, targets, out var shares));
         Assert.Equal((targetId, ViewGallerySharePermission.Contribute), Assert.Single(shares));
 
-        Assert.False(ViewEndpoints.TryValidateGalleryShares(
+        Assert.False(ViewGalleryService.TryValidateGalleryShares(
             [new(callerId, ViewGallerySharePermission.View)], callerId, targets, out _));
-        Assert.False(ViewEndpoints.TryValidateGalleryShares(
+        Assert.False(ViewGalleryService.TryValidateGalleryShares(
             [new(Guid.NewGuid(), ViewGallerySharePermission.View)], callerId, targets, out _));
-        Assert.False(ViewEndpoints.TryValidateGalleryShares(
+        Assert.False(ViewGalleryService.TryValidateGalleryShares(
             [new(targetId, ViewGallerySharePermission.View), new(targetId, ViewGallerySharePermission.Contribute)],
             callerId, targets, out _));
-        Assert.False(ViewEndpoints.TryValidateGalleryShares(
+        Assert.False(ViewGalleryService.TryValidateGalleryShares(
             [new(targetId, (ViewGallerySharePermission)99)], callerId, targets, out _));
     }
 

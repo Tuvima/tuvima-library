@@ -86,10 +86,10 @@ public static class ViewClientEndpoints
             var blocked = (await policies.GetPolicyAsync(profileId, ct)).BlockedContentKinds;
             return Results.Ok(new ViewGalleryListResponse(
                 (await galleries.GetOwnedAsync(profileId, false, ct, blocked))
-                    .Where(gallery => !ViewEndpoints.IsDocumentView(gallery))
+                    .Where(gallery => !ViewAccessChecks.IsDocumentView(gallery))
                     .Select(gallery => ToClient(gallery, profileId, blocked, assets)).ToList(),
                 (await galleries.GetSharedWithAsync(profileId, false, ct, blocked))
-                    .Where(gallery => !ViewEndpoints.IsDocumentView(gallery))
+                    .Where(gallery => !ViewAccessChecks.IsDocumentView(gallery))
                     .Select(gallery => ToClient(gallery, profileId, blocked, assets)).ToList()));
         })
             .WithName("GetViewClientGalleries")
@@ -109,7 +109,7 @@ public static class ViewClientEndpoints
 
             // A saved Documents view reads as a Gallery that does not exist. This is decided before the cursor is read,
             // so a bad cursor on it answers 404 like it does for an id nobody has, never 400.
-            if (await galleries.GetAsync(id, false, ct) is { } existing && ViewEndpoints.IsDocumentView(existing))
+            if (await galleries.GetAsync(id, false, ct) is { } existing && ViewAccessChecks.IsDocumentView(existing))
             {
                 return Missing();
             }
@@ -522,7 +522,7 @@ public static class ViewClientEndpoints
         ILocalAssetRepository assets)
     {
         // Documents are never part of this surface, so a document cover is hidden whatever the person's own switches say.
-        var dto = ViewEndpoints.ToContract(gallery, [.. blocked.Append(ViewContentKinds.Documents).Distinct()], assets);
+        var dto = ViewContractMapper.ToContract(gallery, [.. blocked.Append(ViewContentKinds.Documents).Distinct()], assets);
         return gallery.OwnerProfileId == profileId
             ? dto
             : dto with { OwnerProfileId = Guid.Empty, PersonalSpaceId = Guid.Empty, SmartRuleJson = null };

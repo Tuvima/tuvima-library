@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using MediaEngine.Contracts.LocalAssets;
 
-namespace MediaEngine.Api.Endpoints;
+namespace MediaEngine.Api.Services.View;
 
 /// <summary>
 /// The page position of a "recently added" list: the last item's added time and key, so the next page starts right after it.

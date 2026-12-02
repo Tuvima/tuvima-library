@@ -120,6 +120,7 @@ public sealed partial class ViewTrashDeletionTests : IAsyncLifetime
         builder.Services.AddSingleton<ISourceMutationPolicyGate, SourceMutationPolicyGate>();
         builder.Services.AddSingleton(_storage);
         builder.Services.AddScoped<ViewTrashDeletionPlanner>();
+        builder.Services.AddScoped<ViewItemStateService>();
         // The other View routes name more services than these tests use; building a request builds every route, so each has to
         // exist. These stand-ins throw if a request these tests make ever reaches them.
         foreach (var stub in StandIns)
@@ -153,6 +154,13 @@ public sealed partial class ViewTrashDeletionTests : IAsyncLifetime
         typeof(ViewSharedSourceService),
         typeof(ViewSourceIndexingHostedService),
         typeof(MediaEngine.Api.Services.Settings.ServerFolderBrowserService),
+        typeof(ViewLibraryCapacityService),
+        typeof(ViewScopeService),
+        typeof(ViewAssetListingService),
+        typeof(ViewUploadRequestService),
+        typeof(ViewItemReadService),
+        typeof(ViewGalleryService),
+        typeof(ViewSourceAdminService),
     ];
 
     public class UnexpectedUse : DispatchProxy
