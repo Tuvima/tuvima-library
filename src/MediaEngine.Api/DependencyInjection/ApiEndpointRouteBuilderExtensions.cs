@@ -102,6 +102,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapSmallExtrasEndpoints();
         app.MapPlayerConvenienceEndpoints();
         app.MapMusicRadioEndpoints();
+        app.MapMobileVersionEndpoints();
         app.MapBackupDestinationEndpoints();
         app.MapLiveTvEndpoints();
         app.MapLiveTvChannelEndpoints();
