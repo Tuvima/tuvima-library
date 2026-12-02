@@ -1,6 +1,6 @@
 # Spec: Automatic mobile versions of films
 
-> **Status:** Locked · **Version:** 7 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
+> **Status:** Locked · **Version:** 8 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
 
 ## 0. Product walkthrough (plain English)
 
@@ -8,7 +8,7 @@
 
 **Proposed.**
 1. **The Engine measures this computer first.** A short test encode on the real encoder (graphics card if it works, processor otherwise) tells the Engine how many times faster than the film's running time it can convert, for each quality. Until a computer has been measured, no conversion starts and nothing is guessed from core counts. If someone asks for a copy before the first measurement, the app shows "Checking this computer" once (about a minute or two), then continues.
-2. **Every film gets a mobile version automatically.** After a film is identified, the version is queued at low priority. It runs in the overnight window and at any other time the Engine is idle (nobody playing, no ingestion running). Newest films first.
+2. **Every film gets a mobile version automatically.** After a film is identified, the version is queued at low priority. It runs only in the active hours, 1 AM to 6 AM every night unless changed. An optional "also when idle" switch, off by default, lets it run at other quiet times too. Newest films first.
 3. **Anyone can ask for a copy now.** "Make mobile version now" (Dashboard, phone, tablet) jumps the queue. There is one mobile size only (Shy 12-02), so there is no quality choice anywhere.
 4. **Conversions run on a schedule and on demand, both visible.** Settings > Playback shows the measured speed, the schedule (window plus "also when idle"), how many films are done, how many are waiting, and a time estimate based on the measurement. Pause, Run now and Measure again buttons.
 5. **Sizes aim at Netflix's offline downloads.** The one size mirrors Netflix Standard: ≈ 0.35 GB per hour (a two-hour film ≈ 0.7 GB). To get there we keep one audio track in stereo, keep text subtitles as tiny side files, drop picture subtitles and surround sound, and turn HDR into normal colour.
@@ -58,7 +58,7 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 - **D2.** Conversions run on demand and on a schedule (Shy 12-02). Films get a mobile version automatically (Shy 12-02).
 - **D3.** Size target mirrors Netflix's Standard offline download (Shy 12-02), checked against what Netflix publishes and what reviewers measured (section 4).
 - **D4.** Only one smaller size (Shy 12-02). Today's mobile-small, mobile-standard choice goes away for films.
-- **D5.** All films get the mobile version automatically, newest first, overnight and whenever the Engine is idle (Q2A).
+- **D5.** All films get the mobile version automatically, newest first, in the active hours: 1 AM to 6 AM every night by default (Shy 12-02, after hours). "Also when idle" exists but is off by default.
 - **D6.** One audio track, stereo, profile language else original; text subtitles kept as side files; picture subtitles dropped, burned in only for foreign-language films with no text subtitle (Q3a A, Q3b A).
 - **D7.** H.264 now; HEVC maybe later (Q4A).
 - **D8.** Storage cap 500 GB (existing setting), stop and tell when full. Amended by D16 for extra versions; the Mobile version is never removed automatically.
@@ -141,12 +141,12 @@ Phones, tablets, desktop show the same wording. TV apps do not download.
 
 | Setting | Behaviour |
 |---|---|
-| Active hours | A weekly grid of hours (7 days by 24 hours): click or drag to mark hours active or inactive, like the active-hours controls in other apps; shortcuts for common patterns and Clear. Default: every night 1 AM to 5 AM active. Replaces the single maintenance window for this job. Outside active hours nothing background starts and a running piece finishes, then stops. On a phone: pick a day, tap hours. |
-| Also when idle | On/off, default on. Runs outside windows only while nobody is playing and no ingestion is running. |
+| Active hours | A weekly grid of hours (7 days by 24 hours): click or drag to mark hours active or inactive, like the active-hours controls in other apps; shortcuts for common patterns and Clear. Default: every night 1 AM to 6 AM active. Replaces the single maintenance window for this job. Outside active hours nothing background starts and a running piece finishes, then stops. On a phone: pick a day, tap hours. |
+| Also when idle | On/off, default OFF (Shy 12-02: keep it to after hours unless the administrator chooses otherwise). Runs outside windows only while nobody is playing and no ingestion is running. |
 | Pause | One button: "Pause all conversions" (until I resume, or for 1/4/8 hours). Takes effect at the next piece, normally within minutes. |
 | How much of this computer | Background conversions use at most N of the measured slots (default half) and run at low processor priority, so other things on a shared server stay responsive. |
 | Per-film | "Make now" ignores windows and the idle rule but not Pause; "Cancel" for one film. |
-| What the page shows | Current state in words ("Running until 05:00", "Waiting for 01:00", "Paused until 3 PM", "Paused: someone is watching"), films done and waiting, estimate. |
+| What the page shows | Current state in words ("Running until 6:00 AM", "Waiting for 1:00 AM", "Paused until 3 PM", "Paused: someone is watching"), films done and waiting, estimate. |
 
 Phone and desktop show the same Settings page (admin only).
 
@@ -240,7 +240,7 @@ Phone and desktop show the same Settings page (admin only).
 ## 10. Risks and open questions
 
 **Risks.**
-- **Time.** At 3× real time, a 2-hour film takes 40 minutes; a four-hour night window finishes about 6 films. A 500-film library would take months in the window alone, which is why "also when idle" and the graphics card matter. The measurement turns this into an honest estimate shown to Shy.
+- **Time.** At 3× real time, a 2-hour film takes 40 minutes; a five-hour night window finishes about 7 films. A 500-film library would take months in the window alone, which is why "also when idle" and the graphics card matter. The measurement turns this into an honest estimate shown to Shy.
 - **Heat, noise, power.** Long conversions load the computer. Mitigation: window, idle-only, Pause.
 - **Disk.** 500 films at 0.7 GB ≈ 350 GB. Cap and clear message.
 - **Quality of H.264 at 480p, 700 kbps** is acceptable on a phone but visibly soft on a tablet; If it looks too soft on a tablet we raise the one size later.
