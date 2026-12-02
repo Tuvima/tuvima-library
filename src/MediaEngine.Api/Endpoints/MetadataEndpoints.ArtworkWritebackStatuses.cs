@@ -1,10 +1,12 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Domain.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

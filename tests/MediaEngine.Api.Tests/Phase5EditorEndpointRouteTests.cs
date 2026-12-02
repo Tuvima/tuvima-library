@@ -36,7 +36,7 @@ public sealed class Phase5EditorEndpointRouteTests
     public void MediaEditorNavigator_ReturnsCompactOrdinalsTechnicalBadgesAndClickableState()
     {
         var navigator = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.MediaEditorNavigator.cs");
-        var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs");
+        var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorScopeRules.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorScopeRules.Scopes.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorScopeModels.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorContextService.cs");
 
         var navigatorService =
             ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs")
@@ -67,7 +67,7 @@ public sealed class Phase5EditorEndpointRouteTests
     [Fact]
     public void MediaEditorCapabilities_KeepChaptersOnlyForAudiobooks()
     {
-        var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs");
+        var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorScopeRules.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorScopeRules.Scopes.cs");
 
         Assert.DoesNotContain("tabs.Add(\"episodes\")", metadata, StringComparison.Ordinal);
         Assert.DoesNotContain("tabs.Add(\"tracks\")", metadata, StringComparison.Ordinal);

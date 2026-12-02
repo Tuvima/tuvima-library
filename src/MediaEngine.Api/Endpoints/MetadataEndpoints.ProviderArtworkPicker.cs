@@ -12,6 +12,8 @@ using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Caching.Memory;
+using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
+using static MediaEngine.Api.Services.Metadata.TvdbPreviewUrls;
 
 namespace MediaEngine.Api.Endpoints;
 

@@ -1,5 +1,4 @@
 using System.Globalization;
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
@@ -11,9 +10,7 @@ using MediaEngine.Domain.Services;
 using ArtworkEditorEnvelope = MediaEngine.Contracts.Metadata.ArtworkEditorDto;
 using ArtworkSlotEnvelope = MediaEngine.Contracts.Metadata.ArtworkSlotDto;
 using ArtworkVariantEnvelope = MediaEngine.Contracts.Metadata.ArtworkVariantDto;
-using EditorScopeResolution = MediaEngine.Api.Endpoints.MetadataEndpoints.EditorScopeResolution;
 using ProviderArtworkRefreshEnvelope = MediaEngine.Contracts.Metadata.ProviderArtworkRefreshDto;
-using ProviderArtworkRefreshTarget = MediaEngine.Api.Endpoints.MetadataEndpoints.ProviderArtworkRefreshTarget;
 
 namespace MediaEngine.Api.Services.Metadata;
 
@@ -27,13 +24,12 @@ namespace MediaEngine.Api.Services.Metadata;
 /// statics in <c>MetadataEndpoints.cs</c> — this only changes how they are supplied, not
 /// the logic). Pure formatting/policy helpers with no repository dependency remain
 /// <c>static</c> so callers that don't otherwise need an injected instance (e.g.
-/// <c>MetadataEndpoints.BuildEditorScopes</c>) can call them directly.
+/// <c>EditorScopeRules.BuildEditorScopes</c>) can call them directly.
 ///
-/// <see cref="MetadataEndpoints.NormalizeEditorMediaType"/>, <see cref="MetadataEndpoints.GetCanonicalValue"/>,
-/// and <see cref="MetadataEndpoints.BuildArtworkVariantStreamUrl"/> remain defined in
-/// <c>MetadataEndpoints.cs</c> (shared with editor-scope resolution / kept as the endpoint's
-/// URL builder per the packet brief) and were bumped from <c>private</c> to <c>internal</c>
-/// so this service can call them.
+/// <see cref="EditorScopeRules.NormalizeEditorMediaType"/>, <see cref="EditorScopeRules.GetCanonicalValue"/>,
+/// and <see cref="EditorScopeRules.BuildArtworkVariantStreamUrl"/> are defined in
+/// <c>EditorScopeRules</c> (shared with editor-scope resolution) since the health pass WP19
+/// moved the editor's scope rules out of the connection point.
 /// </summary>
 internal sealed class ArtworkScopeService(
     ICanonicalValueRepository canonicalRepo,
@@ -110,7 +106,7 @@ internal sealed class ArtworkScopeService(
         scopeId == "series" && mediaType is not ("TV" or "Videos");
 
     public static IReadOnlyList<string> GetScopedArtworkSlots(string mediaType, string scopeId) =>
-        (MetadataEndpoints.NormalizeEditorMediaType(mediaType), scopeId) switch
+        (EditorScopeRules.NormalizeEditorMediaType(mediaType), scopeId) switch
         {
             ("TV", "series") =>
             [
@@ -158,7 +154,7 @@ internal sealed class ArtworkScopeService(
         };
 
     public static bool IsProviderArtworkRefreshSupported(EditorScopeResolution scope) =>
-        (MetadataEndpoints.NormalizeEditorMediaType(scope.MediaType), scope.ScopeId) is
+        (EditorScopeRules.NormalizeEditorMediaType(scope.MediaType), scope.ScopeId) is
             ("Movies", "item")
             or ("TV", "series")
             or ("TV", "season")
@@ -214,14 +210,14 @@ internal sealed class ArtworkScopeService(
             }
         }
 
-        if (discoveryOnly && MetadataEndpoints.NormalizeEditorMediaType(scope.MediaType) == "Comics")
+        if (discoveryOnly && EditorScopeRules.NormalizeEditorMediaType(scope.MediaType) == "Comics")
         {
             return new ProviderArtworkRefreshTarget(representativeAssetId, null, null, null);
         }
 
         var lineage = await workRepo.GetLineageByAssetAsync(representativeAssetId.Value, ct);
         var qidCandidateIds = new List<Guid>();
-        if (lineage is not null && MetadataEndpoints.NormalizeEditorMediaType(scope.MediaType) == "TV")
+        if (lineage is not null && EditorScopeRules.NormalizeEditorMediaType(scope.MediaType) == "TV")
         {
             AddCanonicalSource(qidCandidateIds, lineage.TargetForParentScope);
         }
@@ -256,13 +252,13 @@ internal sealed class ArtworkScopeService(
             }
         }
 
-        var normalizedMediaType = MetadataEndpoints.NormalizeEditorMediaType(scope.MediaType);
+        var normalizedMediaType = EditorScopeRules.NormalizeEditorMediaType(scope.MediaType);
         if (normalizedMediaType is "Books" or "Audiobooks" or "Comics" or "Music")
         {
             var coverUrl = StringHelpers.FirstNonBlankOr(
                 string.Empty,
-                MetadataEndpoints.GetCanonicalValue(canonicalLookup, MetadataFieldConstants.CoverUrl),
-                MetadataEndpoints.GetCanonicalValue(canonicalLookup, MetadataFieldConstants.Cover));
+                EditorScopeRules.GetCanonicalValue(canonicalLookup, MetadataFieldConstants.CoverUrl),
+                EditorScopeRules.GetCanonicalValue(canonicalLookup, MetadataFieldConstants.Cover));
             if (string.IsNullOrWhiteSpace(coverUrl))
             {
                 return ProviderArtworkRefreshTarget.Skip(CreateProviderArtworkRefreshEnvelope(
@@ -294,17 +290,17 @@ internal sealed class ArtworkScopeService(
         IReadOnlyDictionary<string, string> canonicals,
         string mediaType)
     {
-        var normalized = MetadataEndpoints.NormalizeEditorMediaType(mediaType);
+        var normalized = EditorScopeRules.NormalizeEditorMediaType(mediaType);
         if (normalized == "Movies")
         {
-            var tmdb = MetadataEndpoints.GetCanonicalValue(canonicals, BridgeIdKeys.TmdbId);
+            var tmdb = EditorScopeRules.GetCanonicalValue(canonicals, BridgeIdKeys.TmdbId);
             return string.IsNullOrWhiteSpace(tmdb) ? null : (BridgeIdKeys.TmdbId, tmdb);
         }
 
         if (normalized == "TV")
         {
-            var source = MetadataEndpoints.GetCanonicalValue(canonicals, MetadataFieldConstants.IdentityProvider);
-            var tvdb = MetadataEndpoints.GetCanonicalValue(canonicals, BridgeIdKeys.TvdbId);
+            var source = EditorScopeRules.GetCanonicalValue(canonicals, MetadataFieldConstants.IdentityProvider);
+            var tvdb = EditorScopeRules.GetCanonicalValue(canonicals, BridgeIdKeys.TvdbId);
             return string.Equals(source, "tvdb", StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrWhiteSpace(tvdb)
                 ? (BridgeIdKeys.TvdbId, tvdb) : null;
@@ -312,7 +308,7 @@ internal sealed class ArtworkScopeService(
 
         if (normalized == "Music")
         {
-            var releaseGroup = MetadataEndpoints.GetCanonicalValue(
+            var releaseGroup = EditorScopeRules.GetCanonicalValue(
                 canonicals,
                 BridgeIdKeys.MusicBrainzReleaseGroupId);
             return string.IsNullOrWhiteSpace(releaseGroup)
@@ -573,7 +569,7 @@ internal sealed class ArtworkScopeService(
         new(
             asset.Id,
             asset.AssetTypeValue,
-            MetadataEndpoints.BuildArtworkVariantStreamUrl(asset.Id),
+            EditorScopeRules.BuildArtworkVariantStreamUrl(asset.Id),
             asset.IsPreferred,
             string.Equals(asset.SourceProvider, "user_upload", StringComparison.OrdinalIgnoreCase)
                 ? "Uploaded"
