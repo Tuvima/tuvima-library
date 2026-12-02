@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
@@ -192,7 +191,7 @@ public sealed class FolderJobService
         ArgumentNullException.ThrowIfNull(request);
         var sourceId = ParseSourceId(request.SourceId);
         await RefuseVaultFolderAsync(ct, request.SourceId, request.TargetSourceId).ConfigureAwait(false);
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var libraries = _configuration.LoadLibraries();
@@ -278,7 +277,7 @@ public sealed class FolderJobService
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
     }
 
@@ -290,7 +289,7 @@ public sealed class FolderJobService
     {
         var sourceId = ParseSourceId(sourceIdText);
         await RefuseVaultFolderAsync(ct, sourceIdText).ConfigureAwait(false);
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var libraries = _configuration.LoadLibraries();
@@ -386,7 +385,7 @@ public sealed class FolderJobService
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
     }
 
@@ -539,7 +538,7 @@ public sealed class FolderJobService
             return;
         }
 
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var libraries = _configuration.LoadLibraries();
@@ -557,7 +556,7 @@ public sealed class FolderJobService
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
     }
 
@@ -578,7 +577,7 @@ public sealed class FolderJobService
             await KeepUnfinishedMergeCopiesAsync(operationId, ct).ConfigureAwait(false);
         }
 
-        await LibraryMutationEndpoints.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        await LibraryWriteGate.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var libraries = _configuration.LoadLibraries();
@@ -604,7 +603,7 @@ public sealed class FolderJobService
         }
         finally
         {
-            LibraryMutationEndpoints.WriteGate.Release();
+            LibraryWriteGate.Gate.Release();
         }
     }
 

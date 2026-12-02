@@ -18,7 +18,7 @@ public sealed class Phase6SettingsConfigurationTests
     [Fact]
     public void ProviderSecrets_AreNotReturnedAsPlaintextInStatusDto()
     {
-        var endpoint = ReadRepoFile(@"src/MediaEngine.Api/Endpoints/SettingsEndpoints.cs");
+        var endpoint = ReadRepoFile(@"src/MediaEngine.Api/Services/Settings/ProviderStatusMapper.cs");
         var webDto = ReadRepoFile(@"src/MediaEngine.Contracts/Settings/ProviderSettingsContracts.cs");
 
         Assert.Contains("HasApiKey", endpoint, StringComparison.Ordinal);

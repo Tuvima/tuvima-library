@@ -1,6 +1,8 @@
 using Dapper;
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.FileWrites;
+using MediaEngine.Api.Services.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
@@ -446,7 +448,7 @@ public sealed class FileWriteSchedulerTests : IDisposable
         await Queue.EnqueueAssetAsync(asset, "auto_match");
         SaveSettings(settings => settings.Enabled = false);
 
-        var refused = await SettingsEndpoints.StartFileWriteRunAsync(Scheduler, _configuration, CancellationToken.None);
+        var refused = (await WriteBackSettingsService.StartRunAsync(Scheduler, _configuration, CancellationToken.None)).ToAcceptedResult();
 
         var problem = Assert.IsAssignableFrom<IStatusCodeHttpResult>(refused);
         Assert.Equal(StatusCodes.Status409Conflict, problem.StatusCode);
@@ -454,7 +456,7 @@ public sealed class FileWriteSchedulerTests : IDisposable
         Assert.False(Scheduler.GetProgress().IsRunning);
 
         SaveSettings(settings => settings.Enabled = true);
-        var accepted = await SettingsEndpoints.StartFileWriteRunAsync(Scheduler, _configuration, CancellationToken.None);
+        var accepted = (await WriteBackSettingsService.StartRunAsync(Scheduler, _configuration, CancellationToken.None)).ToAcceptedResult();
         Assert.Equal(StatusCodes.Status202Accepted, Assert.IsAssignableFrom<IStatusCodeHttpResult>(accepted).StatusCode);
     }
 
