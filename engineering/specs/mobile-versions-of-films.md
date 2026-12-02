@@ -1,6 +1,6 @@
 # Spec: Automatic mobile versions of films
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
+> **Status:** Locked · **Version:** 2 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
 
 ## 0. Product walkthrough (plain English)
 
@@ -21,7 +21,7 @@
 - A2. Two hour test film: the copy is 0.6–0.9 GB.
 - A3. The copy has one stereo audio track in the profile's language (else the film's original language) and no picture subtitles; text subtitles for the same languages play from side files.
 - A4. A new film appears in the queue within a minute of being identified and is made inside the window or while idle, never while someone is playing at the cost of that playback.
-- A7. Outside the allowed times, or while paused, no background conversion starts, a running film stops within one piece and later resumes from where it was; live playback still works.
+- A7. Outside the active hours, or while paused, no background conversion starts, a running film stops within one piece and later resumes from where it was; live playback still works.
 - A5. "Make now" on a film starts it ahead of the automatic queue; the phone shows Preparing, then Ready.
 - A6. Android, iPhone/iPad and the Dashboard on a phone all show the same state and size text.
 
@@ -56,6 +56,7 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 - **D7.** H.264 now; HEVC maybe later (Q4A).
 - **D8.** Storage cap 500 GB (existing setting), stop and tell when full; automatic copies kept until the film is removed (Q5A).
 - **D9.** Pause and resume mid-film is part of the first build (Shy 12-02: a server shared with other things must be able to stop background work). A film is converted in pieces of about 10 minutes, so a pause, a closed window or a viewer needing the slot stops it at the next piece and it later resumes without starting over (Q6A, moved up).
+- **D12.** (Version 2, Shy 12-02) Active hours are a weekly grid of hours switched on or off by click or drag, not typed start and end times.
 - **D11.** Settings for when conversion may run (Shy 12-02): see section 6b. They govern background and automatic conversions. A person watching is never blocked: live playback conversion is unaffected by the window, only by the slot limit.
 - **D10.** A request before the first measurement measures first, one-time wait (Q7A).
 
@@ -106,7 +107,7 @@ Phones, tablets, desktop show the same wording. TV apps do not download.
 
 | Setting | Behaviour |
 |---|---|
-| Allowed times | One or more windows per day of the week (default every day 01:00–05:00, replaces the single maintenance window for this job). Outside a window nothing background starts and a running piece finishes, then stops. |
+| Active hours | A weekly grid of hours (7 days by 24 hours): click or drag to mark hours active or inactive, like the active-hours controls in other apps; shortcuts for common patterns and Clear. Default: every night 1 AM to 5 AM active. Replaces the single maintenance window for this job. Outside active hours nothing background starts and a running piece finishes, then stops. On a phone: pick a day, tap hours. |
 | Also when idle | On/off, default on. Runs outside windows only while nobody is playing and no ingestion is running. |
 | Pause | One button: "Pause all conversions" (until I resume, or for 1/4/8 hours). Takes effect at the next piece, normally within minutes. |
 | How much of this computer | Background conversions use at most N of the measured slots (default half) and run at low processor priority, so other things on a shared server stay responsive. |
@@ -119,7 +120,7 @@ Phone and desktop show the same Settings page (admin only).
 
 - Conversion speed measurements, per computer, encoder and quality, with date (extends the capacity measurement kept next to the data store).
 - Mobile versions become a first-class "automatic" kind with state (waiting, preparing, ready, failed), size, quality and which audio and subtitles it holds; film variants list gains size and kept languages for the apps (contract and fixtures update together).
-- New settings: automatic switch, allowed times (windows per weekday), "also when idle", pause (with optional end time), share of the measured slots, storage cap (reuse the existing shadow storage limit), profile default quality.
+- New settings: automatic switch, active hours (a weekly grid of hours), "also when idle", pause (with optional end time), share of the measured slots, storage cap (reuse the existing shadow storage limit), profile default quality.
 - Pre-release: existing offline copies may be dropped and rebuilt.
 
 ## 8. Work packets (draft; sizes assume Q1–Q8 go as recommended)
@@ -137,7 +138,7 @@ Phone and desktop show the same Settings page (admin only).
 - **Done when:** tests prove one audio track in the right language, no picture subtitle stream, side subtitle files, and a generated 10-minute sample lands near target size.
 
 ### WP3 — Automatic queue and schedule settings
-- **What it does:** Queue the mobile version when a film is identified; priority (on demand, then newest); allowed times per weekday, idle rule, Pause, share of slots and low priority (section 6b); storage cap; automatic copies exempt from the 30-day clean-up.
+- **What it does:** Queue the mobile version when a film is identified; priority (on demand, then newest); active hours per weekday, idle rule, Pause, share of slots and low priority (section 6b); storage cap; automatic copies exempt from the 30-day clean-up.
 - **Files likely touched:** `EncodeQueueService.cs`, ingestion hand-off, maintenance window code, repositories for variants (to be confirmed)
 - **Depends on:** WP1, WP2 · **Size:** Complex
 - **Done when:** tests show a new film queues itself, nothing runs outside the window unless idle, and on-demand jumps the queue.
