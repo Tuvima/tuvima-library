@@ -41,7 +41,7 @@ public sealed class Phase5EditorEndpointRouteTests
         var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorScopeRules.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorScopeRules.Scopes.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorScopeModels.cs") + ReadSource("src/MediaEngine.Api/Services/Metadata/EditorContextService.cs");
 
         var navigatorService =
-            ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs")
+            ReadSource("src/MediaEngine.Application/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs")
             + ReadSource("src/MediaEngine.Application/ReadModels/MediaEditorReadModels.cs");
         Assert.Contains("IMediaEditorNavigationReadService navigationReadService", navigator, StringComparison.Ordinal);
         Assert.DoesNotContain("IMediaEditorMembershipReadService membershipReadService", navigator, StringComparison.Ordinal);
@@ -82,7 +82,7 @@ public sealed class Phase5EditorEndpointRouteTests
     public void EditorLaunchContext_ResolvesCollectionShelvesToCanonicalContainerWork()
     {
         var metadataData = ReadSource("src/MediaEngine.Storage/MetadataEditorRepository.cs");
-        var navigatorService = ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs");
+        var navigatorService = ReadSource("src/MediaEngine.Application/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs");
 
         Assert.Contains("private sealed record EditorLaunchCollectionRow", metadataData, StringComparison.Ordinal);
         Assert.Contains("public sealed record EditorLaunchCollectionRow", navigatorService, StringComparison.Ordinal);

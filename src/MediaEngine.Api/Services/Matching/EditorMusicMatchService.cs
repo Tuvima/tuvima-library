@@ -1,5 +1,6 @@
 using System.Globalization;
 using MediaEngine.Api.Services.Canonical;
+using MediaEngine.Application.Canonical;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain;

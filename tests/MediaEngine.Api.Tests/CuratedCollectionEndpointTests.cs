@@ -8,6 +8,7 @@ using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -380,7 +381,7 @@ public sealed class CuratedCollectionEndpointTests : IDisposable
         builder.Services.AddTuvimaDisplay();
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IVaultLibraryRepository>(new FixedVaultLibraries());
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IHouseholdLibraryAccessRepository, TestLibraryVisibility.NoHouseholdLibraries>();
-        builder.Services.AddSingleton<MediaEngine.Api.Security.LibraryVisibilityRule>();
+        builder.Services.AddSingleton<MediaEngine.Application.Security.LibraryVisibilityRule>();
         // Who is calling, and what they may do, is faked; the collection rules under test are real.
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new FixedAuthorityResolver(authority));
         builder.Services.AddSingleton<IAccountAccessDecisionService>(new LibraryAccess(_library));
