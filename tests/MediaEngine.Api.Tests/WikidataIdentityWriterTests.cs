@@ -174,7 +174,7 @@ public sealed class WikidataIdentityWriterTests : IDisposable
         var film = await SeedFilmAsync();
         await _writer.SetAsync(film.AssetId, Qid, CancellationToken.None);
 
-        await MediaEngine.Api.Endpoints.ItemCanonicalEndpoints.ResetAutomaticWikidataStateAsync(
+        await RetailMatchWriter.ResetAutomaticWikidataStateAsync(
             new ItemCanonicalRepository(_db, NullLogger<ItemCanonicalRepository>.Instance), new CollectionRepository(_db), film.WorkId, CancellationToken.None);
 
         var state = await StateOfAsync(film.WorkId);
@@ -195,7 +195,7 @@ public sealed class WikidataIdentityWriterTests : IDisposable
                 new { qid = Qid, status = WorkWikidataStatus.AutoAligned, source = WorkWikidataMatchSource.Retail, work = film.WorkId });
         }
 
-        await MediaEngine.Api.Endpoints.ItemCanonicalEndpoints.ResetAutomaticWikidataStateAsync(
+        await RetailMatchWriter.ResetAutomaticWikidataStateAsync(
             new ItemCanonicalRepository(_db, NullLogger<ItemCanonicalRepository>.Instance), new CollectionRepository(_db), film.WorkId, CancellationToken.None);
 
         var state = await StateOfAsync(film.WorkId);
@@ -210,7 +210,7 @@ public sealed class WikidataIdentityWriterTests : IDisposable
         await _writer.SetAsync(film.AssetId, Qid, CancellationToken.None);
         await _writer.RemoveAsync(film.AssetId, CancellationToken.None);
 
-        await MediaEngine.Api.Endpoints.ItemCanonicalEndpoints.ResetAutomaticWikidataStateAsync(
+        await RetailMatchWriter.ResetAutomaticWikidataStateAsync(
             new ItemCanonicalRepository(_db, NullLogger<ItemCanonicalRepository>.Instance), new CollectionRepository(_db), film.WorkId, CancellationToken.None);
 
         var state = await StateOfAsync(film.WorkId);

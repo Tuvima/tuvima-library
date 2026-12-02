@@ -1,9 +1,7 @@
-using MediaEngine.Api.Http;
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Api.Services.Collections;
+using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Matching;
+using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
@@ -17,10 +15,17 @@ using MediaEngine.Providers.Contracts;
 using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
+using MediaEngine.Storage.Contracts;
+using static MediaEngine.Api.Services.Canonical.CanonicalTargetPolicies;
+using static MediaEngine.Api.Services.Canonical.RetailCandidateRules;
+using static MediaEngine.Api.Services.ItemCanonical.RetailMatchRules;
+using static MediaEngine.Api.Services.ItemCanonical.RetailMatchVerification;
 
-namespace MediaEngine.Api.Endpoints;
+namespace MediaEngine.Api.Services.Matching;
 
-public static partial class ItemCanonicalEndpoints
+// The one write path behind the editor's retail-match action and the edit session's identity change (moved out of
+// ItemCanonicalEndpoints, health pass WP19 file 3). It reads its services from the writer's own constructor, so the two callers run the very same code.
+public sealed partial class RetailMatchWriter
 {
     /// <summary>How long a save waits for the title and poster a match changes before leaving the rest to the background job.</summary>
     internal static readonly TimeSpan TvVisibleRefreshBudget = TimeSpan.FromSeconds(10);
@@ -35,7 +40,7 @@ public static partial class ItemCanonicalEndpoints
     {
         var currentState = await itemCanonicalData.LoadWorkWikidataStateAsync(workId, ct);
         var hasQid = !string.IsNullOrWhiteSpace(currentState?.Qid);
-        if (hasQid && !IsAutomationOwnedWikidataState(currentState!.Status, currentState.Source, currentState.Locked))
+        if (hasQid && !WorkWikidataStatus.IsAutomationOwned(currentState!.Status, currentState.Source, currentState.Locked))
         {
             return;
         }
@@ -65,73 +70,51 @@ public static partial class ItemCanonicalEndpoints
     /// identity change. <paramref name="allowParentMove"/> false leaves the item where it is (only identity and details change);
     /// <paramref name="validateOnly"/> runs every verification the save runs (including TheTVDB reads) and writes nothing.
     /// </summary>
-    internal static async Task<IResult> ReplaceRetailMatchCoreAsync(
-        RetailMatchWriter writer,
+    internal async Task<ItemCanonicalOutcome<ItemCanonicalApplyResponseDto>> ReplaceRetailMatchCoreAsync(
         Guid entityId,
         ReplaceRetailMatchRequestDto request,
         bool allowParentMove,
         bool validateOnly,
         CancellationToken ct)
     {
-        var claimRepo = writer.ClaimRepo;
-        var canonicalRepo = writer.CanonicalRepo;
-        var bridgeIdRepo = writer.BridgeIdRepo;
-        var activityRepo = writer.ActivityRepo;
-        var publisher = writer.Publisher;
-        var collectionRepo = writer.CollectionRepo;
-        var workRepo = writer.WorkRepo;
-        var reviewRepo = writer.ReviewRepo;
-        var pipeline = writer.Pipeline;
-        var albumTrackManifestService = writer.AlbumTrackManifestService;
-        var coverArtWorker = writer.CoverArtWorker;
-        var timeline = writer.Timeline;
-        var itemCanonicalData = writer.ItemCanonicalData;
-        var hierarchyAlignment = writer.HierarchyAlignment;
-        var tvdb = writer.Tvdb;
-        var musicBrainz = writer.MusicBrainz;
-        var apple = writer.Apple;
-        var externalProviders = writer.ExternalProviders;
-        var loggerFactory = writer.LoggerFactory;
-        var lookupGuard = writer.LookupGuard;
-
         var context = await itemCanonicalData.ResolveWorkAssetContextAsync(entityId, ct);
         if (context is null)
         {
-            return ApiErrors.NotFound($"No current media asset or work target found for {entityId}.");
+            return ItemCanonicalOutcome.NotFound($"No current media asset or work target found for {entityId}.");
         }
 
         // A library that never looks anything up (a plain kind such as Other audio) takes no retail match: nothing is sent to a
         // provider and no provider claim is written. This is refused here, not left to the identity queue to ignore.
-        if (await RefuseInLibraryThatNeverLooksAnythingUpAsync(lookupGuard, context.AssetId, ct) is { } refused)
+        if (await ItemCanonicalRefusals.RefuseInLibraryThatNeverLooksAnythingUpAsync(lookupGuard, context.AssetId, ct) is { } refused)
         {
             return refused;
         }
 
         if (string.IsNullOrWhiteSpace(request.ProviderName) || string.IsNullOrWhiteSpace(request.ProviderItemId))
         {
-            return ApiErrors.BadRequest("Provider name and provider item ID are required.");
+            return ItemCanonicalOutcome.BadRequest("Provider name and provider item ID are required.");
         }
 
         if (!Guid.TryParse(request.ProviderId, out var providerId))
         {
-            return ApiErrors.BadRequest("A valid provider ID is required for a retail replacement.");
+            return ItemCanonicalOutcome.BadRequest("A valid provider ID is required for a retail replacement.");
         }
 
         if (!IsRetailProviderAllowed(context.MediaType, request.ProviderName, providerId))
         {
-            return ApiErrors.BadRequest("Television retail matches must use TheTVDB. Match the show to TheTVDB before selecting a season or episode.");
+            return ItemCanonicalOutcome.BadRequest("Television retail matches must use TheTVDB. Match the show to TheTVDB before selecting a season or episode.");
         }
 
         var policy = ResolveTargetPolicy(context.MediaType, request.TargetKind, request.TargetFieldGroup);
         if (policy is null)
         {
-            return ApiErrors.BadRequest($"Unsupported target field group '{request.TargetFieldGroup}' for media type '{context.MediaType}'.");
+            return ItemCanonicalOutcome.BadRequest($"Unsupported target field group '{request.TargetFieldGroup}' for media type '{context.MediaType}'.");
         }
 
 
         if (!IsRetailCandidateCompatible(policy, request.ProviderName, request.ProviderItemId, request.BridgeIds, out var incompatibility))
         {
-            return ApiErrors.BadRequest(incompatibility!);
+            return ItemCanonicalOutcome.BadRequest(incompatibility!);
         }
 
         // A TV show match also swaps the show's poster before the save returns (universal editor v2, D6), taking it from the
@@ -142,14 +125,14 @@ public static partial class ItemCanonicalEndpoints
         {
             if (!tvdb.IsConfigured("tvdb"))
             {
-                return ApiErrors.BadRequest("Connect TheTVDB in Settings before matching a show.");
+                return ItemCanonicalOutcome.BadRequest("Connect TheTVDB in Settings before matching a show.");
             }
             try
             {
                 var remoteSeries = await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", request.ProviderItemId)), ct);
                 if (!IsTvdbSeriesRecord(remoteSeries, request.ProviderItemId))
                 {
-                    return ApiErrors.BadRequest("The selected TheTVDB series is no longer available. Search again before applying it.");
+                    return ItemCanonicalOutcome.BadRequest("The selected TheTVDB series is no longer available. Search again before applying it.");
                 }
                 verifiedShowPosterUrl = remoteSeries?["image"]?.ToString();
             }
@@ -157,7 +140,7 @@ public static partial class ItemCanonicalEndpoints
             {
                 loggerFactory.CreateLogger("RetailShowMatch").LogWarning(ex,
                     "Could not verify TheTVDB series before applying a match");
-                return ApiErrors.Problem(StatusCodes.Status502BadGateway, "TheTVDB verification is unavailable.", "Try matching the show again later.");
+                return ItemCanonicalOutcome.BadGateway("TheTVDB verification is unavailable.", "Try matching the show again later.");
             }
         }
 
@@ -165,7 +148,7 @@ public static partial class ItemCanonicalEndpoints
         var lineage = await workRepo.GetLineageByAssetAsync(context.AssetId, ct);
         if (lineage is null)
         {
-            return ApiErrors.NotFound($"No work lineage found for {entityId}.");
+            return ItemCanonicalOutcome.NotFound($"No work lineage found for {entityId}.");
         }
         var alignmentEntityId = await itemCanonicalData.ResolveWorkIdForAssetAsync(context.AssetId, ct) ?? context.AssetId;
 
@@ -188,7 +171,7 @@ public static partial class ItemCanonicalEndpoints
                 selectedBridgeIds, selectedFields, ct);
             if (tvdbVerification is not null)
             {
-                return tvdbVerification;
+                return tvdbVerification.Value;
             }
             selectedFields[MetadataFieldConstants.ShowName] = verifiedShowName!;
         }
@@ -206,21 +189,21 @@ public static partial class ItemCanonicalEndpoints
             ct);
         if (relationVerification is not null)
         {
-            return relationVerification;
+            return relationVerification.Value;
         }
 
         if (validateOnly)
         {
             // The edit session's check runs the same verification the save runs (universal editor v2, D9), minus every write,
             // so Review never passes a match the save then refuses for a reason that could be known in advance.
-            return Results.Ok(new ItemCanonicalApplyResponseDto { EntityId = entityId });
+            return new ItemCanonicalApplyResponseDto { EntityId = entityId };
         }
 
         var identityTarget = ResolvePolicyIdentityTarget(context.AssetId, lineage, policy);
         var currentIdentityRevision = await GetIdentityRevisionAsync(canonicalRepo, identityTarget, ct);
         if (HasStaleExpectedRevision(request.ExpectedIdentityRevision, currentIdentityRevision))
         {
-            return ApiErrors.Conflict("This retail match changed while the item was open. Reload and review it again.");
+            return ItemCanonicalOutcome.Conflict("This retail match changed while the item was open. Reload and review it again.");
         }
 
         // Saving the match itself never moves anything (universal editor spec D6): the edit session passes allowParentMove false.
@@ -240,16 +223,16 @@ public static partial class ItemCanonicalEndpoints
             ct);
         if (hierarchyPreview is null)
         {
-            return ApiErrors.NotFound($"No hierarchy target found for {entityId}.");
+            return ItemCanonicalOutcome.NotFound($"No hierarchy target found for {entityId}.");
         }
         if (hierarchyPreview is { CanApply: false }
             && string.Equals(hierarchyPreview.Action, "conflict", StringComparison.OrdinalIgnoreCase))
         {
-            return ApiErrors.Conflict(hierarchyPreview.ConflictMessage ?? hierarchyPreview.Message);
+            return ItemCanonicalOutcome.Conflict(hierarchyPreview.ConflictMessage ?? hierarchyPreview.Message);
         }
         if (RequiresExpectedRevision(hierarchyPreview) && string.IsNullOrWhiteSpace(request.ExpectedIdentityRevision))
         {
-            return ApiErrors.BadRequest("Include expected_identity_revision before confirming a parent move.");
+            return ItemCanonicalOutcome.BadRequest("Include expected_identity_revision before confirming a parent move.");
         }
         MembershipPreviewEnvelope? hierarchyImpact;
 
@@ -499,7 +482,7 @@ public static partial class ItemCanonicalEndpoints
         if (hierarchyImpact is { CanApply: false }
             && string.Equals(hierarchyImpact.Action, "conflict", StringComparison.OrdinalIgnoreCase))
         {
-            return ApiErrors.Conflict(hierarchyImpact.ConflictMessage ?? hierarchyImpact.Message);
+            return ItemCanonicalOutcome.Conflict(hierarchyImpact.ConflictMessage ?? hierarchyImpact.Message);
         }
 
         // The hierarchy transaction may have moved an episode/track under a
@@ -625,7 +608,7 @@ public static partial class ItemCanonicalEndpoints
         }
 
         // History is read by people: the source is named as a product ("Apple Books"), never by its key ("apple_api"; universal editor v7 D4).
-        var providerText = writer.ProviderNames.NameForHistory(request.ProviderName, policy.TargetFieldGroup);
+        var providerText = providerNames.NameForHistory(request.ProviderName, policy.TargetFieldGroup);
         await activityRepo.LogAsync(new SystemActivityEntry
         {
             OccurredAt = now,
@@ -694,7 +677,7 @@ public static partial class ItemCanonicalEndpoints
         }
 
         const string enrichmentQueuedMessage = "Match confirmed. This file was queued for the full enrichment cycle. People, artwork, relationships, and file write-back will continue in the background.";
-        return Results.Ok(new ItemCanonicalApplyResponseDto
+        return new ItemCanonicalApplyResponseDto
         {
             EntityId = entityId,
             LinkState = "provider_only",
@@ -715,6 +698,6 @@ public static partial class ItemCanonicalEndpoints
             PreviousPath = hierarchyImpact?.CurrentPath,
             TargetPath = hierarchyImpact?.TargetPath,
             IdentityRevision = identityRevision,
-        });
+        };
     }
 }

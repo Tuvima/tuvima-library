@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Matching;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -77,9 +77,9 @@ public sealed class EditorProviderNamesCacheTests
         var names = new EditorProviderNames(new CountingLoader([Apple("Apple Books")]));
         var provider = names.NameForHistory("apple_api");
 
-        var replaced = ItemCanonicalEndpoints.RetailMatchReplacedDetail(provider, "id-9");
-        var changed = ItemCanonicalEndpoints.RetailIdentityChangedDetail(provider, "id-9", "Cover replaced.", "Refreshed the album.");
-        var changedWithoutArtwork = ItemCanonicalEndpoints.RetailIdentityChangedDetail(provider, "id-9", null, null);
+        var replaced = RetailMatchWriter.RetailMatchReplacedDetail(provider, "id-9");
+        var changed = RetailMatchWriter.RetailIdentityChangedDetail(provider, "id-9", "Cover replaced.", "Refreshed the album.");
+        var changedWithoutArtwork = RetailMatchWriter.RetailIdentityChangedDetail(provider, "id-9", null, null);
 
         Assert.Equal("Retail match replaced with Apple Books id-9.", replaced);
         Assert.Equal("Retail identity changed to Apple Books id-9. Cover replaced. Refreshed the album.", changed);
