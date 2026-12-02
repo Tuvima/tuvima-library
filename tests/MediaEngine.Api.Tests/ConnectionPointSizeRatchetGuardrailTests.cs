@@ -9,11 +9,14 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class ConnectionPointSizeRatchetGuardrailTests
 {
-    // The line count of the largest connection-point file in the Engine today (CollectionEndpoints.cs).
-    private const int LargestConnectionPointFile = 2786;
+    // The line count of the largest connection-point file in the Engine today (ItemCanonicalEndpoints.cs).
+    private const int LargestConnectionPointFile = 2414;
 
     // Every file in the Metadata connection point (MetadataEndpoints*.cs) holds at most this many lines (done in WP19 file 1; the largest is lower).
     private const int MetadataFileCeiling = 800;
+
+    // Every file in the Collection connection point (Collection*Endpoints.cs) holds at most this many lines (done in WP19 file 2; the largest is lower).
+    private const int CollectionFileCeiling = 800;
 
     // Connection-point files that do not have a ceiling of their own may not pass the largest of them today (PluginEndpoints.cs).
     private const int UnlistedFileCeiling = 1599;
@@ -22,12 +25,11 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     private const int FilesHoldingTheirOwnConnection = 2;
 
     // Connection points that import the data store module at all (repositories and read services included).
-    private const int FilesImportingTheDataStoreModule = 45;
+    private const int FilesImportingTheDataStoreModule = 44;
 
-    // The four large files that are still to be thinned (WP19 files 2 to 5). Each later change lowers its own number.
+    // The three large files that are still to be thinned (WP19 files 3 to 5). Each later change lowers its own number.
     private static readonly Dictionary<string, int> LargeFileCeilings = new(StringComparer.Ordinal)
     {
-        ["CollectionEndpoints.cs"] = 2786,
         ["ItemCanonicalEndpoints.cs"] = 2414,
         ["SettingsEndpoints.cs"] = 1972,
         ["ViewEndpoints.cs"] = 1954,
@@ -77,6 +79,16 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     }
 
     [Fact]
+    public void EveryCollectionConnectionPointFile_HoldsAtMostEightHundredLines()
+    {
+        var offenders = Sizes()
+            .Where(item => item.Name.StartsWith("Collection", StringComparison.Ordinal) && item.Lines > CollectionFileCeiling)
+            .Select(item => $"{item.Name}: {item.Lines}").ToList();
+
+        Assert.True(offenders.Count == 0, "Collection connection-point files hold more than " + CollectionFileCeiling + " lines; move the logic into a service: " + string.Join("; ", offenders));
+    }
+
+    [Fact]
     public void ALargeConnectionPointFile_NeverGrowsPastItsCeiling()
     {
         var sizes = Sizes().ToDictionary(item => item.Name, item => item.Lines, StringComparer.Ordinal);
@@ -94,6 +106,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
         var offenders = Sizes()
             .Where(item => !LargeFileCeilings.ContainsKey(item.Name)
                 && !item.Name.StartsWith("MetadataEndpoint", StringComparison.Ordinal)
+                && !item.Name.StartsWith("Collection", StringComparison.Ordinal)
                 && item.Lines > UnlistedFileCeiling)
             .Select(item => $"{item.Name}: {item.Lines}").ToList();
 
@@ -123,7 +136,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     [Fact]
     public void TheCeilingsOnlyGoDown()
     {
-        Assert.True(MetadataFileCeiling <= UnlistedFileCeiling && UnlistedFileCeiling <= LargestConnectionPointFile);
+        Assert.True(MetadataFileCeiling <= UnlistedFileCeiling && CollectionFileCeiling <= UnlistedFileCeiling && UnlistedFileCeiling <= LargestConnectionPointFile);
         Assert.All(LargeFileCeilings.Values, ceiling => Assert.True(ceiling <= LargestConnectionPointFile));
     }
 

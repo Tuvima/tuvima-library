@@ -30,12 +30,14 @@ public sealed class Phase8AdvancedIntelligenceTests : AsyncBunitContext
     [Fact]
     public void Recommendations_DoNotRenderFakeItems()
     {
+        // The related-collections cascade moved from the connection point into the service it calls (health pass WP19 file 2).
         var endpoint = File.ReadAllText(Path.Combine(
             RepoRoot,
             "src",
             "MediaEngine.Api",
-            "Endpoints",
-            "CollectionEndpoints.cs"));
+            "Services",
+            "Collections",
+            "CollectionBrowseService.cs"));
 
         Assert.DoesNotContain("OrderBy(_ => Guid.NewGuid())", endpoint, StringComparison.Ordinal);
         Assert.DoesNotContain("Explore Your Library", endpoint, StringComparison.Ordinal);

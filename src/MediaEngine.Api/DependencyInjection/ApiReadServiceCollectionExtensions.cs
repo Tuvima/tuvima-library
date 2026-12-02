@@ -89,6 +89,16 @@ public static class ApiReadServiceCollectionExtensions
         services.AddSingleton<ICompanionChapterSource, CompanionChapterSource>();
         services.AddScoped<CompanionContextReadService>();
         services.AddScoped<CollectionPersonalMediaService>();
+        services.AddScoped<CollectionBrowseService>();
+        services.AddScoped<CollectionGroupDetailService>();
+        services.AddScoped<CollectionSystemViewService>();
+        services.AddScoped<CollectionContentGroupService>();
+        services.AddScoped<CollectionCatalogService>();
+        services.AddScoped<CollectionItemService>();
+        services.AddScoped<CollectionArtworkService>();
+        services.AddScoped<CollectionAuthoringService>();
+        services.AddScoped<CollectionManagementService>();
+        services.AddScoped<CollectionFieldValueService>();
         services.AddScoped<CollectionPackPlanner>();
         services.AddScoped<CollectionPackService>();
         services.AddScoped<IPackFileImporter>(sp => sp.GetRequiredService<CollectionPackService>());

@@ -190,6 +190,7 @@ public sealed class CollectionGroupNarrowingRouteTests : IDisposable
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         RegisterUnusedRouteServices(builder.Services);
+        CollectionSurfaceSource.RegisterServices(builder.Services);
         builder.Services.AddAuthentication("test")
             .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>("test", _ => { });
         builder.Services.AddAuthorization(options =>

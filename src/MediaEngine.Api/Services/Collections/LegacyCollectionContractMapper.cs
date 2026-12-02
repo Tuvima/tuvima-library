@@ -2,7 +2,7 @@ using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Constants;
 
-namespace MediaEngine.Api.Endpoints;
+namespace MediaEngine.Api.Services.Collections;
 
 internal static class LegacyCollectionContractMapper
 {
