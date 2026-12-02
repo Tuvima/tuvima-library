@@ -49,7 +49,7 @@ public sealed class SetupReworkTests : AsyncBunitContext
     }
 
     [Fact]
-    public void TheToolsSummaryDrawsReadyNeedsSetupAndDownloadingAsSeparateChips()
+    public void TheToolsStatusLineDrawsNeedsAFixAndDownloadingAsSeparateChips()
     {
         var tools = new[]
         {
@@ -57,10 +57,10 @@ public sealed class SetupReworkTests : AsyncBunitContext
             Tool("c", ToolRequirementStates.Missing), Tool("d", ToolRequirementStates.Downloading),
         };
 
-        var cut = Render<ToolsSummaryLine>(parameters => parameters.Add(p => p.Tools, tools));
+        var cut = Render<ToolsStatusLine>(parameters => parameters.Add(p => p.Tools, tools));
 
-        Assert.Equal(["ready", "attention", "busy"], cut.FindAll(".tools-summary__part[data-tone]").Skip(1).Select(item => item.GetAttribute("data-tone")!).ToArray());
-        Assert.Equal("4 tools detected · 2 ready · 1 needs setup · 1 downloading", cut.Find("[data-testid=tools-summary]").TextContent.Trim());
+        Assert.Equal(["attention", "busy"], cut.FindAll(".tools-status__chip[data-tone]").Select(item => item.GetAttribute("data-tone")!).ToArray());
+        Assert.Equal(["1 needs a fix", "Downloading 1"], cut.FindAll(".tools-status__chip").Select(item => item.TextContent.Trim()).ToArray());
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class SetupReworkTests : AsyncBunitContext
 
         var cut = Render<SetupToolsStage>(parameters => parameters.Add(p => p.Preflight, preflight));
 
-        var later = cut.Find("[data-testid=setup-tools] [data-tool-id=local-ai]");
+        var later = cut.Find("[data-testid=setup-tools] [data-feature-id=local-ai]");
         Assert.Equal("later", later.GetAttribute("data-state"));
         Assert.Contains("Local AI", later.TextContent, StringComparison.Ordinal);
         Assert.Contains("Set up later in Settings, Local AI", later.TextContent, StringComparison.Ordinal);

@@ -54,7 +54,7 @@ public sealed class PlaybackPageTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.Contains("7.1", cut.Markup));
         Assert.Equal("advanced", cut.Find("[data-delivery-section]").GetAttribute("data-delivery-section"));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(cut.Markup, "7\\.1"));
-        Assert.Contains(cut.FindAll("a"), a => a.GetAttribute("href") == "/settings/tools");
+        Assert.Contains(cut.FindAll("a"), a => a.GetAttribute("href") == "/settings/system/tools");
     }
 
     [Fact]

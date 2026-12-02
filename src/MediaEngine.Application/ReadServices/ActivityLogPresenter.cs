@@ -16,7 +16,7 @@ public static partial class ActivityLogPresenter
 {
     private const string UntitledItem = "Untitled item";
     private const string NeedsReviewRoute = "/settings/review";
-    private const string ToolsRoute = "/settings/tools";
+    private const string ToolsRoute = "/settings/system/tools";
 
     /// <summary>Words one row, or returns null when its kind is not shown in the Activity log.</summary>
     public static ActivityLogEntryDto? Present(SystemActivityEntry entry)

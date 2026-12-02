@@ -24,7 +24,6 @@ public enum SettingsSection
     Playback,
     /// <summary>Live TV: antenna boxes and IPTV sources, where recordings are saved and who may record (spec live-tv-and-dvr).</summary>
     LiveTv,
-    Tools,
     General,
     Network,
     Access,
@@ -224,6 +223,12 @@ public static class SettingsNav
     /// <summary>The Logs sub-page of System: the Activity log (Events), technical log, retention and export (server administrators only).</summary>
     public const string LogsSubsection = "logs";
 
+    /// <summary>The Tools tab of System: this computer, the programs Library needs and the features that use them (spec system-tools-tab D1). The old /settings/tools address is not found.</summary>
+    public const string ToolsSubsection = "tools";
+
+    /// <summary>Where the Tools tab opens.</summary>
+    public static string ToolsRoute => RouteFor(SettingsSection.AdminOverview, ToolsSubsection);
+
     /// <summary>The Scheduled Tasks sub-page of System: every task with its status, schedule, last and next run and recent runs (server administrators only).</summary>
     public const string ScheduledTasksSubsection = "scheduled-tasks";
 
@@ -297,7 +302,6 @@ public static class SettingsNav
             [SettingsSection.LocalAi] = Complete(),
             [SettingsSection.Playback] = Complete(),
             [SettingsSection.LiveTv] = Complete(),
-            [SettingsSection.Tools] = Complete(),
             [SettingsSection.General] = Complete(),
             [SettingsSection.Access] = Complete(),
             [SettingsSection.Integrations] = Complete(),
@@ -356,7 +360,6 @@ public static class SettingsNav
         new(SettingsSection.General, "server", "general", AppMaterialIcons.Outlined.Settings, "General", true, null, "sqlite", Status: SettingsStatusKind.Live),
         new(SettingsSection.Access, "server", "access", AppMaterialIcons.Outlined.AdminPanelSettings, "Users & Households", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Network, "server", "network", AppMaterialIcons.Outlined.WifiTethering, "Network & Remote Access", true, null, "json+runtime", Status: SettingsStatusKind.Live),
-        new(SettingsSection.Tools, "server", "tools", AppMaterialIcons.Outlined.Build, "Tools", true, null, "runtime", Status: SettingsStatusKind.Live),
         new(SettingsSection.LocalAi, "server", "ai", AppMaterialIcons.Outlined.Memory, "Local AI", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Plugins, "server", "plugins", AppMaterialIcons.Outlined.Extension, "Plugins", true, null, "sqlite", Status: SettingsStatusKind.Partial),
         new(SettingsSection.Integrations, "server", "integrations", AppMaterialIcons.Outlined.Link, "Integrations", true, null, "sqlite", Status: SettingsStatusKind.Live),
@@ -441,7 +444,6 @@ public static class SettingsNav
                 Tab("Remote access", AppMaterialIcons.Outlined.Public, SettingsSection.Network, RemoteAccessSubsection),
                 AdvancedTab(SettingsSection.Network),
             ]),
-            Page("Tools", AppMaterialIcons.Outlined.Build, SettingsSection.Tools),
             Page("Local AI", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi,
             [
                 Tab("Status and models", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi, "status"),
@@ -458,6 +460,7 @@ public static class SettingsNav
             Page("System", AppMaterialIcons.Outlined.DesktopWindows, SettingsSection.AdminOverview,
             [
                 Tab("Health", AppMaterialIcons.Outlined.HealthAndSafety, SettingsSection.AdminOverview),
+                Tab("Tools", AppMaterialIcons.Outlined.Build, SettingsSection.AdminOverview, ToolsSubsection),
                 Tab("Scheduled tasks", AppMaterialIcons.Outlined.Schedule, SettingsSection.AdminOverview, ScheduledTasksSubsection),
                 Tab("Logs", AppMaterialIcons.Outlined.List, SettingsSection.AdminOverview, LogsSubsection),
                 AdvancedTab(SettingsSection.AdminOverview),
@@ -508,6 +511,7 @@ public static class SettingsNav
             ],
             [SettingsSection.AdminOverview] =
             [
+                new(ToolsSubsection, "Tools", AppMaterialIcons.Outlined.Build),
                 new(ScheduledTasksSubsection, "Scheduled Tasks", AppMaterialIcons.Outlined.Schedule),
                 new(LogsSubsection, "Logs", AppMaterialIcons.Outlined.List),
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
@@ -545,7 +549,6 @@ public static class SettingsNav
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
             ],
             [SettingsSection.Integrations] = [],
-            [SettingsSection.Tools] = [],
             [SettingsSection.General] =
             [
                 new(NotificationsSubsection, "Notifications", AppMaterialIcons.Outlined.Mail),
@@ -586,7 +589,6 @@ public static class SettingsNav
         SettingsSection.LibraryRules,
         SettingsSection.Playback,
         SettingsSection.LiveTv,
-        SettingsSection.Tools,
         SettingsSection.General,
         SettingsSection.Access,
         SettingsSection.Integrations,

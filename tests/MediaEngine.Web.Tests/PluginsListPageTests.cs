@@ -563,7 +563,7 @@ public sealed class PluginsListPageTests : AsyncBunitContext
         Assert.Empty(cut.FindAll(".app-summary-strip"));
 
         var page = RenderDetail("seg", null);
-        var link = page.WaitForElement("[data-testid=plugin-overview-attention] a[href='/settings/tools']");
+        var link = page.WaitForElement("[data-testid=plugin-overview-attention] a[href='/settings/system/tools']");
         Assert.Contains("Open Tools & requirements", link.TextContent);
     }
 
