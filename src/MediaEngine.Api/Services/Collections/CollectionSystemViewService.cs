@@ -1,6 +1,4 @@
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain;

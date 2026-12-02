@@ -1,10 +1,9 @@
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Caching.Memory;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The shared work lists are expensive to build (1 to 3 s on a real library) and expired every 30 s, so a reader that arrived just

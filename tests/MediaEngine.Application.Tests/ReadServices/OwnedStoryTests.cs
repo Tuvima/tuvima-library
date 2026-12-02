@@ -1,12 +1,10 @@
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Display;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>How the owned story reads Wikidata work items and a profile's progress for the spoiler rule: pure, no data store.</summary>
 public sealed class OwnedStoryTests

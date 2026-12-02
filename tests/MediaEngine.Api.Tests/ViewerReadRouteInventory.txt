@@ -26,7 +26,7 @@
 /api/v1/taste | personal-scope | Services/Taste/PersonalTasteService.cs | a person's own taste
 /api/v1/collections* | display-projection | Endpoints/CollectionClientEndpoints.cs | native app collection reads over the authorized projection
 /api/v1/universe/* | display-projection | Endpoints/CollectionClientEndpoints.cs | universe reads limited to works the viewer may see
-/api/v1/companion/context | display-projection | Services/ReadServices/CompanionContextReadService.cs | the companion's context card over the authorized projection
+/api/v1/companion/context | display-projection | ../MediaEngine.Application/ReadServices/CompanionContextReadService.cs | the companion's context card over the authorized projection
 /api/v1/companion/* | own-data | Endpoints/CompanionEndpoints.cs | the paired devices and session of the signed-in person
 /api/v1/extras/* | catalogue-authorization | Endpoints/ExtrasEndpoints.cs | an Extra opens only when the caller may open a file of its title (CatalogueResourceAuthorizationService); a Vault library has no Extras
 /api/v1/devices* | own-data | Endpoints/ClientAuthorizationEndpoints.cs | the caller's own paired devices and downloads

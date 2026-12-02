@@ -2,7 +2,6 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Playback;

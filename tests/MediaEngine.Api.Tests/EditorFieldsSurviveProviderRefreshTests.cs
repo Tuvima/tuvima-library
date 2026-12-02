@@ -1,5 +1,4 @@
 using Dapper;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Editing;

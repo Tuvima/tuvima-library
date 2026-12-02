@@ -2,7 +2,6 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.ItemCanonical;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain.Contracts;

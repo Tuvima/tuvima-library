@@ -6,7 +6,6 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain;

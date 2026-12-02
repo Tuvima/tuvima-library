@@ -1,9 +1,8 @@
 using Dapper;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class DisplayJourneyProjectionReaderTests : IDisposable
 {

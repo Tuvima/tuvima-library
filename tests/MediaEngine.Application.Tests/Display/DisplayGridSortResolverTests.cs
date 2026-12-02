@@ -1,9 +1,8 @@
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Contracts;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class DisplayGridSortResolverTests
 {

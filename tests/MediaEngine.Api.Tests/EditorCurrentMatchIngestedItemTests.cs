@@ -2,7 +2,6 @@ using System.Net;
 using Dapper;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Matching;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain;

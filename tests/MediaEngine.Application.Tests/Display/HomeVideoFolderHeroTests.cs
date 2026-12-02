@@ -1,10 +1,9 @@
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Display;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>A folder of Other videos is one Home hero slide that plays the next unfinished video and says where the person is.</summary>
 public sealed class HomeVideoFolderHeroTests

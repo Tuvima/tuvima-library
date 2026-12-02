@@ -1,6 +1,4 @@
 using Dapper;
-using MediaEngine.Api.Services.Collections;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Entities;
@@ -10,7 +8,7 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Collection options (Collections and lists spec WP2): seasonal window, at most N, random order with a daily seed
