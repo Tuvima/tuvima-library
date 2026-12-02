@@ -1,0 +1,28 @@
+.live-tv-record {
+    display: grid;
+    gap: var(--tl-space-4, 16px);
+}
+
+.live-tv-record__field {
+    display: grid;
+    gap: var(--tl-space-2, 8px);
+}
+
+.live-tv-record__label {
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-body-size);
+}
+
+.live-tv-record__pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--tl-space-3, 12px);
+}
+
+.live-tv-record__note {
+    margin: 0;
+    padding: var(--tl-space-3, 12px);
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: var(--tl-radius-md, 8px);
+    color: var(--tl-text-muted);
+}
