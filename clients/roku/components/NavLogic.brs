@@ -108,6 +108,22 @@ function navRowHint(col as Integer, count as Integer) as String
     return place.ToStr() + " of " + count.ToStr() + " · Rewind or Fast-forward jumps " + page.ToStr()
 end function
 
+' ---- Smaller Home rows (D7) ----------------------------------------------------------------------------------------
+
+' Cards per Home row on first paint, and per page after that.
+function navRowPageSize() as Integer
+    return 12
+end function
+
+' True when the focused tile (col, counted from 0) of a row holding count cards is near enough to the end to read the next page:
+' the Engine said the row has more (hasMore) and no page is already coming (busy).
+function navShouldLoadMore(col as Integer, count as Integer, hasMore as Boolean, busy as Boolean) as Boolean
+    if not hasMore then return false
+    if busy then return false
+    if count <= 0 or col < 0 then return false
+    return count - 1 - col <= 4
+end function
+
 ' ---- Play on a focused tile (D5) -----------------------------------------------------------------------------------
 
 ' Play starts a title; a collection, a Universe, a Series of a Universe or a photo is only opened with Select.

@@ -152,6 +152,20 @@ are never sent to the Engine and survive Sign out. Reduce animation is on by def
 start, `requestAnimationFrame` times 30 frames and a median frame slower than 28 ms stores `tuvima.tv.speedProbe = slow`
 (`tv-rules.js`, tune `SLOW_FRAME_MS` after the first real measurements). A choice made in Settings always wins over the probe.
 
+### Smaller Home rows (spec `tv-speed-and-remote-navigation`, D7)
+
+Home asks for `GET /api/v1/display/home?includeCatalog=false&limit=12` (`TV.rules.HOME_ROW_LIMIT`); a row the Engine cut says `hasMore`.
+When the focus gets within four cards of the last loaded one (`TV.rules.shouldLoadMore`), the row reads the next 12 from
+`GET /api/v1/display/shelves/{key}?offset={cards held}&limit=12` and adds them before its "See all" tile. A page that fails shows a toast
+and is tried again on the next focus move; a row still waiting for more does not wrap (wrapping starts once the last page is in).
+Continue and Recently added keep their own routes and sizes.
+
+### Frame-rate matching
+
+Not offered on the TV web app (spec `hdr-and-surround`, D5): a web page plays video through the browser's `<video>` element on Tizen and
+webOS, and neither exposes a way to ask the television for a display mode or refresh rate. Samsung and LG sets switch (or do not) by
+their own picture settings.
+
 ### Speed measurement (`?perf=1`)
 
 `perf.js` times the spec's D2 numbers on the device: first usable Home (page start to Home drawn and focused), a focus move (key to

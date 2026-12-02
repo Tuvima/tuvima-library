@@ -84,10 +84,17 @@ const pageRoots = [byId.topnav, byId.screen, byId.dialog];
 bodyNode.contains = (node) => pageRoots.some((root) => root === node || root.contains(node));
 document.querySelectorAll = (selector) => pageRoots.reduce((l, n) => l.concat(n.querySelectorAll(selector)), []);
 
-const HOME = { shelves: [{ key: 'new', title: 'New', items: [{ id: '11111111-1111-1111-1111-111111111111', title: 'A Film', mediaType: 'Movie', artwork: {} }] }] };
+const filmCard = (n) => ({ id: '11111111-1111-1111-1111-' + String(100000000000 + n), title: 'Film ' + n, mediaType: 'Movie', artwork: {} });
+const HOME = { shelves: [{ key: 'new', title: 'New', hasMore: true, items: Array.from({ length: 12 }, (_, n) => filmCard(n)) }] };
+const SHELF_PAGE = { shelf: { key: 'new', title: 'New', items: [filmCard(12), filmCard(13)] }, nextCursor: null, offset: 12, limit: 12, hasMore: false };
+const requested = [];
 const pending = [];
 globalThis.fetch = async (url) => {
   const u = String(url);
+  requested.push(u);
+  if (u.indexOf('/api/v1/display/shelves/') >= 0) {
+    return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(SHELF_PAGE), json: async () => SHELF_PAGE };
+  }
   if (u.indexOf('.well-known/tuvima') >= 0) {
     return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ supported_api_versions: ['1'] }) };
   }
@@ -152,6 +159,25 @@ function test(name, fn) { tests.push([name, fn]); }
     assert.strictEqual(byId.screen.querySelectorAll('.skeleton').length, 0, 'Home finished drawing');
     assert.ok(byId.screen.querySelectorAll('.tile.focusable').length > 0, 'Home has a tile the focus could have jumped to');
     assert.strictEqual(document.activeElement.getAttribute('data-key'), where, 'the focus did not jump into the content');
+  });
+
+  test('Home asks for 12 cards a row and reads the next page of a row when the focus nears its end', async () => {
+    const home = requested.filter((u) => u.indexOf('/api/v1/display/home') >= 0)[0];
+    assert.ok(home.indexOf('limit=12') >= 0, 'Home asked for a smaller first page: ' + home);
+    const cards = () => byId.screen.querySelectorAll('.tile.focusable').filter((n) => String(n.getAttribute('data-key')).indexOf('card:') === 0);
+    assert.strictEqual(cards().length, 12);
+    window.TV.nav.focus(cards()[3]);
+    await tick();
+    assert.strictEqual(requested.filter((u) => u.indexOf('/display/shelves/') >= 0).length, 0, 'far from the end reads nothing');
+    window.TV.nav.focus(cards()[8]);
+    await tick(); await tick();
+    const pages = requested.filter((u) => u.indexOf('/display/shelves/') >= 0);
+    assert.strictEqual(pages.length, 1);
+    assert.ok(pages[0].indexOf('/shelves/new?offset=12&limit=12') >= 0, pages[0]);
+    assert.strictEqual(cards().length, 14, 'the next two cards joined the row');
+    window.TV.nav.focus(cards()[12]);
+    await tick(); await tick();
+    assert.strictEqual(requested.filter((u) => u.indexOf('/display/shelves/') >= 0).length, 1, 'the Engine said there is no more');
   });
 
   test('Back on Watch goes up to Home; on Home it goes to the top bar; then it asks before leaving', async () => {

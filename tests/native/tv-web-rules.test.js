@@ -174,6 +174,23 @@ test('with no choice made Reduce animation is on only after a slow probe', () =>
   assert.strictEqual(rules.reduceAnimationOn(null, null), false);
 });
 
+/* ---- Home row paging (spec tv-speed-and-remote-navigation D7) ---- */
+
+test('Home rows ask for 12 cards first and read the next page when the focus is near the last loaded card', () => {
+  assert.strictEqual(rules.HOME_ROW_LIMIT, 12);
+  assert.strictEqual(rules.shouldLoadMore(0, 12, true, false), false, 'the first card is far from the end');
+  assert.strictEqual(rules.shouldLoadMore(6, 12, true, false), false, 'five cards still to the right is not yet near');
+  assert.strictEqual(rules.shouldLoadMore(7, 12, true, false), true, 'four cards to the right is near');
+  assert.strictEqual(rules.shouldLoadMore(11, 12, true, false), true, 'on the last card it reads at once');
+});
+
+test('a row that is complete or already reading a page never asks for another', () => {
+  assert.strictEqual(rules.shouldLoadMore(11, 12, false, false), false, 'the Engine said there is no more');
+  assert.strictEqual(rules.shouldLoadMore(11, 12, true, true), false, 'a page is already coming');
+  assert.strictEqual(rules.shouldLoadMore(-1, 12, true, false), false, 'the focus is not on a card of this row');
+  assert.strictEqual(rules.shouldLoadMore(0, 0, true, false), false, 'an empty row has nothing to page');
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); } catch (e) { failed++; console.error('FAIL ' + name + '\n  ' + (e && e.message)); }

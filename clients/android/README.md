@@ -161,6 +161,16 @@ media Next and Previous keys press the player's Next and Previous buttons. The a
 actions. **Settings** on Home has **Row density** (Normal, Compact, Large) and **Reduce animation**, kept on this television only
 (`TvDisplayStore`): Reduce animation is on until changed when the device is below the speed threshold (the system's low-RAM flag, fewer than
 4 cores or under 2 GB, `TvDeviceSpeed`), and turns off the loading pulse and spinner and the animated scrolling in the player panels.
+**Match frame rate and resolution** (spec `hdr-and-surround`, D5 and WP5) is a third Settings choice, off until turned on (`TvDisplaySettings.matchFrameRate`).
+With it on, a film or show asks the television for its own frame rate and size when it starts: the manifest's `technical.frameRate`, `width`
+and `height` (`PlaybackVideoFacts`) go to `TvFrameRateMatch.pick`, which chooses among the screen's `Display.Mode`s (a whole multiple of the rate,
+the fewest repeats best, 24 or 23.976 for a film; then the smallest mode that holds the picture) and `TvDisplayModeSwitcher` asks for it with
+the window's preferred display mode; the system's own choice is put back when the player closes. A song or audiobook asks for nothing. The
+decision is unit-tested (`TvFrameRateMatchTest`); whether a real television switches, and for how long it goes dark, is a device check.
+**Smaller Home rows** (spec `tv-speed-and-remote-navigation`, D7): Home asks for `limit=12` (`TvRowPaging.PAGE_SIZE`); a row the Engine cut has
+`hasMore`, and drawing a tile within four of its last loaded card reads the next 12 from `GET /display/shelves/{key}?offset=&limit=` and adds them
+in place (the focused tile keeps focus); a failed page is said on the row's subtitle and tried again after five seconds while the end of the row is
+on screen. A row that still has more does not wrap.
 A page that is loading shows placeholder shapes in the form of the page that is coming. There is no PIN entry on the television yet (the app
 pairs with a code and has no profile switcher), so there is nothing to change there.
 The **Audio & subtitles** side panel (spec "Find another on TV", WP3) is the tool the remote's captions or menu key opens

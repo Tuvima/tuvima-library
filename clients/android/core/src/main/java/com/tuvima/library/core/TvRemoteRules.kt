@@ -98,6 +98,8 @@ enum class TvRowDensity(val key: String, val label: String, val scale: Float) {
 data class TvDisplaySettings(
     val density: TvRowDensity = TvRowDensity.Normal,
     val reduceAnimation: Boolean? = null,
+    /** "Match frame rate and resolution" (spec hdr-and-surround D5): off until the person turns it on. */
+    val matchFrameRate: Boolean = false,
 ) {
     fun effectiveReduceAnimation(deviceIsSlow: Boolean): Boolean = reduceAnimation ?: deviceIsSlow
 }

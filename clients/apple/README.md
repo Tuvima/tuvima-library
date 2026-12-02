@@ -141,7 +141,16 @@ The screens are the Android TV app's (`clients/android/tv`), and no others:
 | Error | "Library needs attention" and **Connect again** (forgets the sign-in). |
 
 The remote's Back button goes to the page before (there are no on-screen Back buttons). As on Android TV there is no
-playlists page, profile switch or settings page; a paired television changes person only by pairing again.
+playlists page or profile switch; a paired television changes person only by pairing again. Home has a **SETTINGS** button with one choice,
+**Match frame rate and resolution** (off until turned on, kept on this Apple TV only under `tv.matchFrameRate`; spec `hdr-and-surround`, D5).
+With it on, a film or show asks the Apple TV for its own frame rate when it starts (`TVDisplayMatch.requestedRate` from the manifest's
+`technical.frameRate`, then `AVDisplayManager.preferredDisplayCriteria` built with the stream's video format in
+`tvOS/Player/TVPlayerController+Display.swift`) and the screen goes back to the system's choice when the player closes; tvOS picks the mode and
+the picture size itself, and the system's own Match Content settings still apply.
+
+**Smaller Home rows** (spec `tv-speed-and-remote-navigation`, D7): Home asks for `limit=12` (`TVRowPaging.pageSize`); a row the Engine cut has
+`hasMore`, and drawing a card within four of the last loaded one reads the next 12 from `/display/shelves/{key}?offset=&limit=` and adds them to
+the row in place (`TVPagedShelf`). A failed page says so under the row's title and is tried again when a card near the end is next drawn.
 
 The player (`tvOS/Player/`) follows the contract's **Televisions** section and the approved mock-up
 (`engineering/design/mockups/tv-player/tv-player-panels.html`), drawn at the mock's own sizes (text below 24 in the

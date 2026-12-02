@@ -331,6 +331,7 @@ class TuvimaClient(
             sourceExtension = json.optionalString("sourceExtension")?.takeIf(String::isNotBlank),
             conversionReason = json.optionalString("conversionReason")?.takeIf(String::isNotBlank),
             mediaType = json.optionalString("mediaType"),
+            videoFacts = parsePlaybackTechnical(json),
         )
     }
 
@@ -502,9 +503,13 @@ class TuvimaClient(
 
     // ---- App screens: Home, Libraries, Details, View, Collections, profiles (all under /api/v1) ----
 
-    /** The Home shelves without the full catalogue, which a phone does not need. */
-    suspend fun homeShelves(): DisplayPage =
-        parseDisplayPage(requestJson("GET", ClientRoutes.home(includeCatalog = false)))
+    /** The Home shelves without the full catalogue, which a phone does not need; [limit] asks for smaller rows (a television). */
+    suspend fun homeShelves(limit: Int? = null): DisplayPage =
+        parseDisplayPage(requestJson("GET", ClientRoutes.home(includeCatalog = false, limit = limit)))
+
+    /** The next page of one Home row that came back with `hasMore` (spec tv-speed-and-remote-navigation D7). */
+    suspend fun homeShelfPage(key: String, offset: Int, limit: Int): DisplayShelfPage =
+        parseDisplayShelfPage(requestJson("GET", ClientRoutes.homeShelfPage(key, offset, limit)), ::absolute)
 
     /** Home's shelves and its hero slides from one read. */
     suspend fun homeContent(): HomeContent {

@@ -130,6 +130,10 @@ class PlaybackActivity : ComponentActivity() {
     // What is playing.
     private var kind = TvMediaKind.Film
     private var manifest: PlaybackManifest? = null
+
+    /** "Match frame rate and resolution" (spec hdr-and-surround D5): off until turned on in Settings; read once as the screen opens. */
+    private var matchFrameRate = false
+    private lateinit var displayModes: TvDisplayModeSwitcher
     private var mediaPath: String? = null
     private var preferences: PlaybackPreferences = PlaybackPreferences.Default
     private var device = TvDeviceChoices()
@@ -207,6 +211,8 @@ class PlaybackActivity : ComponentActivity() {
         val displayStore = (application as TuvimaTvApplication).displayStore
         val displaySettings = displayStore.load()
         val tvDisplay = TvDisplay(displaySettings.density, displaySettings.effectiveReduceAnimation(displayStore.deviceIsSlow))
+        matchFrameRate = displaySettings.matchFrameRate
+        displayModes = TvDisplayModeSwitcher(this)
         title = itemName.orEmpty()
         kind = guessKind()
         // The stock controller is off: the app draws its own controls from the contract.
@@ -334,6 +340,14 @@ class PlaybackActivity : ComponentActivity() {
         kind = TvPlayerLogic.kindOf(next.mediaType, hasShow = showId != null || guessKind() == TvMediaKind.Episode)
         if (LyricsFollow.isMusic(next.mediaType)) kind = TvMediaKind.Music
         if (kind == TvMediaKind.Audiobook) chapters = next.chapters
+        // With the setting on, a film or show asks the television for its own frame rate and size (the Engine's playback facts);
+        // a song or audiobook asks for nothing, and the next title in a row asks again for its own.
+        if (matchFrameRate && kind != TvMediaKind.Music && kind != TvMediaKind.Audiobook) {
+            val facts = next.videoFacts
+            displayModes.match(facts.frameRate, facts.width, facts.height)
+        } else {
+            displayModes.restore()
+        }
         applySubtitleAppearance()
         // The profile's language choices pick the starting subtitles; the Engine's subtitle files come with the media item.
         val choice = PlaybackTrackPicker.pick(
@@ -1293,6 +1307,8 @@ class PlaybackActivity : ComponentActivity() {
         findModel?.close()
         tickJob?.cancel()
         if (::player.isInitialized) player.release()
+        // The screen goes back to the system's own choice, so a film's 24 Hz does not stay on after the player closes.
+        if (::displayModes.isInitialized) displayModes.restore()
         super.onDestroy()
     }
 

@@ -412,7 +412,8 @@
   /* ---- display, details, playback ---- */
 
   var api = {
-    home: function () { return get('/api/v1/display/home?includeCatalog=false'); },
+    // limit: the smaller first page of cards per row (spec tv-speed-and-remote-navigation D7); a row the server cut says hasMore.
+    home: function (limit) { return get('/api/v1/display/home?includeCatalog=false' + (limit ? '&limit=' + limit : '')); },
     continueWatching: function (limit) { return get('/api/v1/display/continue?limit=' + (limit || 24) + '&includeCatalog=false'); },
     recent: function (limit) { return get('/api/v1/display/recent?type=all&limit=' + (limit || 18)); },
     browse: function (lane) { return get('/api/v1/display/browse?lane=' + enc(lane) + '&offset=0&limit=48&includeCatalog=false'); },
@@ -422,6 +423,10 @@
     search: function (text) { return get('/api/v1/display/search?q=' + enc(text) + '&limit=24'); },
     shelf: function (key, lane, cursor) {
       return get('/api/v1/display/shelves/' + enc(key) + '?limit=24' + (lane ? '&lane=' + enc(lane) : '') + (cursor ? '&cursor=' + enc(cursor) : ''));
+    },
+    // The next cards of one Home row, read by how many the row already holds (the Engine's shelf cursor is that count).
+    shelfPage: function (key, offset, limit) {
+      return get('/api/v1/display/shelves/' + enc(key) + '?offset=' + (offset || 0) + '&limit=' + (limit || 12));
     },
     group: function (id) { return get('/api/v1/display/groups/' + enc(id) + '?includeCatalog=false'); },
     details: function (type, id) { return get('/api/v1/details/' + enc(type) + '/' + enc(id)); },
