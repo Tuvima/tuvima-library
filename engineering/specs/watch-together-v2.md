@@ -1,6 +1,6 @@
 # Spec: Watch Together, Version 2 (announcements, and chat and reactions powered by Tuvima Social)
 
-> **Status:** Locked · **Version:** 2 (amends Locked Version 1, whose body is not rewritten) · **Last updated:** 2026-12-01 · **Related docs:** watch-together.md (v1) · notifications-and-delivery.md · application webhooks (`/access/applications/{id}/webhooks`) · tuvima-id-sign-in.md · remote-access · Tuvima Social (separate product) · mock-ups [Watch Together](../design/mockups/watch-together.html) and [chat and reactions](../design/mockups/watch-together-chat-and-reactions.html)
+> **Status:** Built, awaiting Local checks (2026-12-02; parked items listed in the batch notes) · **Version:** 2 (amends Locked Version 1, whose body is not rewritten) · **Last updated:** 2026-12-01 · **Related docs:** watch-together.md (v1) · notifications-and-delivery.md · application webhooks (`/access/applications/{id}/webhooks`) · tuvima-id-sign-in.md · remote-access · Tuvima Social (separate product) · mock-ups [Watch Together](../design/mockups/watch-together.html) and [chat and reactions](../design/mockups/watch-together-chat-and-reactions.html)
 
 Shy, 2026-12-01: typing straight into the app would be good, but it should be powered by Tuvima Social. The webhook can work for Discord if people want, but Library should not let competing products use the chat. Chat is one of the better subscription features. Otherwise it is off, and Watch Together works without chat or reactions.
 

@@ -1,6 +1,6 @@
 # Spec: Player conveniences (per-show language, subtitle style and timing, auto-skip, skip lengths, audio tracks)
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** [Product overview](../product/overview.md) · Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9 · unified-player-v2 (archive) · player-controls-v3 · playback-path · plugin-architecture (Skip markers) · native-apps (player contract)
+> **Status:** Built, awaiting Local checks (2026-12-02; parked items listed in the batch notes) · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** [Product overview](../product/overview.md) · Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9 · unified-player-v2 (archive) · player-controls-v3 · playback-path · plugin-architecture (Skip markers) · native-apps (player contract)
 
 Shy, 2026-12-01 (B): draft everything left from the Plex review.
 
