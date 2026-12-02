@@ -69,7 +69,7 @@ public static class PlaybackInformationRows
                 Row("picture", L["PlaybackInformation_Picture"].Value, Picture(L, technical)),
                 Row("frame-rate", L["PlaybackInformation_FrameRate"].Value,
                     technical.FrameRate is > 0 and var rate ? L["PlaybackInformation_FramesPerSecond", rate.ToString("0.###", CultureInfo.InvariantCulture)].Value : null),
-                Row("color", L["PlaybackInformation_Color"].Value, technical.ColorFormat));
+                Row("color", L["PlaybackInformation_Color"].Value, ColorWithNote(L, technical.ColorFormat, manifest.PlaybackPath)));
         }
 
         var audio = AudioInUse(manifest, context.AudioTrackIndex);
@@ -271,6 +271,18 @@ public static class PlaybackInformationRows
             "subdl" => "SubDL",
             _ => char.ToUpperInvariant(name[0]) + name[1..],
         };
+    }
+
+    // A picture whose HDR colors are converted for a screen that cannot show them says so beside its range ("Dolby Vision · Color converted").
+    private static string? ColorWithNote(IStringLocalizer<SharedStrings> L, string? colorFormat, PlaybackPathDto? path)
+    {
+        if (path?.ToneMapped != true)
+        {
+            return colorFormat;
+        }
+
+        var note = L["PlaybackInformation_ColorConverted"].Value;
+        return string.IsNullOrWhiteSpace(colorFormat) ? note : $"{colorFormat.Trim()} · {note}";
     }
 
     private static string Delivery(IStringLocalizer<SharedStrings> L, PlaybackManifestDto manifest) => manifest.RecommendedDelivery switch

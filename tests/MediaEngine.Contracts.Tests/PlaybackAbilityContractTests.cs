@@ -42,6 +42,33 @@ public sealed class PlaybackAbilityContractTests
     }
 
     [Fact]
+    public void TheHdrRangesAScreenShows_UseTheSnakeCaseNameHdrFormats_AndAnOlderReportMeansNone()
+    {
+        var capabilities = new ClientCapabilitiesDto { SchemaVersion = 2, SupportsHdr = true, HdrFormats = ["hdr10", "hlg", "dolby-vision"] };
+
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(capabilities));
+        var older = JsonSerializer.Deserialize<ClientCapabilitiesDto>("""{"schema_version":2,"supports_hdr":true}""")!;
+
+        Assert.Equal(["hdr10", "hlg", "dolby-vision"], document.RootElement.GetProperty("hdr_formats").EnumerateArray().Select(value => value.GetString()!).ToArray());
+        Assert.Empty(older.HdrFormats);
+    }
+
+    [Fact]
+    public void ThePlaybackPath_NamesTheColourConversionAndWhereItRuns_AndDefaultsToNone()
+    {
+        using var converted = JsonDocument.Parse(JsonSerializer.Serialize(new PlaybackPathDto
+        {
+            ToneMapped = true, ToneMapRanOn = PlaybackEncodePlaces.Processor, ToneMapWarning = "Slow",
+        }));
+        using var plain = JsonDocument.Parse(JsonSerializer.Serialize(new PlaybackPathDto()));
+
+        Assert.True(converted.RootElement.GetProperty("ToneMapped").GetBoolean());
+        Assert.Equal("processor", converted.RootElement.GetProperty("ToneMapRanOn").GetString());
+        Assert.False(plain.RootElement.GetProperty("ToneMapped").GetBoolean());
+        Assert.Equal("none", plain.RootElement.GetProperty("ToneMapRanOn").GetString());
+    }
+
+    [Fact]
     public void AVersionOneReport_WithoutTheNewFields_StillReadsAndMeansNothingWasMeasured()
     {
         const string fromAnOlderApp = """

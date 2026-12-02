@@ -823,6 +823,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Client
   SupportsOfflineDownloads: System.Boolean | nullability=not-null | accessors=get,init
   HardwareDecodeVideoCodecs: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
   TenBitVideoCodecs: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  HdrFormats: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
   LearnedLimits: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.LearnedPlaybackLimitDto> | nullability=not-null | accessors=get,init
   VideoOptions: MediaEngine.Contracts.Authentication.DeviceVideoOptionsDto | nullability=not-null | accessors=get,init
 
@@ -8235,6 +8236,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackPathDto
   Phase: System.String | nullability=not-null | accessors=get,init
   PercentPrepared: System.Int32? | nullability=nullable | accessors=get,init
   FailureDetail: System.String | nullability=nullable | accessors=get,init
+  ToneMapped: System.Boolean | nullability=not-null | accessors=get,init
+  ToneMapRanOn: System.String | nullability=not-null | accessors=get,init
+  ToneMapWarning: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackPathPhases
 
@@ -8542,6 +8546,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayingNowRowDto
   DurationSeconds: System.Double? | nullability=nullable | accessors=get,init
   Heaviness: System.String | nullability=nullable | accessors=get,init
   RanOn: System.String | nullability=nullable | accessors=get,init
+  ToneMapRanOn: System.String | nullability=nullable | accessors=get,init
   IsWatched: System.Boolean | nullability=not-null | accessors=get,init
   StopsInSeconds: System.Int32? | nullability=nullable | accessors=get,init
   OfflineQuality: System.String | nullability=nullable | accessors=get,init

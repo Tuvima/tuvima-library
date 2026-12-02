@@ -415,6 +415,34 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
         ], InfoLines(cut)));
     }
 
+    [Fact]
+    public async Task PlaybackInformation_ForAPictureWhoseColorsAreConverted_NotesItBesideTheRange()
+    {
+        var module = JSInterop.SetupModule("./js/playback-information.js");
+        module.Setup<string?>("clientName").SetResult("Edge on Windows");
+        module.Setup<int?>("bufferAhead", PlaybackRemoteController.VideoElementId).SetResult(12);
+        var manifest = FourKHdrConvertingVideo() with
+        {
+            PlaybackPath = new PlaybackPathDto { Rung = PlaybackRungs.EncodePicture, ToneMapped = true, ToneMapRanOn = PlaybackEncodePlaces.Processor },
+        };
+
+        var cut = await OpenInformationAsync(PlaybackBarMedia.Movie, manifest);
+
+        cut.WaitForAssertion(() => Assert.Contains("Color: HDR10 · Color converted", InfoLines(cut)));
+    }
+
+    [Fact]
+    public async Task PlaybackInformation_ForAPictureWhoseColorsAreNotConverted_HasNoNote()
+    {
+        var module = JSInterop.SetupModule("./js/playback-information.js");
+        module.Setup<string?>("clientName").SetResult("Edge on Windows");
+        module.Setup<int?>("bufferAhead", PlaybackRemoteController.VideoElementId).SetResult(12);
+
+        var cut = await OpenInformationAsync(PlaybackBarMedia.Movie, FourKHdrConvertingVideo());
+
+        cut.WaitForAssertion(() => Assert.Contains("Color: HDR10", InfoLines(cut)));
+    }
+
     private static PlaybackManifestDto Converting(string rung, string reason, PlaybackProfileDto profile, PlaybackTechnicalInfoDto technical, string ranOn = PlaybackEncodePlaces.None) => new()
     {
         AssetId = Guid.NewGuid(),
