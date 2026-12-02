@@ -1,6 +1,6 @@
-using MediaEngine.Application.Music;
+using MediaEngine.Domain.Services;
 
-namespace MediaEngine.Application.Tests.Music;
+namespace MediaEngine.Domain.Tests;
 
 /// <summary>Who a song is credited to (spec music-similar-songs-and-radio D6): several artists, main and featured, shown as "Artist feat. Artist".</summary>
 public sealed class ArtistCreditParserTests
@@ -67,4 +67,39 @@ public sealed class ArtistCreditParserTests
     [Fact]
     public void EveryCreditedName_ComesBackMainArtistsFirst() =>
         Assert.Equal(["Main", "Guest"], ArtistCreditParser.Names(ArtistCreditParser.Parse(["Main feat. Guest"])));
+}
+
+/// <summary>Browsing by artist lists a song under every credited artist (spec music-similar-songs-and-radio D6).</summary>
+public sealed class CreditedArtistGroupingTests
+{
+    private sealed record Song(string Title, string? Artist);
+
+    [Fact]
+    public void ASongWithTwoCreditedArtists_IsListedUnderBoth_AndAFeaturedArtistToo()
+    {
+        Song[] songs =
+        [
+            new("Get Lucky", "Daft Punk feat. Pharrell Williams"),
+            new("Happy", "Pharrell Williams"),
+            new("Around the World", "Daft Punk"),
+            new("Duet", "Drake; Rihanna"),
+        ];
+
+        var groups = CreditedArtistGrouping.GroupByArtist(songs, song => song.Artist).ToDictionary(group => group.Key, group => group.Select(song => song.Title).ToArray());
+
+        Assert.Equal(["Get Lucky", "Around the World"], groups["Daft Punk"]);
+        Assert.Equal(["Get Lucky", "Happy"], groups["Pharrell Williams"]);
+        Assert.Equal(["Duet"], groups["Drake"]);
+        Assert.Equal(["Duet"], groups["Rihanna"]);
+    }
+
+    [Fact]
+    public void ArtistNamesDifferingOnlyByCase_AreOneArtist_AndSongsWithoutAnArtistAreLeftOut()
+    {
+        Song[] songs = [new("A", "BEYONCE"), new("B", "beyonce"), new("C", null), new("D", "  ")];
+
+        var group = Assert.Single(CreditedArtistGrouping.GroupByArtist(songs, song => song.Artist));
+
+        Assert.Equal(["A", "B"], group.Select(song => song.Title).ToArray());
+    }
 }

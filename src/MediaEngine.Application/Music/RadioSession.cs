@@ -14,8 +14,11 @@ public static class RadioSeedKinds
         kind is Song or Album or Artist or Playlist or Genre or Mood;
 }
 
-/// <summary>What the person asked a radio to start from: a song, album or playlist by id, or an artist, genre or mood by name.</summary>
-public sealed record RadioSeedRequest(string Kind, Guid? Id, string? Text);
+/// <summary>
+/// What the person asked a radio to start from: a song or album by id, or an artist, genre or mood by name. A playlist arrives already opened:
+/// <see cref="Label"/> is its name and <see cref="SeedWorkIds"/> its songs in order, read by a caller that checked this person may open it.
+/// </summary>
+public sealed record RadioSeedRequest(string Kind, Guid? Id, string? Text, string? Label = null, IReadOnlyList<Guid>? SeedWorkIds = null);
 
 /// <summary>A radio's batch of songs: the first batch starts with the seed, every next batch is the next songs to keep ready.</summary>
 public sealed record RadioBatch(

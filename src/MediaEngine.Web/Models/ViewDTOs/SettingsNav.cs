@@ -207,6 +207,7 @@ public static class SettingsNav
 
     /// <summary>The Watch together tab of Playback (server administrators only): announcements, chat and the one switch that turns every outside connection off.</summary>
     public const string WatchTogetherSubsection = "watch-together";
+    public const string InternetRadioSubsection = "internet-radio";
 
     /// <summary>The Recording tab of Live TV: where recordings are saved and who may record.</summary>
     public const string LiveTvRecordingSubsection = "recording";
@@ -410,6 +411,7 @@ public static class SettingsNav
             [
                 Tab("Quality", AppMaterialIcons.Outlined.Speed, SettingsSection.Playback),
                 Tab("Watch together", AppMaterialIcons.Outlined.Groups, SettingsSection.Playback, WatchTogetherSubsection),
+                Tab("Internet radio", AppMaterialIcons.Outlined.Podcasts, SettingsSection.Playback, InternetRadioSubsection),
                 AdvancedTab(SettingsSection.Playback),
             ]),
             Page("Live TV", AppMaterialIcons.Outlined.LiveTv, SettingsSection.LiveTv,
@@ -523,6 +525,7 @@ public static class SettingsNav
             [SettingsSection.Playback] =
             [
                 new(WatchTogetherSubsection, "Watch together", AppMaterialIcons.Outlined.Groups),
+                new(InternetRadioSubsection, "Internet radio", AppMaterialIcons.Outlined.Podcasts),
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
             ],
             [SettingsSection.LiveTv] =

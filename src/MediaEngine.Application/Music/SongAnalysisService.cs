@@ -19,10 +19,36 @@ public sealed class SongAnalysisService(
     SongFingerprintIndex index,
     TimeProvider clock)
 {
+    // The playable songs and their state, kept for a short while so a busy radio does not read them for every batch.
+    private static readonly TimeSpan StatesFreshFor = TimeSpan.FromSeconds(30);
+    private (DateTimeOffset At, IReadOnlyList<SongFingerprintState> States)? _states;
+
+    /// <summary>The whole Library's progress (the background job's own view).</summary>
     public async Task<SongAnalysisProgress> GetProgressAsync(CancellationToken ct)
     {
         var progress = await fingerprints.GetProgressAsync(SongFingerprintBuilder.CurrentVersion, ct).ConfigureAwait(false);
         return new SongAnalysisProgress(progress.TotalSongs, progress.Analysed, sound.IsAvailable);
+    }
+
+    /// <summary>Progress over only the songs a person may see, so a hidden library never shows up in a count.</summary>
+    public async Task<SongAnalysisProgress> GetProgressAsync(IReadOnlySet<Guid> allowedWorkIds, CancellationToken ct)
+    {
+        var states = await StatesAsync(ct).ConfigureAwait(false);
+        var visible = states.Where(state => allowedWorkIds.Contains(state.WorkId)).ToList();
+        return new SongAnalysisProgress(visible.Count, visible.Count(state => state.Analysed), sound.IsAvailable);
+    }
+
+    private async Task<IReadOnlyList<SongFingerprintState>> StatesAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        if (_states is { } cached && now - cached.At < StatesFreshFor)
+        {
+            return cached.States;
+        }
+
+        var states = await fingerprints.ListStatesAsync(SongFingerprintBuilder.CurrentVersion, ct).ConfigureAwait(false);
+        _states = (now, states);
+        return states;
     }
 
     /// <summary>Fingerprints up to <paramref name="batchSize"/> songs that have none (or an old one). Returns how many were saved.</summary>

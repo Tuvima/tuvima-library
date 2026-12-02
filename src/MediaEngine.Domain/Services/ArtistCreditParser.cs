@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace MediaEngine.Application.Music;
+namespace MediaEngine.Domain.Services;
 
 /// <summary>
 /// Reads who a song is credited to (spec music-similar-songs-and-radio D6). A song can carry several artists, as several entries of its artist

@@ -1,20 +1,9 @@
 using System.Globalization;
 using Dapper;
+using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Storage.Music;
-
-/// <summary>One internet radio station as the directory described it.</summary>
-public sealed record InternetRadioStation(
-    string StationUuid,
-    string Name,
-    string StreamUrl,
-    string? HomepageUrl,
-    string? FaviconUrl,
-    string? Country,
-    string? Tags,
-    string? Codec,
-    int? BitrateKbps);
 
 /// <summary>The optional internet radio directory's switch and each person's favourite stations (<c>internet_radio_settings</c>, <c>internet_radio_favourites</c>).</summary>
 public sealed class InternetRadioRepository(IDatabaseConnection database)
@@ -77,8 +66,17 @@ public sealed class InternetRadioRepository(IDatabaseConnection database)
                 """,
                 new
                 {
-                    profileId, station.StationUuid, station.Name, station.StreamUrl, station.HomepageUrl, station.FaviconUrl, station.Country,
-                    station.Tags, station.Codec, station.BitrateKbps, addedAt = Iso(now),
+                    profileId,
+                    station.StationUuid,
+                    station.Name,
+                    station.StreamUrl,
+                    station.HomepageUrl,
+                    station.FaviconUrl,
+                    station.Country,
+                    station.Tags,
+                    station.Codec,
+                    station.BitrateKbps,
+                    addedAt = Iso(now),
                 }, transaction, cancellationToken: token));
         }, ct);
 
