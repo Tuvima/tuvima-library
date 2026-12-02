@@ -10,7 +10,7 @@ using MediaEngine.Intelligence.Services;
 using MediaEngine.Storage;
 using Microsoft.Data.Sqlite;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Imported lists (Collections and lists spec D5, D6, 4d): each site's export is read, matched against a small seeded library

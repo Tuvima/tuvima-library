@@ -133,7 +133,7 @@ public sealed class LeasedBatchRunnerTests : IDisposable
             .ToList();
 
         Assert.Empty(offenders);
-        Assert.Contains(nameof(LeasedBatchRunner), File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Services", "MediaOperationWorker.cs")), StringComparison.Ordinal);
+        Assert.Contains(nameof(LeasedBatchRunner), File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Application", "Pipeline", "MediaOperationWorker.cs")), StringComparison.Ordinal);
     }
 
     private static string FindRepoRoot()

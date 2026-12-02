@@ -1,7 +1,7 @@
 using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Collections;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class CollectionMusicManifestMergeTests
 {

@@ -16,15 +16,15 @@ public sealed class ViewPersonalFileDeletionGuardrailTests
         ["src/MediaEngine.Api/Services/View/ViewTrashDeletionService.cs"] = "Empty Trash, which asks the gate for every file",
         ["src/MediaEngine.Api/Services/View/ProfilePhotoDisposer.cs"] = "a removed person's files, each gate-approved first, plus their own profile picture",
         ["src/MediaEngine.Api/Services/View/ViewThumbnailService.cs"] = "Library's own temporary thumbnail files, never a person's original",
-        ["src/MediaEngine.Api/Services/LocalAssets/ViewLibraryService.cs"] = "the half-written temporary file of a failed upload",
+        ["src/MediaEngine.Application/LocalAssets/ViewLibraryService.cs"] = "the half-written temporary file of a failed upload",
         ["src/MediaEngine.Api/Services/LocalAssets/Intake/ViewIntakeAdminService.cs"] = "files in the intake inbox the person is discarding",
-        ["src/MediaEngine.Api/Services/LocalAssets/Intake/ViewTidyService.cs"] = "empty folders only",
+        ["src/MediaEngine.Application/LocalAssets/Intake/ViewTidyService.cs"] = "empty folders only",
         ["src/MediaEngine.Api/Services/LocalAssets/Intake/ViewIntakeFiler.cs"] = "intake leftovers after a verified copy",
-        ["src/MediaEngine.Api/Services/LocalAssets/Ocr/OcrService.cs"] = "temporary OCR files",
-        ["src/MediaEngine.Api/Services/LocalAssets/Ocr/OcrLanguageDownloader.cs"] = "partial language downloads",
-        ["src/MediaEngine.Api/Services/LocalAssets/Ocr/DocumentOcrService.cs"] = "temporary OCR folders",
-        ["src/MediaEngine.Api/Services/LocalAssets/FileWrites/ViewItemFileWriter.cs"] = "its own temporary write copies",
-        ["src/MediaEngine.Api/Services/LocalAssets/FileWrites/StrandedCopyRecord.cs"] = "its own temporary write copies",
+        ["src/MediaEngine.Application/LocalAssets/Ocr/OcrService.cs"] = "temporary OCR files",
+        ["src/MediaEngine.Application/LocalAssets/Ocr/OcrLanguageDownloader.cs"] = "partial language downloads",
+        ["src/MediaEngine.Application/LocalAssets/Ocr/DocumentOcrService.cs"] = "temporary OCR folders",
+        ["src/MediaEngine.Application/LocalAssets/FileWrites/ViewItemFileWriter.cs"] = "its own temporary write copies",
+        ["src/MediaEngine.Application/LocalAssets/FileWrites/StrandedCopyRecord.cs"] = "its own temporary write copies",
     };
 
     private static readonly Regex RawDelete = new(@"\b(File|Directory)\.Delete\(", RegexOptions.Compiled);
@@ -34,7 +34,7 @@ public sealed class ViewPersonalFileDeletionGuardrailTests
     {
         var root = FindRepoRoot();
         var offenders = new List<string>();
-        foreach (var folder in new[] { "src/MediaEngine.Api/Services/View", "src/MediaEngine.Api/Services/LocalAssets" })
+        foreach (var folder in new[] { "src/MediaEngine.Api/Services/View", "src/MediaEngine.Api/Services/LocalAssets", "src/MediaEngine.Application/LocalAssets" })
         {
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
             {
