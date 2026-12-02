@@ -1,0 +1,545 @@
+# Tuvima ID and Tuvima Social for self-hosted apps: contract for Tuvima Library (v1)
+
+> **Status:** v1, 2026-12-02. Consolidates contract v0 (2026-11-20) and reply v1.2 (2026-12-01); this file replaces both for Library. Section numbers 0 to 13 are the same as in v0, so citations such as 3.3, 7, 8, 9.2 and 9.3.3 still point to the same topic. Section 0a (how it stays safe) and section 14 (chat) are new.
+>
+> **How to read the tags.** Each section starts with a one-line tag saying whether Tuvima ID has built it. "Built (Tuvima ID wave 1)" means it is merged and was checked against the code. "Planned" means the contract is settled but the Tuvima side does not exist yet, so build against a fake.
+>
+> **Decisions behind it:** ADR-0352 to ADR-0354 (linking, plan, domain), ADR-0356 (Trove plans), ADR-0013 (what Tuvima ID and apps each do), ADR-0422 to ADR-0424 (Watch Together, server personas, kid profiles). Library's own D1 to D11 and P1 to P5 stand.
+>
+> **Where it will live:** once accepted, this file moves to `docs/contracts/self-hosted-apps-contract.md` in Tuvima/tuvima-id, with a copy in Tuvima/tuvima-library, and both change together.
+
+## 0. What Tuvima ID and Tuvima Social give any self-hosted app
+
+*Overview. Each row says when it exists in the tag of the section that describes it.*
+
+| Feature | What the app gets | Where |
+|---|---|---|
+| Linking | The owner links a server by approving a short code on Tuvima ID. The server becomes its own sign-in client with its own key. | Tuvima ID, section 3 |
+| Sign-in | Standard OpenID Connect. Each server gets a different private id for the same person, plus the profile name the server itself sends. No email: the server may offer an email it already holds and Tuvima ID only answers "matches" or "doesn't match". | Tuvima ID, section 4 |
+| Plan proof | A signed note saying which features this server has and until when. Tuvima ID also enforces it itself. | Tuvima ID, section 6 |
+| Invitations | Tuvima ID can send an invitation email for the server. QR and link invitations stay entirely inside the app. | Tuvima ID, section 7 |
+| Address and certificate | A fixed address `<label>.<home-domain>` and help getting the server's own certificate. | Tuvima ID, section 8 |
+| Connection helper | Tuvima ID tells a friend's device where the server is and, when the home router is closed, passes a few introduction messages so the two connect directly. Tuvima never carries the stream. | Tuvima ID, section 9 |
+| Chat | Chat, reactions, typing, who is here and safety tools for a Watch Together session, in a hidden server space and temporary session rooms. | Tuvima Social, section 14 |
+
+**Ground rules (both sides):**
+
+1. Nothing in Tuvima ID or Tuvima Social is specific to Library. Library is registered as an app of type `self-hosted`; any other app would use the same calls.
+2. The server never sends titles, paths, file names, pictures, listening or watching history, library sizes, or what is playing to Tuvima ID or Tuvima Social. Only: the server name the owner typed, software version, its public key, the profile names it shows, an opaque room id it makes, and the calls below.
+3. An unlinked server makes **no** network calls to Tuvima (Library A1).
+4. Tuvima ID never calls into the home except the one outside reachability check in section 8. Everything else is the server dialling out (polling, or the doorbell connection).
+5. Library's local sign-in, home-network profiles and offline use are unchanged (DEC-004).
+6. No content ever passes through Tuvima. Streams always run directly between the friend's device and the server.
+7. Tuvima ID has no households and stays app-neutral. Library keeps its own households; Tuvima ID sends nothing about families. (Library's D21 wording should change accordingly.)
+8. Two services, two jobs (ADR-0013). Tuvima ID handles linking, sign-in, plans, the changes feed, invitations and connections. Tuvima Social handles chat only. Tuvima ID never carries chat; Social never handles sign-in, plans or connections.
+
+**What exists when (Tuvima side build order):**
+
+| Wave | What | Status |
+|---|---|---|
+| 1 | Tuvima ID: linking, sign-in, plan proof, changes feed | Built, merged |
+| 2 | Tuvima ID: email invitations | Planned |
+| 3 | Tuvima Social: server spaces and rooms. Library chat can be tested at home from here. | Planned, draft |
+| 4 | Tuvima ID: `tuvima.app` addresses | Planned, needs a spend yes |
+| 5 | Tuvima ID: doorbell and introductions. Away sign-in works from here. | Planned, needs a spend yes |
+
+## 0a. How it stays safe
+
+*Applies to every section. Library's first-use cards should say points 3 and 4 in plain words.*
+
+1. **No media through Tuvima, ever.** Video, audio and Library's own requests run over the direct connection between the friend's app and the server. Tuvima ID passes only a few setup messages (WebRTC offers, answers and path candidates) and runs an address-check (STUN) service. There is no relay (ADR-0353).
+2. **The video is end-to-end encrypted.** A direct WebRTC connection is encrypted between its two ends (DTLS); Tuvima never holds the keys. Tuvima ID does pass the connection fingerprints, so the in-channel check of the server's own certificate is **required** (section 9.3.3). That removes any way for a Tuvima-side attacker to sit in the middle.
+3. **Chat is not end-to-end encrypted.** This is Tuvima's standing privacy position. Tuvima's service can read chat while it is kept. Kept means: only while the Watch Together session lasts; the room and its messages are deleted when it ends. No history. The only copy that outlives a room is what someone reports to Tuvima staff. Library's first-use card must say this in plain words.
+4. **The server never sends content facts.** No titles, files, history, library size, or what is playing, to either service. A room is named by an opaque id the server makes.
+5. **The server vouches, Tuvima ID confirms, Social seats.** Social sees the person's private id for the server only while checking a seat, uses it for one yes/no question to Tuvima ID, and never stores it; it never learns their account. Tuvima ID never learns who sat in which room (ADR-0425).
+6. **Tuvima ID enforces the plan itself.** A lapsed plan, unlinked or suspended server, removed person or closed account is refused at sign-in, introductions and room access, whatever the server's clock says.
+7. **Local sign-in always works.** Tokens are standard signed OpenID Connect tokens checked against published keys, so an outage never locks anyone out of an existing session; admins keep a local password or passkey (D5).
+
+**Privacy line, in short.** Video and audio: end-to-end encrypted, never on Tuvima's servers. Tuvima ID sees: who asked to connect, which server, when, and whether it worked. Chat: not end-to-end encrypted (point 3).
+
+## 1. Names used here
+
+*Reference. Values marked built match Tuvima ID wave 1.*
+
+| Term | Meaning |
+|---|---|
+| `{ID}` | Tuvima ID issuer URL, exactly as `issuer` in discovery (ends with `/`). Local run: from `tuvima.cmd`. |
+| `{SOCIAL}` | Tuvima Social base URL (section 14). Its address will be published with wave 3. |
+| App | A product registered with Tuvima ID by Tuvima staff. Library's app client id is `tuvima-library` in the local run (data, not code: Tuvima ID never branches on it); in other environments use the client id shown for Library on Tuvima Developers. Library is registered through the Tuvima Developers portal like any other app, and its feature names (for example `connect`, `watch_chat`, `watch_plus`) are defined there as the app's plan features. |
+| Server | One linked installation. Has a `serverId` (UUID) and its own `clientId` (`srv_` + 26 characters). |
+| Server key | ES256 (P-256) key pair the server makes at link time. The private key never leaves the server and must be in Library's backup. |
+| `sub` | The person's private id for this server: base64url, 43 characters. Different on every server for the same person. Stable while the server stays linked. |
+| Profile name | The Library profile name the server sends for a person (1 to 40 characters). Tuvima ID lists it as the person's server persona for that server (ADR-0423). |
+| Plan proof | Signed JWT described in section 6. |
+| `<home-domain>` | The app's part of tuvima.app, the domain for every app published on Tuvima ID: `library.tuvima.app` (ADR-0353, ADR-0354). Server addresses are `<label>.library.tuvima.app`. Local runs use `library.localtest.me`. The label is 10 characters, never reused. |
+
+## 2. Discovery and endpoints
+
+*Built (Tuvima ID wave 1).*
+
+Everything is read from `{ID}.well-known/openid-configuration`; do not hard-code paths. Expected values:
+
+| Item | Value |
+|---|---|
+| `authorization_endpoint` | `{ID}connect/authorize` |
+| `pushed_authorization_request_endpoint` | `{ID}connect/par` (servers must use it, section 4) |
+| `token_endpoint` | `{ID}connect/token` |
+| `device_authorization_endpoint` | `{ID}connect/device` (linking; the owner approves the code at `{ID}link`) |
+| `end_session_endpoint` | `{ID}connect/logout` |
+| `jwks_uri` | ID token signing keys |
+| `tuvima_plan_proof_keys_uri` | `{ID}.well-known/plan-proof-keys` (separate key list, same rotation rule as persona passes: re-fetch on an unknown `kid`) |
+| `tuvima_servers_api` | `{ID}api/servers/` |
+| Supported | `code` flow with PKCE `S256` only; pushed authorization requests for servers; `private_key_jwt` client authentication for servers; client credentials for server tokens; device flow for linking (and TVs later) |
+
+## 3. Linking a server
+
+*Built (Tuvima ID wave 1). The fixed `<label>.<home-domain>` address in 3.2 goes live with wave 4; until then use your own return addresses (3.2).*
+
+### 3.1 Get the owner's approval (device flow, RFC 8628)
+
+1. Server makes its key pair if it has none.
+2. `POST {device_authorization_endpoint}` with `client_id=<Library's app client id>&scope=servers:link`.
+3. Response has `user_code` (for example `KQ7M-4TXD`; eight characters, no vowels), `verification_uri` (`{ID}link`), `verification_uri_complete`, `expires_in` (600), `interval` (5).
+4. The Settings > Security card shows the code, a button that opens `verification_uri_complete` in the browser, and the QR of it for a phone.
+5. Server polls `token_endpoint` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`. Standard answers: `authorization_pending`, `slow_down`, `access_denied`, `expired_token`. Success gives a one-time linking token (5 minutes, scope `servers:link`, works for one registration only).
+
+On the Tuvima ID page the owner approves with the app named, not the server (the server name arrives in step 3.2), so the approval page says "Link a new server to your Tuvima ID? You have used 1 of 3." and, if the account has no plan, a Subscribe button instead (ADR-0352, ADR-0356).
+
+### 3.2 Register the server
+
+`POST {ID}api/servers` with `Authorization: Bearer <link token>`:
+
+```json
+{
+  "name": "Shy's Library",
+  "appVersion": "1.4.0",
+  "publicKey": { "kty": "EC", "crv": "P-256", "x": "...", "y": "...", "use": "sig", "alg": "ES256" },
+  "showOwnerName": true,
+  "redirectUris": ["http://library.local:8096/auth/tuvima/callback"]
+}
+```
+
+`name` is 1 to 60 characters, `appVersion` at most 32. `redirectUris` is optional (see "Return addresses" below).
+
+`201`:
+
+```json
+{
+  "serverId": "0f8c...",
+  "clientId": "srv_01JD...",
+  "address": { "hostname": "k7f2q9wd3m.<home-domain>", "publicUrl": null, "mode": "off" },
+  "planProof": "<jwt>",
+  "redirectUris": [
+    "https://k7f2q9wd3m.<home-domain>/auth/tuvima/callback",
+    "http://library.local:8096/auth/tuvima/callback"
+  ]
+}
+```
+
+Errors: `402 {"error":"plan_required","subscribeUrl":"..."}`, `409 {"error":"server_limit","limit":3}` (D6), `400` with `bad_key`, `bad_name`, `bad_redirect` or `bad_request`, `403 {"error":"app_unavailable"}` (the app is not live on Tuvima Developers), `401 {"error":"unauthorized"}` (link token missing, used or expired). A request with a bad key, name or return address is refused **before** the linking token is used up, so the owner does not have to start linking again. The redirect path `/auth/tuvima/callback` is fixed for all self-hosted apps.
+
+`showOwnerName`: when true, consent screens and invitation emails say "Owner: <owner's global persona name>"; when false, "the owner of Shy's Library". Changeable later.
+
+**Return addresses.** The fixed `https://<label>.<home-domain>/auth/tuvima/callback` address goes live with the address book (wave 4). Until then, and for home use afterwards, a server can register up to 5 extra return addresses of its own: in the registration body as `"redirectUris": [...]`, or later with `PATCH api/servers/me` body `{"redirectUris": [...]}`. Each must end in `/auth/tuvima/callback`, with no query, fragment or user info, be at most 300 characters, and use `https`, except that plain `http` is allowed for home-network addresses (`localhost`, loopback, private IP ranges, `.local`, `.lan`, `.home.arpa`). This is safe because a sign-in code is useless without the server's own key.
+
+### 3.3 How the server proves who it is
+
+Every call after registration uses a server access token from `token_endpoint`:
+
+```
+grant_type=client_credentials
+client_id=srv_01JD...
+scope=server
+client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+client_assertion=<JWT signed with the server key>
+```
+
+Every call a linked server makes to `connect/par` and `connect/token` carries a `private_key_jwt` client assertion signed with the server's key (ES256, the key sent at linking or rotated through `POST api/servers/me/keys`). Tuvima ID checks these exactly:
+
+- Header `typ` = `client-authentication+jwt`.
+- `aud` = the issuer from discovery, with its trailing slash (for example `https://id.tuvima.com/`). It is **not** the token endpoint address.
+- `iss` = `sub` = the server's `clientId`.
+- `iat` required; `nbf` optional; `exp` no more than 5 minutes after `iat` and no more than 5 minutes from now. Longer-lived assertions are refused.
+- `jti` is required and works **once**. Sending the same assertion twice gets `invalid_client` (HTTP 401). Make a new one for every call.
+
+Tokens last 15 minutes and carry nothing but scope `server`. All `{ID}api/servers/me/...` calls take `Authorization: Bearer <server token>`. The token endpoint answers `invalid_client` when the server has been unlinked (see 3.4 and 5).
+
+### 3.4 Keys, rename, unlink, move
+
+| Call | Use |
+|---|---|
+| `GET api/servers/me` | The server's own record: `serverId`, `clientId`, `name`, `showOwnerName`, `status` (`linked` or `suspended`), `suspendedReason`, `address`, `redirectUris`. |
+| `POST api/servers/me/keys` body `{publicKey}` | Rotate the key (the request is authenticated with the old one). Old key stops working at once. `204`, or `400 bad_key`. |
+| `PATCH api/servers/me` body `{name?, showOwnerName?, redirectUris?}` | Rename, change owner-name display, replace the extra return addresses. `204`. A rename by the server itself creates no change event: the server already knows. |
+| `PUT api/servers/me/people/{sub}` body `{"name": "..."}` | Tell Tuvima ID the server's current profile name for a person (1 to 40 characters), for example after the profile is renamed in Library. `204`, `400 bad_name`, or `404 not_found` for an unknown `sub`. |
+| `DELETE api/servers/me` | Unlink from the server side. Revokes the client, frees the address, ends introductions. Friends' ids for this server are gone for good. |
+| Move to a new machine | Restore Library's backup (includes the key). No call needed. A server without its key must be linked again as a new server. |
+
+The owner can also unlink or rename on Tuvima ID's **Your servers** page. A rename reaches the server as a `server_renamed` change. An unlink deletes the server's client at once, so the next server token request fails with `invalid_client`: treat that as "Unlinked from Tuvima ID". There is no `server_unlinked` event.
+
+## 4. Signing people in
+
+*Built (Tuvima ID wave 1), except the invitation parameter and claim in 4.1, which arrive with wave 2.*
+
+Standard authorization code flow with PKCE, with the request **pushed** and **signed** by the server.
+
+### 4.1 The request
+
+A linked server **must** use a pushed authorization request (PAR, RFC 9126): `POST {pushed_authorization_request_endpoint}` (`{ID}connect/par`) with the sign-in parameters below and the server's `private_key_jwt` client assertion (3.3). It gets back a `request_uri`, then sends the browser to `{authorization_endpoint}?client_id=<clientId>&request_uri=<request_uri>`. A plain browser-built sign-in link is refused for server clients. This is what makes the email and the profile name "signed by the server": they travel in the server's own authenticated call, never in the browser's address bar.
+
+| Parameter | Value |
+|---|---|
+| `client_id` | the server's `clientId` |
+| client authentication at PAR and token endpoints | `private_key_jwt` as in 3.3 |
+| `redirect_uri` | `https://<hostname or custom owner domain>/auth/tuvima/callback` (must be registered, see 3.2) |
+| `scope` | `openid profile` |
+| `code_challenge_method` | `S256` (required) |
+| `state`, `nonce` | required |
+| `tuvima_email_check` | optional: the email Library holds for the profile being linked (at most 254 characters). Only honoured inside the pushed request. |
+| `tuvima_profile_name` | optional: the Library profile name, 1 to 40 characters. Only honoured inside the pushed request. This is the person's server persona: Tuvima ID shows it in their Connected apps list under this server and puts it back in the `name` claim. |
+| `tuvima_invite` | *Planned: wave 2.* Optional, the `ref` of an email invitation (section 7.2). |
+| `prompt` | optional `login` to force a fresh sign-in; `none` gets `consent_required` for a person who has not signed in to this server before |
+
+### 4.2 The ID token
+
+| Claim | Value |
+|---|---|
+| `iss`, `aud` (= `clientId`), `iat`, `exp`, `nonce`, `auth_time` | standard |
+| `sub` | private id for this server (section 1) |
+| `name` | the last `tuvima_profile_name` the server sent for this person, if any |
+| `tuvima_email_match` | present only when `tuvima_email_check` was sent: `true` only when it equals the account's **verified** Tuvima ID email (case and spaces ignored), otherwise `false`. Missing when the check limit was reached or the check could not run: treat missing as "ask locally". |
+| `tuvima_mfa` | `true` when this sign-in used two-step (passkey or authenticator). Grant admin only when present (ADR-0423). |
+| `tuvima_invite` | *Planned: wave 2.* Present only when `tuvima_invite` was sent and the signed-in account's verified email matches that invitation. |
+
+There is never an `email` claim. Tuvima ID never sends its own email to the server. Limit: 5 email checks per person per server per day, so a server cannot use the check to test other people's emails. Tuvima ID does not keep the email it was sent.
+
+### 4.3 How a Tuvima ID gets linked to a Library profile
+
+Library offers an email it already holds, and Tuvima ID only says whether it is the signing-in person's own verified email. Library knows which profile (and so which email) to offer in three ways:
+
+1. **From the profile, already signed in locally.** The person presses "Link Tuvima ID" on their profile. Library knows the profile, sends its email with the sign-in, and links on `tuvima_email_match: true`.
+2. **From an invitation.** The invitation was made for one profile, so Library sends that profile's email.
+3. **Cold, from the sign-in page (recommended flow).** Library does not yet know who it is, so the "Sign in with Tuvima ID" button first asks "What's your email on this server?", then sends that email with the sign-in. On `true`, it links to the profile holding that email. On `false` or no answer, it offers "Sign in with your Library password once to link" (Library Q7). Typing someone else's email gets nothing: Tuvima ID only ever compares against the account actually signing in.
+
+Once linked, later sign-ins skip all of this: the server recognises the person by `sub`. If the person later changes or loses their verified email, the changes feed sends `email_match_changed` (section 5) so Library can ask again.
+
+### 4.4 First sign-in consent page
+
+The first time a person signs in to a server, Tuvima ID shows "Sign in to <server name>?" with the owner line, what the server gets (a private id, the name it shows for you, and "matches / doesn't match" for an email it already holds) and what it never gets (your email, personas, communities). After that, sign-in goes straight through.
+
+### 4.5 Library rules for sign-in
+
+1. First sign-in with a `sub` Library has not seen: create nothing unless the flow started from a valid Library invitation (D19) or the email check linked it to an existing profile (4.3). Without either, show "Ask the owner for an invitation."
+2. On `tuvima_email_match: true`, link automatically (Library Q7). On `false` or missing, ask for a one-time confirmation from the local sign-in.
+3. *Planned: wave 2.* Email-bound invitations (7.2) need `tuvima_invite` in the ID token matching the stored ref. If it is missing, show "This invitation was sent to a different email address. Sign in with that Tuvima ID, or ask the owner for a new invitation." Do not consume the invitation.
+4. Store `sub` against the local account in the existing external logins table, with `iss`. Do not show `sub` anywhere or put it in logs.
+5. A Tuvima ID sign-in grants admin only to a linked owner and only when `tuvima_mfa: true` is present. Admins still keep a local password or passkey (D5).
+6. After the callback Library issues its own session as for any sign-in. Library does not keep Tuvima tokens and does not get refresh tokens.
+7. Signing out of Library may call `end_session_endpoint`; it is optional.
+
+### 4.6 When Tuvima ID refuses a sign-in
+
+Tuvima ID shows its own page and Library gets `access_denied` on the callback when: the server is unlinked; the server is suspended; the app is not live on Tuvima Developers; the owner's plan is paused (after `graceUntil`); or the person removed this server. A person who has never signed in to this server is sent to the consent page (4.4) first. The same checks run again when the code is exchanged, because a plan or link may have ended in between.
+
+## 5. Changes feed
+
+*Built (Tuvima ID wave 1). The doorbell prompt to poll arrives with wave 5.*
+
+`GET api/servers/me/changes?after=<cursor>` returns `{ "cursor": "...", "changes": [ ... ], "more": false }`. Poll on start-up, at least every 24 hours, and (from wave 5) when the doorbell sends `{"t":"changes"}`.
+
+| `type` | Fields | Library does |
+|---|---|---|
+| `person_removed` | `sub` | The person removed this server in Tuvima ID. End sessions that came from that `sub`; keep the local account and its data; unlink the external login. |
+| `account_closed` | `sub` | The person's Tuvima ID account was closed. Same as `person_removed`. |
+| `email_match_changed` | `sub` | The verified email this server matched has changed (noticed at the person's next Tuvima ID sign-in). Ask for a fresh check or a local confirmation before trusting the email link again. |
+| `plan_changed` | none | Fetch a new plan proof. |
+| `server_renamed` | `name` | The owner renamed the server on Tuvima ID's Your servers page. Update the card. |
+| `server_suspended` | `reason` (plain text for the owner) | Show the reason to admins; ID sign-in and introductions stop. |
+| `server_restored` | none | Suspension lifted. |
+
+- Up to 100 changes a call; `"more": true` means call again straight away with the new cursor.
+- Changes appear in the feed about 10 seconds after they happen, so none is ever skipped.
+- Cursors are opaque and kept 30 days; an expired or unreadable cursor returns `410 {"error":"cursor_expired"}`, after which the server calls without `after` and gets a full snapshot of removed people (as `person_removed` entries) and a fresh cursor.
+- **Unlinking:** there is no `server_unlinked` event. When the owner unlinks the server, its client is deleted at once and the next server token request fails with `invalid_client`. Treat that as "Unlinked from Tuvima ID": delete the key, address and plan proof; local accounts keep working.
+- There is no `name_changed` event. The server sends names (4.1, 3.4), so Tuvima ID has no name changes to report.
+
+## 6. Plan proof
+
+*Built (Tuvima ID wave 1).*
+
+`GET api/servers/me/plan-proof` returns `{ "planProof": "<jwt>" }`, or `403 {"error":"suspended","reason":"..."}` for a suspended server. Fetch at registration, every 24 hours, and on `plan_changed`.
+
+Header: `{"alg":"ES256","typ":"tuvima-plan+jwt","kid":"..."}`, keys from `tuvima_plan_proof_keys_uri`.
+
+```json
+{
+  "iss": "{ID}",
+  "aud": "srv_01JD...",
+  "sub": "0f8c...",
+  "v": 1,
+  "iat": 1795132800,
+  "exp": 1795824000,
+  "jti": "7b0e...",
+  "status": "active",
+  "features": ["sign_in", "connect", "watch_chat", "watch_plus"],
+  "limits": { "servers": 3 },
+  "paidThrough": "2026-12-20T00:00:00Z",
+  "graceUntil": "2026-12-27T00:00:00Z"
+}
+```
+
+- `sub` is the server's `serverId` and `aud` its `clientId`, so a proof cannot be moved to another server.
+- `exp` is 8 days after `iat`, or `graceUntil` if that comes sooner (the proof never outlives the grace). `status` is `active`, `grace` (after `paidThrough`, before `graceUntil`) or `paused`. `paidThrough` and `graceUntil` are left out when the plan has no end date.
+- `graceUntil` = `paidThrough` + 7 days (D2, D10).
+- `features` always holds `sign_in`. It holds `connect` when the app asked for the connection helper on Tuvima Developers, and the app's own feature keys switched on in its **plan for linked servers** on Tuvima Developers. For Library that plan switches on `watch_chat` (chat and reactions, bundled per Library Q3 A) and `watch_plus` (advanced Watch Together, defined by Library). `limits` holds `servers: 3` plus any numeric limits the app defines. A proof with `status: paused` has an empty `features` list.
+- The proof is for the server's screens and its own session rules. **Tuvima ID enforces the same rules at sign-in, introductions and room access**, so a wrong server clock cannot extend anything. Library should still reject a proof whose signature, `aud` or `exp` fails, and then treat the plan as unknown (card: "Can't check your plan right now").
+- Library keeps the last good proof until its `exp`, so a Tuvima outage never switches features off early.
+- Until payments exist, Tuvima staff grant plans by hand; the proof looks the same.
+- This is the one signed note for every paid benefit on Tuvima ID: payments checkout fills it, the developer portal names the features, and the note is the licence (no separate licence keys). See "One signed note for everything" in the [payments plan](https://claude.ai/artifact/ExsBCbs13BscAYMbp3gbip).
+
+### Subscription and entitlements
+
+- **Plan:** Tuvima Trove Bronze ($2.99 a month or $29 a year, ADR-0356) already includes self-hosted apps for up to 3 servers. Watch Together chat, reactions, away sign-in and advanced Watch Together join Bronze. No new tier. As built, any Trove level the owner holds counts, and the latest end date of those levels is the `paidThrough` date. Everyone using the server needs only a free Tuvima ID.
+- **Metering:** none against the subscription. Chat has fixed caps per server instead (section 14.5). Caps may change before beta. Tuvima's total running cost stays about $15 to $20 a month.
+- **"Active":** a server's chat space exists while the server is linked and its plan is `active` or `grace`. There is no 10-minute check-in. When the plan pauses or the server is unlinked, the space and all its content are deleted.
+
+## 7. Invitations
+
+*7.1 needs nothing from Tuvima. 7.2 is Planned: wave 2.*
+
+Library's own invitations (profiles, access, expiry, single use) stay the source of truth. Tuvima ID only helps deliver them.
+
+### 7.1 QR code or link (no Tuvima involvement)
+
+`https://<hostname>/invite/<code>`, where `<code>` is at least 128 random bits, single use, Library's usual expiry. Tuvima ID never sees it. Shown as a QR in the Add person flow and as a "Copy link" button. Without remote access on, the link only works on the home network; the Add person screen says so.
+
+### 7.2 By email
+
+*Planned: wave 2.*
+
+`POST api/servers/me/invitations`:
+
+```json
+{ "email": "sam@example.com", "returnPath": "/invite/<code>", "expiresAt": "2026-12-09T21:00:00Z" }
+```
+
+- Always `202 {"ref":"inv_...","expiresAt":"..."}`, the same answer and timing whether or not that email has a Tuvima ID. Library must not try to infer anything from it.
+- Tuvima ID emails "<owner or 'The owner of Shy's Library'> invited you to Shy's Library" with a button to `{ID}invite/<ref>`. That page shows the server name and owner, lets the person sign in or create an account, then sends them to `https://<hostname><returnPath>?tuvima_invite=<ref>`. Library passes the ref on as the `tuvima_invite` sign-in parameter (4.1), and checks the `tuvima_invite` claim (4.2, 4.5 rule 3).
+- Expiry: at most 14 days. Tuvima ID deletes the email when the invite is used, cancelled or expired.
+- Limits: 20 a day and 100 open per server; one per email address per server per 30 days. Over the limit: `429 {"error":"invite_limit","retryAfter":...}`.
+- `DELETE api/servers/me/invitations/{ref}` cancels.
+- Library should not store the email after the call returns. The Add person screen may show it masked (`s***@example.com`) next to the invitation.
+- Every email has "Don't send me invitations from this server" and "from any server" links; Library never learns who used them (the call still answers `202`).
+
+## 8. Address, direct connection and certificate
+
+*Planned: wave 4 (needs spend approval). Until then the registration answer and `GET api/servers/me` show `"publicUrl": null` and `"mode": "off"`, and servers use their own return addresses (3.2).*
+
+| Call | Use |
+|---|---|
+| `PUT api/servers/me/remote-access` body `{ "enabled": true, "directPort": 443 }` | Owner switches remote access on (P1: never automatic). `directPort` is the outside port the owner opened, or the one Library mapped with the router's automatic port opening (UPnP or NAT-PMP, where available); omit it when the router stays closed (introductions only). |
+| `GET api/servers/me/address` | `{ "hostname", "publicUrl", "mode": "direct" \| "introductions" \| "off", "checkedAt" }` |
+| `PUT api/servers/me/acme-challenge` body `{ "value": "..." }` | Tuvima ID publishes the TXT record `_acme-challenge.<hostname>` for 10 minutes so the server can get its certificate by the DNS check. |
+| `DELETE api/servers/me/acme-challenge` | Remove it after use. |
+
+How direct is decided:
+
+1. When remote access is on with a `directPort`, Tuvima ID uses the public address it sees the server's calls coming from and asks the server for a fresh check word: `POST api/servers/me/probe` returns `{ "token": "..." }`.
+2. The server must answer `GET https://<hostname>:<directPort>/.well-known/tuvima-probe/<token>` with the token as plain text, over its own certificate.
+3. Tuvima ID fetches that from outside (the only time Tuvima ID contacts a home). Success: the hostname points at the home address (60-second record life), `mode` = `direct`, `publicUrl` = `https://<hostname>[:port]`, and any browser can reach it. Failure: the hostname has no address record, `mode` = `introductions`: only apps that support section 9 can connect.
+4. Tuvima ID re-checks every 15 minutes and when the server's outside address changes (homes' addresses change; this keeps the name pointing at the right place).
+
+Certificates: the server gets its own certificate from Let's Encrypt through the DNS check above, keeps the private key locally, and renews when a third of the lifetime is left. (Library-side ACME client needs its own licence check; Certes is MIT.)
+
+Screens the owner should see, from `mode` and whether introductions have ever worked: "Reachable from anywhere" (`direct`), "Reachable from Tuvima apps only" (`introductions`), "Not reachable from outside" (introductions keep failing; link to the public help page).
+
+## 9. Doorbell and introductions
+
+*Planned: wave 5 (needs spend approval). Away sign-in works from this wave.*
+
+Tuvima ID never carries a stream. When the router is closed, it passes a few messages so the friend's app and the server can open a direct, encrypted WebRTC connection (the open standard video-call apps use: ICE to find a path through both routers, DTLS for encryption, a data channel for the app's own traffic). There is no TURN relay: if no direct path is found, the connection fails and both sides say so.
+
+**Expected success.** Tuvima uses WebRTC ICE with its own STUN service and no TURN. Library's server should also use IPv6 and automatic router port opening (UPnP / NAT-PMP) when available. Expected success is an estimate, not a measurement: published figures for relay-free WebRTC are commonly around 80 to 90% of home connections; shared-address providers fail. Tuvima measures it in beta.
+
+### 9.1 Server side: the doorbell
+
+1. `POST api/servers/me/doorbell-pass` returns `{ "pass": "<jwt, 10 min>", "doorbellUrl": "wss://<ID host>/v1/doorbell" }`. `403 {"error":"connect_not_in_plan"}` or `{"error":"suspended"}` when not allowed.
+2. Open a WebSocket to `doorbellUrl`, subprotocol `tuvima-doorbell.v1`, header `Authorization: Bearer <pass>`. Keep it open while remote access is on. WebSocket ping every 30 seconds. On close, reconnect with a new pass: wait 1 s, doubling to at most 5 minutes, with random jitter.
+3. Messages (JSON text frames):
+
+| Direction | Message | Meaning |
+|---|---|---|
+| server → ID | `{"t":"hello","v":1,"app":"tuvima-library","appVersion":"1.4.0"}` | First message. |
+| ID → server | `{"t":"ready","iceServers":[{"urls":["stun:stun.<home-domain>:3478"]}]}` | Connected. Use only these address-check servers. |
+| ID → server | `{"t":"ring","id":"<intro id>","sub":"<friend's id for this server or null>","inviteRef":"inv_... or null","offer":{"type":"offer","sdp":"..."},"expiresInMs":30000}` | A friend's app wants to connect. `sub` is set when the person has signed in to this server before; `inviteRef` when they came from an email invite; both null when they came from a QR or link invite. |
+| server → ID | `{"t":"answer","id":"...","answer":{"type":"answer","sdp":"..."}}` | Accept. |
+| server → ID | `{"t":"decline","id":"...","reason":"busy\|not_allowed"}` | Refuse. Declining an unknown `sub` is allowed and recommended for removed people. |
+| both | `{"t":"candidate","id":"...","candidate":{...}}` | Extra path details as they are found (trickle ICE). |
+| ID → server | `{"t":"changes"}` | Poll the changes feed now. |
+| ID → server | `{"t":"drain","reconnectAfterMs":2000}` | Tuvima ID restarting; reconnect. |
+| ID → server | `{"t":"suspended","reason":"..."}` | Stop; show the reason to admins. |
+
+### 9.2 Friend side: asking for an introduction
+
+The friend's app (phone, TV, desktop) signs in to Tuvima ID as the app itself: Library's app client id, public client, code flow with PKCE, scope `openid connect` (add `rooms` for chat, section 14). That token is only for introductions and rooms; it is not a sign-in to any server. In wave 1 the app's public client can only ask for linking codes (3.1); the friend-side sign-in arrives with this wave.
+
+| Call | Use |
+|---|---|
+| `GET {ID}api/connect/servers` | Servers this person has joined: `[{ "serverId", "name", "hostname", "mode" }]`. Shown only to the person, so the app can offer "Your servers". |
+| WebSocket `wss://<ID host>/v1/connect`, subprotocol `tuvima-connect.v1`, bearer = that token | Send `{"t":"introduce","hostname":"...","inviteRef":null,"offer":{...}}`; receive `{"t":"answer",...}` or `{"t":"declined","reason":"..."}` or `{"t":"unavailable"}` (server offline, paused or suspended); exchange `candidate` messages as in 9.1. |
+
+Who may ask: a person who has joined the server, holds an email invite to it, or presents the server's hostname from an invite link. Limits: 10 introductions a minute per person, 60 a minute per server. Tuvima ID logs only who asked, which server, when, and whether it connected.
+
+### 9.3 After the connection opens
+
+1. The app and the server talk over a WebRTC data channel. How Library carries its own requests over it is Library's choice.
+2. The person still signs in to the server as usual (section 4); the ring's `sub` only decides whether to accept the connection.
+3. The connection is encrypted end to end. Tuvima ID passes the connection fingerprints during the introduction, so Library **must** check the server's own certificate inside the channel (required, not optional). This removes any way for a Tuvima-side attacker to sit in the middle. If the check fails, close the channel and show a connection error.
+4. Plain web browsers use `publicUrl` when `mode` is `direct`. When it is `introductions`, the Tuvima ID invitation page and the server's address tell browser users to open the Library app.
+
+### 9.4 What the server must do with any outside connection (direct or introduced)
+
+- Treat it as **internet** traffic: home-network no-password profiles and PIN-only profiles are never offered; every route needs sign-in. A Tuvima ID sign-in satisfies the standing rule that outside access needs a password or passkey; the owner still opts in; no-password profiles stay home only.
+- Use the friend's address for its own rate limits and sign-in logs.
+- Send nothing about content to Tuvima ID. Nothing in sections 8 and 9 carries titles, files or streams.
+
+## 10. Offline and lapse behaviour
+
+*Applies to every wave. Sign-in and plan rows are built; address and introduction rows apply from waves 4 and 5; the chat row from wave 3.*
+
+| Situation | Tuvima does | Library shows and does |
+|---|---|---|
+| Never linked | Nothing | Today's behaviour, no calls (A1) |
+| Linked, all normal | Tuvima ID signs people in; introductions if remote access is on | ID button on the sign-in page |
+| Tuvima ID unreachable from the server | (nothing it can do) | Existing sessions stay; ID button says "Tuvima ID can't be reached right now. Use your Library sign-in." Retry every 5 minutes. |
+| Tuvima Social unreachable | (nothing it can do) | "Chat is unavailable" and carry on. Library never waits on Social (Library D11). |
+| Internet down at home | (nothing) | Home network works as today; remote friends cannot connect |
+| Plan in grace (`paidThrough` < now < `graceUntil`) | Still signs in and introduces | Admin card amber line: "Premium ended on <date>. ID sign-in pauses on <date>." |
+| Plan paused (after `graceUntil`) | Refuses ID sign-in, introductions and room access; keeps the link, ids and address; deletes the chat space and its content | Card explains; ID button hidden; linked people told once and offered to set a local password (D2, Library Q191); nothing local deleted |
+| Renewed | Everything resumes with the same ids and address | Card back to normal |
+| Server suspended by staff | Refuses sign-in and introductions | Admins see the reason |
+| Person removed the server, or closed their account | Refuses that person | Ends their ID sessions; local account kept |
+| Owner unlinked | Revokes the client, frees the address, deletes the chat space | Card "not linked" (the next server token request returns `invalid_client`); local accounts keep working; linked people need a local sign-in |
+
+### When the owner stops paying
+
+After the 7-day grace: Tuvima ID sign-in to the server stops and people use their local email and password (Library offers linked people a local password before that date); away connection, the tuvima.app address and introductions stop; chat stops and the server space is deleted. Home use, local accounts and playback keep working. Renewing brings back sign-in, names and the address. When the owner cancels, Tuvima ID lists each linked server and what stops on which date, and reminds them before grace ends. Library's admin card should say the same.
+
+## 11. Errors (all `api/servers/...` calls)
+
+*Built (Tuvima ID wave 1), plus the codes of later waves.*
+
+JSON `{ "error": "<code>", ... }`.
+
+| Code | Status | Meaning |
+|---|---|---|
+| `plan_required` | 402 | The owner has no plan, or it is past grace. Has `subscribeUrl`. |
+| `server_limit` | 409 | The owner already has 3 servers. Has `limit`. |
+| `bad_key`, `bad_name`, `bad_redirect`, `bad_request` | 400 | The request body was not usable. Nothing was changed, and a linking token is not used up. |
+| `app_unavailable` | 403 | The app is not live on Tuvima Developers. |
+| `suspended` | 403 | The server is suspended. Has `reason`. |
+| `not_found` | 404 | For example `PUT people/{sub}` with an unknown `sub`. |
+| `cursor_expired` | 410 | Changes cursor too old (section 5). |
+| `unauthorized` | 401 | Bad, used or expired token. Get a new server token once, then stop. |
+| `invite_limit` | 429 | *Wave 2.* Invitation limits (7.2). |
+| `connect_not_in_plan` | 403 | *Wave 5.* The server's plan lacks the connection helper. |
+| `chat_not_in_plan`, `room_limit` | 403, 429 | *Wave 3.* Chat calls (section 14). |
+
+At the token and PAR endpoints, `invalid_client` (401) means the server is unlinked, or a client assertion was reused or malformed (3.3). `5xx`: retry with backoff, never in a tight loop.
+
+## 12. Testing against Tuvima ID locally
+
+*Wave 1 parts are available now; the local doorbell is Planned: wave 5.*
+
+The local run (`tuvima.cmd start`) includes the app registration for the sample Library app (`tuvima-library`, with `watch_chat` and `watch_plus` switched on in its plan for linked servers), a staff page to grant a plan to a sample account, and from wave 5 a local doorbell and address-check service on `home.localtest.me`. Library's tests should use a fake that follows this contract, plus a few end-to-end checks against the local run. Home-network return addresses (3.2) let a local server sign in before the address book exists.
+
+## 13. Library work packets, updated
+
+*Applies to Library's plan. Packets for later waves are written against the fake until that wave exists.*
+
+| Packet | Change from the draft |
+|---|---|
+| WP1 Installation identity | Becomes the server key (section 1) and registration (3.2); include the key in backup. |
+| WP2 Tuvima ID preset | Discovery-driven; the preset fills `{ID}`, the fixed callback path, pushed requests (PAR) and `private_key_jwt` with one-time `jti` (3.3, 4.1). |
+| WP3 Link card | Device-code linking (3.1) instead of a browser redirect, so it works before the server has an address. |
+| WP4 Invitation with ID | Email matching and the three ways of linking a profile (4.3); adds the email invitation path (7.2) and the `tuvima_invite` check in wave 2. |
+| WP5 Plan proof | Simpler: Tuvima ID enforces, so the proof drives screens and session rules only (section 6). |
+| WP6 Sign-in button and offline | Section 10. |
+| WP7 TV and native pairing | Device flow on the server's own client, later. |
+| **WP8 Remote access (new)** | Remote-access switch, router port mapping (optional), probe answer, certificate, doorbell and WebRTC introductions in the server and in Library's apps (sections 8 and 9), mandatory certificate check (9.3.3), outside-connection rules (9.4). Library's WebRTC library needs a licence check. |
+| **WP9 Chat (new, draft)** | Seat tickets, room calls, the chat client in Library's apps and the first-use privacy card (section 14). |
+
+## 14. Chat through Tuvima Social (wave 3, draft)
+
+*Planned: wave 3, draft. Details can change when Tuvima Social is built; this is what Library should plan against.*
+
+### 14.1 Shape
+
+Social endpoints live under `{SOCIAL}api/spaces/` and a live connection `wss://<social host>/v1/rooms`. The server authenticates with a Tuvima ID server token whose audience is Social (scope `server rooms`, same `private_key_jwt` as 3.3). Social checks the token's `watch_chat` feature (section 6). Library therefore keeps two connections: one to Tuvima ID, one to Tuvima Social, only for chat.
+
+### 14.2 Server calls
+
+| Call | Use |
+|---|---|
+| `POST api/spaces/me/rooms` body `{ "roomKey": "<opaque, server-made>", "closeAfterMinutes": 360 }` | Open a room for a session. Returns `{ "roomId" }`. `403 {"error":"chat_not_in_plan"}` when not allowed; `429 {"error":"room_limit"}` over the cap. |
+| `DELETE api/spaces/me/rooms/{roomId}` | Close the room. Messages are deleted within 10 minutes. Rooms also close by themselves at `closeAfterMinutes` (max 24 hours). |
+| `POST api/spaces/me/rooms/{roomId}/removals` body `{ "seat": "<seat id>" }` | Remove a person from the room now (for example their profile left the session). |
+| `POST api/spaces/me/removals` body `{ "sub": "<server's private id>" }` | Owner removes a person from the whole space. Social asks Tuvima ID to translate; the person can't rejoin any room on this server until the owner undoes it. |
+
+### 14.3 Seat tickets (made by the server, never by Tuvima)
+
+A JWT signed with the server key: `{ "iss": "<clientId>", "aud": "{SOCIAL}", "room": "<roomId>", "sub": "<person's private id for this server>", "seat": "<random>", "exp": iat+120 }`. The server gives one to each profile in the session that has chat on and is linked to a Tuvima ID.
+
+Kid profiles whose parent switch is on (D18) get a seat ticket with `"kid": true`; they need no Tuvima ID of their own and chat with their Library profile name (ADR-0424). If a kid can watch the title in the session, they can chat once the parent's switch is on. The ticket also carries `"name"`: the Library profile name, which Social shows in the room (ADR-0423). Only people the server vouches for get a seat ticket: a Tuvima ID without a profile on the server gets none (Library Watch Together v1 D2).
+
+### 14.4 App side
+
+1. The app signs in to Tuvima ID as Library's app (9.2) with scope `openid connect rooms`.
+2. It opens `wss://<social host>/v1/rooms` with that token and sends `{"t":"join","ticket":"<seat ticket>"}`.
+3. Social asks Tuvima ID one question: does this ticket's `sub` for this server belong to the signed-in account? Tuvima ID answers yes or no. Kid seats skip this step; the server's signature is enough. Social never stores the `sub`, and the question never includes the room. Every seat, kids included, counts toward the 25 people per room. Library's browser Dashboard does not sign in as `tuvima-library`: it gets a short-lived chat pass through the person's Tuvima ID sign-in to their server (shape to follow in the wave 3 design, ADR-0425).
+4. Messages, both directions: `{"t":"say","text":"..."}`, `{"t":"react","r":"laugh|wow|heart|sad"}` (four reactions, final names follow Library's mock-up), `{"t":"typing"}`, `{"t":"block","who":"<seat>"}`, `{"t":"mute","who":"<seat>"}`, `{"t":"report","messageId":"...","reason":"..."}`. Social sends `said`, `reacted`, `typing`, `here` (who is here: seat, name, joined), `left`, `removed`, `closed`, `unavailable`.
+5. Text is plain text only. Social strips formatting; links are shown as text and never open automatically.
+6. If Social cannot be reached, Library shows "Chat is unavailable" and carries on. Library never waits on Social (Library D11).
+
+### 14.5 Caps, keeping and moderation
+
+- **Fixed caps per server:** 3 open rooms, 25 people per room, 500 characters per message, 1 message a second per person, reactions limited to 5 a second per person. Caps may change before beta.
+- **What Social keeps:** the room, the seat list (space persona, name, seat), and messages until the room closes. Reports copy the reported messages and a few before them to Tuvima's staff report store. Chat is not end-to-end encrypted (0a, point 3).
+- **Names:** the chat name is the person's Library profile name on each server, not one identity across servers. Tuvima ID lists it as their server persona for that Tuvima Library server (not a community).
+- **Moderation:** the owner runs their space (remove a person); everyone can block and mute; threats and illegal content go to Tuvima staff, as for private messages.
+- **Hidden space:** a server's chat space is never listed, searchable or shown in Tuvima's feeds. It replaces the earlier "temporary community" idea.
+- **Children:** Tuvima will have a lawyer check children's privacy rules before beta; Library should keep the parent switch's wording easy to change.
+
+## Amendments log (v1 compared with v0)
+
+Sources: v0 means contract v0 (2026-11-20); reply means reply v1.2 (2026-12-01); code means Tuvima ID wave 1 as merged.
+
+1. Status line and header: now v1, replaces v0 and the reply for Library; adds build-state tags to every section.
+2. New section 0a "How it stays safe" (reply section 2), with the in-channel certificate check made required.
+3. Section 0: added chat row, ground rule 7 (no households in Tuvima ID) and rule 8 (two services); ground rules renumbered 1 to 8 in order (v0 listed 6 before 5); sign-in row no longer says the person picks a per-server name.
+4. Section 0: added the build-order table (reply section 8).
+5. Section 1: added `{SOCIAL}` and "Profile name"; Library's client id described as shown on Tuvima Developers (`tuvima-library` in the local run).
+6. Section 2: added `pushed_authorization_request_endpoint` and the `{ID}link` approval page; PAR added to "Supported" (code).
+7. 3.1: scope `servers:link` kept; linking token works once; owner sees the app, not the server, at approval.
+8. 3.2: added optional `redirectUris` (up to 5, home-network `http` allowed), name limit 60, new errors `bad_name`, `bad_redirect`, `bad_request`, `app_unavailable`, `unauthorized`; bad bodies refused before the linking token is used up (reply 5a, code).
+9. 3.3: client assertion `aud` is the issuer with its trailing slash, not the token endpoint (reply 5a, code); added `typ` `client-authentication+jwt`, `exp` at most 5 minutes from `iat` and from now, one-time `jti`, replay gives `invalid_client`.
+10. 3.4: added `GET api/servers/me`, `PUT api/servers/me/people/{sub}` and `redirectUris` on `PATCH`; unlink by the owner is seen as `invalid_client`, not an event.
+11. Section 4: rewritten. PAR is required; parameters `tuvima_email_check` and `tuvima_profile_name` added; `name` claim is the server-sent profile name, not a person-chosen name; claims `tuvima_email_match` and `tuvima_mfa` added; first-sign-in consent page described; three ways of linking a profile added (4.3).
+12. 4.5: admin via Tuvima ID only with `tuvima_mfa: true`; first sign-in may be linked by a matching email; `prompt=none` gets `consent_required`.
+13. 4.6: refusal reasons now match the code (unlinked, suspended, app not live, plan paused, person removed); v0's "account is suspended" is dropped because the code has no such check, and closed accounts are reported through `account_closed`.
+14. `tuvima_invite` parameter and claim kept from v0 but tagged Planned: wave 2, because the reply and wave 1 do not include them.
+15. Section 5: added `account_closed`, `email_match_changed`, `server_restored`, `more` and the `cursor_expired` error name; removed `name_changed` and `server_unlinked`; settle time (about 10 seconds) added.
+16. Section 6: example gets `jti`, `watch_chat` and `watch_plus`; `exp` is capped at `graceUntil`; `403 suspended` added; features and limits rules explained; Trove Bronze price, 3-server limit, no metering and "active" definition added (reply section 3). As built, any Trove level counts, which is wider than the reply's "Bronze".
+17. Section 7: Library's invitations no longer mention households; 7.2 tagged Planned: wave 2; example expiry date updated.
+18. Section 8: tagged Planned: wave 4 and states what servers see until then; automatic router port opening named.
+19. Section 9: tagged Planned: wave 5; 9.3.3 changed from "may" to **must**; added the success-rate note and the Tuvima ID sign-in rule for outside access (reply section 6); friend-side scope gains `rooms`.
+20. Section 10: added Social unreachable row, chat deletion on lapse and unlink, closed accounts, and the "When the owner stops paying" text (reply section 7).
+21. Section 11: errors table now lists every code with its status, including `bad_name`, `bad_redirect`, `app_unavailable`, `cursor_expired`, `chat_not_in_plan`, `room_limit`; `invalid_client` at the token endpoint explained.
+22. Section 12: local sample app has `watch_chat` and `watch_plus` on; home-network return addresses noted.
+23. Section 13: WP2 and WP4 updated (PAR, email matching); WP8 mentions the mandatory certificate check; WP9 Chat added.
+24. New section 14 "Chat through Tuvima Social" (reply sections 4 and 6), including kid seats, caps, moderation and the hidden space.
+25. Households: v0's household wording is gone; Tuvima ID has no households and Library's D21 wording should change (reply section 6).
+
+## Plain English summary
+
+Library talks to Tuvima ID for linking a server, signing friends in, checking the owner's plan and (later) finding the home server from away, and to Tuvima Social only for chat during a Watch Together session. Video always goes straight between the friend and the home and is encrypted end to end, while chat passes through Tuvima, is not end-to-end encrypted, and is deleted when the session ends. Tuvima ID's linking, sign-in, plan and changes-feed parts are already built and match this file, so Library can build against them now and use fakes for the later waves.
