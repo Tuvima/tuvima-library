@@ -2478,6 +2478,13 @@ CREATE TABLE profile_view_preferences (
            AND last_scope_profile_id IS NULL)
 );
 
+CREATE TABLE profile_watch_together_settings (
+    profile_id    BLOB    NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    allow_invites INTEGER NOT NULL DEFAULT 1 CHECK (allow_invites IN (0, 1)),
+    kids_may_join INTEGER NOT NULL DEFAULT 0 CHECK (kids_may_join IN (0, 1)),
+    updated_at    TEXT    NOT NULL   -- ISO 8601 UTC
+);
+
 CREATE TABLE profile_work_preferences (
     profile_id                 BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     work_id                    BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,

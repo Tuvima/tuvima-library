@@ -15,9 +15,9 @@
   <ItemGroup>
     <!--
       Health pass D14: the Engine's logic lives here, so this module may lean on the data store, providers, ingestion,
-      intelligence, processors, AI, identity and plugin modules. It never leans on web hosting (no Microsoft.AspNetCore
-      reference, no framework reference to ASP.NET, no reference to the Api or Web projects); the guardrails in
-      MediaEngine.Application.Tests enforce that.
+      intelligence, processors, AI, identity and plugin modules. It never leans on web hosting: it declares no Microsoft.AspNetCore
+      reference, no framework reference and no reference to the Api or Web projects (the Identity project's own ASP.NET framework
+      reference flows in, so the guardrails in MediaEngine.Application.Tests also check that the built assembly uses none of it).
     -->
     <ProjectReference Include="..\MediaEngine.AI\MediaEngine.AI.csproj" />
     <ProjectReference Include="..\MediaEngine.Contracts\MediaEngine.Contracts.csproj" />

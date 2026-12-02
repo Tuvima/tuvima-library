@@ -174,8 +174,18 @@ public sealed class LiveTvRecordingRepositoryTests : IDisposable
     {
         var rule = new LiveTvRecordingRule
         {
-            Id = Guid.NewGuid(), ProfileId = _profileId, Scope = LiveTvRuleScopes.SeriesNew, Title = "Show", TitleKey = "show", ChannelId = _channelId,
-            ChannelName = "KABC", KeepLast = 3, StartEarlySeconds = 60, EndLateSeconds = 120, CreatedAt = _now, UpdatedAt = _now,
+            Id = Guid.NewGuid(),
+            ProfileId = _profileId,
+            Scope = LiveTvRuleScopes.SeriesNew,
+            Title = "Show",
+            TitleKey = "show",
+            ChannelId = _channelId,
+            ChannelName = "KABC",
+            KeepLast = 3,
+            StartEarlySeconds = 60,
+            EndLateSeconds = 120,
+            CreatedAt = _now,
+            UpdatedAt = _now,
         };
         await _recordings.AddRuleAsync(rule);
         var recording = Recording("Show", _now.AddHours(1), _now.AddHours(2));
@@ -220,14 +230,35 @@ public sealed class LiveTvRecordingRepositoryTests : IDisposable
 
     private LiveTvRecordingRule Rule(string title, string status) => new()
     {
-        Id = Guid.NewGuid(), ProfileId = _profileId, Scope = LiveTvRuleScopes.SeriesAll, Title = title, TitleKey = title.ToLowerInvariant(), ChannelId = _channelId,
-        ChannelName = "KABC", Status = status, CreatedAt = _now, UpdatedAt = _now,
+        Id = Guid.NewGuid(),
+        ProfileId = _profileId,
+        Scope = LiveTvRuleScopes.SeriesAll,
+        Title = title,
+        TitleKey = title.ToLowerInvariant(),
+        ChannelId = _channelId,
+        ChannelName = "KABC",
+        Status = status,
+        CreatedAt = _now,
+        UpdatedAt = _now,
     };
 
     private LiveTvRecording Recording(string title, DateTimeOffset starts, DateTimeOffset ends, string status = LiveTvRecordingStatuses.Scheduled) => new()
     {
-        Id = Guid.NewGuid(), ProfileId = _profileId, ChannelId = _channelId, ChannelName = "KABC", SourceId = _sourceId, SourceName = "Tuner",
-        Title = title, TitleKey = title.ToLowerInvariant(), ProgramKey = starts.ToString("O"), ProgramStartsAt = starts, ProgramEndsAt = ends, StartsAt = starts, EndsAt = ends,
-        Status = status, CreatedAt = _now, UpdatedAt = _now,
+        Id = Guid.NewGuid(),
+        ProfileId = _profileId,
+        ChannelId = _channelId,
+        ChannelName = "KABC",
+        SourceId = _sourceId,
+        SourceName = "Tuner",
+        Title = title,
+        TitleKey = title.ToLowerInvariant(),
+        ProgramKey = starts.ToString("O"),
+        ProgramStartsAt = starts,
+        ProgramEndsAt = ends,
+        StartsAt = starts,
+        EndsAt = ends,
+        Status = status,
+        CreatedAt = _now,
+        UpdatedAt = _now,
     };
 }

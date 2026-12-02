@@ -92,7 +92,10 @@ public sealed class LiveTvStreamToolsTests
 
     private static LiveTvRecording Recording(string title, int? season = null, int? episode = null, string? subtitle = null) => new()
     {
-        Title = title, Subtitle = subtitle, SeasonNumber = season, EpisodeNumber = episode,
+        Title = title,
+        Subtitle = subtitle,
+        SeasonNumber = season,
+        EpisodeNumber = episode,
         ProgramStartsAt = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero),
     };
 

@@ -272,6 +272,7 @@ public sealed class UiCompositionGuardrailTests
         files.AddRange(Directory.EnumerateFiles(repoRoot, "*.md", SearchOption.TopDirectoryOnly));
         files.AddRange(EnumerateFiles(webRoot, "*.cs"));
         files.AddRange(EnumerateFiles(Path.Combine(repoRoot, "src", "MediaEngine.Api"), "*.cs"));
+        files.AddRange(EnumerateFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application"), "*.cs"));
 
         return files.Where(path => !IsGeneratedOrBuildOutput(path)).ToList();
     }
