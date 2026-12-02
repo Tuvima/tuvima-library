@@ -1,10 +1,10 @@
 using Dapper;
-using MediaEngine.Api.Services.Activity;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using SkiaSharp;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The small copy of a cover kept with an activity entry: at most 240 px on the longest edge, shared by entries with
@@ -99,9 +99,11 @@ public sealed class PersonalActivityArtworkServiceTests : IAsyncLifetime
 
         File.Delete(cover);
 
-        var picture = await _world.Service.ArtworkAsync(_world.MemberOfA, key!, null, default);
-        Assert.True(picture.IsSuccess);
-        Assert.NotEmpty(picture.Value!.Image);
+        // The read service that serves the picture to its owner lives with the shell's scope rules; its half of this check is
+        // PersonalActivityPictureReadTests in the Api tests. Here the stored copy itself is checked.
+        var picture = await _world.Repository.GetArtworkAsync(key!);
+        Assert.NotNull(picture);
+        Assert.NotEmpty(picture.Image);
     }
 
     [Fact]

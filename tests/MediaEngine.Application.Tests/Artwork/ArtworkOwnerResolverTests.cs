@@ -1,9 +1,9 @@
 using Dapper;
-using MediaEngine.Api.Services.Artwork;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Which item owns an asset's cover: a book, audiobook or comic owns its own, anything else uses its parent (a show, an album), and an

@@ -12,8 +12,11 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
-    public void Application_DoesNotReferenceInfrastructureOrUiProjects()
+    public void Application_DoesNotReferenceTheShellOrUiProjects()
     {
+        // Health pass D14: the Application module now leans on the data store, providers, ingestion, processors, AI and the other
+        // inward modules; it still never leans on the shell, the Dashboard or a plugin. ApplicationBoundaryGuardrailTests (in the
+        // Application tests) holds the full allowed list.
         var refs = ProjectReferences("src", "MediaEngine.Application", "MediaEngine.Application.csproj");
         var forbidden = refs
             .Where(reference => ForbiddenApplicationReferences.Any(forbidden =>
@@ -76,7 +79,6 @@ public sealed class ArchitectureBoundaryTests
     public void ApiServiceImplementationFiles_DoNotDeclareInterfaces()
     {
         var repoRoot = FindRepoRoot();
-        var serviceRoot = Path.Combine(repoRoot, "src", "MediaEngine.Api", "Services");
         var serviceImplementation = new System.Text.RegularExpressions.Regex(
             @"\bclass\s+\w+(?:Service|Repository|Store|DataService|Cache)\b",
             System.Text.RegularExpressions.RegexOptions.Compiled);
@@ -84,7 +86,7 @@ public sealed class ArchitectureBoundaryTests
             @"\binterface\s+I\w+",
             System.Text.RegularExpressions.RegexOptions.Compiled);
 
-        var offenders = Directory.EnumerateFiles(serviceRoot, "*.cs", SearchOption.AllDirectories)
+        var offenders = ServiceSourceFiles(repoRoot)
             .Select(path => new { Path = path, Text = File.ReadAllText(path) })
             .Where(file =>
                 serviceImplementation.IsMatch(file.Text)
@@ -99,12 +101,11 @@ public sealed class ArchitectureBoundaryTests
     public void ApiPersistenceTypes_UseRepositoryOrServiceTaxonomy()
     {
         var repoRoot = FindRepoRoot();
-        var serviceRoot = Path.Combine(repoRoot, "src", "MediaEngine.Api", "Services");
         var legacyTypeName = new System.Text.RegularExpressions.Regex(
             @"\bclass\s+(?<name>\w+(?:Store|DataService))\b",
             System.Text.RegularExpressions.RegexOptions.Compiled);
 
-        var offenders = Directory.EnumerateFiles(serviceRoot, "*.cs", SearchOption.AllDirectories)
+        var offenders = ServiceSourceFiles(repoRoot)
             .SelectMany(path => legacyTypeName.Matches(File.ReadAllText(path))
                 .Select(match => new
                 {
@@ -274,14 +275,21 @@ public sealed class ArchitectureBoundaryTests
 
     private static readonly string[] ForbiddenApplicationReferences =
     [
-        "MediaEngine.Storage",
         "MediaEngine.Api",
         "MediaEngine.Web",
-        "MediaEngine.Providers",
-        "MediaEngine.Ingestion",
-        "MediaEngine.Processors",
-        "MediaEngine.AI",
+        "MediaEngine.Plugin.",
     ];
+
+    // The shell's services folder and the Application module hold the Engine's services; a rule about services covers both.
+    private static IEnumerable<string> ServiceSourceFiles(string repoRoot) =>
+        new[]
+        {
+            Path.Combine(repoRoot, "src", "MediaEngine.Api", "Services"),
+            Path.Combine(repoRoot, "src", "MediaEngine.Application"),
+        }
+        .SelectMany(root => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+            && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 
     private static bool ContainsDirectSql(string text)
     {

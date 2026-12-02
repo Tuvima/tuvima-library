@@ -1,6 +1,6 @@
 using MediaEngine.Domain.Services;
 
-namespace MediaEngine.Api.Services.Display;
+namespace MediaEngine.Application.Display;
 
 public static class DisplayMediaRules
 {

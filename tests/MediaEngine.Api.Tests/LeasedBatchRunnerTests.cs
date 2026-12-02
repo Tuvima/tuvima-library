@@ -120,7 +120,9 @@ public sealed class LeasedBatchRunnerTests : IDisposable
     {
         var root = FindRepoRoot();
         var claimsABatch = new Regex(@"LeaseNextAsync\(.*?batchSize:\s*(?<size>\d+)", RegexOptions.Singleline | RegexOptions.CultureInvariant);
-        var offenders = Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Api"), "*.cs", SearchOption.AllDirectories)
+        var offenders = new[] { "MediaEngine.Api", "MediaEngine.Application" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, "src", project), "*.cs", SearchOption.AllDirectories))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(file => (File: file, Source: File.ReadAllText(file)))
             .Where(entry => entry.Source.Contains("operations.LeaseNextAsync(", StringComparison.OrdinalIgnoreCase)
                 || entry.Source.Contains("_operations.LeaseNextAsync(", StringComparison.OrdinalIgnoreCase))

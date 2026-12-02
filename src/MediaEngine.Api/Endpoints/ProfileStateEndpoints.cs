@@ -1,9 +1,9 @@
 using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Activity;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Activity;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.ProfileState;
 using MediaEngine.Domain.Contracts;

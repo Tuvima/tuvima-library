@@ -1,15 +1,15 @@
 using Dapper;
-using MediaEngine.Api.Services.Activity;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Activity;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Playback;
 using MediaEngine.Storage.Display;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The person's own activity record follows playback and My list: a snapshot of the item taken from the work's

@@ -1,3 +1,4 @@
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Storage.Display;
 
