@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.Metadata;
 
 namespace MediaEngine.Api.Tests;
@@ -54,15 +54,15 @@ public sealed class TvdbSeasonOrderTests
         var episode = JsonNode.Parse("""{"id":1001,"seriesId":10,"seasonNumber":1,"number":2}""");
         var ordered = JsonNode.Parse("""{"id":1001,"seasonId":101,"seasonNumber":1,"number":2}""")!;
 
-        Assert.Null(ItemCanonicalEndpoints.ValidateTvdbEpisodeMoveEvidence("10", "1001", 1, 2,
+        Assert.Null(RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("10", "1001", 1, 2,
             show, episode, [ordered]));
-        Assert.NotNull(ItemCanonicalEndpoints.ValidateTvdbEpisodeMoveEvidence("11", "1001", 1, 2,
+        Assert.NotNull(RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("11", "1001", 1, 2,
             show, episode, [ordered]));
-        Assert.NotNull(ItemCanonicalEndpoints.ValidateTvdbEpisodeMoveEvidence("10", "1001", 2, 2,
+        Assert.NotNull(RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("10", "1001", 2, 2,
             show, episode, [ordered]));
-        Assert.NotNull(ItemCanonicalEndpoints.ValidateTvdbEpisodeMoveEvidence("10", "1001", 1, 3,
+        Assert.NotNull(RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("10", "1001", 1, 3,
             show, episode, [ordered]));
-        Assert.NotNull(ItemCanonicalEndpoints.ValidateTvdbEpisodeMoveEvidence("10", "1001", 1, 2,
+        Assert.NotNull(RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("10", "1001", 1, 2,
             show, episode, [JsonNode.Parse("""{"id":1001,"seasonId":201,"seasonNumber":1,"number":2}""")!]));
     }
 

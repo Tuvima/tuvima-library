@@ -1,4 +1,3 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Models;
@@ -7,7 +6,7 @@ namespace MediaEngine.Api.Tests;
 
 public sealed class CanonicalCandidateBuilderTests
 {
-    private static readonly ItemCanonicalEndpoints.CanonicalTargetPolicy AudiobookPolicy = new(
+    private static readonly CanonicalTargetPolicy AudiobookPolicy = new(
         "Audiobooks",
         "item",
         "audiobook_identity",
@@ -20,7 +19,7 @@ public sealed class CanonicalCandidateBuilderTests
         SearchUniverse: true,
         AllowsTextOnly: true);
 
-    private static readonly ItemCanonicalEndpoints.CanonicalTargetPolicy EpisodePolicy = new(
+    private static readonly CanonicalTargetPolicy EpisodePolicy = new(
         "TV",
         "item",
         "show_episode",
@@ -33,7 +32,7 @@ public sealed class CanonicalCandidateBuilderTests
         SearchUniverse: true,
         AllowsTextOnly: true);
 
-    private static readonly ItemCanonicalEndpoints.CanonicalTargetPolicy AlbumPolicy = new(
+    private static readonly CanonicalTargetPolicy AlbumPolicy = new(
         "Music",
         "container",
         "album",

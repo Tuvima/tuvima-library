@@ -1,4 +1,3 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Services;
 using MediaEngine.Contracts.Matching;
@@ -7,7 +6,7 @@ using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
-using CanonicalTargetPolicy = MediaEngine.Api.Endpoints.ItemCanonicalEndpoints.CanonicalTargetPolicy;
+using static MediaEngine.Api.Services.Canonical.CanonicalTargetPolicies;
 
 namespace MediaEngine.Api.Services.Canonical;
 
@@ -22,13 +21,8 @@ namespace MediaEngine.Api.Services.Canonical;
 /// not the logic). The candidate/field-bag builders below have no repository dependency and
 /// remain <c>static</c> so the canonical-search handler can call them directly.
 ///
-/// <see cref="ItemCanonicalEndpoints.CanonicalTargetPolicy"/> and
-/// <see cref="ItemCanonicalEndpoints.ResolveTargetPolicy"/> stay in
-/// <c>ItemCanonicalEndpoints.cs</c> (used by several scope-routing helpers that also stay
-/// there, and pinned by a test that source-scans that file for specific policy switch
-/// entries). <see cref="ItemCanonicalEndpoints.IsContainerIdentityPolicy"/> and
-/// <see cref="ItemCanonicalEndpoints.ResolveScopedTarget"/> were bumped from
-/// <c>private</c> to <c>internal</c> so this class can call them.
+/// <see cref="CanonicalTargetPolicy"/> and <see cref="CanonicalTargetPolicies"/> (the policy and its scope-routing helpers) live
+/// in their own files beside this one; a test source-scans <c>CanonicalTargetPolicies.cs</c> for specific policy switch entries.
 /// </summary>
 internal sealed class CanonicalCandidateBuilder(
     ICanonicalValueRepository canonicalRepo,
@@ -52,7 +46,7 @@ internal sealed class CanonicalCandidateBuilder(
         {
             var artifacts = toClear
                 .Select(key => new ItemCanonicalIdentityArtifact(
-                    ItemCanonicalEndpoints.ResolveScopedTarget(assetId, lineage, key),
+                    ResolveScopedTarget(assetId, lineage, key),
                     key))
                 .ToList();
             await itemCanonicalData.DeleteIdentityArtifactsAsync(artifacts, ct);
@@ -146,7 +140,7 @@ internal sealed class CanonicalCandidateBuilder(
         CanonicalTargetPolicy policy)
     {
         var allFields = BuildRetailFieldBag(candidate, mediaType, policy.TargetFieldGroup);
-        var allowContainerTitleAliases = ItemCanonicalEndpoints.IsContainerIdentityPolicy(policy);
+        var allowContainerTitleAliases = IsContainerIdentityPolicy(policy);
         var requiredFields = ExtractFields(allFields, policy.RequiredFieldKeys, allowContainerTitleAliases);
         var suggestedFields = ExtractFields(allFields, policy.SuggestedFieldKeys, allowContainerTitleAliases);
         var bridgeIds = ExtractFields(allFields, policy.BridgeIdKeys);
@@ -159,7 +153,7 @@ internal sealed class CanonicalCandidateBuilder(
         var hasProviderName = !string.IsNullOrWhiteSpace(candidate.ProviderName);
         var hasProviderRegistration = Guid.TryParse(candidate.ProviderId, out _);
         var hasProviderItemId = !string.IsNullOrWhiteSpace(providerItemId);
-        var isCompatible = ItemCanonicalEndpoints.IsRetailCandidateCompatible(
+        var isCompatible = RetailCandidateRules.IsRetailCandidateCompatible(
             policy,
             candidate.ProviderName,
             providerItemId ?? string.Empty,

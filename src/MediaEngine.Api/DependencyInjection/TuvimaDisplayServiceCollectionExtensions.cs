@@ -5,6 +5,7 @@ using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.Details;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Extras;
+using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Services;
@@ -41,6 +42,14 @@ public static class TuvimaDisplayServiceCollectionExtensions
         services.AddScoped<ArtworkVariantService>();
         services.AddScoped<ProviderArtworkRefreshService>();
         services.AddSingleton<CanonicalCandidateBuilder>();
+        services.AddScoped<ItemPreferenceService>();
+        services.AddScoped<ItemDisplayPreferenceService>();
+        services.AddScoped<ItemVideoOrderService>();
+        services.AddScoped<ItemVideoSeriesService>();
+        services.AddScoped<ItemCanonicalSearchService>();
+        services.AddScoped<ItemCanonicalApplyService>();
+        services.AddScoped<ItemRetailMatchMovePreviewService>();
+        services.AddScoped<ItemWikidataMatchService>();
 
         // Raw projections remain shared and cacheable. The authorization projection
         // and composers are request scoped so every response uses current authority.

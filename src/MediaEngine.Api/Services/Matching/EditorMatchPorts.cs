@@ -1,12 +1,10 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaEngine.Api.Services.Matching;
 
@@ -46,22 +44,16 @@ public sealed class RetailEditorMatchProviderCatalog(RetailMatchPreviewService p
 }
 
 /// <summary>Runs the Library's canonical retail search (the same one the older canonical-search connection point runs).</summary>
-public sealed class CanonicalEditorMatchCandidateSearch(
-    RetailMatchPreviewService retail,
-    WikidataMatchPreviewService wikidata,
-    IItemCanonicalRepository itemCanonicalData,
-    IHttpClientFactory httpFactory,
-    IMemoryCache cache,
-    IExternalLookupGuard lookupGuard) : IEditorMatchCandidateSearch
+internal sealed class CanonicalEditorMatchCandidateSearch(ItemCanonicalSearchService search) : IEditorMatchCandidateSearch
 {
     public async Task<EditorMatchSearchOutcome> SearchAsync(Guid entityId, ItemCanonicalSearchRequestDto request, CancellationToken ct)
     {
-        var result = await ItemCanonicalEndpoints.SearchCanonicalCandidatesAsync(
-            entityId, request, retail, wikidata, itemCanonicalData, httpFactory, cache, lookupGuard, ct).ConfigureAwait(false);
-        return result switch
+        var result = await search.SearchAsync(entityId, request, ct).ConfigureAwait(false);
+        return result.Kind switch
         {
-            Ok<ItemCanonicalSearchResponseDto> { Value: { } response } => new EditorMatchSearchOutcome(response, null),
-            ProblemHttpResult problem => new EditorMatchSearchOutcome(null, problem.ProblemDetails.Detail ?? problem.ProblemDetails.Title),
+            ItemCanonicalOutcomeKind.Ok when result.Value is { } response => new EditorMatchSearchOutcome(response, null),
+            ItemCanonicalOutcomeKind.BadRequest or ItemCanonicalOutcomeKind.NotFound or ItemCanonicalOutcomeKind.Conflict
+                or ItemCanonicalOutcomeKind.BadGateway => new EditorMatchSearchOutcome(null, result.Detail ?? result.Title),
             _ => new EditorMatchSearchOutcome(null, "The search could not be run."),
         };
     }
