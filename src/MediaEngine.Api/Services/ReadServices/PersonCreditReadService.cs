@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Persons;
 using MediaEngine.Domain.Contracts;
