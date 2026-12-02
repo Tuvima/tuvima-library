@@ -13,7 +13,7 @@ public static class TuvimaMobileVersionServiceCollectionExtensions
     public static IServiceCollection AddTuvimaMobileVersionServices(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<IMobileVersionSettingsStore, MobileVersionSettingsStore>();
+        services.AddSingleton<IMobileVersionSettingsStore, MobileVersionSettingsService>();
 
         // Until the measurement is wired (a later packet) nothing measures, so no automatic conversion starts. The real runner replaces this line.
         services.TryAddSingleton<IMobileVersionMeasurementRunner, NotYetMeasuredMeasurementRunner>();

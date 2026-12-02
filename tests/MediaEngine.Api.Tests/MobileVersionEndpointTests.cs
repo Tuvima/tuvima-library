@@ -147,7 +147,7 @@ public sealed class MobileVersionEndpointTests : IDisposable
             options.AddPolicy(AuthPolicies.AdministratorEligibility, policy => policy.RequireAuthenticatedUser());
         });
         builder.Services.AddSingleton(new MobileVersionStatusService(
-            new MobileVersionSettingsStore(_configuration, NullLogger<MobileVersionSettingsStore>.Instance),
+            new MobileVersionSettingsService(_configuration, NullLogger<MobileVersionSettingsService>.Instance),
             new MediaVersionRepository(_database),
             new ConversionSpeedMeasurementRepository(_database),
             new NotYetMeasuredMeasurementRunner(),

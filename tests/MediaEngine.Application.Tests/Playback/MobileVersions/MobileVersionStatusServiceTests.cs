@@ -25,7 +25,7 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
     private readonly TestClock _clock = new(Now);
     private readonly MediaVersionRepository _versions;
     private readonly ConversionSpeedMeasurementRepository _measurements;
-    private readonly MobileVersionSettingsStore _store;
+    private readonly MobileVersionSettingsService _store;
 
     public MobileVersionStatusServiceTests()
     {
@@ -41,7 +41,7 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
         _configuration = new ConfigurationDirectoryLoader(ConfigDirectory);
         _versions = new MediaVersionRepository(_database);
         _measurements = new ConversionSpeedMeasurementRepository(_database);
-        _store = new MobileVersionSettingsStore(_configuration, NullLogger<MobileVersionSettingsStore>.Instance);
+        _store = new MobileVersionSettingsService(_configuration, NullLogger<MobileVersionSettingsService>.Instance);
     }
 
     private string ConfigDirectory => Path.Combine(_root, "config");

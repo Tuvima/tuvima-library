@@ -9,7 +9,7 @@ namespace MediaEngine.Application.Playback.MobileVersions;
 /// <c>transcoding.json</c> is kept). A missing file means the defaults from the spec; a file that holds values the settings do not accept is
 /// reported in the log and the defaults apply until it is fixed.
 /// </summary>
-public sealed class MobileVersionSettingsStore(IConfigurationLoader configuration, ILogger<MobileVersionSettingsStore> logger) : IMobileVersionSettingsStore
+public sealed class MobileVersionSettingsService(IConfigurationLoader configuration, ILogger<MobileVersionSettingsService> logger) : IMobileVersionSettingsStore
 {
     public const string FileName = "mobile-versions";
 
