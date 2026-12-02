@@ -57,6 +57,9 @@ public sealed record MediaProbeResult
 
     public string? VideoCodec { get; init; }
     public string? VideoProfile { get; init; }
+
+    /// <summary>The four-letter label the container gives the picture ("hvc1" or "hev1" for HEVC in an MP4); null when the file has none (an MKV) or it was not read.</summary>
+    public string? VideoCodecTag { get; init; }
     public string? PixelFormat { get; init; }
     public string? ColorTransfer { get; init; }
     public string? ColorPrimaries { get; init; }
