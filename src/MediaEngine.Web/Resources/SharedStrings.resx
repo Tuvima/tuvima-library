@@ -16550,4 +16550,85 @@
   <data name="AreaEmpty_NeedSourceHome" xml:space="preserve">
     <value>your titles</value>
   </data>
+  <data name="WatchTogetherInvite_InvitedYou" xml:space="preserve">
+    <value>{0} invited you to watch together</value>
+  </data>
+  <data name="WatchTogetherInvite_Join" xml:space="preserve">
+    <value>Join</value>
+  </data>
+  <data name="WatchTogetherInvite_NotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="WatchTogetherInvite_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="WatchTogetherDialog_SetUpRemoteToInvite" xml:space="preserve">
+    <value>Set up Remote access to invite them</value>
+  </data>
+  <data name="WatchTogetherDialog_NobodyYet" xml:space="preserve">
+    <value>No one else can watch this with you yet. People need a profile on this Library with access to this title, and invitations turned on.</value>
+  </data>
+  <data name="WatchTogetherDialog_SetUpRemote" xml:space="preserve">
+    <value>Set up Remote access</value>
+  </data>
+  <data name="WatchTogetherDialog_EstimateLine" xml:space="preserve">
+    <value>Friends who join from away stream from your server. {0}. {1}.</value>
+  </data>
+  <data name="WatchTogetherStrip_Together" xml:space="preserve">
+    <value>Together</value>
+  </data>
+  <data name="WatchTogetherStrip_Invite" xml:space="preserve">
+    <value>Invite</value>
+  </data>
+  <data name="WatchTogetherStrip_Leave" xml:space="preserve">
+    <value>Leave</value>
+  </data>
+  <data name="WatchTogetherStrip_CatchingUp" xml:space="preserve">
+    <value>Catching up</value>
+  </data>
+  <data name="WatchTogetherStrip_CloseNote" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="WatchTogetherSettings_Title" xml:space="preserve">
+    <value>Watch together</value>
+  </data>
+  <data name="WatchTogetherSettings_Description" xml:space="preserve">
+    <value>Watch the same film or episode in step with people on this Library.</value>
+  </data>
+  <data name="WatchTogetherSettings_AllowInvites" xml:space="preserve">
+    <value>Allow invitations</value>
+  </data>
+  <data name="WatchTogetherSettings_KidsMayJoin" xml:space="preserve">
+    <value>Can join Watch together</value>
+  </data>
+  <data name="WatchTogetherDialog_Title" xml:space="preserve">
+    <value>Watch together</value>
+  </data>
+  <data name="WatchTogetherDialog_PeopleToInvite" xml:space="preserve">
+    <value>People to invite</value>
+  </data>
+  <data name="WatchTogetherDialog_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="WatchTogetherDialog_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="WatchTogetherStrip_Label" xml:space="preserve">
+    <value>Watch together</value>
+  </data>
+  <data name="WatchTogetherStrip_WhoIsHere" xml:space="preserve">
+    <value>Who is here</value>
+  </data>
+  <data name="WatchTogetherStrip_SlowConnection" xml:space="preserve">
+    <value>Your connection is slower than everyone else's, so the room is no longer waiting for you. A lower quality in Settings will help you keep up.</value>
+  </data>
+  <data name="WatchTogetherSettings_KidsMayJoinHelp" xml:space="preserve">
+    <value>Off until a parent turns it on. A Kids profile never joins a shared room without it.</value>
+  </data>
+  <data name="WatchTogetherDialog_HostOnly" xml:space="preserve">
+    <value>Only I can pause and skip</value>
+  </data>
+  <data name="WatchTogetherDialog_HostOnlyHelp" xml:space="preserve">
+    <value>Everyone else just watches. Off by default: anyone in the room may pause or skip.</value>
+  </data>
 </root>

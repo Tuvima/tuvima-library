@@ -499,6 +499,7 @@ public sealed class MappedEndpointInventoryTests
         builder.Services.AddTuvimaScheduledTasks();
         builder.Services.AddTuvimaToolRequirements();
         builder.Services.AddTuvimaNotifications();
+        builder.Services.AddTuvimaWatchTogether();
         builder.Services.AddTuvimaBackupDestinations();
         builder.Services.AddTuvimaPlugins();
         builder.Services.AddPluginApplicationServices();
