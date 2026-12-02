@@ -94,7 +94,7 @@ internal sealed class ViewUploadRequestService(
                 {
                     IntakeOutcomes.Rejected => ViewOutcome.Unprocessable(
                         $"\"{filed.FileName}\" was not added: it is {filed.ReasonText}. It is kept in the Rejected area for a while."),
-                    IntakeOutcomes.Deferred => ViewOutcome.Problem(StatusCodes.Status503ServiceUnavailable, "Not filed yet",
+                    IntakeOutcomes.Deferred => ViewOutcome.Problem(503, "Not filed yet",
                         filed.ReasonText ?? "The file could not be filed yet."),
                     IntakeOutcomes.Duplicate => new ViewUploadResponseDto(
                         filed.ItemId ?? Guid.Empty, false, 0, 0, IntakeOutcomes.Duplicate,
