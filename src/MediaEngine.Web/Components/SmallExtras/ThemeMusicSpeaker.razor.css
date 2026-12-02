@@ -1,0 +1,33 @@
+/* The speaker rides the top right corner of the title's page without taking any room, so nothing shifts when it appears. */
+.theme-music {
+    position: relative;
+    height: 0;
+    z-index: 3;
+}
+
+.theme-music__button {
+    position: absolute;
+    top: var(--tl-space-2);
+    right: var(--tl-space-3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--tl-radius-pill);
+    background: transparent;
+    color: var(--tl-text-secondary);
+    cursor: pointer;
+}
+
+.theme-music__button:hover {
+    color: var(--tl-text-primary);
+    background: var(--tl-bg-surface-hover);
+}
+
+.theme-music__button:focus-visible {
+    outline: 2px solid var(--tl-accent-primary);
+    outline-offset: 2px;
+}

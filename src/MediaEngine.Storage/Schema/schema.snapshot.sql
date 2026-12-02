@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0095 drop_deferred_enrichment_queue).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0096 small_extras).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -1146,6 +1146,28 @@ CREATE TABLE household_library_hidden (
     PRIMARY KEY (household_id, library_id)
 );
 
+CREATE TABLE household_message_dismissals (
+    message_id    BLOB NOT NULL REFERENCES household_messages(id) ON DELETE CASCADE,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    dismissed_at  TEXT NOT NULL,
+    PRIMARY KEY (message_id, profile_id)
+);
+
+CREATE TABLE household_message_recipients (
+    message_id  BLOB NOT NULL REFERENCES household_messages(id) ON DELETE CASCADE,
+    profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    PRIMARY KEY (message_id, profile_id)
+);
+
+CREATE TABLE household_messages (
+    id                  BLOB NOT NULL PRIMARY KEY,
+    body                TEXT NOT NULL,
+    audience            TEXT NOT NULL CHECK (audience IN ('everyone', 'chosen')),
+    sent_by_profile_id  BLOB REFERENCES profiles(id) ON DELETE SET NULL,
+    created_at          TEXT NOT NULL,       -- ISO 8601 UTC
+    expires_at          TEXT NOT NULL        -- ISO 8601 UTC
+);
+
 CREATE TABLE households (
     id         BLOB NOT NULL PRIMARY KEY,
     name       TEXT NOT NULL,
@@ -2221,6 +2243,15 @@ CREATE TABLE profile_credentials (
     UNIQUE(profile_id, credential_kind)
 );
 
+CREATE TABLE profile_extras_settings (
+    profile_id                 BLOB    NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    theme_music_enabled        INTEGER NOT NULL DEFAULT 0 CHECK (theme_music_enabled IN (0, 1)),
+    digest_enabled             INTEGER NOT NULL DEFAULT 0 CHECK (digest_enabled IN (0, 1)),
+    digest_copy_to_profile_id  BLOB    REFERENCES profiles(id) ON DELETE SET NULL,
+    digest_enabled_at          TEXT,              -- ISO 8601 UTC; when the digest was last switched on, so a new week is not built for a week before it was on
+    updated_at                 TEXT    NOT NULL   -- ISO 8601 UTC
+);
+
 CREATE TABLE profile_grid_preferences (
     profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     grid_key    TEXT NOT NULL CHECK (grid_key IN ('watch', 'read', 'listen', 'my-list', 'liked')),
@@ -3257,6 +3288,22 @@ CREATE TABLE waiting_personal_state (
     last_checked_at TEXT
 );
 
+CREATE TABLE weekly_digest_dismissals (
+    digest_id     BLOB NOT NULL REFERENCES weekly_digests(id) ON DELETE CASCADE,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    dismissed_at  TEXT NOT NULL,
+    PRIMARY KEY (digest_id, profile_id)
+);
+
+CREATE TABLE weekly_digests (
+    id            BLOB NOT NULL PRIMARY KEY,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    week_start    TEXT NOT NULL,
+    generated_at  TEXT NOT NULL,       -- ISO 8601 UTC
+    payload_json  TEXT NOT NULL,
+    UNIQUE (profile_id, week_start)
+);
+
 CREATE TABLE wikidata_bridge_candidates (
     id                    BLOB PRIMARY KEY,
     job_id                BLOB NOT NULL REFERENCES identity_jobs(id) ON DELETE CASCADE,
@@ -3559,6 +3606,10 @@ CREATE INDEX idx_folder_organise_log_old_path
 
 CREATE INDEX idx_folder_organise_log_source
   ON folder_organise_log(source_id, at);
+
+CREATE INDEX idx_household_message_recipients_profile ON household_message_recipients(profile_id);
+
+CREATE INDEX idx_household_messages_expires ON household_messages(expires_at);
 
 CREATE INDEX idx_identity_audit_profile_occurred
     ON identity_audit_events(profile_id, occurred_at DESC);
