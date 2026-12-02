@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1100 actions
+# 1110 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -160,6 +160,7 @@ GET	/api/v1/editor-bookmarks/titles/{workId:guid}	policy administrator	-
 GET	/api/v1/extras/{id:guid}	policy authenticated_user	-
 GET	/api/v1/extras/{id:guid}/file	policy authenticated_user	streaming
 GET	/api/v1/extras/{id:guid}/thumbnail	policy authenticated_user	-
+GET	/api/v1/household-messages/	policy authenticated_user	-
 GET	/api/v1/nsfw/status	policy human_self_service	-
 GET	/api/v1/pairing/review/{userCode}	policy dashboard_interactive	-
 GET	/api/v1/playback/diagnostics	policy authenticated_user	-
@@ -185,6 +186,8 @@ GET	/api/v1/progress/status/{entityType}/{targetId:guid}/history	policy authenti
 GET	/api/v1/progress/{assetId:guid}	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/supporting-files/titles/{titleId:guid}	policy authenticated_user	-
 GET	/api/v1/taste/	policy authenticated_user	-
+GET	/api/v1/theme-music/{titleId:guid}	policy authenticated_user	-
+GET	/api/v1/theme-music/{titleId:guid}/file	policy authenticated_user	streaming
 GET	/api/v1/universe/{qid}	policy authenticated_user	-
 GET	/api/v1/vault/activity	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 GET	/api/v1/vault/artwork/{artworkId:guid}	policy authenticated_user	-
@@ -222,6 +225,7 @@ GET	/api/v1/watch-together/invitees	policy authenticated_user	-
 GET	/api/v1/watch-together/invites	policy authenticated_user	-
 GET	/api/v1/watch-together/sessions/{sessionId:guid}	policy authenticated_user	-
 GET	/api/v1/watch-together/settings	policy authenticated_user	-
+GET	/api/v1/weekly-digests/	policy authenticated_user	-
 GET	/approvals/	policy administrator	-
 GET	/assets/{id:guid}/capabilities	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
 GET	/auth/bootstrap/status	policy dashboard_service	-
@@ -423,6 +427,7 @@ GET	/profiles/{id:guid}	policy human_self_service	-
 GET	/profiles/{id:guid}/avatar	policy human_self_service	-
 GET	/profiles/{id:guid}/overview	policy human_self_service	-
 GET	/profiles/{id:guid}/sequence-preferences/missing-items	policy human_self_service	-
+GET	/profiles/{id:guid}/settings/extras	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
@@ -590,6 +595,7 @@ GET	/works/{workId:guid}	policy authenticated_user	-
 GET	/works/{workId:guid}/cast	policy authenticated_user	-
 GET	/works/{workId:guid}/editions	policy authenticated_user	-
 HEAD	/api/v1/extras/{id:guid}/file	policy authenticated_user	streaming
+HEAD	/api/v1/theme-music/{titleId:guid}/file	policy authenticated_user	streaming
 HEAD	/cast/v1/{grant}/hls/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
 HEAD	/cast/v1/{grant}/media	anonymous	streaming
 HEAD	/cast/v1/{grant}/poster	anonymous	streaming
@@ -630,6 +636,7 @@ POST	/api/v1/editor-bookmarks/families/{workId:guid}/compare	policy administrato
 POST	/api/v1/editor-bookmarks/families/{workId:guid}/export	policy administrator	-
 POST	/api/v1/editor-bookmarks/titles/{workId:guid}/compare	policy administrator	-
 POST	/api/v1/editor-bookmarks/titles/{workId:guid}/export	policy administrator	-
+POST	/api/v1/household-messages/{id:guid}/dismiss	policy authenticated_user	-
 POST	/api/v1/nsfw/keepalive	policy human_self_service	-
 POST	/api/v1/nsfw/lock	policy human_self_service	-
 POST	/api/v1/nsfw/unlock	policy human_self_service	-
@@ -678,6 +685,7 @@ POST	/api/v1/watch-together/sessions/{sessionId:guid}/invite	policy authenticate
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/join	policy authenticated_user	-
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/leave	policy authenticated_user	-
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/report	policy authenticated_user	-
+POST	/api/v1/weekly-digests/{id:guid}/dismiss	policy authenticated_user	-
 POST	/auth/account/secure	policy human_self_service	authentication
 POST	/auth/confirm	policy human_self_service	authentication
 POST	/auth/confirm/passkey-options	policy human_self_service	authentication
@@ -817,6 +825,7 @@ POST	/network/tests/remote	DenyAnonymousAuthorization + AdministratorOrApplicati
 POST	/notifications/channels	policy administrator	-
 POST	/notifications/channels/{channelId}/enable	policy administrator	-
 POST	/notifications/channels/{channelId}/test	policy administrator	-
+POST	/notifications/household-message	policy administrator	-
 POST	/notifications/mail-server/test	policy administrator	-
 POST	/notifications/read	policy administrator	-
 POST	/operations/{id:guid}/cancel	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.cancel)	-
@@ -1043,6 +1052,7 @@ PUT	/plugins/{pluginId}/secrets/{name}	policy administrator	-
 PUT	/plugins/{pluginId}/settings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
 PUT	/profiles/{id:guid}/experience	policy human_self_service	-
 PUT	/profiles/{id:guid}/sequence-preferences/missing-items	policy human_self_service	-
+PUT	/profiles/{id:guid}/settings/extras	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-

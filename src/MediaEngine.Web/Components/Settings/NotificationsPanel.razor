@@ -21,6 +21,8 @@
         {
             <AppAlert Tone="AppUiTone.Error" ShowCloseIcon="true" CloseIconClicked="@(() => { _failure = null; })" data-notifications-failure>@_failure</AppAlert>
         }
+        <HouseholdMessageComposer />
+
         <AppSettingsGroup Heading="@L["NotificationsPanel_Channels"].Value" Helper="@L["NotificationsPanel_WaysAMessageCanReach"].Value">
             <div class="notifications-page__channels" data-testid="notifications-channels">
                 @foreach (var channel in _settings.Channels)
