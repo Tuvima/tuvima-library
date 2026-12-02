@@ -262,12 +262,23 @@ internal fun parsePlaybackPreferences(json: JSONObject): PlaybackPreferences {
     )
 }
 
+/** The picture facts of a playback manifest (`technical.frameRate`, `width`, `height`); each is null when missing or not above zero. */
+internal fun parsePlaybackTechnical(json: JSONObject): PlaybackVideoFacts {
+    val technical = json.optJSONObject("technical") ?: return PlaybackVideoFacts()
+    return PlaybackVideoFacts(
+        frameRate = technical.optDouble("frameRate").takeIf { !it.isNaN() && it > 0.0 },
+        width = technical.optInt("width").takeIf { it > 0 },
+        height = technical.optInt("height").takeIf { it > 0 },
+    )
+}
+
 internal fun parseDisplayShelf(json: JSONObject, absolute: (String?) -> String?): DisplayShelf = DisplayShelf(
     key = json.optString("key"),
     title = json.optString("title"),
     subtitle = json.optionalString("subtitle"),
     items = json.optJSONArray("items")?.objects { parseDisplayCard(it, absolute) }.orEmpty(),
     seeAllRoute = json.optionalString("seeAllRoute"),
+    hasMore = json.optBoolean("hasMore"),
 )
 
 internal fun parseDisplayCard(json: JSONObject, absolute: (String?) -> String?): DisplayCard {

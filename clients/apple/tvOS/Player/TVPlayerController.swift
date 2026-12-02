@@ -232,6 +232,8 @@ final class TVPlayerController: ObservableObject {
             }
             if start > 0 { await player.seek(to: Self.time(start), toleranceBefore: .zero, toleranceAfter: .zero) }
             guard wanted == generation else { return }
+            await matchDisplay(item: item, answer: answer)
+            guard wanted == generation else { return }
             // A title that finished loading while the app was away waits.
             if visible && find == nil { resume() }
             showOverlay()
@@ -647,6 +649,7 @@ final class TVPlayerController: ObservableObject {
         systemObservers = []
         player.pause()
         player.replaceCurrentItem(with: nil)
+        clearDisplayMatch()
         clearRemoteCommands()
         do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) } catch {
             NSLog("Audio session could not be released: %@", error.localizedDescription)

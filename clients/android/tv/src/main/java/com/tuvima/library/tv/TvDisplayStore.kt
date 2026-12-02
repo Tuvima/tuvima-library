@@ -7,7 +7,7 @@ import com.tuvima.library.core.TvDisplaySettings
 import com.tuvima.library.core.TvRowDensity
 
 /**
- * Row density and Reduce animation, kept on this television only (spec tv-speed-and-remote-navigation, D4 and D6; never sent to
+ * Row density, Reduce animation and Match frame rate and resolution, kept on this television only (spec tv-speed-and-remote-navigation, D4 and D6; never sent to
  * the Engine). Reduce animation stays unset until the person chooses, which means "the device's default": on for a slow device.
  */
 class TvDisplayStore(context: Context) {
@@ -28,12 +28,14 @@ class TvDisplayStore(context: Context) {
     fun load(): TvDisplaySettings = TvDisplaySettings(
         density = TvRowDensity.fromKey(prefs.getString(DENSITY, null)),
         reduceAnimation = prefs.takeIf { it.contains(REDUCE_ANIMATION) }?.getBoolean(REDUCE_ANIMATION, false),
+        matchFrameRate = prefs.getBoolean(MATCH_FRAME_RATE, false),
     )
 
     fun save(settings: TvDisplaySettings) {
         prefs.edit().apply {
             putString(DENSITY, settings.density.key)
             if (settings.reduceAnimation == null) remove(REDUCE_ANIMATION) else putBoolean(REDUCE_ANIMATION, settings.reduceAnimation!!)
+            putBoolean(MATCH_FRAME_RATE, settings.matchFrameRate)
         }.apply()
     }
 
@@ -41,5 +43,6 @@ class TvDisplayStore(context: Context) {
         const val FILE = "tv_display_settings"
         const val DENSITY = "row_density"
         const val REDUCE_ANIMATION = "reduce_animation"
+        const val MATCH_FRAME_RATE = "match_frame_rate"
     }
 }
