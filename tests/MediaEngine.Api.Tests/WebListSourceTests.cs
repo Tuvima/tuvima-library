@@ -1,12 +1,10 @@
 using System.Net;
 using System.Text;
 using Dapper;
-using MediaEngine.Api.Services.Collections.ListImport.Sources;
-using MediaEngine.Api.Services.Import;
-using MediaEngine.Api.Services.Plugins.Sources;
 using MediaEngine.Application.Collections.ListImport;
 using MediaEngine.Application.Collections.ListImport.Sources;
 using MediaEngine.Application.Import;
+using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Import;

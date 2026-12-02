@@ -1,6 +1,6 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Backups;
-using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Storage.Backup;
 
 namespace MediaEngine.Api.DependencyInjection;

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MediaEngine.Api.Services.Plugins.AiFeatures;
-using MediaEngine.Api.Services.Plugins.Trakt;
+using MediaEngine.Application.Plugins.AiFeatures;
+using MediaEngine.Application.Plugins.Trakt;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Plugin.CommercialSkip;
 using MediaEngine.Plugin.FandomLore;

@@ -27,7 +27,8 @@ public sealed class IngestionBatchRemovalGuardrailTests
         "ingestion_batches",
     ];
 
-    private static readonly string[] Allowed = [];
+    // The scheduled-task runner (moved here with the plugin job scheduler, health pass WP27) names the id of a scheduled-task run 'runId'; it is not an ingestion run.
+    private static readonly string[] Allowed = ["src/MediaEngine.Application/ScheduledTasks/ScheduledTaskRunner.cs"];
 
     private static readonly string[] TextExtensions = [".cs", ".razor", ".js", ".mjs", ".json", ".css"];
 

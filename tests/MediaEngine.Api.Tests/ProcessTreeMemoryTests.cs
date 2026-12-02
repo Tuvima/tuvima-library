@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using MediaEngine.Api.Services.Plugins.Service;
+using MediaEngine.Application.Plugins.Service;
 
 namespace MediaEngine.Api.Tests;
 

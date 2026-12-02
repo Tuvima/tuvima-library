@@ -2,8 +2,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.Declarative;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Declarative;
 using MediaEngine.Plugins;
 
 namespace MediaEngine.Api.Services.Notifications;

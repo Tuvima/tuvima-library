@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Net;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Plugins;
 using MediaEngine.Plugins;
 

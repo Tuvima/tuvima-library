@@ -1,7 +1,7 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.Setup;
-using MediaEngine.Api.Services.Plugins.Trakt;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Setup;
+using MediaEngine.Application.Plugins.Trakt;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugin.ListenBrainz;
