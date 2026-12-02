@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
@@ -10,7 +9,7 @@ using MediaEngine.Ingestion.Organise;
 using MediaEngine.Storage;
 using Microsoft.Data.Sqlite;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class ReviewQueueReadServiceTests : IDisposable
 {
@@ -350,7 +349,7 @@ public sealed class ReviewQueueReadServiceTests : IDisposable
 
         var root = FindRepoRoot();
         var merge = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Ingestion", "Organise", "FolderMergeModels.cs"));
-        var review = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Services", "ReadServices", "ReviewQueueReadService.cs"));
+        var review = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Application", "ReadServices", "ReviewQueueReadService.cs"));
         Assert.Contains("FolderMergeFolders.HoldingFolderName", merge, StringComparison.Ordinal);
         Assert.Contains("FolderMergeFolders.IsInsideHoldingFolder", review, StringComparison.Ordinal);
         Assert.DoesNotContain("\"From merge\"", merge, StringComparison.Ordinal);

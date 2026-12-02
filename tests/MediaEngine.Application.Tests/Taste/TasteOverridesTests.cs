@@ -1,9 +1,8 @@
-using MediaEngine.Api.Services.Taste;
 using MediaEngine.Application.Taste;
 using MediaEngine.Contracts.Taste;
 using MediaEngine.Domain.Models;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>How typed taste values are cleaned, and how removals and additions sit on top of the learned numbers.</summary>
 public sealed class TasteOverridesTests

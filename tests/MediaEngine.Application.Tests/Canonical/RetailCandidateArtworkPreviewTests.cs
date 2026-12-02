@@ -1,10 +1,9 @@
 using System.Net;
-using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Application.Canonical;
 using Microsoft.Extensions.Caching.Memory;
 using SkiaSharp;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class RetailCandidateArtworkPreviewTests
 {

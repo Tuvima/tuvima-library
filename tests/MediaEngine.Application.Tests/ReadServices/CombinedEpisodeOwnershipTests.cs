@@ -1,11 +1,10 @@
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// A combined file (for example S01E01E02.mkv) is attached to its first episode and lists the

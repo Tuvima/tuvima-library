@@ -1,9 +1,8 @@
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Review;
 using MediaEngine.Domain.Constants;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>The one rule that puts a Needs Review row in a group (Needs Review redesign D1).</summary>
 public sealed class NeedsReviewGroupingTests

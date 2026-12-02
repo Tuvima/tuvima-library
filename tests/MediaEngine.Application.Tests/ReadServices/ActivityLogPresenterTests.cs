@@ -1,10 +1,9 @@
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Activity;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Entities;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The plain words of the Activity log, one test per kind of event, and the one map from kind to category.

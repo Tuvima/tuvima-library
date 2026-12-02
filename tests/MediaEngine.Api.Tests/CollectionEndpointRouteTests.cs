@@ -33,9 +33,9 @@ public sealed class CollectionEndpointRouteTests
         var source =
             CollectionSurfaceSource.All()
             + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Collections/CollectionResponseFormatting.cs"));
-        var browseReadServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
+        var browseReadServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
 
-        var readServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionMediaLookupReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionMediaLookupReadRepository.cs"));
+        var readServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionMediaLookupReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionMediaLookupReadRepository.cs"));
         Assert.Contains("ICollectionBrowseReadService browseReadService", source, StringComparison.Ordinal);
         Assert.Contains("ICollectionSearchReadService searchReadService", source, StringComparison.Ordinal);
         Assert.Contains("ICollectionMediaLookupReadService mediaLookupReadService", source, StringComparison.Ordinal);
@@ -78,7 +78,7 @@ public sealed class CollectionEndpointRouteTests
     public void CollectionSearch_UsesSqlBackedQueryInsteadOfLoadingAllCollections()
     {
         var source = CollectionSurfaceSource.Endpoint("CollectionEndpoints.cs");
-        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionSearchReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionSearchReadRepository.cs"));
+        var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionSearchReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionSearchReadRepository.cs"));
         var searchStart = source.IndexOf("group.MapGet(\"/search\"", StringComparison.Ordinal);
         var nextRoute = source.IndexOf("group.MapGet(\"/parents\"", StringComparison.Ordinal);
 
@@ -101,7 +101,7 @@ public sealed class CollectionEndpointRouteTests
     [Fact]
     public void SystemViewGroups_UseTypedGuidParametersForGuidBlobStorage()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
+        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
 
         Assert.Contains("WHERE w.id IN @WorkIds", source, StringComparison.Ordinal);
         Assert.Contains("WorkIds = workIds.Select(GuidSql.ToBlob).ToArray()", source, StringComparison.Ordinal);
@@ -136,8 +136,8 @@ public sealed class CollectionEndpointRouteTests
     public void TvSystemViewsExposeRootWorkIdsForWatchShowDetails()
     {
         var collectionSource = CollectionSurfaceSource.Endpoint("CollectionGroupEndpoints.cs") + CollectionSurfaceSource.Service("CollectionSystemViewService.cs");
-        var browseSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
-        var lookupSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionMediaLookupReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionMediaLookupReadRepository.cs"));
+        var browseSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
+        var lookupSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionMediaLookupReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionMediaLookupReadRepository.cs"));
         var detailsSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/DetailEndpoints.cs"));
         var composerSource = ReadDetailComposerSource();
         var watchPageSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Web/Components/Pages/UnifiedDetailPage.razor"));
@@ -298,7 +298,7 @@ public sealed class CollectionEndpointRouteTests
         Assert.Contains("TotalCount", dtoSource, StringComparison.Ordinal);
         Assert.DoesNotContain("Title     = title ?? $\"Work", source, StringComparison.Ordinal);
 
-        var lookupSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionMediaLookupReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionMediaLookupReadRepository.cs"));
+        var lookupSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionMediaLookupReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionMediaLookupReadRepository.cs"));
         Assert.Contains("WHEN w.work_kind = 'child' THEN COALESCE(gp.id, p.id, w.id)", lookupSource, StringComparison.Ordinal);
         Assert.Contains("BuildLookupRoute(row)", lookupSource, StringComparison.Ordinal);
         Assert.Contains(".GroupBy(row => row.WorkId)", lookupSource, StringComparison.Ordinal);

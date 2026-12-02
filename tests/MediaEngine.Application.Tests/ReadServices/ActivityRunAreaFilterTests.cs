@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
@@ -7,7 +6,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using ProviderConfiguration = MediaEngine.Domain.Configuration.ProviderConfiguration;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Spec library-activity D31 (WP10, #863): the area chips (Watch, Listen, Read) and a library's own Activity tab narrow every batch to

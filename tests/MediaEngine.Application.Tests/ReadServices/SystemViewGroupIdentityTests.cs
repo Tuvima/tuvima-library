@@ -1,9 +1,7 @@
-using MediaEngine.Api.Models;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Collections;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class SystemViewGroupIdentityTests
 {
