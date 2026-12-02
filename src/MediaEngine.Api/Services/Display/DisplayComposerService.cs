@@ -119,8 +119,26 @@ public sealed partial class DisplayComposerService
         return [.. cards.Take(Math.Clamp(shelfLimit, 1, HomeMyListMaxCards)).Select(item => item.Card)];
     }
 
-    public async Task<DisplayPageDto> BuildHomeAsync(bool includeCatalog = true, Guid? profileId = null, CancellationToken ct = default, int shelfLimit = 20, PluginAudience? requester = null)
+    /// <summary>
+    /// Home. <paramref name="rowLimit"/> is the optional smaller page for a client such as a TV: every row carries at most that many
+    /// cards and says <see cref="DisplayShelfDto.HasMore"/> when it was cut, and the rest is read on demand from the shelf route. Without it
+    /// every row is exactly as before. The hero and spotlights are picked from the same sources either way.
+    /// </summary>
+    public async Task<DisplayPageDto> BuildHomeAsync(bool includeCatalog = true, Guid? profileId = null, CancellationToken ct = default, int shelfLimit = 20, PluginAudience? requester = null, int? rowLimit = null)
     {
+        if (rowLimit is { } smallerRows)
+        {
+            var rows = Math.Max(1, smallerRows);
+            // One card past the page is read so a cut row can say it has more; never fewer sources than the default Home reads.
+            var full = await BuildHomeAsync(includeCatalog, profileId, ct, Math.Max(rows + 1, shelfLimit), requester);
+            return full with
+            {
+                Shelves = [.. full.Shelves.Select(shelf => shelf.Items.Count > rows
+                    ? shelf with { Items = [.. shelf.Items.Take(rows)], HasMore = true }
+                    : shelf)],
+            };
+        }
+
         var worksTask = _readService.LoadHomeWorksAsync(ct);
         var journeyTask = _readService.LoadJourneyAsync(profileId, null, ct);
         var lanesTask = _readService.LoadCollectionLanesAsync(profileId, CollectionLanePolicy.HomeLocation, ct);
