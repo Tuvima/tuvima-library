@@ -201,6 +201,10 @@ else
                                 {
                                     <LogsPage Tab="@LogsTab" Filter="@LogsFilter" />
                                 }
+                                else if (_activeSubsection == SettingsNav.ToolsSubsection)
+                                {
+                                    <ToolsRequirementsTab />
+                                }
                                 else if (_activeSubsection == SettingsNav.ScheduledTasksSubsection)
                                 {
                                     <ScheduledTasksPage />
@@ -243,9 +247,6 @@ else
                                 break;
                             case SettingsSection.LiveTv:
                                 <LiveTvSettingsTab Subsection="@_activeSubsection" />
-                                break;
-                            case SettingsSection.Tools:
-                                <ToolsRequirementsTab />
                                 break;
                             case SettingsSection.General:
                                 <GeneralPage Subsection="@_activeSubsection" />
@@ -1027,6 +1028,7 @@ else
         SettingsSection.AdminOverview => _activeSubsection switch
         {
             SettingsNav.LogsSubsection => "What the Library did and the Engine's technical log.",
+            SettingsNav.ToolsSubsection => "Whether this computer and the programs Library needs are ready.",
             SettingsNav.ScheduledTasksSubsection => "What runs by itself, when it last ran, and when it runs next.",
             SettingsNav.AdvancedSubsection => "How long logs are kept, and exporting them.",
             _ => "How this server is doing: its version, processor, memory and storage.",
@@ -1053,7 +1055,6 @@ else
             SettingsNav.LiveTvRecordingSubsection => "Where recordings are saved, and who may record.",
             _ => "Antenna boxes and IPTV sources, with their channels and guide.",
         },
-        SettingsSection.Tools => "The tools and downloads the Library relies on.",
         SettingsSection.General => "The Library's name and address, language and region, and what the Library tells you about and where those messages go.",
         SettingsSection.Integrations => "Credentials and webhooks that let other software use Library.",
         SettingsSection.Access => _activeSubsection switch

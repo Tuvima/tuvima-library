@@ -46,7 +46,7 @@ public sealed class ServerPageRegroupTests
             "EncodeSettingsTab.razor", "Title=\"Optimized copy storage\"", null, null),
         new("Active jobs", "/settings/delivery/active-jobs", "/settings/playback/advanced", SettingsSection.Playback, "advanced",
             "EncodeSettingsTab.razor", "<OfflineDownloadsTab />", "PlaybackDeliverySettingsTab.razor", "OfflineDownloadsTab"),
-        new("Playback tools and services (was Current status)", "/settings/delivery", "/settings/tools", SettingsSection.Tools, null,
+        new("Playback tools and services (was Current status)", "/settings/delivery", "/settings/system/tools", SettingsSection.AdminOverview, "tools",
             "PlaybackToolsStatusCard.razor", "Heading=\"Playback tools and services\"", "PlaybackDeliverySettingsTab.razor", "Current status"),
         // The runtime stays on Local AI > Runtime until Developer tools rebuilds Local AI; it is not on Tools and requirements.
         new("Resource profile and benchmark", "/settings/tools", "/settings/ai/status", SettingsSection.LocalAi, "status",

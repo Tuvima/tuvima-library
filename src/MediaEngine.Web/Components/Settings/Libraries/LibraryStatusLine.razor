@@ -48,7 +48,7 @@
             </span>
             @if (IngestionQueueProgressText.IsWaiting(queue))
             {
-                <AppLink Href="@SettingsNav.RouteFor(SettingsSection.Tools)">@L["LibraryStatusLine_ToolsAndRequirements"]</AppLink>
+                <AppLink Href="@SettingsNav.ToolsRoute">@L["LibraryStatusLine_ToolsAndRequirements"]</AppLink>
             }
             @if (Attention.ReviewCount > 0)
             {
