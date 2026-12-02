@@ -7,6 +7,9 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using static MediaEngine.Api.Services.View.ViewAccessChecks;
+using static MediaEngine.Api.Services.View.ViewDocumentFilterBuilder;
+using static MediaEngine.Api.Http.ViewOutcomeResults;
 
 namespace MediaEngine.Api.Endpoints;
 

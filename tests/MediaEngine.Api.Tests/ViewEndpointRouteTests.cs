@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.View;
 using MediaEngine.Domain.PersonalMedia;
 
 namespace MediaEngine.Api.Tests;
@@ -10,7 +10,7 @@ public sealed class ViewEndpointRouteTests
     [InlineData(ViewScopeKind.Shared)]
     public void PreferenceScopeProfileId_IsOnlyPersistedForExplicitProfileScope(ViewScopeKind scope)
     {
-        Assert.Null(ViewEndpoints.PreferenceScopeProfileId(scope, Guid.NewGuid()));
+        Assert.Null(ViewAccessChecks.PreferenceScopeProfileId(scope, Guid.NewGuid()));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class ViewEndpointRouteTests
         var profileId = Guid.NewGuid();
 
         Assert.Equal(profileId,
-            ViewEndpoints.PreferenceScopeProfileId(ViewScopeKind.Profile, profileId));
+            ViewAccessChecks.PreferenceScopeProfileId(ViewScopeKind.Profile, profileId));
     }
 
     [Fact]

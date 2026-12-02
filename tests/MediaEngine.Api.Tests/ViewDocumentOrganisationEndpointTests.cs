@@ -86,6 +86,14 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         builder.Services.AddSingleton<IDocumentBulkRepository, DocumentBulkRepository>();
         builder.Services.AddScoped<ViewDocumentBulkService>();
         builder.Services.AddScoped<ViewItemsEditService>();
+        builder.Services.AddScoped<ViewLibraryCapacityService>();
+        builder.Services.AddScoped<ViewScopeService>();
+        builder.Services.AddScoped<ViewAssetListingService>();
+        builder.Services.AddScoped<ViewUploadRequestService>();
+        builder.Services.AddScoped<ViewItemReadService>();
+        builder.Services.AddScoped<ViewItemStateService>();
+        builder.Services.AddScoped<ViewGalleryService>();
+        builder.Services.AddScoped<ViewSourceAdminService>();
         builder.Services.AddSingleton<WorkSignal>();
         builder.Services.AddSingleton<IMediaOperationRepository, MediaOperationRepository>();
         builder.Services.AddSingleton<DocumentRulesQueue>();
@@ -147,6 +155,9 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         typeof(ViewTrashDeletionPlanner),
         typeof(ViewTrashDeletionService),
         typeof(MediaEngine.Api.Services.Settings.ServerFolderBrowserService),
+        typeof(IVaultLibraryRepository),
+        typeof(ViewIntakeFiler),
+        typeof(PhoneBackupProfileService),
     ];
 
     public class UnexpectedUse : DispatchProxy
