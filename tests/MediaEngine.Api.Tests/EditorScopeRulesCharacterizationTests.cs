@@ -1,3 +1,4 @@
+using MediaEngine.Api.Services.Metadata;
 using System.Reflection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Domain.Models;
@@ -264,7 +265,7 @@ public sealed class EditorScopeRulesCharacterizationTests
 
     private static object? Read(object target, string property) => target.GetType().GetProperty(property)!.GetValue(target);
 
-    private static (string, string, int, Guid, Guid?, string, string?, string) Brief(MetadataEndpoints.EditorScopeResolution scope) =>
+    private static (string, string, int, Guid, Guid?, string, string?, string) Brief(EditorScopeResolution scope) =>
         (scope.ScopeId, scope.Label, scope.Order, scope.FieldEntityId, scope.ArtworkOwnerEntityId, scope.DisplayTitle, scope.DisplaySubtitle, scope.CanonicalTargetGroup);
 
     private static MetadataEditorLaunchContext Launch(string mediaType, string kind, Guid? parent = null, Guid? root = null) =>
@@ -273,7 +274,7 @@ public sealed class EditorScopeRulesCharacterizationTests
     private static IReadOnlyDictionary<string, string> Values(params (string Key, string Value)[] values) =>
         values.ToDictionary(value => value.Key, value => value.Value, StringComparer.OrdinalIgnoreCase);
 
-    private static MetadataEndpoints.EditorScopeResolution Scope(string scopeId, string mediaType, bool canEditArtwork = true, string? file = null) =>
+    private static EditorScopeResolution Scope(string scopeId, string mediaType, bool canEditArtwork = true, string? file = null) =>
         new(scopeId, scopeId, 0, Work, "Work", canEditArtwork ? Work : null, canEditArtwork ? "Work" : null, scopeId, null, scopeId, scopeId, null, null,
             CanEditFields: true, CanEditArtwork: canEditArtwork, MediaType: mediaType, ArtworkFolderPath: null, RepresentativeMediaFilePath: file);
 
@@ -282,20 +283,20 @@ public sealed class EditorScopeRulesCharacterizationTests
     {
         private static readonly Type Owner = typeof(MetadataEndpoints);
 
-        public static object Capabilities(MetadataEndpoints.EditorScopeResolution scope, string? qidMethod) =>
+        public static object Capabilities(EditorScopeResolution scope, string? qidMethod) =>
             Call("BuildEditorScopeCapabilities", scope, qidMethod)!;
 
         public static IReadOnlyList<string> AvailableTabs(string mode, string mediaType, string scopeId, bool canEditArtwork, string? file) =>
             (IReadOnlyList<string>)Call("BuildEditorAvailableTabs", mode, mediaType, scopeId, canEditArtwork, file)!;
 
-        public static IReadOnlyList<MetadataEndpoints.EditorScopeResolution> Scopes(
+        public static IReadOnlyList<EditorScopeResolution> Scopes(
             MetadataEditorLaunchContext launch, object? detail, IReadOnlyDictionary<string, string> values, object? rootDetail, IReadOnlyDictionary<string, string> rootValues) =>
-            (IReadOnlyList<MetadataEndpoints.EditorScopeResolution>)Call("BuildEditorScopes", launch, detail, values, rootDetail, rootValues)!;
+            (IReadOnlyList<EditorScopeResolution>)Call("BuildEditorScopes", launch, detail, values, rootDetail, rootValues)!;
 
-        public static string DefaultScope(MetadataEditorLaunchContext launch, IReadOnlyList<MetadataEndpoints.EditorScopeResolution> scopes) =>
+        public static string DefaultScope(MetadataEditorLaunchContext launch, IReadOnlyList<EditorScopeResolution> scopes) =>
             (string)Call("GetDefaultEditorScope", launch, scopes)!;
 
-        public static string? ParentScope(string mediaType, string scopeId, IReadOnlyList<MetadataEndpoints.EditorScopeResolution> scopes) =>
+        public static string? ParentScope(string mediaType, string scopeId, IReadOnlyList<EditorScopeResolution> scopes) =>
             (string?)Call("ResolveParentFieldScopeId", mediaType, scopeId, scopes);
 
         public static string FileSyncStatus(string? path, string? writeback) => (string)Call("BuildFileMetadataSyncStatus", path, writeback)!;
