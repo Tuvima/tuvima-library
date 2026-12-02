@@ -1,4 +1,3 @@
-using Dapper;
 using MediaEngine.Contracts.Operations;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
@@ -7,6 +6,7 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Enrichment;
 
 namespace MediaEngine.Api.Services;
 
@@ -56,57 +56,19 @@ public sealed class EnrichmentRefreshScheduleService
         await SynchronizeAsync(ct).ConfigureAwait(false);
 
         using var conn = _db.CreateConnection();
-        var rows = conn.Query<ScheduleRow>(
-            """
-            SELECT schedule.entity_type AS EntityType,
-                   schedule.entity_id AS EntityId,
-                   COALESCE(person.name, title.value, schedule.entity_type) AS EntityName,
-                   schedule.stage AS Stage,
-                   schedule.provider_id AS ProviderId,
-                   schedule.policy_key AS PolicyKey,
-                   schedule.interval_days AS IntervalDays,
-                   schedule.last_success_at AS LastSuccessAt,
-                   schedule.last_attempt_at AS LastAttemptAt,
-                   schedule.next_due_at AS NextDueAt,
-                   schedule.status AS Status,
-                   schedule.failure_count AS FailureCount,
-                   schedule.retry_after AS RetryAfter,
-                   schedule.operation_id AS OperationId,
-                   schedule.reason AS Reason
-            FROM enrichment_refresh_schedule schedule
-            LEFT JOIN persons person
-                ON schedule.entity_type = 'Person' AND person.id = schedule.entity_id
-            LEFT JOIN canonical_values title
-                ON title.entity_id = schedule.entity_id AND title.key = 'title'
-            WHERE (@entityType IS NULL OR schedule.entity_type = @entityType COLLATE NOCASE)
-              AND (@status IS NULL OR schedule.status = @status COLLATE NOCASE)
-            ORDER BY schedule.next_due_at, EntityName COLLATE NOCASE
-            LIMIT @limit;
-            """,
-            new
-            {
-                entityType = string.IsNullOrWhiteSpace(entityType) ? null : entityType.Trim(),
-                status = string.IsNullOrWhiteSpace(status) ? null : status.Trim(),
-                limit = Math.Clamp(limit, 1, 1000),
-            }).Select(Map).ToList();
+        var rows = EnrichmentRefreshScheduleRepository.QueryScheduleRows(
+            conn,
+            string.IsNullOrWhiteSpace(entityType) ? null : entityType.Trim(),
+            string.IsNullOrWhiteSpace(status) ? null : status.Trim(),
+            Math.Clamp(limit, 1, 1000)).Select(Map).ToList();
 
         var now = DateTimeOffset.UtcNow;
-        var summary = conn.QuerySingle<ScheduleSummaryRow>(
-            """
-            SELECT COUNT(*) AS TotalCount,
-                   SUM(CASE WHEN next_due_at <= @now THEN 1 ELSE 0 END) AS OverdueCount,
-                   SUM(CASE WHEN next_due_at > @now AND next_due_at <= @sevenDays THEN 1 ELSE 0 END) AS DueNextSevenDaysCount
-            FROM enrichment_refresh_schedule
-            WHERE (@entityType IS NULL OR entity_type = @entityType COLLATE NOCASE)
-              AND (@status IS NULL OR status = @status COLLATE NOCASE);
-            """,
-            new
-            {
-                entityType = string.IsNullOrWhiteSpace(entityType) ? null : entityType.Trim(),
-                status = string.IsNullOrWhiteSpace(status) ? null : status.Trim(),
-                now = now.ToString("O"),
-                sevenDays = now.AddDays(7).ToString("O"),
-            });
+        var summary = EnrichmentRefreshScheduleRepository.QueryScheduleSummary(
+            conn,
+            string.IsNullOrWhiteSpace(entityType) ? null : entityType.Trim(),
+            string.IsNullOrWhiteSpace(status) ? null : status.Trim(),
+            now.ToString("O"),
+            now.AddDays(7).ToString("O"));
         return new EnrichmentRefreshScheduleResponse
         {
             Items = rows,
@@ -137,33 +99,7 @@ public sealed class EnrichmentRefreshScheduleService
         await EnsureEntityScheduledAsync(normalizedType, entityId, ct).ConfigureAwait(false);
 
         using var conn = _db.CreateConnection();
-        var row = conn.QueryFirstOrDefault<ScheduleRow>(
-            """
-            SELECT schedule.entity_type AS EntityType,
-                   schedule.entity_id AS EntityId,
-                   COALESCE(person.name, title.value, schedule.entity_type) AS EntityName,
-                   schedule.stage AS Stage,
-                   schedule.provider_id AS ProviderId,
-                   schedule.policy_key AS PolicyKey,
-                   schedule.interval_days AS IntervalDays,
-                   schedule.last_success_at AS LastSuccessAt,
-                   schedule.last_attempt_at AS LastAttemptAt,
-                   schedule.next_due_at AS NextDueAt,
-                   schedule.status AS Status,
-                   schedule.failure_count AS FailureCount,
-                   schedule.retry_after AS RetryAfter,
-                   schedule.operation_id AS OperationId,
-                   schedule.reason AS Reason
-            FROM enrichment_refresh_schedule schedule
-            LEFT JOIN persons person
-                ON schedule.entity_type = 'Person' AND person.id = schedule.entity_id
-            LEFT JOIN canonical_values title
-                ON title.entity_id = schedule.entity_id AND title.key = 'title'
-            WHERE schedule.entity_type = @entityType COLLATE NOCASE
-              AND schedule.entity_id = @entityId
-            LIMIT 1;
-            """,
-            new { entityType = normalizedType, entityId });
+        var row = EnrichmentRefreshScheduleRepository.QueryScheduleForEntity(conn, normalizedType, entityId);
 
         return row is null ? null : Map(row);
     }
@@ -175,7 +111,7 @@ public sealed class EnrichmentRefreshScheduleService
         CancellationToken ct = default)
     {
         var normalizedType = entityType.Trim();
-        AssetRefreshRow? refreshTarget = null;
+        EnrichmentRefreshTarget? refreshTarget = null;
         if (!normalizedType.Equals("Person", StringComparison.OrdinalIgnoreCase))
         {
             refreshTarget = ResolveWorkTarget(entityId);
@@ -267,29 +203,10 @@ public sealed class EnrichmentRefreshScheduleService
         };
     }
 
-    private AssetRefreshRow? ResolveWorkTarget(Guid entityId)
+    private EnrichmentRefreshTarget? ResolveWorkTarget(Guid entityId)
     {
         using var conn = _db.CreateConnection();
-        return conn.QueryFirstOrDefault<AssetRefreshRow>(
-            """
-            SELECT work.id AS EntityId,
-                   work.media_type AS MediaType,
-                   'Work' AS EntityType
-            FROM works work
-            WHERE work.id = @entityId
-
-            UNION ALL
-
-            SELECT work.id AS EntityId,
-                   work.media_type AS MediaType,
-                   'Work' AS EntityType
-            FROM media_assets asset
-            INNER JOIN editions edition ON edition.id = asset.edition_id
-            INNER JOIN works work ON work.id = edition.work_id
-            WHERE asset.id = @entityId
-            LIMIT 1;
-            """,
-            new { entityId });
+        return EnrichmentRefreshScheduleRepository.QueryWorkTarget(conn, entityId);
     }
 
     public async Task<int> QueueDueAsync(int maxItems, CancellationToken ct = default)
@@ -318,85 +235,29 @@ public sealed class EnrichmentRefreshScheduleService
         return _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
             innerCt.ThrowIfCancellationRequested();
-            var people = conn.Query<SeedRow>(
-                """
-            SELECT person.id AS EntityId, person.enriched_at AS LastSuccessAt, person.created_at AS CreatedAt
-            FROM persons person
-            LEFT JOIN enrichment_refresh_schedule schedule
-              ON schedule.entity_type = 'Person'
-             AND schedule.entity_id = person.id
-             AND schedule.stage = 'people'
-             AND schedule.provider_id = 'wikidata'
-            WHERE person.wikidata_qid IS NOT NULL
-              AND TRIM(person.wikidata_qid) <> ''
-              AND (schedule.entity_id IS NULL
-                   OR schedule.policy_key <> 'people.default'
-                   OR (person.enriched_at IS NOT NULL
-                       AND (schedule.last_success_at IS NULL OR person.enriched_at > schedule.last_success_at)));
-            """, transaction: tx);
+            var people = EnrichmentRefreshScheduleRepository.QueryPeopleToSeed(conn, tx);
             foreach (var person in people)
             {
                 UpsertSeed(conn, tx, "Person", person, "people", "wikidata", "people.default", personDays, now);
             }
 
-            var works = conn.Query<SeedRow>(
-                """
-            SELECT work.id AS EntityId,
-                   CASE WHEN EXISTS (
-                       SELECT 1
-                       FROM entity_capability_states discovery
-                       WHERE discovery.entity_id = work.id
-                         AND discovery.capability_id = @discoveryCapability
-                         AND discovery.capability_version = @discoveryVersion
-                         AND discovery.status IN ('succeeded', 'no_result')
-                   ) THEN enriched.value ELSE NULL END AS LastSuccessAt,
-                   @now AS CreatedAt
-            FROM works work
-            INNER JOIN canonical_values qid
-                ON qid.entity_id = work.id AND qid.key = 'wikidata_qid'
-            LEFT JOIN canonical_values enriched
-                ON enriched.entity_id = work.id AND enriched.key = 'stage3_enriched_at'
-            LEFT JOIN enrichment_refresh_schedule schedule
-                ON schedule.entity_type = 'Work'
-               AND schedule.entity_id = work.id
-               AND schedule.stage = 'universe'
-               AND schedule.provider_id = 'wikidata'
-            WHERE TRIM(qid.value) <> ''
-              AND work.is_catalog_only = 0
-              AND (schedule.entity_id IS NULL
-                   OR schedule.policy_key <> @structuredPolicy
-                   OR (enriched.value IS NOT NULL
-                       AND (schedule.last_success_at IS NULL OR enriched.value > schedule.last_success_at)));
-            """, new
-                {
-                    now = now.ToString("O"),
-                    discoveryCapability = CapabilityId.EnrichmentStructuredDiscoveryMetadata,
-                    discoveryVersion = StructuredDiscoveryFieldCatalog.CapabilityVersion,
-                    structuredPolicy,
-                }, tx);
+            var works = EnrichmentRefreshScheduleRepository.QueryWorksToSeed(
+                conn,
+                tx,
+                now.ToString("O"),
+                CapabilityId.EnrichmentStructuredDiscoveryMetadata,
+                StructuredDiscoveryFieldCatalog.CapabilityVersion,
+                structuredPolicy);
             foreach (var work in works)
             {
                 UpsertSeed(conn, tx, "Work", work, "universe", "wikidata", structuredPolicy, mediaDays, now);
             }
 
-            conn.Execute(
-                """
-            UPDATE enrichment_refresh_schedule
-            SET status = 'Scheduled',
-                failure_count = failure_count + 1,
-                retry_after = @now,
-                next_due_at = @now,
-                reason = 'Queue completion was not observed; eligible for retry',
-                updated_at = @now
-            WHERE status = 'Queued'
-              AND last_attempt_at < @staleAttempt
-              AND (last_success_at IS NULL OR last_success_at < last_attempt_at);
-            """,
-                new
-                {
-                    now = now.ToString("O"),
-                    staleAttempt = now.AddHours(-24).ToString("O"),
-                }, tx);
+            EnrichmentRefreshScheduleRepository.ReleaseStaleQueuedRows(
+                conn,
+                tx,
+                now.ToString("O"),
+                now.AddHours(-24).ToString("O"));
 
         }, ct);
     }
@@ -412,15 +273,7 @@ public sealed class EnrichmentRefreshScheduleService
             innerCt.ThrowIfCancellationRequested();
             if (entityType.Equals("Person", StringComparison.OrdinalIgnoreCase))
             {
-                var person = conn.QueryFirstOrDefault<SeedRow>(
-                    """
-                    SELECT id AS EntityId, enriched_at AS LastSuccessAt, created_at AS CreatedAt
-                    FROM persons
-                    WHERE id = @entityId
-                      AND wikidata_qid IS NOT NULL
-                      AND TRIM(wikidata_qid) <> '';
-                    """,
-                    new { entityId }, tx);
+                var person = EnrichmentRefreshScheduleRepository.QueryPersonSeed(conn, tx, entityId);
                 if (person is not null)
                 {
                     UpsertSeed(conn, tx, "Person", person, "people", "wikidata", "people.default", Math.Max(1, settings.PersonRefreshDays), now);
@@ -429,37 +282,13 @@ public sealed class EnrichmentRefreshScheduleService
                 return;
             }
 
-            var work = conn.QueryFirstOrDefault<SeedRow>(
-                """
-                SELECT work.id AS EntityId,
-                       CASE WHEN EXISTS (
-                           SELECT 1
-                           FROM entity_capability_states discovery
-                           WHERE discovery.entity_id = work.id
-                             AND discovery.capability_id = @discoveryCapability
-                             AND discovery.capability_version = @discoveryVersion
-                             AND discovery.status IN ('succeeded', 'no_result')
-                       ) THEN enriched.value ELSE NULL END AS LastSuccessAt,
-                       @now AS CreatedAt
-                FROM works work
-                LEFT JOIN editions edition ON edition.work_id = work.id
-                LEFT JOIN media_assets asset ON asset.edition_id = edition.id
-                INNER JOIN canonical_values qid
-                    ON qid.entity_id = work.id AND qid.key = 'wikidata_qid'
-                LEFT JOIN canonical_values enriched
-                    ON enriched.entity_id = work.id AND enriched.key = 'stage3_enriched_at'
-                WHERE (work.id = @entityId OR asset.id = @entityId)
-                  AND TRIM(qid.value) <> ''
-                  AND work.is_catalog_only = 0
-                LIMIT 1;
-                """,
-                new
-                {
-                    entityId,
-                    now = now.ToString("O"),
-                    discoveryCapability = CapabilityId.EnrichmentStructuredDiscoveryMetadata,
-                    discoveryVersion = StructuredDiscoveryFieldCatalog.CapabilityVersion,
-                }, tx);
+            var work = EnrichmentRefreshScheduleRepository.QueryWorkSeed(
+                conn,
+                tx,
+                entityId,
+                now.ToString("O"),
+                CapabilityId.EnrichmentStructuredDiscoveryMetadata,
+                StructuredDiscoveryFieldCatalog.CapabilityVersion);
             if (work is not null)
             {
                 UpsertSeed(conn, tx, "Work", work, "universe", "wikidata", structuredPolicy, Math.Max(1, settings.Stage3RefreshDays), now);
@@ -471,7 +300,7 @@ public sealed class EnrichmentRefreshScheduleService
         System.Data.IDbConnection conn,
         System.Data.IDbTransaction tx,
         string entityType,
-        SeedRow seed,
+        EnrichmentRefreshSeed seed,
         string stage,
         string provider,
         string policy,
@@ -482,56 +311,18 @@ public sealed class EnrichmentRefreshScheduleService
         var nextDue = lastSuccess.HasValue
             ? lastSuccess.Value.AddDays(intervalDays).AddHours(StableJitterHours(seed.EntityId))
             : now;
-        conn.Execute(
-            """
-            INSERT INTO enrichment_refresh_schedule
-                (entity_type, entity_id, stage, provider_id, policy_key, interval_days,
-                 last_success_at, next_due_at, status, updated_at)
-            VALUES
-                (@entityType, @entityId, @stage, @provider, @policy, @intervalDays,
-                 @lastSuccess, @nextDue, 'Scheduled', @updatedAt)
-            ON CONFLICT(entity_type, entity_id, stage, provider_id) DO UPDATE SET
-                policy_key = excluded.policy_key,
-                interval_days = excluded.interval_days,
-                last_success_at = CASE
-                    WHEN excluded.last_success_at IS NOT NULL
-                         AND (enrichment_refresh_schedule.last_success_at IS NULL
-                              OR excluded.last_success_at > enrichment_refresh_schedule.last_success_at)
-                    THEN excluded.last_success_at
-                    ELSE enrichment_refresh_schedule.last_success_at
-                END,
-                next_due_at = CASE
-                    WHEN enrichment_refresh_schedule.policy_key <> excluded.policy_key
-                    THEN excluded.next_due_at
-                    WHEN excluded.last_success_at IS NOT NULL
-                         AND (enrichment_refresh_schedule.last_success_at IS NULL
-                              OR excluded.last_success_at > enrichment_refresh_schedule.last_success_at)
-                    THEN excluded.next_due_at
-                    ELSE enrichment_refresh_schedule.next_due_at
-                END,
-                status = CASE
-                    WHEN enrichment_refresh_schedule.policy_key <> excluded.policy_key
-                    THEN 'Scheduled'
-                    WHEN excluded.last_success_at IS NOT NULL
-                         AND enrichment_refresh_schedule.last_attempt_at IS NOT NULL
-                         AND excluded.last_success_at >= enrichment_refresh_schedule.last_attempt_at
-                    THEN 'Scheduled'
-                    ELSE enrichment_refresh_schedule.status
-                END,
-                updated_at = excluded.updated_at;
-            """,
-            new
-            {
-                entityType,
-                entityId = seed.EntityId,
-                stage,
-                provider,
-                policy,
-                intervalDays,
-                lastSuccess = lastSuccess?.ToString("O"),
-                nextDue = nextDue.ToString("O"),
-                updatedAt = now.ToString("O"),
-            }, tx);
+        EnrichmentRefreshScheduleRepository.UpsertSeed(
+            conn,
+            tx,
+            entityType,
+            seed.EntityId,
+            stage,
+            provider,
+            policy,
+            intervalDays,
+            lastSuccess?.ToString("O"),
+            nextDue.ToString("O"),
+            now.ToString("O"));
     }
 
     private Task MarkQueuedAsync(
@@ -541,16 +332,10 @@ public sealed class EnrichmentRefreshScheduleService
         string reason,
         DateTimeOffset now,
         CancellationToken ct)
-        => _db.ExecuteWriteAsync((conn, tx, innerCt) => conn.Execute(
-            """
-            UPDATE enrichment_refresh_schedule
-            SET status = 'Queued', last_attempt_at = @now, operation_id = @operationId,
-                reason = @reason, updated_at = @now
-            WHERE entity_type = @entityType COLLATE NOCASE AND entity_id = @entityId;
-            """,
-            new { entityType, entityId, operationId, reason, now = now.ToString("O") }, tx), ct);
+        => _db.ExecuteWriteAsync((conn, tx, innerCt) => EnrichmentRefreshScheduleRepository.MarkQueued(
+            conn, tx, entityType, entityId, operationId, reason, now.ToString("O")), ct);
 
-    private static EnrichmentRefreshScheduleDto Map(ScheduleRow row) => new()
+    private static EnrichmentRefreshScheduleDto Map(EnrichmentRefreshScheduleRow row) => new()
     {
         EntityType = row.EntityType,
         EntityId = row.EntityId,
@@ -573,44 +358,4 @@ public sealed class EnrichmentRefreshScheduleService
         => DateTimeOffset.TryParse(value, out var parsed) ? parsed : null;
 
     private static int StableJitterHours(Guid entityId) => entityId.ToByteArray()[0] % 24;
-
-    private sealed class SeedRow
-    {
-        public Guid EntityId { get; init; }
-        public string? LastSuccessAt { get; init; }
-        public string? CreatedAt { get; init; }
-    }
-
-    private sealed class AssetRefreshRow
-    {
-        public Guid EntityId { get; init; }
-        public string? MediaType { get; init; }
-        public string EntityType { get; init; } = "MediaAsset";
-    }
-
-    private sealed class ScheduleRow
-    {
-        public string EntityType { get; init; } = string.Empty;
-        public Guid EntityId { get; init; }
-        public string EntityName { get; init; } = string.Empty;
-        public string Stage { get; init; } = string.Empty;
-        public string ProviderId { get; init; } = string.Empty;
-        public string PolicyKey { get; init; } = string.Empty;
-        public int IntervalDays { get; init; }
-        public string? LastSuccessAt { get; init; }
-        public string? LastAttemptAt { get; init; }
-        public string NextDueAt { get; init; } = string.Empty;
-        public string Status { get; init; } = string.Empty;
-        public int FailureCount { get; init; }
-        public string? RetryAfter { get; init; }
-        public Guid? OperationId { get; init; }
-        public string? Reason { get; init; }
-    }
-
-    private sealed class ScheduleSummaryRow
-    {
-        public int TotalCount { get; init; }
-        public int OverdueCount { get; init; }
-        public int DueNextSevenDaysCount { get; init; }
-    }
 }
