@@ -97,4 +97,4 @@ public sealed record MediaProbeChapter(
     double? EndSeconds);
 
 /// <param name="Channels">How many channels this stream has; null when the file does not say (and in facts stored before this field existed).</param>
-public sealed record MediaProbeAudioStream(int Index, string? Codec, string? Language, bool IsDefault, int? Channels = null);
+public sealed record MediaProbeAudioStream(int Index, string? Codec, string? Language, bool IsDefault, int? Channels = null, string? Title = null, bool IsCommentary = false, bool IsDescriptive = false);

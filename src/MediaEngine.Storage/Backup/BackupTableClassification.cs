@@ -108,6 +108,9 @@ public static partial class BackupTableClassification
         Personal("profile_taste_overrides", "profile_id", "Genres and tastes a person switched on or off.", refs: []),
         Personal("profile_work_preferences", "profile_id", "A person's own tags and preferences for a title.", refs: [Work("work_id")]),
         Personal("profile_person_preferences", "profile_id", "A person's own tags and preferences for a creator or performer.", refs: [Person("person_id")]),
+        Personal("profile_show_playback_choices", "profile_id", "A person's own audio language, subtitle language and subtitle look for one show.", refs: [Work("show_id")]),
+        Personal("profile_subtitle_offsets", "profile_id", "A person's subtitle timing nudge for one file.", refs: [Asset("asset_id")]),
+        Personal("profile_track_names", "profile_id", "A person's own names for the audio and subtitle tracks of one file.", refs: [Asset("asset_id")]),
         Personal("profile_pinned_playlists", "profile_id", "The playlists a person pinned to the top of their own list.", refs: [Coll("collection_id")]),
 
         // ---------------------------------------------------------------------------------------------------------

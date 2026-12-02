@@ -17,7 +17,8 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
     private static readonly JsonSerializerOptions JsonOptions = MediaEngineJson.Web;
 
     private static readonly HashSet<int> WatchingSkipBackValues = [5, 10, 15, 30];
-    private static readonly HashSet<int> WatchingSkipForwardValues = [10, 30, 60, 90];
+    private static readonly HashSet<int> WatchingSkipForwardValues = [10, 15, 30, 60];
+    private static readonly HashSet<string> AutoSkipValues = BuildSet(AutoSkipModes.Off, AutoSkipModes.Ask, AutoSkipModes.Auto);
     private static readonly HashSet<int> ListeningSkipBackValues = [10, 15, 30];
     private static readonly HashSet<int> ListeningSkipForwardValues = [15, 30, 60];
     private static readonly HashSet<int> ListeningResumeRewindValues = [0, 5, 10, 15, 30];
@@ -304,6 +305,10 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
         settings.Listening.AudiobookHistoryPositionJumpToleranceSeconds = Math.Clamp(settings.Listening.AudiobookHistoryPositionJumpToleranceSeconds, 1, 120);
         settings.Watching.PreferredVideoQuality = NormalizeToken(settings.Watching.PreferredVideoQuality);
         settings.Watching.MobileDataVideoQuality = NormalizeToken(settings.Watching.MobileDataVideoQuality);
+        settings.Watching.AutoSkipIntro = NormalizeToken(settings.Watching.AutoSkipIntro).ToLowerInvariant();
+        settings.Watching.AutoSkipCredits = NormalizeToken(settings.Watching.AutoSkipCredits).ToLowerInvariant();
+        settings.Watching.AutoSkipRecap = NormalizeToken(settings.Watching.AutoSkipRecap).ToLowerInvariant();
+        settings.Watching.AutoSkipCommercials = NormalizeToken(settings.Watching.AutoSkipCommercials).ToLowerInvariant();
         settings.Listening.DefaultSleepTimer = NormalizeToken(settings.Listening.DefaultSleepTimer);
         settings.Listening.OutputPreference = NormalizeToken(settings.Listening.OutputPreference);
         settings.Listening.SongTableColumns = CleanSongTableColumns(settings.Listening.SongTableColumns);
@@ -372,6 +377,10 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
         RequireAllowed(settings.General.SyncFrequencyMinutes, SyncFrequencyValues, nameof(settings.General.SyncFrequencyMinutes));
         RequireAllowed(settings.Watching.PreferredVideoQuality, VideoQualityValues, nameof(settings.Watching.PreferredVideoQuality));
         RequireAllowed(settings.Watching.MobileDataVideoQuality, VideoQualityValues, nameof(settings.Watching.MobileDataVideoQuality));
+        RequireAllowed(settings.Watching.AutoSkipIntro, AutoSkipValues, nameof(settings.Watching.AutoSkipIntro));
+        RequireAllowed(settings.Watching.AutoSkipCredits, AutoSkipValues, nameof(settings.Watching.AutoSkipCredits));
+        RequireAllowed(settings.Watching.AutoSkipRecap, AutoSkipValues, nameof(settings.Watching.AutoSkipRecap));
+        RequireAllowed(settings.Watching.AutoSkipCommercials, AutoSkipValues, nameof(settings.Watching.AutoSkipCommercials));
         RequireAllowed(settings.Listening.DefaultSleepTimer, SleepTimerValues, nameof(settings.Listening.DefaultSleepTimer));
         RequireAllowed(settings.General.SpoilerLevel, SpoilerLevelValues, nameof(settings.General.SpoilerLevel));
         RequireAllowed(settings.Listening.OutputPreference, OutputValues, nameof(settings.Listening.OutputPreference));
