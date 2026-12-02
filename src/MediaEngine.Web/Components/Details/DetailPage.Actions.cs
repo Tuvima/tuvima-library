@@ -94,6 +94,11 @@ public partial class DetailPage
             // The queue in the player shows the added tracks; that is the confirmation.
             return;
         }
+        if (action.Key == MediaEngine.Web.Services.WatchTogether.WatchTogetherDetailAction.Key)
+        {
+            await OpenWatchTogetherAsync();
+            return;
+        }
         if (action.Key == DetailActionKeys.AddToCollection)
         {
             await AddToCollectionAsync();

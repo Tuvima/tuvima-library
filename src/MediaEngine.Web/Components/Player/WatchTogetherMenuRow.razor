@@ -1,0 +1,14 @@
+@namespace MediaEngine.Web.Components.Player
+@using MediaEngine.Web.Components.Shared
+
+@* The "Watch together" row of the video player's "..." menu (watch-together spec D6, section 4). It wears the menu's own row class, so the menu's
+   rules reach it. While the person is already in a room the same row reads "Invite people to watch together" and opens the same window. *@
+<AppRowButton Class="playback-item-menu__row" role="menuitem" data-playback-item-action="watch-together" OnClick="Activated">
+    <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Person" />
+    <span class="playback-item-menu__label">@Label</span>
+</AppRowButton>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public EventCallback Activated { get; set; }
+}

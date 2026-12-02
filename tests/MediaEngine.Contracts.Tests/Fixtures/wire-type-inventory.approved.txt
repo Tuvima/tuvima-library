@@ -14911,7 +14911,8 @@
   PositionSeconds: System.Double? | json=positionSeconds | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Rate: System.Double? | json=rate | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   AssetId: System.Guid? | json=assetId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"action":"sample","positionSeconds":7,"rate":7,"assetId":"11111111-2222-3333-4444-555555555555"}
+  WorkId: System.Guid? | json=workId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"action":"sample","positionSeconds":7,"rate":7,"assetId":"11111111-2222-3333-4444-555555555555","workId":"11111111-2222-3333-4444-555555555555"}
 
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherEndedDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14924,9 +14925,10 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   SessionId: System.Guid | json=sessionId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   AssetId: System.Guid | json=assetId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WorkId: System.Guid? | json=workId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   HostDisplayName: System.String | json=hostDisplayName | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   InvitedAtUtc: System.DateTimeOffset | json=invitedAtUtc | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"sessionId":"11111111-2222-3333-4444-555555555555","assetId":"11111111-2222-3333-4444-555555555555","hostDisplayName":"sample","invitedAtUtc":"2025-01-02T03:04:05+00:00"}
+  sample={"sessionId":"11111111-2222-3333-4444-555555555555","assetId":"11111111-2222-3333-4444-555555555555","workId":"11111111-2222-3333-4444-555555555555","hostDisplayName":"sample","invitedAtUtc":"2025-01-02T03:04:05+00:00"}
 
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherInviteListDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14994,6 +14996,7 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   SessionId: System.Guid | json=sessionId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   AssetId: System.Guid | json=assetId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WorkId: System.Guid? | json=workId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   State: System.String | json=state | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   PositionSeconds: System.Double | json=positionSeconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Rate: System.Double | json=rate | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -15003,7 +15006,7 @@
   WaitingForProfileId: System.Guid? | json=waitingForProfileId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Members: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherMemberDto> | json=members | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   LastAction: MediaEngine.Contracts.WatchTogether.WatchTogetherLastActionDto | json=lastAction | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"sessionId":"11111111-2222-3333-4444-555555555555","assetId":"11111111-2222-3333-4444-555555555555","state":"sample","positionSeconds":7,"rate":7,"serverTimeUtc":"2025-01-02T03:04:05+00:00","version":7,"hostOnlyControl":true,"waitingForProfileId":"11111111-2222-3333-4444-555555555555","members":[],"lastAction":null}
+  sample={"sessionId":"11111111-2222-3333-4444-555555555555","assetId":"11111111-2222-3333-4444-555555555555","workId":"11111111-2222-3333-4444-555555555555","state":"sample","positionSeconds":7,"rate":7,"serverTimeUtc":"2025-01-02T03:04:05+00:00","version":7,"hostOnlyControl":true,"waitingForProfileId":"11111111-2222-3333-4444-555555555555","members":[],"lastAction":null}
 
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -15022,9 +15025,10 @@
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherStartRequestDto
   kind=class | converter=default | number-handling=default | unmapped=default
   AssetId: System.Guid | json=assetId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WorkId: System.Guid? | json=workId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   HostOnlyControl: System.Boolean | json=hostOnlyControl | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   InviteProfileIds: System.Collections.Generic.IReadOnlyList<System.Guid> | json=inviteProfileIds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"assetId":"11111111-2222-3333-4444-555555555555","hostOnlyControl":true,"inviteProfileIds":[]}
+  sample={"assetId":"11111111-2222-3333-4444-555555555555","workId":"11111111-2222-3333-4444-555555555555","hostOnlyControl":true,"inviteProfileIds":[]}
 
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherStartResultDto
   kind=class | converter=default | number-handling=default | unmapped=default

@@ -391,6 +391,15 @@ builder.Services.AddScoped<ActiveProfileSessionService>();
 builder.Services.AddScoped<ViewWorkspaceService>();
 builder.Services.AddScoped<ViewAssetDragService>();
 builder.Services.AddScoped<UIOrchestratorService>();
+// Watch Together: the room this circuit is in, the live pushes about it (the Dashboard's one Engine connection), and the one window that starts it.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource>(services => services.GetRequiredService<UIOrchestratorService>());
+builder.Services.AddScoped(services => new MediaEngine.Web.Services.WatchTogether.WatchTogetherState(
+    services.GetRequiredService<IEngineApiClient>(),
+    services.GetRequiredService<MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource>(),
+    services.GetRequiredService<IActiveProfileAccessor>(),
+    services.GetRequiredService<TimeProvider>()));
+builder.Services.AddScoped<MediaEngine.Web.Services.WatchTogether.WatchTogetherLauncher>();
 builder.Services.AddScoped<IngestionLiveDashboardState>();
 builder.Services.AddScoped<CollectionEditorLauncherService>();
 builder.Services.AddScoped<EditorHost>();

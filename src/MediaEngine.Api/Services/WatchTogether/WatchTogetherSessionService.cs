@@ -19,7 +19,7 @@ public sealed class WatchTogetherSessionService(
 
     public int ActiveSessionCount => _rooms.Count;
 
-    public WatchTogetherResult<WatchTogetherSessionDto> Create(WatchTogetherPerson host, Guid assetId, bool hostOnlyControl)
+    public WatchTogetherResult<WatchTogetherSessionDto> Create(WatchTogetherPerson host, Guid assetId, bool hostOnlyControl, Guid? workId = null)
     {
         if (assetId == Guid.Empty || host.ProfileId == Guid.Empty)
         {
@@ -28,7 +28,7 @@ public sealed class WatchTogetherSessionService(
 
         LeaveOtherRooms(host.ProfileId, except: null);
         var now = clock.GetUtcNow();
-        var room = new WatchTogetherRoom(Guid.NewGuid(), assetId, hostOnlyControl, host, now);
+        var room = new WatchTogetherRoom(Guid.NewGuid(), assetId, hostOnlyControl, host, now, workId);
         _rooms[room.Id] = room;
         var snapshot = Snapshot(room, now);
         publisher.SessionChanged(snapshot);
@@ -225,7 +225,7 @@ public sealed class WatchTogetherSessionService(
     }
 
     public WatchTogetherResult<WatchTogetherSessionDto> ChangeTitle(
-        Guid sessionId, Guid actorProfileId, Guid assetId, IReadOnlyCollection<Guid> removeProfileIds)
+        Guid sessionId, Guid actorProfileId, Guid assetId, IReadOnlyCollection<Guid> removeProfileIds, Guid? workId = null)
     {
         if (assetId == Guid.Empty)
         {
@@ -274,7 +274,7 @@ public sealed class WatchTogetherSessionService(
             }
 
             actor.LastSeen = now;
-            room.ChangeTitle(actor, assetId, now);
+            room.ChangeTitle(actor, assetId, now, workId);
             snapshot = room.Snapshot(now);
         }
 
@@ -547,13 +547,14 @@ public sealed class WatchTogetherSessionService(
     {
         var host = room.Find(room.HostProfileId)?.Person.DisplayName ?? string.Empty;
         var invitedAt = room.Invites.FirstOrDefault(invite => invite.ProfileId == inviteeProfileId)?.InvitedAt ?? fallbackNow;
-        return new WatchTogetherPendingInvite(room.Id, room.AssetId, host, invitedAt);
+        return new WatchTogetherPendingInvite(room.Id, room.AssetId, host, invitedAt, room.WorkId);
     }
 
     private static WatchTogetherInviteDto ToDto(WatchTogetherPendingInvite invite) => new()
     {
         SessionId = invite.SessionId,
         AssetId = invite.AssetId,
+        WorkId = invite.WorkId,
         HostDisplayName = invite.HostDisplayName,
         InvitedAtUtc = invite.InvitedAtUtc,
     };
