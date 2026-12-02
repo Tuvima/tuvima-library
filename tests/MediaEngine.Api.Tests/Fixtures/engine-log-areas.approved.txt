@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 417 logger names
+# 420 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -330,6 +330,9 @@ Playback	MediaEngine.Application.Playback.EncodeLanguageSource
 Playback	MediaEngine.Application.Playback.EncodeQueueService
 Playback	MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementRunner
 Playback	MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementWatcher
+Playback	MediaEngine.Application.Playback.MobileVersions.MobileVersionConversionService
+Playback	MediaEngine.Application.Playback.MobileVersions.MobileVersionFileAttacher
+Playback	MediaEngine.Application.Playback.MobileVersions.MobileVersionQueueingService
 Playback	MediaEngine.Application.Playback.MobileVersions.MobileVersionSettingsService
 Playback	MediaEngine.Application.Playback.PlaybackActivityService
 Playback	MediaEngine.Application.Playback.PlaybackCapacityBenchmark

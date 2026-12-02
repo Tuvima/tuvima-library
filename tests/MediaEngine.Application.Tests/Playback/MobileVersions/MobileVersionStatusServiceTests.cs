@@ -495,7 +495,7 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────
 
     private MobileVersionStatusService Service() =>
-        new(_store, _versions, _runner, _runner, _configuration, _folders, _clock);
+        new(_store, _versions, _runner, _runner, _configuration, _folders, _clock, new NobodyBusy());
 
     private static MediaVersionRow Row(Guid assetId, string label, string state) => new(
         Guid.NewGuid(), assetId, label, state, null, 0, 0, null, null, null, null, Now, null, null, false, false, null, null, 0);
@@ -560,6 +560,16 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
             directory = directory.Parent;
         }
         throw new DirectoryNotFoundException("Repository root not found.");
+    }
+
+    /// <summary>Nobody is watching and nothing is being scanned.</summary>
+    private sealed class NobodyBusy : IMobileVersionActivity
+    {
+        public bool IsSomeonePlaying => false;
+
+        public bool IsIngesting => false;
+
+        public int RunningCount => 0;
     }
 
     private sealed class TestClock(DateTimeOffset start) : TimeProvider
