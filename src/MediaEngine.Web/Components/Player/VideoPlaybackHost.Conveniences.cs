@@ -100,7 +100,10 @@ public partial class VideoPlaybackHost
     /// <summary>"Use for this show": the audio and subtitle language playing now become this show's choice (on), or the show goes back to the profile's own (off).</summary>
     private async Task UseForShowAsync(bool on)
     {
-        if (ConveniencesAssetId is not { } assetId || _conveniencesBusy) return;
+        if (ConveniencesAssetId is not { } assetId || _conveniencesBusy)
+        {
+            return;
+        }
         _conveniencesBusy = true;
         try
         {
@@ -112,7 +115,10 @@ public partial class VideoPlaybackHost
                     SubtitleLanguage = PlayingSubtitleLanguage(),
                     Style = _styleThisShowOnly ? PlayerConvenienceRules.StyleOf(_profileSubtitles ?? new SubtitleLanguageSettingsDto()) : null,
                 }, _lifetimeCancellation.Token);
-                if (saved is null) _trackNotice = L["VideoPlaybackHost_AudioCanTBeSwitched"].Value;
+                if (saved is null)
+                {
+                    _trackNotice = L["VideoPlaybackHost_AudioCanTBeSwitched"].Value;
+                }
             }
             else
             {
@@ -133,7 +139,10 @@ public partial class VideoPlaybackHost
     // The language of the audio track that is playing (the one the viewer chose, else the file's default), as a plain English name.
     private string? PlayingAudioLanguage()
     {
-        if (AudioTracks.Count == 0) return null;
+        if (AudioTracks.Count == 0)
+        {
+            return null;
+        }
         var index = _selectedAudioTrackIndex ?? TrackDefaults.AudioTrackIndex ?? Math.Max(0, AudioTracks.ToList().FindIndex(track => track.IsDefault));
         var track = AudioTracks[Math.Clamp(index, 0, AudioTracks.Count - 1)];
         return DisplayFormat.FormatLanguageName(track.Language);
@@ -142,16 +151,25 @@ public partial class VideoPlaybackHost
     // The language of the subtitle that is showing, or "off" when none is.
     private string? PlayingSubtitleLanguage()
     {
-        if (_burnedSubtitleStream is not null) return null;
+        if (_burnedSubtitleStream is not null)
+        {
+            return null;
+        }
         var selected = _captionTracks.FirstOrDefault(track => track.Selected);
-        if (selected is null) return "off";
+        if (selected is null)
+        {
+            return "off";
+        }
         return DisplayFormat.FormatLanguageName(CaptionLanguage(selected.Key) ?? selected.Language);
     }
 
     private async Task RefreshConveniencesAsync(Guid assetId)
     {
         var fresh = await ApiClient.GetPlaybackConveniencesAsync(assetId, _lifetimeCancellation.Token);
-        if (fresh is null || ConveniencesAssetId != assetId) return;
+        if (fresh is null || ConveniencesAssetId != assetId)
+        {
+            return;
+        }
         _conveniences = fresh;
         _styleThisShowOnly = fresh.StyleIsShowOnly;
         // The profile's own settings stay as loaded; the show's choice is laid over them again.
@@ -161,7 +179,10 @@ public partial class VideoPlaybackHost
     /// <summary>A step of 0.1 second earlier (-1) or later (+1) for this file's subtitles (D3).</summary>
     private async Task NudgeAsync(int steps)
     {
-        if (_conveniences is null) return;
+        if (_conveniences is null)
+        {
+            return;
+        }
         await SaveOffsetAsync(PlayerConvenienceRules.Nudge(_conveniences.SubtitleOffsetSeconds, steps));
     }
 
@@ -169,7 +190,10 @@ public partial class VideoPlaybackHost
 
     private async Task SaveOffsetAsync(double seconds)
     {
-        if (ConveniencesAssetId is not { } assetId || _conveniences is null || _conveniencesBusy) return;
+        if (ConveniencesAssetId is not { } assetId || _conveniences is null || _conveniencesBusy)
+        {
+            return;
+        }
         _conveniencesBusy = true;
         _syncMessage = null;
         try
@@ -208,7 +232,10 @@ public partial class VideoPlaybackHost
     /// <summary>Lines the showing subtitle up against another text subtitle of the file; says plainly when it cannot (D3).</summary>
     private async Task SyncAsync()
     {
-        if (ConveniencesAssetId is not { } assetId || _conveniences is null || _conveniencesBusy) return;
+        if (ConveniencesAssetId is not { } assetId || _conveniences is null || _conveniencesBusy)
+        {
+            return;
+        }
         var selected = _captionTracks.FirstOrDefault(track => track.Selected);
         var target = selected is null ? null : EngineKeyOf(selected.Key);
         var reference = CaptionChoicesForSync().FirstOrDefault(key => key != target);
@@ -250,7 +277,10 @@ public partial class VideoPlaybackHost
 
     private async Task RenameAsync(TrackRename rename)
     {
-        if (ConveniencesAssetId is not { } assetId || _conveniencesBusy) return;
+        if (ConveniencesAssetId is not { } assetId || _conveniencesBusy)
+        {
+            return;
+        }
         _conveniencesBusy = true;
         try
         {
@@ -270,13 +300,19 @@ public partial class VideoPlaybackHost
     private async Task ReloadManifestNamesAsync(Guid assetId)
     {
         // Only the words change; the stream the viewer is watching is left exactly as it is.
-        if (ConveniencesAssetId == assetId) await Playback.RefreshTrackNamesAsync(assetId, _lifetimeCancellation.Token);
+        if (ConveniencesAssetId == assetId)
+        {
+            await Playback.RefreshTrackNamesAsync(assetId, _lifetimeCancellation.Token);
+        }
     }
 
     /// <summary>"This show only" for the subtitle look: on keeps the look being used as this show's own, off puts the profile's look back (D2).</summary>
     private async Task ChangeStyleThisShowOnlyAsync(bool on)
     {
-        if (ConveniencesAssetId is not { } assetId || _conveniences is null || _conveniencesBusy) return;
+        if (ConveniencesAssetId is not { } assetId || _conveniences is null || _conveniencesBusy)
+        {
+            return;
+        }
         _conveniencesBusy = true;
         try
         {
@@ -310,7 +346,10 @@ public partial class VideoPlaybackHost
         var subtitle = current is { ShowChoiceSaved: true, LanguageSource: PlaybackChoiceSources.Show } ? current.SubtitleLanguage : null;
         if (style is null && audio is null && subtitle is null)
         {
-            if (current?.ShowChoiceSaved == true) await ApiClient.ClearShowPlaybackChoiceAsync(assetId, _lifetimeCancellation.Token);
+            if (current?.ShowChoiceSaved == true)
+            {
+                await ApiClient.ClearShowPlaybackChoiceAsync(assetId, _lifetimeCancellation.Token);
+            }
             return;
         }
 
@@ -327,7 +366,10 @@ public partial class VideoPlaybackHost
     /// <summary>Starts the notice for a segment on Auto that has not had one, and jumps when it ends unless the person pressed Undo or left the segment.</summary>
     private void BeginAutoSkipWhenDue()
     {
-        if (VisibleSkipSegment is not { } segment || SkipModeOf(segment) != AutoSkipModes.Auto || !_autoSkip.TryBegin(segment.Id)) return;
+        if (VisibleSkipSegment is not { } segment || SkipModeOf(segment) != AutoSkipModes.Auto || !_autoSkip.TryBegin(segment.Id))
+        {
+            return;
+        }
         _ = RunAutoSkipAsync(segment);
     }
 
@@ -336,7 +378,10 @@ public partial class VideoPlaybackHost
         try
         {
             await Task.Delay(AutoSkipNotice, _lifetimeCancellation.Token);
-            if (_disposed || _autoSkip.NoticeFor != segment.Id) return;
+            if (_disposed || _autoSkip.NoticeFor != segment.Id)
+            {
+                return;
+            }
             _autoSkip.Complete();
             // Still inside the part: jump to its end. A viewer who already moved on is left where they are.
             if (VisibleSkipSegment?.Id == segment.Id && segment.EndSeconds is { } end)
