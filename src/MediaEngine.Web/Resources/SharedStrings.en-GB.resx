@@ -218,6 +218,12 @@
   <data name="PlaybackInformation_Color" xml:space="preserve">
     <value>Colour</value>
   </data>
+  <data name="PlaybackInformation_ColorConverted" xml:space="preserve">
+    <value>Colour converted</value>
+  </data>
+  <data name="PlayingNow_ColorConversion" xml:space="preserve">
+    <value>Converting colours · {0}</value>
+  </data>
   <data name="ViewPage_FilterFavorites" xml:space="preserve">
     <value>Favourites</value>
   </data>

@@ -413,6 +413,9 @@ public sealed class EncodeEntry(Guid id, string kind, Guid assetId, Func<Task> s
     public string Step { get; set; } = PlayingNowSteps.Preparing;
     public string RanOn { get; set; } = PlaybackEncodePlaces.Processor;
     public string? Heaviness { get; set; }
+
+    /// <summary>"Processor" or "Graphics card" while this encode also converts HDR colours to SDR; null when it does not.</summary>
+    public string? ToneMapRanOn { get; set; }
     public string? Quality { get; init; }
     public string? RequestedBy { get; init; }
     public string? Title { get; init; }

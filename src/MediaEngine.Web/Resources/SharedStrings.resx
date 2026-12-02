@@ -11078,6 +11078,9 @@
   <data name="PlaybackInformation_Color" xml:space="preserve">
     <value>Color</value>
   </data>
+  <data name="PlaybackInformation_ColorConverted" xml:space="preserve">
+    <value>Color converted</value>
+  </data>
   <data name="PlaybackInformation_AudioTrack" xml:space="preserve">
     <value>Track</value>
   </data>
@@ -14752,6 +14755,12 @@
   </data>
   <data name="PlayingNow_NoExtraLoad" xml:space="preserve">
     <value>No extra load</value>
+  </data>
+  <data name="PlayingNow_ColorConversion" xml:space="preserve">
+    <value>Converting colors · {0}</value>
+  </data>
+  <data name="PlayingNow_ColorConversionSlow" xml:space="preserve">
+    <value>Slow without a graphics card</value>
   </data>
   <data name="PlayingNow_Light" xml:space="preserve">
     <value>Light</value>
