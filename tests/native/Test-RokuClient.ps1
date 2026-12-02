@@ -9,6 +9,7 @@ $required = @(
     'components/MainScene.brs',
     'components/ApiTask.xml',
     'components/ApiTask.brs',
+    'components/NavLogic.brs',
     'components/PlayerLogic.brs',
     'components/PlayerControls.brs',
     'components/PlayerOverlay.xml',
@@ -145,6 +146,16 @@ foreach ($requiredText in @(
     'transfer.SetRequest("DELETE")',
     'KeyboardDialog',
     'm.video.enableUI = false',
+    # Remote navigation and per-device settings (spec tv-speed-and-remote-navigation, WP2 and WP4).
+    'navBackAction',
+    'showExitDialog',
+    'exitRequested',
+    'navPinApply',
+    'playFocusedTile',
+    'jumpAlongRow',
+    'row_density',
+    'reduce_animation',
+    'id="skeleton"',
     'return playerKey(key)'
 )) {
     if (-not $combined.Contains($requiredText, [StringComparison]::Ordinal)) {
