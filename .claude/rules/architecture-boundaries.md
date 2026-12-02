@@ -23,6 +23,7 @@ paths:
 | Query contract | `Application/Services/IReadServices.cs` |
 | Config shape / inward port | `Domain/Configuration/` or `Domain/Contracts/` |
 | SQLite repository | `Storage/` (`Repository` suffix) |
-| API service without persistence | `Api/Services/` (`Service` suffix, separate interface) |
+| Engine service (logic; no web types) | `Application/<Area>/`, namespace `MediaEngine.Application.<Area>`, registered in `Application/DependencyInjection/Tuvima<Area>ServiceCollectionExtensions.cs`, tests in `tests/MediaEngine.Application.Tests/<Area>/` |
+| Web-bound service (`HttpContext`, hubs, `IResult`) | `Api/Services/` (`Service` suffix, separate interface) until the Application module owns an interface for it |
 | Registration | a focused `Api/DependencyInjection/Tuvima*ServiceCollectionExtensions.cs` |
 | Plugin | new `src/MediaEngine.Plugin.<Name>/` implementing `ITuvimaPlugin` |
