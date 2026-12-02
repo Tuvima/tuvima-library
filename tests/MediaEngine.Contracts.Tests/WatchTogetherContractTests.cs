@@ -110,6 +110,9 @@ public sealed class WatchTogetherContractTests
         Assert.Contains("\"isKidsProfile\":true", settings, StringComparison.Ordinal);
         Assert.False(update.AllowInvites);
         Assert.Null(update.KidsMayJoin);
+        Assert.Null(update.AnnounceSessions);
+        Assert.True(new WatchTogetherSettingsDto().AnnounceSessions);
+        Assert.Contains("\"announceSessions\":true", settings, StringComparison.Ordinal);
         Assert.Contains("\"perPersonText\":\"About 4 Mbps per person at 1080p\"", estimate, StringComparison.Ordinal);
     }
 
@@ -127,5 +130,50 @@ public sealed class WatchTogetherContractTests
             [WatchTogetherControlActions.Play, WatchTogetherControlActions.Pause, WatchTogetherControlActions.Seek, WatchTogetherControlActions.Speed, WatchTogetherControlActions.ChangeTitle]);
         Assert.Equal(["none", "nudge", "seek", "hold"],
             [WatchTogetherAdviceKinds.None, WatchTogetherAdviceKinds.Nudge, WatchTogetherAdviceKinds.Seek, WatchTogetherAdviceKinds.Hold]);
+    }
+
+    [Fact]
+    public void TheAnnouncementEvents_AreTheFiveSessionFactsAndNothingAboutChat()
+    {
+        Assert.Equal(
+            ["watch_together.started", "watch_together.joined", "watch_together.left", "watch_together.playback_changed", "watch_together.ended"],
+            WatchTogetherAnnouncementEvents.All);
+        Assert.All(WatchTogetherAnnouncementEvents.All, id => Assert.StartsWith(WatchTogetherAnnouncementEvents.Prefix, id, StringComparison.Ordinal));
+        Assert.DoesNotContain(WatchTogetherAnnouncementEvents.All, id => id.Contains("chat", StringComparison.OrdinalIgnoreCase) || id.Contains("reaction", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("watch-together-session", WatchTogetherAnnouncementEvents.SubjectType);
+    }
+
+    [Fact]
+    public void TheAnnouncementPayload_UsesSnakeCaseNames_OmitsTheTitleWhenNull_AndHasNoChatField()
+    {
+        var withoutTitle = JsonSerializer.Serialize(new WatchTogetherAnnouncementPayload { SessionId = Guid.Empty, Actor = "Alex", Action = "pause", Members = ["Alex", "Sam"], MemberCount = 2 });
+        var withTitle = JsonSerializer.Serialize(new WatchTogetherAnnouncementPayload { Title = "Dune" });
+
+        Assert.Contains("\"session_id\":", withoutTitle, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"Alex\"", withoutTitle, StringComparison.Ordinal);
+        Assert.Contains("\"action\":\"pause\"", withoutTitle, StringComparison.Ordinal);
+        Assert.Contains("\"members\":[\"Alex\",\"Sam\"]", withoutTitle, StringComparison.Ordinal);
+        Assert.Contains("\"member_count\":2", withoutTitle, StringComparison.Ordinal);
+        Assert.DoesNotContain("title", withoutTitle, StringComparison.Ordinal);
+        Assert.Contains("\"title\":\"Dune\"", withTitle, StringComparison.Ordinal);
+        Assert.DoesNotContain(typeof(WatchTogetherAnnouncementPayload).GetProperties(), property =>
+            property.Name.Contains("Chat", StringComparison.OrdinalIgnoreCase) || property.Name.Contains("Message", StringComparison.OrdinalIgnoreCase) || property.Name.Contains("Reaction", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void TheAnnouncementSettings_UseTheirWireNames_AndTitlesAreOffUntilSaidOtherwise()
+    {
+        var defaults = new WatchTogetherAnnouncementSettingsDto();
+        var json = JsonSerializer.Serialize(new WatchTogetherAnnouncementSettingsDto { AllOff = true, WebhookCount = 2 });
+        var update = JsonSerializer.Deserialize<WatchTogetherAnnouncementSettingsUpdateDto>("""{"allowTitles":true,"approvalHash":"abc"}""")!;
+
+        Assert.False(defaults.AllOff);
+        Assert.False(defaults.AllowTitles);
+        Assert.Contains("\"allOff\":true", json, StringComparison.Ordinal);
+        Assert.Contains("\"allowTitles\":false", json, StringComparison.Ordinal);
+        Assert.Contains("\"webhookCount\":2", json, StringComparison.Ordinal);
+        Assert.True(update.AllowTitles);
+        Assert.Equal("abc", update.ApprovalHash);
+        Assert.Null(update.AllOff);
     }
 }

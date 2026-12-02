@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.WatchTogether;
+using MediaEngine.Application.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MediaEngine.Api.DependencyInjection;
@@ -20,6 +21,9 @@ public static class TuvimaWatchTogetherServiceCollectionExtensions
         services.AddSingleton<IWatchTogetherPresence>(provider => provider.GetRequiredService<WatchTogetherLiveChannel>());
         services.AddSingleton<IWatchTogetherSessionService, WatchTogetherSessionService>();
         services.AddHostedService<WatchTogetherSweepWorker>();
+
+        // What the rooms tell the outside (Notifications and signed webhooks): spec v2 WP7. Lives in the Application module.
+        services.AddTuvimaWatchTogetherAnnouncements();
 
         // Scoped because the title rule is the catalogue's own request-scoped authorization.
         services.AddScoped<IWatchTogetherTitleAccess, CatalogueWatchTogetherTitleAccess>();

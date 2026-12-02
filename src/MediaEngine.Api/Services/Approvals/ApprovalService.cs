@@ -117,6 +117,10 @@ internal sealed class ApprovalService(
         return ApprovalStatementBuilder.ToPreview(ApprovalKinds.Webhook, itemId, statement);
     }
 
+    /// <summary>What to show before Watch Together announcements may name the title being watched.</summary>
+    public ApprovalPreviewResponse PreviewWatchTogetherTitles() =>
+        ApprovalStatementBuilder.ToPreview(ApprovalKinds.WatchTogetherTitles, ApprovalStatementBuilder.WatchTogetherTitlesItemId, ApprovalStatementBuilder.ForWatchTogetherTitles());
+
     // ── Checking and recording ───────────────────────────────────────────────
 
     /// <summary>True when a record for this item already holds exactly this statement.</summary>

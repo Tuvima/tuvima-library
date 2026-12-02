@@ -16631,4 +16631,82 @@
   <data name="WatchTogetherDialog_HostOnlyHelp" xml:space="preserve">
     <value>Everyone else just watches. Off by default: anyone in the room may pause or skip.</value>
   </data>
+  <data name="WatchTogetherAnnouncements_Loading" xml:space="preserve">
+    <value>Loading Watch together settings</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_LoadingMessage" xml:space="preserve">
+    <value>Getting your announcement choices.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_CouldNotLoad" xml:space="preserve">
+    <value>Could not load Watch together settings</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_CouldNotLoadMessage" xml:space="preserve">
+    <value>The Library could not get these settings from the Engine. Try again.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_CouldNotSave" xml:space="preserve">
+    <value>That change could not be saved. Try again.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffNote" xml:space="preserve">
+    <value>Everything outside is off for Watch together. Sessions still work between the people in them.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Title" xml:space="preserve">
+    <value>Announcements</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Description" xml:space="preserve">
+    <value>Tell other places when people watch together, such as a chat channel or an app. They name people only, never what anyone typed.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_NoDestinations" xml:space="preserve">
+    <value>No destinations are set up yet. Add one first:</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_OpenNotifications" xml:space="preserve">
+    <value>Open Notifications</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_SendTo" xml:space="preserve">
+    <value>Send to</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Applications" xml:space="preserve">
+    <value>Applications and webhooks</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ApplicationsNone" xml:space="preserve">
+    <value>No application receives these yet. An application or webhook picks the Watch together events in Integrations.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ApplicationsOne" xml:space="preserve">
+    <value>1 webhook receives these as signed messages.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ApplicationsMany" xml:space="preserve">
+    <value>{0} webhooks receive these as signed messages.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ManageIntegrations" xml:space="preserve">
+    <value>Open Integrations</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Titles" xml:space="preserve">
+    <value>Include what is being watched</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_TitlesHelp" xml:space="preserve">
+    <value>Off by default. When on, announcements also name the film or episode, so anyone who can read them sees what your household watches. You are asked to approve it first.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ChatTitle" xml:space="preserve">
+    <value>Chat</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ChatLine" xml:space="preserve">
+    <value>Chat is part of Tuvima.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffTitle" xml:space="preserve">
+    <value>Turn all off</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffDescription" xml:space="preserve">
+    <value>One switch for every connection Watch together makes outside this Library.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffLabel" xml:space="preserve">
+    <value>Turn all off</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffHelp" xml:space="preserve">
+    <value>Nothing about Watch together goes to Notifications or webhooks while this is on. Sessions between people on this Library keep working.</value>
+  </data>
+  <data name="WatchTogetherSettings_AnnounceSessions" xml:space="preserve">
+    <value>Announce this profile's sessions</value>
+  </data>
+  <data name="WatchTogetherSettings_AnnounceSessionsHelp" xml:space="preserve">
+    <value>On by default. Turn off to keep this Kids profile's Watch together sessions out of the announcements your administrator sends to chat channels and webhooks.</value>
+  </data>
 </root>

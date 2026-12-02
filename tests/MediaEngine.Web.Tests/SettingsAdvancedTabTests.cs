@@ -32,7 +32,7 @@ public sealed class SettingsAdvancedTabTests : AsyncBunitContext
     {
         var playback = SettingsNav.MenuGroups.SelectMany(group => group.Nodes).Single(node => node.Label == "Playback");
         var advanced = playback.Tabs.Single(tab => tab.IsAdvanced);
-        var quality = playback.Tabs.Single(tab => !tab.IsAdvanced);
+        var quality = playback.Tabs.First(tab => !tab.IsAdvanced);
 
         var cut = Render<SettingsPageTabs>(parameters => parameters
             .Add(component => component.Tabs, new[] { advanced, quality })

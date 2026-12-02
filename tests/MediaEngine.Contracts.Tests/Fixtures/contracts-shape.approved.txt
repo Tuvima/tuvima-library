@@ -12807,6 +12807,33 @@ MediaEngine.Contracts.Vault.MediaEngine.Contracts.Vault.VaultViewPreferences
 
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAdviceKinds
 
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEventDto
+  Id: System.String | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Description: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementPayload
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  Actor: System.String | nullability=not-null | accessors=get,init
+  Action: System.String | nullability=nullable | accessors=get,init
+  Reason: System.String | nullability=nullable | accessors=get,init
+  Members: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  MemberCount: System.Int32 | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementSettingsDto
+  AllOff: System.Boolean | nullability=not-null | accessors=get,init
+  AllowTitles: System.Boolean | nullability=not-null | accessors=get,init
+  Events: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEventDto> | nullability=not-null | accessors=get,init
+  WebhookCount: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementSettingsUpdateDto
+  AllOff: System.Boolean? | nullability=nullable | accessors=get,init
+  AllowTitles: System.Boolean? | nullability=nullable | accessors=get,init
+  ApprovalHash: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherBandwidthEstimateDto
   People: System.Int32 | nullability=not-null | accessors=get,init
   Height: System.Int32 | nullability=not-null | accessors=get,init
@@ -12907,10 +12934,12 @@ MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTog
   AllowInvites: System.Boolean | nullability=not-null | accessors=get,init
   KidsMayJoin: System.Boolean | nullability=not-null | accessors=get,init
   IsKidsProfile: System.Boolean | nullability=not-null | accessors=get,init
+  AnnounceSessions: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsUpdateDto
   AllowInvites: System.Boolean? | nullability=nullable | accessors=get,init
   KidsMayJoin: System.Boolean? | nullability=nullable | accessors=get,init
+  AnnounceSessions: System.Boolean? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherStartRequestDto
   AssetId: System.Guid | nullability=not-null | accessors=get,init

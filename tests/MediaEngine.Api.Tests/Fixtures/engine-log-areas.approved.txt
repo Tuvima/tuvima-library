@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 399 logger names
+# 402 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -319,6 +319,9 @@ Playback	MediaEngine.Api.Services.Playback.ScrubPreviewOperationWorker
 Playback	MediaEngine.Api.Services.Playback.ScrubPreviewSettingsService
 Playback	MediaEngine.Api.Services.WatchTogether.WatchTogetherLiveChannel
 Playback	MediaEngine.Api.Services.WatchTogether.WatchTogetherSweepWorker
+Playback	MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementService
+Playback	MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementSettingsSource
+Playback	MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementWorker
 Providers	MediaEngine.Api.Services.Collections.ListImport.Sources.MusicBrainzCollectionSource
 Providers	MediaEngine.Api.Services.Collections.ListImport.Sources.TmdbListSource
 Providers	MediaEngine.Api.Services.EditSession.EditorConfigurationProvider

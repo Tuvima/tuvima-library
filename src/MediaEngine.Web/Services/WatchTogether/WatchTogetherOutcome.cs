@@ -19,6 +19,15 @@ public sealed record WatchTogetherOutcome<T>
 
     public bool Unreachable { get; init; }
 
+    /// <summary>When the Engine asked for an approval first (the plain-words statement), what to show. The caller shows it and repeats the call with the hash.</summary>
+    public MediaEngine.Contracts.Approvals.ApprovalRequiredResponse? Approval { get; init; }
+
+    public static WatchTogetherOutcome<T> NeedsApproval(MediaEngine.Contracts.Approvals.ApprovalRequiredResponse approval) => new()
+    {
+        Approval = approval,
+        Message = "This needs your approval first.",
+    };
+
     public static WatchTogetherOutcome<T> Ok(T value) => new() { Value = value, IsOk = true };
 
     public static WatchTogetherOutcome<T> Refused(string? code, string? message) => new()
