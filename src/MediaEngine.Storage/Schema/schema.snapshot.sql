@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0095 drop_deferred_enrichment_queue).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0096 profile_watch_together_settings).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2338,6 +2338,13 @@ CREATE TABLE profile_view_preferences (
     CHECK ((last_scope_kind = 'profile' AND last_scope_profile_id IS NOT NULL)
         OR (last_scope_kind IS NULL OR last_scope_kind IN ('shared', 'mine'))
            AND last_scope_profile_id IS NULL)
+);
+
+CREATE TABLE profile_watch_together_settings (
+    profile_id    BLOB    NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    allow_invites INTEGER NOT NULL DEFAULT 1 CHECK (allow_invites IN (0, 1)),
+    kids_may_join INTEGER NOT NULL DEFAULT 0 CHECK (kids_may_join IN (0, 1)),
+    updated_at    TEXT    NOT NULL   -- ISO 8601 UTC
 );
 
 CREATE TABLE profile_work_preferences (
