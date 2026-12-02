@@ -2,7 +2,7 @@ using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Storage.Contracts;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class ViewIntakeHelpersTests
 {

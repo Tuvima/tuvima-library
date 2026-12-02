@@ -1,7 +1,7 @@
 using MediaEngine.Application.Libraries;
 
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class FreeSpaceCheckTests
 {

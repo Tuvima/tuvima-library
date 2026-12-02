@@ -75,7 +75,7 @@ public sealed class PersonAndWorkEndpointRouteTests
         // AlbumTrackManifestService in stage 5A; scan both as one surface.
         var endpointSource =
             CollectionSurfaceSource.All()
-            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Collections/AlbumTrackManifestService.cs"))
+            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Collections/AlbumTrackManifestService.cs"))
             + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Providers/Services/AppleAlbumManifestJson.cs"));
         var dtoSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Collections/CollectionGroups.cs"));
 

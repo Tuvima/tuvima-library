@@ -1,7 +1,7 @@
 using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Storage.Contracts;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class DocumentSuggesterTests
 {

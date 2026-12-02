@@ -70,12 +70,18 @@ internal static class CollectionSurfaceSource
 
     public static string Endpoint(string file) => Read("src/MediaEngine.Api/Endpoints/" + file);
 
-    public static string Service(string file) => Read("src/MediaEngine.Api/Services/Collections/" + file);
+    // The collection services moved into the Application module (health pass WP24); the ones that need the request stay in the shell.
+    public static string Service(string file) =>
+        File.Exists(FullPath("src/MediaEngine.Application/Collections/" + file))
+            ? Read("src/MediaEngine.Application/Collections/" + file)
+            : Read("src/MediaEngine.Api/Services/Collections/" + file);
 
     /// <summary>Every route file and every service file the collection routes were split into, as one text.</summary>
     public static string All() =>
         string.Concat(EndpointFiles.Select(Endpoint)) + string.Concat(ServiceFiles.Select(Service));
 
-    private static string Read(string relativePath) =>
-        File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", relativePath)));
+    private static string Read(string relativePath) => File.ReadAllText(FullPath(relativePath));
+
+    private static string FullPath(string relativePath) =>
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", relativePath));
 }

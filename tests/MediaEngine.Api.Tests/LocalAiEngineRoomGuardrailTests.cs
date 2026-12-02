@@ -18,8 +18,8 @@ public sealed partial class LocalAiEngineRoomGuardrailTests
     // The text reader's own service declares and implements the call; it is the engine behind the engine room.
     private static readonly string[] TextReaderServiceFiles =
     [
-        "src/MediaEngine.Api/Services/LocalAssets/Ocr/IOcrService.cs",
-        "src/MediaEngine.Api/Services/LocalAssets/Ocr/OcrService.cs",
+        "src/MediaEngine.Application/LocalAssets/Ocr/IOcrService.cs",
+        "src/MediaEngine.Application/LocalAssets/Ocr/OcrService.cs",
     ];
 
     [Fact]

@@ -1,7 +1,7 @@
 using MediaEngine.Application.Libraries;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class RecycleBinRetentionTests : IDisposable
 {

@@ -72,7 +72,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
         ["src/MediaEngine.Api/Program.cs"] = "Registration only.",
         ["src/MediaEngine.Api/Services/FolderHealthService.cs"] = "Folder health events carry a path; classified by path.",
         ["src/MediaEngine.Api/Services/IngestionQueueProgressService.cs"] = "Counts only; the queue query leaves Vault files out.",
-        ["src/MediaEngine.Api/Services/Libraries/LibraryItemDeletionService.cs"] = "Deletion events carry ids and a path; classified.",
+        ["src/MediaEngine.Application/Libraries/LibraryItemDeletionService.cs"] = "Deletion events carry ids and a path; classified.",
         ["src/MediaEngine.Api/Services/LibraryReconciliationService.cs"] = "Reconciliation cleans Vault assets quietly and never counts them.",
         ["src/MediaEngine.Api/Services/ProviderActivityBroadcastService.cs"] = "Provider activity; no media.",
         ["src/MediaEngine.Api/Services/ProviderHealthMonitorService.cs"] = "Provider health; no media.",

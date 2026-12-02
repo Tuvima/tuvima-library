@@ -7,7 +7,7 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class AlbumTrackManifestRepairTests
 {
