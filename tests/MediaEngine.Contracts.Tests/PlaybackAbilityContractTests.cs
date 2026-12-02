@@ -58,7 +58,9 @@ public sealed class PlaybackAbilityContractTests
     {
         using var converted = JsonDocument.Parse(JsonSerializer.Serialize(new PlaybackPathDto
         {
-            ToneMapped = true, ToneMapRanOn = PlaybackEncodePlaces.Processor, ToneMapWarning = "Slow",
+            ToneMapped = true,
+            ToneMapRanOn = PlaybackEncodePlaces.Processor,
+            ToneMapWarning = "Slow",
         }));
         using var plain = JsonDocument.Parse(JsonSerializer.Serialize(new PlaybackPathDto()));
 
