@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1300 registrations
+# 1301 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -930,6 +930,7 @@ Singleton MediaEngine.Ingestion.Contracts.IMetadataTagger -> MediaEngine.Ingesti
 Singleton MediaEngine.Ingestion.Contracts.INfoSidecarWriter -> MediaEngine.Ingestion.Services.NfoSidecarWriter
 Singleton MediaEngine.Ingestion.Contracts.ISourceMutationPolicyGate -> MediaEngine.Ingestion.SourceMutationPolicyGate
 Singleton MediaEngine.Ingestion.Contracts.IVideoLibraryReader -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton MediaEngine.Ingestion.Contracts.IVideoVersionFileObserver -> MediaEngine.Ingestion.Contracts.NoVideoVersionFileObserver
 Singleton MediaEngine.Ingestion.DebounceQueue -> MediaEngine.Ingestion.DebounceQueue
 Singleton MediaEngine.Ingestion.Extras.ExtrasConfigurationProvider -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
 Singleton MediaEngine.Ingestion.IngestionEngine -> MediaEngine.Ingestion.IngestionEngine
