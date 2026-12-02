@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 394 logger names
+# 399 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -92,6 +92,8 @@ Ingestion	MediaEngine.Ingestion.VideoMetadataTagger
 Ingestion	MediaEngine.Ingestion.Videos.VideoLibraryReader
 Ingestion	MediaEngine.Storage.LibraryItemDeletionRepository
 Ingestion	MediaEngine.Storage.Services.WorkIdentityReconciliationService
+Network	MediaEngine.Api.Services.LiveTv.TunerDiscoveryService
+Network	MediaEngine.Api.Services.LiveTv.UdpTunerDiscoveryTransport
 Network	MediaEngine.Api.Services.Networking.LocalDiscoveryHostedService
 Network	MediaEngine.Api.Services.Networking.NatPmpRouterPortMapper
 Network	MediaEngine.Api.Services.Networking.NetworkDiagnosticsService
@@ -167,6 +169,9 @@ Other	MediaEngine.Api.Services.Libraries.FolderKindChangeService
 Other	MediaEngine.Api.Services.Libraries.HeldSubtitleExporter
 Other	MediaEngine.Api.Services.Libraries.Moves.MoveOwnedFileCleaner
 Other	MediaEngine.Api.Services.Libraries.RecycleBinRetentionHostedService
+Other	MediaEngine.Api.Services.LiveTv.LiveTvRefreshOperationWorker
+Other	MediaEngine.Api.Services.LiveTv.LiveTvRefreshScheduler
+Other	MediaEngine.Api.Services.LiveTv.LiveTvRefreshService
 Other	MediaEngine.Api.Services.LiveUpdateSender
 Other	MediaEngine.Api.Services.LocalAssets.DocumentTextReadOperationWorker
 Other	MediaEngine.Api.Services.LocalAssets.DocumentTextReadService
