@@ -56,7 +56,7 @@ public sealed class ItemEndpointRouteTests
     [Fact]
     public void ItemCanonicalEndpoints_AreGenericItemEndpointsUnderLibraryItems()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"));
+        var source = ConnectionPointSource();
 
         Assert.Contains("public static partial class ItemCanonicalEndpoints", source, StringComparison.Ordinal);
         Assert.Contains("MapItemCanonicalEndpoints", source, StringComparison.Ordinal);
@@ -70,14 +70,14 @@ public sealed class ItemEndpointRouteTests
         Assert.Contains("group.MapPost(\"/{entityId:guid}/retail-match\", async (", source, StringComparison.Ordinal);
         Assert.Contains("group.MapPost(\"/{entityId:guid}/wikidata-match\", async (", source, StringComparison.Ordinal);
         Assert.Contains("expected_identity_revision", File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Matching/MatchingDtos.cs")), StringComparison.Ordinal);
-        Assert.Contains("IsGenericTvChildPolicy(policy)", File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.RetailMatch.cs")), StringComparison.Ordinal);
+        Assert.Contains("IsGenericTvChildPolicy(policy)", File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Matching/RetailMatchWriter.Core.cs")), StringComparison.Ordinal);
     }
 
     [Fact]
     public void ARetailMatchTheEditorSaves_PinsTheAssetTheIdentityTargetAndTheWorkItSavedTo()
     {
         // A scan reads the pin on whichever of these it looks at, so a match a person applied is kept on all of them (universal editor v5, D8).
-        var route = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.RetailMatch.cs"));
+        var route = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Matching/RetailMatchWriter.Core.cs"));
 
         Assert.Contains("new[] { identityTarget, context.AssetId, lineage.TargetForSelfScope }", route, StringComparison.Ordinal);
         Assert.Contains("ClaimKey = MetadataFieldConstants.MatchPinned", route, StringComparison.Ordinal);
@@ -86,7 +86,7 @@ public sealed class ItemEndpointRouteTests
     [Fact]
     public void ItemEditorEndpoints_ResolveCurrentMediaAssetOrWorkTargets()
     {
-        var canonical = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"));
+        var canonical = ServiceSource();
         var canonicalData = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ItemCanonicalRepository.cs"));
 
         Assert.Contains("ResolveWorkAssetContextAsync", canonical, StringComparison.Ordinal);
@@ -98,7 +98,7 @@ public sealed class ItemEndpointRouteTests
     [Fact]
     public void ItemCanonicalEndpoints_RouteManualWritesByLineageScope()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"));
+        var source = ServiceSource();
         var canonicalData = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ItemCanonicalRepository.cs"));
 
         Assert.Contains("IWorkRepository workRepo", source, StringComparison.Ordinal);
@@ -111,7 +111,8 @@ public sealed class ItemEndpointRouteTests
     [Fact]
     public void ItemCanonicalEndpoints_UseTypedDataServiceInsteadOfDirectDatabaseAccess()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"));
+        var source = ServiceSource();
+        var endpoints = ConnectionPointSource();
 
         // ClearStaleIdsAsync (the caller of itemCanonicalData.DeleteIdentityArtifactsAsync) was
         // extracted into CanonicalCandidateBuilder as part of Stage 5A wave 2 (packet f2, Job 3
@@ -127,6 +128,9 @@ public sealed class ItemEndpointRouteTests
         Assert.DoesNotContain("IDatabaseConnection", source, StringComparison.Ordinal);
         Assert.DoesNotContain("CreateConnection", source, StringComparison.Ordinal);
         Assert.DoesNotContain("GuidSql", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("IDatabaseConnection", endpoints, StringComparison.Ordinal);
+        Assert.DoesNotContain("CreateConnection", endpoints, StringComparison.Ordinal);
+        Assert.DoesNotContain("GuidSql", endpoints, StringComparison.Ordinal);
         Assert.DoesNotContain("IDatabaseConnection", candidateBuilder, StringComparison.Ordinal);
         Assert.DoesNotContain("CreateConnection", candidateBuilder, StringComparison.Ordinal);
         Assert.DoesNotContain("GuidSql", candidateBuilder, StringComparison.Ordinal);
@@ -135,7 +139,7 @@ public sealed class ItemEndpointRouteTests
     [Fact]
     public void ItemCanonicalEndpoints_SupportRetailAndWikidataSearchModes()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"));
+        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ItemCanonical/ItemCanonicalSearchService.cs"));
         var models = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Matching/MatchingDtos.cs"));
 
         Assert.Contains("SearchMode", models, StringComparison.Ordinal);
@@ -149,7 +153,7 @@ public sealed class ItemEndpointRouteTests
     [Fact]
     public void ItemCanonicalEndpoints_ManualWikidataReplacementQueuesAssetEnrichment()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"));
+        var source = ServiceSource();
 
         Assert.DoesNotContain("pipeline.RunSynchronousAsync(new HarvestRequest", source, StringComparison.Ordinal);
         Assert.Contains("await pipeline.EnqueueAsync(new HarvestRequest", source, StringComparison.Ordinal);
@@ -162,9 +166,9 @@ public sealed class ItemEndpointRouteTests
     [Fact]
     public void ItemCanonicalEndpoints_WikidataReplacementAppliesAcceptedCanonicalCandidateFields()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"));
+        // The Wikidata match action lives in ItemWikidataMatchService; the connection point only calls it.
         var contracts = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Matching/MatchingDtos.cs"));
-        var route = source[source.IndexOf("/{entityId:guid}/wikidata-match", StringComparison.Ordinal)..];
+        var route = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ItemCanonical/ItemWikidataMatchService.cs"));
 
         Assert.Contains("AcceptedSuggestedKeys", contracts, StringComparison.Ordinal);
         Assert.Contains("SuggestedFields", contracts, StringComparison.Ordinal);
@@ -180,7 +184,7 @@ public sealed class ItemEndpointRouteTests
     public void ItemCanonicalEndpoints_RetailReplacementQueuesBeforeOptionalProviderSideEffects()
     {
         // The retail-match write (shared by the route and the edit session) lives in its own file.
-        var retailRoute = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.RetailMatch.cs"));
+        var retailRoute = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Matching/RetailMatchWriter.Core.cs"));
 
         var enqueueIndex = retailRoute.IndexOf("await pipeline.EnqueueAsync", StringComparison.Ordinal);
         var artworkIndex = retailRoute.IndexOf("ReplaceProviderArtworkAsync", StringComparison.Ordinal);
@@ -191,6 +195,20 @@ public sealed class ItemEndpointRouteTests
         Assert.True(enqueueIndex < manifestIndex);
         Assert.Contains("IdentityRevision", retailRoute, StringComparison.Ordinal);
     }
+
+    // The item connection point is three files (ItemCanonicalEndpoints*.cs); its work is in the item services (health pass WP19 file 3).
+    private static string ConnectionPointSource() => string.Join(
+        "\n",
+        Directory.GetFiles(Path.GetDirectoryName(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"))!, "ItemCanonicalEndpoints*.cs")
+            .Select(File.ReadAllText));
+
+    // The item services, the one retail-match write path and the scope rules they use.
+    private static string ServiceSource() => string.Join(
+        "\n",
+        Directory.GetFiles(Path.GetDirectoryName(GetRepoFilePath(@"src/MediaEngine.Api/Services/ItemCanonical/ItemCanonicalOutcome.cs"))!, "*.cs")
+            .Concat(Directory.GetFiles(Path.GetDirectoryName(GetRepoFilePath(@"src/MediaEngine.Api/Services/Matching/RetailMatchWriter.cs"))!, "RetailMatchWriter*.cs"))
+            .Append(GetRepoFilePath(@"src/MediaEngine.Api/Services/Canonical/CanonicalTargetPolicies.cs"))
+            .Select(File.ReadAllText));
 
     private static string GetRepoFilePath(
         string relativePath,

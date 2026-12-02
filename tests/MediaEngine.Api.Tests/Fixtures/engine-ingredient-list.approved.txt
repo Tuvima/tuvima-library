@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1189 registrations
+# 1197 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -217,6 +217,14 @@ Singleton MediaEngine.Api.Services.IngestionQueueProgressService -> MediaEngine.
 Singleton MediaEngine.Api.Services.InitialSweepCommandService -> MediaEngine.Api.Services.InitialSweepCommandService
 Scoped    MediaEngine.Api.Services.IntegrationHealthService -> MediaEngine.Api.Services.IntegrationHealthService
 Singleton MediaEngine.Api.Services.InteractiveRequestTracker -> MediaEngine.Api.Services.InteractiveRequestTracker
+Scoped    MediaEngine.Api.Services.ItemCanonical.ItemCanonicalApplyService -> MediaEngine.Api.Services.ItemCanonical.ItemCanonicalApplyService
+Scoped    MediaEngine.Api.Services.ItemCanonical.ItemCanonicalSearchService -> MediaEngine.Api.Services.ItemCanonical.ItemCanonicalSearchService
+Scoped    MediaEngine.Api.Services.ItemCanonical.ItemDisplayPreferenceService -> MediaEngine.Api.Services.ItemCanonical.ItemDisplayPreferenceService
+Scoped    MediaEngine.Api.Services.ItemCanonical.ItemPreferenceService -> MediaEngine.Api.Services.ItemCanonical.ItemPreferenceService
+Scoped    MediaEngine.Api.Services.ItemCanonical.ItemRetailMatchMovePreviewService -> MediaEngine.Api.Services.ItemCanonical.ItemRetailMatchMovePreviewService
+Scoped    MediaEngine.Api.Services.ItemCanonical.ItemVideoOrderService -> MediaEngine.Api.Services.ItemCanonical.ItemVideoOrderService
+Scoped    MediaEngine.Api.Services.ItemCanonical.ItemVideoSeriesService -> MediaEngine.Api.Services.ItemCanonical.ItemVideoSeriesService
+Scoped    MediaEngine.Api.Services.ItemCanonical.ItemWikidataMatchService -> MediaEngine.Api.Services.ItemCanonical.ItemWikidataMatchService
 Singleton MediaEngine.Api.Services.Libraries.ExcludedFileService -> MediaEngine.Api.Services.Libraries.ExcludedFileService
 Singleton MediaEngine.Api.Services.Libraries.FolderFirstCheckService -> MediaEngine.Api.Services.Libraries.FolderFirstCheckService
 Singleton MediaEngine.Api.Services.Libraries.FolderJobService -> MediaEngine.Api.Services.Libraries.FolderJobService
