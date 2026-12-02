@@ -339,6 +339,8 @@ public sealed class DatabaseStartupSafetyTests
             ("internet_radio_favourites", "profile_id"),
             ("profile_radio_settings", "profile_id"),
             ("song_fingerprints", "work_id"),
+            ("media_versions", "id"),
+            ("media_versions", "asset_id"),
             ("item_extra_groups", "id"),
             ("item_extra_tag_links", "extra_id"),
             ("item_extra_tag_links", "tag_id"),

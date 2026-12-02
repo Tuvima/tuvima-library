@@ -1,0 +1,25 @@
+{
+  "_comment": "Automatic mobile versions of films (spec mobile-versions-of-films). The container default is the same as the shipped default: on, 1 AM to 5 AM every night, not when idle, half of the measured speed. Change it in Settings > Playback > Mobile versions.",
+  "enabled": true,
+  "active_hours": [
+    { "day": "sunday", "hours": [1, 2, 3, 4] },
+    { "day": "monday", "hours": [1, 2, 3, 4] },
+    { "day": "tuesday", "hours": [1, 2, 3, 4] },
+    { "day": "wednesday", "hours": [1, 2, 3, 4] },
+    { "day": "thursday", "hours": [1, 2, 3, 4] },
+    { "day": "friday", "hours": [1, 2, 3, 4] },
+    { "day": "saturday", "hours": [1, 2, 3, 4] }
+  ],
+  "also_when_idle": false,
+  "paused_until": null,
+  "paused_until_resumed": false,
+  "background_slot_share": 0.5,
+  "high": { "enabled": false, "filters": [] },
+  "cleanup": {
+    "unused_days": 30,
+    "storage_percent_to_remove": 90,
+    "warn_percent": 85,
+    "target_percent": 80,
+    "warn_days_before": 3
+  }
+}
