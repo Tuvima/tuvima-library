@@ -4,6 +4,7 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
@@ -76,6 +77,7 @@ public static class PlaybackEndpoints
             PlaybackCapabilitiesService playback,
             BrowserPlaybackAbilityRegistryService browserAbilities,
             VideoOptionsService videoOptions,
+            PlayerConvenienceService conveniences,
             PlaybackTelemetryLifecycleService lifecycle,
             ILoggerFactory loggerFactory,
             CancellationToken ct) =>
@@ -111,6 +113,12 @@ public static class PlaybackEndpoints
             if (manifest?.DirectStreamUrl is { } streamUrl)
             {
                 manifest = manifest with { DirectStreamUrl = "/api/v1" + streamUrl };
+            }
+
+            if (manifest is not null)
+            {
+                // Plain words for every track, the person's own track names and the separate audio files beside the video (spec player-conveniences D6, D7).
+                manifest = await conveniences.DecorateAsync(manifest, profileId, ct);
             }
 
             if (manifest is not null)

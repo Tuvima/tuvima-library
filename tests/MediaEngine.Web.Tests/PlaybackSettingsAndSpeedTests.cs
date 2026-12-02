@@ -902,14 +902,14 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
         var cut = await OpenVideoGearAsync();
 
         await cut.Find("[data-psp-row='skip-back'] select").ChangeAsync(new ChangeEventArgs { Value = "15" });
-        await cut.Find("[data-psp-row='skip-forward'] select").ChangeAsync(new ChangeEventArgs { Value = "90" });
+        await cut.Find("[data-psp-row='skip-forward'] select").ChangeAsync(new ChangeEventArgs { Value = "60" });
 
         cut.WaitForAssertion(() => Assert.Equal(2, saved.Count));
         Assert.Equal(profile, saved[^1].ProfileId);
         Assert.Equal(15, saved[^1].Watching.SkipBackSeconds);
-        Assert.Equal(90, saved[^1].Watching.SkipForwardSeconds);
+        Assert.Equal(60, saved[^1].Watching.SkipForwardSeconds);
         Assert.Equal(15, playback.SkipBackSeconds);
-        Assert.Equal(90, playback.SkipForwardSeconds);
+        Assert.Equal(60, playback.SkipForwardSeconds);
     }
 
     [Fact]

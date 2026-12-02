@@ -1,0 +1,61 @@
+.asc {
+    border-top: 1px solid var(--playback-hairline, var(--tl-border));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+}
+
+.asc__timing {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.asc__label {
+    color: var(--playback-text);
+    font: 500 14px/1.45 var(--font-ui);
+}
+
+.asc__value {
+    color: var(--playback-text-muted, var(--playback-text));
+    font: 400 14px/1.45 var(--font-ui);
+    min-width: 8.5em;
+    text-align: center;
+}
+
+.asc ::deep .asc__step,
+.asc ::deep .asc__link {
+    background: transparent;
+    border: 1px solid var(--playback-hairline, var(--tl-border));
+    border-radius: 6px;
+    color: var(--playback-text);
+    cursor: pointer;
+    font: 400 14px/1.45 var(--font-ui);
+    min-height: 32px;
+    padding: 4px 12px;
+}
+
+.asc ::deep .asc__link {
+    border-color: transparent;
+    text-decoration: underline;
+}
+
+.asc__message {
+    color: var(--playback-text-muted, var(--playback-text));
+    font: 400 13px/1.45 var(--font-ui);
+    margin: 0;
+}
+
+.asc__rename {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.asc__rename-actions {
+    display: flex;
+    gap: 8px;
+}
