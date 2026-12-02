@@ -184,7 +184,8 @@ public sealed class QueryTextAllowListGuardrailTests
     public void PlaybackHoldsNoQueryText()
     {
         var holding = FilesHoldingQueryText()
-            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Playback/", StringComparison.Ordinal))
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Playback/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/Playback/", StringComparison.Ordinal))
             .ToList();
 
         Assert.True(holding.Count == 0, "Playback reads call read blueprints in src/MediaEngine.Storage/Playback:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
@@ -300,7 +301,8 @@ public sealed class QueryTextAllowListGuardrailTests
     public void ReadingHoldsNoQueryText()
     {
         var holding = FilesHoldingQueryText()
-            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Reading/", StringComparison.Ordinal))
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Reading/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/Reading/", StringComparison.Ordinal))
             .ToList();
 
         Assert.True(holding.Count == 0, "Reading reads call blueprints in src/MediaEngine.Storage/Reading:" + Environment.NewLine + string.Join(Environment.NewLine, holding));

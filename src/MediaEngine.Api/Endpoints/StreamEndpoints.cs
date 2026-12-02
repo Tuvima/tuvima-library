@@ -1,10 +1,10 @@
 using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Application.Artwork;
 using MediaEngine.Application.Details;
+using MediaEngine.Application.Playback;
 using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;

@@ -11,22 +11,22 @@ namespace MediaEngine.Api.Tests;
 public sealed class ReadingBlueprintPinTests
 {
     [Theory]
-    [InlineData("ReaderTitleService.cs", "ReaderTitleReadRepository.QueryTopLineFacts(connection, assetId, ct)")]
-    [InlineData("ReaderNextIssueService.cs", "ReaderNextIssueReadRepository.QueryOwningWork(connection, assetId, ct)")]
-    [InlineData("ReaderNextIssueService.cs", "ReaderNextIssueReadRepository.QueryOwnedMembers(connection, collectionId, ct)")]
+    [InlineData("MediaEngine.Application/Reading/ReaderTitleService.cs", "ReaderTitleReadRepository.QueryTopLineFacts(connection, assetId, ct)")]
+    [InlineData("MediaEngine.Api/Services/Reading/ReaderNextIssueService.cs", "ReaderNextIssueReadRepository.QueryOwningWork(connection, assetId, ct)")]
+    [InlineData("MediaEngine.Api/Services/Reading/ReaderNextIssueService.cs", "ReaderNextIssueReadRepository.QueryOwnedMembers(connection, collectionId, ct)")]
     public void TheReadingShells_HandTheMovedQueriesTheSameArguments_AsTheQueriesTheyReplaced(string file, string call)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Reading", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", file));
 
         Assert.Contains(call, Squash(source), StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("ReaderTitleService.cs")]
-    [InlineData("ReaderNextIssueService.cs")]
+    [InlineData("MediaEngine.Application/Reading/ReaderTitleService.cs")]
+    [InlineData("MediaEngine.Api/Services/Reading/ReaderNextIssueService.cs")]
     public void TheReadingShells_HoldNoQueryText_AndDoNotUseDapperDirectly(string file)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Reading", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", file));
 
         Assert.DoesNotContain("using Dapper;", source, StringComparison.Ordinal);
         Assert.DoesNotContain("CommandDefinition", source, StringComparison.Ordinal);
@@ -46,7 +46,7 @@ public sealed class ReadingBlueprintPinTests
     [Fact]
     public void TheTitleShell_OpensOneConnectionAndPicksTheTopLineWordsItself_AsBeforeTheMove()
     {
-        var source = Squash(File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Reading", "ReaderTitleService.cs")));
+        var source = Squash(File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "Reading", "ReaderTitleService.cs")));
 
         Assert.Contains("using var connection = database.CreateConnection(); var rows = ReaderTitleReadRepository.QueryTopLineFacts(", source, StringComparison.Ordinal);
         Assert.Contains("rows.FirstOrDefault(r => r.Key == key && !string.IsNullOrWhiteSpace(r.Value)).Value?.Trim()", source, StringComparison.Ordinal);

@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Models;
 
 namespace MediaEngine.Api.Tests;
@@ -11,7 +11,7 @@ public sealed class EmbeddedSubtitleTrackTests
     [Fact]
     public void TwoEnglishTextTracksAreBothListedWithTheirOwnNamesAndAReadableAddress()
     {
-        var tracks = PlaybackCapabilitiesService.BuildEmbeddedSubtitleTracks(Asset,
+        var tracks = PlaybackStreamFacts.BuildEmbeddedSubtitleTracks(Asset,
         [
             new EmbeddedSubtitleStream(3, "subrip", "eng", false, false, "English"),
             new EmbeddedSubtitleStream(4, "subrip", "eng", false, false, "SDH"),
@@ -30,7 +30,7 @@ public sealed class EmbeddedSubtitleTrackTests
     [Fact]
     public void APictureTrackIsListedButHasNoTextAddressSoItCanOnlyBeBurnedIn()
     {
-        var tracks = PlaybackCapabilitiesService.BuildEmbeddedSubtitleTracks(Asset,
+        var tracks = PlaybackStreamFacts.BuildEmbeddedSubtitleTracks(Asset,
         [
             new EmbeddedSubtitleStream(5, "hdmv_pgs_subtitle", "eng", false, false),
             new EmbeddedSubtitleStream(6, "dvd_subtitle", "fra", true, false),
@@ -44,7 +44,7 @@ public sealed class EmbeddedSubtitleTrackTests
     [Fact]
     public void ATrackWithoutANameIsNamedByItsLanguageAndTheHearingImpairedFlagIsKept()
     {
-        var tracks = PlaybackCapabilitiesService.BuildEmbeddedSubtitleTracks(Asset,
+        var tracks = PlaybackStreamFacts.BuildEmbeddedSubtitleTracks(Asset,
             [new EmbeddedSubtitleStream(2, "ass", "eng", false, true)]);
 
         Assert.Equal("Subtitles (ENG)", tracks[0].DisplayName);

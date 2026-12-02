@@ -5,7 +5,6 @@ using System.Text.Json.Nodes;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;

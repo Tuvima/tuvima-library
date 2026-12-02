@@ -9,6 +9,8 @@ public sealed class PlayerEndpointRouteTests
         var routeBuilderSource = File.ReadAllText(GetRepoFilePath("src/MediaEngine.Api/DependencyInjection/ApiEndpointRouteBuilderExtensions.cs"));
         var playbackRegistrations = File.ReadAllText(GetRepoFilePath(
             "src/MediaEngine.Api/DependencyInjection/TuvimaPlaybackServiceCollectionExtensions.cs"));
+        var playbackAreaRegistrations = File.ReadAllText(GetRepoFilePath(
+            "src/MediaEngine.Application/DependencyInjection/TuvimaPlaybackAreaServiceCollectionExtensions.cs"));
 
         Assert.Contains("app.MapPlayerEndpoints();", routeBuilderSource, StringComparison.Ordinal);
         Assert.Contains("services.AddSingleton<PlayerSessionRepository>();", playbackRegistrations, StringComparison.Ordinal);
@@ -16,7 +18,7 @@ public sealed class PlayerEndpointRouteTests
         Assert.Contains("services.AddSingleton<MusicPlayStatsRepository>();", playbackRegistrations, StringComparison.Ordinal);
         Assert.Contains("services.AddSingleton<AudiobookBookmarkRepository>();", playbackRegistrations, StringComparison.Ordinal);
         Assert.Contains("services.AddSingleton<AudiobookChapterTitleOverrideRepository>();", playbackRegistrations, StringComparison.Ordinal);
-        Assert.Contains("services.AddSingleton<AudiobookChapterNamingService>();", playbackRegistrations, StringComparison.Ordinal);
+        Assert.Contains("services.AddSingleton<AudiobookChapterNamingService>();", playbackAreaRegistrations, StringComparison.Ordinal);
         Assert.Contains("services.AddSingleton<PlayerService>();", playbackRegistrations, StringComparison.Ordinal);
         Assert.Contains("app.MapGroup(\"/api/v1/player\")", endpointSource, StringComparison.Ordinal);
         Assert.Contains("group.MapGet(\"/state\"", endpointSource, StringComparison.Ordinal);

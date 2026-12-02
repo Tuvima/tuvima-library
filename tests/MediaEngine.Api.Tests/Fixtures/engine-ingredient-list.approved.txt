@@ -154,42 +154,18 @@ Singleton MediaEngine.Api.Services.Notifications.NotificationSettingsAccessor ->
 Singleton MediaEngine.Api.Services.Notifications.NotificationSummaryService -> MediaEngine.Api.Services.Notifications.NotificationSummaryService
 Singleton MediaEngine.Api.Services.Notifications.SavedChannelService -> MediaEngine.Api.Services.Notifications.SavedChannelService
 Singleton MediaEngine.Api.Services.Notifications.SignInWatcher -> MediaEngine.Api.Services.Notifications.SignInWatcher
-Singleton MediaEngine.Api.Services.Playback.AdaptiveHlsCleanupService -> MediaEngine.Api.Services.Playback.AdaptiveHlsCleanupService
-Singleton MediaEngine.Api.Services.Playback.AdaptiveHlsService -> MediaEngine.Api.Services.Playback.AdaptiveHlsService
-Singleton MediaEngine.Api.Services.Playback.AudiobookChapterNamingService -> MediaEngine.Api.Services.Playback.AudiobookChapterNamingService
-Singleton MediaEngine.Api.Services.Playback.BookmarkClosenessProvider -> MediaEngine.Api.Services.Playback.BookmarkClosenessProvider
-Singleton MediaEngine.Api.Services.Playback.BookmarkFrameCache -> MediaEngine.Api.Services.Playback.BookmarkFrameCache
-Singleton MediaEngine.Api.Services.Playback.BookmarkFrameService -> MediaEngine.Api.Services.Playback.BookmarkFrameService
 Singleton MediaEngine.Api.Services.Playback.BookmarkSetService -> MediaEngine.Api.Services.Playback.BookmarkSetService
-Singleton MediaEngine.Api.Services.Playback.BrowserPlaybackAbilityRegistryService -> MediaEngine.Api.Services.Playback.BrowserPlaybackAbilityRegistryService
 Singleton MediaEngine.Api.Services.Playback.CastAccessGrantService -> factory in MediaEngine.Api.DependencyInjection.TuvimaPlaybackServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.Playback.CastSessionService -> MediaEngine.Api.Services.Playback.CastSessionService
-Scoped    MediaEngine.Api.Services.Playback.DeviceDownloadService -> MediaEngine.Api.Services.Playback.DeviceDownloadService
 Scoped    MediaEngine.Api.Services.Playback.EditorBookmarkOverviewService -> MediaEngine.Api.Services.Playback.EditorBookmarkOverviewService
 Singleton MediaEngine.Api.Services.Playback.EditorBookmarksService -> MediaEngine.Api.Services.Playback.EditorBookmarksService
-Singleton MediaEngine.Api.Services.Playback.EncodeQueueService -> MediaEngine.Api.Services.Playback.EncodeQueueService
-Singleton MediaEngine.Api.Services.Playback.EncodeSlotGate -> factory in MediaEngine.Api.DependencyInjection.TuvimaPlaybackServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.Playback.HlsAccessGrantService -> MediaEngine.Api.Services.Playback.HlsAccessGrantService
 Scoped    MediaEngine.Api.Services.Playback.ICastAssetAuthorizer -> MediaEngine.Api.Services.Playback.CatalogueCastAssetAuthorizer
-Singleton MediaEngine.Api.Services.Playback.ICompanionSessionService -> MediaEngine.Api.Services.Playback.CompanionSessionService
-Singleton MediaEngine.Api.Services.Playback.IEncodeLoadSampler -> MediaEngine.Api.Services.Playback.FfmpegProcessLoadSampler
-Scoped    MediaEngine.Api.Services.Playback.IPhotoDownloadAccess -> MediaEngine.Api.Services.Playback.ViewPhotoDownloadAccess
-Singleton MediaEngine.Api.Services.Playback.IPlayingNowNames -> MediaEngine.Api.Services.Playback.PlayingNowNames
-Singleton MediaEngine.Api.Services.Playback.ITranscodeActivitySignal -> MediaEngine.Api.Services.Playback.TranscodeActivitySignal
 Singleton MediaEngine.Api.Services.Playback.PageBookmarkSetService -> MediaEngine.Api.Services.Playback.PageBookmarkSetService
-Singleton MediaEngine.Api.Services.Playback.PlaybackActivityRegistry -> MediaEngine.Api.Services.Playback.PlaybackActivityRegistry
 Singleton MediaEngine.Api.Services.Playback.PlaybackCapabilitiesService -> MediaEngine.Api.Services.Playback.PlaybackCapabilitiesService
-Singleton MediaEngine.Api.Services.Playback.PlaybackCapacityBenchmark -> MediaEngine.Api.Services.Playback.PlaybackCapacityBenchmark
 Singleton MediaEngine.Api.Services.Playback.PlaybackTelemetryLifecycleService -> MediaEngine.Api.Services.Playback.PlaybackTelemetryLifecycleService
-Singleton MediaEngine.Api.Services.Playback.PlayerBookmarkVisibility -> MediaEngine.Api.Services.Playback.PlayerBookmarkVisibility
 Singleton MediaEngine.Api.Services.Playback.PlayerService -> MediaEngine.Api.Services.Playback.PlayerService
-Singleton MediaEngine.Api.Services.Playback.PlayingNowReadService -> MediaEngine.Api.Services.Playback.PlayingNowReadService
 Singleton MediaEngine.Api.Services.Playback.ReaderBookmarkSetService -> MediaEngine.Api.Services.Playback.ReaderBookmarkSetService
-Singleton MediaEngine.Api.Services.Playback.ScrubPreviewCache -> MediaEngine.Api.Services.Playback.ScrubPreviewCache
-Singleton MediaEngine.Api.Services.Playback.ScrubPreviewGenerator -> MediaEngine.Api.Services.Playback.ScrubPreviewGenerator
-Singleton MediaEngine.Api.Services.Playback.ScrubPreviewQueue -> MediaEngine.Api.Services.Playback.ScrubPreviewQueue
-Singleton MediaEngine.Api.Services.Playback.ScrubPreviewSettingsService -> MediaEngine.Api.Services.Playback.ScrubPreviewSettingsService
-Singleton MediaEngine.Api.Services.Playback.VideoOptionsService -> MediaEngine.Api.Services.Playback.VideoOptionsService
 Singleton MediaEngine.Api.Services.Plugins.AiFeatures.AiFeatureRetractionService -> MediaEngine.Api.Services.Plugins.AiFeatures.AiFeatureRetractionService
 Singleton MediaEngine.Api.Services.Plugins.ApplicationServices.IPluginApplicationOperation -> MediaEngine.Api.Services.Plugins.ApplicationServices.FandomLoreDiscoveryOperation
 Singleton MediaEngine.Api.Services.Plugins.ApplicationServices.IPluginApplicationPermissionAvailability -> factory in MediaEngine.Api.DependencyInjection.PluginApplicationServiceCollectionExtensions
@@ -255,10 +231,7 @@ Scoped    MediaEngine.Api.Services.ProfileNoticeService -> MediaEngine.Api.Servi
 Singleton MediaEngine.Api.Services.ProviderCredentialService -> MediaEngine.Api.Services.ProviderCredentialService
 Singleton MediaEngine.Api.Services.ProviderHealthMonitorService -> MediaEngine.Api.Services.ProviderHealthMonitorService
 Scoped    MediaEngine.Api.Services.ReadServices.CharacterCreditSpoilerFilter -> MediaEngine.Api.Services.ReadServices.CharacterCreditSpoilerFilter
-Singleton MediaEngine.Api.Services.Reading.IComicPageService -> MediaEngine.Api.Services.Reading.ComicPageService
 Scoped    MediaEngine.Api.Services.Reading.IReaderNextIssueService -> MediaEngine.Api.Services.Reading.ReaderNextIssueService
-Singleton MediaEngine.Api.Services.Reading.IReaderTitleService -> MediaEngine.Api.Services.Reading.ReaderTitleService
-Singleton MediaEngine.Api.Services.Reading.ReaderConfigurationProvider -> MediaEngine.Api.Services.Reading.ReaderConfigurationProvider
 Singleton MediaEngine.Api.Services.ScheduledTasks.IScheduledTaskDescriptorSource -> factory in MediaEngine.Api.DependencyInjection.TuvimaPluginServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.ScheduledTasks.IScheduledTaskDescriptorSource -> factory in MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.ScheduledTasks.IScheduledTaskRegistry -> factory in MediaEngine.Api.DependencyInjection.TuvimaScheduledTaskServiceCollectionExtensions
@@ -421,7 +394,7 @@ Singleton MediaEngine.Application.FileWrites.IAssetRereader -> MediaEngine.Appli
 Singleton MediaEngine.Application.FileWrites.IFileWriteTargetWriter -> MediaEngine.Api.Services.FileWrites.MediaAssetFileWriter
 Singleton MediaEngine.Application.FileWrites.IFileWriteTargetWriter -> MediaEngine.Application.LocalAssets.FileWrites.ViewItemFileWriter
 Singleton MediaEngine.Application.FileWrites.OutsideChangeGuard -> MediaEngine.Application.FileWrites.OutsideChangeGuard
-Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Api.Services.Import.BookmarkPackImportKindHandler
+Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.BookmarkPackImportKindHandler
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.PackFileImportKindHandler
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.CollectionListImportKindHandler
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Api.Services.Import.PluginSettingsImportKindHandler
@@ -535,7 +508,31 @@ Singleton MediaEngine.Application.Music.RunningRadios -> MediaEngine.Application
 Singleton MediaEngine.Application.Music.SimilarSongsService -> MediaEngine.Application.Music.SimilarSongsService
 Singleton MediaEngine.Application.Music.SongAnalysisService -> MediaEngine.Application.Music.SongAnalysisService
 Singleton MediaEngine.Application.Music.SongFingerprintIndex -> MediaEngine.Application.Music.SongFingerprintIndex
-Singleton MediaEngine.Application.Playback.IUserPlaybackSettingsService -> MediaEngine.Api.Services.Playback.UserPlaybackSettingsService
+Singleton MediaEngine.Application.Playback.AdaptiveHlsCleanupService -> MediaEngine.Application.Playback.AdaptiveHlsCleanupService
+Singleton MediaEngine.Application.Playback.AdaptiveHlsService -> MediaEngine.Application.Playback.AdaptiveHlsService
+Singleton MediaEngine.Application.Playback.AudiobookChapterNamingService -> MediaEngine.Application.Playback.AudiobookChapterNamingService
+Singleton MediaEngine.Application.Playback.BookmarkClosenessProvider -> MediaEngine.Application.Playback.BookmarkClosenessProvider
+Singleton MediaEngine.Application.Playback.BookmarkFrameCache -> MediaEngine.Application.Playback.BookmarkFrameCache
+Singleton MediaEngine.Application.Playback.BookmarkFrameService -> MediaEngine.Application.Playback.BookmarkFrameService
+Singleton MediaEngine.Application.Playback.BrowserPlaybackAbilityRegistryService -> MediaEngine.Application.Playback.BrowserPlaybackAbilityRegistryService
+Scoped    MediaEngine.Application.Playback.DeviceDownloadService -> MediaEngine.Application.Playback.DeviceDownloadService
+Singleton MediaEngine.Application.Playback.EncodeQueueService -> MediaEngine.Application.Playback.EncodeQueueService
+Singleton MediaEngine.Application.Playback.EncodeSlotGate -> factory in MediaEngine.Application.DependencyInjection.TuvimaPlaybackAreaServiceCollectionExtensions
+Singleton MediaEngine.Application.Playback.ICompanionSessionService -> MediaEngine.Api.Services.Playback.CompanionSessionService
+Singleton MediaEngine.Application.Playback.IEncodeLoadSampler -> MediaEngine.Application.Playback.FfmpegProcessLoadSampler
+Scoped    MediaEngine.Application.Playback.IPhotoDownloadAccess -> MediaEngine.Application.Playback.ViewPhotoDownloadAccess
+Singleton MediaEngine.Application.Playback.IPlayingNowNames -> MediaEngine.Application.Playback.PlayingNowNames
+Singleton MediaEngine.Application.Playback.ITranscodeActivitySignal -> MediaEngine.Application.Playback.TranscodeActivitySignal
+Singleton MediaEngine.Application.Playback.IUserPlaybackSettingsService -> MediaEngine.Application.Playback.UserPlaybackSettingsService
+Singleton MediaEngine.Application.Playback.PlaybackActivityRegistry -> MediaEngine.Application.Playback.PlaybackActivityRegistry
+Singleton MediaEngine.Application.Playback.PlaybackCapacityBenchmark -> MediaEngine.Application.Playback.PlaybackCapacityBenchmark
+Singleton MediaEngine.Application.Playback.PlayerBookmarkVisibility -> MediaEngine.Application.Playback.PlayerBookmarkVisibility
+Singleton MediaEngine.Application.Playback.PlayingNowReadService -> MediaEngine.Application.Playback.PlayingNowReadService
+Singleton MediaEngine.Application.Playback.ScrubPreviewCache -> MediaEngine.Application.Playback.ScrubPreviewCache
+Singleton MediaEngine.Application.Playback.ScrubPreviewGenerator -> MediaEngine.Application.Playback.ScrubPreviewGenerator
+Singleton MediaEngine.Application.Playback.ScrubPreviewQueue -> MediaEngine.Application.Playback.ScrubPreviewQueue
+Singleton MediaEngine.Application.Playback.ScrubPreviewSettingsService -> MediaEngine.Application.Playback.ScrubPreviewSettingsService
+Singleton MediaEngine.Application.Playback.VideoOptionsService -> MediaEngine.Application.Playback.VideoOptionsService
 Scoped    MediaEngine.Application.PlayerConveniences.IPlaybackShowResolver -> MediaEngine.Application.PlayerConveniences.PlaybackShowResolver
 Scoped    MediaEngine.Application.PlayerConveniences.ISubtitleCueSource -> MediaEngine.Api.Http.SubtitleCueSource
 Scoped    MediaEngine.Application.PlayerConveniences.PlayerConvenienceService -> MediaEngine.Application.PlayerConveniences.PlayerConvenienceService
@@ -563,6 +560,9 @@ Scoped    MediaEngine.Application.ReadServices.UniverseConnectionsReadService ->
 Scoped    MediaEngine.Application.ReadServices.UniverseContentsReadService -> MediaEngine.Application.ReadServices.UniverseContentsReadService
 Singleton MediaEngine.Application.ReadServices.UniverseLinkCache -> MediaEngine.Application.ReadServices.UniverseLinkCache
 Scoped    MediaEngine.Application.ReadServices.UniversePageReadService -> MediaEngine.Application.ReadServices.UniversePageReadService
+Singleton MediaEngine.Application.Reading.IComicPageService -> MediaEngine.Application.Reading.ComicPageService
+Singleton MediaEngine.Application.Reading.IReaderTitleService -> MediaEngine.Application.Reading.ReaderTitleService
+Singleton MediaEngine.Application.Reading.ReaderConfigurationProvider -> MediaEngine.Application.Reading.ReaderConfigurationProvider
 Scoped    MediaEngine.Application.Review.IReviewChoiceApplier -> MediaEngine.Api.Services.Review.ReviewChoiceApplier
 Scoped    MediaEngine.Application.Review.IReviewChooseService -> MediaEngine.Application.Review.ReviewChooseService
 Singleton MediaEngine.Application.Review.IReviewMoveToTvService -> MediaEngine.Application.Review.ReviewMoveToTvService
@@ -1192,7 +1192,7 @@ Scoped    Microsoft.AspNetCore.Identity.IUserValidator<MediaEngine.Domain.Entiti
 Scoped    Microsoft.AspNetCore.Identity.UserManager<MediaEngine.Domain.Entities.Account> -> Microsoft.AspNetCore.Identity.UserManager<MediaEngine.Domain.Entities.Account>
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.View.ViewSharedContributionHostedService
-Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Playback.PlaybackTelemetryMaintenanceService
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.PlaybackTelemetryMaintenanceService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaNetworkServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Networking.LocalDiscoveryHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Networking.RemoteConnectivityMonitor
@@ -1211,12 +1211,12 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Service
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.OrphanReviewQueuePurgeHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.AiUnavailableQuarantineRecoveryHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.ScheduledTasks.ScheduledTaskRunRecoveryHostedService
-Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Playback.PlaybackActivityService
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.PlaybackActivityService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions
-Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Playback.ScrubPreviewOperationWorker
-Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Playback.ScrubPreviewBackfillService
-Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Playback.BookmarkFrameOperationWorker
-Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Playback.BookmarkFrameMaintenanceService
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.ScrubPreviewOperationWorker
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.ScrubPreviewBackfillService
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.BookmarkFrameOperationWorker
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.BookmarkFrameMaintenanceService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.FolderHealthService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions
