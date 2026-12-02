@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;

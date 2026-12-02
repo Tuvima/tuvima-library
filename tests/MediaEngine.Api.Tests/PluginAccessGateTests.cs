@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

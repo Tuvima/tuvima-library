@@ -1,4 +1,5 @@
-using MediaEngine.Api.Services.Plugins.Setup;
+
+using MediaEngine.Application.Plugins.Setup;
 
 namespace MediaEngine.Api.Tests;
 

@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text.Json;
-using MediaEngine.Api.Services.Approvals;
-using MediaEngine.Api.Services.Events;
 using MediaEngine.Api.Services.Webhooks;
+using MediaEngine.Application.Approvals;
+using MediaEngine.Application.Events;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Events;

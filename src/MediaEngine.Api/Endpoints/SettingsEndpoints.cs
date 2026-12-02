@@ -4,6 +4,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.WriteBack;
 using MediaEngine.Domain;

@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Approvals;
+using MediaEngine.Application.Approvals;
 using MediaEngine.Plugins;
 
 namespace MediaEngine.Api.Tests;

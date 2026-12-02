@@ -1,5 +1,5 @@
 using MediaEngine.AI.EngineRoom;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Plugins;
 

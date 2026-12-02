@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text;
-using MediaEngine.Api.Services.Plugins.ApplicationServices;
+using MediaEngine.Application.Plugins.ApplicationServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
