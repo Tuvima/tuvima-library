@@ -1,5 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
+using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
@@ -476,7 +475,7 @@ public sealed class DocumentOcrTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var candidate = Path.Combine(directory.FullName, "src", "MediaEngine.Api", "Services", "LocalAssets", "Ocr");
+            var candidate = Path.Combine(directory.FullName, "src", "MediaEngine.Application", "LocalAssets", "Ocr");
             if (Directory.Exists(candidate))
             {
                 return candidate;

@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Contracts;
 
 namespace MediaEngine.Api.Services.Backups;

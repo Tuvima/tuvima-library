@@ -1,11 +1,10 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Canonical;
-using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Extras;
 using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Collections;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Extras;

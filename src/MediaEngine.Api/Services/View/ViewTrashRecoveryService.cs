@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Configuration;
 using Microsoft.Extensions.Hosting;

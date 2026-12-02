@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Libraries.Moves;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Library;

@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
-using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.LocalAssets;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Contracts.Vault;
 using MediaEngine.Domain.Contracts;

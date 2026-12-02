@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.LiveTv;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;

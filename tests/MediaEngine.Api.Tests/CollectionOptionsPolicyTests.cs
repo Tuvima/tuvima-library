@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.Collections;
 using MediaEngine.Application.Collections;
 using MediaEngine.Domain.Aggregates;
 

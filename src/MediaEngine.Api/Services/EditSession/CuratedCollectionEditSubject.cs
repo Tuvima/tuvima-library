@@ -1,4 +1,3 @@
-using MediaEngine.Api.Models;
 using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Contracts;

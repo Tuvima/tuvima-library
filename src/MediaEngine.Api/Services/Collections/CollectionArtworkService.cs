@@ -1,4 +1,3 @@
-using MediaEngine.Api.Models;
 using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Collections;

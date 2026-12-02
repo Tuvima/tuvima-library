@@ -8,7 +8,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using MediaEngine.Api.Models;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.System;
 using MediaEngine.Web.Models.ViewDTOs;

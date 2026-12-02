@@ -1,5 +1,5 @@
 using MediaEngine.Api.DevSupport;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
+using MediaEngine.Application.LocalAssets.Ocr;
 
 namespace MediaEngine.Api.Tests;
 
