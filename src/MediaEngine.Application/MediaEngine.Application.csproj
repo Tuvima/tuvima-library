@@ -16,4 +16,10 @@
     <ProjectReference Include="..\MediaEngine.Domain\MediaEngine.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Generic host, logging and dependency-injection abstractions (not web hosting) for the services that run in the background. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
 </Project>

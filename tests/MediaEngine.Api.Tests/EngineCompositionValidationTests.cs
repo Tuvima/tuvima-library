@@ -288,6 +288,7 @@ public sealed class EngineCompositionValidationTests
         services.AddSingleton(sp => new SystemResourcesService(sp.GetRequiredService<MediaEngine.AI.Infrastructure.ResourceMonitorService>(),
             sp.GetRequiredService<IOptions<MediaEngine.Ingestion.Models.IngestionOptions>>(), Path.Combine(Path.GetTempPath(), "tuvima_di_resources.db")));
         services.AddTuvimaDisplay();
+        services.AddTuvimaSmallExtras();
         services.AddTuvimaLibraryMoves();
         services.AddTuvimaIntelligence();
         services.AddTuvimaProviders(configLoader);

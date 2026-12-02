@@ -30,6 +30,12 @@ else
                     <ReadingSettingsPage ProfileId="@ProfileId" Embedded="true" />
                 </section>
                 break;
+            case "more":
+                <section id="more" class="profile-detail__preferences" aria-labelledby="profile-prefs-more">
+                    <h2 id="profile-prefs-more" class="profile-detail__section-heading">@L["ProfilePreferencesPanel_More"]</h2>
+                    <ProfileExtrasSettings ProfileId="@ProfileId" />
+                </section>
+                break;
             case "home":
                 <section id="home" class="profile-detail__preferences" aria-labelledby="profile-prefs-home">
                     <h2 id="profile-prefs-home" class="profile-detail__section-heading">@L["Nav_Home"]</h2>
@@ -63,8 +69,8 @@ else
 
     private IReadOnlyList<AppSelectOption> Sections =>
         IsSelf
-            ? [new("watching", L["ProfileDetailPage_Watching"].Value), new("listening", L["ProfileDetailPage_Listening"].Value), new("reading", L["ProfileDetailPage_Reading"].Value), new("home", L["Nav_Home"].Value)]
-            : [new("watching", L["ProfileDetailPage_Watching"].Value), new("listening", L["ProfileDetailPage_Listening"].Value), new("reading", L["ProfileDetailPage_Reading"].Value)];
+            ? [new("watching", L["ProfileDetailPage_Watching"].Value), new("listening", L["ProfileDetailPage_Listening"].Value), new("reading", L["ProfileDetailPage_Reading"].Value), new("home", L["Nav_Home"].Value), new("more", L["ProfilePreferencesPanel_More"].Value)]
+            : [new("watching", L["ProfileDetailPage_Watching"].Value), new("listening", L["ProfileDetailPage_Listening"].Value), new("reading", L["ProfileDetailPage_Reading"].Value), new("more", L["ProfilePreferencesPanel_More"].Value)];
 
     private void OnSectionChanged(string section) => _section = section;
 }

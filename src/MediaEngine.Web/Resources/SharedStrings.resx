@@ -16550,4 +16550,106 @@
   <data name="AreaEmpty_NeedSourceHome" xml:space="preserve">
     <value>your titles</value>
   </data>
+  <data name="HomeHouseholdCards_MessageFromYourHousehold" xml:space="preserve">
+    <value>Message from your household</value>
+  </data>
+  <data name="HomeHouseholdCards_AQuietWeek" xml:space="preserve">
+    <value>A quiet week: nothing watched, listened to or read.</value>
+  </data>
+  <data name="HomeHouseholdCards_Watched" xml:space="preserve">
+    <value>Watched {0} ({1})</value>
+  </data>
+  <data name="HomeHouseholdCards_Listened" xml:space="preserve">
+    <value>Listened to {0} ({1})</value>
+  </data>
+  <data name="HomeHouseholdCards_Read" xml:space="preserve">
+    <value>Read {0} ({1})</value>
+  </data>
+  <data name="HomeHouseholdCards_Finished" xml:space="preserve">
+    <value>Finished {0}</value>
+  </data>
+  <data name="HomeHouseholdCards_AddedToTheLibrary" xml:space="preserve">
+    <value>{0} new titles added to your Library</value>
+  </data>
+  <data name="HomeHouseholdCards_YourWeek" xml:space="preserve">
+    <value>Your week</value>
+  </data>
+  <data name="HomeHouseholdCards_PersonsWeek" xml:space="preserve">
+    <value>{0}'s week</value>
+  </data>
+  <data name="HomeHouseholdCards_OneTitle" xml:space="preserve">
+    <value>1 title</value>
+  </data>
+  <data name="HomeHouseholdCards_ManyTitles" xml:space="preserve">
+    <value>{0} titles</value>
+  </data>
+  <data name="HomeHouseholdCards_OneItem" xml:space="preserve">
+    <value>1 item</value>
+  </data>
+  <data name="HomeHouseholdCards_ManyItems" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="HouseholdMessageComposer_SendAMessage" xml:space="preserve">
+    <value>Send a message</value>
+  </data>
+  <data name="HouseholdMessageComposer_ShowsOnHomeUntilClosed" xml:space="preserve">
+    <value>Shows on each person's Home until they close it, and is kept for 30 days. Kids profiles see it too.</value>
+  </data>
+  <data name="HouseholdMessageComposer_Message" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="HouseholdMessageComposer_MessagePlaceholder" xml:space="preserve">
+    <value>Server restarts at 9</value>
+  </data>
+  <data name="HouseholdMessageComposer_To" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="HouseholdMessageComposer_WhoGetsIt" xml:space="preserve">
+    <value>Who gets it</value>
+  </data>
+  <data name="HouseholdMessageComposer_Everyone" xml:space="preserve">
+    <value>Everyone</value>
+  </data>
+  <data name="HouseholdMessageComposer_Choose" xml:space="preserve">
+    <value>Choose</value>
+  </data>
+  <data name="HouseholdMessageComposer_Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="HouseholdMessageComposer_Sent" xml:space="preserve">
+    <value>Sent.</value>
+  </data>
+  <data name="HouseholdMessageComposer_CouldNotBeSent" xml:space="preserve">
+    <value>The message could not be sent. Try again.</value>
+  </data>
+  <data name="ProfileExtrasSettings_ThemeMusic" xml:space="preserve">
+    <value>Theme music</value>
+  </data>
+  <data name="ProfileExtrasSettings_ThemeMusicHelp" xml:space="preserve">
+    <value>Play a theme tune softly on a film, show or collection page when one sits next to the title, such as theme.mp3. It stops when playback starts.</value>
+  </data>
+  <data name="ProfileExtrasSettings_WeeklyDigest" xml:space="preserve">
+    <value>Weekly digest</value>
+  </data>
+  <data name="ProfileExtrasSettings_WeeklyDigestHelp" xml:space="preserve">
+    <value>A short summary of your last week on Home, once a week: what you watched, listened to and read, and what was added.</value>
+  </data>
+  <data name="ProfileExtrasSettings_AlsoShowTheDigestTo" xml:space="preserve">
+    <value>Also show this digest to</value>
+  </data>
+  <data name="ProfileExtrasSettings_NoOne" xml:space="preserve">
+    <value>No one</value>
+  </data>
+  <data name="ProfileExtrasSettings_ThatChangeCouldNotBeSaved" xml:space="preserve">
+    <value>That change could not be saved. Try again.</value>
+  </data>
+  <data name="ProfilePreferencesPanel_More" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="ThemeMusicSpeaker_TurnOnTheTheme" xml:space="preserve">
+    <value>Turn on theme music</value>
+  </data>
+  <data name="ThemeMusicSpeaker_MuteTheTheme" xml:space="preserve">
+    <value>Mute theme music</value>
+  </data>
 </root>

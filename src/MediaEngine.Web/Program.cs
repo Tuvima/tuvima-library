@@ -568,6 +568,15 @@ app.MapMethods("/engine-extra/{extraId:guid}/file", [HttpMethods.Get, HttpMethod
     .WithSummary("Proxies one Extras file (guidebook, clip or picture) through the Dashboard origin so the browser can range-read it.")
     .RequireAuthorization();
 
+// Theme music (small extras D3): the theme tune next to a title, through the Dashboard origin. The Engine opens it only for a profile that
+// has theme music on and may open the title, and answers 404 otherwise.
+app.MapMethods("/engine-theme-music/{titleId:guid}", [HttpMethods.Get, HttpMethods.Head],
+        (Guid titleId, HttpContext ctx, IHttpClientFactory httpFactory, CancellationToken ct) =>
+            ProxyEngineExtraAsync($"/api/v1/theme-music/{titleId:D}/file", ctx, httpFactory, ct))
+    .WithName("ProxyEngineThemeMusic")
+    .WithSummary("Proxies a title's theme tune through the Dashboard origin so the browser can read it.")
+    .RequireAuthorization();
+
 app.MapGet("/engine-extra/{extraId:guid}/thumbnail",
         (Guid extraId, HttpContext ctx, IHttpClientFactory httpFactory, CancellationToken ct) =>
             ProxyEngineExtraAsync($"/api/v1/extras/{extraId:D}/thumbnail", ctx, httpFactory, ct))
