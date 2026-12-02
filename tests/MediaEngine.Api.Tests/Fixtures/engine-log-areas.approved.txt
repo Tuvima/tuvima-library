@@ -127,8 +127,6 @@ Other	MediaEngine.Api.Services.Collections.ListImport.CollectionListRefreshWorke
 Other	MediaEngine.Api.Services.Collections.ListImport.Sources.MdbListSource
 Other	MediaEngine.Api.Services.Collections.ListImport.Sources.TraktListSource
 Other	MediaEngine.Api.Services.Collections.Packs.CollectionPackService
-Other	MediaEngine.Api.Services.Details.DetailComposerService
-Other	MediaEngine.Api.Services.Details.DetailExtrasService
 Other	MediaEngine.Api.Services.EditSession.ArtworkEditSessionChangeHandler
 Other	MediaEngine.Api.Services.EditSession.EditSessionFileWrites
 Other	MediaEngine.Api.Services.EditSession.EditSessionService
@@ -271,6 +269,8 @@ Other	MediaEngine.Api.Services.Webhooks.ApplicationWebhookWorker
 Other	MediaEngine.Api.Services.WorkReadinessService
 Other	MediaEngine.Application.Activity.PersonalActivityArtworkService
 Other	MediaEngine.Application.Activity.PersonalActivityRecorder
+Other	MediaEngine.Application.Details.DetailComposerService
+Other	MediaEngine.Application.Details.DetailExtrasService
 Other	MediaEngine.Application.Display.DisplayProjectionReadService
 Other	MediaEngine.Application.Display.DisplayWorkProjectionReader
 Other	MediaEngine.Application.Display.SharedListCache
@@ -323,7 +323,6 @@ Playback	MediaEngine.Api.Services.WatchTogether.WatchTogetherLiveChannel
 Playback	MediaEngine.Api.Services.WatchTogether.WatchTogetherSweepWorker
 Providers	MediaEngine.Api.Services.Collections.ListImport.Sources.MusicBrainzCollectionSource
 Providers	MediaEngine.Api.Services.Collections.ListImport.Sources.TmdbListSource
-Providers	MediaEngine.Api.Services.EditSession.EditorConfigurationProvider
 Providers	MediaEngine.Api.Services.EditSession.WikidataLinkEditSessionChangeHandler
 Providers	MediaEngine.Api.Services.EnrichmentRefreshScheduleWorker
 Providers	MediaEngine.Api.Services.Faces.FaceModelProvider
@@ -341,6 +340,7 @@ Providers	MediaEngine.Api.Services.QuickHydrationHostedService
 Providers	MediaEngine.Api.Services.RetailMatchHostedService
 Providers	MediaEngine.Api.Services.UniverseEnrichmentService
 Providers	MediaEngine.Api.Services.WikidataBridgeHostedService
+Providers	MediaEngine.Application.EditSession.EditorConfigurationProvider
 Providers	MediaEngine.Providers.Adapters.ConfigDrivenAdapter
 Providers	MediaEngine.Providers.Adapters.ReconciliationAdapter
 Providers	MediaEngine.Providers.Helpers.StageOutcomeFactory
