@@ -525,7 +525,7 @@ Singleton MediaEngine.Application.Playback.IPlayingNowNames -> MediaEngine.Appli
 Singleton MediaEngine.Application.Playback.ITranscodeActivitySignal -> MediaEngine.Application.Playback.TranscodeActivitySignal
 Singleton MediaEngine.Application.Playback.IUserPlaybackSettingsService -> MediaEngine.Application.Playback.UserPlaybackSettingsService
 Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionMeasurementRunner -> MediaEngine.Application.Playback.MobileVersions.NotYetMeasuredMeasurementRunner
-Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionSettingsStore -> MediaEngine.Application.Playback.MobileVersions.MobileVersionSettingsStore
+Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionSettingsStore -> MediaEngine.Application.Playback.MobileVersions.MobileVersionSettingsService
 Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionStatusService -> MediaEngine.Application.Playback.MobileVersions.MobileVersionStatusService
 Singleton MediaEngine.Application.Playback.PlaybackActivityRegistry -> MediaEngine.Application.Playback.PlaybackActivityRegistry
 Singleton MediaEngine.Application.Playback.PlaybackCapacityBenchmark -> MediaEngine.Application.Playback.PlaybackCapacityBenchmark
