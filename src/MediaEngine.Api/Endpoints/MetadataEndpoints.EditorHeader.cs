@@ -7,6 +7,8 @@ using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Api.Services.Metadata;
+using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 
