@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Libraries.Moves;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Contracts.Library;
 
 namespace MediaEngine.Api.Tests;

@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets.Intake;
+using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Storage.Contracts;
 

@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Application.EditSession;
 using MediaEngine.Application.Services;

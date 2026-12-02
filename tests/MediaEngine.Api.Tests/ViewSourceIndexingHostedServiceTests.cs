@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Configuration;

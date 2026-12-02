@@ -44,7 +44,7 @@ public sealed class ImportRecogniser
             Kind = ImportKinds.Unknown,
             KindLabel = "Unknown file",
             Recognised = false,
-            Message = Collections.ListImport.ListFileNotUnderstoodException.StandardMessage,
+            Message = MediaEngine.Application.Collections.ListImport.ListFileNotUnderstoodException.StandardMessage,
         };
     }
 

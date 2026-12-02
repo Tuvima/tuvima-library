@@ -40,16 +40,16 @@ internal static class CollectionSurfaceSource
     /// </summary>
     public static void RegisterServices(IServiceCollection services)
     {
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionBrowseService>(services);
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionGroupDetailService>(services);
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionSystemViewService>(services);
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionContentGroupService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionBrowseService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionGroupDetailService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionSystemViewService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionContentGroupService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionCatalogService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionItemService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionArtworkService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionAuthoringService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionManagementService>(services);
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionFieldValueService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionFieldValueService>(services);
     }
 
     // Built on first use, so a test that never calls a service need not provide the dependencies of the services it does not use.

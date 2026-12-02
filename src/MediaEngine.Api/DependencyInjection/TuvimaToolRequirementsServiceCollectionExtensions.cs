@@ -1,6 +1,6 @@
-using MediaEngine.Api.Services.LocalAssets.Ocr;
 using MediaEngine.Api.Services.Tools;
-using MediaEngine.Api.Services.Tools.ExifTool;
+using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Tools.ExifTool;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
 using Microsoft.Extensions.DependencyInjection.Extensions;

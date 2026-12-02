@@ -4,7 +4,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
 using Dapper;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.Display;

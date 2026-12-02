@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets.Filing;
+using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Api.Tests;

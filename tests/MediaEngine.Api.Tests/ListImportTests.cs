@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using Dapper;
-using MediaEngine.Api.Services.Collections.ListImport;
+using MediaEngine.Application.Collections.ListImport;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Contracts;

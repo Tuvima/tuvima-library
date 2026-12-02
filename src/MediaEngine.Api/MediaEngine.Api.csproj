@@ -48,9 +48,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The Library's ExifTool configuration (the XMP-tuvima tags). The config folder's copy wins; this one is used when that folder predates it. -->
-    <EmbeddedResource Include="..\..\config\exiftool\tuvima.config" LogicalName="MediaEngine.Api.exiftool.tuvima.config" />
-    <!-- The Match tab's Wikidata side: result count, year tolerance and the Wikidata classes that are an item itself or its parent (universal editor v5 D34). Same rule as above. -->
+    <!-- The Match tab's Wikidata side: result count, year tolerance and the Wikidata classes that are an item itself or its parent (universal editor v5 D34). The config folder's copy wins; this one is used when that folder predates it. -->
     <EmbeddedResource Include="..\..\config\wikidata_match.json" LogicalName="MediaEngine.Api.wikidata_match.json" />
     <!-- The providers that ship with the Library, kept so a missing or unreadable provider file can be put back at start-up (Plugins screens v4 D37). -->
     <EmbeddedResource Include="..\..\config\providers\*.json" LogicalName="MediaEngine.Api.shipped-providers.%(Filename)%(Extension)" />
