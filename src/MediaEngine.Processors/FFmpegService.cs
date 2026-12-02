@@ -147,6 +147,18 @@ public sealed class FFmpegService : IFFmpegService
         return await RunProcessAsync(installation.FfmpegPath!, arguments, ct).ConfigureAwait(false);
     }
 
+    public async Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
+        string arguments, CancellationToken ct = default)
+    {
+        var installation = Current;
+        if (!installation.IsAvailable)
+        {
+            throw new InvalidOperationException("FFmpeg is not available. Check tools/ffmpeg/ or system PATH.");
+        }
+
+        return await RunProcessAsync(installation.FfmpegPath!, arguments, ct, ProcessPriorityClass.BelowNormal).ConfigureAwait(false);
+    }
+
     // ── Private helpers ───────────────────────────────────────────────────────
 
     /// <summary>
@@ -402,7 +414,7 @@ public sealed class FFmpegService : IFFmpegService
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunProcessAsync(
-        string binary, string arguments, CancellationToken ct)
+        string binary, string arguments, CancellationToken ct, ProcessPriorityClass? priority = null)
     {
         var psi = new ProcessStartInfo(binary, arguments)
         {
@@ -414,12 +426,43 @@ public sealed class FFmpegService : IFFmpegService
 
         using var process = new Process { StartInfo = psi };
         process.Start();
+        if (priority is { } wanted)
+        {
+            try
+            {
+                process.PriorityClass = wanted;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
+            {
+                // Best effort: a process that already finished, or a system that refuses a lower priority, simply runs at the normal one.
+            }
+        }
 
         // Drain both redirected pipes concurrently. Reading them serially can deadlock when
         // ffmpeg fills stderr while the caller is still waiting for stdout to complete.
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
-        await Task.WhenAll(stdoutTask, stderrTask, process.WaitForExitAsync(ct)).ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(stdoutTask, stderrTask, process.WaitForExitAsync(ct)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (priority is not null)
+        {
+            // Background work stops when told to: the process is ended rather than left running to the end of its piece.
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // It finished on its own between the check and the kill.
+            }
+
+            throw;
+        }
 
         return (process.ExitCode, await stdoutTask, await stderrTask);
     }
