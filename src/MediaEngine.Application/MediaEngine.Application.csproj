@@ -8,12 +8,46 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MediaEngine.Api" />
     <InternalsVisibleTo Include="MediaEngine.Api.Tests" />
+    <InternalsVisibleTo Include="MediaEngine.Application.Tests" />
     <InternalsVisibleTo Include="MediaEngine.Performance.Tests" />
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Health pass D14: the Engine's logic lives here, so this module may lean on the data store, providers, ingestion,
+      intelligence, processors, AI, identity and plugin modules. It never leans on web hosting: it declares no Microsoft.AspNetCore
+      reference, no framework reference and no reference to the Api or Web projects (the Identity project's own ASP.NET framework
+      reference flows in, so the guardrails in MediaEngine.Application.Tests also check that the built assembly uses none of it).
+    -->
+    <ProjectReference Include="..\MediaEngine.AI\MediaEngine.AI.csproj" />
     <ProjectReference Include="..\MediaEngine.Contracts\MediaEngine.Contracts.csproj" />
     <ProjectReference Include="..\MediaEngine.Domain\MediaEngine.Domain.csproj" />
+    <ProjectReference Include="..\MediaEngine.Identity\MediaEngine.Identity.csproj" />
+    <ProjectReference Include="..\MediaEngine.Ingestion\MediaEngine.Ingestion.csproj" />
+    <ProjectReference Include="..\MediaEngine.Intelligence\MediaEngine.Intelligence.csproj" />
+    <ProjectReference Include="..\MediaEngine.Plugins\MediaEngine.Plugins.csproj" />
+    <ProjectReference Include="..\MediaEngine.Processors\MediaEngine.Processors.csproj" />
+    <ProjectReference Include="..\MediaEngine.Providers\MediaEngine.Providers.csproj" />
+    <ProjectReference Include="..\MediaEngine.Storage\MediaEngine.Storage.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Generic host, logging and dependency-injection abstractions (not web hosting) and the image library the moved services use. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="SkiaSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The shell (Web SDK) imports these namespaces implicitly; a service file moved here keeps working with no added
+      import lines. The ASP.NET ones are deliberately absent.
+    -->
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+    <Using Include="System.Net.Http.Json" />
   </ItemGroup>
 
 </Project>

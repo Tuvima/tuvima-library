@@ -1,6 +1,6 @@
 using System.Text;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Activity;
+using MediaEngine.Application.Activity;
 using MediaEngine.Contracts.Activity;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;
