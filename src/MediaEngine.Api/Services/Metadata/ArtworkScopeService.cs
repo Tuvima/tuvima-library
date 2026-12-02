@@ -1,5 +1,4 @@
 using System.Globalization;
-using MediaEngine.Api.Services;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;

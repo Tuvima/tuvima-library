@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage;

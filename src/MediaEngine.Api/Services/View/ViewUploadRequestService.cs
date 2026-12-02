@@ -1,6 +1,7 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.LocalAssets;
 using MediaEngine.Api.Services.LocalAssets.Intake;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;

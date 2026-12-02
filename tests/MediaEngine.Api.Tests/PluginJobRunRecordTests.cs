@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using MediaEngine.Api.Services.Plugins.Trakt;
+using MediaEngine.Application.Collections.ListImport;
+using MediaEngine.Application.Collections.ListImport.Sources;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;

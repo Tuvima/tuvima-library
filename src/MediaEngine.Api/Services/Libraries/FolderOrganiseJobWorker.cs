@@ -1,3 +1,4 @@
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Ingestion.Organise;

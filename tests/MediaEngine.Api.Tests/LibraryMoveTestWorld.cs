@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.Libraries.Moves;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
