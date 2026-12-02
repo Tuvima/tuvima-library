@@ -343,7 +343,7 @@
     return t;
   }
 
-  function row(title, tiles, meta) {
+  function row(title, tiles, meta, paged) {
     var section = el('section', 'row');
     var heading = el('h2', 'row-title', title);
     if (meta) { heading.appendChild(el('span', 'row-meta', meta)); }
@@ -351,16 +351,18 @@
     var track = el('div', 'row-track');
     tiles.forEach(function (t) { track.appendChild(t); });
     section.appendChild(track);
-    wrapRow(tiles);
+    // A row with more to read does not wrap: its far end is not loaded yet (wrapping starts once the last page is in).
+    wrapRow(tiles, !paged, paged);
     return section;
   }
 
   // A long row (a season of many episodes) wraps: Left on the first tile goes to the last, Right on the last goes to the first
   // (D5). The key is only taken at the two ends, so every other move is the ordinary one.
-  function wrapRow(tiles) {
+  // canWrap false leaves the keys alone; always binds every tile because a paged row grows (and may start wrapping) later.
+  function wrapRow(tiles, canWrap, always) {
     tiles.forEach(function (t, index) {
-      var to = function (direction) { return TV.rules.wrapTarget(index, tiles.length, direction); };
-      if (to('left') < 0 && to('right') < 0) { return; }
+      var to = function (direction) { return canWrap === false ? -1 : TV.rules.wrapTarget(index, tiles.length, direction); };
+      if (!always && to('left') < 0 && to('right') < 0) { return; }
       t.tvKey = function (direction) {
         var target = to(direction);
         if (target < 0) { return false; }
@@ -403,15 +405,53 @@
     ((page && page.shelves) || []).forEach(function (shelf) {
       var items = shelf.items || [];
       if (!items.length) { return; }
-      var tiles = items.map(function (card) { return cardTile(card, ctx, opts); });
+      var cardTiles = items.map(function (card) { return cardTile(card, ctx, opts); });
+      var tiles = cardTiles.slice();
       if (shelf.seeAllRoute && shelf.key) {
         tiles.push(moreTile('more:' + shelf.key, 'See all', function () {
           go('shelf', { key: shelf.key, title: shelf.title, lane: opts && opts.lane });
         }));
       }
-      rows.push(row(shelf.title || '', tiles));
+      var section = row(shelf.title || '', tiles, undefined, !!(opts && opts.pageRows && shelf.hasMore && shelf.key));
+      if (opts && opts.pageRows && shelf.hasMore && shelf.key) { pageRow(section, tiles, cardTiles, shelf, ctx, opts); }
+      rows.push(section);
     });
     return rows;
+  }
+
+  // A Home row the Engine cut short (hasMore) reads its next page when the focus gets near the last loaded card (spec
+  // tv-speed-and-remote-navigation D7). New cards go in before the "See all" tile, which stays last. A failed page says so once and
+  // is tried again on the next focus move, so the row never ends silently short.
+  function pageRow(section, tiles, cardTiles, shelf, ctx, opts) {
+    var track = section.querySelector('.row-track');
+    var hasMore = true;
+    var busy = false;
+    var seeAll = tiles.length > cardTiles.length ? tiles[tiles.length - 1] : null;
+
+    function watch(t) {
+      t.tvFocused = function () {
+        var index = cardTiles.indexOf(t);
+        if (!TV.rules.shouldLoadMore(index, cardTiles.length, hasMore, busy)) { return; }
+        busy = true;
+        api.shelfPage(shelf.key, cardTiles.length, TV.rules.HOME_ROW_LIMIT).then(function (page) {
+          busy = false;
+          if (!ctx.isCurrent()) { return; }
+          var fresh = ((page && page.shelf && page.shelf.items) || []).map(function (card) { return cardTile(card, ctx, opts); });
+          fresh.forEach(function (f) {
+            watch(f);
+            if (seeAll) { track.insertBefore(f, seeAll); } else { track.appendChild(f); }
+            cardTiles.push(f);
+            tiles.splice(tiles.length - (seeAll ? 1 : 0), 0, f);
+          });
+          hasMore = !!(page && page.hasMore) && fresh.length > 0;
+          wrapRow(tiles, !hasMore, true);
+        }).catch(function (e) {
+          busy = false;
+          toast(errorMessage(e));
+        });
+      };
+    }
+    cardTiles.forEach(watch);
   }
 
   /* ------------------------------------------------------------------ opening things */
@@ -788,7 +828,7 @@
   screens.home = async function (params, ctx) {
     skeletonRows(ctx, 3, ['landscape', 'portrait', 'portrait']);
     var results = await Promise.all([
-      api.home().catch(function (e) { return { error: e }; }),
+      api.home(TV.rules.HOME_ROW_LIMIT).catch(function (e) { return { error: e }; }),
       api.continueWatching().catch(function () { return null; }),
       api.recent().catch(function () { return null; })
     ]);
@@ -802,7 +842,7 @@
     var homeShelves = Object.assign({}, home, {
       shelves: ((home && home.shelves) || []).filter(function (s) { return text(s.key).toLowerCase().indexOf('continue') < 0; })
     });
-    rows = rows.concat(shelvesToRows(homeShelves, ctx, {}));
+    rows = rows.concat(shelvesToRows(homeShelves, ctx, { pageRows: true }));
 
     var recent = results[2];
     var recentCards = ((recent && recent.items) || []).map(function (i) { return i.catalogue; }).filter(Boolean);

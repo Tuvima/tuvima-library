@@ -89,6 +89,7 @@ import com.tuvima.library.core.TvBackRules
 import com.tuvima.library.core.TvDisplaySettings
 import com.tuvima.library.core.TvFocusKeys
 import com.tuvima.library.core.TvRowDensity
+import com.tuvima.library.core.TvRowPaging
 import com.tuvima.library.core.TvRowWrap
 import com.tuvima.library.core.TvScreenKind
 import com.tuvima.library.core.UniverseDetail
@@ -135,6 +136,8 @@ private data class TvExtras(
     val collections: List<CollectionEntry> = emptyList(),
     val photos: List<ViewItem> = emptyList(),
     val photoNote: String? = null,
+    /** The key of the Home row whose next page could not be read (it is tried again while the end of the row is on screen). */
+    val moreFailed: String? = null,
 )
 
 private sealed interface TvState {
@@ -178,6 +181,9 @@ private data class TvDetail(
 )
 
 private val FocusBorderColor = Color(0xFFFFFFFF)
+
+/** How long a Home row waits before it asks again after a page that could not be read. */
+private const val RETRY_MORE_MS = 5_000L
 
 /** The page being read while a [TvState.Loading] page shows: Back stops the read and puts the page it started from back. */
 private class TvLoadTracker {
@@ -328,6 +334,36 @@ private fun TuvimaTvRoot(
         }
     }
 
+    // A Home row the Engine cut short reads its next page where the page stands (spec tv-speed-and-remote-navigation D7): nothing is
+    // replaced by a loading page, so the focused tile keeps focus. A page that fails says so on the row and is tried again.
+    val loadingShelves = remember { mutableSetOf<String>() }
+    fun moreHomeItems(shelfIndex: Int) {
+        val client = activeClient ?: return
+        val shelf = (state as? TvState.Library)?.page?.shelves?.getOrNull(shelfIndex) ?: return
+        if (!shelf.hasMore || !loadingShelves.add(shelf.key)) return
+        scope.launch {
+            try {
+                val page = client.homeShelfPage(shelf.key, shelf.items.size, TvRowPaging.PAGE_SIZE)
+                val showing = state
+                // The person may have gone elsewhere while the cards were being read; then there is nothing to update.
+                if (showing is TvState.Library) {
+                    val at = showing.page.shelves.indexOfFirst { it.key == shelf.key }
+                    if (at >= 0 && showing.page.shelves[at].items.size == shelf.items.size) {
+                        val shelves = showing.page.shelves.toMutableList()
+                        shelves[at] = TvRowPaging.merge(shelves[at], page)
+                        state = showing.copy(page = showing.page.copy(shelves = shelves), extras = showing.extras.copy(moreFailed = null))
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                (state as? TvState.Library)?.let { showing -> state = showing.copy(extras = showing.extras.copy(moreFailed = shelf.key)) }
+            } finally {
+                loadingShelves.remove(shelf.key)
+            }
+        }
+    }
+
     fun showHome(client: TuvimaClient) {
         load.job?.cancel(); load.returnTo = null
         history.clear()
@@ -424,6 +460,7 @@ private fun TuvimaTvRoot(
                         openPhoto = { items, index -> history.add(current); state = TvState.Photo(items, index) },
                         openSettings = { history.add(current); state = TvState.Settings },
                         playCard = playCard,
+                        moreShelf = ::moreHomeItems,
                     )
                     is TvState.Search -> SearchScreen(current, ::search) { result ->
                         openDetail(result.entityType, result.id, null)
@@ -505,7 +542,7 @@ private fun LeaveConfirmation(stay: () -> Unit, leave: () -> Unit) {
 
 /** Home: Continue first (from /display/continue), the Home shelves, then Collections and the photo timeline. */
 private suspend fun loadHome(client: TuvimaClient): TvState.Library {
-    val home = client.homeShelves()
+    val home = client.homeShelves(TvRowPaging.PAGE_SIZE)
     val continueShelf = runCatching { client.continueAll() }.getOrNull()
         ?.shelves?.firstOrNull { it.items.isNotEmpty() }
         ?.copy(key = "continue", title = "Continue")
@@ -596,8 +633,8 @@ private fun PairingScreen(
     }
 }
 
-/** Where a tile sits in its row, so a long row can wrap and a wrapped-to tile can take focus. */
-private class TvRowSlot(val index: Int, val count: Int, val focusKey: String, val wrap: TvRowWrapState)
+/** Where a tile sits in its row, so a long row can wrap and a wrapped-to tile can take focus. A row with more to read does not wrap ([wraps]): its far end is not loaded yet. */
+private class TvRowSlot(val index: Int, val count: Int, val focusKey: String, val wrap: TvRowWrapState, val wraps: Boolean = true)
 
 /** Wrapping a long row: scroll the row to the far end, then the tile there takes focus. */
 private class TvRowWrapState(private val list: LazyListState, private val scope: CoroutineScope) {
@@ -678,7 +715,7 @@ private fun onRemoteKey(event: KeyEvent, slot: TvRowSlot?, onPlay: (() -> Unit)?
         play()
         return true
     }
-    if (slot != null && (key == Key.DirectionRight || key == Key.DirectionLeft)) {
+    if (slot != null && slot.wraps && (key == Key.DirectionRight || key == Key.DirectionLeft)) {
         val target = TvRowWrap.target(slot.count, slot.index, right = key == Key.DirectionRight) ?: return false
         slot.wrap.jump(target)
         return true
@@ -694,6 +731,9 @@ private fun <T> TvRow(
     subtitle: String? = null,
     items: List<T>,
     idOf: (T) -> String,
+    hasMore: Boolean = false,
+    retryKey: String? = null,
+    onNearEnd: (() -> Unit)? = null,
     tile: @Composable (T, TvRowSlot) -> Unit,
 ) {
     val focus = LocalTvFocus.current
@@ -711,7 +751,15 @@ private fun <T> TvRow(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             itemsIndexed(items, key = { index, _ -> keys[index] }) { index, item ->
-                tile(item, TvRowSlot(index, items.size, "$rowId/${keys[index]}", wrap))
+                if (onNearEnd != null && TvRowPaging.shouldLoadMore(index, items.size, hasMore, loading = false)) {
+                    // Drawing a tile near the end of a row that has more reads its next page; it runs again for the new count. After a
+                    // failed page ([retryKey] set) it waits a few seconds, so an Engine that is down is not asked in a tight loop.
+                    LaunchedEffect(items.size, retryKey) {
+                        if (retryKey != null) delay(RETRY_MORE_MS)
+                        onNearEnd()
+                    }
+                }
+                tile(item, TvRowSlot(index, items.size, "$rowId/${keys[index]}", wrap, wraps = !hasMore))
             }
         }
     }
@@ -729,6 +777,7 @@ private fun LibraryScreen(
     openPhoto: (List<ViewItem>, Int) -> Unit,
     openSettings: () -> Unit,
     playCard: (DisplayCard) -> Unit,
+    moreShelf: (Int) -> Unit,
 ) {
     val focus = LocalTvFocus.current
     var query by remember { mutableStateOf("") }
@@ -771,7 +820,17 @@ private fun LibraryScreen(
             }
         }
         itemsIndexed(page.shelves, key = { index, shelf -> "shelf:$index:${shelf.key}" }) { index, shelf ->
-            TvRow("shelf$index:${shelf.key}", shelf.title, shelf.subtitle, shelf.items, { it.id }) { card, slot ->
+            val failed = extras.moreFailed == shelf.key
+            TvRow(
+                "shelf$index:${shelf.key}",
+                shelf.title,
+                if (failed) "Could not load more. Trying again…" else shelf.subtitle,
+                shelf.items,
+                { it.id },
+                hasMore = shelf.hasMore,
+                retryKey = if (failed) shelf.key else null,
+                onNearEnd = { moreShelf(index) },
+            ) { card, slot ->
                 MediaCard(card, client, slot, playCard) { openCard(card) }
             }
         }
@@ -1186,7 +1245,7 @@ private fun LoadingScreen(message: String, shape: TvSkeletonShape) {
     }
 }
 
-/** Settings for this television only: Row density and Reduce animation (spec D4 and D6); nothing here is sent to the Engine. */
+/** Settings for this television only: Row density, Reduce animation and Match frame rate and resolution (specs tv-speed-and-remote-navigation D4 and D6, hdr-and-surround D5); nothing here is sent to the Engine. */
 @Composable
 private fun SettingsScreen(
     settings: TvDisplaySettings,
@@ -1218,6 +1277,15 @@ private fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { onChange(settings.copy(reduceAnimation = !reduce)) }) { Text(if (reduce) "ON" else "OFF") }
+        }
+        Spacer(Modifier.height(28.dp))
+        Text("Match frame rate and resolution", style = MaterialTheme.typography.headlineSmall)
+        Text("Asks the television to show films at their own speed and size. The screen may go dark for a moment when a film starts.")
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { onChange(settings.copy(matchFrameRate = !settings.matchFrameRate)) }) {
+                Text(if (settings.matchFrameRate) "ON" else "OFF")
+            }
         }
         Spacer(Modifier.height(36.dp))
         Button(onClick = back) { Text("BACK") }

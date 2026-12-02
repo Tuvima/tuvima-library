@@ -46,6 +46,20 @@
     return -1;
   }
 
+  /* ---- Home row paging (D7: a few cards per row first, the rest as the person nears the end) ---- */
+
+  var HOME_ROW_LIMIT = 12;       // cards per Home row on first paint, and per page after that
+  var ROW_PREFETCH_TILES = 4;    // the next page is read when the focus is this close to the last loaded card
+
+  /**
+   * True when the focus on card `index` of a row holding `count` loaded cards is near enough to the end to read the next page:
+   * the Engine said the row has more (`hasMore`) and no page is already coming (`busy`).
+   */
+  function shouldLoadMore(index, count, hasMore, busy) {
+    if (!hasMore || busy || !(count > 0) || !(index >= 0)) { return false; }
+    return count - 1 - index <= ROW_PREFETCH_TILES;
+  }
+
   /* ---- PIN entry (D5: number keys and a keyboard) ---- */
 
   /** '0' to '9' for a digit key (top row, number pad or a remote's number keys), else null. */
@@ -153,6 +167,9 @@
     backAction: backAction,
     wrapTarget: wrapTarget,
     WRAP_MIN_TILES: WRAP_MIN_TILES,
+    HOME_ROW_LIMIT: HOME_ROW_LIMIT,
+    ROW_PREFETCH_TILES: ROW_PREFETCH_TILES,
+    shouldLoadMore: shouldLoadMore,
     digitOf: digitOf,
     pinKey: pinKey,
     DENSITIES: DENSITIES,

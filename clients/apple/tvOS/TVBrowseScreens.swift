@@ -16,6 +16,7 @@ struct TVBrowseRoot: View {
                     case let .collection(id, name, kind): TVCollectionScreen(id: id, name: name, kind: kind)
                     case .universe(let qid): TVUniverseScreen(qid: qid)
                     case let .photos(items, index): TVPhotoScreen(items: items, index: index)
+                    case .settings: TVSettingsScreen()
                     }
                 }
         }
@@ -83,9 +84,7 @@ struct TVLibraryScreen: View {
                 LazyVStack(alignment: .leading, spacing: 40) {
                     header(page)
                     ForEach(page.shelves) { shelf in
-                        TVShelfRow(title: shelf.title, subtitle: shelf.subtitle) {
-                            ForEach(shelf.items) { TVMediaCard(card: $0) }
-                        }
+                        TVPagedShelf(shelf: shelf)
                     }
                     if !page.collections.isEmpty {
                         TVShelfRow(title: TVWords.collections, subtitle: TVWords.collectionsLine) {
@@ -121,6 +120,7 @@ struct TVLibraryScreen: View {
                 ForEach(TVWords.lanes, id: \.self) { name in
                     Button(name.uppercased()) { model.path.append(.lane(name)) }
                 }
+                Button(TVWords.settings.uppercased()) { model.path.append(.settings) }
             }
             HStack(spacing: 24) {
                 TextField(TVWords.search, text: $query).frame(maxWidth: 900)
@@ -140,7 +140,7 @@ struct TVLibraryScreen: View {
             let page = try await api.browse(lane: lane)
             return LibraryPage(title: page.title, subtitle: page.subtitle, shelves: page.shelves.filter { !$0.items.isEmpty })
         }
-        let home = try await api.homeShelves()
+        let home = try await api.homeShelves(limit: TVRowPaging.pageSize)
         // Continue, Collections and the photos are extras: Home shows without any that cannot be read.
         let continuing = try? await api.continueAll()
         let collections = (try? await api.collections(limit: 20))?.items ?? []
@@ -162,6 +162,46 @@ struct TVLibraryScreen: View {
             shelves: TVBrowse.homeShelves(home, continuing: continuing),
             collections: collections, photos: photos, photoNote: note
         )
+    }
+}
+
+/// One row of media cards. A Home row the Engine cut short (`hasMore`) reads its next page where it stands when the person nears
+/// its end (spec tv-speed-and-remote-navigation D7): nothing is replaced, so the focused card keeps focus. A page that fails says
+/// so on the row and is tried again when a card near the end is next drawn.
+private struct TVPagedShelf: View {
+    @EnvironmentObject private var model: TVAppModel
+    @State private var shelf: DisplayShelf
+    @State private var loading = false
+    @State private var failed = false
+
+    init(shelf: DisplayShelf) { _shelf = State(initialValue: shelf) }
+
+    var body: some View {
+        TVShelfRow(title: shelf.title, subtitle: failed ? TVWords.moreFailed : shelf.subtitle) {
+            ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, card in
+                TVMediaCard(card: card)
+                    .onAppear { loadMore(near: index) }
+            }
+        }
+    }
+
+    @MainActor
+    private func loadMore(near index: Int) {
+        guard TVRowPaging.shouldLoadMore(index: index, count: shelf.items.count, hasMore: shelf.hasMore ?? false, loading: loading),
+              let api = model.api else { return }
+        loading = true
+        let key = shelf.key
+        let offset = shelf.items.count
+        Task { @MainActor in
+            do {
+                let page = try await api.homeShelfPage(key, offset: offset)
+                shelf = TVRowPaging.merge(shelf, page: page)
+                failed = false
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+            loading = false
+        }
     }
 }
 

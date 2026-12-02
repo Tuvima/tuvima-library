@@ -67,6 +67,8 @@ public struct PlayerManifest: Decodable, Sendable {
         public let videoCodec: String?
         public let width: Int?
         public let height: Int?
+        /// The picture's frames a second as the Engine measured them; used by "Match frame rate and resolution".
+        public let frameRate: Double?
         public let audioCodec: String?
         public let channels: Int?
     }

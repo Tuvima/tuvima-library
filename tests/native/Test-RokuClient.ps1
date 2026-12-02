@@ -156,7 +156,13 @@ foreach ($requiredText in @(
     'row_density',
     'reduce_animation',
     'id="skeleton"',
-    'return playerKey(key)'
+    'return playerKey(key)',
+    # Smaller Home rows (spec tv-speed-and-remote-navigation D7).
+    'navShouldLoadMore',
+    'maybeLoadMoreRow',
+    'appendHomeRow',
+    '"homeShelf"',
+    '/api/v1/display/shelves/'
 )) {
     if (-not $combined.Contains($requiredText, [StringComparison]::Ordinal)) {
         throw "Roku client is missing required contract behavior '$requiredText'."
