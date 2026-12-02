@@ -417,7 +417,7 @@ public sealed class AdaptiveHlsService
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
             var copiedFacts = fragmented
-                ? new CopiedPictureFacts(Path.Combine(staging, "v0", "init.mp4"), probe.Width, probe.Height, HevcStreamInfo.VideoRange(probe.ColorTransfer), soundLabels)
+                ? new CopiedPictureFacts(Path.Combine(staging, "v0", "init.mp4"), probe.Width, probe.Height, probe.FrameRate, HevcStreamInfo.VideoRange(probe.ColorTransfer), soundLabels)
                 : null;
             var choice = copyVideo
                 ? new HlsEncoderChoice("copy", PlaybackEncodePlaces.None, null)
@@ -871,7 +871,7 @@ public sealed class AdaptiveHlsService
     }
 
     /// <summary>What the stream list says about a copied HEVC picture: where its setup file is, its size and colour range, and the label of its first sound track.</summary>
-    private sealed record CopiedPictureFacts(string InitPath, int? Width, int? Height, string? VideoRange, IReadOnlyList<string> SoundLabels);
+    private sealed record CopiedPictureFacts(string InitPath, int? Width, int? Height, double? FrameRate, string? VideoRange, IReadOnlyList<string> SoundLabels);
 
     private static async Task WriteMasterPlaylistAsync(
         string root,
@@ -920,16 +920,8 @@ public sealed class AdaptiveHlsService
             else if (copied is not null && HevcStreamInfo.CodecLabel(copied.InitPath) is { } hevc)
             {
                 // A copied HEVC picture is described from its own setup file; Apple players refuse a 4K HDR one that is not (issue 1510).
-                if (copied.Width is > 0 && copied.Height is > 0)
-                {
-                    builder.Append($",RESOLUTION={copied.Width}x{copied.Height}");
-                }
-
-                builder.Append(audioTracks.Count > 0 ? $",CODECS=\"{hevc},{string.Join(',', copied.SoundLabels)}\"" : $",CODECS=\"{hevc}\"");
-                if (copied.VideoRange is not null)
-                {
-                    builder.Append(",VIDEO-RANGE=").Append(copied.VideoRange);
-                }
+                builder.Append(HevcStreamInfo.StreamAttributes(
+                    hevc, copied.Width, copied.Height, copied.FrameRate, copied.VideoRange, audioTracks.Count > 0 ? copied.SoundLabels : []));
             }
             if (audioTracks.Count > 0)
             {
