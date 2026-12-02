@@ -303,6 +303,7 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaToolRequirements();
         services.AddTuvimaNotifications();
         services.AddTuvimaBackupDestinations();
+        services.AddTuvimaLiveTv();
         services.AddHealthChecks();
         services.AddSingleton<StartupReadinessService>();
 
