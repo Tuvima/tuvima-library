@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1284 registrations
+# 1300 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -496,6 +496,7 @@ Singleton MediaEngine.Application.Collections.ListImport.Sources.WebListResolver
 Scoped    MediaEngine.Application.Collections.Packs.CollectionPackPlanner -> MediaEngine.Application.Collections.Packs.CollectionPackPlanner
 Scoped    MediaEngine.Application.Collections.Packs.CollectionPackService -> MediaEngine.Application.Collections.Packs.CollectionPackService
 Scoped    MediaEngine.Application.Collections.Packs.IPackFileImporter -> factory in MediaEngine.Application.DependencyInjection.TuvimaCollectionsAreaServiceCollectionExtensions
+Singleton MediaEngine.Application.Collections.PlaylistSongLookup -> MediaEngine.Application.Collections.PlaylistSongLookup
 Singleton MediaEngine.Application.Details.ContributorReadiness -> MediaEngine.Application.Details.ContributorReadiness
 Singleton MediaEngine.Application.Details.DetailComposerService -> MediaEngine.Application.Details.DetailComposerService
 Singleton MediaEngine.Application.Details.DetailExtrasService -> MediaEngine.Application.Details.DetailExtrasService
@@ -578,6 +579,16 @@ Singleton MediaEngine.Application.LocalAssets.ViewSharedSourceService -> MediaEn
 Singleton MediaEngine.Application.LocalAssets.ViewSourceIndexingHostedService -> MediaEngine.Application.LocalAssets.ViewSourceIndexingHostedService
 Singleton MediaEngine.Application.LocalAssets.ViewSourceIndexingOptions -> MediaEngine.Application.LocalAssets.ViewSourceIndexingOptions
 Singleton MediaEngine.Application.LocalAssets.ViewStorageService -> MediaEngine.Application.LocalAssets.ViewStorageService
+Singleton MediaEngine.Application.Music.CueSheetService -> MediaEngine.Application.Music.CueSheetService
+Singleton MediaEngine.Application.Music.IInternetRadioDirectory -> MediaEngine.Application.Music.RadioBrowserDirectory
+Singleton MediaEngine.Application.Music.ISongSoundAnalyser -> MediaEngine.Application.Music.NoSongSoundAnalyser
+Singleton MediaEngine.Application.Music.InternetRadioService -> MediaEngine.Application.Music.InternetRadioService
+Singleton MediaEngine.Application.Music.MusicRadioConfigurationProvider -> MediaEngine.Application.Music.MusicRadioConfigurationProvider
+Singleton MediaEngine.Application.Music.RadioService -> MediaEngine.Application.Music.RadioService
+Singleton MediaEngine.Application.Music.RunningRadios -> MediaEngine.Application.Music.RunningRadios
+Singleton MediaEngine.Application.Music.SimilarSongsService -> MediaEngine.Application.Music.SimilarSongsService
+Singleton MediaEngine.Application.Music.SongAnalysisService -> MediaEngine.Application.Music.SongAnalysisService
+Singleton MediaEngine.Application.Music.SongFingerprintIndex -> MediaEngine.Application.Music.SongFingerprintIndex
 Singleton MediaEngine.Application.Playback.IUserPlaybackSettingsService -> MediaEngine.Api.Services.Playback.UserPlaybackSettingsService
 Scoped    MediaEngine.Application.PlayerConveniences.IPlaybackShowResolver -> MediaEngine.Application.PlayerConveniences.PlaybackShowResolver
 Scoped    MediaEngine.Application.PlayerConveniences.ISubtitleCueSource -> MediaEngine.Api.Http.SubtitleCueSource
@@ -1133,6 +1144,10 @@ Singleton MediaEngine.Storage.MediaEditorEditionArtworkRepository -> MediaEngine
 Singleton MediaEngine.Storage.MediaEditorFileCoverageRepository -> MediaEngine.Storage.MediaEditorFileCoverageRepository
 Singleton MediaEngine.Storage.MediaEditorWorkVersionReadRepository -> MediaEngine.Storage.MediaEditorWorkVersionReadRepository
 Singleton MediaEngine.Storage.MediaFileWriteIntentRepository -> MediaEngine.Storage.MediaFileWriteIntentRepository
+Singleton MediaEngine.Storage.Music.InternetRadioRepository -> MediaEngine.Storage.Music.InternetRadioRepository
+Singleton MediaEngine.Storage.Music.RadioSettingsRepository -> MediaEngine.Storage.Music.RadioSettingsRepository
+Singleton MediaEngine.Storage.Music.SongFactsReadRepository -> MediaEngine.Storage.Music.SongFactsReadRepository
+Singleton MediaEngine.Storage.Music.SongFingerprintRepository -> MediaEngine.Storage.Music.SongFingerprintRepository
 Singleton MediaEngine.Storage.MusicPairingCommitRepository -> MediaEngine.Storage.MusicPairingCommitRepository
 Singleton MediaEngine.Storage.OnboardingActivationGate -> MediaEngine.Storage.OnboardingActivationGate
 Singleton MediaEngine.Storage.OnboardingRepository -> MediaEngine.Storage.OnboardingRepository
@@ -1269,6 +1284,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.LiveTv.LiveTvRecordingScheduler
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.LiveTv.LiveTvRefreshOperationWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.LiveTv.LiveTvRefreshScheduler
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Music.SongAnalysisHostedService
 Singleton Microsoft.Extensions.Options.IConfigureOptions<MediaEngine.Ingestion.Models.IngestionOptions> -> instance of Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MediaEngine.Ingestion.Models.IngestionOptions>
 Singleton Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.Identity.IdentityPasskeyOptions> -> MediaEngine.Api.Security.PublicAddressPasskeyOptions
 Scoped    Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Identity.IdentityPasskeyOptions> -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
