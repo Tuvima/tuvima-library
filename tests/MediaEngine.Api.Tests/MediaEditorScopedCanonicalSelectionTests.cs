@@ -1,3 +1,4 @@
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Metadata;
@@ -11,8 +12,8 @@ public sealed class MediaEditorScopedCanonicalSelectionTests
     {
         var work = BuildTwoEditionWork();
 
-        var selected = MetadataEndpoints.EnumerateScopedCanonicalValues(work).ToList();
-        var selectedOwners = MetadataEndpoints.EnumerateScopedCanonicalOwners(work).ToList();
+        var selected = EditorScopeRules.EnumerateScopedCanonicalValues(work).ToList();
+        var selectedOwners = EditorScopeRules.EnumerateScopedCanonicalOwners(work).ToList();
 
         Assert.DoesNotContain(selected, field => field.OwnerEntityKind == "Edition");
         Assert.DoesNotContain(selected, field => field.OwnerEntityKind == "MediaAsset");
@@ -26,8 +27,8 @@ public sealed class MediaEditorScopedCanonicalSelectionTests
         var work = BuildTwoEditionWork();
         var selectedEditionId = work.Editions[1].Id;
 
-        var selected = MetadataEndpoints.EnumerateScopedCanonicalValues(work, selectedEditionId).ToList();
-        var selectedOwners = MetadataEndpoints.EnumerateScopedCanonicalOwners(work, selectedEditionId).ToList();
+        var selected = EditorScopeRules.EnumerateScopedCanonicalValues(work, selectedEditionId).ToList();
+        var selectedOwners = EditorScopeRules.EnumerateScopedCanonicalOwners(work, selectedEditionId).ToList();
 
         Assert.Contains(selected, field => field.OwnerEntityId == selectedEditionId
             && field.Value.Key == "title" && field.Value.Value == "Extended Edition");
@@ -45,8 +46,8 @@ public sealed class MediaEditorScopedCanonicalSelectionTests
         var edition = work.Editions[1];
         var asset = edition.Assets[0];
 
-        var selected = MetadataEndpoints.EnumerateScopedCanonicalValues(work, selectedAssetId: asset.Id).ToList();
-        var selectedOwners = MetadataEndpoints.EnumerateScopedCanonicalOwners(work, selectedAssetId: asset.Id).ToList();
+        var selected = EditorScopeRules.EnumerateScopedCanonicalValues(work, selectedAssetId: asset.Id).ToList();
+        var selectedOwners = EditorScopeRules.EnumerateScopedCanonicalOwners(work, selectedAssetId: asset.Id).ToList();
 
         Assert.Contains(selected, field => field.OwnerEntityId == edition.Id
             && field.Value.Key == "runtime" && field.Value.Value == "142");
@@ -81,7 +82,7 @@ public sealed class MediaEditorScopedCanonicalSelectionTests
             },
         };
 
-        MetadataEndpoints.ApplyCanonicalContributorIds(
+        EditorScopeRules.ApplyCanonicalContributorIds(
             arrays,
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["Q42"] = knownPersonId });
 

@@ -57,7 +57,7 @@ public sealed class PlainKindArtworkRefusalTests : IDisposable
         Assert.Contains("never looks anything up", target.Skipped.Message, StringComparison.Ordinal);
     }
 
-    private static MetadataEndpoints.EditorScopeResolution Scope(Guid workId) => new(
+    private static EditorScopeResolution Scope(Guid workId) => new(
         "item", "Item", 0, workId, "Work", workId, "Work", "Title", null, "Title", "item", null, null,
         CanEditFields: true, CanEditArtwork: true, MediaType: "Music", ArtworkFolderPath: null, RepresentativeMediaFilePath: null);
 

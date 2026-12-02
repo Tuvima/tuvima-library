@@ -1,3 +1,4 @@
+using MediaEngine.Api.Services.Metadata;
 using System.Reflection;
 using Dapper;
 using MediaEngine.Api.Endpoints;
@@ -82,10 +83,10 @@ public sealed class TvEpisodeEditorScopeTests : IDisposable
         return (string)context.GetType().GetProperty("InitialScope")!.GetValue(context)!;
     }
 
-    private async Task<IReadOnlyList<MetadataEndpoints.EditorScopeResolution>> ScopesOfAsync(Guid entityId)
+    private async Task<IReadOnlyList<EditorScopeResolution>> ScopesOfAsync(Guid entityId)
     {
         var context = await ResolveContextAsync(entityId);
-        return (IReadOnlyList<MetadataEndpoints.EditorScopeResolution>)context.GetType().GetProperty("Scopes")!.GetValue(context)!;
+        return (IReadOnlyList<EditorScopeResolution>)context.GetType().GetProperty("Scopes")!.GetValue(context)!;
     }
 
     private async Task<object> ResolveContextAsync(Guid entityId)

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Metadata;
 
 namespace MediaEngine.Api.Tests;
