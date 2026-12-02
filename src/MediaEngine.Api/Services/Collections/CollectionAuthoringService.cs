@@ -1,6 +1,7 @@
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Constants;

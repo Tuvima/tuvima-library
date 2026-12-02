@@ -12,6 +12,7 @@ using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Services;

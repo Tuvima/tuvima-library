@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Display;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Display;
 

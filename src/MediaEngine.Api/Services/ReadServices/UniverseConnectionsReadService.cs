@@ -1,5 +1,7 @@
 using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;

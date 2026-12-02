@@ -467,7 +467,7 @@ public sealed class PluginJobSchedulerTests : IDisposable
         Assert.Equal(1, job.Runs);
     }
 
-    private sealed class FixedIngestion(string state) : MediaEngine.Api.Services.IIngestionQueueProgressService
+    private sealed class FixedIngestion(string state) : MediaEngine.Application.Services.IIngestionQueueProgressService
     {
         public string State { get; set; } = state;
 

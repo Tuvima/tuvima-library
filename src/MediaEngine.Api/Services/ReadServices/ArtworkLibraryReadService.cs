@@ -1,6 +1,7 @@
 using System.Globalization;
 using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Storage.Contracts;

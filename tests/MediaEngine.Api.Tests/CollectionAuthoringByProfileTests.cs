@@ -7,6 +7,7 @@ using Dapper;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;

@@ -4,6 +4,7 @@ using Dapper;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.HealthChecks;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.DependencyInjection;

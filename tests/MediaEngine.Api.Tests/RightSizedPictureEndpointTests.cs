@@ -294,7 +294,7 @@ public sealed class RightSizedPictureEndpointTests : IDisposable
         builder.Services.AddSingleton<ISystemActivityRepository>(_ => null!);
         builder.Services.AddSingleton<ITextTrackRepository>(_ => null!);
         builder.Services.AddSingleton<IWorkRepository>(_ => null!);
-        builder.Services.AddSingleton<MediaEngine.Api.Services.ReadServices.PersonEditorReadService>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.ReadServices.PersonEditorReadService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Providers.Workers.TextTrackEnrichmentWorker>(_ => null!);
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new FixedAuthorityResolver(authority));
         builder.Services.AddSingleton<IAccountAccessDecisionService>(new LibraryAccess());

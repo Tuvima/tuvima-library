@@ -48,9 +48,9 @@ public sealed class ViewerAccessGuardrailTests
     // read by a viewer-aware list, and say which here.
     private static readonly Dictionary<string, (string Mechanism, string Why)> ReviewedReaders = new(StringComparer.Ordinal)
     {
-        ["src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs"] = ("viewer-catalogue", "people and presence reads take the viewer's catalogue"),
+        ["src/MediaEngine.Application/ReadServices/PersonReadServices.cs"] = ("viewer-catalogue", "people and presence reads take the viewer's catalogue"),
         ["src/MediaEngine.Storage/ReadServices/PersonLinkReadRepository.cs"] = ("caller-scoped", "raw primary credits for the people read services in PersonReadServices.cs, which take the viewer's catalogue and keep only credits it may see"),
-        ["src/MediaEngine.Api/Services/ReadServices/LinkedPersonVisibility.cs"] = ("viewer-catalogue", "people reached through a link are shown only when the viewer could open them"),
+        ["src/MediaEngine.Application/ReadServices/LinkedPersonVisibility.cs"] = ("viewer-catalogue", "people reached through a link are shown only when the viewer could open them"),
         ["src/MediaEngine.Api/Endpoints/PersonEndpoints.cs"] = ("viewer-catalogue", "asks the access service for the catalogue and passes it on"),
         ["src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs"] = ("viewer-scoped", "credits are kept only for files of the authorized works list"),
         ["src/MediaEngine.Storage/Display/ContributorShelfReadRepository.cs"] = ("caller-scoped", "raw primary credits for the contributor shelves in ContributorShelfReadService.cs, which keeps only the credits of files on the viewer's authorized works list"),
@@ -64,6 +64,7 @@ public sealed class ViewerAccessGuardrailTests
         ["src/MediaEngine.Api/DevSupport/BaselineExport.cs"] = ("development", "development-only baseline export"),
         ["src/MediaEngine.Api/DevSupport/BaselineWait.cs"] = ("development", "development-only baseline wait"),
         ["src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs"] = ("registration", "registers the people read services"),
+        ["src/MediaEngine.Application/DependencyInjection/TuvimaReadServiceCollectionExtensions.cs"] = ("registration", "registers the people read services (moved out of ApiReadServiceCollectionExtensions.cs with the read services, health pass WP23)"),
         ["src/MediaEngine.Providers/Workers/PersonEnrichmentWorker.cs"] = ("background", "background enrichment: no viewer, publishes only classified events"),
         ["src/MediaEngine.Domain/Contracts/IPersonRepository.cs"] = ("contract", "the repository contract"),
         ["src/MediaEngine.Domain/Contracts/IRecursiveIdentityService.cs"] = ("contract", "documents what ingestion writes"),
@@ -267,7 +268,7 @@ public sealed class ViewerAccessGuardrailTests
         var offences = FindSourceOffences(
         [
             ("src/MediaEngine.Api/Services/ReadServices/NewCountsReadService.cs", "SELECT COUNT(*) FROM primary_person_media_credits"),
-            ("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", "SELECT 1 FROM primary_person_media_credits"),
+            ("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", "SELECT 1 FROM primary_person_media_credits"),
             ("src/MediaEngine.Storage/PersonRepository.cs", "SELECT 1 FROM primary_person_media_credits"),
             ("src/MediaEngine.Api/Endpoints/SomeEndpoints.cs", "var viewer = new ViewerCatalogue(files);"),
             ("src/MediaEngine.Api/Endpoints/OtherEndpoints.cs", "await presence.GetPresenceAsync(ids, ct);"),
@@ -285,7 +286,7 @@ public sealed class ViewerAccessGuardrailTests
     {
         var offences = FindSourceOffences(
         [
-            ("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; FROM primary_person_media_credits; GetPresenceCreditsAsync"),
+            ("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; FROM primary_person_media_credits; GetPresenceCreditsAsync"),
             ("src/MediaEngine.Storage/PersonRepository.cs", "FROM primary_person_media_credits AND VaultSql.NotVaultAsset(\"ma.id\")"),
             ("src/MediaEngine.Api/Security/ViewerAccessService.cs", "return new ViewerCatalogue(files);"),
         ]);
@@ -300,14 +301,14 @@ public sealed class ViewerAccessGuardrailTests
         var offences = FindSourceOffences(
         [
             (reader, "FROM primary_person_media_credits"),
-            ("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; new PersonLinkReadRepository(db)"),
+            ("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; new PersonLinkReadRepository(db)"),
             ("src/MediaEngine.Api/Endpoints/LeakyEndpoints.cs", "new PersonLinkReadRepository(db).GetPrimaryCredits();"),
             ("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", "IViewerAccessService; PersonLinkReadRepository"),
         ]);
 
         Assert.Contains(offences, offence => offence.Contains("LeakyEndpoints.cs", StringComparison.Ordinal) && offence.Contains("PersonLinkReadRepository.cs", StringComparison.Ordinal));
         Assert.Contains(offences, offence => offence.Contains("ContributorShelfReadService.cs", StringComparison.Ordinal) && offence.Contains("viewer's catalogue", StringComparison.Ordinal));
-        Assert.DoesNotContain(offences, offence => offence.StartsWith("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", StringComparison.Ordinal));
+        Assert.DoesNotContain(offences, offence => offence.StartsWith("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -319,11 +320,11 @@ public sealed class ViewerAccessGuardrailTests
             (reader, "FROM primary_person_media_credits"),
             ("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", "IDisplayProjectionReadService; ContributorShelfReadRepository.QueryContributorCredits(conn, ct)"),
             ("src/MediaEngine.Api/Endpoints/LeakyEndpoints.cs", "ContributorShelfReadRepository.QueryContributorCredits(conn, ct);"),
-            ("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; ContributorShelfReadRepository.QueryContributorCredits(conn, ct)"),
+            ("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", "ViewerCatalogue viewer; ContributorShelfReadRepository.QueryContributorCredits(conn, ct)"),
         ]);
 
         Assert.Contains(offences, offence => offence.Contains("LeakyEndpoints.cs", StringComparison.Ordinal) && offence.Contains("ContributorShelfReadRepository.cs", StringComparison.Ordinal));
-        Assert.Contains(offences, offence => offence.StartsWith("src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs", StringComparison.Ordinal) && offence.Contains("authorized works list", StringComparison.Ordinal));
+        Assert.Contains(offences, offence => offence.StartsWith("src/MediaEngine.Application/ReadServices/PersonReadServices.cs", StringComparison.Ordinal) && offence.Contains("authorized works list", StringComparison.Ordinal));
         Assert.DoesNotContain(offences, offence => offence.StartsWith("src/MediaEngine.Api/Services/Display/ContributorShelfReadService.cs", StringComparison.Ordinal));
     }
 
@@ -332,7 +333,7 @@ public sealed class ViewerAccessGuardrailTests
     {
         var files = ReadSourceFiles();
 
-        Assert.Contains(files, file => file.Path == "src/MediaEngine.Api/Services/ReadServices/PersonReadServices.cs");
+        Assert.Contains(files, file => file.Path == "src/MediaEngine.Application/ReadServices/PersonReadServices.cs");
         Assert.Contains(files, file => file.Path == "src/MediaEngine.Api/Security/ViewerAccessService.cs");
         Assert.Contains(files, file => file.Path == "src/MediaEngine.Storage/PersonRepository.cs");
     }
