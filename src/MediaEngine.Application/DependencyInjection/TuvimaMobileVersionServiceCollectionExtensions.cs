@@ -15,8 +15,12 @@ public static class TuvimaMobileVersionServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IMobileVersionSettingsStore, MobileVersionSettingsService>();
 
-        // Until the measurement is wired (a later packet) nothing measures, so no automatic conversion starts. The real runner replaces this line.
-        services.TryAddSingleton<IMobileVersionMeasurementRunner, NotYetMeasuredMeasurementRunner>();
+        // One speed measurement per computer (spec D1): the runner measures and answers "is this computer measured", and the watcher measures
+        // again when the encoder or hardware changes. No automatic conversion starts without a measurement.
+        services.AddSingleton<ConversionSpeedMeasurementRunner>();
+        services.AddSingleton<IMobileVersionMeasurementRunner>(sp => sp.GetRequiredService<ConversionSpeedMeasurementRunner>());
+        services.AddSingleton<IMeasurementReadiness>(sp => sp.GetRequiredService<ConversionSpeedMeasurementRunner>());
+        services.AddHostedService<ConversionSpeedMeasurementWatcher>();
         services.AddSingleton<MobileVersionStatusService>();
         return services;
     }

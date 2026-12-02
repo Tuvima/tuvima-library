@@ -153,7 +153,7 @@ public sealed class AdaptiveHlsCleanupServiceTests : IDisposable
     public async Task CleanupAsync_RemovesExpiredOfflineVariantsWithTheirFiles_AndKeepsCurrentOnes()
     {
         var assetId = SeedAsset();
-        var variantDirectory = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile-small");
+        var variantDirectory = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile");
         Directory.CreateDirectory(variantDirectory);
         var expiredFile = Path.Combine(variantDirectory, "expired.mp4");
         var currentFile = Path.Combine(variantDirectory, "current.mp4");
@@ -180,7 +180,7 @@ public sealed class AdaptiveHlsCleanupServiceTests : IDisposable
     public async Task CleanupAsync_RemovesTheLastFileAndItsEmptyFolders_ButNeverTheCacheRoot()
     {
         var assetId = SeedAsset();
-        var variantDirectory = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile-small");
+        var variantDirectory = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile");
         Directory.CreateDirectory(variantDirectory);
         var file = Path.Combine(variantDirectory, "only.mp4");
         await File.WriteAllTextAsync(file, "media");
@@ -216,7 +216,7 @@ public sealed class AdaptiveHlsCleanupServiceTests : IDisposable
             """
             INSERT INTO offline_variants
                 (id, asset_id, profile_key, source_hash, display_name, status, output_path, file_size, created_at, expires_at)
-            VALUES (@id, @assetId, 'mobile-small', 'source-hash', 'Phone', 'ready', @outputPath, 5, @now, @expires);
+            VALUES (@id, @assetId, 'mobile', 'source-hash', 'Phone', 'ready', @outputPath, 5, @now, @expires);
             """,
             new { id, assetId, outputPath, now = DateTimeOffset.UtcNow.ToString("O"), expires = expiresAt?.ToString("O") });
         return id;
@@ -274,7 +274,7 @@ public sealed class AdaptiveHlsCleanupServiceTests : IDisposable
     public async Task CleanupAsync_KeepsAFileAnotherLiveVariantStillUses_AndDeletesItOnceNoneDo()
     {
         var assetId = SeedAsset();
-        var directory = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile-small");
+        var directory = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile");
         Directory.CreateDirectory(directory);
         var shared = Path.Combine(directory, "shared.mp4");
         await File.WriteAllTextAsync(shared, "media");
@@ -304,7 +304,7 @@ public sealed class AdaptiveHlsCleanupServiceTests : IDisposable
     public async Task CleanupAsync_DeletesTheFileWhenEveryVariantUsingItHasExpired_InOnePass()
     {
         var assetId = SeedAsset();
-        var directory = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile-small");
+        var directory = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile");
         Directory.CreateDirectory(directory);
         var shared = Path.Combine(directory, "shared.mp4");
         await File.WriteAllTextAsync(shared, "media");
@@ -365,7 +365,7 @@ public sealed class AdaptiveHlsCleanupServiceTests : IDisposable
     public async Task CleanupAsync_SweepsOnlyOldJobFoldersThatNothingOwns()
     {
         var assetId = SeedAsset();
-        var profileFolder = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile-small");
+        var profileFolder = Path.Combine(_root, "variants", assetId.ToString("N"), "mobile");
         var old = DateTime.UtcNow.AddDays(-2);
 
         string Folder(Guid id, DateTime writtenAt, string file = "partial.mp4")
@@ -391,7 +391,7 @@ public sealed class AdaptiveHlsCleanupServiceTests : IDisposable
             connection.Execute(
                 """
                 INSERT INTO encode_jobs (id, asset_id, profile_key, source_hash, status, created_at, progress_pct)
-                VALUES (@runningJob, @assetId, 'mobile-small', 'source-hash', 'running', @now, 1);
+                VALUES (@runningJob, @assetId, 'mobile', 'source-hash', 'running', @now, 1);
                 """,
                 new { runningJob, assetId, now = DateTimeOffset.UtcNow.ToString("O") });
         }

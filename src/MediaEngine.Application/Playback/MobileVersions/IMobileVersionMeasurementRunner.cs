@@ -1,20 +1,32 @@
 namespace MediaEngine.Application.Playback.MobileVersions;
 
-/// <summary>
-/// Runs the short test encode that measures how fast this computer converts (spec D1, WP1) and stores the answer. The Engine connection point
-/// "Measure again" only asks for it through this port; the real runner is added by the packet that wires the measurement.
-/// </summary>
-public interface IMobileVersionMeasurementRunner
+/// <summary>What one speed measurement found: the speeds it could record (Mobile and High), or a plain reason nothing was recorded.</summary>
+public sealed record MeasurementOutcome(bool Measured, string? Reason, IReadOnlyList<ConversionSpeedMeasurement> Measurements)
 {
-    /// <summary>Asks for a measurement. Returns true when one was started, false when none could be (nothing is measuring yet).</summary>
-    Task<bool> RequestMeasurementAsync(CancellationToken cancellationToken);
+    public static MeasurementOutcome Failed(string reason) => new(false, reason, []);
 }
 
 /// <summary>
-/// The stand-in until the measurement is wired (a later packet): it starts nothing, so the computer stays "not measured yet" and no automatic
-/// conversion starts (spec A1). The real runner replaces this registration.
+/// Runs the short test encode that measures how fast this computer converts (spec D1, WP1) and stores the answer. Only one measurement runs at
+/// a time: a call made while one is running joins it.
 /// </summary>
-public sealed class NotYetMeasuredMeasurementRunner : IMobileVersionMeasurementRunner
+public interface IMobileVersionMeasurementRunner
 {
-    public Task<bool> RequestMeasurementAsync(CancellationToken cancellationToken) => Task.FromResult(false);
+    /// <summary>
+    /// Asks for a measurement ("Measure again") and returns at once. True when one is running (started now or already going), false when none
+    /// could be started (the video tool is not ready).
+    /// </summary>
+    Task<bool> RequestMeasurementAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Measures and waits for the answer (the end of first-run setup calls this). A measurement that is already running is joined, not repeated.
+    /// Cancelling the caller stops the wait, not the measurement.
+    /// </summary>
+    Task<MeasurementOutcome> MeasureAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts a measurement in the background when this computer was measured before but the encoder or hardware is not the one that was measured
+    /// (spec D1). Returns true when one was started.
+    /// </summary>
+    Task<bool> RemeasureIfHardwareChangedAsync(CancellationToken cancellationToken);
 }

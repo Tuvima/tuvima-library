@@ -36,14 +36,14 @@ public sealed class EncodeQueueServiceTests : IDisposable
     [Fact]
     public async Task AFailedEncode_RemovesItsOwnFolder_AndNothingElse()
     {
-        var neighbour = Path.Combine(_root, "variants", _assetId.ToString("N"), "mobile-small", "keep-me");
+        var neighbour = Path.Combine(_root, "variants", _assetId.ToString("N"), "mobile", "keep-me");
         Directory.CreateDirectory(neighbour);
         var ffmpeg = new FakeFfmpeg((output, _) =>
         {
             File.WriteAllText(output, "half written");
             return (1, "", "boom");
         });
-        await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
+        await _state.QueueEncodeJobAsync(_assetId, "mobile", "source-hash", null);
 
         await CreateService(ffmpeg).ProcessNextJobAsync(default);
 
@@ -63,7 +63,7 @@ public sealed class EncodeQueueServiceTests : IDisposable
             File.WriteAllText(output, "half written");
             throw new OperationCanceledException();
         });
-        await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
+        await _state.QueueEncodeJobAsync(_assetId, "mobile", "source-hash", null);
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => CreateService(ffmpeg).ProcessNextJobAsync(default));
 
@@ -78,7 +78,7 @@ public sealed class EncodeQueueServiceTests : IDisposable
             File.WriteAllText(output, "media");
             return (0, "", "");
         });
-        await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
+        await _state.QueueEncodeJobAsync(_assetId, "mobile", "source-hash", null);
 
         await CreateService(ffmpeg).ProcessNextJobAsync(default);
 
@@ -90,11 +90,11 @@ public sealed class EncodeQueueServiceTests : IDisposable
     [Fact]
     public async Task AConversionClaimedBeforeARestart_IsOfferedAgainByTheNextEngine_AndItsPartialOutputIsRemoved()
     {
-        await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
+        await _state.QueueEncodeJobAsync(_assetId, "mobile", "source-hash", null);
         var abandoned = Assert.IsType<LeasedEncodeJob>(await _state.LeaseNextEncodeJobAsync());
-        var staleFolder = Path.Combine(_root, "variants", _assetId.ToString("N"), "mobile-small", abandoned.Id.ToString("N"));
+        var staleFolder = Path.Combine(_root, "variants", _assetId.ToString("N"), "mobile", abandoned.Id.ToString("N"));
         Directory.CreateDirectory(staleFolder);
-        File.WriteAllText(Path.Combine(staleFolder, "source.mobile-small.mp4"), "half written by the engine that died");
+        File.WriteAllText(Path.Combine(staleFolder, "source.mobile.mp4"), "half written by the engine that died");
         var leftover = Path.Combine(staleFolder, "segment0.ts");
         File.WriteAllText(leftover, "stale segment");
 
@@ -116,14 +116,14 @@ public sealed class EncodeQueueServiceTests : IDisposable
     [Fact]
     public async Task AConversionAbandonedTooOften_IsFailedAtRestart_AndItsPartialOutputIsRemoved()
     {
-        await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
+        await _state.QueueEncodeJobAsync(_assetId, "mobile", "source-hash", null);
         var abandoned = Assert.IsType<LeasedEncodeJob>(await _state.LeaseNextEncodeJobAsync());
         using (var connection = _database.CreateConnection())
         {
             connection.Execute("UPDATE encode_jobs SET retry_count = @tries WHERE id = @id;", new { tries = EncodeJobLease.MaxAttempts - 1, id = abandoned.Id });
         }
 
-        var staleFolder = Path.Combine(_root, "variants", _assetId.ToString("N"), "mobile-small", abandoned.Id.ToString("N"));
+        var staleFolder = Path.Combine(_root, "variants", _assetId.ToString("N"), "mobile", abandoned.Id.ToString("N"));
         Directory.CreateDirectory(staleFolder);
         File.WriteAllText(Path.Combine(staleFolder, "partial.mp4"), "half written");
         var ffmpeg = new FakeFfmpeg((_, _) => (0, "", ""));
@@ -138,7 +138,7 @@ public sealed class EncodeQueueServiceTests : IDisposable
     [Fact]
     public async Task AConversionBeingWorkedOn_KeepsRenewingItsClaim_SoItIsNeitherPutBackNorOfferedTwice()
     {
-        await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
+        await _state.QueueEncodeJobAsync(_assetId, "mobile", "source-hash", null);
         EncodeQueueService? service = null;
         var claimRenewed = false;
         IReadOnlyList<RecoveredEncodeJob>? recoveredWhileRunning = null;
@@ -158,7 +158,7 @@ public sealed class EncodeQueueServiceTests : IDisposable
             File.WriteAllText(output, "media");
             return (0, "", "");
         });
-        service = new EncodeQueueService(_state, new MediaAssetRepository(_database), ffmpeg, _configuration, NullLogger<EncodeQueueService>.Instance)
+        service = new EncodeQueueService(_state, new MediaAssetRepository(_database), ffmpeg, _configuration, NullLogger<EncodeQueueService>.Instance, new NoLanguages())
         {
             LeaseDuration = TimeSpan.FromMinutes(5),
             LeaseRenewInterval = TimeSpan.FromMilliseconds(20),
@@ -175,9 +175,9 @@ public sealed class EncodeQueueServiceTests : IDisposable
     [Fact]
     public async Task AConversionHandedToAnotherWorkerWhileItRuns_IsStopped_AndTheNewOwnersJobIsLeftAlone()
     {
-        await _state.QueueEncodeJobAsync(_assetId, "mobile-small", "source-hash", null);
+        await _state.QueueEncodeJobAsync(_assetId, "mobile", "source-hash", null);
         var ffmpeg = new BlockingFfmpeg();
-        var service = new EncodeQueueService(_state, new MediaAssetRepository(_database), ffmpeg, _configuration, NullLogger<EncodeQueueService>.Instance)
+        var service = new EncodeQueueService(_state, new MediaAssetRepository(_database), ffmpeg, _configuration, NullLogger<EncodeQueueService>.Instance, new NoLanguages())
         {
             LeaseRenewInterval = TimeSpan.FromMilliseconds(20),
         };
@@ -206,7 +206,7 @@ public sealed class EncodeQueueServiceTests : IDisposable
     }
 
     private EncodeQueueService CreateService(FakeFfmpeg ffmpeg) =>
-        new(_state, new MediaAssetRepository(_database), ffmpeg, _configuration, NullLogger<EncodeQueueService>.Instance);
+        new(_state, new MediaAssetRepository(_database), ffmpeg, _configuration, NullLogger<EncodeQueueService>.Instance, new NoLanguages());
 
     private Guid SeedAsset()
     {
@@ -259,6 +259,13 @@ public sealed class EncodeQueueServiceTests : IDisposable
 
             return (0, "", "");
         }
+    }
+
+    /// <summary>No language is known for any film, so every copy keeps its first ordinary audio track.</summary>
+    private sealed class NoLanguages : IEncodeLanguageSource
+    {
+        public Task<EncodeLanguages> ForAsync(Guid assetId, Guid? ownerProfileId, CancellationToken ct = default) =>
+            Task.FromResult(new EncodeLanguages(null, null));
     }
 
     /// <summary>A stand-in for ffmpeg: it is handed the output path (the last quoted argument) and decides what happens.</summary>
