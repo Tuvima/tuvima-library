@@ -1,8 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.ItemCanonical;
-using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.ItemCanonical;
+using MediaEngine.Application.Matching;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Paging;

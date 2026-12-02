@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.Extras;
 using MediaEngine.Application.Extras;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

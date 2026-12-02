@@ -1,11 +1,10 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
 using Microsoft.AspNetCore.Mvc;
-using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

@@ -1,13 +1,12 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.Extras;
-using MediaEngine.Api.Services.ItemCanonical;
-using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Canonical;
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Extras;
+using MediaEngine.Application.ItemCanonical;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Contracts;
@@ -30,27 +29,9 @@ public static class TuvimaDisplayServiceCollectionExtensions
         services.AddSingleton<IMetadataEditorRepository, MetadataEditorRepository>();
         services.AddSingleton<IItemCanonicalRepository, ItemCanonicalRepository>();
         services.AddSingleton<AlbumTrackManifestService>();
-        services.AddSingleton<ArtworkScopeService>();
-        // The metadata connection point's actions (health pass WP19): each one is a service the endpoint calls, scoped like the request.
-        services.AddScoped<MetadataClaimLockService>();
-        services.AddScoped<MetadataHydrationService>();
-        services.AddScoped<MetadataProviderSearchService>();
-        services.AddScoped<MetadataCanonicalReadService>();
-        services.AddScoped<WikidataAliasService>();
-        services.AddScoped<EditorContextService>();
-        services.AddScoped<ArtworkEditorService>();
-        services.AddScoped<ArtworkUploadService>();
-        services.AddScoped<ArtworkVariantService>();
-        services.AddScoped<ProviderArtworkRefreshService>();
-        services.AddSingleton<CanonicalCandidateBuilder>();
-        services.AddScoped<ItemPreferenceService>();
-        services.AddScoped<ItemDisplayPreferenceService>();
-        services.AddScoped<ItemVideoOrderService>();
-        services.AddScoped<ItemVideoSeriesService>();
-        services.AddScoped<ItemCanonicalSearchService>();
-        services.AddScoped<ItemCanonicalApplyService>();
-        services.AddScoped<ItemRetailMatchMovePreviewService>();
-        services.AddScoped<ItemWikidataMatchService>();
+        services.AddTuvimaMetadataArea();
+        services.AddTuvimaCanonicalArea();
+        services.AddTuvimaItemCanonicalArea();
 
         // Raw projections remain shared and cacheable. The authorization projection
         // and composers are request scoped so every response uses current authority.
@@ -66,7 +47,6 @@ public static class TuvimaDisplayServiceCollectionExtensions
         services.AddTuvimaDetailsArea();
         services.AddSingleton<MediaEngine.Storage.YourCopyReadRepository>();
         services.AddTuvimaExtrasArea();
-        services.AddSingleton<SupportingFileBulkService>();
         return services;
     }
 }

@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Matching;
 using MediaEngine.Application.EditSession;
 using MediaEngine.Domain.Configuration;

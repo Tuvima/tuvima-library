@@ -1,8 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.ItemCanonical;
-using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Matching;
@@ -15,7 +13,7 @@ namespace MediaEngine.Api.Endpoints;
 /// <summary>
 /// The item connection point (<c>/library/items</c>): what a person says about one item, its videos' order and series, the canonical
 /// search and the retail and Wikidata matches. Each action reads the request, calls one service and shapes the answer; the work lives in
-/// the item services (<c>Services/ItemCanonical</c>), so the checks and their order are the services' own (health pass WP19 file 3).
+/// the item services (<c>Application/ItemCanonical</c>), so the checks and their order are the services' own (health pass WP19 file 3).
 /// </summary>
 public static partial class ItemCanonicalEndpoints
 {

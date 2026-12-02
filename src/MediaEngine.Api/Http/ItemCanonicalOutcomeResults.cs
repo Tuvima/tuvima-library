@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.ItemCanonical;
+using MediaEngine.Application.ItemCanonical;
 
 namespace MediaEngine.Api.Http;
 
