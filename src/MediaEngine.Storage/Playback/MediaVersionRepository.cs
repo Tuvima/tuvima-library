@@ -59,6 +59,9 @@ public sealed record MediaVersionWithWork(MediaVersionRow Version, Guid WorkId);
 /// <summary>The file that stands for a film and the path it lives at.</summary>
 public sealed record MediaVersionFilmFile(Guid AssetId, string FilePath);
 
+/// <summary>A film that is presented but has no Mobile version row yet: its file, where it lives and when it was first shown (used to queue newest first).</summary>
+public sealed record MediaVersionFilmCandidate(Guid AssetId, string FilePath, DateTimeOffset PresentedAt);
+
 /// <summary>The total running time of the films still waiting or being prepared for one label, so a time estimate can be made from a measured speed.</summary>
 public sealed record MediaVersionPendingDuration(string Label, int Films, int FilmsWithKnownLength, double TotalSeconds);
 
@@ -134,6 +137,45 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
                     retryCount = row.RetryCount,
                 }, transaction, cancellationToken: token));
         }, ct);
+    }
+
+    /// <summary>Adds a version only when the file has none for this label (a person's own request made in the meantime is never overwritten). True when it was added.</summary>
+    public Task<bool> AddIfMissingAsync(MediaVersionRow row, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                """
+                INSERT INTO media_versions(id, asset_id, label, state, path, size_bytes, progress_pct, picture_summary, audio_summary,
+                                           subtitle_summary, audio_language, created_at, last_used_at, make_now_at, removed_on_purpose, keep_for_good,
+                                           warned_at, last_error, retry_count)
+                VALUES (@id, @assetId, @label, @state, @path, @sizeBytes, @progressPct, @pictureSummary, @audioSummary,
+                        @subtitleSummary, @audioLanguage, @createdAt, @lastUsedAt, @makeNowAt, @removedOnPurpose, @keepForGood,
+                        @warnedAt, @lastError, @retryCount)
+                ON CONFLICT(asset_id, label) DO NOTHING;
+                """,
+                new
+                {
+                    id = row.Id,
+                    assetId = row.AssetId,
+                    label = row.Label,
+                    state = row.State,
+                    path = row.Path,
+                    sizeBytes = row.SizeBytes,
+                    progressPct = row.ProgressPct,
+                    pictureSummary = row.PictureSummary,
+                    audioSummary = row.AudioSummary,
+                    subtitleSummary = row.SubtitleSummary,
+                    audioLanguage = row.AudioLanguage,
+                    createdAt = ToText(row.CreatedAt),
+                    lastUsedAt = ToText(row.LastUsedAt),
+                    makeNowAt = ToText(row.MakeNowAt),
+                    removedOnPurpose = row.RemovedOnPurpose ? 1 : 0,
+                    keepForGood = row.KeepForGood ? 1 : 0,
+                    warnedAt = ToText(row.WarnedAt),
+                    lastError = row.LastError,
+                    retryCount = row.RetryCount,
+                }, transaction, cancellationToken: token)) > 0, ct);
     }
 
     public Task<MediaVersionRow?> GetAsync(Guid assetId, string label, CancellationToken ct = default)
@@ -254,6 +296,95 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
             new { workId }, cancellationToken: ct));
         return Task.FromResult<MediaVersionFilmFile?>(file);
     }
+
+    /// <summary>
+    /// Presented films (Works of media type Movies, their first file) that have no Mobile version row at all, newest first, so a freshly
+    /// identified film is found at once and the older library behind it. A film whose copy was removed on purpose keeps its row and is not listed.
+    /// </summary>
+    public Task<IReadOnlyList<MediaVersionFilmCandidate>> ListFilmsWithoutMobileVersionAsync(int offset, int limit, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        var rows = connection.Query<(Guid AssetId, string FilePath, string PresentedAt)>(new CommandDefinition(
+            $"""
+            SELECT ma.id AS AssetId, ma.file_path_root AS FilePath, ma.presented_at AS PresentedAt
+            FROM works w
+            JOIN media_assets ma ON ma.id = {EditorFirstFileRule.FirstAssetIdOfWork("w.id")}
+            WHERE w.media_type = 'Movies'
+              AND ma.status = 'Normal'
+              AND ma.is_orphaned = 0
+              AND ma.presented_at IS NOT NULL
+              AND ma.rendition_purpose = 'Original'
+              AND NOT EXISTS (SELECT 1 FROM media_versions v WHERE v.asset_id = ma.id AND v.label = 'mobile')
+            ORDER BY ma.presented_at DESC, ma.id DESC
+            LIMIT @limit OFFSET @offset;
+            """,
+            new { offset = Math.Max(0, offset), limit = Math.Clamp(limit, 1, 1000) }, cancellationToken: ct));
+        return Task.FromResult<IReadOnlyList<MediaVersionFilmCandidate>>(
+            [.. rows.Select(row => new MediaVersionFilmCandidate(row.AssetId, row.FilePath, ParseOptional(row.PresentedAt) ?? DateTimeOffset.MinValue))]);
+    }
+
+    /// <summary>The film whose file lives at this path (compared without regard to letter case), or null when no film file is there.</summary>
+    public Task<MediaVersionFilmFile?> FindFilmFileByPathAsync(string filePath, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        var file = connection.QueryFirstOrDefault<MediaVersionFilmFile>(new CommandDefinition(
+            $"""
+            SELECT ma.id AS AssetId, ma.file_path_root AS FilePath
+            FROM media_assets ma
+            JOIN editions e ON e.id = ma.edition_id
+            JOIN works w ON w.id = e.work_id
+            WHERE ma.file_path_root = @filePath COLLATE NOCASE
+              AND w.media_type = 'Movies'
+              AND ma.id = {EditorFirstFileRule.FirstAssetIdOfWork("w.id")};
+            """,
+            new { filePath }, cancellationToken: ct));
+        return Task.FromResult<MediaVersionFilmFile?>(file);
+    }
+
+    /// <summary>Puts every version a stopped Engine left in "preparing" back to "waiting" (its finished pieces stay on disk). Returns how many.</summary>
+    public Task<int> PutInterruptedBackAsync(CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                "UPDATE media_versions SET state = 'waiting' WHERE state = 'preparing';",
+                transaction: transaction, cancellationToken: token)), ct);
+
+    /// <summary>A version is finished: it is ready at <paramref name="path"/>, with what it holds. Clears any earlier error and the retry count.</summary>
+    public Task<bool> MarkReadyAsync(
+        Guid assetId, string label, string path, long sizeBytes, string? pictureSummary, string? audioSummary, string? subtitleSummary,
+        string? audioLanguage, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                """
+                UPDATE media_versions
+                SET state = 'ready', path = @path, size_bytes = @sizeBytes, progress_pct = 100, picture_summary = @pictureSummary,
+                    audio_summary = @audioSummary, subtitle_summary = @subtitleSummary, audio_language = @audioLanguage,
+                    last_error = NULL, retry_count = 0, removed_on_purpose = 0
+                WHERE asset_id = @assetId AND label = @label;
+                """,
+                new { assetId, label, path, sizeBytes, pictureSummary, audioSummary, subtitleSummary, audioLanguage }, transaction, cancellationToken: token)) > 0, ct);
+
+    /// <summary>
+    /// A try failed. The version goes to <paramref name="state"/> (waiting to try again, or failed), keeps the plain reason and counts one more
+    /// try. Returns the new try count, or null when the version does not exist.
+    /// </summary>
+    public Task<int?> RecordFailureAsync(Guid assetId, string label, string state, string reason, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            var changed = connection.Execute(new CommandDefinition(
+                """
+                UPDATE media_versions
+                SET state = @state, last_error = @reason, retry_count = retry_count + 1, progress_pct = 0
+                WHERE asset_id = @assetId AND label = @label;
+                """,
+                new { assetId, label, state, reason }, transaction, cancellationToken: token));
+            return changed == 0
+                ? (int?)null
+                : connection.ExecuteScalar<int>(new CommandDefinition(
+                    "SELECT retry_count FROM media_versions WHERE asset_id = @assetId AND label = @label;",
+                    new { assetId, label }, transaction, cancellationToken: token));
+        }, ct);
 
     /// <summary>Notes that a version was streamed or downloaded now. Does nothing for a version that does not exist.</summary>
     public Task MarkUsedAsync(Guid assetId, string label, DateTimeOffset now, CancellationToken ct = default) =>

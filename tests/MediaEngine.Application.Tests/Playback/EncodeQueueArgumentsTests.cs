@@ -261,6 +261,56 @@ public sealed class EncodeQueueArgumentsTests
         Assert.InRange(gigabytesPerHour, low, high);
     }
 
+    [Fact]
+    public void APieceOfAFilmCopy_StartsAtItsOwnSecond_IsAsLongAsThePiece_AndHoldsNoSubtitleFile()
+    {
+        var probe = Film(
+            [new MediaProbeAudioStream(0, "aac", "eng", true, 6)],
+            [new EmbeddedSubtitleStream(3, "subrip", "eng", false, false)]);
+
+        var args = EncodeQueueService.BuildFilmPieceArguments(
+            "in.mkv", "part-0002.mp4.tmp", "mobile", 1200, 600, probe, "libx264", new EncodeLanguages("English", "English"));
+
+        Assert.StartsWith("-y -ss 1200 -t 600 -i \"in.mkv\"", args);
+        Assert.Contains("-force_key_frames \"expr:gte(t,n_forced*2)\"", args);
+        Assert.Contains("-ac 2", args);
+        Assert.Contains("-f mp4 \"part-0002.mp4.tmp\"", args);
+        Assert.DoesNotContain("webvtt", args);
+        Assert.DoesNotContain("-movflags", args);
+        Assert.Contains("-sn", args);
+    }
+
+    [Fact]
+    public void TheSubtitleFilesOfAFilmCopy_AreWrittenOnceForTheWholeFilm_BesideTheCopyWithItsName()
+    {
+        var probe = Film(
+            [new MediaProbeAudioStream(0, "aac", "eng", true, 6)],
+            [new EmbeddedSubtitleStream(3, "subrip", "eng", false, false)]);
+
+        var args = EncodeQueueService.BuildSideSubtitleArguments("in.mkv", "/films/Dune (2021) - Mobile.mp4", probe, new EncodeLanguages("English", "English"));
+
+        Assert.NotNull(args);
+        Assert.StartsWith("-y -i \"in.mkv\"", args);
+        Assert.Contains("-map 0:3 -c:s webvtt", args);
+        Assert.Contains("Dune (2021) - Mobile.eng.vtt", args);
+        Assert.DoesNotContain("-ss", args);
+    }
+
+    [Fact]
+    public void AFilmWithNoTextSubtitle_NeedsNoSubtitleRun()
+    {
+        var probe = Film([new MediaProbeAudioStream(0, "aac", "eng", true, 6)], []);
+
+        Assert.Null(EncodeQueueService.BuildSideSubtitleArguments("in.mkv", "out - Mobile.mp4", probe, new EncodeLanguages("English", "English")));
+    }
+
+    [Fact]
+    public void APieceOfAnotherKindOfCopy_IsRefused()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            EncodeQueueService.BuildFilmPieceArguments("in.mkv", "p.tmp", "audio-mobile", 0, 600, null, "libx264", new EncodeLanguages(null, null)));
+    }
+
     [Theory]
     [InlineData("mobile-small", "mobile")]
     [InlineData("Mobile-Standard", "mobile")]
