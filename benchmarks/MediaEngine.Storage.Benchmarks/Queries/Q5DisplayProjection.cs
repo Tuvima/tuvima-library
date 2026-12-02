@@ -1,5 +1,6 @@
 using System.Reflection;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Storage.Benchmarks.Ef;
 using MediaEngine.Storage.Display;
 using Microsoft.Data.Sqlite;
