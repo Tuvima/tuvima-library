@@ -1,6 +1,5 @@
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.ScheduledTasks;

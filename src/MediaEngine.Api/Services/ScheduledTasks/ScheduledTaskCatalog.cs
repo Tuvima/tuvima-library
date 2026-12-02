@@ -1,3 +1,4 @@
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;

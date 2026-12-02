@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Storage.Contracts;
 

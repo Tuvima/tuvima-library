@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0099 live_tv_recording).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0101 music_similar_songs_and_radio).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -1261,6 +1261,27 @@ CREATE TABLE ingestion_log (
     updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+CREATE TABLE internet_radio_favourites (
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    station_uuid  TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    stream_url    TEXT NOT NULL,
+    homepage_url  TEXT,
+    favicon_url   TEXT,
+    country       TEXT,
+    tags          TEXT,
+    codec         TEXT,
+    bitrate_kbps  INTEGER,
+    added_at      TEXT NOT NULL,                -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, station_uuid)
+);
+
+CREATE TABLE internet_radio_settings (
+    id          INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    enabled     INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+    updated_at  TEXT    NOT NULL                -- ISO 8601 UTC
+);
+
 CREATE TABLE item_extra_groups (
     id          BLOB NOT NULL PRIMARY KEY,
     item_folder TEXT NOT NULL COLLATE NOCASE,
@@ -2448,6 +2469,12 @@ CREATE TABLE profile_pinned_playlists (
     PRIMARY KEY (profile_id, collection_id)
 );
 
+CREATE TABLE profile_radio_settings (
+    profile_id  BLOB NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    variety     TEXT NOT NULL DEFAULT 'Mixed' CHECK (variety IN ('Familiar', 'Mixed', 'Adventurous')),
+    updated_at  TEXT NOT NULL                   -- ISO 8601 UTC
+);
+
 CREATE TABLE "profile_reactions" (
     profile_id   BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     entity_kind  TEXT NOT NULL CHECK(entity_kind IN ('Movie','TvShow','Book','Comic','Audiobook','Album','Song','Collection','Playlist')),
@@ -2475,6 +2502,24 @@ CREATE TABLE profile_sequence_preferences (
     PRIMARY KEY (profile_id, media_type, container_key)
 );
 
+CREATE TABLE profile_show_playback_choices (
+    profile_id         BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    show_id            BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    audio_language     TEXT,
+    subtitle_language  TEXT,
+    style_json         TEXT,
+    updated_at         TEXT NOT NULL,   -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, show_id)
+);
+
+CREATE TABLE profile_subtitle_offsets (
+    profile_id  BLOB    NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id    BLOB    NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    offset_ms   INTEGER NOT NULL CHECK (offset_ms BETWEEN -120000 AND 120000),
+    updated_at  TEXT    NOT NULL,       -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, asset_id)
+);
+
 CREATE TABLE profile_taste_overrides (
     profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     taste_group TEXT NOT NULL CHECK (taste_group IN ('genre', 'mood', 'era')),
@@ -2482,6 +2527,16 @@ CREATE TABLE profile_taste_overrides (
     action      TEXT NOT NULL CHECK (action IN ('removed', 'added')),
     created_at  TEXT NOT NULL,   -- ISO 8601 UTC
     PRIMARY KEY (profile_id, taste_group, value)
+);
+
+CREATE TABLE profile_track_names (
+    profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id    BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    track_kind  TEXT NOT NULL CHECK (track_kind IN ('audio', 'subtitle')),
+    track_key   TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,          -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, asset_id, track_kind, track_key)
 );
 
 CREATE TABLE profile_view_policies (
@@ -2751,6 +2806,15 @@ CREATE TABLE setup_codes (
     failed_attempts INTEGER NOT NULL DEFAULT 0,
     consumed_at TEXT,
     invalidated_at TEXT
+);
+
+CREATE TABLE song_fingerprints (
+    work_id              BLOB    NOT NULL PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
+    fingerprint_version  INTEGER NOT NULL,
+    tags_json            TEXT    NOT NULL,
+    sound_vector         BLOB,
+    sound_analyser       TEXT,
+    analysed_at          TEXT    NOT NULL       -- ISO 8601 UTC
 );
 
 CREATE TABLE storage_metadata (
@@ -3967,6 +4031,8 @@ CREATE INDEX idx_profile_saved_items_recent
 CREATE INDEX idx_profile_sequence_preferences_container
     ON profile_sequence_preferences(media_type, container_key, profile_id);
 
+CREATE INDEX idx_profile_show_playback_choices_show ON profile_show_playback_choices(show_id);
+
 CREATE INDEX idx_profile_work_preferences_work
     ON profile_work_preferences(work_id, profile_id);
 
@@ -4012,6 +4078,8 @@ CREATE INDEX idx_series_members_series
 
 CREATE INDEX idx_setup_codes_active
     ON setup_codes(consumed_at, invalidated_at, expires_at);
+
+CREATE INDEX idx_song_fingerprints_version ON song_fingerprints(fingerprint_version);
 
 CREATE INDEX idx_subtitle_index_tracks_asset ON subtitle_index_tracks(asset_id);
 

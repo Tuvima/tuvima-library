@@ -52,6 +52,7 @@ public static class TuvimaReadServiceCollectionExtensions
         services.AddScoped<CompanionContextReadService>();
         services.AddSingleton<ArtworkLibraryReadService>();
         services.AddScoped<ProfileStateAccessService>();
+        services.AddScoped<EntityAppearanceReadService>();
         return services;
     }
 }

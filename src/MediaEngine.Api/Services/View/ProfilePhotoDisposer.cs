@@ -1,5 +1,5 @@
 using System.Globalization;
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;

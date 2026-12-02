@@ -1,5 +1,4 @@
 using Dapper;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Backups;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Ingestion;

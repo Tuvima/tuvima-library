@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Libraries;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

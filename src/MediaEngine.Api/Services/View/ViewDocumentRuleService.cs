@@ -1,6 +1,6 @@
 using System.Globalization;
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Filing;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;

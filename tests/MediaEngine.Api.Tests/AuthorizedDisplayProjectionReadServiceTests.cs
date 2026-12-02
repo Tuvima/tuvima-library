@@ -1,11 +1,11 @@
 using System.Security.Claims;
 using Dapper;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Details.Internals;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Display;

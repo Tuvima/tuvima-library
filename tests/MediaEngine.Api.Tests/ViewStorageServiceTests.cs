@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Enums;

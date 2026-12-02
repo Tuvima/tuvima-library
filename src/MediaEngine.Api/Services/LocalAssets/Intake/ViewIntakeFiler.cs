@@ -1,6 +1,8 @@
 using System.Globalization;
-using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;

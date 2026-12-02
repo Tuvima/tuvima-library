@@ -22,6 +22,8 @@ public enum SettingsSection
     LocalAi,
     Plugins,
     Playback,
+    /// <summary>Live TV: antenna boxes and IPTV sources, where recordings are saved and who may record (spec live-tv-and-dvr).</summary>
+    LiveTv,
     Tools,
     General,
     Network,
@@ -205,6 +207,10 @@ public static class SettingsNav
 
     /// <summary>The Watch together tab of Playback (server administrators only): announcements, chat and the one switch that turns every outside connection off.</summary>
     public const string WatchTogetherSubsection = "watch-together";
+    public const string InternetRadioSubsection = "internet-radio";
+
+    /// <summary>The Recording tab of Live TV: where recordings are saved and who may record.</summary>
+    public const string LiveTvRecordingSubsection = "recording";
 
     /// <summary>The Destinations tab of Backups.</summary>
     public const string DestinationsSubsection = "destinations";
@@ -290,6 +296,7 @@ public static class SettingsNav
             [SettingsSection.Backups] = Complete(),
             [SettingsSection.LocalAi] = Complete(),
             [SettingsSection.Playback] = Complete(),
+            [SettingsSection.LiveTv] = Complete(),
             [SettingsSection.Tools] = Complete(),
             [SettingsSection.General] = Complete(),
             [SettingsSection.Access] = Complete(),
@@ -343,6 +350,7 @@ public static class SettingsNav
         new(SettingsSection.Providers, "library", "matching", AppMaterialIcons.Outlined.AccountTree, "Matching", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.LibraryRules, "library", "rules", AppMaterialIcons.Outlined.Tune, "Rules", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Playback, "library", "playback", AppMaterialIcons.Outlined.Stream, "Playback", true, null, Status: SettingsStatusKind.Live),
+        new(SettingsSection.LiveTv, "library", "live-tv", AppMaterialIcons.Outlined.LiveTv, "Live TV", true, null, Status: SettingsStatusKind.Live),
 
         // Server: this machine and who may reach it. Retired addresses are not forwarded (settings-and-setup-simplified D19).
         new(SettingsSection.General, "server", "general", AppMaterialIcons.Outlined.Settings, "General", true, null, "sqlite", Status: SettingsStatusKind.Live),
@@ -403,7 +411,13 @@ public static class SettingsNav
             [
                 Tab("Quality", AppMaterialIcons.Outlined.Speed, SettingsSection.Playback),
                 Tab("Watch together", AppMaterialIcons.Outlined.Groups, SettingsSection.Playback, WatchTogetherSubsection),
+                Tab("Internet radio", AppMaterialIcons.Outlined.Podcasts, SettingsSection.Playback, InternetRadioSubsection),
                 AdvancedTab(SettingsSection.Playback),
+            ]),
+            Page("Live TV", AppMaterialIcons.Outlined.LiveTv, SettingsSection.LiveTv,
+            [
+                Tab("Sources", AppMaterialIcons.Outlined.LiveTv, SettingsSection.LiveTv),
+                Tab("Recording", AppMaterialIcons.Outlined.Videocam, SettingsSection.LiveTv, LiveTvRecordingSubsection),
             ]),
         ]),
         new("server", "Server", AppMaterialIcons.Outlined.Dns,
@@ -511,7 +525,12 @@ public static class SettingsNav
             [SettingsSection.Playback] =
             [
                 new(WatchTogetherSubsection, "Watch together", AppMaterialIcons.Outlined.Groups),
+                new(InternetRadioSubsection, "Internet radio", AppMaterialIcons.Outlined.Podcasts),
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
+            ],
+            [SettingsSection.LiveTv] =
+            [
+                new(LiveTvRecordingSubsection, "Recording", AppMaterialIcons.Outlined.Videocam),
             ],
             [SettingsSection.Network] =
             [
@@ -566,6 +585,7 @@ public static class SettingsNav
         SettingsSection.Providers,
         SettingsSection.LibraryRules,
         SettingsSection.Playback,
+        SettingsSection.LiveTv,
         SettingsSection.Tools,
         SettingsSection.General,
         SettingsSection.Access,

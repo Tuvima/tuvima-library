@@ -1,5 +1,5 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Api.Services.View;

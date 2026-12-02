@@ -1,6 +1,8 @@
 using System.Reflection;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain;
 using Microsoft.AspNetCore.Authorization;

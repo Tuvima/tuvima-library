@@ -1,0 +1,38 @@
+.live-tv-program {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--tl-space-3, 12px) var(--tl-space-4, 16px);
+    padding: var(--tl-space-4, 16px);
+    border: 1px solid var(--tl-border-default);
+    border-radius: var(--tl-radius-md, 8px);
+    background: var(--tl-bg-surface);
+}
+
+.live-tv-program__copy {
+    display: grid;
+    gap: var(--tl-space-1, 4px);
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.live-tv-program__title {
+    margin: 0;
+    font-size: var(--tl-type-subheading-size);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.live-tv-program__meta,
+.live-tv-program__description {
+    margin: 0;
+    color: var(--tl-text-muted);
+}
+
+.live-tv-program__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-2, 8px);
+}

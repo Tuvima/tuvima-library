@@ -336,6 +336,9 @@ public sealed class DatabaseStartupSafetyTests
             ("live_tv_recordings", "profile_id"),
             ("live_tv_recordings", "channel_id"),
             ("live_tv_recordings", "source_id"),
+            ("internet_radio_favourites", "profile_id"),
+            ("profile_radio_settings", "profile_id"),
+            ("song_fingerprints", "work_id"),
             ("item_extra_groups", "id"),
             ("item_extra_tag_links", "extra_id"),
             ("item_extra_tag_links", "tag_id"),
@@ -668,6 +671,12 @@ public sealed class DatabaseStartupSafetyTests
             ("profile_saved_items", "entity_id"),
             ("profile_saved_items", "profile_id"),
             ("profile_sequence_preferences", "profile_id"),
+            ("profile_show_playback_choices", "profile_id"),
+            ("profile_show_playback_choices", "show_id"),
+            ("profile_subtitle_offsets", "profile_id"),
+            ("profile_subtitle_offsets", "asset_id"),
+            ("profile_track_names", "profile_id"),
+            ("profile_track_names", "asset_id"),
             ("profile_taste_overrides", "profile_id"),
             ("profile_work_preferences", "profile_id"),
             ("profile_work_preferences", "work_id"),
@@ -820,7 +829,7 @@ public sealed class DatabaseStartupSafetyTests
             .OrderBy(value => value, StringComparer.Ordinal)
             .ToArray();
         var actualGuidColumns = DeclaredBlobColumns(conn)
-            .Where(value => value is not "account_passkeys.credential_id" and not "view_faces.embedding")
+            .Where(value => value is not "account_passkeys.credential_id" and not "view_faces.embedding" and not "song_fingerprints.sound_vector")
             // FTS5 creates implementation-owned shadow tables with BLOB pages.
             // Those columns are not application GUID contracts.
             .Where(value => !value.StartsWith("artwork_asset_search_", StringComparison.Ordinal))

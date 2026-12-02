@@ -1,5 +1,4 @@
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Libraries.Moves;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Ingestion;

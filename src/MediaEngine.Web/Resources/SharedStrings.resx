@@ -14666,8 +14666,59 @@
   <data name="GraphicsHardware_SetupWaiting" xml:space="preserve">
     <value>Checked automatically once FFmpeg is ready</value>
   </data>
+  <data name="AudioSubtitles_UseForThisShow" xml:space="preserve">
+    <value>Use for this show</value>
+  </data>
+  <data name="AudioSubtitles_UseForThisShowHelp" xml:space="preserve">
+    <value>Keeps this audio and subtitle language for every episode of the show, on every device.</value>
+  </data>
+  <data name="AudioSubtitles_Timing" xml:space="preserve">
+    <value>Subtitle timing</value>
+  </data>
+  <data name="AudioSubtitles_TimingEarlier" xml:space="preserve">
+    <value>Show subtitles 0.1 seconds earlier</value>
+  </data>
+  <data name="AudioSubtitles_TimingLater" xml:space="preserve">
+    <value>Show subtitles 0.1 seconds later</value>
+  </data>
+  <data name="AudioSubtitles_TimingReset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="AudioSubtitles_SyncAutomatically" xml:space="preserve">
+    <value>Sync automatically</value>
+  </data>
+  <data name="AudioSubtitles_RenameATrack" xml:space="preserve">
+    <value>Rename a track</value>
+  </data>
+  <data name="AudioSubtitles_TrackName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="AudioSubtitles_UseOriginalName" xml:space="preserve">
+    <value>Use original name</value>
+  </data>
+  <data name="AudioSubtitles_ChooseATrack" xml:space="preserve">
+    <value>Choose a track</value>
+  </data>
+  <data name="AudioSubtitles_SyncNeedsTwo" xml:space="preserve">
+    <value>Can't sync automatically, use the nudge.</value>
+  </data>
+  <data name="SubtitleAppearance_ThisShowOnly" xml:space="preserve">
+    <value>This show only</value>
+  </data>
+  <data name="SubtitleAppearance_ThisShowOnlyHelp" xml:space="preserve">
+    <value>Keep this look for this show. Other titles use your own look.</value>
+  </data>
+  <data name="VideoPlaybackHost_SkippingSegment" xml:space="preserve">
+    <value>Skipping {0}</value>
+  </data>
   <data name="VideoOptions_Title" xml:space="preserve">
     <value>Video quality and devices</value>
+  </data>
+  <data name="PlayerConveniences_Title" xml:space="preserve">
+    <value>Skipping and skip lengths</value>
+  </data>
+  <data name="PlayerConveniences_Description" xml:space="preserve">
+    <value>What happens when an intro, credits, a recap or commercials start, and how far the skip buttons jump. Follows you to every device.</value>
   </data>
   <data name="VideoOptions_PerProfile" xml:space="preserve">
     <value>Per profile. Follows you to every device.</value>
@@ -16810,5 +16861,716 @@
   </data>
   <data name="WatchTogetherSettings_AnnounceSessionsHelp" xml:space="preserve">
     <value>On by default. Turn off to keep this Kids profile's Watch together sessions out of the announcements your administrator sends to chat channels and webhooks.</value>
+  </data>
+  <data name="LiveTv_BusyTitle" xml:space="preserve">
+    <value>Tuners busy</value>
+  </data>
+  <data name="LiveTv_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="LiveTv_BusyRecording" xml:space="preserve">
+    <value>Recording {0}</value>
+  </data>
+  <data name="LiveTv_BusyWatching" xml:space="preserve">
+    <value>Watching {0}</value>
+  </data>
+  <data name="LiveTv_BusySince" xml:space="preserve">
+    <value>Since {0}</value>
+  </data>
+  <data name="LiveTv_BusyByPerson" xml:space="preserve">
+    <value>{0} · since {1}</value>
+  </data>
+  <data name="LiveTv_RecordTitle" xml:space="preserve">
+    <value>Record {0}</value>
+  </data>
+  <data name="LiveTv_RecordWhat" xml:space="preserve">
+    <value>What to record</value>
+  </data>
+  <data name="LiveTv_RecordStartEarly" xml:space="preserve">
+    <value>Start early (minutes)</value>
+  </data>
+  <data name="LiveTv_RecordEndLate" xml:space="preserve">
+    <value>End late (minutes)</value>
+  </data>
+  <data name="LiveTv_RecordKeep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="LiveTv_RecordTuners" xml:space="preserve">
+    <value>{0} allows {2} at once and {1} in use right now.</value>
+  </data>
+  <data name="LiveTv_Record" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="LiveTv_RecordJustThis" xml:space="preserve">
+    <value>Just this one</value>
+  </data>
+  <data name="LiveTv_RecordNewEpisodes" xml:space="preserve">
+    <value>All new episodes</value>
+  </data>
+  <data name="LiveTv_RecordEveryShowing" xml:space="preserve">
+    <value>Every showing</value>
+  </data>
+  <data name="LiveTv_RecordKeepAll" xml:space="preserve">
+    <value>All recordings</value>
+  </data>
+  <data name="LiveTv_RecordKeepLatest" xml:space="preserve">
+    <value>Latest {0}</value>
+  </data>
+  <data name="LiveTv_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LiveTv_ProgramSection" xml:space="preserve">
+    <value>Chosen program</value>
+  </data>
+  <data name="LiveTv_WatchNow" xml:space="preserve">
+    <value>Watch now</value>
+  </data>
+  <data name="LiveTv_CloseProgram" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="LiveTv_SearchChannels" xml:space="preserve">
+    <value>Search channels</value>
+  </data>
+  <data name="LiveTv_Earlier" xml:space="preserve">
+    <value>Earlier</value>
+  </data>
+  <data name="LiveTv_Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="LiveTv_JumpTo" xml:space="preserve">
+    <value>Jump to a time</value>
+  </data>
+  <data name="LiveTv_Now" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="LiveTv_GuideCouldNotLoad" xml:space="preserve">
+    <value>The guide could not load</value>
+  </data>
+  <data name="LiveTv_GuideCouldNotLoadMessage" xml:space="preserve">
+    <value>Library could not read the guide from the Engine. Try again in a moment.</value>
+  </data>
+  <data name="LiveTv_NoChannels" xml:space="preserve">
+    <value>No channels yet</value>
+  </data>
+  <data name="LiveTv_NoChannelsMessage" xml:space="preserve">
+    <value>Channels appear here once a tuner or IPTV source is set up in Settings and its channels are read.</value>
+  </data>
+  <data name="LiveTv_NoChannelsFound" xml:space="preserve">
+    <value>No channel matches that search.</value>
+  </data>
+  <data name="LiveTv_NoGuideData" xml:space="preserve">
+    <value>No guide data</value>
+  </data>
+  <data name="LiveTv_NothingOn" xml:space="preserve">
+    <value>Nothing listed</value>
+  </data>
+  <data name="LiveTv_GuideGrid" xml:space="preserve">
+    <value>Guide, channels by time</value>
+  </data>
+  <data name="LiveTv_Channel" xml:space="preserve">
+    <value>Channel</value>
+  </data>
+  <data name="LiveTv_AddGuideSource" xml:space="preserve">
+    <value>Add a guide source</value>
+  </data>
+  <data name="LiveTv_Booked" xml:space="preserve">
+    <value>Booked to record</value>
+  </data>
+  <data name="LiveTv_ShowMore" xml:space="preserve">
+    <value>Show more channels</value>
+  </data>
+  <data name="LiveTv_NowThen" xml:space="preserve">
+    <value>{0} · then {1} {2}</value>
+  </data>
+  <data name="LiveTv_NowEnds" xml:space="preserve">
+    <value>Now · ends {0}</value>
+  </data>
+  <data name="LiveTv_BookedRule" xml:space="preserve">
+    <value>Booked {1} showing(s) of {0}. {2} could not be booked because the tuners are busy.</value>
+  </data>
+  <data name="LiveTv_BookedOnce" xml:space="preserve">
+    <value>Booked. It will appear under Upcoming in Recordings.</value>
+  </data>
+  <data name="LiveTv_WatchChannel" xml:space="preserve">
+    <value>Watch channel</value>
+  </data>
+  <data name="LiveTv_RecordingsCouldNotLoad" xml:space="preserve">
+    <value>Recordings could not load</value>
+  </data>
+  <data name="LiveTv_RecordingsCouldNotLoadMessage" xml:space="preserve">
+    <value>Library could not read the recordings from the Engine. Try again in a moment.</value>
+  </data>
+  <data name="LiveTv_NotSetUpAdmin" xml:space="preserve">
+    <value>Recording is not set up yet. Choose the folder recordings are saved into.</value>
+  </data>
+  <data name="LiveTv_ChooseFolder" xml:space="preserve">
+    <value>Choose a folder</value>
+  </data>
+  <data name="LiveTv_NotSetUp" xml:space="preserve">
+    <value>Recording is not set up yet. Ask an administrator to choose where recordings are saved.</value>
+  </data>
+  <data name="LiveTv_CannotRecord" xml:space="preserve">
+    <value>This profile cannot record. An administrator can allow it in Settings.</value>
+  </data>
+  <data name="LiveTv_RecordingNow" xml:space="preserve">
+    <value>Recording now</value>
+  </data>
+  <data name="LiveTv_UntilLine" xml:space="preserve">
+    <value>{0} · until {1}</value>
+  </data>
+  <data name="LiveTv_Upcoming" xml:space="preserve">
+    <value>Upcoming</value>
+  </data>
+  <data name="LiveTv_NoUpcoming" xml:space="preserve">
+    <value>Nothing is booked. Choose a program in the guide and press Record.</value>
+  </data>
+  <data name="LiveTv_WhenLine" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="LiveTv_ConflictNote" xml:space="preserve">
+    <value>The tuners are booked at that time, so this will not record unless one is freed.</value>
+  </data>
+  <data name="LiveTv_NeedsALook" xml:space="preserve">
+    <value>Needs a look</value>
+  </data>
+  <data name="LiveTv_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="LiveTv_Recorded" xml:space="preserve">
+    <value>Recorded</value>
+  </data>
+  <data name="LiveTv_RecordedHelp" xml:space="preserve">
+    <value>Recorded shows are ordinary TV in your Library, with artwork, resume and My List.</value>
+  </data>
+  <data name="LiveTv_NoRecorded" xml:space="preserve">
+    <value>Nothing has been recorded yet.</value>
+  </data>
+  <data name="LiveTv_ShowLine" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="LiveTv_Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="LiveTv_Episodes" xml:space="preserve">
+    <value>Episodes</value>
+  </data>
+  <data name="LiveTv_InLibrary" xml:space="preserve">
+    <value>In your Library</value>
+  </data>
+  <data name="LiveTv_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="LiveTv_RemoveTitle" xml:space="preserve">
+    <value>Remove this recording?</value>
+  </data>
+  <data name="LiveTv_RemoveInLibrary" xml:space="preserve">
+    <value>It is already filed in your Library, so it is removed there too. This cannot be undone.</value>
+  </data>
+  <data name="LiveTv_RemoveMessage" xml:space="preserve">
+    <value>The recorded file is deleted. This cannot be undone.</value>
+  </data>
+  <data name="LiveTv_Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="LiveTv_SpaceLine" xml:space="preserve">
+    <value>{0} used by recordings.</value>
+  </data>
+  <data name="LiveTv_SpaceLineFree" xml:space="preserve">
+    <value>{0} used by recordings · {1} free on the recordings drive.</value>
+  </data>
+  <data name="LiveTv_OneEpisode" xml:space="preserve">
+    <value>1 episode</value>
+  </data>
+  <data name="LiveTv_ManyEpisodes" xml:space="preserve">
+    <value>{0} episodes</value>
+  </data>
+  <data name="LiveTv_SpaceNone" xml:space="preserve">
+    <value>No space used by recordings yet.</value>
+  </data>
+  <data name="LiveTv_NoRules" xml:space="preserve">
+    <value>No series rules yet</value>
+  </data>
+  <data name="LiveTv_NoRulesMessage" xml:space="preserve">
+    <value>Choose a program in the guide and press Record all new episodes. The rule appears here.</value>
+  </data>
+  <data name="LiveTv_RuleActive" xml:space="preserve">
+    <value>Recording</value>
+  </data>
+  <data name="LiveTv_RulePaused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="LiveTv_DeleteRule" xml:space="preserve">
+    <value>Delete rule</value>
+  </data>
+  <data name="LiveTv_DeleteRuleTitle" xml:space="preserve">
+    <value>Delete the rule for {0}?</value>
+  </data>
+  <data name="LiveTv_DeleteRuleMessage" xml:space="preserve">
+    <value>Showings it booked that have not started are cancelled. What was already recorded stays.</value>
+  </data>
+  <data name="LiveTv_TuningIn" xml:space="preserve">
+    <value>Tuning in</value>
+  </data>
+  <data name="LiveTv_TuningInMessage" xml:space="preserve">
+    <value>Library is opening the channel. This takes a few seconds.</value>
+  </data>
+  <data name="LiveTv_BackToGuide" xml:space="preserve">
+    <value>Back to the guide</value>
+  </data>
+  <data name="LiveTv_StreamEnded" xml:space="preserve">
+    <value>This stream has ended</value>
+  </data>
+  <data name="LiveTv_StreamFailed" xml:space="preserve">
+    <value>This channel did not start</value>
+  </data>
+  <data name="LiveTv_StreamFailedMessage" xml:space="preserve">
+    <value>Library could not open the channel. Try again in a moment.</value>
+  </data>
+  <data name="LiveTv_Live" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveTv_Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="LiveTv_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="LiveTv_Back30" xml:space="preserve">
+    <value>-30 s</value>
+  </data>
+  <data name="LiveTv_Forward30" xml:space="preserve">
+    <value>+30 s</value>
+  </data>
+  <data name="LiveTv_Rewind" xml:space="preserve">
+    <value>Rewind to when you tuned in</value>
+  </data>
+  <data name="LiveTv_Recording" xml:space="preserve">
+    <value>Recording</value>
+  </data>
+  <data name="LiveTv_RecordThis" xml:space="preserve">
+    <value>Record this</value>
+  </data>
+  <data name="LiveTv_PlayerNext" xml:space="preserve">
+    <value>Next: {0} at {1}</value>
+  </data>
+  <data name="LiveTv_BehindLive" xml:space="preserve">
+    <value>{0} behind live</value>
+  </data>
+  <data name="LiveTv_CannotPlay" xml:space="preserve">
+    <value>This browser could not play the stream. Try again, or watch it in the Library app.</value>
+  </data>
+  <data name="LiveTv_PictureStopped" xml:space="preserve">
+    <value>The picture stopped. Try the channel again.</value>
+  </data>
+  <data name="LiveTv_RecordingStarted" xml:space="preserve">
+    <value>Recording started. It will appear under Recording now.</value>
+  </data>
+  <data name="LiveTv_Title" xml:space="preserve">
+    <value>Live TV</value>
+  </data>
+  <data name="LiveTv_Subtitle" xml:space="preserve">
+    <value>Watch and record what your antenna box or IPTV provider brings in.</value>
+  </data>
+  <data name="LiveTv_NotSetUpTitle" xml:space="preserve">
+    <value>Live TV is not set up</value>
+  </data>
+  <data name="LiveTv_NotSetUpAdminMessage" xml:space="preserve">
+    <value>Add an antenna box on your network, a USB tuner or an IPTV source, and the channels appear here.</value>
+  </data>
+  <data name="LiveTv_NotSetUpMessage" xml:space="preserve">
+    <value>An administrator needs to add a tuner or an IPTV source first.</value>
+  </data>
+  <data name="LiveTv_AddATuner" xml:space="preserve">
+    <value>Add a tuner</value>
+  </data>
+  <data name="LiveTv_Sections" xml:space="preserve">
+    <value>Live TV sections</value>
+  </data>
+  <data name="LiveTv_TabGuide" xml:space="preserve">
+    <value>Guide</value>
+  </data>
+  <data name="LiveTv_TabRecordings" xml:space="preserve">
+    <value>Recordings</value>
+  </data>
+  <data name="LiveTv_TabSchedule" xml:space="preserve">
+    <value>Schedule</value>
+  </data>
+  <data name="LiveTvSettings_SourcesTitle" xml:space="preserve">
+    <value>Sources</value>
+  </data>
+  <data name="LiveTvSettings_SourcesDescription" xml:space="preserve">
+    <value>Antenna boxes on your network and IPTV sources. Each one brings its own channels and guide.</value>
+  </data>
+  <data name="LiveTvSettings_AddTuner" xml:space="preserve">
+    <value>Add a tuner</value>
+  </data>
+  <data name="LiveTvSettings_AddIptv" xml:space="preserve">
+    <value>Add an IPTV source</value>
+  </data>
+  <data name="LiveTvSettings_NoSources" xml:space="preserve">
+    <value>No sources yet</value>
+  </data>
+  <data name="LiveTvSettings_NoSourcesMessage" xml:space="preserve">
+    <value>Add an antenna box on your home network or an IPTV source, and the channels appear under Watch.</value>
+  </data>
+  <data name="LiveTvSettings_Paused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="LiveTvSettings_ChannelCount" xml:space="preserve">
+    <value>{0} channels</value>
+  </data>
+  <data name="LiveTvSettings_AddTitle" xml:space="preserve">
+    <value>Add a source</value>
+  </data>
+  <data name="LiveTvSettings_AddKind" xml:space="preserve">
+    <value>What kind of source</value>
+  </data>
+  <data name="LiveTvSettings_KindTuner" xml:space="preserve">
+    <value>Antenna box</value>
+  </data>
+  <data name="LiveTvSettings_KindIptv" xml:space="preserve">
+    <value>IPTV source</value>
+  </data>
+  <data name="LiveTvSettings_TunerCount" xml:space="preserve">
+    <value>{0} tuners</value>
+  </data>
+  <data name="LiveTvSettings_AlreadyAdded" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="LiveTvSettings_UseThisBox" xml:space="preserve">
+    <value>Use this box</value>
+  </data>
+  <data name="LiveTvSettings_TunerAddress" xml:space="preserve">
+    <value>Address of a box</value>
+  </data>
+  <data name="LiveTvSettings_TunerAddressHelp" xml:space="preserve">
+    <value>Only needed when your box is not found by itself, for example 192.168.1.40.</value>
+  </data>
+  <data name="LiveTvSettings_LookHere" xml:space="preserve">
+    <value>Look here</value>
+  </data>
+  <data name="LiveTvSettings_UsbTitle" xml:space="preserve">
+    <value>USB tuners</value>
+  </data>
+  <data name="LiveTvSettings_UsbNoneSupported" xml:space="preserve">
+    <value>USB tuners are not supported on this computer.</value>
+  </data>
+  <data name="LiveTvSettings_UsbSupported" xml:space="preserve">
+    <value>Supported here: {0}. A USB tuner needs its driver installed, and cannot be added from this page yet.</value>
+  </data>
+  <data name="LiveTvSettings_IptvName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="LiveTvSettings_Playlist" xml:space="preserve">
+    <value>Playlist address or file</value>
+  </data>
+  <data name="LiveTvSettings_PlaylistHelp" xml:space="preserve">
+    <value>From your provider. It may contain a password, so Library keeps it encrypted and never shows it again.</value>
+  </data>
+  <data name="LiveTvSettings_PlaylistIsFile" xml:space="preserve">
+    <value>The playlist is a file on the Library computer</value>
+  </data>
+  <data name="LiveTvSettings_Guide" xml:space="preserve">
+    <value>Guide address or file (optional)</value>
+  </data>
+  <data name="LiveTvSettings_GuideHelp" xml:space="preserve">
+    <value>An XMLTV guide. Without one, channels still play and the guide says no guide data.</value>
+  </data>
+  <data name="LiveTvSettings_GuideIsFile" xml:space="preserve">
+    <value>The guide is a file on the Library computer</value>
+  </data>
+  <data name="LiveTvSettings_StreamsAtOnce" xml:space="preserve">
+    <value>Streams at once</value>
+  </data>
+  <data name="LiveTvSettings_StreamsAtOnceHelp" xml:space="preserve">
+    <value>How many your provider allows together. Recording counts too.</value>
+  </data>
+  <data name="LiveTvSettings_RefreshLabel" xml:space="preserve">
+    <value>Refresh the channels and guide</value>
+  </data>
+  <data name="LiveTvSettings_AddIptvSave" xml:space="preserve">
+    <value>Add source</value>
+  </data>
+  <data name="LiveTvSettings_SourceName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="LiveTvSettings_SourceActive" xml:space="preserve">
+    <value>Use this source</value>
+  </data>
+  <data name="LiveTvSettings_SourceActiveHelp" xml:space="preserve">
+    <value>Turn off to pause it. Its channels and recordings are kept.</value>
+  </data>
+  <data name="LiveTvSettings_Saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="LiveTvSettings_LastRefreshed" xml:space="preserve">
+    <value>Last refreshed {0}</value>
+  </data>
+  <data name="LiveTvSettings_NeverRefreshed" xml:space="preserve">
+    <value>Not refreshed yet</value>
+  </data>
+  <data name="LiveTvSettings_RefreshNow" xml:space="preserve">
+    <value>Refresh now</value>
+  </data>
+  <data name="LiveTvSettings_RemoveSource" xml:space="preserve">
+    <value>Remove this source</value>
+  </data>
+  <data name="LiveTvSettings_RemoveTitle" xml:space="preserve">
+    <value>Remove {0}?</value>
+  </data>
+  <data name="LiveTvSettings_RemoveMessage" xml:space="preserve">
+    <value>Its channels and guide are removed. Recordings you already made stay in your Library.</value>
+  </data>
+  <data name="LiveTvSettings_RemoveYes" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="LiveTvSettings_RemoveKeep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="LiveTvSettings_GroupsTitle" xml:space="preserve">
+    <value>Groups</value>
+  </data>
+  <data name="LiveTvSettings_GroupsHelp" xml:space="preserve">
+    <value>A big playlist opens with every group off. Tick the groups you want to watch.</value>
+  </data>
+  <data name="LiveTvSettings_GroupsSearch" xml:space="preserve">
+    <value>Search groups</value>
+  </data>
+  <data name="LiveTvSettings_GroupsNone" xml:space="preserve">
+    <value>No groups found.</value>
+  </data>
+  <data name="LiveTvSettings_ShowMoreGroups" xml:space="preserve">
+    <value>Show more groups</value>
+  </data>
+  <data name="LiveTvSettings_ChannelsTitle" xml:space="preserve">
+    <value>Channels</value>
+  </data>
+  <data name="LiveTvSettings_ChannelsShown" xml:space="preserve">
+    <value>{0} of {1} channels shown</value>
+  </data>
+  <data name="LiveTvSettings_ChannelsSearch" xml:space="preserve">
+    <value>Search channels</value>
+  </data>
+  <data name="LiveTvSettings_ChannelsNone" xml:space="preserve">
+    <value>No channels found.</value>
+  </data>
+  <data name="LiveTvSettings_ChannelName" xml:space="preserve">
+    <value>Channel name</value>
+  </data>
+  <data name="LiveTvSettings_ChannelShown" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="LiveTvSettings_NoGuideMatch" xml:space="preserve">
+    <value>No guide data for this channel</value>
+  </data>
+  <data name="LiveTvSettings_MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="LiveTvSettings_MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="LiveTvSettings_ShowMoreChannels" xml:space="preserve">
+    <value>Show more channels</value>
+  </data>
+  <data name="LiveTvSettings_UnmatchedToggle" xml:space="preserve">
+    <value>Channels without guide data ({0})</value>
+  </data>
+  <data name="LiveTvSettings_UnmatchedHelp" xml:space="preserve">
+    <value>The guide file had nothing for these channels. They still play.</value>
+  </data>
+  <data name="LiveTvSettings_RecordingTitle" xml:space="preserve">
+    <value>Where recordings are saved</value>
+  </data>
+  <data name="LiveTvSettings_RecordingDescription" xml:space="preserve">
+    <value>Choose a folder inside a Managed folder of a TV library. Finished recordings are filed and matched like any other episode.</value>
+  </data>
+  <data name="LiveTvSettings_RecordingLibrary" xml:space="preserve">
+    <value>Recordings go to {0}.</value>
+  </data>
+  <data name="LiveTvSettings_RecordingsFolder" xml:space="preserve">
+    <value>Recordings folder</value>
+  </data>
+  <data name="LiveTvSettings_RecordingsFolderHelp" xml:space="preserve">
+    <value>A folder on the Library computer.</value>
+  </data>
+  <data name="LiveTvSettings_RecordingsFolderPickerHelp" xml:space="preserve">
+    <value>Choose a folder inside a Managed folder of a TV library.</value>
+  </data>
+  <data name="LiveTvSettings_UseThisFolder" xml:space="preserve">
+    <value>Use this folder</value>
+  </data>
+  <data name="LiveTvSettings_ChooseFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="LiveTvSettings_SaveFolder" xml:space="preserve">
+    <value>Save folder</value>
+  </data>
+  <data name="LiveTvSettings_PermissionsTitle" xml:space="preserve">
+    <value>Who can record</value>
+  </data>
+  <data name="LiveTvSettings_PermissionsDescription" xml:space="preserve">
+    <value>Everyone with access can watch live TV. Recording needs a permission: on for most people, off for Kids profiles unless you turn it on.</value>
+  </data>
+  <data name="LiveTvSettings_PermissionAdministrator" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="LiveTvSettings_PermissionKids" xml:space="preserve">
+    <value>Kids profile</value>
+  </data>
+  <data name="LiveTvSettings_PermissionMember" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="LiveTvSettings_PermissionDefault" xml:space="preserve">
+    <value>default</value>
+  </data>
+  <data name="LiveTvSettings_UseDefault" xml:space="preserve">
+    <value>Use the default</value>
+  </data>
+  <data name="MusicRadio_StartRadio" xml:space="preserve">
+    <value>Start radio</value>
+  </data>
+  <data name="MusicRadio_SimilarSongs" xml:space="preserve">
+    <value>Similar songs</value>
+  </data>
+  <data name="MusicRadio_SimilarTitle" xml:space="preserve">
+    <value>Similar to {0}</value>
+  </data>
+  <data name="MusicRadio_SimilarHint" xml:space="preserve">
+    <value>Songs from your own music that fit this one. Worked out on this computer.</value>
+  </data>
+  <data name="MusicRadio_SimilarNone" xml:space="preserve">
+    <value>No similar songs found yet.</value>
+  </data>
+  <data name="MusicRadio_SimilarFailed" xml:space="preserve">
+    <value>Similar songs could not be loaded. Try again in a moment.</value>
+  </data>
+  <data name="MusicRadio_TagsOnly" xml:space="preserve">
+    <value>Matched on tags only (genre, mood, year and artist). Sound analysis is not set up on this computer.</value>
+  </data>
+  <data name="MusicRadio_Analysing" xml:space="preserve">
+    <value>Analysing your music: {0} of {1}</value>
+  </data>
+  <data name="MusicRadio_Reason_same-mood" xml:space="preserve">
+    <value>Same mood</value>
+  </data>
+  <data name="MusicRadio_Reason_similar-sound" xml:space="preserve">
+    <value>Similar sound</value>
+  </data>
+  <data name="MusicRadio_Reason_same-artist" xml:space="preserve">
+    <value>Same artist</value>
+  </data>
+  <data name="MusicRadio_Reason_same-genre" xml:space="preserve">
+    <value>Same genre</value>
+  </data>
+  <data name="MusicRadio_Reason_same-era" xml:space="preserve">
+    <value>Same era</value>
+  </data>
+  <data name="MusicRadio_Reason_same-album" xml:space="preserve">
+    <value>Same album</value>
+  </data>
+  <data name="MusicRadio_NothingToStart" xml:space="preserve">
+    <value>There are no songs to start a radio from there.</value>
+  </data>
+  <data name="MusicRadio_RadioFrom" xml:space="preserve">
+    <value>Radio: from {0}</value>
+  </data>
+  <data name="MusicRadio_Choice" xml:space="preserve">
+    <value>How adventurous the radio is</value>
+  </data>
+  <data name="MusicRadio_Familiar" xml:space="preserve">
+    <value>Familiar</value>
+  </data>
+  <data name="MusicRadio_Mixed" xml:space="preserve">
+    <value>Mixed</value>
+  </data>
+  <data name="MusicRadio_Adventurous" xml:space="preserve">
+    <value>Adventurous</value>
+  </data>
+  <data name="MusicRadio_SaveAsPlaylist" xml:space="preserve">
+    <value>Save as playlist</value>
+  </data>
+  <data name="MusicRadio_Saved" xml:space="preserve">
+    <value>Saved as the playlist "{0}".</value>
+  </data>
+  <data name="MusicRadio_SaveFailed" xml:space="preserve">
+    <value>The radio could not be saved as a playlist.</value>
+  </data>
+  <data name="MusicRadio_Stop" xml:space="preserve">
+    <value>Stop radio</value>
+  </data>
+  <data name="InternetRadio_Title" xml:space="preserve">
+    <value>Internet radio</value>
+  </data>
+  <data name="InternetRadio_Switch" xml:space="preserve">
+    <value>Turn on internet radio</value>
+  </data>
+  <data name="InternetRadio_Warning" xml:space="preserve">
+    <value>Internet radio finds free public stations in the open Radio Browser directory. While it is on, this Library contacts that directory when someone searches for a station, and the player contacts the station itself to play it. Nothing about your music or your listening is sent. It stays off until you turn it on.</value>
+  </data>
+  <data name="InternetRadio_On" xml:space="preserve">
+    <value>Internet radio is on.</value>
+  </data>
+  <data name="InternetRadio_Off" xml:space="preserve">
+    <value>Internet radio is off.</value>
+  </data>
+  <data name="InternetRadio_Failed" xml:space="preserve">
+    <value>Internet radio could not be changed. Try again in a moment.</value>
+  </data>
+  <data name="MusicAnalysis_Title" xml:space="preserve">
+    <value>Music analysis</value>
+  </data>
+  <data name="MusicAnalysis_Description" xml:space="preserve">
+    <value>Similar songs and radio use a small fingerprint of each song, made on this computer in the background and never while something is playing. Nothing leaves this computer.</value>
+  </data>
+  <data name="MusicAnalysis_Complete" xml:space="preserve">
+    <value>All {0} songs are analysed.</value>
+  </data>
+  <data name="MusicAnalysis_SoundOff" xml:space="preserve">
+    <value>Sound analysis is not set up on this computer, so only tags (genre, mood, year and artist) are used.</value>
+  </data>
+  <data name="MusicAnalysis_Rebuild" xml:space="preserve">
+    <value>Rebuild</value>
+  </data>
+  <data name="MusicAnalysis_RebuildHelp" xml:space="preserve">
+    <value>Forgets every fingerprint so they are all made again.</value>
+  </data>
+  <data name="MusicAnalysis_Rebuilt" xml:space="preserve">
+    <value>Started again. The analysis will begin shortly.</value>
+  </data>
+  <data name="MusicAnalysis_Failed" xml:space="preserve">
+    <value>The music analysis could not be read or restarted. Try again in a moment.</value>
+  </data>
+  <data name="InternetRadio_SearchLabel" xml:space="preserve">
+    <value>Search stations by name</value>
+  </data>
+  <data name="InternetRadio_SearchButton" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="InternetRadio_NoStations" xml:space="preserve">
+    <value>No stations found.</value>
+  </data>
+  <data name="InternetRadio_SearchFailed" xml:space="preserve">
+    <value>The radio directory could not be reached. Try again in a moment.</value>
+  </data>
+  <data name="InternetRadio_Favourites" xml:space="preserve">
+    <value>Your favourite stations</value>
+  </data>
+  <data name="InternetRadio_NoFavourites" xml:space="preserve">
+    <value>No favourite stations yet.</value>
+  </data>
+  <data name="InternetRadio_Favourite" xml:space="preserve">
+    <value>Add {0} to your favourites</value>
+  </data>
+  <data name="InternetRadio_Unfavourite" xml:space="preserve">
+    <value>Remove {0} from your favourites</value>
+  </data>
+  <data name="InternetRadio_Open" xml:space="preserve">
+    <value>Open the stream</value>
+  </data>
+  <data name="InternetRadio_OpenTitle" xml:space="preserve">
+    <value>Open the stream of {0} in a new tab</value>
+  </data>
+  <data name="InternetRadio_PlayerNote" xml:space="preserve">
+    <value>Stations open in their own tab for now. Playing them in the Library player comes later.</value>
   </data>
 </root>

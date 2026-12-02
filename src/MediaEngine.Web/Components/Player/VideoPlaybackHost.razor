@@ -53,7 +53,7 @@
             {
                 <track kind="subtitles" @key="track.Id" data-playback-track-key="@($"managed:{track.Id:D}")"
                        data-playback-preferred="@(track.IsPreferred ? "true" : "false")"
-                       src="@($"/engine-text-track/{subtitleAssetId:D}/{track.Id:D}")"
+                       src="@($"/engine-text-track/{subtitleAssetId:D}/{track.Id:D}?v={SubtitleOffsetStamp}")"
                        srclang="@track.Language" label="@ManagedSubtitleLabel(track)" />
             }
         }
@@ -80,13 +80,25 @@
         <VideoPausedDetails Content="@PausedDetails" Visible="@(!VideoIsPlaying && Playback.Phase != PlaybackPhase.Loading && string.IsNullOrWhiteSpace(Playback.CurrentError) && Tools.OpenToolId is null && !_endCard.Visible)" />
         <PlaybackVideoChrome HeaderContent="@(IsPhoneVideo ? PhoneHeader : null)">
             <BottomContent>
-            @if (VisibleSkipSegment is { } segment)
+            @if (VisibleSkipSegment is { } segment && SkipModeOf(segment) != AutoSkipModes.Off)
             {
-                <div class="video-playback-host__skip-segment">
-                    <span>@SegmentDescription(segment.Kind)</span>
-                    <AppTooltip Text="@SkipLabel(segment.Kind)"><AppRowButton Bare Type="button" Class="video-playback-host__icon"
-                        AriaLabel="@SkipLabel(segment.Kind)" OnClick="@(() => SeekOnHostAsync(segment.EndSeconds!.Value))"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Next" /></AppRowButton></AppTooltip>
-                </div>
+                @* What happens here is the profile's choice for this kind of part (player conveniences D4): Ask is the Skip button, Auto shows
+                   "Skipping" with Undo for two seconds and then jumps, Off shows nothing. *@
+                @if (AutoSkipNoticeShowing(segment))
+                {
+                    <div class="video-playback-host__skip-segment" data-auto-skip-notice="@segment.Kind" role="status">
+                        <span>@L["VideoPlaybackHost_SkippingSegment", SegmentDescription(segment.Kind).ToLowerInvariant()]</span>
+                        <AppButton Label="@L["Common_Undo"].Value" ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" data-auto-skip-undo="true" OnClick="UndoAutoSkipAsync" />
+                    </div>
+                }
+                else
+                {
+                    <div class="video-playback-host__skip-segment">
+                        <span>@SegmentDescription(segment.Kind)</span>
+                        <AppTooltip Text="@SkipLabel(segment.Kind)"><AppRowButton Bare Type="button" Class="video-playback-host__icon"
+                            AriaLabel="@SkipLabel(segment.Kind)" OnClick="@(() => SeekOnHostAsync(segment.EndSeconds!.Value))"><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Next" /></AppRowButton></AppTooltip>
+                    </div>
+                }
             }
             @* What the "..." menu's Mark as watched or unwatched said, with Undo: in place above the bar, since the menu has closed. *@
             <div class="video-playback-host__undo"><AppUndoNote Offer="StatusUndo" OnCleared="ClearStatusUndo" /></div>
@@ -146,6 +158,8 @@
                                          Audio="@AudioChoices" Subtitles="@SubtitleChoices" Position="@Playback.CurrentTimeSeconds" OnSwitch="HandleTrackSwitchAsync" Notice="@_trackNotice"
                                          SubtitlesPreparing="@SubtitlesPreparing" NoSubtitlesLine="@NoSubtitlesLine"
                                          Look="@_profileSubtitles" StyleChanged="ChangeSubtitleStyleAsync"
+                                         Conveniences="@ConveniencesState" CanStyleThisShowOnly="@(_conveniences?.ShowId is not null)"
+                                         StyleThisShowOnly="@_styleThisShowOnly" StyleThisShowOnlyChanged="ChangeStyleThisShowOnlyAsync"
                                          NoSubtitleSource="@_noSubtitleSource" IsAdministrator="@CanShareBookmarks" IsEpisode="@IsTvEpisode" Find="@Find"
                                          FindSearchText="@FindSearchText" FindCoverUrl="@Playback.CurrentItem?.CoverUrl" />
                             break;
@@ -680,6 +694,7 @@
         _burningSubtitle = false; _burnedSubtitleStream = null; _pendingCaptionKey = null; _subtitleChosen = false;
         _find?.Bind(identity?.AssetId);
         _profileAudioAppliedFor = null;
+        ResetConveniences();
         _savedRail = [];
         _railSaved = [];
         ClearNewBookmark();
@@ -864,7 +879,9 @@
             var settings = all?.Subtitles;
             if (_disposed || ct.IsCancellationRequested || !identity.IsCurrent(Playback)) return;
             _profileSettings = all;
-            _profileSubtitles = settings;
+            // This show's own language and subtitle look (if it has one) are laid over the profile's (player conveniences D1, D2).
+            _profileSubtitles = identity.AssetId is { } assetId ? await LoadEffectiveSubtitlesAsync(assetId, settings, ct) : settings;
+            if (_disposed || ct.IsCancellationRequested || !identity.IsCurrent(Playback)) return;
             await InvokeAsync(StateHasChanged);
         }
         catch (OperationCanceledException) { }
@@ -950,6 +967,8 @@
 
     private async Task RunAfterRenderAsync(bool firstRender)
     {
+        // A part on Auto (intro, credits...) gets its two-second "Skipping" notice as soon as the player is inside it.
+        BeginAutoSkipWhenDue();
         if (firstRender)
         {
             _canPictureInPicture = await JS.InvokeAsync<bool>("listenPlayback.canPictureInPicture", _videoRef);
@@ -1665,6 +1684,12 @@
     // A subtitle row keeps what kind of track it is: "English", "English · SDH", "English · Forced".
     private string CaptionChoiceLabel(CaptionTrackMetric track)
     {
+        // The person's own name for the track on this title wins over the Engine's words (player conveniences D6).
+        if (track.Key.StartsWith("manifest:", StringComparison.Ordinal) && int.TryParse(track.Key[9..], out var named)
+            && SubtitleTracks.FirstOrDefault(candidate => candidate.Index == named)?.CustomName is { Length: > 0 } custom)
+        {
+            return custom;
+        }
         if (track.Key.StartsWith("managed:", StringComparison.Ordinal)
             && Guid.TryParse(track.Key[8..], out var id)
             && ManagedSubtitleTracks.FirstOrDefault(candidate => candidate.Id == id) is { } managed)
@@ -1866,6 +1891,13 @@
         _profileSubtitles ??= new SubtitleLanguageSettingsDto();
         change(_profileSubtitles);
         await InvokeAsync(StateHasChanged);
+        // "This show only" (player conveniences D2): the look is this show's own, so the profile's look is left as it is.
+        if (_styleThisShowOnly && ConveniencesAssetId is { } showAsset)
+        {
+            try { await SaveShowStyleAsync(showAsset, PlayerConvenienceRules.StyleOf(_profileSubtitles)); }
+            catch (OperationCanceledException) { }
+            return;
+        }
         var preferences = Services.GetService<PlayerPreferenceService>();
         if (preferences is null) return;
         try { await preferences.UpdateAsync(settings => change(settings.Subtitles), _lifetimeCancellation.Token); }
@@ -1961,8 +1993,8 @@
 
     private string? SubtitleUrl(PlaybackSubtitleTrackDto track) =>
         !string.IsNullOrWhiteSpace(track.DeliveryUrl) && Playback.CurrentItem?.AssetId is { } assetId
-            ? track is { IsEmbedded: true, StreamIndex: { } stream } ? $"/engine-embedded-subtitle/{assetId:D}/{stream}"
-            : $"/engine-subtitles/{assetId:D}?language={Uri.EscapeDataString(track.Language ?? "en")}" : null;
+            ? track is { IsEmbedded: true, StreamIndex: { } stream } ? $"/engine-embedded-subtitle/{assetId:D}/{stream}?v={SubtitleOffsetStamp}"
+            : $"/engine-subtitles/{assetId:D}?language={Uri.EscapeDataString(track.Language ?? "en")}&v={SubtitleOffsetStamp}" : null;
 
     private static string SubtitleLabel(PlaybackSubtitleTrackDto track)
         => StringHelpers.FirstNonBlankOr(

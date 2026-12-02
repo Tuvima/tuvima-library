@@ -6,7 +6,6 @@ using System.Text.Json.Nodes;
 using Dapper;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Collections;

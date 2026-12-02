@@ -1,14 +1,13 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Canonical;
-using MediaEngine.Api.Services.Collections;
-using MediaEngine.Api.Services.Details;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Extras;
 using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Collections;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.Extras;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Contracts;
@@ -64,17 +63,13 @@ public static class TuvimaDisplayServiceCollectionExtensions
         services.TryAddSingleton<IHeroPluginSlides, HeroPluginSlides>();
         services.AddScoped<RecentCatalogueReadService>();
         services.AddScoped<DisplayRecentComposerService>();
-        services.AddSingleton<DetailComposerService>();
-        services.AddSingleton<DetailUnmatchedStateService>();
-        services.AddSingleton<DetailExtrasService>();
+        services.AddTuvimaDetailsArea();
         services.AddSingleton<MediaEngine.Storage.YourCopyReadRepository>();
-        services.AddSingleton<DetailYourCopyService>();
         services.AddSingleton<ISupportingFileTitleResolver, SupportingFileTitleResolver>();
         services.AddSingleton<SupportingFileListService>();
         services.AddSingleton<SupportingFileDiskService>();
         services.AddSingleton<SupportingFileBulkService>();
         services.AddSingleton<SupportingFileSearchService>();
-        services.AddSingleton<ContributorReadiness>();
         return services;
     }
 }

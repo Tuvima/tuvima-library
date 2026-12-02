@@ -7489,6 +7489,81 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.WikidataAliasesRes
   Label: System.String | nullability=nullable | accessors=get,init
   Aliases: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.CueTrackDto
+  Number: System.Int32 | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Artist: System.String | nullability=not-null | accessors=get,set
+  StartSeconds: System.Double | nullability=not-null | accessors=get,set
+  DurationSeconds: System.Double? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.CueTracksResponse
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid | nullability=not-null | accessors=get,set
+  AlbumTitle: System.String | nullability=nullable | accessors=get,set
+  Year: System.Int32? | nullability=nullable | accessors=get,set
+  Tracks: System.Collections.Generic.List<MediaEngine.Contracts.Music.CueTrackDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStationDto
+  StationId: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  StreamUrl: System.String | nullability=not-null | accessors=get,set
+  HomepageUrl: System.String | nullability=nullable | accessors=get,set
+  FaviconUrl: System.String | nullability=nullable | accessors=get,set
+  Country: System.String | nullability=nullable | accessors=get,set
+  Tags: System.String | nullability=nullable | accessors=get,set
+  Codec: System.String | nullability=nullable | accessors=get,set
+  BitrateKbps: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStationsResponse
+  Stations: System.Collections.Generic.List<MediaEngine.Contracts.Music.InternetRadioStationDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStatusDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.MusicAnalysisProgressDto
+  TotalSongs: System.Int32 | nullability=not-null | accessors=get,set
+  Analysed: System.Int32 | nullability=not-null | accessors=get,set
+  SoundAnalysisAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  IsComplete: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.MusicSongDto
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid? | nullability=nullable | accessors=get,set
+  AlbumId: System.Guid? | nullability=nullable | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Artist: System.String | nullability=not-null | accessors=get,set
+  Album: System.String | nullability=nullable | accessors=get,set
+  CoverUrl: System.String | nullability=nullable | accessors=get,set
+  Reasons: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
+  Score: System.Double | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.RadioBatchResponse
+  SessionId: System.Guid | nullability=not-null | accessors=get,set
+  SeedKind: System.String | nullability=not-null | accessors=get,set
+  SeedLabel: System.String | nullability=not-null | accessors=get,set
+  Variety: System.String | nullability=not-null | accessors=get,set
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.Music.MusicSongDto> | nullability=not-null | accessors=get,set
+  Analysis: MediaEngine.Contracts.Music.MusicAnalysisProgressDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.RadioSettingsDto
+  Variety: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SaveRadioSettingsRequest
+  Variety: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SetInternetRadioEnabledRequest
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SimilarSongsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.Music.MusicSongDto> | nullability=not-null | accessors=get,set
+  TagsOnly: System.Boolean | nullability=not-null | accessors=get,set
+  Analysis: MediaEngine.Contracts.Music.MusicAnalysisProgressDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.StartRadioRequest
+  Kind: System.String | nullability=not-null | accessors=get,set
+  Id: System.Guid? | nullability=nullable | accessors=get,set
+  Text: System.String | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.MailServerRequest
   Host: System.String | nullability=not-null | accessors=get,set
   Port: System.Int32 | nullability=not-null | accessors=get,set
@@ -7976,6 +8051,14 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AudiobookSleepTime
   PlaybackRequestVersion: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AudiobookStartKinds
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AutoSkipModes
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AutoSkipModesDto
+  Intro: System.String | nullability=not-null | accessors=get,init
+  Credits: System.String | nullability=not-null | accessors=get,init
+  Recap: System.String | nullability=not-null | accessors=get,init
+  Commercials: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkClosenessLabels
 
@@ -8481,6 +8564,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackChapterKin
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackChapterTitleSources
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackChoiceSources
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackConnectionContextDto
   ConnectionPath: System.String | nullability=not-null | accessors=get,init
   RemoteConnectivityProvider: System.String | nullability=nullable | accessors=get,init
@@ -8489,6 +8574,20 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackConnection
   RoomId: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackConnectionPaths
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackConveniencesDto
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  ShowId: System.Guid? | nullability=nullable | accessors=get,init
+  AudioLanguage: System.String | nullability=nullable | accessors=get,init
+  SubtitleLanguage: System.String | nullability=nullable | accessors=get,init
+  LanguageSource: System.String | nullability=not-null | accessors=get,init
+  ShowChoiceSaved: System.Boolean | nullability=not-null | accessors=get,init
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | nullability=not-null | accessors=get,init
+  StyleIsShowOnly: System.Boolean | nullability=not-null | accessors=get,init
+  SubtitleOffsetSeconds: System.Double | nullability=not-null | accessors=get,init
+  AutoSkip: MediaEngine.Contracts.Playback.AutoSkipModesDto | nullability=not-null | accessors=get,init
+  AutoSkipNoticeSeconds: System.Double | nullability=not-null | accessors=get,init
+  TrackNames: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.TrackNameDto> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackDeliveryModes
 
@@ -8621,6 +8720,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackSubtitleTr
   IsPicture: System.Boolean | nullability=not-null | accessors=get,init
   IsEmbedded: System.Boolean | nullability=not-null | accessors=get,init
   StreamIndex: System.Int32? | nullability=nullable | accessors=get,init
+  Key: System.String | nullability=nullable | accessors=get,init
+  PlainName: System.String | nullability=nullable | accessors=get,init
+  CustomName: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackTechnicalInfoDto
   Container: System.String | nullability=nullable | accessors=get,init
@@ -8650,6 +8752,13 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackTrackDto
   IsDefault: System.Boolean | nullability=not-null | accessors=get,init
   Channels: System.Int32? | nullability=nullable | accessors=get,init
   BitrateKbps: System.Int32? | nullability=nullable | accessors=get,init
+  Role: System.String | nullability=nullable | accessors=get,init
+  IsExternal: System.Boolean | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=nullable | accessors=get,init
+  PlainName: System.String | nullability=nullable | accessors=get,init
+  CustomName: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackTrackKinds
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerCapabilitiesDto
   CanPlay: System.Boolean | nullability=not-null | accessors=get,init
@@ -8694,6 +8803,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerCommandReque
   RepeatMode: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerCommands
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerConvenienceOptionIds
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerExperienceModes
 
@@ -8927,6 +9038,11 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RefreshTextTracksR
   track_id: System.Guid? | nullability=nullable | accessors=get,init
   message: System.String | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SaveShowPlaybackChoiceRequest
+  AudioLanguage: System.String | nullability=nullable | accessors=get,init
+  SubtitleLanguage: System.String | nullability=nullable | accessors=get,init
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ScrubPreviewIndexDto
   Version: System.Int32 | nullability=not-null | accessors=get,init
   IntervalSeconds: System.Double | nullability=not-null | accessors=get,init
@@ -8943,10 +9059,24 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ScrubPreviewStatus
   BytesUsed: System.Int64 | nullability=not-null | accessors=get,init
   FfmpegAvailable: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SetSubtitleOffsetRequest
+  OffsetSeconds: System.Double | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SetTrackNameRequest
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SetVideoOptionRequest
   Id: System.String | nullability=not-null | accessors=get,init
   Value: System.String | nullability=not-null | accessors=get,init
   Browser: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ShowPlaybackChoiceDto
+  ShowId: System.Guid | nullability=not-null | accessors=get,init
+  AudioLanguage: System.String | nullability=nullable | accessors=get,init
+  SubtitleLanguage: System.String | nullability=nullable | accessors=get,init
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StopUnwatchedResultDto
   Stopped: System.Int32 | nullability=not-null | accessors=get,init
@@ -8967,6 +9097,27 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleLanguageSe
   SubtitleTextOpacity: System.Int32 | nullability=not-null | accessors=get,set
   SubtitleBackgroundColor: System.String | nullability=not-null | accessors=get,set
   SubtitleBackgroundOpacity: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleOffsetDto
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  OffsetSeconds: System.Double | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleStyleDto
+  Size: System.String | nullability=not-null | accessors=get,init
+  Color: System.String | nullability=not-null | accessors=get,init
+  BackgroundColor: System.String | nullability=not-null | accessors=get,init
+  BackgroundOpacity: System.Int32 | nullability=not-null | accessors=get,init
+  Position: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleSyncRequest
+  Track: System.String | nullability=not-null | accessors=get,init
+  ReferenceTrack: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleSyncResultDto
+  Synced: System.Boolean | nullability=not-null | accessors=get,init
+  OffsetSeconds: System.Double | nullability=not-null | accessors=get,init
+  MatchedLines: System.Int32 | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.TextTrackAlternativeDto
   provider: System.String | nullability=not-null | accessors=get,init
@@ -9033,6 +9184,11 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.TextTrackSourcesRe
   asset_id: System.Guid | nullability=not-null | accessors=get,init
   kind: System.String | nullability=not-null | accessors=get,init
   status: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.TrackNameDto
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.UpdateAudiobookBookmarkRequestDto
   Label: System.String | nullability=nullable | accessors=get,init
@@ -9103,6 +9259,10 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.WatchingSettingsDt
   MobileDataVideoQuality: System.String | nullability=not-null | accessors=get,set
   ConvertOnlyWhenNeeded: System.Boolean | nullability=not-null | accessors=get,set
   AllowHdr: System.Boolean | nullability=not-null | accessors=get,set
+  AutoSkipIntro: System.String | nullability=not-null | accessors=get,set
+  AutoSkipCredits: System.String | nullability=not-null | accessors=get,set
+  AutoSkipRecap: System.String | nullability=not-null | accessors=get,set
+  AutoSkipCommercials: System.String | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Plugins.MediaEngine.Contracts.Plugins.DiscoverUniverseLoreSourcesRequest
   UniverseQid: System.String | nullability=not-null | accessors=get,init

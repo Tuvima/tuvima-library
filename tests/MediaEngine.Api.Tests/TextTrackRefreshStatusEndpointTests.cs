@@ -1,6 +1,7 @@
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Details;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
@@ -271,7 +272,7 @@ public sealed class TextTrackRefreshStatusEndpointTests : IDisposable
         // Every stream route is built when the application is, so each service type a handler asks for must be known; only the route
         // metadata is read here, so they are placeholders.
         builder.Services.AddSingleton<MediaEngine.Api.Services.Metadata.ArtworkScopeService>(_ => null!);
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Details.DetailComposerService>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Details.DetailComposerService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Processors.Contracts.IByteStreamer>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.ICanonicalValueRepository>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.ICollectionRepository>(_ => null!);

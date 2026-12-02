@@ -308,6 +308,7 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaWatchTogether();
         services.AddTuvimaBackupDestinations();
         services.AddTuvimaLiveTv();
+        services.AddTuvimaMusicRadio();
         services.AddHealthChecks();
         services.AddSingleton<StartupReadinessService>();
 
@@ -448,7 +449,7 @@ public sealed class EngineCompositionValidationTests
                     "MediaEngine.Api.Services.Display",
                     StringComparison.Ordinal) == true
                 || descriptor.ServiceType.Namespace?.StartsWith(
-                    "MediaEngine.Api.Services.Details",
+                    "MediaEngine.Application.Details",
                     StringComparison.Ordinal) == true).ToList();
         var requestScoped = new HashSet<Type>
         {
