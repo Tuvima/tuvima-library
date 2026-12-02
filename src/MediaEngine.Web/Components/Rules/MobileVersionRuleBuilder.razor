@@ -1,0 +1,72 @@
+@namespace MediaEngine.Web.Components.Rules
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Models.ViewDTOs
+@inject IEngineApiClient ApiClient
+
+@* "Make it for films that match" (mobile versions spec D14, mock screen 7 part 2): the shared Collections rule builder in its sentence layout, with the
+   narrower list of rules High supports and no "match any" or exceptions, because a High rule means "all of these". It tells its owner how many films the
+   rules match as they change, which is the estimate shown before saving. *@
+<SharedRuleBuilder Catalog="@_catalog"
+                   Layout="RuleBuilderLayout.Sentence"
+                   ShowHeader="false"
+                   ShowSort="false"
+                   ShowMatchAny="false"
+                   ShowExceptions="false"
+                   IncludeLabel="Make it for films that match"
+                   EmptyHint="No rules yet. With no rules, every film that gains from a High version gets one."
+                   Definition="@Definition"
+                   DefinitionChanged="@DefinitionChanged"
+                   Changed="@Changed"
+                   MediaTypes="@MovieTypes"
+                   PreviewLoader="PreviewAsync"
+                   PreviewChanged="OnPreviewChangedAsync" />
+
+@code {
+    private static readonly IReadOnlyList<string> MovieTypes = ["Movies"];
+
+    private RuleBuilderCatalog _catalog = MobileVersionRuleCatalog.Create([]);
+    private IReadOnlyList<MobileVersionLibraryDto>? _libraries;
+
+    [Parameter, EditorRequired] public CollectionRuleDefinitionViewModel Definition { get; set; } = new();
+    [Parameter] public EventCallback<CollectionRuleDefinitionViewModel> DefinitionChanged { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>The libraries that hold films; the Library rule lists them.</summary>
+    [Parameter] public IReadOnlyList<MobileVersionLibraryDto> Libraries { get; set; } = [];
+
+    /// <summary>How many films the finished rules match, or null while it is being worked out or cannot be.</summary>
+    [Parameter] public EventCallback<int?> MatchCountChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_libraries, Libraries))
+        {
+            _libraries = Libraries;
+            _catalog = MobileVersionRuleCatalog.Create(Libraries);
+        }
+    }
+
+    // The preview asks the Collections preview about films only. Resolution above 1080p reads as the 4K quality tier there.
+    private async Task<CollectionPreviewResult?> PreviewAsync(RuleBuilderPreviewRequest request, CancellationToken token)
+    {
+        var preview = new CollectionRuleDefinitionViewModel { Groups = [] };
+        var group = new CollectionRuleGroupViewModel { MatchMode = "all", JoinWithPrevious = "and" };
+        foreach (var condition in request.Definition.AllConditions)
+        {
+            if (condition.Field == MobileVersionRuleCatalog.ResolutionField)
+            {
+                group.Conditions.Add(new CollectionRulePredicateViewModel { Field = "quality_tier", Op = "eq", Value = "4k", DisplayValue = "4K" });
+            }
+            else if (!string.IsNullOrWhiteSpace(condition.Value) || condition.Field == MobileVersionRuleCatalog.MyListField)
+            {
+                group.Conditions.Add(condition);
+            }
+        }
+
+        preview.Groups.Add(group);
+        CollectionRuleSentence.SetMediaTypes(preview, MovieTypes);
+        return await ApiClient.PreviewCollectionRulesAsync(CollectionRuleSentence.ToWire(preview), "title", "asc", limit: 1, ct: token);
+    }
+
+    private Task OnPreviewChangedAsync(CollectionPreviewResult? result) => MatchCountChanged.InvokeAsync(result?.Count);
+}

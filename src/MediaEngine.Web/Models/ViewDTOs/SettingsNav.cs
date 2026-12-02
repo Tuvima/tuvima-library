@@ -208,6 +208,9 @@ public static class SettingsNav
     public const string WatchTogetherSubsection = "watch-together";
     public const string InternetRadioSubsection = "internet-radio";
 
+    /// <summary>The Mobile versions tab of Playback (server administrators only): the nightly hours, speed, storage, the High rules and clean-up.</summary>
+    public const string MobileVersionsSubsection = "mobile-versions";
+
     /// <summary>The Recording tab of Live TV: where recordings are saved and who may record.</summary>
     public const string LiveTvRecordingSubsection = "recording";
 
@@ -413,6 +416,7 @@ public static class SettingsNav
             Page("Playback", AppMaterialIcons.Outlined.Stream, SettingsSection.Playback,
             [
                 Tab("Quality", AppMaterialIcons.Outlined.Speed, SettingsSection.Playback),
+                Tab("Mobile versions", AppMaterialIcons.Outlined.Smartphone, SettingsSection.Playback, MobileVersionsSubsection),
                 Tab("Watch together", AppMaterialIcons.Outlined.Groups, SettingsSection.Playback, WatchTogetherSubsection),
                 Tab("Internet radio", AppMaterialIcons.Outlined.Podcasts, SettingsSection.Playback, InternetRadioSubsection),
                 AdvancedTab(SettingsSection.Playback),
@@ -528,6 +532,7 @@ public static class SettingsNav
             [SettingsSection.Plugins] = [],
             [SettingsSection.Playback] =
             [
+                new(MobileVersionsSubsection, "Mobile versions", AppMaterialIcons.Outlined.Smartphone),
                 new(WatchTogetherSubsection, "Watch together", AppMaterialIcons.Outlined.Groups),
                 new(InternetRadioSubsection, "Internet radio", AppMaterialIcons.Outlined.Podcasts),
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),

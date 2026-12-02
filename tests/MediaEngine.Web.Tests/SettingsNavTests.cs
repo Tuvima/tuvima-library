@@ -427,7 +427,7 @@ public sealed class SettingsNavTests
         Assert.Empty(TabLabels(groups, "Household"));
         Assert.Equal(["Sign-in", "Devices"], TabLabels(groups, "Security & Devices"));
         Assert.Equal(["Libraries", "Needs Review", "Matching", "Rules"], TabLabels(groups, "Libraries"));
-        Assert.Equal(["Quality", "Watch together", "Internet radio", "Advanced"], TabLabels(groups, "Playback"));
+        Assert.Equal(["Quality", "Mobile versions", "Watch together", "Internet radio", "Advanced"], TabLabels(groups, "Playback"));
         Assert.Equal(["Name and address", "Notifications", "Library activity", "Playing now"], TabLabels(groups, "General"));
         Assert.Equal(["Users", "Households", "Advanced"], TabLabels(groups, "Users & Households"));
         Assert.Equal(["Home network", "Remote access", "Advanced"], TabLabels(groups, "Network & Remote Access"));
