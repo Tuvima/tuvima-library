@@ -1,0 +1,12 @@
+/* The speaker rides the top right corner of the title's page without taking any room, so nothing shifts when it appears. */
+.theme-music {
+    position: relative;
+    height: 0;
+    z-index: 3;
+}
+
+.theme-music__slot {
+    position: absolute;
+    top: var(--tl-space-2);
+    right: var(--tl-space-3);
+}

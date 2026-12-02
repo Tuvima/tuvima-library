@@ -162,6 +162,8 @@ GET	/api/v1/extras/{id:guid}	dashboard
 GET	/api/v1/extras/{id:guid}/file	dashboard
 HEAD	/api/v1/extras/{id:guid}/file	dashboard
 GET	/api/v1/extras/{id:guid}/thumbnail	dashboard
+GET	/api/v1/household-messages/	dashboard
+POST	/api/v1/household-messages/{id:guid}/dismiss	dashboard
 PUT	/api/v1/nsfw/idle	dashboard
 POST	/api/v1/nsfw/keepalive	dashboard
 POST	/api/v1/nsfw/lock	dashboard
@@ -230,6 +232,9 @@ POST	/api/v1/supporting-files/titles/{titleId:guid}/preview	dashboard
 GET	/api/v1/taste/	dashboard
 POST	/api/v1/taste/items	dashboard
 DELETE	/api/v1/taste/items/{group}/{**value}	dashboard
+GET	/api/v1/theme-music/{titleId:guid}	dashboard
+GET	/api/v1/theme-music/{titleId:guid}/file	dashboard
+HEAD	/api/v1/theme-music/{titleId:guid}/file	dashboard
 GET	/api/v1/universe/{qid}	apps
 GET	/api/v1/vault/activity	dashboard
 GET	/api/v1/vault/artwork/{artworkId:guid}	dashboard
@@ -295,6 +300,8 @@ GET	/api/v1/view/people/{key}/items	apps
 GET	/api/v1/view/places	apps
 GET	/api/v1/view/places/{key}/items	apps
 GET	/api/v1/view/timeline	apps
+GET	/api/v1/weekly-digests/	dashboard
+POST	/api/v1/weekly-digests/{id:guid}/dismiss	dashboard
 ANY	/application-events	signalr
 ANY	/application-events/negotiate	signalr
 GET	/approvals/	dashboard
@@ -651,6 +658,7 @@ GET	/notifications/channels/{channelId}	dashboard
 PUT	/notifications/channels/{channelId}	dashboard
 POST	/notifications/channels/{channelId}/enable	dashboard
 POST	/notifications/channels/{channelId}/test	dashboard
+POST	/notifications/household-message	dashboard
 GET	/notifications/mail-server	dashboard
 PUT	/notifications/mail-server	dashboard
 POST	/notifications/mail-server/test	dashboard
@@ -745,6 +753,8 @@ PUT	/profiles/{id:guid}/experience	dashboard
 GET	/profiles/{id:guid}/overview	dashboard
 GET	/profiles/{id:guid}/sequence-preferences/missing-items	dashboard
 PUT	/profiles/{id:guid}/sequence-preferences/missing-items	dashboard
+GET	/profiles/{id:guid}/settings/extras	dashboard
+PUT	/profiles/{id:guid}/settings/extras	dashboard
 GET	/profiles/{id:guid}/settings/playback	dashboard
 PUT	/profiles/{id:guid}/settings/playback	dashboard
 GET	/profiles/{id:guid}/settings/spoilers	dashboard
