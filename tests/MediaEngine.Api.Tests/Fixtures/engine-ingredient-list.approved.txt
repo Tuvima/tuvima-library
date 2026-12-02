@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1306 registrations
+# 1309 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -524,7 +524,9 @@ Scoped    MediaEngine.Application.Playback.IPhotoDownloadAccess -> MediaEngine.A
 Singleton MediaEngine.Application.Playback.IPlayingNowNames -> MediaEngine.Application.Playback.PlayingNowNames
 Singleton MediaEngine.Application.Playback.ITranscodeActivitySignal -> MediaEngine.Application.Playback.TranscodeActivitySignal
 Singleton MediaEngine.Application.Playback.IUserPlaybackSettingsService -> MediaEngine.Application.Playback.UserPlaybackSettingsService
-Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionMeasurementRunner -> MediaEngine.Application.Playback.MobileVersions.NotYetMeasuredMeasurementRunner
+Singleton MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementRunner -> MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementRunner
+Singleton MediaEngine.Application.Playback.MobileVersions.IMeasurementReadiness -> factory in MediaEngine.Application.DependencyInjection.TuvimaMobileVersionServiceCollectionExtensions
+Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionMeasurementRunner -> factory in MediaEngine.Application.DependencyInjection.TuvimaMobileVersionServiceCollectionExtensions
 Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionSettingsStore -> MediaEngine.Application.Playback.MobileVersions.MobileVersionSettingsStore
 Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionStatusService -> MediaEngine.Application.Playback.MobileVersions.MobileVersionStatusService
 Singleton MediaEngine.Application.Playback.PlaybackActivityRegistry -> MediaEngine.Application.Playback.PlaybackActivityRegistry
@@ -1291,6 +1293,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.LiveTv.LiveTvRefreshOperationWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.LiveTv.LiveTvRefreshScheduler
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Music.SongAnalysisHostedService
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementWatcher
 Singleton Microsoft.Extensions.Options.IConfigureOptions<MediaEngine.Ingestion.Models.IngestionOptions> -> instance of Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MediaEngine.Ingestion.Models.IngestionOptions>
 Singleton Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.Identity.IdentityPasskeyOptions> -> MediaEngine.Api.Security.PublicAddressPasskeyOptions
 Scoped    Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Identity.IdentityPasskeyOptions> -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions

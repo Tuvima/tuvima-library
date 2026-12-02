@@ -8572,6 +8572,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionMeasu
   Encoder: System.String | nullability=not-null | accessors=get,set
   TimesRealTime: System.Double | nullability=not-null | accessors=get,set
   MeasuredAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  Slots: System.Int32 | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionPauseRequest
   Hours: System.Int32? | nullability=nullable | accessors=get,set
@@ -8606,6 +8607,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionStatu
   StorageLimitBytes: System.Int64 | nullability=not-null | accessors=get,set
   PausedUntil: System.DateTimeOffset? | nullability=nullable | accessors=get,set
   PausedUntilResumed: System.Boolean | nullability=not-null | accessors=get,set
+  Measuring: System.Boolean | nullability=not-null | accessors=get,set
+  NeedsMeasuring: System.Boolean | nullability=not-null | accessors=get,set
   Measurements: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionMeasurementDto> | nullability=not-null | accessors=get,set
   Libraries: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionLibraryDto> | nullability=not-null | accessors=get,set
   CleanupWarning: MediaEngine.Contracts.Playback.MobileVersionCleanupWarningDto | nullability=nullable | accessors=get,set

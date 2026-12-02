@@ -37,7 +37,7 @@ public sealed record MobileVersionResult<T>(T? Value, MobileVersionFailure? Fail
 public sealed class MobileVersionStatusService(
     IMobileVersionSettingsStore settingsStore,
     MediaVersionRepository versions,
-    ConversionSpeedMeasurementRepository measurements,
+    IMeasurementReadiness readiness,
     IMobileVersionMeasurementRunner measurementRunner,
     IConfigurationLoader configuration,
     ILibraryFolderResolver folders,
@@ -116,17 +116,12 @@ public sealed class MobileVersionStatusService(
     {
         var settings = await settingsStore.LoadAsync(ct).ConfigureAwait(false);
         var summary = await versions.GetSummaryAsync(ct).ConfigureAwait(false);
-        var stored = await measurements.ListAsync(ct).ConfigureAwait(false);
         var pending = await versions.GetPendingDurationsAsync(ct).ConfigureAwait(false);
 
-        // Newest first: the first row of a quality is its latest measurement.
-        var latest = stored
-            .GroupBy(row => row.Quality, StringComparer.Ordinal)
-            .Select(group => group.First())
-            .OrderBy(row => row.Quality == MediaVersionLabels.Mobile ? 0 : 1)
-            .ToList();
-        var mobileSpeed = latest.FirstOrDefault(row => row.Quality == MediaVersionLabels.Mobile);
-        var measured = MeasurementGate.CanStartAutomatic(ToMeasurement(mobileSpeed));
+        // Only measurements of this computer as it is now count (same encoder and hardware); Mobile first.
+        var snapshot = await readiness.GetAsync(ct).ConfigureAwait(false);
+        var latest = new[] { snapshot.Mobile, snapshot.High }.OfType<ConversionSpeedMeasurement>().ToList();
+        var measured = snapshot.CanStartAutomatic;
 
         var now = clock.GetUtcNow();
         var localNow = clock.GetLocalNow();
@@ -135,7 +130,7 @@ public sealed class MobileVersionStatusService(
         var usedBytes = summary.Sum(row => row.ReadyBytes);
         var limitBytes = Math.Max(1, configuration.LoadTranscoding().ShadowStorageLimitGb) * BytesPerGb;
 
-        var (state, text) = DescribeState(settings, measured, waiting, isPaused, localNow);
+        var (state, text) = DescribeState(settings, snapshot.IsMeasuring, measured, waiting, isPaused, localNow);
         return new MobileVersionStatusDto
         {
             State = state,
@@ -148,12 +143,15 @@ public sealed class MobileVersionStatusService(
             StorageLimitBytes = limitBytes,
             PausedUntil = isPaused && !settings.IsPausedUntilResumed ? settings.PausedUntil : null,
             PausedUntilResumed = isPaused && settings.IsPausedUntilResumed,
+            Measuring = snapshot.IsMeasuring,
+            NeedsMeasuring = snapshot.NeedsMeasuring,
             Measurements = [.. latest.Select(row => new MobileVersionMeasurementDto
             {
-                Quality = row.Quality,
+                Quality = WireLabel(row.Quality),
                 Encoder = row.Encoder,
                 TimesRealTime = row.TimesRealTime,
                 MeasuredAt = row.MeasuredAt,
+                Slots = MeasurementGate.Slots(row, settings.BackgroundSlotShare),
             })],
             Libraries = ListLibraries(),
             CleanupWarning = await PlanCleanupWarningAsync(settings, usedBytes, limitBytes, now, ct).ConfigureAwait(false),
@@ -163,8 +161,12 @@ public sealed class MobileVersionStatusService(
     // The schedule words need to know whether someone is watching or the library is being scanned; this packet has no such feed, so they are
     // reported as "no" and the conversion work refines the sentence once it runs.
     private static (string State, string Text) DescribeState(
-        MobileVersionSettings settings, bool measured, int waiting, bool isPaused, DateTimeOffset localNow)
+        MobileVersionSettings settings, bool measuring, bool measured, int waiting, bool isPaused, DateTimeOffset localNow)
     {
+        if (measuring)
+        {
+            return ("measuring", "Checking this computer");
+        }
         if (isPaused)
         {
             return ("paused", ConversionSchedule.StateText(localNow, settings, isSomeonePlaying: false, isIngesting: false, isPaused: true));
@@ -190,15 +192,15 @@ public sealed class MobileVersionStatusService(
     // The machine converts about "speed" minutes of film per minute in all; background work may use the share setting of that.
     private static int? EstimateMinutes(
         IReadOnlyList<MediaVersionPendingDuration> pending,
-        IReadOnlyList<ConversionSpeedMeasurementRow> latest,
+        IReadOnlyList<ConversionSpeedMeasurement> latest,
         double share)
     {
         double total = 0;
         var any = false;
         foreach (var label in pending)
         {
-            var speed = latest.FirstOrDefault(row => row.Quality == label.Label);
-            if (speed is null || label.FilmsWithKnownLength == 0 || !ToMeasurement(speed)!.IsUsable || share <= 0)
+            var speed = latest.FirstOrDefault(row => WireLabel(row.Quality) == label.Label);
+            if (speed is null || label.FilmsWithKnownLength == 0 || !speed.IsUsable || share <= 0)
             {
                 continue;
             }
@@ -212,15 +214,7 @@ public sealed class MobileVersionStatusService(
         return any ? (int)Math.Ceiling(total) : null;
     }
 
-    private static ConversionSpeedMeasurement? ToMeasurement(ConversionSpeedMeasurementRow? row) =>
-        row is null
-            ? null
-            : new ConversionSpeedMeasurement(
-                row.Encoder,
-                row.Quality == MediaVersionLabels.High ? VersionLabel.High : VersionLabel.Mobile,
-                row.TimesRealTime,
-                row.MeasuredAt,
-                row.HardwareFingerprint);
+    private static string WireLabel(VersionLabel label) => label == VersionLabel.High ? MediaVersionLabels.High : MediaVersionLabels.Mobile;
 
     private List<MobileVersionLibraryDto> ListLibraries()
     {
