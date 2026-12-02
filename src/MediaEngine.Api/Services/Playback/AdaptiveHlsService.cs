@@ -411,9 +411,12 @@ public sealed class AdaptiveHlsService
             // Android's stalls (issue 1502). The sound goes the same way, so one package uses one kind of piece.
             var fragmented = copyVideo && PlaybackCapabilitiesService.NormalizeCodecName(probe.VideoCodec) == "hevc";
             // Every sound track a viewer can pick is named in the stream list, so a player knows it can play the group.
+            // A track that is converted is named by what it is converted to (Dolby Digital Plus keeps surround), not always AAC.
             var soundLabels = (audioTracks.Count > 0 ? audioTracks.Select(track => track.Codec) : [probe.AudioCodec])
-                .Select(codec => PlaybackCapabilitiesService.NormalizeCodecName(codec))
-                .Select(codec => HevcStreamInfo.SoundLabel(codec, plan.Decision.CopyAudioCodecs.Contains(codec, StringComparer.OrdinalIgnoreCase)))
+                .Select((codec, index) => (Codec: PlaybackCapabilitiesService.NormalizeCodecName(codec), Index: index))
+                .Select(track => plan.Decision.CopyAudioCodecs.Contains(track.Codec, StringComparer.OrdinalIgnoreCase)
+                    ? HevcStreamInfo.SoundLabel(track.Codec, copied: true)
+                    : HevcStreamInfo.SoundLabel(plan.Decision.Conversion.ForTrack(AudioConversion.SourceChannels(probe, track.Index)).Codec, copied: true))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
             var copiedFacts = fragmented
@@ -441,7 +444,7 @@ public sealed class AdaptiveHlsService
             if (audioTracks.Count > 0)
             {
                 Directory.CreateDirectory(Path.Combine(staging, "a0"));
-                firstAudio = EncodeAudioAsync(asset.FilePathRoot, Path.Combine(staging, "a0"), 0, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[0].Codec, startSeconds, fragmented, ct);
+                firstAudio = EncodeAudioAsync(asset.FilePathRoot, Path.Combine(staging, "a0"), 0, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[0].Codec, plan.Decision.Conversion.ForTrack(AudioConversion.SourceChannels(probe, 0)), AudioConversion.SourceChannels(probe, 0), startSeconds, fragmented, ct);
             }
             for (var index = 0; index < renditions.Length; index++)
             {
@@ -495,7 +498,7 @@ public sealed class AdaptiveHlsService
                 Directory.CreateDirectory(directory);
                 var result = await (index == 0 && firstAudio is not null
                         ? firstAudio
-                        : EncodeAudioAsync(asset.FilePathRoot, directory, index, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[index].Codec, startSeconds, fragmented, ct))
+                        : EncodeAudioAsync(asset.FilePathRoot, directory, index, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[index].Codec, plan.Decision.Conversion.ForTrack(AudioConversion.SourceChannels(probe, index)), AudioConversion.SourceChannels(probe, index), startSeconds, fragmented, ct))
                     .ConfigureAwait(false);
                 if (result.ExitCode != 0)
                 {
@@ -730,6 +733,8 @@ public sealed class AdaptiveHlsService
         int segmentSeconds,
         IReadOnlyList<string> copyCodecs,
         string? sourceCodec,
+        AudioConversion conversion,
+        int? sourceChannels,
         double startSeconds,
         bool fragmented,
         CancellationToken ct) => _ffmpeg.RunAsync(
@@ -738,7 +743,7 @@ public sealed class AdaptiveHlsService
             "-map", $"0:a:{streamIndex}", "-vn", "-sn",
             ..(copyCodecs.Contains(PlaybackCapabilitiesService.NormalizeCodecName(sourceCodec), StringComparer.OrdinalIgnoreCase)
                 ? new[] { "-c:a", "copy" }
-                : new[] { "-c:a", "aac", "-b:a", "160k", "-ac", "2" }),
+                : conversion.Arguments(sourceChannels)),
             "-f", "hls", "-hls_time", segmentSeconds.ToString(CultureInfo.InvariantCulture),
             "-hls_playlist_type", "event", "-hls_flags", "temp_file", ..SegmentArguments(directory, fragmented),
             Path.Combine(directory, "index.m3u8"),
@@ -1061,8 +1066,8 @@ public sealed class AdaptiveHlsService
     {
         var json = JsonSerializer.Serialize(settings);
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..16];
-        var audio = string.Join('+', plan.Decision.CopyAudioCodecs.Order(StringComparer.Ordinal));
-        return $"progressive-v4:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}:{fingerprint}";
+        var audio = string.Join('+', plan.Decision.CopyAudioCodecs.Order(StringComparer.Ordinal)) + $">{plan.Decision.Conversion.Codec}{plan.Decision.Conversion.MaxChannels}";
+        return $"progressive-v5:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}:{fingerprint}";
     }
 
     private static bool HasPublishedSegment(string directory)

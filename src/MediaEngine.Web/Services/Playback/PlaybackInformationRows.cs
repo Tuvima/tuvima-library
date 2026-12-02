@@ -202,11 +202,13 @@ public static class PlaybackInformationRows
     private static string? AudioTrack(IStringLocalizer<SharedStrings> L, PlaybackTechnicalInfoDto technical, PlaybackTrackDto? track)
     {
         var channels = track?.Channels ?? technical.Channels;
+        // The Engine names the first sound track's format ("Dolby Atmos", "DTS:X") and layout ("7.1.4"); another track keeps its codec and count.
+        var firstTrack = track is null || track.Index == 0;
         var parts = new[]
         {
             DisplayFormat.FormatLanguageName(track?.Language),
-            AudioCodecName(track?.Codec ?? technical.AudioCodec),
-            channels is > 0 ? Channels(L, channels.Value) : null,
+            firstTrack && !string.IsNullOrWhiteSpace(technical.AudioFormat) ? technical.AudioFormat : AudioCodecName(track?.Codec ?? technical.AudioCodec),
+            firstTrack && !string.IsNullOrWhiteSpace(technical.ChannelLayout) ? technical.ChannelLayout : channels is > 0 ? Channels(L, channels.Value) : null,
         }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }

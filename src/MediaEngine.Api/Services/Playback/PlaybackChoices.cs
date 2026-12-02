@@ -115,6 +115,6 @@ public static class PlaybackChoiceRules
         return (cap, $"{name}{place} keeps the picture at {cap}p");
     }
 
-    /// <summary>True when the file's picture is HDR (HDR10 or HLG), from its transfer characteristic.</summary>
-    public static bool IsHdr(MediaProbeResult? probe) => probe?.ColorTransfer?.Trim().ToLowerInvariant() is "smpte2084" or "arib-std-b67";
+    /// <summary>True when the file's picture is HDR (HDR10, HDR10+, HLG or Dolby Vision), from its stored range or, for older facts, its transfer characteristic.</summary>
+    public static bool IsHdr(MediaProbeResult? probe) => MediaFormatDetection.IsHdr(probe);
 }
