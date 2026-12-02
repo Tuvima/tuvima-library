@@ -39,7 +39,7 @@
                                    Value="@_diagnostics.ActiveJobs.Count.ToString()" />
                 </div>
 
-                <p class="encode-settings__tools-link">@L["EncodeSettingsTab_FFmpegDetails"] <AppLink Href="/settings/tools">@L["LibraryWriteSchedulePanel_OpenTools"]</AppLink></p>
+                <p class="encode-settings__tools-link">@L["EncodeSettingsTab_FFmpegDetails"] <AppLink Href="@SettingsNav.ToolsRoute">@L["LibraryWriteSchedulePanel_OpenTools"]</AppLink></p>
 
                 @if (_diagnostics.Warnings.Count > 0)
                 {

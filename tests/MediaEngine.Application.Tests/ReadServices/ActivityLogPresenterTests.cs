@@ -182,7 +182,7 @@ public sealed class ActivityLogPresenterTests
         Assert.Equal(ActivityLogCategoryValues.System, dto.Category);
         Assert.Equal("Couldn't find FFmpeg", dto.Title);
         Assert.Equal("Videos, music and audiobooks wait until FFmpeg is available.", dto.Detail);
-        Assert.Equal("/settings/tools", dto.Route);
+        Assert.Equal("/settings/system/tools", dto.Route);
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public sealed class ActivityLogPresenterTests
 
         Assert.Equal("Found FFmpeg", dto.Title);
         Assert.Equal("Version 7.1 is ready.", dto.Detail);
-        Assert.Equal("/settings/tools", dto.Route);
+        Assert.Equal("/settings/system/tools", dto.Route);
     }
 
     [Fact]

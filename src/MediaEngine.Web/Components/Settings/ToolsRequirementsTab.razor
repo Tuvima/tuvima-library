@@ -1,4 +1,5 @@
 @namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Web.Components.Shared.Tools
 @implements IDisposable
 @inject IEngineApiClient ApiClient
 @inject IAppDialogService DialogService
@@ -6,18 +7,6 @@
 @inject IStringLocalizer<SharedStrings> L
 
 <div class="tl-page tools-requirements">
-    <div class="tools-requirements__toolbar">
-        <span class="tools-requirements__checked">@CheckedLine</span>
-        <AppButton Label="@L["Common_CheckAgain"].Value" StartIcon="@AppMaterialIcons.Outlined.Refresh" Loading="_checking" Disabled="@(_loading || _checking)" OnClick="CheckAgainAsync" />
-    </div>
-
-    <ComputerCapacityPanel />
-
-    @if (!string.IsNullOrWhiteSpace(_message))
-    {
-        <AppAlert Tone="@_messageTone" Class="tl-sp-mb-3" data-testid="tools-message">@_message</AppAlert>
-    }
-
     @if (_loading)
     {
         <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ToolsRequirementsTab_CheckingTools"].Value" Message="@L["ToolsRequirementsTab_LookingAtTheToolsAnd"].Value" />
@@ -25,20 +14,26 @@
     else if (_tools is null)
     {
         <AppErrorState Title="@L["ToolsRequirementsTab_CouldNotCheckTheTools"].Value"
-                       Message="@L["ToolsRequirementsTab_TheLibraryCouldNotGet"].Value"
+                       Message="@L["Tools_CheckFailed"].Value"
                        Retry="LoadAsync" />
     }
     else
     {
-        @if (_tools.NeedsAttention)
+        @* One status line and one Check again, the same words and place as the setup step (spec system-tools-tab D6). *@
+        <ToolsStatusLine Tools="@Programs" CheckedAt="@_tools.CheckedAt" Checking="_checking" Disabled="_loading" OnCheck="CheckAgainAsync" />
+
+        @if (!string.IsNullOrWhiteSpace(_message))
         {
-            <AppAlert Tone="AppUiTone.Warning" Class="tl-sp-mb-3">@L["ToolsRequirementsTab_SomethingTheLibraryNeedsIsn"]</AppAlert>
+            <AppAlert Tone="@_messageTone" Class="tl-sp-mb-3" data-testid="tools-message">@_message</AppAlert>
         }
 
-        <AppSettingsGroup Heading="@L["Common_Tools"].Value" Helper="@L["ToolsRequirementsTab_OutsideProgramsTheLibraryUses"].Value">
-            <ToolsSummaryLine Tools="@Tools" />
+        <AppSettingsGroup Heading="@L["Tools_ThisComputerTitle"].Value" data-testid="tools-this-computer">
+            <ComputerCapacityPanel />
+        </AppSettingsGroup>
+
+        <AppSettingsGroup Heading="@L["Tools_ProgramsTitle"].Value" Helper="@L["Tools_ProgramsHelper"].Value" data-testid="tools-programs">
             <div class="tools-requirements__list" data-testid="tools-list">
-                @foreach (var tool in Tools)
+                @foreach (var tool in Programs)
                 {
                     <ToolRequirementRow Tool="@tool" Busy="@(_busyId is not null)" OnLocate="LocateAsync"
                                         OnInstall="InstallAsync" OnCancel="CancelInstallAsync" OnRunInstaller="RunInstallerAsync" />
@@ -46,10 +41,15 @@
             </div>
         </AppSettingsGroup>
 
-        <RestoreOfficialPluginsRow />
-
-        <AppSettingsGroup Heading="@L["ToolsRequirementsTab_LocalAIModels"].Value" Helper="@L["ToolsRequirementsTab_ModelFilesForTheOptional"].Value">
-            <AppButton Label="@L["ToolsRequirementsTab_OpenModelsAndHardware"].Value" Href="@SettingsNav.RouteFor(SettingsSection.LocalAi, "status")" EndIcon="@AppMaterialIcons.Outlined.ArrowForward" data-testid="models-link" />
+        <AppSettingsGroup Heading="@L["Tools_FeaturesTitle"].Value" Helper="@L["Tools_FeaturesHelper"].Value" data-testid="tools-features">
+            <div class="tools-requirements__list" data-testid="tools-features-list">
+                @* Hook for the Mobile versions row (spec mobile-versions-of-films, D8): draw a ToolsFeatureRow here, with Manage going to Playback > Mobile versions,
+                   once that feature exists. "Waiting for FFmpeg" is its status while FFmpeg is not ready. *@
+                <ToolsFeatureRow Id="local-ai" Name="@L["Tools_LocalAiName"].Value" Description="@L["Tools_LocalAiLine"].Value"
+                                 State="@(LocalAiOn ? "on" : "off")" StatusText="@(LocalAiOn ? L["Tools_StatusOn"].Value : L["Tools_StatusOff"].Value)"
+                                 StatusTone="@(LocalAiOn ? AppUiTone.Success : AppUiTone.Neutral)"
+                                 ManageHref="@SettingsNav.RouteFor(SettingsSection.LocalAi, "status")" />
+            </div>
         </AppSettingsGroup>
     }
 </div>
@@ -72,12 +72,12 @@
     // Work that resumes after the page has gone must not touch the disposed source; it gets an already-cancelled token.
     private CancellationToken Lifetime => _disposed ? new CancellationToken(canceled: true) : _lifetime.Token;
 
-    private IReadOnlyList<ToolRequirementDto> Tools =>
-        _tools?.Tools.Where(tool => tool.Kind == "tool").ToList() ?? [];
+    // Programs are the only rows that offer Install, Locate or Download again. The AI runtime is not a program here: Local AI is one Features row (D4).
+    private IReadOnlyList<ToolRequirementDto> Programs =>
+        _tools?.Tools.Where(tool => tool.Kind == "tool" && tool.Id != ToolRequirementIds.AiRuntime).ToList() ?? [];
 
-    private string CheckedLine => _tools is null
-        ? string.Empty
-        : $"Last checked {_tools.CheckedAt.ToLocalTime():MMM d, h:mm tt}";
+    // Local AI reads On once its model files are loaded, Off before.
+    private bool LocalAiOn => _tools?.Tools.Any(tool => tool.Kind != "tool" && tool.State == ToolRequirementStates.Ready) == true;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -106,13 +106,12 @@
         var fresh = await ApiClient.CheckToolRequirementsAsync(Lifetime);
         if (fresh is null)
         {
-            Say("The Library could not check the tools. Check that the server is online, then try again.", AppUiTone.Error);
+            Say(L["Tools_CheckFailed"].Value, AppUiTone.Error);
         }
         else
         {
+            // The status line carries the answer; no second message (spec D6).
             _tools = fresh;
-            Say(fresh.NeedsAttention ? "Checked again. Something the Library needs still isn't ready." : "Checked again. Everything the Library needs is ready.",
-                fresh.NeedsAttention ? AppUiTone.Warning : AppUiTone.Success);
         }
 
         _checking = false;

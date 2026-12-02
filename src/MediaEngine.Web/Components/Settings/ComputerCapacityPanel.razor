@@ -5,9 +5,9 @@
 @inject IServiceProvider Services
 @inject IStringLocalizer<SharedStrings> L
 
-@* Settings > Tools, Computer capacity (review mock-ups spec D1): the pinned panel above the tool list. A conic score gauge out of 100, the
-   graphics hardware line (the same words as the first-run Tools step), when the test last ran, three numbers and Run again.
-   Administrators only (the Tools page is a Server page and the Engine answers only administrators). Run again measures at once with no toast: the button shows its busy state and the numbers change when the test finishes. *@
+@* System > Tools, "Graphics and speed" (spec system-tools-tab D2): the one card for this computer. A conic score gauge out of 100, the
+   graphics hardware line and what the Engine found, when the test last ran, three numbers and one "Test this computer" button that checks the
+   graphics hardware and then measures the speed. Administrators only. The test runs at once with no toast: the button shows its busy state and the numbers change when it finishes. *@
 <section class="computer-capacity" data-testid="computer-capacity" aria-labelledby="computer-capacity-title">
     <div class="computer-capacity__gauge" role="img" aria-label="@GaugeLabel" data-testid="capacity-gauge">
         @* The ring is drawn by two circles whose length is read out of 100, so the score needs no inline style. *@
@@ -23,6 +23,14 @@
     <div class="computer-capacity__words">
         <h2 class="computer-capacity__title" id="computer-capacity-title">@L["CapacityPanel_Title"]</h2>
         <p class="computer-capacity__hardware" data-testid="capacity-hardware">@HardwareLine</p>
+        @foreach (var line in HardwareLines)
+        {
+            <p class="computer-capacity__tested" data-graphics-hardware-line>@line</p>
+        }
+        @if (!SetupMode)
+        {
+            <p class="computer-capacity__tested" data-testid="capacity-health-pointer">@L["Tools_SeeHealth"] <AppLink Href="@SettingsNav.RouteFor(SettingsSection.AdminOverview)">@L["Tools_SeeHealthLink"]</AppLink></p>
+        }
         <p class="computer-capacity__tested" data-testid="capacity-tested">@TestedLine</p>
     </div>
 
@@ -98,6 +106,8 @@
 
     private string HardwareLine => GraphicsHardwareText.ForSetupRow(_graphics, L).Headline;
 
+    private IReadOnlyList<string> HardwareLines => _graphics is null || SetupMode ? [] : GraphicsHardwareText.ForCard(_graphics, L).Lines;
+
     private string TestedLine => _capacity is { Measured: true, TestedAt: { } at }
         ? L["CapacityPanel_Tested", at.ToLocalTime().ToString("MMM d, h:mm tt", System.Globalization.CultureInfo.CurrentCulture)].Value
         : L["CapacityPanel_NotTested"].Value;
@@ -145,6 +155,13 @@
         _running = true;
         _failed = false;
         _failureReason = null;
+        // One button, two checks (spec D2): the graphics hardware first, then the speed measurement.
+        var hardware = await ApiClient.TestPlaybackHardwareAsync(Lifetime);
+        if (hardware is not null)
+        {
+            _graphics = hardware;
+        }
+
         var answer = await ApiClient.TestPlaybackCapacityAsync(Lifetime);
         _running = false;
         if (_disposed)
@@ -160,8 +177,6 @@
         }
 
         _capacity = answer;
-        // The test may have found different graphics hardware than the page was opened with.
-        _graphics = await ApiClient.GetPlaybackHardwareAsync(Lifetime) ?? _graphics;
     }
 
     public void Dispose()
