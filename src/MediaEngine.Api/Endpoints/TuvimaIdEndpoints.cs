@@ -8,19 +8,21 @@ namespace MediaEngine.Api.Endpoints;
 
 /// <summary>
 /// Linking this server to Tuvima ID (spec tuvima-id-sign-in, ID-WP1). Server administrators only. Reading the status never calls Tuvima; the
-/// other three are the owner's own link, check and unlink actions. No answer carries the server's key, a token, or its Tuvima address.
+/// other three are the owner's own link, check and unlink actions and need an administrator in person at the Dashboard (never a paired
+/// app or service). No answer carries the server's key, a token, or its Tuvima address.
 /// </summary>
 internal static class TuvimaIdEndpoints
 {
     internal static IEndpointRouteBuilder MapTuvimaIdEndpoints(this IEndpointRouteBuilder routes)
     {
-        var group = routes.MapGroup(TuvimaIdRoutes.Base).WithTags("Tuvima ID").RequireEffectiveAdministrator();
+        var group = routes.MapGroup(TuvimaIdRoutes.Base).WithTags("Tuvima ID");
 
         group.MapGet("", async ([FromServices] ITuvimaIdLinkService links, CancellationToken ct) =>
                 Results.Ok(await links.GetStatusAsync(ct).ConfigureAwait(false)))
             .WithName("GetTuvimaIdStatus")
             .WithSummary("Whether this server is linked to Tuvima ID, with no call to Tuvima.")
-            .Produces<TuvimaIdStatusResponse>(StatusCodes.Status200OK);
+            .Produces<TuvimaIdStatusResponse>(StatusCodes.Status200OK)
+            .RequireEffectiveAdministrator();
 
         group.MapPost("/link", async (
                 TuvimaIdStartLinkRequest? request,
@@ -33,19 +35,22 @@ internal static class TuvimaIdEndpoints
             })
             .WithName("StartTuvimaIdLink")
             .WithSummary("Starts linking: makes this server's key the first time, and returns the code to approve on Tuvima ID.")
-            .Produces<TuvimaIdStartLinkResponse>(StatusCodes.Status200OK);
+            .Produces<TuvimaIdStartLinkResponse>(StatusCodes.Status200OK)
+            .RequireEffectiveAdministratorInPerson();
 
         group.MapPost("/link/check", async ([FromServices] ITuvimaIdLinkService links, CancellationToken ct) =>
                 Results.Ok(await links.PollLinkAsync(ct).ConfigureAwait(false)))
             .WithName("CheckTuvimaIdLink")
             .WithSummary("Checks whether the owner approved the code, and finishes linking when they did.")
-            .Produces<TuvimaIdLinkPollResponse>(StatusCodes.Status200OK);
+            .Produces<TuvimaIdLinkPollResponse>(StatusCodes.Status200OK)
+            .RequireEffectiveAdministratorInPerson();
 
         group.MapPost("/unlink", async ([FromServices] ITuvimaIdLinkService links, CancellationToken ct) =>
                 Results.Ok(await links.UnlinkAsync(ct).ConfigureAwait(false)))
             .WithName("UnlinkTuvimaId")
             .WithSummary("Unlinks this server from Tuvima ID and removes the link and key here. Local accounts are not touched.")
-            .Produces<TuvimaIdUnlinkResponse>(StatusCodes.Status200OK);
+            .Produces<TuvimaIdUnlinkResponse>(StatusCodes.Status200OK)
+            .RequireEffectiveAdministratorInPerson();
 
         return routes;
     }

@@ -11,8 +11,8 @@ public sealed class TuvimaIdLinkRepository(IDatabaseConnection db) : ITuvimaIdLi
     private const string SelectRow =
         """
         SELECT installation_id AS InstallationId, server_id AS ServerId, client_id AS ClientId, server_name AS ServerName,
-               hostname_label AS HostnameLabel, plan_proof AS PlanProof, plan_proof_fetched_at AS PlanProofFetchedAt,
-               key_thumbprint AS KeyThumbprint, linked_at AS LinkedAt, created_at AS CreatedAt
+               hostname AS Hostname, plan_proof AS PlanProof, plan_proof_fetched_at AS PlanProofFetchedAt,
+               key_thumbprint AS KeyThumbprint, linked_at AS LinkedAt, dropped_by_tuvima_id_at AS DroppedByTuvimaIdAt, created_at AS CreatedAt
           FROM tuvima_id_link
          WHERE id = 1;
         """;
@@ -48,11 +48,24 @@ public sealed class TuvimaIdLinkRepository(IDatabaseConnection db) : ITuvimaIdLi
         return db.ExecuteWriteAsync((connection, transaction, token) =>
         {
             token.ThrowIfCancellationRequested();
+            if (!string.IsNullOrWhiteSpace(details.InstallationIdIfMissing))
+            {
+                connection.Execute(new CommandDefinition(
+                    """
+                    INSERT INTO tuvima_id_link (id, installation_id, created_at)
+                    VALUES (1, @installationId, @createdAt)
+                    ON CONFLICT(id) DO NOTHING;
+                    """,
+                    new { installationId = details.InstallationIdIfMissing, createdAt = details.LinkedAt.ToString("O", CultureInfo.InvariantCulture) },
+                    transaction, cancellationToken: token));
+            }
+
             var changed = connection.Execute(new CommandDefinition(
                 """
                 UPDATE tuvima_id_link
-                   SET server_id = @serverId, client_id = @clientId, server_name = @serverName, hostname_label = @hostnameLabel,
-                       plan_proof = @planProof, plan_proof_fetched_at = @fetchedAt, key_thumbprint = @keyThumbprint, linked_at = @linkedAt
+                   SET server_id = @serverId, client_id = @clientId, server_name = @serverName, hostname = @hostname,
+                       plan_proof = @planProof, plan_proof_fetched_at = @fetchedAt, key_thumbprint = @keyThumbprint, linked_at = @linkedAt,
+                       dropped_by_tuvima_id_at = NULL
                  WHERE id = 1;
                 """,
                 new
@@ -60,7 +73,7 @@ public sealed class TuvimaIdLinkRepository(IDatabaseConnection db) : ITuvimaIdLi
                     serverId = details.ServerId,
                     clientId = details.ClientId,
                     serverName = details.ServerName,
-                    hostnameLabel = details.HostnameLabel,
+                    hostname = details.Hostname,
                     planProof = details.PlanProof,
                     fetchedAt = details.PlanProof is null ? null : details.LinkedAt.ToString("O", CultureInfo.InvariantCulture),
                     keyThumbprint = details.KeyThumbprint,
@@ -99,6 +112,15 @@ public sealed class TuvimaIdLinkRepository(IDatabaseConnection db) : ITuvimaIdLi
         }, ct);
     }
 
+    public Task MarkDroppedByTuvimaIdAsync(DateTimeOffset at, CancellationToken ct = default) =>
+        db.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            connection.Execute(new CommandDefinition(
+                "UPDATE tuvima_id_link SET dropped_by_tuvima_id_at = @at WHERE id = 1 AND server_id IS NOT NULL;",
+                new { at = at.ToString("O", CultureInfo.InvariantCulture) }, transaction, cancellationToken: token));
+        }, ct);
+
     public Task ClearAsync(CancellationToken ct = default) =>
         db.ExecuteWriteAsync((connection, transaction, token) =>
         {
@@ -112,8 +134,8 @@ public sealed class TuvimaIdLinkRepository(IDatabaseConnection db) : ITuvimaIdLi
         return row is null
             ? null
             : new TuvimaIdLinkRecord(
-                row.InstallationId, row.ServerId, row.ClientId, row.ServerName, row.HostnameLabel, row.PlanProof,
-                Parse(row.PlanProofFetchedAt), row.KeyThumbprint, Parse(row.LinkedAt), Parse(row.CreatedAt)!.Value);
+                row.InstallationId, row.ServerId, row.ClientId, row.ServerName, row.Hostname, row.PlanProof,
+                Parse(row.PlanProofFetchedAt), row.KeyThumbprint, Parse(row.LinkedAt), Parse(row.DroppedByTuvimaIdAt), Parse(row.CreatedAt)!.Value);
     }
 
     private static DateTimeOffset? Parse(string? text) =>
@@ -125,11 +147,12 @@ public sealed class TuvimaIdLinkRepository(IDatabaseConnection db) : ITuvimaIdLi
         public string? ServerId { get; set; }
         public string? ClientId { get; set; }
         public string? ServerName { get; set; }
-        public string? HostnameLabel { get; set; }
+        public string? Hostname { get; set; }
         public string? PlanProof { get; set; }
         public string? PlanProofFetchedAt { get; set; }
         public string? KeyThumbprint { get; set; }
         public string? LinkedAt { get; set; }
+        public string? DroppedByTuvimaIdAt { get; set; }
         public string CreatedAt { get; set; } = string.Empty;
     }
 }

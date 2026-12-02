@@ -55,11 +55,71 @@ public sealed class TuvimaIdLinkRepositoryTests : IDisposable
         Assert.Equal("server-1", record.ServerId);
         Assert.Equal("srv_abc", record.ClientId);
         Assert.Equal("My Library", record.ServerName);
-        Assert.Equal("k7x2m9q4tz.library.tuvima.app", record.HostnameLabel);
+        Assert.Equal("k7x2m9q4tz.library.tuvima.app", record.Hostname);
         Assert.Equal("proof", record.PlanProof);
         Assert.Equal("thumb-1", record.KeyThumbprint);
         Assert.Equal(Now.AddMinutes(1), record.LinkedAt);
         Assert.Equal(Now.AddMinutes(1), record.PlanProofFetchedAt);
+    }
+
+    [Fact]
+    public async Task SavingALink_CanMakeTheMissingInstallationInTheSameWrite()
+    {
+        await _repository.SaveLinkAsync(new TuvimaIdLinkDetails("server-1", "srv_abc", "Name", null, null, "thumb", Now, InstallationIdIfMissing: "made-here"));
+
+        var record = (await _repository.GetAsync())!;
+        Assert.True(record.IsLinked);
+        Assert.Equal("made-here", record.InstallationId);
+        Assert.Equal(1, RowCount());
+    }
+
+    [Fact]
+    public async Task SavingALink_KeepsAnInstallationIdThatAlreadyExists()
+    {
+        await _repository.EnsureInstallationAsync("installation", Now);
+
+        await _repository.SaveLinkAsync(new TuvimaIdLinkDetails("server-1", "srv_abc", "Name", null, null, "thumb", Now, InstallationIdIfMissing: "other"));
+
+        Assert.Equal("installation", (await _repository.GetAsync())!.InstallationId);
+    }
+
+    [Fact]
+    public async Task ARecordTuvimaIdLetGoOf_KeepsItsFieldsButNoLongerCountsAsLinked()
+    {
+        await _repository.EnsureInstallationAsync("installation", Now);
+        await _repository.SaveLinkAsync(new TuvimaIdLinkDetails("server-1", "srv_abc", "Name", null, null, "thumb", Now));
+
+        await _repository.MarkDroppedByTuvimaIdAsync(Now.AddHours(1));
+
+        var record = (await _repository.GetAsync())!;
+        Assert.False(record.IsLinked);
+        Assert.Equal(Now.AddHours(1), record.DroppedByTuvimaIdAt);
+        Assert.Equal("srv_abc", record.ClientId);
+        Assert.Equal("thumb", record.KeyThumbprint);
+    }
+
+    [Fact]
+    public async Task MarkingAsDropped_DoesNothingForAnInstallationThatWasNeverLinked()
+    {
+        await _repository.EnsureInstallationAsync("installation", Now);
+
+        await _repository.MarkDroppedByTuvimaIdAsync(Now);
+
+        Assert.Null((await _repository.GetAsync())!.DroppedByTuvimaIdAt);
+    }
+
+    [Fact]
+    public async Task LinkingAgain_ClearsTheDroppedMark()
+    {
+        await _repository.EnsureInstallationAsync("installation", Now);
+        await _repository.SaveLinkAsync(new TuvimaIdLinkDetails("server-1", "srv_abc", "Name", null, null, "thumb", Now));
+        await _repository.MarkDroppedByTuvimaIdAsync(Now.AddHours(1));
+
+        await _repository.SaveLinkAsync(new TuvimaIdLinkDetails("server-2", "srv_def", "Name", null, null, "thumb-2", Now.AddHours(2)));
+
+        var record = (await _repository.GetAsync())!;
+        Assert.True(record.IsLinked);
+        Assert.Null(record.DroppedByTuvimaIdAt);
     }
 
     [Fact]

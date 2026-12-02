@@ -93,6 +93,9 @@ public sealed class FakeTuvimaId : HttpMessageHandler
 
     public bool TokenEndpointDown { get; set; }
 
+    /// <summary>How far the <c>Date</c> header of every answer is from the fake's clock: Tuvima ID's clock being off, as seen by the server.</summary>
+    public TimeSpan DateHeaderOffset { get; set; }
+
     /// <summary>Counts down each token poll: while above zero the answer is a 503.</summary>
     public int RegistrationFailuresBeforeSuccess { get; set; }
 
@@ -204,7 +207,9 @@ public sealed class FakeTuvimaId : HttpMessageHandler
         lock (_gate)
         {
             Requests.Add(recorded);
-            return Route(request, uri, form, body);
+            var response = Route(request, uri, form, body);
+            response.Headers.Date = _clock.GetUtcNow() + DateHeaderOffset;
+            return response;
         }
     }
 

@@ -90,7 +90,7 @@ public sealed class TuvimaIdLinkingTests : IDisposable
         Assert.True(record.IsLinked);
         Assert.Equal(_world.Fake.LastRegisteredClientId, record.ClientId);
         Assert.Equal(TuvimaIdWorld.ServerName, record.ServerName);
-        Assert.Equal(_world.Fake.LastRegisteredHostname, record.HostnameLabel);
+        Assert.Equal(_world.Fake.LastRegisteredHostname, record.Hostname);
         Assert.Equal("plan-proof-1", record.PlanProof);
         Assert.Equal(await _world.LocalKeyThumbprintAsync(), record.KeyThumbprint);
         Assert.Equal(record.KeyThumbprint, _world.Fake.PublicKeyThumbprintOf(record.ClientId!));
@@ -239,6 +239,41 @@ public sealed class TuvimaIdLinkingTests : IDisposable
     }
 
     [Fact]
+    public async Task ASubscribeAddressOnAnotherSite_IsNeverPassedOn()
+    {
+        _world.Network.Intercept = request => request.RequestUri!.AbsolutePath == "/api/servers"
+            ? new HttpResponseMessage(HttpStatusCode.PaymentRequired) { Content = new StringContent("""{"error":"plan_required","subscribeUrl":"https://evil.test/subscribe"}""") }
+            : null;
+
+        var finished = await _world.LinkAsync();
+
+        Assert.Equal(TuvimaIdPollOutcomes.PlanRequired, finished.Outcome);
+        Assert.Null(finished.SubscribeUrl);
+    }
+
+    [Theory]
+    [InlineData("https://evil.test/link")]
+    [InlineData("http://id.test/link")]
+    [InlineData("https://user:secret@id.test/link")]
+    [InlineData("javascript:alert(1)")]
+    public async Task ACodeAddressThatIsNotHttpsOnTuvimaIdsOwnSite_IsNotUsed(string address)
+    {
+        _world.Network.Intercept = request => request.RequestUri!.AbsolutePath == "/connect/device"
+            ? new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $$"""{"device_code":"d","user_code":"AAAA-BBBB","verification_uri":"{{address}}","expires_in":600,"interval":5}"""),
+            }
+            : null;
+
+        var started = await _world.Links.StartLinkAsync(TuvimaIdWorld.ServerName);
+
+        Assert.Equal(TuvimaIdStartOutcomes.Unreachable, started.Outcome);
+        Assert.Null(started.VerificationUri);
+        Assert.Equal(TuvimaIdPollOutcomes.NotStarted, (await _world.Links.PollLinkAsync()).Outcome);
+    }
+
+    [Fact]
     public async Task TheServerLimit_IsReportedWithTheLimit()
     {
         _world.Fake.ServerLimit = 0;
@@ -284,7 +319,26 @@ public sealed class TuvimaIdLinkingTests : IDisposable
         _world.Fake.ExpireLinkTokens();
         _world.Clock.Advance(TimeSpan.FromSeconds(6));
 
-        Assert.Equal(TuvimaIdPollOutcomes.Unauthorized, (await _world.Links.PollLinkAsync()).Outcome);
+        var finished = await _world.Links.PollLinkAsync();
+
+        Assert.Equal(TuvimaIdPollOutcomes.Unauthorized, finished.Outcome);
+        Assert.Contains("Your servers", finished.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnApprovalRefusedOnTheFirstTry_DoesNotSendTheOwnerLookingForALeftoverEntry()
+    {
+        await _world.Links.StartLinkAsync(TuvimaIdWorld.ServerName);
+        _world.Fake.ApproveDevice();
+        _world.Clock.Advance(TimeSpan.FromSeconds(6));
+        _world.Network.Intercept = request => request.RequestUri!.AbsolutePath == "/api/servers"
+            ? new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("""{"error":"unauthorized"}""") }
+            : null;
+
+        var finished = await _world.Links.PollLinkAsync();
+
+        Assert.Equal(TuvimaIdPollOutcomes.Unauthorized, finished.Outcome);
+        Assert.DoesNotContain("Your servers", finished.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -355,19 +409,132 @@ public sealed class TuvimaIdLinkingTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTuvimaIdSaysInvalidClient_TheServerIsTreatedAsUnlinked_AndLocalAccountsAreUntouched()
+    public async Task WhenTuvimaIdSaysInvalidClient_TheLinkIsMarkedUnlinked_AndTheKeyIsKept()
     {
         await _world.LinkAsync();
+        var thumbprint = await _world.LocalKeyThumbprintAsync();
         _world.Fake.UnlinkOnTuvimaSide(_world.Fake.LastRegisteredClientId!);
 
         var result = await _world.ServerClient.GetAsync("me");
 
         Assert.Equal(TuvimaIdCallOutcome.UnlinkedByTuvimaId, result.Outcome);
-        Assert.Null(await _world.Repository.GetAsync());
-        Assert.Equal(TuvimaIdKeyState.Missing, await _world.Keys.GetStateAsync());
+        var record = (await _world.Repository.GetAsync())!;
+        Assert.False(record.IsLinked);
+        Assert.NotNull(record.DroppedByTuvimaIdAt);
+        Assert.Equal(TuvimaIdKeyState.Present, await _world.Keys.GetStateAsync());
+        Assert.Equal(thumbprint, await _world.LocalKeyThumbprintAsync());
         var status = await _world.Links.GetStatusAsync();
         Assert.Equal(TuvimaIdLinkStates.NotLinked, status.State);
         Assert.Equal("Unlinked from Tuvima ID.", status.Message);
+    }
+
+    [Fact]
+    public async Task AfterTuvimaIdLetGo_NothingIsSentUntilTheOwnerLinksAgain()
+    {
+        await _world.LinkAsync();
+        _world.Fake.UnlinkOnTuvimaSide(_world.Fake.LastRegisteredClientId!);
+        await _world.ServerClient.GetAsync("me");
+        var before = _world.Fake.Requests.Count;
+
+        var again = await _world.ServerClient.GetAsync("me");
+
+        Assert.Equal(TuvimaIdCallOutcome.NotLinked, again.Outcome);
+        Assert.Equal(before, _world.Fake.Requests.Count);
+        Assert.Equal("Unlinked from Tuvima ID.", (await _world.Links.GetStatusAsync()).Message);
+    }
+
+    [Fact]
+    public async Task TheOwnerUnlinkingAfterTuvimaIdLetGo_RemovesTheKeptKeyAndRecord_WithoutCallingTuvimaId()
+    {
+        await _world.LinkAsync();
+        _world.Fake.UnlinkOnTuvimaSide(_world.Fake.LastRegisteredClientId!);
+        await _world.ServerClient.GetAsync("me");
+        var before = _world.Fake.Requests.Count;
+
+        var result = await _world.Links.UnlinkAsync();
+
+        Assert.Equal(TuvimaIdUnlinkOutcomes.Unlinked, result.Outcome);
+        Assert.Null(await _world.Repository.GetAsync());
+        Assert.Equal(TuvimaIdKeyState.Missing, await _world.Keys.GetStateAsync());
+        Assert.Equal(before, _world.Fake.Requests.Count);
+        Assert.Null((await _world.Links.GetStatusAsync()).Message);
+    }
+
+    [Fact]
+    public async Task LinkingAgainAfterTuvimaIdLetGo_MakesAFreshKeyAndInstallationId()
+    {
+        await _world.LinkAsync();
+        var oldRecord = (await _world.Repository.GetAsync())!;
+        var oldThumbprint = await _world.LocalKeyThumbprintAsync();
+        _world.Fake.UnlinkOnTuvimaSide(_world.Fake.LastRegisteredClientId!);
+        await _world.ServerClient.GetAsync("me");
+
+        var finished = await _world.LinkAsync();
+
+        Assert.Equal(TuvimaIdPollOutcomes.Linked, finished.Outcome);
+        var record = (await _world.Repository.GetAsync())!;
+        Assert.True(record.IsLinked);
+        Assert.Null(record.DroppedByTuvimaIdAt);
+        Assert.NotEqual(oldRecord.InstallationId, record.InstallationId);
+        Assert.NotEqual(oldThumbprint, await _world.LocalKeyThumbprintAsync());
+        Assert.True((await _world.ServerClient.GetAsync("me")).Succeeded);
+    }
+
+    [Fact]
+    public async Task WhenTheClocksDifferByMoreThanAMinute_ARefusalIsPutDownToTheClock_AndTheLinkStays()
+    {
+        await _world.LinkAsync();
+        _world.Fake.UnlinkOnTuvimaSide(_world.Fake.LastRegisteredClientId!);
+        _world.Fake.DateHeaderOffset = TimeSpan.FromMinutes(10);
+
+        var result = await _world.ServerClient.GetAsync("me");
+
+        Assert.Equal(TuvimaIdCallOutcome.ClockOff, result.Outcome);
+        var record = (await _world.Repository.GetAsync())!;
+        Assert.True(record.IsLinked);
+        Assert.Null(record.DroppedByTuvimaIdAt);
+        Assert.Equal(TuvimaIdKeyState.Present, await _world.Keys.GetStateAsync());
+        var status = await _world.Links.GetStatusAsync();
+        Assert.Equal(TuvimaIdLinkStates.Linked, status.State);
+        Assert.Contains("clock is off", status.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ClocksThatAgreeToWithinAMinute_DoNotStopARefusalFromBeingBelievedAsAnUnlink()
+    {
+        await _world.LinkAsync();
+        _world.Fake.UnlinkOnTuvimaSide(_world.Fake.LastRegisteredClientId!);
+        _world.Fake.DateHeaderOffset = TimeSpan.FromSeconds(-45);
+
+        var result = await _world.ServerClient.GetAsync("me");
+
+        Assert.Equal(TuvimaIdCallOutcome.UnlinkedByTuvimaId, result.Outcome);
+    }
+
+    [Fact]
+    public async Task ARefusalWithNoDateHeader_CannotBeBlamedOnTheClock()
+    {
+        await _world.LinkAsync();
+        _world.Fake.UnlinkOnTuvimaSide(_world.Fake.LastRegisteredClientId!);
+        _world.Network.Intercept = request => request.RequestUri!.AbsolutePath == "/connect/token"
+            ? new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("""{"error":"invalid_client"}""") }
+            : null;
+
+        var result = await _world.ServerClient.GetAsync("me");
+
+        Assert.Equal(TuvimaIdCallOutcome.UnlinkedByTuvimaId, result.Outcome);
+    }
+
+    [Fact]
+    public async Task TheClockNotice_GoesAwayOnceTuvimaIdAcceptsTheServerAgain()
+    {
+        await _world.LinkAsync();
+        _world.Store.NoteClockOff(TimeSpan.FromMinutes(5));
+        Assert.Contains("clock is off", (await _world.Links.GetStatusAsync()).Message, StringComparison.Ordinal);
+
+        Assert.True((await _world.ServerClient.GetAsync("me")).Succeeded);
+
+        Assert.Null((await _world.Links.GetStatusAsync()).Message);
     }
 
     [Fact]
@@ -383,14 +550,15 @@ public sealed class TuvimaIdLinkingTests : IDisposable
     }
 
     [Fact]
-    public async Task ALaterPacket_CanTreatTheServerAsUnlinked_Directly()
+    public async Task ALaterPacket_CanTreatTheServerAsUnlinked_Directly_KeepingTheKey()
     {
         await _world.LinkAsync();
 
         await _world.Links.TreatAsUnlinkedAsync();
 
-        Assert.Null(await _world.Repository.GetAsync());
-        Assert.Equal(TuvimaIdKeyState.Missing, await _world.Keys.GetStateAsync());
+        Assert.False((await _world.Repository.GetAsync())!.IsLinked);
+        Assert.Equal(TuvimaIdKeyState.Present, await _world.Keys.GetStateAsync());
+        Assert.Equal("Unlinked from Tuvima ID.", (await _world.Links.GetStatusAsync()).Message);
     }
 
     // ---- a restore without the key -------------------------------------------------------------------------------------------------------
