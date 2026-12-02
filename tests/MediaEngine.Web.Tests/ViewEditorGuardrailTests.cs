@@ -141,7 +141,7 @@ public sealed class ViewEditorGuardrailTests
     public void EditingStaysInLibraryAndNeverRewritesTheFiles()
     {
         var session = Web("Services/Editing/ViewEdit/ViewEditSession.cs");
-        var service = File.ReadAllText(Path.Combine(Root(), "src", "MediaEngine.Api", "Services", "View", "ViewItemsEditService.cs"));
+        var service = File.ReadAllText(Path.Combine(Root(), "src", "MediaEngine.Application", "View", "ViewItemsEditService.cs"));
 
         Assert.Contains("ShowsFilesStatus => false", session, StringComparison.Ordinal);
         Assert.Contains("FileWriteMediaTypes => []", session, StringComparison.Ordinal);

@@ -1,11 +1,12 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Contracts;
 using Microsoft.AspNetCore.Mvc;
 using static MediaEngine.Api.Http.ViewOutcomeResults;
-using static MediaEngine.Api.Services.View.ViewAccessChecks;
+using static MediaEngine.Application.View.ViewAccessChecks;
 
 namespace MediaEngine.Api.Endpoints;
 

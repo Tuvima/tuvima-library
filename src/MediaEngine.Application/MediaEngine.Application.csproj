@@ -40,6 +40,7 @@
     <PackageReference Include="DocumentFormat.OpenXml" />
     <PackageReference Include="PDFtoImage" />
     <PackageReference Include="PdfPig" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" />
   </ItemGroup>
 
   <ItemGroup>

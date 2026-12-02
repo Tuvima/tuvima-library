@@ -1,5 +1,6 @@
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;

@@ -23,7 +23,7 @@
 
 /access/* | own-data | Endpoints/AccountEndpoints.cs | sign-in methods, devices, self-service notices of the signed-in person
 /api/v1/activity* | personal-scope | ../MediaEngine.Application/Activity/PersonalActivityReadService.cs | a person's own activity; others only through the scope authorizer
-/api/v1/taste | personal-scope | Services/Taste/PersonalTasteService.cs | a person's own taste
+/api/v1/taste | personal-scope | ../MediaEngine.Application/Taste/PersonalTasteService.cs | a person's own taste
 /api/v1/collections* | display-projection | Endpoints/CollectionClientEndpoints.cs | native app collection reads over the authorized projection
 /api/v1/universe/* | display-projection | Endpoints/CollectionClientEndpoints.cs | universe reads limited to works the viewer may see
 /api/v1/companion/context | display-projection | ../MediaEngine.Application/ReadServices/CompanionContextReadService.cs | the companion's context card over the authorized projection

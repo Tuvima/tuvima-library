@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Faces;
+using MediaEngine.Application.Faces;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;

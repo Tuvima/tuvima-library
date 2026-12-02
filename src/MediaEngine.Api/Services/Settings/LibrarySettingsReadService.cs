@@ -2,6 +2,8 @@ using MediaEngine.Api.Services.Unmatched;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.Libraries;
 using MediaEngine.Application.Services;
+using MediaEngine.Application.Unmatched;
+using MediaEngine.Application.Vault;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Contracts;

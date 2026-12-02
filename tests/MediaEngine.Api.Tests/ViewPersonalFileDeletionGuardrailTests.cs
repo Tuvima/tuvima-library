@@ -11,15 +11,15 @@ public sealed class ViewPersonalFileDeletionGuardrailTests
 {
     private static readonly Dictionary<string, string> Reviewed = new(StringComparer.Ordinal)
     {
-        ["src/MediaEngine.Api/Services/View/ViewSharedTransferService.cs"] = "staging copies; the original is removed only after EvaluateOriginalDeleteAsync (the gate)",
-        ["src/MediaEngine.Api/Services/View/ViewTrashStaging.cs"] = "the hidden Empty Trash staging folder; used only by the gated Empty Trash service",
-        ["src/MediaEngine.Api/Services/View/ViewTrashDeletionService.cs"] = "Empty Trash, which asks the gate for every file",
-        ["src/MediaEngine.Api/Services/View/ProfilePhotoDisposer.cs"] = "a removed person's files, each gate-approved first, plus their own profile picture",
-        ["src/MediaEngine.Api/Services/View/ViewThumbnailService.cs"] = "Library's own temporary thumbnail files, never a person's original",
+        ["src/MediaEngine.Application/View/ViewSharedTransferService.cs"] = "staging copies; the original is removed only after EvaluateOriginalDeleteAsync (the gate)",
+        ["src/MediaEngine.Application/View/ViewTrashStaging.cs"] = "the hidden Empty Trash staging folder; used only by the gated Empty Trash service",
+        ["src/MediaEngine.Application/View/ViewTrashDeletionService.cs"] = "Empty Trash, which asks the gate for every file",
+        ["src/MediaEngine.Application/View/ProfilePhotoDisposer.cs"] = "a removed person's files, each gate-approved first, plus their own profile picture",
+        ["src/MediaEngine.Application/View/ViewThumbnailService.cs"] = "Library's own temporary thumbnail files, never a person's original",
         ["src/MediaEngine.Application/LocalAssets/ViewLibraryService.cs"] = "the half-written temporary file of a failed upload",
-        ["src/MediaEngine.Api/Services/LocalAssets/Intake/ViewIntakeAdminService.cs"] = "files in the intake inbox the person is discarding",
+        ["src/MediaEngine.Application/LocalAssets/Intake/ViewIntakeAdminService.cs"] = "files in the intake inbox the person is discarding",
         ["src/MediaEngine.Application/LocalAssets/Intake/ViewTidyService.cs"] = "empty folders only",
-        ["src/MediaEngine.Api/Services/LocalAssets/Intake/ViewIntakeFiler.cs"] = "intake leftovers after a verified copy",
+        ["src/MediaEngine.Application/LocalAssets/Intake/ViewIntakeFiler.cs"] = "intake leftovers after a verified copy",
         ["src/MediaEngine.Application/LocalAssets/Ocr/OcrService.cs"] = "temporary OCR files",
         ["src/MediaEngine.Application/LocalAssets/Ocr/OcrLanguageDownloader.cs"] = "partial language downloads",
         ["src/MediaEngine.Application/LocalAssets/Ocr/DocumentOcrService.cs"] = "temporary OCR folders",
@@ -34,7 +34,7 @@ public sealed class ViewPersonalFileDeletionGuardrailTests
     {
         var root = FindRepoRoot();
         var offenders = new List<string>();
-        foreach (var folder in new[] { "src/MediaEngine.Api/Services/View", "src/MediaEngine.Api/Services/LocalAssets", "src/MediaEngine.Application/LocalAssets" })
+        foreach (var folder in new[] { "src/MediaEngine.Api/Services/View", "src/MediaEngine.Application/View", "src/MediaEngine.Application/LocalAssets" })
         {
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
             {
@@ -58,9 +58,9 @@ public sealed class ViewPersonalFileDeletionGuardrailTests
     }
 
     [Theory]
-    [InlineData("src/MediaEngine.Api/Services/View/ViewSharedTransferService.cs", "EvaluateOriginalDeleteAsync")]
-    [InlineData("src/MediaEngine.Api/Services/View/ProfilePhotoDisposer.cs", "GateAllowsDelete")]
-    [InlineData("src/MediaEngine.Api/Services/View/ViewTrashDeletionService.cs", "gate.Evaluate")]
+    [InlineData("src/MediaEngine.Application/View/ViewSharedTransferService.cs", "EvaluateOriginalDeleteAsync")]
+    [InlineData("src/MediaEngine.Application/View/ProfilePhotoDisposer.cs", "GateAllowsDelete")]
+    [InlineData("src/MediaEngine.Application/View/ViewTrashDeletionService.cs", "gate.Evaluate")]
     public void ServicesThatRemovePersonalOriginalsAskTheGate(string file, string marker)
     {
         var source = File.ReadAllText(Path.Combine(FindRepoRoot(), file));

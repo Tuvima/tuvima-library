@@ -1,4 +1,5 @@
 using MediaEngine.Api.Realtime;
+using MediaEngine.Application.Vault;
 
 namespace MediaEngine.Api.Tests;
 
