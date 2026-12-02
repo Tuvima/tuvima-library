@@ -1,6 +1,7 @@
 using System.Reflection;
 using Dapper;
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Api.Services.Details.Internals;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Metadata;
@@ -95,7 +96,7 @@ public sealed class EditorContextIdentityFactsTests : IDisposable
 
     private async Task<object?> ResolveEditorScopeContextAsync(Guid entityId)
     {
-        var method = typeof(MetadataEndpoints).GetMethod(
+        var method = typeof(EditorScopeRules).GetMethod(
             "ResolveEditorScopeContextAsync",
             BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);

@@ -58,6 +58,7 @@ public sealed class ManualSaveEndpointPublishTests : IDisposable
         builder.Services.AddSingleton(new EditorSeriesGuard(_db, null!));
         builder.Services.AddSingleton<IFileWriteQueue, NoFileWrites>();
         builder.Services.AddSingleton<IEventPublisher>(_published);
+        builder.Services.AddScoped<MediaEngine.Api.Services.Metadata.MetadataClaimLockService>();
         builder.Services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         _app = builder.Build();
         _routes = new RouteBuilder(new EveryEngineServiceIsAService(_app.Services));

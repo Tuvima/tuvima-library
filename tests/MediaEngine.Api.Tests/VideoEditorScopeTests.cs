@@ -138,7 +138,7 @@ public sealed class VideoEditorScopeTests : IDisposable
 
     private async Task<object> ResolveContextAsync(Guid entityId)
     {
-        var method = typeof(MetadataEndpoints).GetMethod(
+        var method = typeof(EditorScopeRules).GetMethod(
             "ResolveEditorScopeContextAsync",
             BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
