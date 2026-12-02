@@ -61,6 +61,16 @@ public sealed class PlaybackPathPackagingTests
     }
 
     [Fact]
+    public void ACopied4kHdrPicture_IsDescribedWithItsFrameRate_AsAppleTvRequires()
+    {
+        Assert.Equal(
+            ",RESOLUTION=3840x2160,FRAME-RATE=23.976,CODECS=\"hvc1.2.4.L153.B0,ac-3\",VIDEO-RANGE=PQ",
+            HevcStreamInfo.StreamAttributes("hvc1.2.4.L153.B0", 3840, 2160, 23.976, "PQ", ["ac-3"]));
+        // What the file does not say is left out, never guessed.
+        Assert.Equal(",CODECS=\"hvc1.2.4.L120.B0\"", HevcStreamInfo.StreamAttributes("hvc1.2.4.L120.B0", null, null, null, null, []));
+    }
+
+    [Fact]
     public void ASetupBoxThatIsMissingOrCutShort_GivesNoLabel()
     {
         Assert.Null(HevcStreamInfo.CodecLabel("no box here"u8));
