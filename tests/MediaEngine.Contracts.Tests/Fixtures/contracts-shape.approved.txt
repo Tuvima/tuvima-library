@@ -7932,6 +7932,9 @@ MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonSummaryRespons
   Biography: System.String | nullability=nullable | accessors=get,init
   Occupation: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AddFilmVersionRequest
+  Label: System.String | nullability=not-null | accessors=get,set
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AudioOutputDeviceDto
   DeviceId: System.String | nullability=not-null | accessors=get,init
   Label: System.String | nullability=not-null | accessors=get,init
@@ -8424,6 +8427,27 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EncodeJobDto
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EncodeJobStatuses
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.FilmVersionDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Label: System.String | nullability=not-null | accessors=get,set
+  State: System.String | nullability=not-null | accessors=get,set
+  SizeBytes: System.Int64 | nullability=not-null | accessors=get,set
+  ProgressPct: System.Int32 | nullability=not-null | accessors=get,set
+  Picture: System.String | nullability=nullable | accessors=get,set
+  Audio: System.String | nullability=nullable | accessors=get,set
+  Subtitles: System.String | nullability=nullable | accessors=get,set
+  AudioLanguage: System.String | nullability=nullable | accessors=get,set
+  LastUsedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  KeepForGood: System.Boolean | nullability=not-null | accessors=get,set
+  RemovedOnPurpose: System.Boolean | nullability=not-null | accessors=get,set
+  LastError: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.FilmVersionsDto
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid? | nullability=nullable | accessors=get,set
+  Versions: System.Collections.Generic.List<MediaEngine.Contracts.Playback.FilmVersionDto> | nullability=not-null | accessors=get,set
+  ReadOnlyReason: System.String | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareDto
   Outcome: System.String | nullability=not-null | accessors=get,init
   CardName: System.String | nullability=nullable | accessors=get,init
@@ -8435,6 +8459,10 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareDt
   TestedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareOutcomes
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.KeepFilmVersionRequest
+  Label: System.String | nullability=not-null | accessors=get,set
+  Keep: System.Boolean | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ListenPlaybackCommandActions
 
@@ -8503,6 +8531,86 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ListeningSettingsD
   RememberPerTitlePlaybackSpeed: System.Boolean | nullability=not-null | accessors=get,set
   OutputPreference: System.String | nullability=not-null | accessors=get,set
   SongTableColumns: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MakeMobileVersionNowRequest
+  Label: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionActiveDayDto
+  Day: System.String | nullability=not-null | accessors=get,set
+  Hours: System.Collections.Generic.List<System.Int32> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionCleanupSettingsDto
+  UnusedDays: System.Int32 | nullability=not-null | accessors=get,set
+  StoragePercentToRemove: System.Int32 | nullability=not-null | accessors=get,set
+  WarnPercent: System.Int32 | nullability=not-null | accessors=get,set
+  TargetPercent: System.Int32 | nullability=not-null | accessors=get,set
+  WarnDaysBefore: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionCleanupWarningDto
+  Count: System.Int32 | nullability=not-null | accessors=get,set
+  BytesToFree: System.Int64 | nullability=not-null | accessors=get,set
+  StartsAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PlannedRemovals: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionPlannedRemovalDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionHighFilterDto
+  Kind: System.String | nullability=not-null | accessors=get,set
+  Value: System.String | nullability=nullable | accessors=get,set
+  Days: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionHighRulesDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  Filters: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionHighFilterDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionLibraryDto
+  LibraryId: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  Reason: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionMeasurementDto
+  Quality: System.String | nullability=not-null | accessors=get,set
+  Encoder: System.String | nullability=not-null | accessors=get,set
+  TimesRealTime: System.Double | nullability=not-null | accessors=get,set
+  MeasuredAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionPauseRequest
+  Hours: System.Int32? | nullability=nullable | accessors=get,set
+  UntilResumed: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionPlannedRemovalDto
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid | nullability=not-null | accessors=get,set
+  Label: System.String | nullability=not-null | accessors=get,set
+  SizeBytes: System.Int64 | nullability=not-null | accessors=get,set
+  LastActivityAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  RemoveAfter: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionSettingsDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  ActiveHours: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionActiveDayDto> | nullability=not-null | accessors=get,set
+  AlsoWhenIdle: System.Boolean | nullability=not-null | accessors=get,set
+  PausedUntil: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PausedUntilResumed: System.Boolean | nullability=not-null | accessors=get,set
+  BackgroundSlotShare: System.Double | nullability=not-null | accessors=get,set
+  High: MediaEngine.Contracts.Playback.MobileVersionHighRulesDto | nullability=not-null | accessors=get,set
+  Cleanup: MediaEngine.Contracts.Playback.MobileVersionCleanupSettingsDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionStatusDto
+  State: System.String | nullability=not-null | accessors=get,set
+  StateText: System.String | nullability=not-null | accessors=get,set
+  DoneCount: System.Int32 | nullability=not-null | accessors=get,set
+  WaitingCount: System.Int32 | nullability=not-null | accessors=get,set
+  FailedCount: System.Int32 | nullability=not-null | accessors=get,set
+  EstimateMinutes: System.Int32? | nullability=nullable | accessors=get,set
+  StorageUsedBytes: System.Int64 | nullability=not-null | accessors=get,set
+  StorageLimitBytes: System.Int64 | nullability=not-null | accessors=get,set
+  PausedUntil: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PausedUntilResumed: System.Boolean | nullability=not-null | accessors=get,set
+  Measurements: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionMeasurementDto> | nullability=not-null | accessors=get,set
+  Libraries: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionLibraryDto> | nullability=not-null | accessors=get,set
+  CleanupWarning: MediaEngine.Contracts.Playback.MobileVersionCleanupWarningDto | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionWire
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.NativePlaybackPreferencesDto
   AudioLanguage: System.String | nullability=not-null | accessors=get,init
@@ -9037,6 +9145,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RefreshTextTracksR
   after_count: System.Int32 | nullability=not-null | accessors=get,init
   track_id: System.Guid? | nullability=nullable | accessors=get,init
   message: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RemoveFilmVersionRequest
+  Label: System.String | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SaveShowPlaybackChoiceRequest
   AudioLanguage: System.String | nullability=nullable | accessors=get,init
