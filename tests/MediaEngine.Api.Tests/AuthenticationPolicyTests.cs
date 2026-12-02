@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Aggregates;
@@ -85,7 +86,7 @@ public sealed class AuthenticationPolicyTests
     {
         var policy = new AuthSettings { Mode = mode, ExternalSignInEnabled = true };
 
-        Assert.Equal(expected, AuthenticationEndpoints.IsExternalSignInEnabled(policy));
+        Assert.Equal(expected, AuthenticationReadiness.IsExternalSignInEnabled(policy));
     }
 
     [Fact]
@@ -240,11 +241,11 @@ public sealed class AuthenticationPolicyTests
             ],
         };
 
-        Assert.True(AuthenticationEndpoints.IsConfiguredProvider(
+        Assert.True(AuthenticationReadiness.IsConfiguredProvider(
             policy, Network(), "google", "https://accounts.google.com"));
-        Assert.False(AuthenticationEndpoints.IsConfiguredProvider(
+        Assert.False(AuthenticationReadiness.IsConfiguredProvider(
             policy, Network(), "google", "https://attacker.example"));
-        Assert.False(AuthenticationEndpoints.IsConfiguredProvider(
+        Assert.False(AuthenticationReadiness.IsConfiguredProvider(
             policy, Network(), "github", "https://github.com"));
     }
 
@@ -279,9 +280,9 @@ public sealed class AuthenticationPolicyTests
             ],
         };
 
-        Assert.True(AuthenticationEndpoints.IsConfiguredProvider(policy, Network(), "oidc", "https://idp.example/realm/"));
-        Assert.True(AuthenticationEndpoints.IsConfiguredProvider(policy, Network(), "pinned", "https://idp.example/realm"));
-        Assert.False(AuthenticationEndpoints.IsConfiguredProvider(policy, Network(), "pinned", "https://idp.example/realm/"));
+        Assert.True(AuthenticationReadiness.IsConfiguredProvider(policy, Network(), "oidc", "https://idp.example/realm/"));
+        Assert.True(AuthenticationReadiness.IsConfiguredProvider(policy, Network(), "pinned", "https://idp.example/realm"));
+        Assert.False(AuthenticationReadiness.IsConfiguredProvider(policy, Network(), "pinned", "https://idp.example/realm/"));
     }
 
     [Theory]

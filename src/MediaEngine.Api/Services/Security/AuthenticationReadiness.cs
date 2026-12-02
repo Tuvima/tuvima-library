@@ -13,4 +13,32 @@ internal static class AuthenticationReadiness
 
     /// <summary>The one public address (<c>network.remote.public_hostname</c>) is set and valid.</summary>
     internal static bool IsCanonicalOriginReady(NetworkSettings network) => network.HasValidPublicAddress();
+
+    internal static bool IsConfiguredProvider(AuthSettings policy, NetworkSettings network, string providerId, string issuer)
+    {
+        var provider = policy.ExternalProviders.FirstOrDefault(candidate =>
+            candidate.Enabled && candidate.Id.Equals(providerId?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (provider is null || string.IsNullOrWhiteSpace(issuer))
+        {
+            return false;
+        }
+
+        var configured = !string.IsNullOrWhiteSpace(provider.ClientId)
+            && (provider.Kind.Equals(ExternalAuthProviderKinds.OpenIdConnect, StringComparison.OrdinalIgnoreCase)
+                ? IsHttps(provider.Authority) && provider.Scopes.Contains("openid", StringComparer.Ordinal)
+                : !string.IsNullOrWhiteSpace(provider.ClientSecret)
+                  && IsHttps(provider.Issuer)
+                  && IsHttps(provider.AuthorizationEndpoint)
+                  && IsHttps(provider.TokenEndpoint)
+                  && IsHttps(provider.UserInformationEndpoint));
+        if (!configured || !IsCanonicalOriginReady(network))
+        {
+            return false;
+        }
+
+        return ExternalIssuerMatcher.Matches(provider.Issuer, provider.Authority, issuer);
+    }
+
+    private static bool IsHttps(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }

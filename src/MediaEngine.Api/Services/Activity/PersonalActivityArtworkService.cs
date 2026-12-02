@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Contracts;
 using SkiaSharp;
@@ -31,7 +31,7 @@ public sealed class PersonalActivityArtworkService(
 
         try
         {
-            var owner = await StreamEndpoints.ResolveArtworkOwnerEntityIdAsync(assetId, works, ct).ConfigureAwait(false);
+            var owner = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, works, ct).ConfigureAwait(false);
             var cover = await entityAssets.GetPreferredAsync(owner.ToString(), "CoverArt", ct).ConfigureAwait(false);
             var path = new[] { cover?.LocalImagePathMedium, cover?.LocalImagePathSmall, cover?.LocalImagePath }
                 .FirstOrDefault(candidate => !string.IsNullOrWhiteSpace(candidate) && File.Exists(candidate));

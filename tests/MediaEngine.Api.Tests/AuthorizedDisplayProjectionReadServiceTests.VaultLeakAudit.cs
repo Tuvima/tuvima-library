@@ -101,7 +101,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     [Fact]
     public async Task VaultAudit_NonVaultDirectories_DropsEveryVaultFolder()
     {
-        var kept = await IngestionEndpoints.NonVaultDirectoriesAsync(
+        var kept = await VaultDirectoryFilter.NonVaultDirectoriesAsync(
             ["/watch/vault", "/watch/movies"], new FolderOnlyClassifier("/watch/vault"), CancellationToken.None);
 
         Assert.Equal(["/watch/movies"], kept);
