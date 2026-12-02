@@ -169,8 +169,8 @@ public static class AuthenticationEndpoints
             CancellationToken ct) =>
         {
             var policy = providerConfiguration.LoadWithSecrets();
-            if (!IsExternalSignInEnabled(policy) ||
-                !IsConfiguredProvider(policy, configuration.LoadNetwork(), request.Provider, request.Issuer))
+            if (!AuthenticationReadiness.IsExternalSignInEnabled(policy) ||
+                !AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), request.Provider, request.Issuer))
             {
                 return Results.Unauthorized();
             }
@@ -216,7 +216,7 @@ public static class AuthenticationEndpoints
             var verified = transactions.Consume(
                 request.TransactionTicket,
                 ExternalIdentityTransactionPurposes.SignIn);
-            if (verified is null || !IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
+            if (verified is null || !AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
             {
                 return Results.Unauthorized();
             }
@@ -242,7 +242,7 @@ public static class AuthenticationEndpoints
               (services, request) => AllowsClient(
                   services.GetRequiredService<IConfigurationLoader>().LoadNetwork(),
                   request.OriginalClientIngress, request.OriginalClientIsHttps,
-                  IsExternalSignInEnabled(services.GetRequiredService<AuthenticationProviderConfigurationService>().LoadWithSecrets())),
+                  AuthenticationReadiness.IsExternalSignInEnabled(services.GetRequiredService<AuthenticationProviderConfigurationService>().LoadWithSecrets())),
               () => Results.Unauthorized())
           .RequireAuthorization(AuthPolicies.DashboardService);
 
@@ -272,7 +272,7 @@ public static class AuthenticationEndpoints
             }
 
             var policy = providerConfiguration.LoadWithSecrets();
-            if (!IsExternalSignInEnabled(policy))
+            if (!AuthenticationReadiness.IsExternalSignInEnabled(policy))
             {
                 return Results.Forbid();
             }
@@ -282,7 +282,7 @@ public static class AuthenticationEndpoints
                 ExternalIdentityTransactionPurposes.Link,
                 accountId,
                 sessionId);
-            if (verified is null || !IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
+            if (verified is null || !AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
             {
                 return Results.Unauthorized();
             }
@@ -790,7 +790,7 @@ public static class AuthenticationEndpoints
             [FromServices] IAccountRepository accounts, [FromServices] IPasskeyHandler<Account> passkeys,
             [FromServices] UserManager<Account> users, CancellationToken ct) =>
         {
-            if (!configuration.LoadCore().Auth.PasskeySignInEnabled || !IsCanonicalOriginReady(configuration.LoadNetwork()))
+            if (!configuration.LoadCore().Auth.PasskeySignInEnabled || !AuthenticationReadiness.IsCanonicalOriginReady(configuration.LoadNetwork()))
             {
                 return Results.Unauthorized();
             }
@@ -1043,32 +1043,7 @@ public static class AuthenticationEndpoints
         string? originalClientIngress,
         bool originalClientIsHttps) =>
         AllowsClient(network, originalClientIngress, originalClientIsHttps,
-            policy.PasskeySignInEnabled && IsCanonicalOriginReady(network));
-
-    internal static bool IsConfiguredProvider(AuthSettings policy, NetworkSettings network, string providerId, string issuer)
-    {
-        var provider = policy.ExternalProviders.FirstOrDefault(candidate =>
-            candidate.Enabled && candidate.Id.Equals(providerId?.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (provider is null || string.IsNullOrWhiteSpace(issuer))
-        {
-            return false;
-        }
-
-        var configured = !string.IsNullOrWhiteSpace(provider.ClientId)
-            && (provider.Kind.Equals(ExternalAuthProviderKinds.OpenIdConnect, StringComparison.OrdinalIgnoreCase)
-                ? IsHttps(provider.Authority) && provider.Scopes.Contains("openid", StringComparer.Ordinal)
-                : !string.IsNullOrWhiteSpace(provider.ClientSecret)
-                  && IsHttps(provider.Issuer)
-                  && IsHttps(provider.AuthorizationEndpoint)
-                  && IsHttps(provider.TokenEndpoint)
-                  && IsHttps(provider.UserInformationEndpoint));
-        if (!configured || !IsCanonicalOriginReady(network))
-        {
-            return false;
-        }
-
-        return ExternalIssuerMatcher.Matches(provider.Issuer, provider.Authority, issuer);
-    }
+            policy.PasskeySignInEnabled && AuthenticationReadiness.IsCanonicalOriginReady(network));
 
     internal static SignInMethodsResponse BuildSignInMethods(
         AuthSettings policy,
@@ -1097,9 +1072,9 @@ public static class AuthenticationEndpoints
         NetworkSettings network,
         string? originalClientIngress,
         bool originalClientIsHttps) =>
-        AllowsClient(network, originalClientIngress, originalClientIsHttps, IsExternalSignInEnabled(policy))
+        AllowsClient(network, originalClientIngress, originalClientIsHttps, AuthenticationReadiness.IsExternalSignInEnabled(policy))
             ? policy.ExternalProviders
-                .Where(provider => provider.Enabled && IsConfiguredProvider(
+                .Where(provider => provider.Enabled && AuthenticationReadiness.IsConfiguredProvider(
                     policy,
                     network,
                     provider.Id,
@@ -1109,11 +1084,6 @@ public static class AuthenticationEndpoints
                 .Select(provider => new AccountExternalProviderResponse(provider.Id, provider.DisplayName))
                 .ToList()
             : [];
-
-    internal static bool IsExternalSignInEnabled(AuthSettings policy) => AuthenticationReadiness.IsExternalSignInEnabled(policy);
-
-    /// <summary>The one public address (<c>network.remote.public_hostname</c>) is set and valid.</summary>
-    internal static bool IsCanonicalOriginReady(NetworkSettings network) => AuthenticationReadiness.IsCanonicalOriginReady(network);
 
     internal static async Task<bool> HasUsableAccountSignInAsync(
         AuthSettings policy,
@@ -1140,7 +1110,7 @@ public static class AuthenticationEndpoints
             return true;
         }
 
-        if (policy.PasskeySignInEnabled && IsCanonicalOriginReady(network))
+        if (policy.PasskeySignInEnabled && AuthenticationReadiness.IsCanonicalOriginReady(network))
         {
             var passkeys = await users.GetPasskeysAsync(account).ConfigureAwait(false);
             if (passkeys.Any(passkey => excludedPasskeyCredentialId is null ||
@@ -1150,11 +1120,11 @@ public static class AuthenticationEndpoints
             }
         }
 
-        if (IsExternalSignInEnabled(policy))
+        if (AuthenticationReadiness.IsExternalSignInEnabled(policy))
         {
             var linked = await externalLogins.GetByAccountAsync(accountId, ct).ConfigureAwait(false);
             if (linked.Any(login => login.Id != excludedExternalLoginId &&
-                    IsConfiguredProvider(policy, network, login.Provider, login.Issuer)))
+                    AuthenticationReadiness.IsConfiguredProvider(policy, network, login.Provider, login.Issuer)))
             {
                 return true;
             }
@@ -1162,7 +1132,4 @@ public static class AuthenticationEndpoints
 
         return false;
     }
-
-    private static bool IsHttps(string value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }

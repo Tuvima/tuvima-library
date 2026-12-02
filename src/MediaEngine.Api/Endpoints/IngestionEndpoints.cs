@@ -5,6 +5,7 @@ using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Unmatched;
+using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Contracts.Paging;
@@ -24,24 +25,6 @@ namespace MediaEngine.Api.Endpoints;
 public static class IngestionEndpoints
 {
     private const string MissingAssetMessage = "The library asset could not be found.";
-
-    /// <summary>The configured folders that are not part of a Vault library, in their configured order.</summary>
-    internal static async Task<IReadOnlyList<string>> NonVaultDirectoriesAsync(
-        IEnumerable<string> directories,
-        IVaultPathClassifier vaultPaths,
-        CancellationToken ct)
-    {
-        var kept = new List<string>();
-        foreach (var directory in directories)
-        {
-            if (!await vaultPaths.IsVaultPathAsync(directory, ct).ConfigureAwait(false))
-            {
-                kept.Add(directory);
-            }
-        }
-
-        return kept;
-    }
 
     public static IEndpointRouteBuilder MapIngestionEndpoints(this IEndpointRouteBuilder app)
     {
@@ -179,7 +162,7 @@ public static class IngestionEndpoints
             CancellationToken ct) =>
         {
             var page = PagedRequest.From(offset, limit, defaultLimit: 100, maxLimit: 500);
-            var watchDir = (await NonVaultDirectoriesAsync(opts.Value.EffectiveWatchDirectories, vaultPaths, ct)).FirstOrDefault();
+            var watchDir = (await VaultDirectoryFilter.NonVaultDirectoriesAsync(opts.Value.EffectiveWatchDirectories, vaultPaths, ct)).FirstOrDefault();
 
             if (string.IsNullOrWhiteSpace(watchDir))
             {
@@ -294,7 +277,7 @@ public static class IngestionEndpoints
             }
 
             var allWatchDirs = opts.Value.EffectiveWatchDirectories;
-            var watchDirs = await NonVaultDirectoriesAsync(allWatchDirs, vaultPaths, ct);
+            var watchDirs = await VaultDirectoryFilter.NonVaultDirectoriesAsync(allWatchDirs, vaultPaths, ct);
             if (watchDirs.Count == 0 && allWatchDirs.Count == 0)
             {
                 return ApiErrors.BadRequest(
