@@ -8,12 +8,14 @@ public sealed class CollectionEndpointRouteTests
     public void ArtistDetailByName_LooksUpThePersonByTheArtistTheOpenedPanelIsForAndLogsFailures()
     {
         // The lookup order itself is covered by ArtistPanelPersonLookupTests; this checks the handler uses it and logs failures.
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"));
+        // The route reads the name and asks the service; the lookup and its logging live in CollectionGroupDetailService.
+        var source = CollectionSurfaceSource.Endpoint("CollectionGroupEndpoints.cs");
         var start = source.IndexOf("group.MapGet(\"/artist-detail-by-name\"", StringComparison.Ordinal);
         Assert.True(start >= 0);
         var end = source.IndexOf(".WithName(\"GetArtistDetailByName\")", start, StringComparison.Ordinal);
         Assert.True(end > start);
-        var handler = source[start..end];
+        Assert.Contains("GetArtistDetailByNameAsync(artistName, ct)", source[start..end], StringComparison.Ordinal);
+        var handler = CollectionSurfaceSource.Service("CollectionGroupDetailService.cs");
 
         Assert.Contains("FindArtistPersonAsync(personRepo, artistName, combinedCreator, ct)", handler, StringComparison.Ordinal);
         Assert.Contains("Creator = combinedCreator", handler, StringComparison.Ordinal);
@@ -27,8 +29,9 @@ public sealed class CollectionEndpointRouteTests
     {
         // Response shaping moved out of the endpoint file into
         // CollectionResponseFormatting in stage 5A; scan both as one surface.
+        // The routes are thin and the services they call hold the work; scan the routes, the services and the shaping helpers as one surface.
         var source =
-            File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"))
+            CollectionSurfaceSource.All()
             + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Collections/CollectionResponseFormatting.cs"));
         var browseReadServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
 
@@ -68,13 +71,13 @@ public sealed class CollectionEndpointRouteTests
         var accessPolicySource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Models/CollectionAccessPolicy.cs"));
         Assert.Contains("Smart", accessPolicySource, StringComparison.Ordinal);
         Assert.Contains("PlaylistFolder", accessPolicySource, StringComparison.Ordinal);
-        Assert.Contains("ApiErrors.Forbidden(\"The active profile cannot edit this collection.\")", source, StringComparison.Ordinal);
+        Assert.Contains("CollectionOutcome.Forbidden(\"The active profile cannot edit this collection.\")", source, StringComparison.Ordinal);
     }
 
     [Fact]
     public void CollectionSearch_UsesSqlBackedQueryInsteadOfLoadingAllCollections()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"));
+        var source = CollectionSurfaceSource.Endpoint("CollectionEndpoints.cs");
         var serviceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionSearchReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionSearchReadRepository.cs"));
         var searchStart = source.IndexOf("group.MapGet(\"/search\"", StringComparison.Ordinal);
         var nextRoute = source.IndexOf("group.MapGet(\"/parents\"", StringComparison.Ordinal);
@@ -83,7 +86,11 @@ public sealed class CollectionEndpointRouteTests
         Assert.True(nextRoute > searchStart);
 
         var searchSource = source[searchStart..nextRoute];
-        Assert.Contains("searchReadService.SearchAsync(q, ct)", searchSource, StringComparison.Ordinal);
+        Assert.Contains("browse.SearchAsync(q, ct)", searchSource, StringComparison.Ordinal);
+        var browseService = CollectionSurfaceSource.Service("CollectionBrowseService.cs");
+        var searchMethod = browseService[browseService.IndexOf("SearchAsync(string? q", StringComparison.Ordinal)..browseService.IndexOf("GetParentsAsync(", StringComparison.Ordinal)];
+        Assert.Contains("searchReadService.SearchAsync(q, ct)", searchMethod, StringComparison.Ordinal);
+        Assert.DoesNotContain("collectionRepo.GetAllAsync", searchMethod, StringComparison.Ordinal);
         Assert.DoesNotContain("IDatabaseConnection db", searchSource, StringComparison.Ordinal);
         Assert.Contains("Query<CollectionSearchRow>", serviceSource, StringComparison.Ordinal);
         Assert.Contains("HomeVisibilitySql.VisibleAssetPathPredicate(\"ma.file_path_root\")", serviceSource, StringComparison.Ordinal);
@@ -104,7 +111,7 @@ public sealed class CollectionEndpointRouteTests
     [Fact]
     public void TheGroupReadsNarrowByLibraryAndUnmatchedAfterAuthorizationLikeBrowseDoes()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"));
+        var source = CollectionSurfaceSource.Endpoint("CollectionGroupEndpoints.cs");
 
         foreach (var route in new[] { "group.MapGet(\"/content-groups\"", "group.MapGet(\"/system-views\"" })
         {
@@ -113,14 +120,22 @@ public sealed class CollectionEndpointRouteTests
             var body = source[start..source.IndexOf(".WithName(", start, StringComparison.Ordinal)];
             Assert.Contains("Guid? libraryId", body, StringComparison.Ordinal);
             Assert.Contains("bool? unmatched", body, StringComparison.Ordinal);
-            Assert.Contains("BrowseNarrowing.VisibleWorkIdsAsync(display, unmatchedAssets, libraryId, unmatched == true, ct)", body, StringComparison.Ordinal);
+        }
+
+        // The narrowing itself runs in the services the two routes call.
+        foreach (var service in new[] { "CollectionContentGroupService.cs", "CollectionSystemViewService.cs" })
+        {
+            Assert.Contains(
+                "BrowseNarrowing.VisibleWorkIdsAsync(display, unmatchedAssets, libraryId, unmatched == true, ct)",
+                CollectionSurfaceSource.Service(service),
+                StringComparison.Ordinal);
         }
     }
 
     [Fact]
     public void TvSystemViewsExposeRootWorkIdsForWatchShowDetails()
     {
-        var collectionSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"));
+        var collectionSource = CollectionSurfaceSource.Endpoint("CollectionGroupEndpoints.cs") + CollectionSurfaceSource.Service("CollectionSystemViewService.cs");
         var browseSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
         var lookupSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionMediaLookupReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionMediaLookupReadRepository.cs"));
         var detailsSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/DetailEndpoints.cs"));
@@ -143,7 +158,7 @@ public sealed class CollectionEndpointRouteTests
     [Fact]
     public void ContentGroups_ResolveArtworkThroughManagedStreamUrls()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"));
+        var source = CollectionSurfaceSource.Service("CollectionStreamUrls.cs");
 
         Assert.Contains("using MediaEngine.Api.Services.Display;", source, StringComparison.Ordinal);
         Assert.Contains("DisplayArtworkUrlResolver.Resolve(value, assetId, streamKind, state)", source, StringComparison.Ordinal);
@@ -154,7 +169,7 @@ public sealed class CollectionEndpointRouteTests
     [Fact]
     public void CollectionReadRoutes_DelegateMigratedProjectionSqlToReadServices()
     {
-        var endpointSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"));
+        var endpointSource = CollectionSurfaceSource.All();
         var registrations = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs"));
 
         Assert.Contains("ICollectionBrowseReadService browseReadService", endpointSource, StringComparison.Ordinal);
@@ -176,7 +191,7 @@ public sealed class CollectionEndpointRouteTests
     [Fact]
     public void CollectionCatalog_ClassifiesCollectionsServerSide()
     {
-        var endpointSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"));
+        var endpointSource = CollectionSurfaceSource.All();
         var catalogReadServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionCatalogReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionCatalogReadRepository.cs"));
         var mapperSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Models/ManagedCollectionMapper.cs"));
         var source = endpointSource + catalogReadServiceSource + mapperSource;

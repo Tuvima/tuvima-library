@@ -42,7 +42,7 @@
 /api/v1/vault/* | vault-area | Endpoints/VaultBrowseEndpoints.cs + Endpoints/VaultImageEndpoints.cs | the Vault area, behind the Vault gate
 /api/v1/view/* | view-scope | Endpoints/ViewClientEndpoints.cs | View for native apps, through View scopes
 /auth/* | own-data | Endpoints/AuthenticationEndpoints.cs | sign-in state of the caller
-/collections* | display-projection | Endpoints/CollectionEndpoints.cs | collections, series and system views over the authorized projection and the viewer's work ids
+/collections* | display-projection | Services/Collections/CollectionBrowseService.cs | collections, series and system views over the authorized projection and the viewer's work ids
 /entity-editor/universes/* | display-projection | Endpoints/SharedEntityEditorEndpoints.cs | universe pages over the authorized projection and per-entity checks
 /library/works | display-projection | Endpoints/LibraryEndpoints.cs | the works the viewer may see
 /network/* | system | Endpoints/NetworkEndpoints.cs | network facts of this machine
