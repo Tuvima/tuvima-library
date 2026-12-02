@@ -142,6 +142,7 @@
   }
 
   function paintNav(name, params) {
+    var keptFocus = topNav.contains(document.activeElement) ? nav.remember() : null;
     topNav.textContent = '';
     topNav.hidden = !isMain(name);
     if (topNav.hidden) { return; }
@@ -159,6 +160,8 @@
     });
     var who = api.rememberedProfile();
     if (who && who.name) { topNav.appendChild(el('div', 'who', who.name)); }
+    // Redrawing the bar must not take the focus away from it.
+    if (keptFocus) { nav.restore(topNav, keptFocus); }
   }
 
   function go(name, params, options) {
@@ -185,12 +188,20 @@
     nav.setScope(null);
     screenRoot.textContent = '';
     screenRoot.scrollTop = 0;
+    var movesAtStart = nav.moves();
     paintNav(target.name, target.params);
     var ctx = {
       root: screenRoot,
       isCurrent: function () { return mine === generation; },
-      focus: function () {
-        if (mine === generation) { nav.restore(screenRoot, target.focusKey); }
+      // True when a direction key moved the focus since this screen was asked for: the person is already somewhere.
+      userMoved: function () { return nav.moves() !== movesAtStart; },
+      // Puts the focus on the screen once its content has arrived: the remembered element, else `preferred`, else the
+      // first one. It never takes the focus from a person who has moved it meanwhile (D5: focus never jumps on load).
+      focus: function (preferred) {
+        if (mine !== generation) { return; }
+        var held = nav.current();
+        if (ctx.userMoved() && held && document.body.contains(held)) { return; }
+        nav.restore(screenRoot, target.focusKey, preferred);
       }
     };
     var screen = screens[target.name];
@@ -240,6 +251,50 @@
     ctx.root.appendChild(el('div', 'loading', message || 'Loading...'));
   }
 
+  // A quiet placeholder in the shape of the content while it loads (spec D4: never a blank screen). Nothing in it can be focused.
+  function skeletonTile(shape) {
+    var t = el('div', 'tile skeleton shape-' + shape);
+    t.appendChild(el('div', 'tile-art'));
+    t.appendChild(el('div', 'skeleton-line'));
+    return t;
+  }
+
+  function skeletonRows(ctx, rowCount, shapes) {
+    ctx.root.textContent = '';
+    for (var r = 0; r < rowCount; r++) {
+      var section = el('section', 'row skeleton-row');
+      section.appendChild(el('div', 'skeleton-heading'));
+      var track = el('div', 'row-track');
+      var shape = (shapes && shapes[r % shapes.length]) || 'portrait';
+      for (var i = 0; i < 9; i++) { track.appendChild(skeletonTile(shape)); }
+      section.appendChild(track);
+      ctx.root.appendChild(section);
+    }
+  }
+
+  function skeletonGrid(ctx, title) {
+    ctx.root.textContent = '';
+    ctx.root.appendChild(el('h1', 'page-title', title || ''));
+    var grid = el('div', 'grid skeleton-grid');
+    for (var i = 0; i < 18; i++) { grid.appendChild(skeletonTile('portrait')); }
+    ctx.root.appendChild(grid);
+  }
+
+  function skeletonDetails(ctx) {
+    ctx.root.textContent = '';
+    var wrap = el('div', 'details skeleton-details');
+    var body = el('div', 'details-body');
+    body.appendChild(el('div', 'details-poster skeleton-block'));
+    var info = el('div', 'details-info');
+    info.appendChild(el('div', 'skeleton-line skeleton-title'));
+    info.appendChild(el('div', 'skeleton-line'));
+    info.appendChild(el('div', 'skeleton-line skeleton-wide'));
+    info.appendChild(el('div', 'skeleton-line skeleton-wide'));
+    body.appendChild(info);
+    wrap.appendChild(body);
+    ctx.root.appendChild(wrap);
+  }
+
   function toast(message) {
     var node = document.getElementById('toast');
     node.textContent = message;
@@ -277,6 +332,13 @@
     t.appendChild(el('div', 'tile-title', spec.title));
     if (spec.subtitle) { t.appendChild(el('div', 'tile-sub', spec.subtitle)); }
     t.addEventListener('click', spec.onOpen);
+    // The Play key on this tile starts it (D5). A tile with nothing to play says so rather than doing nothing.
+    if (spec.onPlay) {
+      t.tvPlay = function () {
+        var result = spec.onPlay();
+        if (result && result.catch) { result.catch(function (error) { toast(errorMessage(error)); }); }
+      };
+    }
     if (spec.art) { api.art.load(artBox, spec.art); }
     return t;
   }
@@ -289,7 +351,23 @@
     var track = el('div', 'row-track');
     tiles.forEach(function (t) { track.appendChild(t); });
     section.appendChild(track);
+    wrapRow(tiles);
     return section;
+  }
+
+  // A long row (a season of many episodes) wraps: Left on the first tile goes to the last, Right on the last goes to the first
+  // (D5). The key is only taken at the two ends, so every other move is the ordinary one.
+  function wrapRow(tiles) {
+    tiles.forEach(function (t, index) {
+      var to = function (direction) { return TV.rules.wrapTarget(index, tiles.length, direction); };
+      if (to('left') < 0 && to('right') < 0) { return; }
+      t.tvKey = function (direction) {
+        var target = to(direction);
+        if (target < 0) { return false; }
+        nav.focus(tiles[target]);
+        return true;
+      };
+    });
   }
 
   function moreTile(key, label, onOpen) {
@@ -315,7 +393,8 @@
       art: pickArt(card.artwork, shape),
       shape: shape,
       progress: progress,
-      onOpen: function () { openCard(card, opts); }
+      onOpen: function () { openCard(card, opts); },
+      onPlay: function () { playCard(card, opts); }
     });
   }
 
@@ -387,6 +466,51 @@
       id: match ? match[2] : fallbackId,
       title: title
     });
+  }
+
+  // The Play key on a card: plays what the card is (a movie, an episode, a song, or a show's next episode). Groups and books
+  // have nothing to play, so the key says to press OK instead.
+  async function playCard(card, opts) {
+    var subject = text(card.subject);
+    if ((card.flags && card.flags.isCollection && subject !== 'TvShow') || !canPlay(detailType(card.mediaType))) {
+      toast('Press OK to open this.');
+      return;
+    }
+    var ep = card.episodeContext;
+    var assetId = assetOf(card);
+    if (subject === 'TvShow' && !assetId) {
+      var showId = (ep && ep.showWorkId) || card.id;
+      toast('Starting ' + text(card.title) + '...');
+      var vm = await api.details('tvShow', showId);
+      var chosen = pickEpisode((vm.sequencePlacement && vm.sequencePlacement.groups) || []);
+      if (!chosen) { toast('Nothing to play yet. Press OK to open this.'); return; }
+      play({ assetId: chosen.episodeContext.episodeAssetId, workId: chosen.episodeContext.episodeWorkId, title: vm.title || card.title,
+        subtitle: episodeLabel(chosen), info: episodeInfo(chosen), showId: showId });
+      return;
+    }
+    if (!assetId) {
+      toast('Finding the file...');
+      assetId = await resolveAsset(card.workId || card.id, card.title, (opts && opts.lane) || laneOfType(detailType(card.mediaType)));
+    }
+    if (!assetId) { toast('This cannot be played from here. Press OK to open it.'); return; }
+    play({
+      assetId: assetId,
+      workId: ep ? ep.episodeWorkId : (card.workId || card.id),
+      title: ep ? ep.showTitle : card.title,
+      subtitle: ep ? ep.episodeTitle : card.subtitle,
+      info: ep ? { season: ep.seasonNumber, episode: ep.episodeNumber, title: ep.episodeTitle } : null,
+      showId: ep && ep.showWorkId
+    });
+  }
+
+  // The Play key on a tile found by a work id (search results, collection items): finds the file, then plays it.
+  async function playWork(workId, title, mediaType) {
+    var type = detailType(mediaType);
+    if (!canPlay(type)) { toast('Press OK to open this.'); return; }
+    toast('Finding the file...');
+    var assetId = await resolveAsset(workId, title, laneOfType(type));
+    if (!assetId) { toast('This cannot be played from here. Press OK to open it.'); return; }
+    play({ assetId: assetId, workId: workId, title: title });
   }
 
   // options: { assetId, workId, title, subtitle, info, restart, showId }. info is { season, episode, title, description, year }
@@ -465,6 +589,7 @@
       var previousScope = nav.scope();
       var backHandler = null;
       function done(value) {
+        nav.setKeyFilter(null);
         nav.popBack(backHandler);
         dialogRoot.hidden = true;
         dialogRoot.textContent = '';
@@ -492,16 +617,29 @@
   function pinDialog(name, message) {
     return openDialog(function (box, done) {
       var pin = '';
+      var typed = false; // a number or Delete key was used, so Enter means "done" instead of "press the focused button"
       box.appendChild(el('h2', '', 'PIN for ' + name));
-      var note = el('p', 'muted', message || 'Enter the PIN with the number buttons.');
+      var note = el('p', 'muted', message || 'Enter the PIN with the number keys or the number buttons.');
       box.appendChild(note);
       var dots = el('div', 'pin-dots', '');
       box.appendChild(dots);
       function paint() { dots.textContent = pin.length ? new Array(pin.length + 1).join('● ') : '–'; }
       paint();
+      // Number keys and a keyboard work as well as the on-screen pad (D5). The filter sees them before the remote map, so
+      // Backspace deletes a digit here instead of going Back (Escape and the remote's Back key still cancel).
+      nav.setKeyFilter(function (event, action) {
+        var result = TV.rules.pinKey({ pin: pin, typed: typed }, event, action, 8);
+        if (!result.used) { return false; }
+        pin = result.pin;
+        typed = result.typed;
+        paint();
+        if (result.submit) { done(pin); }
+        return true;
+      });
       var pad = el('div', 'keypad');
       ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Del'].forEach(function (k) {
         pad.appendChild(button(k, 'pin-' + k, function () {
+          typed = false;
           if (k === 'Clear') { pin = ''; } else if (k === 'Del') { pin = pin.slice(0, -1); } else if (pin.length < 8) { pin += k; }
           paint();
         }, 'key'));
@@ -648,7 +786,7 @@
   /* ------------------------------------------------------------------ screens: browse */
 
   screens.home = async function (params, ctx) {
-    loading(ctx);
+    skeletonRows(ctx, 3, ['landscape', 'portrait', 'portrait']);
     var results = await Promise.all([
       api.home().catch(function (e) { return { error: e }; }),
       api.continueWatching().catch(function () { return null; }),
@@ -679,6 +817,7 @@
       rows.forEach(function (r) { ctx.root.appendChild(r); });
     }
     ctx.focus();
+    TV.perf.homeUsable();
   };
 
   function emptyPanel(title, body) {
@@ -690,7 +829,7 @@
 
   screens.lane = async function (params, ctx) {
     var lane = params.lane;
-    loading(ctx);
+    skeletonRows(ctx, 3, ['portrait', 'landscape', 'portrait']);
     var page = await api.browse(lane);
     if (!ctx.isCurrent()) { return; }
     var rows = shelvesToRows(page, ctx, { lane: lane });
@@ -710,12 +849,13 @@
     var cursor = null;
     var grid = el('div', 'grid');
     var more = null;
-    loading(ctx);
+    skeletonGrid(ctx, params.title || 'All');
 
     async function loadPage() {
       var page = await api.shelf(params.key, params.lane, cursor);
       if (!ctx.isCurrent()) { return; }
       var firstNew = null;
+      var hadFocus = more && more === nav.current();
       ((page.shelf && page.shelf.items) || []).forEach(function (card) {
         var t = cardTile(card, ctx, { lane: params.lane });
         if (!firstNew) { firstNew = t; }
@@ -727,6 +867,8 @@
         more = moreTile('more-page', 'Load more', function () { loadPage().catch(function (e) { toast(errorMessage(e)); }); });
         grid.appendChild(more);
       }
+      // "Load more" had the focus and is gone: the focus goes to the first new tile, not nowhere.
+      if (hadFocus && firstNew) { nav.focus(firstNew); }
       return firstNew;
     }
 
@@ -735,12 +877,11 @@
     ctx.root.textContent = '';
     ctx.root.appendChild(el('h1', 'page-title', params.title || 'All'));
     ctx.root.appendChild(grid);
-    ctx.focus();
-    if (firstTile) { nav.focus(firstTile); }
+    ctx.focus(firstTile);
   };
 
   screens.group = async function (params, ctx) {
-    loading(ctx);
+    skeletonRows(ctx, 2, ['portrait']);
     var page = await api.group(params.id);
     if (!ctx.isCurrent()) { return; }
     ctx.root.textContent = '';
@@ -758,7 +899,7 @@
     var cursor = null;
     var grid = el('div', 'grid');
     var more = null;
-    loading(ctx);
+    skeletonGrid(ctx, 'Collections');
 
     function entryTile(entry) {
       var kind = GROUP_LABELS[text(entry.group_type).toLowerCase()] || 'Collection';
@@ -783,6 +924,7 @@
       var page = await api.collections(cursor);
       if (!ctx.isCurrent()) { return null; }
       var firstNew = null;
+      var hadFocus = more && more === nav.current();
       (page.items || []).forEach(function (entry) {
         var t = entryTile(entry);
         if (!firstNew) { firstNew = t; }
@@ -794,6 +936,7 @@
         more = moreTile('more-page', 'Load more', function () { loadPage().catch(function (e) { toast(errorMessage(e)); }); });
         grid.appendChild(more);
       }
+      if (hadFocus && firstNew) { nav.focus(firstNew); }
       return { first: firstNew, count: (page.items || []).length };
     }
 
@@ -813,12 +956,13 @@
     var cursor = null;
     var grid = el('div', 'grid');
     var more = null;
-    loading(ctx);
+    skeletonGrid(ctx, params.title || 'Collection');
 
     async function loadPage() {
       var page = await api.collectionItems(params.id, cursor);
       if (!ctx.isCurrent()) { return null; }
       var firstNew = null;
+      var hadFocus = more && more === nav.current();
       (page.items || []).forEach(function (item) {
         var t = tile({
           key: 'item:' + item.id,
@@ -826,7 +970,8 @@
           subtitle: item.creator || '',
           art: item.cover_url,
           shape: text(item.media_type).toLowerCase().indexOf('music') >= 0 ? 'square' : 'portrait',
-          onOpen: function () { openDetailRoute(item.detail_route, item.work_id, detailType(item.media_type), item.title); }
+          onOpen: function () { openDetailRoute(item.detail_route, item.work_id, detailType(item.media_type), item.title); },
+          onPlay: function () { return playWork(item.work_id, item.title, item.media_type); }
         });
         if (!firstNew) { firstNew = t; }
         grid.appendChild(t);
@@ -837,6 +982,7 @@
         more = moreTile('more-page', 'Load more', function () { loadPage().catch(function (e) { toast(errorMessage(e)); }); });
         grid.appendChild(more);
       }
+      if (hadFocus && firstNew) { nav.focus(firstNew); }
       return firstNew;
     }
 
@@ -849,7 +995,7 @@
   };
 
   screens.universe = async function (params, ctx) {
-    loading(ctx);
+    skeletonRows(ctx, 2, ['portrait']);
     var data = await api.universe(params.qid);
     if (!ctx.isCurrent()) { return; }
     var page = TV.universe.view(data, function (groupType) { return GROUP_LABELS[groupType] || ''; });
@@ -927,6 +1073,7 @@
     async function run() {
       var q = input.value.trim();
       if (!q) { status.textContent = 'Type something to search for.'; return; }
+      var movesAtSearch = nav.moves();
       status.textContent = 'Searching...';
       results.textContent = '';
       try {
@@ -947,12 +1094,14 @@
               shape: text(r.mediaType).toLowerCase().indexOf('music') >= 0 ? 'square' : 'portrait',
               onOpen: function () {
                 openDetailRoute(r.detailRoute, r.id, r.mediaType ? detailType(r.mediaType) : detailType(r.entityType), r.title);
-              }
+              },
+              onPlay: r.mediaType ? function () { return playWork(r.id, r.title, r.mediaType); } : null
             });
           })));
         });
         status.textContent = shown ? '' : 'Nothing matched "' + q + '".';
-        if (shown) { var firstResult = results.querySelector('.tile'); if (firstResult) { nav.focus(firstResult); } }
+        // Only when the person has not moved the focus since they asked.
+        if (shown && nav.moves() === movesAtSearch) { var firstResult = results.querySelector('.tile'); if (firstResult) { nav.focus(firstResult); } }
       } catch (error) {
         if (ctx.isCurrent()) { status.textContent = errorMessage(error); }
       }
@@ -1015,7 +1164,8 @@
   }
 
   screens.details = async function (params, ctx) {
-    loading(ctx);
+    skeletonDetails(ctx);
+    TV.perf.titleOpen(params.id);
     var vm = await api.details(params.type, params.id);
     if (!ctx.isCurrent()) { return; }
     var type = text(params.type);
@@ -1065,6 +1215,10 @@
         if (!items.length) { return; }
         seasonRows.push(row(g.title || 'Episodes', items.map(function (item) {
           var e = item.episodeContext || {};
+          var playEpisode = function () {
+            if (!e.episodeAssetId) { toast('This episode is not available to play.'); return; }
+            play({ assetId: e.episodeAssetId, workId: e.episodeWorkId, title: vm.title, subtitle: episodeLabel(item), info: episodeInfo(item), showId: params.id });
+          };
           return tile({
             key: 'ep:' + item.id,
             title: episodeLabel(item),
@@ -1072,10 +1226,8 @@
             art: item.episodeStillUrl || item.artworkUrl,
             shape: 'landscape',
             progress: item.progressPercent || 0,
-            onOpen: function () {
-              if (!e.episodeAssetId) { toast('This episode is not available to play.'); return; }
-              play({ assetId: e.episodeAssetId, workId: e.episodeWorkId, title: vm.title, subtitle: episodeLabel(item), info: episodeInfo(item), showId: params.id });
-            }
+            onOpen: playEpisode,
+            onPlay: playEpisode
           });
         })));
       });
@@ -1125,8 +1277,8 @@
     ctx.root.textContent = '';
     ctx.root.appendChild(wrap);
     seasonRows.forEach(function (r) { ctx.root.appendChild(r); });
-    ctx.focus();
-    if (!currentScreen.focusKey) { nav.first(actions); }
+    ctx.focus(actions.querySelector('.focusable'));
+    TV.perf.titleReady(params.id);
   };
 
   /* ------------------------------------------------------------------ screens: profiles and settings */
@@ -1158,11 +1310,7 @@
       grid.appendChild(b);
     });
     ctx.root.appendChild(grid);
-    ctx.focus();
-    if (!currentScreen.focusKey) {
-      var active = grid.querySelector('.profile.current') || grid.querySelector('.profile');
-      if (active) { nav.focus(active); }
-    }
+    ctx.focus(grid.querySelector('.profile.current') || grid.querySelector('.profile'));
   };
 
   async function chooseProfile(profile, message, ctx) {
@@ -1240,6 +1388,20 @@
       }
     });
 
+    setting('density', 'Row density', TV.rules.densityOf(api.settings.density()).label, function (v) {
+      api.settings.setDensity(TV.rules.nextDensity(api.settings.density()).value);
+      applyDisplaySettings();
+      v.textContent = TV.rules.densityOf(api.settings.density()).label;
+      message.textContent = 'Saved on this TV.';
+    });
+
+    setting('reduce-animation', 'Reduce animation', reduceAnimation() ? 'On' : 'Off', function (v) {
+      api.settings.setReduceAnimation(!reduceAnimation());
+      applyDisplaySettings();
+      v.textContent = reduceAnimation() ? 'On' : 'Off';
+      message.textContent = 'Saved on this TV.';
+    });
+
     var who = api.rememberedProfile();
     setting('profile', 'Profile', who && who.name ? who.name : 'Switch', function () { go('profiles', {}, { root: true }); });
     setting('server', 'Server', api.server().replace(/^https?:\/\//, ''), async function () {
@@ -1261,6 +1423,33 @@
     ctx.focus();
   };
 
+  /* ------------------------------------------------------------------ display settings (kept on this TV only) */
+
+  // Reduce animation: a person's choice wins; with none, a TV the start-up speed probe found slow gets it on.
+  function reduceAnimation() {
+    return TV.rules.reduceAnimationOn(api.settings.reduceAnimationChoice(), api.settings.speedProbe());
+  }
+
+  function applyDisplaySettings() {
+    var body = document.body;
+    var density = api.settings.density();
+    body.classList.toggle('density-compact', density === 'compact');
+    body.classList.toggle('density-large', density === 'large');
+    body.classList.toggle('reduce-motion', reduceAnimation());
+  }
+
+  // Runs once per TV, shortly after start (the first screen is already drawn): about 30 frames of requestAnimationFrame
+  // timing. A slow result turns Reduce animation on unless the person already chose.
+  function probeSpeedOnce() {
+    if (api.settings.speedProbe() || typeof global.requestAnimationFrame !== 'function') { return; }
+    global.setTimeout(function () {
+      TV.rules.probeSpeed(function (callback) { global.requestAnimationFrame(callback); }, function (slow) {
+        api.settings.setSpeedProbe(slow);
+        applyDisplaySettings();
+      });
+    }, 400);
+  }
+
   /* ------------------------------------------------------------------ start */
 
   screens.start = async function (params, ctx) {
@@ -1281,18 +1470,32 @@
     go(api.isSignedIn() ? 'home' : 'pair', {}, { root: true, replace: true });
   };
 
+  // Back goes up one level (D5): the screen before, else Home; on Home first to the top bar, then (after a question) out of the
+  // app. The start, connect and pair screens never close the app.
+  var leaving = false;
   nav.pushBack(function () {
-    if (goBack()) { return true; }
-    // From the first screen: Back goes to the top bar first; from the top bar it leaves the app through the
-    // platform (Tizen, webOS), or is left to the browser when there is no platform to call.
-    if (currentScreen && isMain(currentScreen.name)) {
-      var focused = nav.current();
-      if (focused && !topNav.contains(focused)) {
-        var tab = topNav.querySelector('.navitem.current') || topNav.querySelector('.navitem');
-        if (tab) { nav.focus(tab); return true; }
-      }
+    var focused = nav.current();
+    var step = TV.rules.backAction({
+      screen: currentScreen && currentScreen.name,
+      isMain: !!currentScreen && isMain(currentScreen.name),
+      historyDepth: history.length,
+      focusInTopBar: !!focused && topNav.contains(focused)
+    });
+    if (step === 'go-back') { goBack(); return true; }
+    if (step === 'go-home') { go('home', {}, { root: true }); return true; }
+    if (step === 'focus-top-bar') {
+      var tab = topNav.querySelector('.navitem.current') || topNav.querySelector('.navitem');
+      if (tab) { nav.focus(tab); }
+      return true;
     }
-    return nav.exitApp();
+    if (step === 'confirm-exit' && !leaving) {
+      leaving = true;
+      confirmDialog('Leave Library?', 'Leave').then(function (yes) {
+        leaving = false;
+        if (yes && !nav.exitApp()) { toast('Press the Home button on your remote to leave.'); }
+      });
+    }
+    return true;
   });
 
   api.on('auth-lost', function () {
@@ -1301,5 +1504,7 @@
 
   global.TV.app = { go: go, back: goBack, refresh: refreshCurrent, toast: toast, screens: screens };
 
+  applyDisplaySettings();
   show({ name: 'start', params: {}, focusKey: null });
+  probeSpeedOnce();
 })(window);

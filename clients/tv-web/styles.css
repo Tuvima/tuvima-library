@@ -21,7 +21,16 @@
   --target: 2.34rem; /* 56 px at 1080p */
   --margin-x: 5vw;
   --margin-y: 5vh;
+  /* Tile widths by shape. Row density (Settings) changes these three numbers and the gaps. */
+  --tile-portrait: 8rem;
+  --tile-square: 10rem;
+  --tile-landscape: 14rem;
+  --tile-gap: 1rem;
 }
+
+/* Row density, a per-TV setting: Compact fits more tiles and rows on the screen, Large fewer and bigger. */
+body.density-compact { --tile-portrait: 6.4rem; --tile-square: 8rem; --tile-landscape: 11.2rem; --tile-gap: 0.7rem; }
+body.density-large { --tile-portrait: 10rem; --tile-square: 12.5rem; --tile-landscape: 17.5rem; --tile-gap: 1.2rem; }
 
 html {
   font-size: 24px;
@@ -157,14 +166,14 @@ h2 { font-size: 1.15rem; font-weight: 600; }
 .info-detail { margin-left: 0.8rem; color: var(--muted); }
 .row-track {
   display: flex;
-  gap: 1rem;
+  gap: var(--tile-gap);
   overflow-x: hidden;
   padding: 0.6rem 0.5rem 1rem;
   margin: 0 -0.5rem;
   scroll-padding: 0 2rem;
 }
 
-.grid { display: flex; flex-wrap: wrap; gap: 1.2rem 1rem; padding: 0.5rem; }
+.grid { display: flex; flex-wrap: wrap; gap: 1.2rem var(--tile-gap); padding: 0.5rem; }
 
 .tile {
   position: relative;
@@ -177,9 +186,9 @@ h2 { font-size: 1.15rem; font-weight: 600; }
   transition: transform 0.12s;
   border-radius: 0.5rem;
 }
-.shape-portrait { width: 8rem; }
-.shape-square { width: 10rem; }
-.shape-landscape { width: 14rem; }
+.shape-portrait { width: var(--tile-portrait); }
+.shape-square { width: var(--tile-square); }
+.shape-landscape { width: var(--tile-landscape); }
 
 .tile-art {
   position: relative;
@@ -225,11 +234,26 @@ h2 { font-size: 1.15rem; font-weight: 600; }
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 12rem;
+  height: calc(var(--tile-portrait) * 1.5);
   background: var(--surface-raised);
   font-weight: 600;
 }
 .more-label { padding: 0 0.6rem; text-align: center; }
+
+/* ---- placeholders while content loads: the shape of the rows, nothing to focus ---- */
+
+.skeleton .tile-art, .skeleton-heading, .skeleton-line, .skeleton-block {
+  background: var(--surface-raised);
+  border-radius: 0.5rem;
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+.skeleton-heading { width: 12rem; height: 1.15rem; margin: 0.4rem 0 0.7rem; }
+.skeleton-line { height: 0.8rem; margin-top: 0.5rem; width: 70%; }
+.skeleton-title { height: 1.6rem; width: 40%; }
+.skeleton-wide { width: 90%; }
+.skeleton-block { height: 13.5rem; }
+.skeleton-row { overflow: hidden; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 /* ---- details ---- */
 
@@ -309,6 +333,20 @@ h2 { font-size: 1.15rem; font-weight: 600; }
   text-align: left;
 }
 .setting-value { color: var(--gold); }
+
+/* ---- speed report line (only with ?perf=1) ---- */
+
+.perf-line {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 60;
+  padding: 0.2rem var(--margin-x);
+  background: rgba(0, 0, 0, 0.8);
+  color: var(--gold);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
 
 /* ---- dialogs ---- */
 
@@ -691,3 +729,15 @@ h2 { font-size: 1.15rem; font-weight: 600; }
   border: 0.06rem solid var(--accent);
 }
 .fa-lang.selected { background: var(--accent-soft); }
+
+/* ---- Reduce animation (Settings; on by default on a TV the speed probe finds slow) ---- */
+
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+body.reduce-motion .tile.focused,
+body.reduce-motion .tile:focus { transform: none; }
