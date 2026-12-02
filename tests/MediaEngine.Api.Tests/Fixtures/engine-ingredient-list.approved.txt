@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1300 registrations
+# 1306 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -536,6 +536,9 @@ Singleton MediaEngine.Application.Music.SimilarSongsService -> MediaEngine.Appli
 Singleton MediaEngine.Application.Music.SongAnalysisService -> MediaEngine.Application.Music.SongAnalysisService
 Singleton MediaEngine.Application.Music.SongFingerprintIndex -> MediaEngine.Application.Music.SongFingerprintIndex
 Singleton MediaEngine.Application.Playback.IUserPlaybackSettingsService -> MediaEngine.Api.Services.Playback.UserPlaybackSettingsService
+Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionMeasurementRunner -> MediaEngine.Application.Playback.MobileVersions.NotYetMeasuredMeasurementRunner
+Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionSettingsStore -> MediaEngine.Application.Playback.MobileVersions.MobileVersionSettingsStore
+Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionStatusService -> MediaEngine.Application.Playback.MobileVersions.MobileVersionStatusService
 Scoped    MediaEngine.Application.PlayerConveniences.IPlaybackShowResolver -> MediaEngine.Application.PlayerConveniences.PlaybackShowResolver
 Scoped    MediaEngine.Application.PlayerConveniences.ISubtitleCueSource -> MediaEngine.Api.Http.SubtitleCueSource
 Scoped    MediaEngine.Application.PlayerConveniences.PlayerConvenienceService -> MediaEngine.Application.PlayerConveniences.PlayerConvenienceService
@@ -930,6 +933,7 @@ Singleton MediaEngine.Ingestion.Contracts.IMetadataTagger -> MediaEngine.Ingesti
 Singleton MediaEngine.Ingestion.Contracts.INfoSidecarWriter -> MediaEngine.Ingestion.Services.NfoSidecarWriter
 Singleton MediaEngine.Ingestion.Contracts.ISourceMutationPolicyGate -> MediaEngine.Ingestion.SourceMutationPolicyGate
 Singleton MediaEngine.Ingestion.Contracts.IVideoLibraryReader -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton MediaEngine.Ingestion.Contracts.IVideoVersionFileObserver -> MediaEngine.Ingestion.Contracts.NoVideoVersionFileObserver
 Singleton MediaEngine.Ingestion.DebounceQueue -> MediaEngine.Ingestion.DebounceQueue
 Singleton MediaEngine.Ingestion.Extras.ExtrasConfigurationProvider -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
 Singleton MediaEngine.Ingestion.IngestionEngine -> MediaEngine.Ingestion.IngestionEngine
@@ -1157,8 +1161,10 @@ Singleton MediaEngine.Storage.Playback.AudiobookChapterTitleOverrideRepository -
 Singleton MediaEngine.Storage.Playback.AudiobookListenHistoryRepository -> MediaEngine.Storage.Playback.AudiobookListenHistoryRepository
 Singleton MediaEngine.Storage.Playback.BookmarkRecognitionRepository -> MediaEngine.Storage.Playback.BookmarkRecognitionRepository
 Singleton MediaEngine.Storage.Playback.CompanionSessionRepository -> MediaEngine.Storage.Playback.CompanionSessionRepository
+Singleton MediaEngine.Storage.Playback.ConversionSpeedMeasurementRepository -> MediaEngine.Storage.Playback.ConversionSpeedMeasurementRepository
 Singleton MediaEngine.Storage.Playback.DeviceDownloadRepository -> MediaEngine.Storage.Playback.DeviceDownloadRepository
 Singleton MediaEngine.Storage.Playback.EditorBookmarkRepository -> MediaEngine.Storage.Playback.EditorBookmarkRepository
+Singleton MediaEngine.Storage.Playback.MediaVersionRepository -> MediaEngine.Storage.Playback.MediaVersionRepository
 Singleton MediaEngine.Storage.Playback.MusicPlayStatsRepository -> MediaEngine.Storage.Playback.MusicPlayStatsRepository
 Singleton MediaEngine.Storage.Playback.PlaybackStateRepository -> MediaEngine.Storage.Playback.PlaybackStateRepository
 Singleton MediaEngine.Storage.Playback.PlayerDeviceStateRepository -> MediaEngine.Storage.Playback.PlayerDeviceStateRepository
