@@ -10056,7 +10056,8 @@
   Encoder: System.String | json=encoder | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   TimesRealTime: System.Double | json=times_real_time | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   MeasuredAt: System.DateTimeOffset | json=measured_at | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"quality":"sample","encoder":"sample","times_real_time":7,"measured_at":"2025-01-02T03:04:05+00:00"}
+  Slots: System.Int32 | json=slots | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"quality":"sample","encoder":"sample","times_real_time":7,"measured_at":"2025-01-02T03:04:05+00:00","slots":7}
 
 [contracts] MediaEngine.Contracts.Playback.MobileVersionPauseRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10098,10 +10099,12 @@
   StorageLimitBytes: System.Int64 | json=storage_limit_bytes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   PausedUntil: System.DateTimeOffset? | json=paused_until | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   PausedUntilResumed: System.Boolean | json=paused_until_resumed | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Measuring: System.Boolean | json=measuring | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  NeedsMeasuring: System.Boolean | json=needs_measuring | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Measurements: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionMeasurementDto> | json=measurements | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Libraries: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionLibraryDto> | json=libraries | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   CleanupWarning: MediaEngine.Contracts.Playback.MobileVersionCleanupWarningDto | json=cleanup_warning | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"state":"sample","state_text":"sample","done_count":7,"waiting_count":7,"failed_count":7,"estimate_minutes":7,"storage_used_bytes":7,"storage_limit_bytes":7,"paused_until":"2025-01-02T03:04:05+00:00","paused_until_resumed":true,"measurements":[],"libraries":[],"cleanup_warning":null}
+  sample={"state":"sample","state_text":"sample","done_count":7,"waiting_count":7,"failed_count":7,"estimate_minutes":7,"storage_used_bytes":7,"storage_limit_bytes":7,"paused_until":"2025-01-02T03:04:05+00:00","paused_until_resumed":true,"measuring":true,"needs_measuring":true,"measurements":[],"libraries":[],"cleanup_warning":null}
 
 [contracts] MediaEngine.Contracts.Playback.NativePlaybackPreferencesDto
   kind=class | converter=default | number-handling=default | unmapped=default
