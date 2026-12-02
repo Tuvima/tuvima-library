@@ -1,6 +1,6 @@
 # Spec: Automatic mobile versions of films
 
-> **Status:** Locked · **Version:** 10 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
+> **Status:** Locked · **Version:** 11 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
 
 ## 0. Product walkthrough (plain English)
 
@@ -10,7 +10,7 @@
 1. **The Engine measures this computer first.** A short test encode on the real encoder (graphics card if it works, processor otherwise) tells the Engine how many times faster than the film's running time it can convert, for each quality. Until a computer has been measured, no conversion starts and nothing is guessed from core counts. If someone asks for a copy before the first measurement, the app shows "Checking this computer" once (about a minute or two), then continues.
 2. **Every film gets a mobile version automatically.** After a film is identified, the version is queued at low priority. It runs only in the active hours, 1 AM to 5 AM every night unless changed. An optional "also when idle" switch, off by default, lets it run at other quiet times too. Newest films first.
 3. **Anyone can ask for a copy now.** "Make mobile version now" (Dashboard, phone, tablet) jumps the queue. There is one mobile size only (Shy 12-02), so there is no quality choice anywhere.
-4. **Conversions run on a schedule and on demand, both visible.** Settings > Playback shows the measured speed, the schedule (window plus "also when idle"), how many films are done, how many are waiting, and a time estimate based on the measurement. Pause, Run now and Measure again buttons.
+4. **Conversions run on a schedule and on demand, both visible.** Settings > Tools > Mobile versions shows the measured speed, the schedule (window plus "also when idle"), how many films are done, how many are waiting, and a time estimate based on the measurement. Pause, Run now and Measure again buttons.
 5. **Sizes aim at Netflix's offline downloads.** The one size mirrors Netflix Standard: ≈ 0.35 GB per hour (a two-hour film ≈ 0.7 GB). To get there we keep one audio track in stereo, keep text subtitles as tiny side files, drop picture subtitles and surround sound, and turn HDR into normal colour.
 6. **The phone apps and the browser all show the same thing:** "Ready to download · 0.7 GB" or "Preparing · about 40 minutes", Phone equals desktop. No quality picker.
 
@@ -71,7 +71,7 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 - **D16.** Clean-up: an extra version (High) is removed only when it has been unused for 30 days (not streamed, not downloaded, not listed as downloaded by a connected device) AND storage is at 90% of the limit or more. Plenty of space means nothing is removed. The oldest unused High goes first, until usage is under 80%. The Mobile version is never removed automatically. Warnings come first: at 85% a banner in Settings and a notification say what will go and how much space that frees; the planned removals are listed for 3 days, each with Keep, and the editor's Versions tab has Keep for good per film. Every removal is a line in Library activity. A removed extra is not remade by rules; it returns only by Make again. Thresholds, the 3 days and the 30 days are settings with these defaults.
 - **D17.** (Version 5) Streaming picks a version from what the player really reports, not from the device's name. Library already learns each device's maximum resolution, codecs, HDR and sound channels (Playback path D15, D12) and the person's Video quality, mobile-data and Data saver choices. Rules: (1) a device that can play the original directly at the connection it has does so, at home on Wi-Fi a recent iPhone or iPad plays 1080p and 4K files itself, so Mobile is not forced on phones; (2) Mobile is used when the original cannot play directly (HDR or codecs the device does not handle, which would otherwise need live conversion), when the connection is weak or cellular, or when Data saver is on; (3) High is used for a device that can show 1080p but needs less than the original (a 4K film), (4) never above the device's reported maximum resolution; (5) an Original quality choice always wins; (6) casting follows the screen being cast to. Where more than one version can serve a device, playback moves down and up among them during a film as the connection changes, and never restarts. If no ready version suits, the existing live conversion applies.
 - **D18.** (Version 5) Sound never changes when the picture quality changes. Picture versions are switched by the connection, sound is chosen once by the device: the player is given the original's sound (including surround when the device and receiver can use it, per the per-device Surround sound setting) or a stereo track when it cannot, as a separate sound track alongside the picture versions. Every picture version is made for streaming too: a bitrate ceiling, and keyframes at the same moments as the original's (so the original, High and Mobile can be switched cleanly), measured on real films in a Local check. If an original's keyframes are too irregular to line up, the original is chosen only at the start and High and Mobile still switch with each other.
-- **D19.** (Version 10, Shy 12-02) Setup and Settings use the same card, so there is one place to learn and one to change. The card is "Mobile versions" with the on/off switch (on by default), the line "Nightly, 1:00 AM to 5:00 AM" and a Change hours link that opens the same weekly active-hours grid. In first-run setup it sits on the Tools step under the graphics hardware row (it never blocks Continue); in Settings it is the top of Playback > Mobile versions. Same wording, same component, and the setup choice is exactly the Settings value. Off stops automatic conversion (on-demand copies still work); the speed measurement still runs. The row is hidden until there is a Managed film library.
+- **D19.** (Version 10, Shy 12-02) Setup and Settings use the same card, so there is one place to learn and one to change. The card is "Mobile versions" with the on/off switch (on by default), the line "Nightly, 1:00 AM to 5:00 AM" and a Change hours link that opens the same weekly active-hours grid. In first-run setup it sits on the Tools step under the graphics hardware row (it never blocks Continue); in Settings it is the top of Tools > Mobile versions. Same wording, same component, and the setup choice is exactly the Settings value. Off stops automatic conversion (on-demand copies still work); the speed measurement still runs. The row is hidden until there is a Managed film library. (Version 11, Shy 12-02) Mobile versions is a tool, so it lives under Settings > Tools, never under Playback: the Tools page lists it as one more row beside FFmpeg, ExifTool, Tesseract and Graphics hardware (name, one-line description, status such as "On · 112 of 480 films done", and a Manage action that opens the full page: this card, measured speed, High, clean-up, where copies are made). The first-run Tools step shows the same row.
 - **D10.** A request before the first measurement measures first, one-time wait (Q7A). (Version 7, Shy 12-02) The graphics-card check from setup (does encoding work, Playback path) is reused, not repeated: the measurement only adds how fast, per quality, using the encoder that check found. The speed measurement also runs once at the end of first-run setup, so the one-time wait is rare.
 
 ## 4. Netflix research and the size targets
@@ -114,7 +114,7 @@ Today's "small" is about twice Netflix's Standard; the new single size replaces 
 | Computer not measured yet | "Checking this computer" once, then the normal states |
 | No room | "Not enough space for mobile versions" with Settings link |
 | Failed | Plain reason, a retry button; after two failures the film lists under Needs Review > Playback |
-| Settings > Playback > Mobile versions (administrator, desktop/tablet/phone) | Measured speed per quality and date, Measure again; schedule (window, also when idle); counts and estimate; Pause/Run now; storage used vs cap|
+| Settings > Tools > Mobile versions (administrator, desktop/tablet/phone) | Measured speed per quality and date, Measure again; schedule (window, also when idle); counts and estimate; Pause/Run now; storage used vs cap|
 | Phone app download settings | No quality choice; the Wi-Fi only switch already exists |
 
 Phones, tablets, desktop show the same wording. TV apps do not download.
@@ -123,7 +123,7 @@ Phones, tablets, desktop show the same wording. TV apps do not download.
 
 | Situation | What the person sees |
 |---|---|
-| Settings > Playback > Mobile versions > Extra versions (administrator) | High has a switch and its rules ("Films that match: Genre is Action and Added in the last 60 days"), the estimate before saving, and the Collections-style rule builder. Also the 30-day and 90% clean-up settings |
+| Settings > Tools > Mobile versions > Extra versions (administrator) | High has a switch and its rules ("Films that match: Genre is Action and Added in the last 60 days"), the estimate before saving, and the Collections-style rule builder. Also the 30-day and 90% clean-up settings |
 | Settings, warning | At 85% a banner: "Library will start removing unused extra versions in 3 days. 37 versions, 62 GB." with Review and Keep all |
 | Editor, Versions tab (films) | A list: Mobile (always first), then each extra with size, state and last used; Add a version (High, with its size estimate); Make again; Remove; Keep for good |
 | Phone or tablet download sheet | Shows only the versions that exist, with sizes, only when a film has more than one; otherwise the single Download button |
@@ -138,7 +138,7 @@ Phones, tablets, desktop show the same wording. TV apps do not download.
 4. During playback, move to a smaller version when the connection falls behind and back up when it recovers; the film never restarts.
 5. If nothing qualifies, use the existing playback ladder (direct play, repackage, convert sound, encode picture).
 
-### 6b. Settings: when and how much (Settings > Playback > Mobile versions)
+### 6b. Settings: when and how much (Settings > Tools > Mobile versions)
 
 | Setting | Behaviour |
 |---|---|
@@ -212,7 +212,7 @@ Phone and desktop show the same Settings page (admin only).
 - **Done when:** a phone profile streams Mobile with no live conversion; with two versions a throttled connection steps down and back without restarting; Original quality still plays the original.
 
 ### WP5 — Dashboard and Settings
-- **What it does:** "..." menu row, editor Mobile version tab (CLAUDE.md's editor tab list and the editor specs gain this tab), Settings > Playback > Mobile versions card, estimates; phone and desktop identical.
+- **What it does:** "..." menu row, editor Mobile version tab (CLAUDE.md's editor tab list and the editor specs gain this tab), Settings > Tools > Mobile versions card, estimates; phone and desktop identical.
 - **Files likely touched:** `src/MediaEngine.Web` playback settings and details components (to be confirmed)
 - **Depends on:** WP1, WP3 · **Size:** Standard
 - **Done when:** component tests and the visual checks at 1024, 1280, 1440 and phone width.
