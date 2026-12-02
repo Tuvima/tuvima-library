@@ -7,6 +7,8 @@ using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Matching;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Storage;
 
@@ -16,27 +18,11 @@ public static class ApiReadServiceCollectionExtensions
 {
     public static IServiceCollection AddApiReadServices(this IServiceCollection services)
     {
-        services.AddSingleton<IActivityLogReadService, ActivityLogReadService>();
-        services.AddSingleton<LibraryActivityReadService>();
-        services.AddSingleton<AreaReadinessReadService>();
-        services.AddSingleton<ActivityRunReadService>();
-        services.AddSingleton<IVisibilityAfterMoveReadService, VisibilityAfterMoveReadService>();
-        services.AddSingleton<IIngestionPresentationReadService, IngestionPresentationReadService>();
-        services.AddSingleton<JourneyReadService>();
-        services.AddSingleton<IJourneyReadService>(sp => sp.GetRequiredService<JourneyReadService>());
-        services.AddSingleton<IPersonAliasReadService, PersonAliasReadService>();
-        services.AddSingleton<IPersonPresenceReadService, PersonPresenceReadService>();
-        services.AddSingleton<IPersonWorksReadService, PersonWorksReadService>();
-        services.AddSingleton(sp => new MediaEngine.Api.Services.Display.SharedListCache(
+        services.AddTuvimaReadServices();
+        services.AddSingleton(sp => new MediaEngine.Application.Display.SharedListCache(
             sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>().CreateLogger<MediaEngine.Api.Services.Display.SharedListCache>()));
-        services.AddSingleton<IPersonAssetScopeReadService, PersonAssetScopeReadService>();
-        services.AddSingleton<IProfileOverviewReadService, ProfileOverviewReadService>();
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>().CreateLogger<MediaEngine.Application.Display.SharedListCache>()));
         services.AddSingleton<IPersonCreditReadService, PersonCreditReadService>();
-        services.AddSingleton<IWorkDetailReadService, WorkDetailReadService>();
-        services.AddSingleton<ILibraryOverviewReadService, LibraryOverviewReadService>();
-        services.AddSingleton<ILibraryWorkFeedReadService, LibraryWorkFeedReadService>();
-        services.AddSingleton<ILibraryCurationReadService, LibraryCurationReadService>();
         services.AddSingleton<ILibraryBatchEditService, LibraryBatchEditService>();
         services.AddScoped<LibraryBatchEditAccessService>();
         services.AddScoped<EditSessionAccessService>();
@@ -70,11 +56,7 @@ public static class ApiReadServiceCollectionExtensions
         services.AddSingleton<IEditSessionChangeHandler, SiblingMatchEditSessionChangeHandler>();
         services.AddSingleton<IEditSessionFileWrites, EditSessionFileWrites>();
         services.AddSingleton<IEditSessionService, EditSessionService>();
-        services.AddSingleton<IMetadataClaimHistoryReadService, MetadataClaimHistoryReadService>();
-        services.AddSingleton<ICollectionBrowseReadService, CollectionBrowseReadService>();
-        services.AddSingleton<ICollectionSearchReadService, CollectionSearchReadService>();
         services.AddScoped<IUniversalSearchReadService, UniversalSearchReadService>();
-        services.AddSingleton<ICollectionMediaLookupReadService, CollectionMediaLookupReadService>();
         services.AddSingleton<CollectionCatalogReadService>();
         services.AddSingleton<CollectionLaneReadService>();
         services.AddScoped<CharacterFirstSeenReader>();
@@ -84,7 +66,6 @@ public static class ApiReadServiceCollectionExtensions
         services.AddScoped<UniverseClientReadService>();
         services.AddScoped<UniverseContentsReadService>();
         services.AddScoped<UniversePageReadService>();
-        services.AddSingleton<UniverseLinkCache>();
         services.AddScoped<EntityAppearanceReadService>();
         services.AddSingleton<ICompanionChapterSource, CompanionChapterSource>();
         services.AddScoped<CompanionContextReadService>();
@@ -102,21 +83,12 @@ public static class ApiReadServiceCollectionExtensions
         services.AddScoped<CollectionPackPlanner>();
         services.AddScoped<CollectionPackService>();
         services.AddScoped<IPackFileImporter>(sp => sp.GetRequiredService<CollectionPackService>());
-        services.AddSingleton<IReviewQueueReadService, ReviewQueueReadService>();
-        services.AddSingleton<INeedsReviewRowContextReadService, NeedsReviewRowContextReadService>();
-        services.AddSingleton<INeedsReviewListReadService, NeedsReviewListReadService>();
-        services.AddSingleton<EditorSuggestionReadService>();
-        services.AddSingleton<PersonEditorReadService>();
         services.AddSingleton<ArtworkLibraryReadService>();
         services.AddSingleton<ArtworkAssetService>();
         services.AddSingleton<ArtworkCanonicalSync>();
         services.AddSingleton<IEditSessionChangeHandler, ArtworkEditSessionChangeHandler>();
         services.AddSingleton<ArtworkRenditionQueue>();
         services.AddSingleton<IArtworkRenditionService, ArtworkRenditionService>();
-        services.AddSingleton<MediaEditorNavigationReadService>();
-        services.AddSingleton<IMediaEditorNavigationReadService>(sp => sp.GetRequiredService<MediaEditorNavigationReadService>());
-        services.AddSingleton<IMediaEditorMembershipReadService>(sp => sp.GetRequiredService<MediaEditorNavigationReadService>());
-        services.AddSingleton<IMediaEditorOwnedChildReadService, MediaEditorOwnedChildReadService>();
         services.AddSingleton<MediaEditorWorkVersionReadRepository>();
         services.AddSingleton<ItemQuickFactsRepository>();
         services.AddSingleton<ItemQuickFactsService>();
@@ -146,12 +118,9 @@ public static class ApiReadServiceCollectionExtensions
         services.AddScoped<MediaEngine.Api.Services.Extras.SupportingFileEditorReadService>();
         services.AddScoped<EditorFolderTreeService>();
         services.AddSingleton<MediaEditorFileCoverageRepository>();
-        services.AddSingleton<MediaEditorSelectionHistoryReadService>();
         services.AddSingleton<PairingAssetReadService>();
         services.AddSingleton<TvPairingLocalTargetReadService>();
         services.AddSingleton<EpisodeStillReviewReadService>();
-        services.AddSingleton<HierarchyAlignmentService>();
-        services.AddSingleton<IHierarchyAlignmentService>(sp => sp.GetRequiredService<HierarchyAlignmentService>());
         return services;
     }
 }

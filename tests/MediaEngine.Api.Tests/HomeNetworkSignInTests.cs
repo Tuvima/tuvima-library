@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;

@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Taste;
+using MediaEngine.Application.Taste;
 using MediaEngine.Contracts.Taste;
 using MediaEngine.Domain.Models;
 

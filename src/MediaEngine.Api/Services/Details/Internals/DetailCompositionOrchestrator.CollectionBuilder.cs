@@ -8,6 +8,7 @@ using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Details;

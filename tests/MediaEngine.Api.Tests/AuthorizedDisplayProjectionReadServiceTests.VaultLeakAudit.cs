@@ -6,6 +6,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.HealthChecks;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;

@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Collections;
+using MediaEngine.Application.Display;
 using MediaEngine.Storage.Display;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
