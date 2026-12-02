@@ -106,6 +106,38 @@ public sealed class MappedEndpointInventoryTests
     }
 
     [Fact]
+    public async Task MobileVersionEndpoints_SettingsAreAdministratorOnly_AndFilmActionsNeedEditRightsOverTheFilm()
+    {
+        await using var app = BuildEndpointOnlyApplication();
+        var inventory = EndpointInventory.From(app);
+
+        string[] administratorOnly =
+        [
+            "GetMobileVersionSettings", "UpdateMobileVersionSettings", "GetMobileVersionStatus",
+            "PauseMobileVersions", "ResumeMobileVersions", "MeasureMobileVersionSpeed",
+        ];
+        foreach (var name in administratorOnly)
+        {
+            var endpoint = Assert.Single(inventory.Endpoints, endpoint => endpoint.Name == name);
+            endpoint.RequiresNamedPolicy(AuthPolicies.Administrator);
+            Assert.StartsWith("/settings/mobile-versions", endpoint.Pattern, StringComparison.Ordinal);
+        }
+
+        string[] editors = ["MakeFilmVersionNow", "AddFilmVersion", "RemoveFilmVersion", "KeepFilmVersion"];
+        foreach (var name in editors)
+        {
+            var endpoint = Assert.Single(inventory.Endpoints, endpoint => endpoint.Name == name);
+            endpoint.RequiresAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite);
+            Assert.Contains("POST", endpoint.Methods);
+            Assert.StartsWith("/films/{workId:guid}/versions", endpoint.Pattern, StringComparison.Ordinal);
+        }
+
+        var read = Assert.Single(inventory.Endpoints, endpoint => endpoint.Name == "GetFilmVersions");
+        read.RequiresNamedPolicy(AuthPolicies.Authenticated);
+        Assert.False(read.AllowsAnonymousEndpoint);
+    }
+
+    [Fact]
     public async Task MediaEditorContextRoute_DoesNotAdmitHouseholdAdministrators()
     {
         await using var app = BuildEndpointOnlyApplication();

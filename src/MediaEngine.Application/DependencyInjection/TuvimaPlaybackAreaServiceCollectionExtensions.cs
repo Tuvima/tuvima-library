@@ -36,6 +36,7 @@ public static class TuvimaPlaybackAreaServiceCollectionExtensions
         services.AddSingleton<PlayerBookmarkVisibility>();
         services.AddSingleton<AudiobookChapterNamingService>();
         services.AddSingleton<IUserPlaybackSettingsService, UserPlaybackSettingsService>();
+        services.AddSingleton<IEncodeLanguageSource, EncodeLanguageSource>();
         return services;
     }
 }

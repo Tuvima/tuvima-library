@@ -559,6 +559,7 @@ builder.Services.AddTuvimaId();
 builder.Services.AddTuvimaBackupDestinations();
 builder.Services.AddTuvimaLiveTv();
 builder.Services.AddTuvimaMusicRadio();
+builder.Services.AddTuvimaMobileVersions();
 
 builder.Services.AddSingleton<StartupReadinessService>();
 builder.Services.AddHealthChecks()

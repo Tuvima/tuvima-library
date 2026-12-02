@@ -573,9 +573,10 @@ public sealed class PlaybackCapabilitiesService
             return null;
         }
 
+        // The two retired film keys become "mobile" here, the one place a request's key is mapped.
         var profileKey = string.IsNullOrWhiteSpace(request.ProfileKey)
-            ? "mobile-standard"
-            : request.ProfileKey.Trim().ToLowerInvariant();
+            ? EncodeProfiles.Mobile
+            : EncodeProfiles.Normalize(request.ProfileKey);
 
         return await _playbackState.QueueEncodeJobAsync(
             assetId,
