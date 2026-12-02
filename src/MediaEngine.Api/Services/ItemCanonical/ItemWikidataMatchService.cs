@@ -1,6 +1,6 @@
-using MediaEngine.Contracts.Matching;
 using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Contracts.Items;
+using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;

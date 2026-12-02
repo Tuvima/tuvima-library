@@ -39,13 +39,22 @@ public sealed class SeriesEndpointGuardTests
     }
 
     [Theory]
-    [InlineData("ItemCanonicalEndpoints.cs", "group.MapPut(\"/{entityId:guid}/display-overrides\"", "IsSeriesAsync(entityId, ct)", "SeriesIsReadOnly")]
+    [InlineData("../Services/ItemCanonical/ItemDisplayPreferenceService.cs", "public async Task<ItemCanonicalOutcome<ItemDisplayOverridesResponse>> SaveDisplayOverridesAsync(", "IsSeriesAsync(entityId, ct)", "SeriesIsReadOnly")]
     public void AWriteRoute_RefusesASeries_WithThePlainReason(string file, string marker, string check, string reason)
     {
+        // The item display-overrides action moved into ItemDisplayPreferenceService (health pass WP19 file 3); the route calls it.
         var route = Route(file, marker);
 
         Assert.Contains(check, route, StringComparison.Ordinal);
         Assert.Contains(reason, route, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheItemDisplayOverridesRoute_CallsTheServiceThatRefusesASeries()
+    {
+        var route = Route("ItemCanonicalEndpoints.cs", "group.MapPut(\"/{entityId:guid}/display-overrides\"");
+
+        Assert.Contains("displayPreferences.SaveDisplayOverridesAsync(", route, StringComparison.Ordinal);
     }
 
     [Theory]

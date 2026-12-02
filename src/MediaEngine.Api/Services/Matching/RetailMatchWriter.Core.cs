@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.Canonical;
+using MediaEngine.Api.Services.Collections;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Contracts.Matching;

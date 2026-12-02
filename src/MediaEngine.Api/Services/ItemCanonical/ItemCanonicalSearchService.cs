@@ -6,6 +6,7 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Caching.Memory;
 using static MediaEngine.Api.Services.Canonical.CanonicalTargetPolicies;
+using static MediaEngine.Api.Services.Canonical.RetailSearchPlanner;
 using static MediaEngine.Api.Services.ItemCanonical.ItemCanonicalRefusals;
 
 namespace MediaEngine.Api.Services.ItemCanonical;
@@ -80,7 +81,7 @@ internal sealed class ItemCanonicalSearchService(
             // can be opened from a child (a track, issue, or episode), but a
             // container lookup must never compare that child title to an
             // album, series, or show candidate.
-            var retailSearch = RetailSearchPlanner.BuildRetailSearchContext(
+            var retailSearch = BuildRetailSearchContext(
                 policy,
                 draftFields,
                 request.QueryOverride,
@@ -96,7 +97,7 @@ internal sealed class ItemCanonicalSearchService(
                     LocalAuthor: retailSearch.LocalAuthor,
                     LocalYear: retailSearch.LocalYear,
                     FileHints: retailSearch.FileHints,
-                    SearchFields: RetailSearchPlanner.MergeLookupFields(retailSearch.SearchFields, request.LookupFields),
+                    SearchFields: MergeLookupFields(retailSearch.SearchFields, request.LookupFields),
                     ProviderName: request.ProviderName),
                 ct);
 
