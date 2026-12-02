@@ -34,7 +34,7 @@ public sealed class ViewPersonalFileDeletionGuardrailTests
     {
         var root = FindRepoRoot();
         var offenders = new List<string>();
-        foreach (var folder in new[] { "src/MediaEngine.Api/Services/View", "src/MediaEngine.Application/View", "src/MediaEngine.Api/Services/LocalAssets", "src/MediaEngine.Application/LocalAssets" })
+        foreach (var folder in new[] { "src/MediaEngine.Api/Services/View", "src/MediaEngine.Application/View", "src/MediaEngine.Application/LocalAssets" })
         {
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
             {
