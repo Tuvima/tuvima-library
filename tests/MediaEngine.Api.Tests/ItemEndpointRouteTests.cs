@@ -245,7 +245,7 @@ public sealed class ItemEndpointRouteTests
             {
                 var relative = Path.GetRelativePath(root, path);
                 return !relative.StartsWith(@"src/MediaEngine.Contracts/Details/", StringComparison.OrdinalIgnoreCase)
-                    && !relative.StartsWith(@"src/MediaEngine.Api/Services/Details/", StringComparison.OrdinalIgnoreCase)
+                    && !relative.StartsWith(@"src/MediaEngine.Application/Details/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(@"src/MediaEngine.Web/Components/Details/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(@"src/MediaEngine.Domain/Capabilities/", StringComparison.OrdinalIgnoreCase)
                     && !relative.Equals(@"src/MediaEngine.Api/Program.cs", StringComparison.OrdinalIgnoreCase)

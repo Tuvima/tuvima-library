@@ -42,7 +42,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         Assert.Equal(
             ["My profile", "Security & Devices", "Household"],
             groups[0].Items.Select(row => row.Label));
-        Assert.Equal(["Libraries", "Playback"], groups.Single(group => group.Label == "Library").Items.Select(row => row.Label));
+        Assert.Equal(["Libraries", "Playback", "Live TV"], groups.Single(group => group.Label == "Library").Items.Select(row => row.Label));
         Assert.Equal(
             ["General", "Users & Households", "Network & Remote Access", "Tools", "Local AI", "Plugins", "Integrations", "Backups", "System"],
             groups.Single(group => group.Label == "Server").Items.Select(row => row.Label));

@@ -10,6 +10,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.LocalAssets;
 using MediaEngine.Api.Services.LocalAssets.Filing;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -105,7 +106,7 @@ public sealed partial class ViewTrashDeletionTests : IAsyncLifetime
         builder.Services.AddScoped<IViewResourceAuthorizationService, ViewResourceAuthorizationService>();
         builder.Services.AddScoped<IViewRequestProfileContext, HttpViewRequestProfileContext>();
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new SwitchableAuthorityResolver(_actor));
-        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IEditorConfigurationSource>(new MediaEngine.Api.Services.EditSession.EditorConfigurationProvider(() => null));
+        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IEditorConfigurationSource>(new MediaEngine.Application.EditSession.EditorConfigurationProvider(() => null));
         builder.Services.AddSingleton<IViewAssetQueryBackend, ViewAssetQueryService>();
         builder.Services.AddSingleton<IViewSmartGalleryQueryService, ViewSmartGalleryQueryService>();
         builder.Services.AddScoped<IViewQueryOrchestrator, ViewQueryOrchestrator>();

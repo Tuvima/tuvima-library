@@ -448,7 +448,7 @@ public sealed class EngineCompositionValidationTests
                     "MediaEngine.Api.Services.Display",
                     StringComparison.Ordinal) == true
                 || descriptor.ServiceType.Namespace?.StartsWith(
-                    "MediaEngine.Api.Services.Details",
+                    "MediaEngine.Application.Details",
                     StringComparison.Ordinal) == true).ToList();
         var requestScoped = new HashSet<Type>
         {

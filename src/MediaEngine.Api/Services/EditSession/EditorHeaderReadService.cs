@@ -1,4 +1,5 @@
 using System.Globalization;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Editing;
