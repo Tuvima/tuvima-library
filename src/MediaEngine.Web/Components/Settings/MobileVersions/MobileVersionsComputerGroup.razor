@@ -1,0 +1,140 @@
+@namespace MediaEngine.Web.Components.Settings.MobileVersions
+@using System.Globalization
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Settings
+@implements IDisposable
+@inject MobileVersionsState State
+@inject IStringLocalizer<SharedStrings> L
+
+@* "This computer", "How much of this computer" and "Storage" (mock screen 3 parts 2, 5 and 6, screen 4): the measured speed per quality with its date and
+   Measure again, how many conversions may run together, and the space the copies take against the limit. Before the first measurement this says so and
+   offers Measure this computer; while it runs it says "Checking this computer". *@
+@if (Status is not null)
+{
+    <AppSettingsGroup Heading="@ComputerHeading" Helper="@ComputerHelper" Class="mv-computer" data-testid="mv-computer">
+        @if (Status.Measuring)
+        {
+            <div class="mv-computer__checking" role="status" data-testid="mv-checking">
+                <AppProgressBar Indeterminate="true" Label="@L["MobileVersions_CheckingThisComputer"].Value" />
+                <span>@L["MobileVersions_TimingTheCard"]</span>
+            </div>
+        }
+        else if (Status.NeedsMeasuring || Status.Measurements.Count == 0)
+        {
+            <div class="mv-computer__actions">
+                <AppButton Label="@L["MobileVersions_MeasureThisComputer"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" Loading="@_busy" OnClick="MeasureAsync" data-testid="mv-measure" />
+            </div>
+        }
+        else
+        {
+            @foreach (var measurement in Status.Measurements.OrderBy(m => m.Quality == MobileVersionWire.LabelHigh ? 1 : 0))
+            {
+                <AppSettingRow Label="@($"{MobileVersionWords.LabelText(measurement.Quality)} speed")" StackOnPhone="true" data-testid="mv-speed">
+                    <Control><span class="mv-computer__value">@MobileVersionWords.SpeedText(measurement)</span></Control>
+                </AppSettingRow>
+            }
+
+            @if (Slots > 0)
+            {
+                <AppSettingRow Label="@L["MobileVersions_ConversionsAtOnce"].Value" data-testid="mv-slots">
+                    <Control><span class="mv-computer__value">@TotalSlots</span></Control>
+                </AppSettingRow>
+            }
+
+            <div class="mv-computer__actions">
+                <AppButton Label="@L["MobileVersions_MeasureAgain"].Value" Size="AppControlSize.Compact" Loading="@_busy" OnClick="MeasureAsync" data-testid="mv-measure" />
+            </div>
+        }
+    </AppSettingsGroup>
+
+    @if (Slots > 0 && State.Settings is not null)
+    {
+        <AppSettingsGroup Heading="@L["MobileVersions_HowMuchOfThisComputer"].Value" Class="mv-computer" data-testid="mv-share">
+            <AppSettingRow Label="@L["MobileVersions_UseAtMost"].Value" Helper="@L["MobileVersions_UseAtMostHelper"].Value" StackOnPhone="true">
+                <Control>
+                    <AppSelect Value="@UseAtMost.ToString(CultureInfo.InvariantCulture)" ValueChanged="ShareChangedAsync" Options="@ShareOptions" Size="AppControlSize.Compact"
+                               AriaLabel="@L["MobileVersions_ConversionsToUseAtMost"].Value" />
+                </Control>
+            </AppSettingRow>
+        </AppSettingsGroup>
+    }
+
+    <AppSettingsGroup Heading="@L["MobileVersions_Storage"].Value" Class="mv-computer" data-testid="mv-storage">
+        <AppSettingRow Label="@L["MobileVersions_UsedByMobileVersions"].Value">
+            <Control><span class="mv-computer__value">@StorageText</span></Control>
+        </AppSettingRow>
+        @if (Status.StorageLimitBytes > 0)
+        {
+            <AppProgressBar Value="@StoragePercent" Label="@L["MobileVersions_SpaceUsedByMobileVersions"].Value" />
+            <p class="mv-computer__note">@L["MobileVersions_StorageFullNote"]</p>
+        }
+    </AppSettingsGroup>
+}
+
+@code {
+    private bool _busy;
+
+    private MobileVersionStatusDto? Status => State.Status;
+
+    private string ComputerHeading => Status is { Measuring: true } ? "Checking this computer" : Status is { NeedsMeasuring: true } || Status?.Measurements.Count == 0 ? "This computer has not been measured yet" : "This computer";
+
+    private string? ComputerHelper => Status switch
+    {
+        { Measuring: true } => null,
+        { NeedsMeasuring: true } or { Measurements.Count: 0 } => "Library tests how fast this computer can make mobile versions before it makes any. It takes about two minutes.",
+        _ => MobileVersionWords.MeasuredLine(Status!.Measurements),
+    };
+
+    private MobileVersionMeasurementDto? Mobile =>
+        Status?.Measurements.FirstOrDefault(m => m.Quality == MobileVersionWire.LabelMobile) ?? Status?.Measurements.FirstOrDefault();
+
+    // The measurement gives the conversions that may run together at the current share; the whole computer is that count divided by the share.
+    private int Slots => Mobile?.Slots ?? 0;
+
+    private double Share => Math.Clamp(State.Settings?.BackgroundSlotShare ?? 0.5, 0.05, 1.0);
+
+    private int TotalSlots => Math.Clamp(Math.Max(Slots, (int)Math.Round(Slots / Share, MidpointRounding.AwayFromZero)), 1, 32);
+
+    private int UseAtMost => Math.Clamp((int)Math.Round(Share * TotalSlots, MidpointRounding.AwayFromZero), 1, TotalSlots);
+
+    private IReadOnlyList<AppSelectOption> ShareOptions =>
+        [.. Enumerable.Range(1, TotalSlots).Select(count => new AppSelectOption(count.ToString(CultureInfo.InvariantCulture), $"{count} of {TotalSlots} {(TotalSlots == 1 ? "slot" : "slots")}"))];
+
+    private string StorageText
+    {
+        get
+        {
+            var used = MobileVersionWords.SizeText(Status!.StorageUsedBytes) ?? "0 B";
+            return Status.StorageLimitBytes > 0 ? $"{used} of {MobileVersionWords.SizeText(Status.StorageLimitBytes)}" : used;
+        }
+    }
+
+    private double StoragePercent => Status!.StorageLimitBytes <= 0 ? 0 : Math.Clamp(100.0 * Status.StorageUsedBytes / Status.StorageLimitBytes, 0, 100);
+
+    protected override void OnInitialized() => State.Changed += OnStateChanged;
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task MeasureAsync()
+    {
+        _busy = true;
+        try
+        {
+            await State.MeasureAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ShareChangedAsync(string? value)
+    {
+        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count >= 1)
+        {
+            await State.SetSlotShareAsync((double)count / TotalSlots);
+        }
+    }
+}

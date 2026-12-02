@@ -4253,6 +4253,23 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
     gap: 0.1rem;
 }
 
+/* A row that shows its state beside its name (the film's "Mobile version" row): the name on the left, the state on the right, one line. */
+.tl-detail-menu-item__split {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.tl-detail-menu-item__state {
+    font-size: var(--tl-menu-helper-font-size);
+    font-weight: 500;
+    color: var(--tl-text-muted);
+    white-space: nowrap;
+}
+
 .tl-detail-menu-item__reason {
     font-size: var(--tl-menu-helper-font-size);
     font-weight: 500;
@@ -6150,6 +6167,37 @@ body [data-song-drop].is-song-drop-over{outline:2px solid var(--tl-accent-primar
     .playlist-picker__list .playlist-picker__row {
         grid-template-columns: auto minmax(0, 1fr);
     }
+}
+
+/* Mobile versions, the weekly hours grid (mock screen 3 part 4, screen 6 part 2). Each hour is the shared row button (AppRowButton), so its look is written
+   here, under the grid's own class, instead of reaching into a child component from the grid's isolated stylesheet. */
+.mv-hours .app-row-button.mv-hours__cell {
+    height: 28px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: var(--tl-bg-surface-hover);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.mv-hours .app-row-button.mv-hours__cell[data-on="true"] {
+    background: var(--tl-accent-primary);
+}
+
+.mv-hours .app-row-button.mv-hours__cell:focus-visible {
+    outline: 2px solid var(--tl-text-primary);
+    outline-offset: 1px;
+}
+
+.mv-hours .app-row-button.mv-hours__cell:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.mv-hours .app-row-button.mv-hours__cell--tap {
+    height: 44px;
 }
 
 /* Details page, phone pass. Everything here is scoped to the phone form factor; tablet and desktop keep the

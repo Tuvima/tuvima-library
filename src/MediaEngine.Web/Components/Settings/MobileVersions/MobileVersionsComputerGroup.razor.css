@@ -1,0 +1,27 @@
+/* Mobile versions, This computer and Storage (mock screen 3 parts 2, 5 and 6, screen 4). */
+.mv-computer__value {
+    color: var(--tl-text-primary);
+    font-size: var(--tl-type-body-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.mv-computer__checking {
+    display: grid;
+    gap: 6px;
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.mv-computer__actions {
+    display: flex;
+    justify-content: flex-start;
+    min-height: 44px;
+    align-items: center;
+}
+
+.mv-computer__note {
+    margin: 0;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.45;
+}

@@ -173,6 +173,18 @@
     /// <summary>True draws Move up and Move down buttons on each rule group instead of the drag grip, for a touch arrangement where nothing can be dragged.</summary>
     [Parameter] public bool MoveButtons { get; set; }
 
+    /// <summary>False leaves out "Match any of these instead" in the sentence layout, for a rule that can only mean "all of these" (Mobile versions' High rule).</summary>
+    [Parameter] public bool ShowMatchAny { get; set; } = true;
+
+    /// <summary>False leaves out the "But never when" exceptions in the sentence layout, for a rule that has none.</summary>
+    [Parameter] public bool ShowExceptions { get; set; } = true;
+
+    /// <summary>The sentence layout's own wording for the empty list; the Collections hint when left empty.</summary>
+    [Parameter] public string? EmptyHint { get; set; }
+
+    /// <summary>The sentence layout's heading over the rules ("Include titles where" when left empty).</summary>
+    [Parameter] public string? IncludeLabel { get; set; }
+
     private const string IncludeTarget = "\u0001include";
     private const string ExceptionTarget = "\u0001exceptions";
 
@@ -472,10 +484,10 @@
             var joinWord = include.MatchMode == "any" ? "or" : "and";
         }
         <section class="collection-rule-builder__block" aria-label="Include titles where">
-            <span class="collection-rule-builder__label">Include titles where</span>
+            <span class="collection-rule-builder__label">@(IncludeLabel ?? "Include titles where")</span>
             @if (include.Conditions.Count == 0)
             {
-                <p class="collection-rule-builder__hint">No rules yet. Add one, for example “Director is Denis Villeneuve”.</p>
+                <p class="collection-rule-builder__hint">@(EmptyHint ?? "No rules yet. Add one, for example “Director is Denis Villeneuve”.")</p>
             }
             @for (var index = 0; index < include.Conditions.Count; index++)
             {
@@ -494,8 +506,11 @@
                 <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" StartIcon="@AppMaterialIcons.Outlined.Add"
                            Class="collection-rule-builder__add-rule"
                            OnClick="@(() => OpenConditionPicker(IncludeTarget))">Add rule</AppButton>
-                <AppSwitchRow Label="Match any of these instead" Value="@(include.MatchMode == "any")"
-                              ValueChanged="SetMatchAnyAsync" Size="AppSize.Small" Class="collection-rule-builder__match-any" />
+                @if (ShowMatchAny)
+                {
+                    <AppSwitchRow Label="Match any of these instead" Value="@(include.MatchMode == "any")"
+                                  ValueChanged="SetMatchAnyAsync" Size="AppSize.Small" Class="collection-rule-builder__match-any" />
+                }
             </div>
             @if (_pickerTarget == IncludeTarget)
             {
@@ -503,6 +518,8 @@
             }
         </section>
 
+        @if (ShowExceptions)
+        {
         <section class="collection-rule-builder__block collection-rule-builder__block--exceptions" aria-label="But never when">
             <span class="collection-rule-builder__label collection-rule-builder__label--exceptions">But never when</span>
             @for (var index = 0; exceptions is not null && index < exceptions.Conditions.Count; index++)
@@ -529,6 +546,7 @@
                 @RenderPicker()
             }
         </section>
+        }
     </div>;
 
     private async Task SetMatchAnyAsync(bool any)
