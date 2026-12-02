@@ -11,7 +11,7 @@ public sealed class AudiobookChapterNamingServiceTests : IDisposable
 {
     private readonly EditorHeaderTestWorld _world = new("Books");
 
-    private Api.Services.Playback.AudiobookChapterNamingService Service() =>
+    private MediaEngine.Application.Playback.AudiobookChapterNamingService Service() =>
         new(_world.Database, new AudiobookChapterTitleOverrideRepository(_world.Database));
 
     [Fact]

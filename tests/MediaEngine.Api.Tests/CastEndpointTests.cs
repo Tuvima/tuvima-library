@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

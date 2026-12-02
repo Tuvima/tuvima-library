@@ -3,6 +3,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.LiveTv;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.LiveTv;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
@@ -61,7 +62,7 @@ internal sealed class LiveTvStreamPlanner(
         // Live is never played as it is; a stream cut into pieces with the picture copied is the lightest.
         var rung = decision.Rung == PlaybackRungs.Direct ? PlaybackRungs.Repackage : decision.Rung;
         var encoding = rung == PlaybackRungs.EncodePicture;
-        var audio = PlaybackCapabilitiesService.NormalizeCodecName(probe?.AudioCodec);
+        var audio = PlaybackStreamFacts.NormalizeCodecName(probe?.AudioCodec);
         var copyAudio = audio.Length > 0 && rung != PlaybackRungs.ConvertSound && decision.CopyAudioCodecs.Contains(audio, StringComparer.OrdinalIgnoreCase);
         var conversion = decision.Conversion.ForTrack(probe is null ? null : AudioConversion.SourceChannels(probe, 0));
         var tallest = new[] { cap, profile.MaxHeight }.Where(height => height is > 0).Select(height => height!.Value).DefaultIfEmpty().Min();

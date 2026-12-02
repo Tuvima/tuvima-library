@@ -1,6 +1,6 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using Microsoft.AspNetCore.Mvc;

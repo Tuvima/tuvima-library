@@ -13,7 +13,7 @@ public sealed class TechnicalLogServiceTests : IDisposable
     private const string Ingestion = "MediaEngine.Ingestion.IngestionEngine";
     private const string Providers = "MediaEngine.Providers.Workers.RetailMatchWorker";
     private const string Security = "MediaEngine.Identity.SignInService";
-    private const string Playback = "MediaEngine.Api.Services.Playback.EncodeQueueService";
+    private const string Playback = "MediaEngine.Application.Playback.EncodeQueueService";
     private const string Network = "MediaEngine.Api.Services.Networking.RemoteConnectivityMonitor";
     private const string Ai = "MediaEngine.AI.Features.SeriesAligner";
 
@@ -271,7 +271,7 @@ public sealed class TechnicalLogServiceTests : IDisposable
     [InlineData("MediaEngine.Ingestion.IngestionEngine", "Ingestion")]
     [InlineData("MediaEngine.Providers.Workers.WikidataBridgeWorker", "Providers")]
     [InlineData("MediaEngine.Api.Services.ProviderActivityBroadcastService", "Providers")]
-    [InlineData("MediaEngine.Api.Services.Playback.AdaptiveHlsCleanupService", "Playback")]
+    [InlineData("MediaEngine.Application.Playback.AdaptiveHlsCleanupService", "Playback")]
     [InlineData("MediaEngine.Api.Services.Networking.LocalDiscoveryHostedService", "Network")]
     [InlineData("Microsoft.AspNetCore.Hosting.Diagnostics", "Network")]
     [InlineData("MediaEngine.Api.Security.AuthorizationAuditWriter", "Security")]

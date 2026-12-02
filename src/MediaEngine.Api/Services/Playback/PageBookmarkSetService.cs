@@ -1,5 +1,6 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Reading;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.Reading;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
