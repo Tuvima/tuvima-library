@@ -13,6 +13,8 @@
 - **D23 (new).** A room opens when someone in the session turns chat on, closes when the session ends, a seat is removed when a profile leaves, and the time limit is the film length plus a margin.
 - **D24 (new).** Tuvima's caps (3 rooms, 25 people, 500 characters) appear as quiet notes. Playback is never affected.
 - **D25 (new).** TV shows chat read-only only if the TV app is already signed in to Tuvima ID through pairing; otherwise reactions and "Chat on your phone". Roku has no chat for now.
+- **D28 (new, Tuvima answer 4).** In a browser, chat works when the person signed in to the server with Tuvima ID: the server receives a short-lived chat pass and hands it to the browser. A browser signed in locally is offered "Sign in with Tuvima ID to chat". Only the native apps sign in to Tuvima ID themselves. The exact pass shape arrives from Tuvima before the chat build starts. This replaces "signed in on each device" in D16 for browsers.
+- **D29 (new).** Every seat counts toward 25 per room, kids included. Roku and apps that cannot run WebRTC show "This server can only be reached from the Tuvima Library app on phones, computers and TVs that support it" when a server is introduction-only.
 - **D26 (new).** `watch_plus` is registered as a name only. No feature sits behind it yet.
 - **D27 (new).** The away connection (friend reaches the server through Tuvima with no setup) is a separate spec after a feasibility test. Its own switch, never turned on by linking.
 
