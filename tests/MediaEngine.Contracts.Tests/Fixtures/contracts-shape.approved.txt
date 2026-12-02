@@ -12393,6 +12393,45 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TasteViewDto
   People: System.Collections.Generic.List<MediaEngine.Contracts.Taste.TastePersonDto> | nullability=not-null | accessors=get,set
   Suggestions: MediaEngine.Contracts.Taste.TasteSuggestionsDto | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdLinkPollResponse
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  SubscribeUrl: System.String | nullability=nullable | accessors=get,set
+  ServerLimit: System.Int32? | nullability=nullable | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdLinkStates
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPollOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdRoutes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStartLinkRequest
+  ServerName: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStartLinkResponse
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  UserCode: System.String | nullability=nullable | accessors=get,set
+  VerificationUri: System.String | nullability=nullable | accessors=get,set
+  VerificationUriComplete: System.String | nullability=nullable | accessors=get,set
+  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  IntervalSeconds: System.Int32? | nullability=nullable | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStartOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStatusResponse
+  State: System.String | nullability=not-null | accessors=get,set
+  ServerName: System.String | nullability=nullable | accessors=get,set
+  LinkedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  HasKey: System.Boolean | nullability=not-null | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdUnlinkOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdUnlinkResponse
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.EntityAppearanceGroupDto
   MediaKind: System.String | nullability=not-null | accessors=get,init
   Label: System.String | nullability=not-null | accessors=get,init
