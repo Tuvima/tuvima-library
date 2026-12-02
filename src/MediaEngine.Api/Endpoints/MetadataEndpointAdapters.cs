@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Api.Endpoints;

@@ -10,6 +10,7 @@ public static class TuvimaExtrasAreaServiceCollectionExtensions
         services.AddSingleton<SupportingFileListService>();
         services.AddSingleton<SupportingFileDiskService>();
         services.AddSingleton<SupportingFileSearchService>();
+        services.AddSingleton<SupportingFileBulkService>();
         return services;
     }
 }

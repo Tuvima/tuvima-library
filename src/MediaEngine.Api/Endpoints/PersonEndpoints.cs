@@ -1,8 +1,6 @@
 using System.Text.Json;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Artwork;
-using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Application.Artwork;
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.ReadServices;

@@ -1,3 +1,4 @@
+using MediaEngine.Application.Artwork;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;

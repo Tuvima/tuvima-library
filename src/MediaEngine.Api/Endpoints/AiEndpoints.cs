@@ -3,7 +3,6 @@ using MediaEngine.AI.Infrastructure;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Approvals;
 using MediaEngine.Api.Services.LocalAi;
 using MediaEngine.Contracts.Ai;
 using MediaEngine.Contracts.Approvals;
