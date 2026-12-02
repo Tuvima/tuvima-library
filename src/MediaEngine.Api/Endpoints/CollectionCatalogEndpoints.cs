@@ -1,7 +1,9 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Collections;
+using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Collections;
+using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 
@@ -63,8 +65,9 @@ public static class CollectionCatalogEndpoints
             CollectionCatalogService catalog,
             CancellationToken ct) =>
         {
+            var page = PagedRequest.From(offset, limit, defaultLimit: 24);
             var activeProfile = await CollectionEndpoints.ResolveActiveProfileAsync(profileId, profileRepo, httpContext, ct);
-            return (await catalog.LookupMediaAsync(q, mediaTypes, collectionId, offset, limit, activeProfile, ct)).ToResult();
+            return (await catalog.LookupMediaAsync(q, mediaTypes, collectionId, page, activeProfile, ct)).ToResult();
         })
         .WithName("LookupCollectionMedia")
         .WithSummary("Searches local owned media for curated collection membership.")
@@ -98,8 +101,10 @@ public static class CollectionCatalogEndpoints
             CollectionCatalogService catalog,
             CancellationToken ct) =>
         {
+            // A playlist page asks for the whole list (a long playlist is thousands of songs), so this read may go up to the most one list holds.
+            var page = PagedRequest.From(null, limit, defaultLimit: 20, maxLimit: CollectionCatalogReadService.MaxPagedItems);
             var activeProfile = await CollectionEndpoints.ResolveActiveProfileAsync(profileId, profileRepo, httpContext, ct);
-            return (await catalog.GetItemsAsync(id, limit, activeProfile, ct)).ToResult();
+            return (await catalog.GetItemsAsync(id, page, activeProfile, ct)).ToResult();
         })
         .WithName("GetCollectionItems")
         .WithSummary("Returns curated items for a collection with resolved work metadata.")

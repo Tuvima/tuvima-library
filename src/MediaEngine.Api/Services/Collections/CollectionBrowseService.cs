@@ -128,7 +128,7 @@ internal sealed class CollectionBrowseService(
                 parent.UniverseStatus.ToStorageValue()));
     }
 
-    public async Task<CollectionOutcome<RelatedCollectionsResponse>> GetRelatedAsync(Guid id, int? limit, CancellationToken ct)
+    public async Task<CollectionOutcome<RelatedCollectionsResponse>> GetRelatedAsync(Guid id, PagedRequest page, CancellationToken ct)
     {
         var visibleWorkIds = await display.LoadVisibleWorkIdsAsync(ct);
         var dtos = (await collectionRepo.GetAllAsync(ct))
@@ -142,7 +142,6 @@ internal sealed class CollectionBrowseService(
             return CollectionOutcome.NotFound($"Collection '{id}' not found.");
         }
 
-        var page = PagedRequest.From(null, limit, defaultLimit: 20);
         int take = page.Limit;
 
         var targetSeries = GetCanonical(target.Works.FirstOrDefault(), "series");
