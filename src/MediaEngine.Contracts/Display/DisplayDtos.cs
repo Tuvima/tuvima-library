@@ -85,7 +85,15 @@ public sealed record DisplayShelfDto(
     string Title,
     string? Subtitle,
     IReadOnlyList<DisplayCardDto> Items,
-    string? SeeAllRoute);
+    string? SeeAllRoute)
+{
+    /// <summary>
+    /// True when the shelf holds more cards than this answer carries. Set only when the caller asked Home for smaller rows
+    /// (<c>GET /display/home?limit=N</c>): the rest is read on demand from <c>GET /display/shelves/{key}?offset=N</c>.
+    /// Left false on every other answer, so a client that sends no limit still gets its full rows.
+    /// </summary>
+    public bool HasMore { get; init; }
+}
 
 public sealed record DisplayShelfPageDto(
     DisplayShelfDto Shelf,
