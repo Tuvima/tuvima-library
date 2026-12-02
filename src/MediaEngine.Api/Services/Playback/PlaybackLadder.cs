@@ -1,3 +1,4 @@
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Models;
 
@@ -67,7 +68,7 @@ public sealed record AudioConversion(string Codec, int MaxChannels)
             return StereoAac;
         }
 
-        var accepted = profile.SupportedAudioCodecs.Select(PlaybackCapabilitiesService.NormalizeCodecName).ToArray();
+        var accepted = profile.SupportedAudioCodecs.Select(PlaybackStreamFacts.NormalizeCodecName).ToArray();
         if (accepted.Contains("eac3", StringComparer.OrdinalIgnoreCase))
         {
             return new AudioConversion("eac3", SurroundChannels);
@@ -211,7 +212,7 @@ public static class PlaybackLadder
             return decision with { CopyAudioCodecs = [] };
         }
 
-        var video = PlaybackCapabilitiesService.NormalizeCodecName(input.Probe.VideoCodec);
+        var video = PlaybackStreamFacts.NormalizeCodecName(input.Probe.VideoCodec);
         var tenBit = input.Probe.PixelFormat?.Contains("10", StringComparison.Ordinal) == true;
         return CanCopyPicture(video, tenBit, input.Profile, input.TenBitVideoCodecs)
             ? new PlaybackDecision(PlaybackRungs.ConvertSound, why, CopyVideo: true, [])
@@ -229,7 +230,7 @@ public static class PlaybackLadder
         // The device failed a lighter rung for this kind of file, so start at the next one it can still use.
         var profile = input.Profile;
         var player = profile.DisplayName;
-        var video = PlaybackCapabilitiesService.NormalizeCodecName(input.Probe?.VideoCodec);
+        var video = PlaybackStreamFacts.NormalizeCodecName(input.Probe?.VideoCodec);
         var tenBit = input.Probe?.PixelFormat?.Contains("10", StringComparison.Ordinal) == true;
         var copyAudio = CopyAudioFor(profile);
         var learned = $"Last time this kind of file would not play {(decision.Rung == PlaybackRungs.Direct ? "as it is" : "from a copied stream")} on {player}";
@@ -240,7 +241,7 @@ public static class PlaybackLadder
     }
 
     private static string[] CopyAudioFor(PlaybackProfileDto profile) => profile.SupportedAudioCodecs
-        .Select(PlaybackCapabilitiesService.NormalizeCodecName)
+        .Select(PlaybackStreamFacts.NormalizeCodecName)
         .Where(codec => TransportAudio.Contains(codec, StringComparer.OrdinalIgnoreCase))
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
@@ -275,8 +276,8 @@ public static class PlaybackLadder
     {
         var profile = input.Profile;
         var container = input.Extension.TrimStart('.').ToLowerInvariant();
-        var video = PlaybackCapabilitiesService.NormalizeCodecName(input.Probe?.VideoCodec);
-        var audio = PlaybackCapabilitiesService.NormalizeCodecName(input.Probe?.AudioCodec);
+        var video = PlaybackStreamFacts.NormalizeCodecName(input.Probe?.VideoCodec);
+        var audio = PlaybackStreamFacts.NormalizeCodecName(input.Probe?.AudioCodec);
         var height = input.Probe?.Height;
         var player = profile.DisplayName;
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using MediaEngine.Application.Playback;
 using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Configuration;
@@ -410,11 +411,11 @@ public sealed class AdaptiveHlsService
             captionTask = PrepareCaptionsAsync(package.AssetId, asset.FilePathRoot, staging, probe, startSeconds, ct);
             // A copied HEVC picture travels in fragmented MP4: Apple players show no picture for HEVC in transport stream pieces and
             // Android's stalls (issue 1502). The sound goes the same way, so one package uses one kind of piece.
-            var fragmented = copyVideo && PlaybackCapabilitiesService.NormalizeCodecName(probe.VideoCodec) == "hevc";
+            var fragmented = copyVideo && PlaybackStreamFacts.NormalizeCodecName(probe.VideoCodec) == "hevc";
             // Every sound track a viewer can pick is named in the stream list, so a player knows it can play the group.
             // A track that is converted is named by what it is converted to (Dolby Digital Plus keeps surround), not always AAC.
             var soundLabels = (audioTracks.Count > 0 ? audioTracks.Select(track => track.Codec) : [probe.AudioCodec])
-                .Select((codec, index) => (Codec: PlaybackCapabilitiesService.NormalizeCodecName(codec), Index: index))
+                .Select((codec, index) => (Codec: PlaybackStreamFacts.NormalizeCodecName(codec), Index: index))
                 .Select(track => plan.Decision.CopyAudioCodecs.Contains(track.Codec, StringComparer.OrdinalIgnoreCase)
                     ? HevcStreamInfo.SoundLabel(track.Codec, copied: true)
                     : HevcStreamInfo.SoundLabel(plan.Decision.Conversion.ForTrack(AudioConversion.SourceChannels(probe, track.Index)).Codec, copied: true))
@@ -782,7 +783,7 @@ public sealed class AdaptiveHlsService
         [
             "-y", "-hide_banner", "-loglevel", "warning", ..StartArguments(startSeconds), "-i", input,
             "-map", $"0:a:{streamIndex}", "-vn", "-sn",
-            ..(copyCodecs.Contains(PlaybackCapabilitiesService.NormalizeCodecName(sourceCodec), StringComparer.OrdinalIgnoreCase)
+            ..(copyCodecs.Contains(PlaybackStreamFacts.NormalizeCodecName(sourceCodec), StringComparer.OrdinalIgnoreCase)
                 ? new[] { "-c:a", "copy" }
                 : conversion.Arguments(sourceChannels)),
             "-f", "hls", "-hls_time", segmentSeconds.ToString(CultureInfo.InvariantCulture),
@@ -827,7 +828,7 @@ public sealed class AdaptiveHlsService
 
         // Every subtitle stream of the file, each under its own name (the same one the player's menu shows). Picture streams (PGS, DVD) cannot
         // become text, so they are not listed here; they are burned into the picture when a person chooses one.
-        var embedded = PlaybackCapabilitiesService.BuildEmbeddedSubtitleTracks(assetId, probe.SubtitleStreams);
+        var embedded = PlaybackStreamFacts.BuildEmbeddedSubtitleTracks(assetId, probe.SubtitleStreams);
         var ordered = probe.SubtitleStreams.OrderBy(stream => stream.StreamIndex).ToList();
         // The text streams are read out of the film once, together, in the background (EmbeddedSubtitleCache); the captions of this start are cut
         // from those saved copies, so a big film is no longer read once more for every caption (issue 1166).

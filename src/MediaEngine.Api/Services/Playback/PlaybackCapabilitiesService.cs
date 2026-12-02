@@ -13,6 +13,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Playback;
+using static MediaEngine.Application.Playback.PlaybackStreamFacts;
 
 namespace MediaEngine.Api.Services.Playback;
 
@@ -1100,30 +1101,6 @@ public sealed class PlaybackCapabilitiesService
         }).ToList();
     }
 
-    /// <summary>One entry per subtitle stream of the file, in the file's order: its name, forced and hearing-impaired flags, and where a text track is read from.</summary>
-    internal static IReadOnlyList<PlaybackSubtitleTrackDto> BuildEmbeddedSubtitleTracks(Guid assetId, IReadOnlyList<EmbeddedSubtitleStream> streams) =>
-        streams.OrderBy(stream => stream.StreamIndex).Select((stream, index) =>
-        {
-            var named = !string.IsNullOrWhiteSpace(stream.Title);
-            var sdh = stream.IsHearingImpaired
-                || named && (stream.Title!.Contains("SDH", StringComparison.OrdinalIgnoreCase) || stream.Title.Contains("hearing", StringComparison.OrdinalIgnoreCase));
-            return new PlaybackSubtitleTrackDto
-            {
-                Index = index,
-                Language = stream.Language,
-                Codec = stream.Codec,
-                Title = named ? stream.Title!.Trim() : null,
-                DisplayName = named ? stream.Title!.Trim() : string.Equals(stream.Language, "und", StringComparison.OrdinalIgnoreCase) ? "Subtitles" : $"Subtitles ({stream.Language.ToUpperInvariant()})",
-                IsDefault = false,
-                IsForced = stream.IsForced,
-                IsHearingImpaired = sdh,
-                IsPicture = stream.IsPicture,
-                IsEmbedded = true,
-                StreamIndex = stream.StreamIndex,
-                DeliveryUrl = stream.IsText ? $"/stream/{assetId}/subtitles/embedded/{stream.StreamIndex}" : null,
-            };
-        }).ToList();
-
     private async Task<IReadOnlyList<PlaybackChapterDto>> BuildChaptersAsync(
         Guid assetId,
         MediaProbeResult? probe,
@@ -1194,31 +1171,6 @@ public sealed class PlaybackCapabilitiesService
         }
 
         return result;
-    }
-
-    internal static string NormalizeCodecName(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        var normalized = value.Trim().ToLowerInvariant().Replace("_", string.Empty).Replace("-", string.Empty);
-        return normalized switch
-        {
-            "avc" or "mpeg4avc" or "h264" => "h264",
-            "hevc" or "h265" => "hevc",
-            "aaclc" or "aac" => "aac",
-            "mpeg1audiolayer3" or "mp3" => "mp3",
-            "pcm" or "pcms16le" => "pcm_s16le",
-            "vorbis" => "vorbis",
-            "opus" => "opus",
-            "flac" => "flac",
-            "vp8" => "vp8",
-            "vp9" => "vp9",
-            "av1" => "av1",
-            _ => value.Trim().ToLowerInvariant(),
-        };
     }
 
     private static string NormalizeClient(string? client) =>
