@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1318 registrations
+# 1320 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -526,10 +526,12 @@ Singleton MediaEngine.Application.Playback.IPlayingNowNames -> MediaEngine.Appli
 Singleton MediaEngine.Application.Playback.ITranscodeActivitySignal -> MediaEngine.Application.Playback.TranscodeActivitySignal
 Singleton MediaEngine.Application.Playback.IUserPlaybackSettingsService -> MediaEngine.Application.Playback.UserPlaybackSettingsService
 Singleton MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementRunner -> MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementRunner
+Singleton MediaEngine.Application.Playback.MobileVersions.FilmVersionPlayback -> MediaEngine.Application.Playback.MobileVersions.FilmVersionPlayback
 Singleton MediaEngine.Application.Playback.MobileVersions.IMeasurementReadiness -> factory in MediaEngine.Application.DependencyInjection.TuvimaMobileVersionServiceCollectionExtensions
 Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionActivity -> factory in MediaEngine.Application.DependencyInjection.TuvimaMobileVersionServiceCollectionExtensions
 Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionMeasurementRunner -> factory in MediaEngine.Application.DependencyInjection.TuvimaMobileVersionServiceCollectionExtensions
 Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionSettingsStore -> MediaEngine.Application.Playback.MobileVersions.MobileVersionSettingsService
+Singleton MediaEngine.Application.Playback.MobileVersions.IOriginalKeyframeAlignment -> MediaEngine.Application.Playback.MobileVersions.UnknownOriginalKeyframeAlignment
 Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionActivity -> MediaEngine.Application.Playback.MobileVersions.MobileVersionActivity
 Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionConversionService -> MediaEngine.Application.Playback.MobileVersions.MobileVersionConversionService
 Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionFileAttacher -> MediaEngine.Application.Playback.MobileVersions.MobileVersionFileAttacher

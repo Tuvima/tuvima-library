@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1163 actions
+# 1164 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -542,6 +542,7 @@ GET	/stream/{assetId:guid}/text-tracks/refresh	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/refresh/{operationId:guid}	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/sources	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/{trackId:guid}	policy authenticated_user	-
+GET	/stream/{assetId:guid}/version/{label}	policy authenticated_user	streaming
 GET	/system/activity-status	DenyAnonymousAuthorization + HumanOrApplicationPermission(Permission=system.activity.read)	-
 GET	/system/backups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
 GET	/system/backups/state	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-

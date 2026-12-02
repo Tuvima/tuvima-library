@@ -36,7 +36,7 @@ public sealed class ScrubPreviewManifestTests : IDisposable
             new AudiobookChapterTitleOverrideRepository(_world.Database), new MediaTypeExtensionCatalog(), _world.Configuration, hls,
             new HlsAccessGrantService(protection, _world.Configuration, accounts, applications, new IdentityRepository(_world.Database),
                 new ClientAuthorizationRepository(_world.Database), new MediaEngine.Domain.Authorization.PermissionRegistry()),
-            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance, _world.Store);
+            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance, TestFilmVersions.Create(_world.Database), _world.Store);
     }
 
     public void Dispose() => _world.Dispose();

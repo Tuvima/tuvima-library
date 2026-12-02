@@ -35,6 +35,11 @@ public static class TuvimaMobileVersionServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<MobileVersionFileAttacher>());
         services.Replace(ServiceDescriptor.Singleton<IVideoVersionFileObserver>(sp => sp.GetRequiredService<MobileVersionFileAttacher>()));
         services.AddSingleton<MobileVersionStatusService>();
+
+        // Choosing a version while streaming (spec WP11, D17, D18): the step in front of any live conversion. Until the Engine records the keyframes
+        // of originals, an original is never a step of a multi-version stream.
+        services.AddSingleton<IOriginalKeyframeAlignment, UnknownOriginalKeyframeAlignment>();
+        services.AddSingleton<FilmVersionPlayback>();
         return services;
     }
 }
