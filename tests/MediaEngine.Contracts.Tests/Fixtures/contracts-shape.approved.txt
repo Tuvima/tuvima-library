@@ -5151,6 +5151,160 @@ MediaEngine.Contracts.Library.MediaEngine.Contracts.Library.UnmatchedPageDto
   Skip: System.Int32 | nullability=not-null | accessors=get,init
   Take: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.AddIptvSourceRequest
+  Name: System.String | nullability=not-null | accessors=get,set
+  PlaylistLocation: System.String | nullability=not-null | accessors=get,set
+  PlaylistIsFile: System.Boolean | nullability=not-null | accessors=get,set
+  GuideLocation: System.String | nullability=nullable | accessors=get,set
+  GuideIsFile: System.Boolean | nullability=not-null | accessors=get,set
+  StreamsAtOnce: System.Int32 | nullability=not-null | accessors=get,set
+  RefreshIntervalMinutes: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.ConfirmTunerRequest
+  Address: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.DiscoverTunersRequest
+  Address: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.DiscoverTunersResponse
+  Tuners: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.DiscoveredTunerDto> | nullability=not-null | accessors=get,set
+  Note: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.DiscoveredTunerDto
+  DeviceId: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  Model: System.String | nullability=not-null | accessors=get,set
+  Address: System.String | nullability=not-null | accessors=get,set
+  TunerCount: System.Int32 | nullability=not-null | accessors=get,set
+  AlreadyAdded: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.EditLiveTvChannelDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=nullable | accessors=get,set
+  IsHidden: System.Boolean? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.EditLiveTvChannelsRequest
+  Channels: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.EditLiveTvChannelDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvChannelDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  SourceId: System.Guid | nullability=not-null | accessors=get,set
+  Number: System.String | nullability=nullable | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  OriginalName: System.String | nullability=not-null | accessors=get,set
+  UserName: System.String | nullability=nullable | accessors=get,set
+  Group: System.String | nullability=nullable | accessors=get,set
+  SortOrder: System.Int32 | nullability=not-null | accessors=get,set
+  IsHidden: System.Boolean | nullability=not-null | accessors=get,set
+  GuideMatch: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvChannelsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvChannelDto> | nullability=not-null | accessors=get,set
+  Total: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvGroupChoiceDto
+  Name: System.String | nullability=not-null | accessors=get,set
+  IsEnabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvGroupDto
+  Name: System.String | nullability=not-null | accessors=get,set
+  ChannelCount: System.Int32 | nullability=not-null | accessors=get,set
+  IsEnabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvGroupsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvGroupDto> | nullability=not-null | accessors=get,set
+  Total: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvGuideMatchNames
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvNowNextDto
+  Channel: MediaEngine.Contracts.LiveTv.LiveTvChannelDto | nullability=not-null | accessors=get,set
+  Now: MediaEngine.Contracts.LiveTv.LiveTvProgramDto | nullability=nullable | accessors=get,set
+  Next: MediaEngine.Contracts.LiveTv.LiveTvProgramDto | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvNowNextResponse
+  At: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvNowNextDto> | nullability=not-null | accessors=get,set
+  Total: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvProgramDto
+  Title: System.String | nullability=not-null | accessors=get,set
+  Subtitle: System.String | nullability=nullable | accessors=get,set
+  Description: System.String | nullability=nullable | accessors=get,set
+  Category: System.String | nullability=nullable | accessors=get,set
+  ContentRating: System.String | nullability=nullable | accessors=get,set
+  SeasonNumber: System.Int32? | nullability=nullable | accessors=get,set
+  EpisodeNumber: System.Int32? | nullability=nullable | accessors=get,set
+  StartsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  EndsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  Origin: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRefreshQueuedResponse
+  OperationId: System.Guid | nullability=not-null | accessors=get,set
+  AlreadyQueued: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvSourceDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Kind: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  Status: System.String | nullability=not-null | accessors=get,set
+  DeviceModel: System.String | nullability=nullable | accessors=get,set
+  DeviceAddress: System.String | nullability=nullable | accessors=get,set
+  TunerCount: System.Int32 | nullability=not-null | accessors=get,set
+  StreamsAtOnce: System.Int32 | nullability=not-null | accessors=get,set
+  PlaylistLocationKind: System.String | nullability=nullable | accessors=get,set
+  GuideLocationKind: System.String | nullability=nullable | accessors=get,set
+  RefreshIntervalMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  NextRefreshAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  LastRefreshAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  LastGoodRefreshAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  LastRefreshOk: System.Boolean? | nullability=nullable | accessors=get,set
+  LastRefreshNote: System.String | nullability=nullable | accessors=get,set
+  GuideLastImportAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  RefreshRunning: System.Boolean | nullability=not-null | accessors=get,set
+  ChannelCount: System.Int32 | nullability=not-null | accessors=get,set
+  VisibleChannelCount: System.Int32 | nullability=not-null | accessors=get,set
+  GroupCount: System.Int32 | nullability=not-null | accessors=get,set
+  EnabledGroupCount: System.Int32 | nullability=not-null | accessors=get,set
+  UnmatchedChannelCount: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvSourceKindNames
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvSourcesResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvSourceDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvStatusDto
+  HasSources: System.Boolean | nullability=not-null | accessors=get,set
+  SourceCount: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.ReorderLiveTvChannelsRequest
+  ChannelIds: System.Collections.Generic.List<System.Guid> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.SetLiveTvGroupsRequest
+  Groups: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvGroupChoiceDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.UpdateLiveTvSourceRequest
+  Name: System.String | nullability=nullable | accessors=get,set
+  Status: System.String | nullability=nullable | accessors=get,set
+  StreamsAtOnce: System.Int32? | nullability=nullable | accessors=get,set
+  RefreshIntervalMinutes: System.Int32? | nullability=nullable | accessors=get,set
+  PlaylistLocation: System.String | nullability=nullable | accessors=get,set
+  PlaylistIsFile: System.Boolean | nullability=not-null | accessors=get,set
+  GuideLocation: System.String | nullability=nullable | accessors=get,set
+  GuideIsFile: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.UsbTunerDto
+  Name: System.String | nullability=not-null | accessors=get,set
+  VendorId: System.String | nullability=not-null | accessors=get,set
+  ProductId: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.UsbTunersResponse
+  ScanSupported: System.Boolean | nullability=not-null | accessors=get,set
+  SupportedModels: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
+  Found: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.UsbTunerDto> | nullability=not-null | accessors=get,set
+  Note: System.String | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.AddViewGalleryItemsResponseDto
   Added: System.Int32 | nullability=not-null | accessors=get,init
   AlreadyPresent: System.Int32 | nullability=not-null | accessors=get,init

@@ -108,6 +108,11 @@ public interface IConfigurationLoader
     /// <summary>Persist photo and video filing settings to <c>config/photo_filing.json</c>.</summary>
     void SavePhotoFiling(PhotoFilingSettings settings) { }
 
+    // ── Live TV ──────────────────────────────────────────────────────────────
+
+    /// <summary>Load Live TV settings from <c>config/live_tv.json</c>; a missing file means the defaults.</summary>
+    LiveTvSettings LoadLiveTv() => new();
+
     // ── Tool downloads ───────────────────────────────────────────────────────
 
     /// <summary>
