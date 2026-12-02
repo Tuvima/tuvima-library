@@ -92,7 +92,7 @@ Today's "small" is about twice Netflix's Standard; the new single size replaces 
 
 | Situation | What the person sees |
 |---|---|
-| Film page, copy ready | No new row: the film page keeps its one row of small icons (home-detail-and-tiles D19). On a phone or tablet Download is one more icon in that row; its sheet shows "0.9 GB · English audio and subtitles" and a Download button. On the Dashboard desktop the "..." menu gets a Mobile version row with the state on the right (size when ready); choosing it opens a small panel (progress, Make now, Pause) |
+| Film details page, copy ready | The page itself is unchanged. On the Dashboard the hero's "..." menu (Restart, Mark as watched, Edit, Delete) gets one new row, Mobile version, between Mark as watched and Edit, with its state on the right (size when ready, time left, Tonight 1 AM, Paused, Not enough space, Trying again). Choosing it opens a small panel (progress, Make now, Pause; Remove when ready). On a phone or tablet app Download is one more icon in the icon row (home-detail-and-tiles D19); its sheet shows size, what it holds and a Download button |
 | Copy being made | "Preparing · about 40 minutes" (estimate from the measurement), with Make now |
 | Waiting for the window | "Queued for tonight" |
 | Computer not measured yet | "Checking this computer" once, then the normal states |
