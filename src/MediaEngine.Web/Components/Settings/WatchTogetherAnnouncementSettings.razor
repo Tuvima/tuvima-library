@@ -1,0 +1,184 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Notifications
+@using MediaEngine.Contracts.WatchTogether
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Settings
+@inject IEngineApiClient Api
+@inject ApprovalFlow Approvals
+@inject IStringLocalizer<SharedStrings> L
+
+@* Settings > Playback > Watch together (watch-together spec v2 WP8, administrators only). Three cards: Announcements (where each kind of news goes,
+   the webhooks that receive it, and whether it may name the film or episode, off until approved), Chat (one quiet line, nothing else: chat does not
+   exist yet) and Turn all off (one switch that stops every outside connection for Watch together, D20). Where an announcement goes is the ordinary
+   Notifications routing, so a change here is the same change as in Settings > General > Notifications. Every switch saves the moment it changes. *@
+<div class="tl-page" data-testid="watch-together-announcements">
+    @if (_loading)
+    {
+        <AppPageState Kind="AppPageStateKind.Loading" Title="@L["WatchTogetherAnnouncements_Loading"].Value" Message="@L["WatchTogetherAnnouncements_LoadingMessage"].Value" />
+    }
+    else if (_settings is null)
+    {
+        <AppErrorState Title="@L["WatchTogetherAnnouncements_CouldNotLoad"].Value" Message="@L["WatchTogetherAnnouncements_CouldNotLoadMessage"].Value" Retry="LoadAsync" />
+    }
+    else
+    {
+        @if (_problem is not null)
+        {
+            <AppAlert Tone="AppUiTone.Error" ShowCloseIcon="true" CloseIconClicked="@(() => { _problem = null; })" data-watch-together-announcements-problem>@_problem</AppAlert>
+        }
+
+        @if (_settings.AllOff)
+        {
+            <AppQuietNote data-testid="watch-together-all-off-note">@L["WatchTogetherAnnouncements_AllOffNote"]</AppQuietNote>
+        }
+
+        <SettingsSectionPanel Title="@L["WatchTogetherAnnouncements_Title"].Value" Description="@L["WatchTogetherAnnouncements_Description"].Value">
+            @if (_destinations.Count == 0)
+            {
+                <AppQuietNote data-testid="watch-together-no-destinations">
+                    @L["WatchTogetherAnnouncements_NoDestinations"]
+                    <AppLink Href="/settings/general/notifications">@L["WatchTogetherAnnouncements_OpenNotifications"]</AppLink>
+                </AppQuietNote>
+            }
+
+            @foreach (var item in _settings.Events)
+            {
+                var routed = RoutedChannels(item.Id);
+                <AppSettingRow StackOnPhone="true" Label="@item.Title" Helper="@item.Description" data-watch-together-event="@item.Id">
+                    <Control>
+                        <AppTickMenu Label="@L["WatchTogetherAnnouncements_SendTo"].Value"
+                                     Options="_destinations"
+                                     Selected="routed"
+                                     SelectedChanged="@(selected => SetRouteAsync(item.Id, selected))" />
+                    </Control>
+                </AppSettingRow>
+            }
+
+            <AppSettingRow Label="@L["WatchTogetherAnnouncements_Applications"].Value" Helper="@ApplicationsHelp" data-testid="watch-together-applications">
+                <Control>
+                    <AppLink Href="/settings/integrations">@L["WatchTogetherAnnouncements_ManageIntegrations"]</AppLink>
+                </Control>
+            </AppSettingRow>
+
+            <AppSwitchRow Label="@L["WatchTogetherAnnouncements_Titles"].Value"
+                          Description="@L["WatchTogetherAnnouncements_TitlesHelp"].Value"
+                          Value="@_settings.AllowTitles" ValueChanged="TitlesChangedAsync" Disabled="@(_busy || _settings.AllOff)" />
+        </SettingsSectionPanel>
+
+        <SettingsSectionPanel Title="@L["WatchTogetherAnnouncements_ChatTitle"].Value">
+            <AppQuietNote data-testid="watch-together-chat-line">@L["WatchTogetherAnnouncements_ChatLine"]</AppQuietNote>
+        </SettingsSectionPanel>
+
+        <SettingsSectionPanel Title="@L["WatchTogetherAnnouncements_AllOffTitle"].Value" Description="@L["WatchTogetherAnnouncements_AllOffDescription"].Value">
+            <AppSwitchRow Label="@L["WatchTogetherAnnouncements_AllOffLabel"].Value"
+                          Description="@L["WatchTogetherAnnouncements_AllOffHelp"].Value"
+                          Value="@_settings.AllOff" ValueChanged="AllOffChangedAsync" Disabled="@_busy" />
+            <AppSavedNote @ref="_saved" />
+        </SettingsSectionPanel>
+    }
+</div>
+
+@code {
+    private WatchTogetherAnnouncementSettingsDto? _settings;
+    private NotificationSettingsResponse? _notifications;
+    private IReadOnlyList<AppSelectOption> _destinations = [];
+    private AppSavedNote? _saved;
+    private string? _problem;
+    private bool _loading = true;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private string ApplicationsHelp => _settings is { WebhookCount: > 0 and var count }
+        ? string.Format(System.Globalization.CultureInfo.CurrentCulture, count == 1 ? L["WatchTogetherAnnouncements_ApplicationsOne"].Value : L["WatchTogetherAnnouncements_ApplicationsMany"].Value, count)
+        : L["WatchTogetherAnnouncements_ApplicationsNone"].Value;
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var outcome = await Api.GetWatchTogetherAnnouncementSettingsAsync();
+        _settings = outcome.IsOk ? outcome.Value : null;
+        _notifications = await Api.GetNotificationSettingsAsync();
+        BuildDestinations();
+        _loading = false;
+    }
+
+    // Only places that are set up can be ticked; the inbox is always there.
+    private void BuildDestinations() =>
+        _destinations = _notifications is null
+            ? []
+            : [.. _notifications.Channels.Where(channel => !channel.IsExternal || channel.IsConfigured).Select(channel => new AppSelectOption(channel.Id, channel.Name))];
+
+    private IReadOnlyCollection<string> RoutedChannels(string eventId) =>
+        _notifications?.Events.FirstOrDefault(item => item.Id == eventId)?.Channels ?? [];
+
+    private async Task SetRouteAsync(string eventId, IReadOnlyCollection<string> selected)
+    {
+        _busy = true;
+        _problem = null;
+        try
+        {
+            var saved = await Api.UpdateNotificationSettingsAsync(new UpdateNotificationSettingsRequest { Routes = { [eventId] = [.. selected] } });
+            if (saved is null)
+            {
+                _problem = L["WatchTogetherAnnouncements_CouldNotSave"].Value;
+                return;
+            }
+
+            _notifications = saved;
+            _saved?.Show();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task AllOffChangedAsync(bool on) => SaveAsync(new WatchTogetherAnnouncementSettingsUpdateDto { AllOff = on });
+
+    private async Task TitlesChangedAsync(bool on)
+    {
+        if (!on)
+        {
+            await SaveAsync(new WatchTogetherAnnouncementSettingsUpdateDto { AllowTitles = false });
+            return;
+        }
+
+        // Turning titles on shows the same plain-words approval a webhook shows; cancelling it leaves titles off.
+        await SaveAsync(new WatchTogetherAnnouncementSettingsUpdateDto { AllowTitles = true }, askApproval: true);
+    }
+
+    private async Task SaveAsync(WatchTogetherAnnouncementSettingsUpdateDto update, bool askApproval = false)
+    {
+        _busy = true;
+        _problem = null;
+        try
+        {
+            var outcome = await Api.UpdateWatchTogetherAnnouncementSettingsAsync(update);
+            if (outcome.Approval is { } approval && askApproval)
+            {
+                var hashes = await Approvals.ConfirmAsync(approval.Approvals);
+                if (hashes is null)
+                {
+                    return;
+                }
+
+                outcome = await Api.UpdateWatchTogetherAnnouncementSettingsAsync(update with { ApprovalHash = hashes.Values.First() });
+            }
+
+            if (outcome.IsOk && outcome.Value is { } saved)
+            {
+                _settings = saved;
+                _saved?.Show();
+            }
+            else
+            {
+                _problem = outcome.Message;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

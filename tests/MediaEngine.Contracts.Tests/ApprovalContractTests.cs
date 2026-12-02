@@ -84,5 +84,6 @@ public sealed class ApprovalContractTests
         Assert.Null(withoutHash.ApprovalHash);
         Assert.Contains("\"needs_approval\":true", plugin, StringComparison.Ordinal);
         Assert.Equal("application", ApprovalKinds.Application);
+        Assert.Equal("watch_together_titles", ApprovalKinds.WatchTogetherTitles);
     }
 }

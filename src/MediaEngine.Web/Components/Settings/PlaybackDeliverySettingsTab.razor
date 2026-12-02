@@ -7,6 +7,9 @@
          aria-label="@ActiveSectionLabel">
     @switch (ActiveSection)
     {
+        case "watch-together":
+            <WatchTogetherAnnouncementSettings />
+            break;
         case "advanced":
             <EncodeSettingsTab Section="hardware" />
             <EncodeSettingsTab Section="optimized-copies" />
@@ -27,12 +30,14 @@
     private string ActiveSection => Subsection.ToLowerInvariant() switch
     {
         "advanced" => "advanced",
+        SettingsNav.WatchTogetherSubsection => "watch-together",
         _ => "limits",
     };
 
     private string ActiveSectionLabel => ActiveSection switch
     {
         "advanced" => "Advanced playback settings",
+        "watch-together" => "Watch together settings",
         _ => "Playback limits and quality",
     };
 }
