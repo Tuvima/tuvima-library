@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
@@ -239,7 +240,8 @@ public sealed class PlaybackCapabilitiesService
             probe?.VideoCodec ?? "none", probe?.Height ?? 0, MediaFormatDetection.HdrFormatOf(probe) ?? "unknown range", probe?.AudioCodec ?? "none", burn is not null,
             decision?.ToneMap?.Describe ?? "no");
 
-        var audioTracks = BuildAudioTracks(probe);
+        // The film's own sound, then any audio files that sit beside the video with its name (spec player-conveniences D7).
+        var audioTracks = WithExternalAudio(BuildAudioTracks(probe), probe, asset.FilePathRoot);
         string? hlsUrl = null;
         string? hlsStatus = null;
         DateTimeOffset? hlsExpiresAt = null;
@@ -892,9 +894,12 @@ public sealed class PlaybackCapabilitiesService
                 Kind = "audio",
                 Language = s.Language,
                 Codec = s.Codec,
-                DisplayName = string.IsNullOrWhiteSpace(s.Language) ? $"Audio {s.Index + 1}" : $"Audio ({s.Language})",
+                // A name the file gives the track ("Director's Commentary") is kept, so the player can tell what it is for.
+                DisplayName = !string.IsNullOrWhiteSpace(s.Title) ? s.Title : string.IsNullOrWhiteSpace(s.Language) ? $"Audio {s.Index + 1}" : $"Audio ({s.Language})",
+                Role = TrackNaming.RoleOf(s.Title, s.IsCommentary, s.IsDescriptive),
+                Key = $"a:{s.Index}",
+                Channels = s.Channels is > 0 ? s.Channels : s.Index == 0 && probe.Channels is > 0 ? probe.Channels : null,
                 IsDefault = s.IsDefault,
-                Channels = s.Index == 0 && probe.Channels is > 0 ? probe.Channels : null,
                 BitrateKbps = s.Index == 0 && probe.AudioBitrate is > 0 ? probe.AudioBitrate : null,
             }).ToList();
         }
@@ -917,6 +922,36 @@ public sealed class PlaybackCapabilitiesService
                 BitrateKbps = probe.AudioBitrate,
             }
         ];
+    }
+
+    /// <summary>
+    /// Adds an audio file found beside the video as an extra audio track (spec player-conveniences D7). Only a video with its own sound is given
+    /// extra tracks, and at most the finder's limit. The file's name is the track's key; its path never leaves the Engine.
+    /// </summary>
+    internal static IReadOnlyList<PlaybackTrackDto> WithExternalAudio(IReadOnlyList<PlaybackTrackDto> own, MediaProbeResult? probe, string? videoPath)
+    {
+        if (own.Count == 0 || probe is null || string.IsNullOrWhiteSpace(probe.VideoCodec) || ExternalAudioFinder.Find(videoPath) is not { Count: > 0 } found)
+        {
+            return own;
+        }
+
+        var tracks = own.ToList();
+        foreach (var file in found)
+        {
+            tracks.Add(new PlaybackTrackDto
+            {
+                Index = tracks.Count,
+                Kind = "audio",
+                Language = file.Language,
+                Codec = file.Codec,
+                DisplayName = TrackNaming.AudioName(file.Language, null, file.Role, isExternal: true, tracks.Count),
+                Role = file.Role,
+                IsExternal = true,
+                Key = $"x:{file.FileName}",
+            });
+        }
+
+        return tracks;
     }
 
     internal static PlaybackTechnicalInfoDto BuildTechnicalInfo(

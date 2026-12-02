@@ -1,6 +1,5 @@
 using Dapper;
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
@@ -246,7 +245,7 @@ public static class IngestionEndpoints
             IIngestionEngine engine,
             IOptions<IngestionOptions> opts,
             IVaultPathClassifier vaultPaths,
-            MediaEngine.Api.Services.LocalAssets.ViewSourceIndexingHostedService viewFolders,
+            MediaEngine.Application.LocalAssets.ViewSourceIndexingHostedService viewFolders,
             CancellationToken ct) =>
         {
             var includeSubdirectories = request?.IncludeSubdirectories ?? opts.Value.IncludeSubdirectories;

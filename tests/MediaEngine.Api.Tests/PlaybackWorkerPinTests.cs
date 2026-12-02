@@ -1,6 +1,6 @@
 using Dapper;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;

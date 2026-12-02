@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -500,13 +501,25 @@ public sealed class AdaptiveHlsService
             }
 
             var generatedAudio = new List<PlaybackTrackDto>();
+            // Audio files beside the video (spec player-conveniences D7) are read from their own file; the film's own tracks from the film.
+            var separateAudio = audioTracks.Any(track => track.IsExternal) ? ExternalAudioFinder.Find(asset.FilePathRoot) : [];
             for (var index = 0; index < audioTracks.Count; index++)
             {
                 var directory = Path.Combine(staging, $"a{index}");
                 Directory.CreateDirectory(directory);
+                var separate = audioTracks[index].IsExternal
+                    ? separateAudio.FirstOrDefault(file => string.Equals($"x:{file.FileName}", audioTracks[index].Key, StringComparison.Ordinal))
+                    : null;
+                if (audioTracks[index].IsExternal && separate is null)
+                {
+                    DeleteDirectory(directory);
+                    continue;
+                }
+
+                var sourceChannels = separate is null ? AudioConversion.SourceChannels(probe, index) : null;
                 var result = await (index == 0 && firstAudio is not null
                         ? firstAudio
-                        : EncodeAudioAsync(asset.FilePathRoot, directory, index, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[index].Codec, plan.Decision.Conversion.ForTrack(AudioConversion.SourceChannels(probe, index)), AudioConversion.SourceChannels(probe, index), startSeconds, fragmented, ct))
+                        : EncodeAudioAsync(separate?.Path ?? asset.FilePathRoot, directory, separate is null ? index : 0, settings.AdaptiveHls.SegmentSeconds, plan.Decision.CopyAudioCodecs, audioTracks[index].Codec, plan.Decision.Conversion.ForTrack(sourceChannels), sourceChannels, startSeconds, fragmented, ct))
                     .ConfigureAwait(false);
                 if (result.ExitCode != 0)
                 {

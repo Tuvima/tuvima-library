@@ -1,0 +1,52 @@
+@namespace MediaEngine.Web.Components.LiveTv
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.LiveTv
+@inject IStringLocalizer<SharedStrings> L
+
+@* The program the person chose in the guide (spec live-tv-and-dvr section 4): what it is, when it is on, and the choices. Watch now for a program that is on (Watch channel for one that is not yet);
+   Record and Record all new episodes only for someone who may record. *@
+<section class="live-tv-program" aria-label="@L["LiveTv_ProgramSection"].Value" data-live-tv-program>
+    <div class="live-tv-program__copy">
+        <h3 class="live-tv-program__title">@Program.Title</h3>
+        <p class="live-tv-program__meta">@ChannelName · @LiveTvText.Range(Program.StartsAt, Program.EndsAt)@(Episode is null ? string.Empty : " · " + Episode)</p>
+        @if (!string.IsNullOrWhiteSpace(Program.Description))
+        {
+            <p class="live-tv-program__description">@Program.Description</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Program.ContentRating))
+        {
+            <AppChip Text="@Program.ContentRating" />
+        }
+    </div>
+    <div class="live-tv-program__actions">
+        <AppButton ButtonStyle="@(IsOn ? AppButtonStyle.Filled : AppButtonStyle.Outlined)" Tone="@(IsOn ? AppUiTone.Primary : AppUiTone.Neutral)"
+                   StartIcon="@AppMaterialIcons.Outlined.PlayArrow" OnClick="WatchNow" data-live-tv-watch-now>@(IsOn ? L["LiveTv_WatchNow"] : L["LiveTv_WatchChannel"])</AppButton>
+        @if (CanRecord)
+        {
+            <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="@(() => Record.InvokeAsync(LiveTvRuleScopeNames.Once))" data-live-tv-record-once>@L["LiveTv_Record"]</AppButton>
+            <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="@(() => Record.InvokeAsync(LiveTvRuleScopeNames.SeriesNew))" data-live-tv-record-series>@L["LiveTv_RecordNewEpisodes"]</AppButton>
+        }
+        <AppIconButton Icon="@AppMaterialIcons.Outlined.Close" Tooltip="@L["LiveTv_CloseProgram"].Value" AriaLabel="@L["LiveTv_CloseProgram"].Value"
+                       ButtonStyle="AppButtonStyle.Text" OnClick="Close" data-live-tv-program-close />
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public LiveTvProgramDto Program { get; set; } = new();
+
+    [Parameter] public string ChannelName { get; set; } = string.Empty;
+
+    /// <summary>True when the program is on at this moment.</summary>
+    [Parameter] public bool IsOn { get; set; }
+
+    [Parameter] public bool CanRecord { get; set; }
+
+    [Parameter] public EventCallback WatchNow { get; set; }
+
+    /// <summary>Raised with a <see cref="LiveTvRuleScopeNames"/> value when a Record choice is pressed.</summary>
+    [Parameter] public EventCallback<string> Record { get; set; }
+
+    [Parameter] public EventCallback Close { get; set; }
+
+    private string? Episode => LiveTvText.EpisodeLine(Program.SeasonNumber, Program.EpisodeNumber, Program.Subtitle);
+}

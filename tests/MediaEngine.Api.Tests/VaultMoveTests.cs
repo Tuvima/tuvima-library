@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using Dapper;
-using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Libraries;
 using MediaEngine.Contracts.Vault;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

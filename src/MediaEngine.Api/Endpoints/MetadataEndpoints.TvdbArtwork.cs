@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Metadata;

@@ -40,11 +40,13 @@ public sealed class WorkReadinessGuardrailTests
     {
         var repoRoot = FindRepositoryRoot();
         var api = Path.Combine(repoRoot, "src", "MediaEngine.Api");
-        var candidates = new[] { "Services/Display", "Services/ReadServices", "Services/Details", "Security", "Endpoints" }
+        var candidates = new[] { "Services/Display", "Services/ReadServices", "Security", "Endpoints" }
             .SelectMany(folder => SourceFiles(Path.Combine(api, folder)))
             // The read services (and the display helpers pulled in with them) moved into the Application module (health pass WP23).
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application", "ReadServices")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application", "Display")))
+            // The details composer moved into the Application module too (WP23 third area).
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application", "Details")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage")).Where(IsStorageDisplayCandidate))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "ReadServices")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "Details")))

@@ -5,7 +5,7 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Details;
+using MediaEngine.Application.Details;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;

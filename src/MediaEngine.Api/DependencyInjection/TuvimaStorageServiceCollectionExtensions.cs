@@ -1,13 +1,15 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Filing;
 using MediaEngine.Api.Services.LocalAssets.Intake;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Filing;
+using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Capabilities;
 using MediaEngine.Domain.Contracts;
@@ -45,31 +47,21 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IDocumentFilingRepository, DocumentFilingRepository>();
         services.AddSingleton<IDocumentBulkRepository, DocumentBulkRepository>();
         services.AddSingleton<IDocumentRuleRepository, DocumentRuleRepository>();
-        services.AddSingleton<DocumentRulesQueue>();
+        services.AddTuvimaLocalAssetsArea();
         services.AddSingleton<IViewProfileRepository, ViewProfileRepository>();
         services.AddSingleton<IViewFaceRepository, ViewFaceRepository>();
         services.AddSingleton<IViewPersonalSpaceRepository, ViewPersonalSpaceRepository>();
         services.AddSingleton<IViewSharedLibraryRepository, ViewSharedLibraryRepository>();
         services.AddSingleton<IProfilePersonalMediaRepository, ProfilePersonalMediaRepository>();
-        services.AddSingleton<ViewStorageService>();
-        services.AddSingleton<ViewSharedSourceService>();
         services.AddSingleton<IViewGalleryRepository, ViewGalleryRepository>();
         services.AddSingleton<IViewDiscoveryRepository, ViewDiscoveryRepository>();
         services.AddSingleton<ICollectionViewSourceRepository, CollectionViewSourceRepository>();
         services.AddSingleton<PersonalMediaActivityRecorder>();
         services.AddHostedService(sp => sp.GetRequiredService<PersonalMediaActivityRecorder>());
-        services.AddSingleton<ViewLibraryService>();
-        services.AddSingleton<ViewMissingFileService>();
-        services.AddSingleton<IViewMissingFileSweeper>(sp => sp.GetRequiredService<ViewMissingFileService>());
-        services.AddSingleton<ViewIntakeAreas>();
-        services.AddSingleton<ViewIntakeActivity>();
         services.AddSingleton<ViewIntakeFiler>();
         services.AddSingleton<ViewIntakeAdminService>();
-        services.AddSingleton<ViewDuplicatesService>();
         services.AddSingleton<IViewTidyRepository, ViewTidyRepository>();
-        services.AddSingleton<ViewTidyService>();
         services.AddSingleton<ViewThumbnailService>();
-        services.AddSingleton<IViewPathIndexer>(sp => sp.GetRequiredService<ViewLibraryService>());
         services.AddScoped<IViewRequestProfileContext, HttpViewRequestProfileContext>();
         services.AddSingleton<IViewScopeStore, ViewScopePersistenceService>();
         services.AddSingleton<IViewScopeResolver, ViewScopeResolver>();
@@ -101,15 +93,8 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IViewSharedContributionQueue, ViewSharedContributionQueue>();
         services.AddScoped<ViewSharedContributionService>();
         services.AddHostedService<ViewSharedContributionHostedService>();
-        services.AddSingleton<LibraryItemDeletionService>();
-        services.AddSingleton(sp => new MediaEngine.Api.Services.Libraries.RecycleBinService(
-            sp.GetRequiredService<AssetPathService>().DataRoot,
-            sp.GetRequiredService<ILoggerFactory>().CreateLogger("MediaEngine.Api.Services.Libraries.RecycleBinService")));
-        services.AddSingleton<ExcludedFileService>();
+        services.AddTuvimaLibrariesArea();
         services.AddSingleton<FolderJobService>();
-        services.AddSingleton<IEntityRescorer, ClaimRescorer>();
-        // Removes the files Tuvima wrote for a title that a library move or a change of kind merged away. Registered here only, so every composition has it.
-        services.AddSingleton<MediaEngine.Api.Services.Libraries.Moves.MoveOwnedFileCleaner>();
         services.AddSingleton<FolderKindChangeRunner>();
         services.AddSingleton<FolderKindChangeService>();
         services.AddSingleton<ServerFolderBrowserService>();
@@ -279,6 +264,7 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IWeeklyDigestRepository, WeeklyDigestRepository>();
         services.AddSingleton<IWatchTogetherSettingsRepository, WatchTogetherSettingsRepository>();
         services.AddSingleton<IWatchTogetherTitleReadRepository, WatchTogetherTitleReadRepository>();
+        services.AddSingleton<IPlayerConvenienceRepository, PlayerConvenienceRepository>();
         services.AddSingleton<ITasteOverrideRepository, TasteOverrideRepository>();
         services.TryAddSingleton<IIngestionQueueProgressRepository, IngestionQueueProgressRepository>();
         services.AddSingleton<IFolderOrganiseLogRepository, FolderOrganiseLogRepository>();

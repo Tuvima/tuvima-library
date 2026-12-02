@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -545,7 +546,7 @@ public sealed class EditorHeaderReadServiceTests : IDisposable
             new MediaEngine.Application.ReadServices.MediaEditorNavigationReadService(_world.Database, null!, new MediaEngine.Application.ReadServices.HierarchyAlignmentService(_world.Database, null!)),
             _world.Extras,
             scanner,
-            new MediaEngine.Api.Services.EditSession.EditorConfigurationProvider(() => null),
+            new MediaEngine.Application.EditSession.EditorConfigurationProvider(() => null),
             folders,
             new ItemQuickFactsService(new MediaEngine.Storage.ItemQuickFactsRepository(_world.Database), folders),
             new MediaEngine.Storage.MediaEditorWorkVersionReadRepository(_world.Database),
@@ -570,7 +571,7 @@ public sealed class EditorHeaderReadServiceTests : IDisposable
             new MediaEngine.Application.ReadServices.MediaEditorNavigationReadService(_world.Database, null!, new MediaEngine.Application.ReadServices.HierarchyAlignmentService(_world.Database, null!)),
             _world.Extras,
             scanner,
-            new MediaEngine.Api.Services.EditSession.EditorConfigurationProvider(() => null),
+            new MediaEngine.Application.EditSession.EditorConfigurationProvider(() => null),
             folders,
             new ItemQuickFactsService(new MediaEngine.Storage.ItemQuickFactsRepository(_world.Database), folders),
             new MediaEngine.Storage.MediaEditorWorkVersionReadRepository(_world.Database),

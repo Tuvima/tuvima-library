@@ -40,16 +40,16 @@ internal static class CollectionSurfaceSource
     /// </summary>
     public static void RegisterServices(IServiceCollection services)
     {
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionBrowseService>(services);
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionGroupDetailService>(services);
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionSystemViewService>(services);
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionContentGroupService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionBrowseService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionGroupDetailService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionSystemViewService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionContentGroupService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionCatalogService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionItemService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionArtworkService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionAuthoringService>(services);
         AddLazily<MediaEngine.Api.Services.Collections.CollectionManagementService>(services);
-        AddLazily<MediaEngine.Api.Services.Collections.CollectionFieldValueService>(services);
+        AddLazily<MediaEngine.Application.Collections.CollectionFieldValueService>(services);
     }
 
     // Built on first use, so a test that never calls a service need not provide the dependencies of the services it does not use.
@@ -70,12 +70,18 @@ internal static class CollectionSurfaceSource
 
     public static string Endpoint(string file) => Read("src/MediaEngine.Api/Endpoints/" + file);
 
-    public static string Service(string file) => Read("src/MediaEngine.Api/Services/Collections/" + file);
+    // The collection services moved into the Application module (health pass WP24); the ones that need the request stay in the shell.
+    public static string Service(string file) =>
+        File.Exists(FullPath("src/MediaEngine.Application/Collections/" + file))
+            ? Read("src/MediaEngine.Application/Collections/" + file)
+            : Read("src/MediaEngine.Api/Services/Collections/" + file);
 
     /// <summary>Every route file and every service file the collection routes were split into, as one text.</summary>
     public static string All() =>
         string.Concat(EndpointFiles.Select(Endpoint)) + string.Concat(ServiceFiles.Select(Service));
 
-    private static string Read(string relativePath) =>
-        File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", relativePath)));
+    private static string Read(string relativePath) => File.ReadAllText(FullPath(relativePath));
+
+    private static string FullPath(string relativePath) =>
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", relativePath));
 }

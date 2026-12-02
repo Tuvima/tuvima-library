@@ -4,6 +4,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Activity;
+using MediaEngine.Application.Details;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Display;
@@ -668,7 +669,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             services =>
             {
                 services.AddSingleton<IDisplayProjectionReadService>(CreateService(context, RealReaders()));
-                foreach (var inferredOnly in new[] { typeof(MediaEngine.Api.Services.Details.DetailComposerService), typeof(MediaEngine.Api.Services.Details.ContributorReadiness), typeof(MediaEngine.Api.Services.Details.DetailUnmatchedStateService), typeof(MediaEngine.Api.Services.Details.DetailExtrasService), typeof(MediaEngine.Api.Services.Details.DetailYourCopyService), typeof(MediaEngine.Domain.Contracts.ICanonicalValueRepository) })
+                foreach (var inferredOnly in new[] { typeof(MediaEngine.Application.Details.DetailComposerService), typeof(MediaEngine.Application.Details.ContributorReadiness), typeof(MediaEngine.Application.Details.DetailUnmatchedStateService), typeof(MediaEngine.Application.Details.DetailExtrasService), typeof(MediaEngine.Application.Details.DetailYourCopyService), typeof(MediaEngine.Domain.Contracts.ICanonicalValueRepository) })
                 {
                     services.AddSingleton(inferredOnly, _ => null!);
                 }
@@ -711,7 +712,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             services =>
             {
                 services.AddSingleton<IDisplayProjectionReadService>(CreateService(HumanContext(stranger, ProfileOf(stranger)), RealReaders()));
-                foreach (var inferredOnly in new[] { typeof(MediaEngine.Api.Services.Details.DetailComposerService), typeof(MediaEngine.Api.Services.Details.ContributorReadiness), typeof(MediaEngine.Api.Services.Details.DetailUnmatchedStateService), typeof(MediaEngine.Api.Services.Details.DetailExtrasService), typeof(MediaEngine.Api.Services.Details.DetailYourCopyService), typeof(MediaEngine.Domain.Contracts.ICanonicalValueRepository) })
+                foreach (var inferredOnly in new[] { typeof(MediaEngine.Application.Details.DetailComposerService), typeof(MediaEngine.Application.Details.ContributorReadiness), typeof(MediaEngine.Application.Details.DetailUnmatchedStateService), typeof(MediaEngine.Application.Details.DetailExtrasService), typeof(MediaEngine.Application.Details.DetailYourCopyService), typeof(MediaEngine.Domain.Contracts.ICanonicalValueRepository) })
                 {
                     services.AddSingleton(inferredOnly, _ => null!);
                 }

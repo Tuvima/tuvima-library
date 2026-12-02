@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MediaEngine.AI.Configuration;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
-using MediaEngine.Api.Services.Tools.ExifTool;
+using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Tools.ExifTool;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;

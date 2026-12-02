@@ -1,6 +1,6 @@
 using System.Globalization;
-using MediaEngine.Api.Services.Collections.ListImport;
-using MediaEngine.Api.Services.Collections.ListImport.Sources;
+using MediaEngine.Application.Collections.ListImport;
+using MediaEngine.Application.Collections.ListImport.Sources;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Import;
 

@@ -221,7 +221,7 @@ final class TVPanelTests: XCTestCase {
             rows(settings).map(\.title),
             ["Playback speed", "Skip back", "Skip forward", "Playback information", "Reset playback preferences"]
         )
-        XCTAssertEqual(rows(TVPanels.skipChoices(forward: true, current: 30)).map(\.title), ["10 s", "30 s", "60 s", "90 s"])
+        XCTAssertEqual(rows(TVPanels.skipChoices(forward: true, current: 30)).map(\.title), ["10 s", "15 s", "30 s", "60 s"])
         let chapters = [PlayerChapter(title: "One", startSeconds: 0), PlayerChapter(title: "Two", startSeconds: 60)]
         let panel = TVPanels.chapters(chapters, position: 70, duration: 120, wholeBook: false)
         XCTAssertEqual(panel.body.first, .label("Chapter 2 of 2"))

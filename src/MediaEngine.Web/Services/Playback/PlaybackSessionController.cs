@@ -2788,6 +2788,24 @@ public sealed partial class PlaybackSessionController
         _ = WatchSubtitlePreparationAsync(assetId, _subtitleWatch.Token);
     }
 
+    /// <summary>
+    /// Takes the track names (the Engine's plain words and the person's own) from a fresh read of the playing title's manifest after a rename
+    /// (spec player-conveniences D6). Only the two track lists change; the stream the viewer is watching is left exactly as it is. False when nothing could be read.
+    /// </summary>
+    public async Task<bool> RefreshTrackNamesAsync(Guid assetId, CancellationToken ct = default)
+    {
+        var refreshed = await _apiClient.GetPlaybackManifestAsync(assetId, _clientContext.Client, null, ct, subtitlesOnly: true);
+        var index = _queue.FindIndex(candidate => candidate.AssetId == assetId);
+        if (refreshed is null || index < 0 || _queue[index].Manifest is not { } latest || refreshed.AudioTracks.Count != latest.AudioTracks.Count)
+        {
+            return false;
+        }
+
+        _queue[index] = _queue[index] with { Manifest = latest with { AudioTracks = refreshed.AudioTracks, SubtitleTracks = refreshed.SubtitleTracks } };
+        NotifyChanged();
+        return true;
+    }
+
     private async Task WatchSubtitlePreparationAsync(Guid assetId, CancellationToken ct)
     {
         try

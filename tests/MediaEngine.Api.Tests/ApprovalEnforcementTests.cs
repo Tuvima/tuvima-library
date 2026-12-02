@@ -2,7 +2,6 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Approvals;
 using MediaEngine.Api.Services.Events;
 using MediaEngine.Api.Services.Plugins;

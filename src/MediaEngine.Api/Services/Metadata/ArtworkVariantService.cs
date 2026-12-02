@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Metadata;
