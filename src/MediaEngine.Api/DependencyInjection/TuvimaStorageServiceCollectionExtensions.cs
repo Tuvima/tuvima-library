@@ -84,6 +84,14 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<ViewDocumentRuleService>();
         services.AddScoped<ViewDocumentBulkService>();
         services.AddScoped<ViewItemsEditService>();
+        services.AddScoped<ViewLibraryCapacityService>();
+        services.AddScoped<ViewScopeService>();
+        services.AddScoped<ViewAssetListingService>();
+        services.AddScoped<ViewUploadRequestService>();
+        services.AddScoped<ViewItemReadService>();
+        services.AddScoped<ViewItemStateService>();
+        services.AddScoped<ViewGalleryService>();
+        services.AddScoped<ViewSourceAdminService>();
         services.AddScoped<ViewTrashDeletionPlanner>();
         services.AddScoped<ViewTrashDeletionService>();
         services.AddSingleton<ViewTrashRecoveryService>();

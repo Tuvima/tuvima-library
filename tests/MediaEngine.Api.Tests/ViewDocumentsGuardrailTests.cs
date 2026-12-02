@@ -59,62 +59,63 @@ public sealed class ViewDocumentsGuardrailTests
     [Fact]
     public void EveryRouteThatServesADocumentFileChecksTheDocumentsPermission()
     {
-        var endpoint = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Endpoints", "ViewEndpoints.cs"));
+        // The routes call the item service; the service asks the permission (health pass WP19 file 4 moved the checks, not their order).
+        var endpoint = ViewSurfaceSource.Read("Endpoints/ViewEndpoints.cs");
+        var items = ViewSurfaceSource.Read("Services/View/ViewItemReadService.cs");
 
-        foreach (var route in new[]
+        foreach (var (route, call, member) in new[]
                  {
-                     "group.MapGet(\"/items/{id:guid}\"",
-                     "group.MapGet(\"/items/{id:guid}/text\"",
-                     "group.MapGet(\"/items/{id:guid}/content\"",
-                     "group.MapGet(\"/items/{id:guid}/thumbnail\"",
-                     "group.MapGet(\"/items/{id:guid}/preview\"",
+                     ("group.MapGet(\"/items/{id:guid}\"", "items.GetItemAsync(", "public async Task<ViewOutcome<LocalAssetDto>> GetItemAsync("),
+                     ("group.MapGet(\"/items/{id:guid}/text\"", "items.GetTextAsync(", "public async Task<ViewOutcome<ViewDocumentTextDto>> GetTextAsync("),
+                     ("group.MapGet(\"/items/{id:guid}/content\"", "items.GetContentAsync(", "public async Task<ViewOutcome<ViewFileAnswer>> GetContentAsync("),
+                     ("group.MapGet(\"/items/{id:guid}/thumbnail\"", "items.GetThumbnailAsync(", "private async Task<ViewOutcome<ViewFileAnswer>> GetDerivativeAsync("),
+                     ("group.MapGet(\"/items/{id:guid}/preview\"", "items.GetPreviewAsync(", "private async Task<ViewOutcome<ViewFileAnswer>> GetDerivativeAsync("),
                  })
         {
-            var start = endpoint.IndexOf(route, StringComparison.Ordinal);
-            Assert.True(start >= 0, $"{route} is missing.");
-            var end = endpoint.IndexOf(".WithName(", start, StringComparison.Ordinal);
-            Assert.Contains("DocumentsBlockedAsync", endpoint[start..end], StringComparison.Ordinal);
+            Assert.Contains(call, ViewSurfaceSource.Route(endpoint, route), StringComparison.Ordinal);
+            Assert.Contains("DocumentsBlockedAsync", ViewSurfaceSource.Member(items, member), StringComparison.Ordinal);
         }
 
-        var listStart = endpoint.IndexOf("group.MapGet(\"/assets\"", StringComparison.Ordinal);
-        var listEnd = endpoint.IndexOf(".WithName(\"GetViewAssets\")", listStart, StringComparison.Ordinal);
-        Assert.Contains("KindsWithoutBlockedDocumentsAsync", endpoint[listStart..listEnd], StringComparison.Ordinal);
+        Assert.Contains("GetDerivativeAsync(", ViewSurfaceSource.Member(items, "public Task<ViewOutcome<ViewFileAnswer>> GetThumbnailAsync("), StringComparison.Ordinal);
+        Assert.Contains("GetDerivativeAsync(", ViewSurfaceSource.Member(items, "public Task<ViewOutcome<ViewFileAnswer>> GetPreviewAsync("), StringComparison.Ordinal);
+
+        var listing = ViewSurfaceSource.Read("Services/View/ViewAssetListingService.cs");
+        Assert.Contains("listing.ListAsync(", ViewSurfaceSource.Route(endpoint, "group.MapGet(\"/assets\""), StringComparison.Ordinal);
+        Assert.Contains("KindsWithoutBlockedDocumentsAsync", ViewSurfaceSource.Member(listing, "public async Task<ViewOutcome<ViewAssetTimelinePageDto>> ListAsync("), StringComparison.Ordinal);
 
         // The timeline index searches and counts the same rows as the list.
-        var indexStart = endpoint.IndexOf("group.MapGet(\"/assets/timeline-index\"", StringComparison.Ordinal);
-        var indexEnd = endpoint.IndexOf(".WithName(\"GetViewTimelineIndex\")", indexStart, StringComparison.Ordinal);
-        Assert.Contains("KindsWithoutBlockedDocumentsAsync", endpoint[indexStart..indexEnd], StringComparison.Ordinal);
+        Assert.Contains("listing.TimelineIndexAsync(", ViewSurfaceSource.Route(endpoint, "group.MapGet(\"/assets/timeline-index\""), StringComparison.Ordinal);
+        Assert.Contains("KindsWithoutBlockedDocumentsAsync", ViewSurfaceSource.Member(listing, "public async Task<ViewOutcome<ViewTimelineIndexDto>> TimelineIndexAsync("), StringComparison.Ordinal);
     }
 
     [Fact]
     public void ItemActionsGalleryItemRoutesAndContributionsAskThePermissionToo()
     {
         var root = FindRepoRoot();
-        var endpoint = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Endpoints", "ViewEndpoints.cs"));
+        var endpoint = ViewSurfaceSource.Read("Endpoints/ViewEndpoints.cs");
+        var galleryRoutes = ViewSurfaceSource.Read("Endpoints/ViewEndpoints.Galleries.cs");
 
         // Favourite, hide, archive, trash and restore move a document in or out of the Documents page.
-        foreach (var helper in new[] { "private static void MapFlag(", "private static void MapLifecycle(" })
+        var states = ViewSurfaceSource.Read("Services/View/ViewItemStateService.cs");
+        Assert.Contains("states.SetLifecycleAsync(", ViewSurfaceSource.Member(endpoint, "private static void MapLifecycle("), StringComparison.Ordinal);
+        Assert.Contains("operation(states", ViewSurfaceSource.Member(endpoint, "private static void MapFlag("), StringComparison.Ordinal);
+        foreach (var member in new[] { "private async Task<ViewOutcome<ViewDone>> SetFlagAsync(", "public async Task<ViewOutcome<ViewDone>> SetLifecycleAsync(" })
         {
-            var start = endpoint.IndexOf(helper, StringComparison.Ordinal);
-            Assert.True(start >= 0, $"{helper} is missing.");
-            var end = endpoint.IndexOf(".WithName(", start, StringComparison.Ordinal);
-            Assert.Contains("DocumentsBlockedAsync", endpoint[start..end], StringComparison.Ordinal);
+            Assert.Contains("DocumentsBlockedAsync", ViewSurfaceSource.Member(states, member), StringComparison.Ordinal);
         }
 
         // A Gallery's items, counts and covers are narrowed for a profile without Documents.
-        foreach (var route in new[]
+        var galleries = ViewSurfaceSource.Read("Services/View/ViewGalleryService.cs");
+        foreach (var (route, call, member, permission) in new[]
                  {
-                     "group.MapGet(\"/galleries/{id:guid}/items\"",
-                     "group.MapPost(\"/galleries/{id:guid}/items\"",
-                     "group.MapDelete(\"/galleries/{id:guid}/items\"",
+                     ("group.MapGet(\"/galleries/{id:guid}/items\"", "galleries.GetItemsAsync(", "public async Task<ViewOutcome<ViewGalleryItemPageDto>> GetItemsAsync(", "MayUseDocumentsAsync"),
+                     // The add route gates by every View kind the profile may not use (documents included), not by Documents alone.
+                     ("group.MapPost(\"/galleries/{id:guid}/items\"", "galleries.AddItemsAsync(", "public async Task<ViewOutcome<AddViewGalleryItemsResponseDto>> AddItemsAsync(", "BlockedKindsAsync"),
+                     ("group.MapDelete(\"/galleries/{id:guid}/items\"", "galleries.RemoveItemsAsync(", "public async Task<ViewOutcome<ViewItemsRemovedResponse>> RemoveItemsAsync(", "MayUseDocumentsAsync"),
                  })
         {
-            var start = endpoint.IndexOf(route, StringComparison.Ordinal);
-            Assert.True(start >= 0, $"{route} is missing.");
-            var end = endpoint.IndexOf(".WithName(", start, StringComparison.Ordinal);
-            // The add route gates by every View kind the profile may not use (documents included), not by Documents alone.
-            var permission = route.StartsWith("group.MapPost", StringComparison.Ordinal) ? "BlockedKindsAsync" : "MayUseDocumentsAsync";
-            Assert.Contains(permission, endpoint[start..end], StringComparison.Ordinal);
+            Assert.Contains(call, ViewSurfaceSource.Route(galleryRoutes, route), StringComparison.Ordinal);
+            Assert.Contains(permission, ViewSurfaceSource.Member(galleries, member), StringComparison.Ordinal);
         }
 
         // The contribution list and detail read items through one place that leaves documents out.
