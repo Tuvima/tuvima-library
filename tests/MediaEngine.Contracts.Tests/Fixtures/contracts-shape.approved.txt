@@ -8302,6 +8302,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackTechnicalI
   FileName: System.String | nullability=nullable | accessors=get,init
   FileSizeBytes: System.Int64? | nullability=nullable | accessors=get,init
   ColorFormat: System.String | nullability=nullable | accessors=get,init
+  AudioFormat: System.String | nullability=nullable | accessors=get,init
+  ChannelLayout: System.String | nullability=nullable | accessors=get,init
   VideoProfile: System.String | nullability=nullable | accessors=get,init
   QualityLabel: System.String | nullability=nullable | accessors=get
 
