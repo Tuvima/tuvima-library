@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Details.Internals;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Metadata;

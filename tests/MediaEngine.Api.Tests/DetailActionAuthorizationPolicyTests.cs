@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Details.Internals;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 

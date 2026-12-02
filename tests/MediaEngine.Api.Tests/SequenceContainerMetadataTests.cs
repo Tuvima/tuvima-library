@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Text;
-using MediaEngine.Api.Services.Details;
+using MediaEngine.Application.Details;
 using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Tests;

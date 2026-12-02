@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Domain.Configuration;
 
 namespace MediaEngine.Api.Tests;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.Extras;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

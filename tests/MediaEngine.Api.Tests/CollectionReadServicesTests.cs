@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Services.Details;
+using MediaEngine.Application.Details;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Details;

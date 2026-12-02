@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.Details;
 using MediaEngine.Application.Details;
 
 namespace MediaEngine.Api.Tests;
