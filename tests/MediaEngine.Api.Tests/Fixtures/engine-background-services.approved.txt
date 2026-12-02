@@ -1,6 +1,6 @@
 # The background services in the order the host starts them (registration order).
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 90 background services
+# 91 background services
 001  Microsoft.AspNetCore.DataProtection.Internal.DataProtectionHostedService
 002  MediaEngine.Api.Services.LocalAssets.PersonalMediaActivityRecorder
 003  MediaEngine.Api.Services.View.ViewSharedContributionHostedService
@@ -88,6 +88,7 @@
 085  MediaEngine.Api.Services.Tools.ToolRequirementsStartupService
 086  MediaEngine.Api.Services.Notifications.NotificationDispatchWorker
 087  MediaEngine.Api.Services.Notifications.NotificationSummaryWorker
-088  MediaEngine.Api.Services.Backups.WaitingStateReattachHostedService
-089  MediaEngine.Api.Services.Backups.BackupScheduleWorker
-090  Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService
+088  MediaEngine.Api.Services.WatchTogether.WatchTogetherSweepWorker
+089  MediaEngine.Api.Services.Backups.WaitingStateReattachHostedService
+090  MediaEngine.Api.Services.Backups.BackupScheduleWorker
+091  Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService

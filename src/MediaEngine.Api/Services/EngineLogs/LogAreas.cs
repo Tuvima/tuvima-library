@@ -29,7 +29,7 @@ public static class LogAreas
             ["Whisper", "DescriptionIntelligence", "ModelAutoDownload", "ModelLifecycle", "VibeBatch", "SeriesAlign", "HardwareBenchmark", "LocalAi"]),
         (Playback,
             [],
-            ["Playback", "Hls", "Encode", "Transcod", "Stream", "Telemetry"]),
+            ["Playback", "Hls", "Encode", "Transcod", "Stream", "Telemetry", "WatchTogether"]),
         (Network,
             ["Microsoft.AspNetCore", "System.Net"],
             ["Network", "Connectivity", "PortMapping", "Upnp", "Discovery"]),
