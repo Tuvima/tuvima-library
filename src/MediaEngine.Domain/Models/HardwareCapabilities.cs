@@ -35,6 +35,12 @@ public sealed record HardwareCapabilities
     /// <summary>The graphics card's name when the operating system could say (for example "NVIDIA GeForce RTX 5080"), or null.</summary>
     public string? GpuName { get; init; }
 
+    /// <summary>
+    /// Encoders (for example <c>h264_nvenc</c>) whose own graphics-card colour-conversion filter FFmpeg lists, so an HDR picture can be converted to SDR without the processor
+    /// (hdr-and-surround spec D2). Empty when none: the processor converts the colours.
+    /// </summary>
+    public IReadOnlyList<string> HardwareToneMapEncoders { get; init; } = [];
+
     public bool HasHlsMuxer { get; init; }
     public bool HasH264Encoder { get; init; }
     public bool HasAacEncoder { get; init; }

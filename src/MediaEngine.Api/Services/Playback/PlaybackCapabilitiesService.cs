@@ -172,6 +172,16 @@ public sealed class PlaybackCapabilitiesService
             warnings.Add(hdrOffReason);
         }
 
+        // A screen that cannot show the picture's HDR range gets the colours converted to SDR (hdr-and-surround spec D2): HDR off for the profile
+        // converts them whatever the screen shows, and a screen that did not measure itself is never assumed to lack HDR.
+        var toneMap = !isVideoFile ? null
+            : choices.AllowHdr ? HdrScreen.Need(probe, negotiatedCapabilities) : HdrScreen.TurnedOff(probe);
+        if (toneMap is { TurnedOff: false } && networkCap is null)
+        {
+            recommendedDelivery = PlaybackDeliveryModes.Hls;
+            conversionReason = toneMap.Reason(profile.DisplayName);
+        }
+
         // A viewer's browser cannot switch audio tracks of a direct-play file, so the player asks for the adaptive stream, which carries
         // every audio track as a selectable rendition (video-player-controls-and-bookmarks D10).
         var forceStreamableCopy = false;
@@ -205,7 +215,7 @@ public sealed class PlaybackCapabilitiesService
             decision = PlaybackLadder.Decide(new PlaybackLadderInput(
                 extension, profile, probe, forceStreamableCopy, networkCap is not null || hdrOffReason is not null,
                 networkCap is not null ? conversionReason : hdrOffReason, learnedMinimum, tenBitCodecs,
-                choices.StereoOnly, streamableCopyReason, negotiatedCapabilities?.MaxAudioChannels));
+                choices.StereoOnly, streamableCopyReason, negotiatedCapabilities?.MaxAudioChannels, toneMap));
             recommendedDelivery = decision.Rung == PlaybackRungs.Direct ? PlaybackDeliveryModes.DirectStream : PlaybackDeliveryModes.Hls;
         }
 
@@ -216,7 +226,7 @@ public sealed class PlaybackCapabilitiesService
         if (burn is not null && isVideoFile)
         {
             decision = new PlaybackDecision(PlaybackRungs.EncodePicture, "A picture subtitle was chosen, so it is burned into the video", false,
-                decision?.CopyAudioCodecs ?? [], "burn-subtitle", decision?.AudioConversionPlan);
+                decision?.CopyAudioCodecs ?? [], "burn-subtitle", decision?.AudioConversionPlan, decision?.ToneMap);
             recommendedDelivery = PlaybackDeliveryModes.Hls;
             conversionReason = "A picture subtitle was chosen, so it is burned into the video";
         }
@@ -224,9 +234,10 @@ public sealed class PlaybackCapabilitiesService
         // One line for every playback decision, so a stream that behaves oddly can be explained from the log (issue 1053): what the file is,
         // what the player was told to do and why.
         _logger.LogInformation(
-            "Play decision for asset {AssetId}: {Delivery}, rung {Rung}, because {Code}; file {Extension} video {VideoCodec} {Height}p audio {AudioCodec}; picture subtitle burned: {Burned}",
+            "Play decision for asset {AssetId}: {Delivery}, rung {Rung}, because {Code}; file {Extension} video {VideoCodec} {Height}p {HdrFormat} audio {AudioCodec}; picture subtitle burned: {Burned}; colours converted for the screen: {ToneMap}",
             assetId, recommendedDelivery, decision?.Rung ?? "none", decision?.Code ?? "no ladder", extension.TrimStart('.'),
-            probe?.VideoCodec ?? "none", probe?.Height ?? 0, probe?.AudioCodec ?? "none", burn is not null);
+            probe?.VideoCodec ?? "none", probe?.Height ?? 0, MediaFormatDetection.HdrFormatOf(probe) ?? "unknown range", probe?.AudioCodec ?? "none", burn is not null,
+            decision?.ToneMap?.Describe ?? "no");
 
         var audioTracks = BuildAudioTracks(probe);
         string? hlsUrl = null;

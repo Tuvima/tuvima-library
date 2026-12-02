@@ -29,6 +29,7 @@ public static class ClientCapabilitiesNormalizer
             SupportsOfflineDownloads = source.SupportsOfflineDownloads,
             HardwareDecodeVideoCodecs = NormalizeValues(source.HardwareDecodeVideoCodecs, 20),
             TenBitVideoCodecs = NormalizeValues(source.TenBitVideoCodecs, 20),
+            HdrFormats = NormalizeValues(source.HdrFormats, 8),
             LearnedLimits = learned ?? [],
             VideoOptions = CleanOptions(options),
         };

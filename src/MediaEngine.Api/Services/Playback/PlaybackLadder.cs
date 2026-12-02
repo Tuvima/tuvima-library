@@ -15,6 +15,7 @@ namespace MediaEngine.Api.Services.Playback;
 /// <param name="StereoOnly">True when the device chose "Stereo only" (playback-path spec D15): surround sound is never copied, so the sound is converted.</param>
 /// <param name="StreamableCopyReason">The plain reason that goes with <paramref name="ForceStreamableCopy"/>; null uses the alternate-audio-track wording.</param>
 /// <param name="MaxAudioChannels">The most sound channels the player reported it plays; null when it did not report it, so no surround is assumed for a format it has not listed.</param>
+/// <param name="ToneMap">Set when the screen cannot show the picture's HDR range (or HDR is turned off): the picture is encoded and its colours converted to SDR (hdr-and-surround spec D2).</param>
 public sealed record PlaybackLadderInput(
     string Extension,
     PlaybackProfileDto Profile,
@@ -26,7 +27,8 @@ public sealed record PlaybackLadderInput(
     IReadOnlyList<string>? TenBitVideoCodecs = null,
     bool StereoOnly = false,
     string? StreamableCopyReason = null,
-    int? MaxAudioChannels = null);
+    int? MaxAudioChannels = null,
+    HdrToneMapNeed? ToneMap = null);
 
 /// <summary>
 /// How sound that is not copied is converted (hdr-and-surround spec D3). Surround is never downmixed when the player can play it: the sound goes to the best
@@ -113,13 +115,15 @@ public sealed record AudioConversion(string Codec, int MaxChannels)
 /// <param name="Code">A short fixed word for why, safe to write to the Engine log (the reason text carries file and player names).</param>
 /// <param name="CopyAudioCodecs">Audio codecs the prepared stream keeps as they are; any other audio track is converted as <paramref name="AudioConversionPlan"/> says.</param>
 /// <param name="AudioConversionPlan">How sound that is not kept is converted; null is AAC stereo.</param>
+/// <param name="ToneMap">Set when the picture's HDR colours are converted to SDR for this start; null when they are not.</param>
 public sealed record PlaybackDecision(
     string Rung,
     string Reason,
     bool CopyVideo,
     IReadOnlyList<string> CopyAudioCodecs,
     string Code = "player-needs-stream",
-    AudioConversion? AudioConversionPlan = null)
+    AudioConversion? AudioConversionPlan = null,
+    HdrToneMapNeed? ToneMap = null)
 {
     /// <summary>How sound that is not copied is converted.</summary>
     public AudioConversion Conversion => AudioConversionPlan ?? AudioConversion.StereoAac;
@@ -130,7 +134,7 @@ public sealed record PlaybackDecision(
         PlaybackRungs.Direct => "played as it is",
         PlaybackRungs.Repackage => "video copied, audio copied",
         PlaybackRungs.ConvertSound => $"video copied, audio converted{ConversionTarget}",
-        _ => $"video encoded, audio converted{ConversionTarget}",
+        _ => $"video encoded{(ToneMap is null ? string.Empty : ", colours converted")}, audio converted{ConversionTarget}",
     };
 
     // Stereo AAC stays unnamed; surround is named so the label shows what the player gets ("audio converted to Dolby Digital Plus 5.1").
@@ -169,8 +173,24 @@ public static class PlaybackLadder
 
     public static PlaybackDecision Decide(PlaybackLadderInput input)
     {
-        var decision = ApplyStereoOnly(input, DecideCore(input));
+        var decision = ApplyStereoOnly(input, ApplyToneMap(input, DecideCore(input)));
         return decision with { AudioConversionPlan = AudioConversion.Choose(input.Profile, input.Probe?.Channels, input.MaxAudioChannels, input.StereoOnly) };
+    }
+
+    /// <summary>
+    /// A screen that cannot show the picture's HDR range gets the picture encoded with its colours converted to SDR, never copied or played as it is. A start that
+    /// already encodes the picture for another reason keeps that reason and is marked as converting the colours too.
+    /// </summary>
+    private static PlaybackDecision ApplyToneMap(PlaybackLadderInput input, PlaybackDecision decision)
+    {
+        if (input.ToneMap is not { } need)
+        {
+            return decision;
+        }
+
+        return decision.Rung == PlaybackRungs.EncodePicture
+            ? decision with { ToneMap = need }
+            : new PlaybackDecision(PlaybackRungs.EncodePicture, need.Reason(input.Profile.DisplayName), CopyVideo: false, CopyAudioFor(input.Profile), "tone-map-hdr", ToneMap: need);
     }
 
     /// <summary>

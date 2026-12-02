@@ -955,9 +955,10 @@
   SupportsOfflineDownloads: System.Boolean | json=supports_offline_downloads | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   HardwareDecodeVideoCodecs: System.Collections.Generic.IReadOnlyList<System.String> | json=hardware_decode_video_codecs | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   TenBitVideoCodecs: System.Collections.Generic.IReadOnlyList<System.String> | json=ten_bit_video_codecs | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  HdrFormats: System.Collections.Generic.IReadOnlyList<System.String> | json=hdr_formats | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   LearnedLimits: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.LearnedPlaybackLimitDto> | json=learned_limits | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   VideoOptions: MediaEngine.Contracts.Authentication.DeviceVideoOptionsDto | json=video_options | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"schema_version":7,"containers":[],"video_codecs":[],"audio_codecs":[],"subtitle_formats":[],"protocols":[],"max_width":7,"max_height":7,"max_bitrate_kbps":7,"max_audio_channels":7,"supports_hdr":true,"supports_playback_speed":true,"supports_offline_downloads":true,"hardware_decode_video_codecs":[],"ten_bit_video_codecs":[],"learned_limits":[],"video_options":null}
+  sample={"schema_version":7,"containers":[],"video_codecs":[],"audio_codecs":[],"subtitle_formats":[],"protocols":[],"max_width":7,"max_height":7,"max_bitrate_kbps":7,"max_audio_channels":7,"supports_hdr":true,"supports_playback_speed":true,"supports_offline_downloads":true,"hardware_decode_video_codecs":[],"ten_bit_video_codecs":[],"hdr_formats":[],"learned_limits":[],"video_options":null}
 
 [contracts] MediaEngine.Contracts.Authentication.ClientDeviceDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -9594,7 +9595,10 @@
   Phase: System.String | json=phase | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   PercentPrepared: System.Int32? | json=percentPrepared | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   FailureDetail: System.String | json=failureDetail | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"rung":"sample","reason":"sample","encoder":"sample","ranOn":"sample","fallbackReason":"sample","waitingLabel":"sample","phase":"sample","percentPrepared":7,"failureDetail":"sample"}
+  ToneMapped: System.Boolean | json=toneMapped | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ToneMapRanOn: System.String | json=toneMapRanOn | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ToneMapWarning: System.String | json=toneMapWarning | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"rung":"sample","reason":"sample","encoder":"sample","ranOn":"sample","fallbackReason":"sample","waitingLabel":"sample","phase":"sample","percentPrepared":7,"failureDetail":"sample","toneMapped":true,"toneMapRanOn":"sample","toneMapWarning":"sample"}
 
 [contracts] MediaEngine.Contracts.Playback.PlaybackProfileDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -9914,12 +9918,13 @@
   DurationSeconds: System.Double? | json=durationSeconds | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Heaviness: System.String | json=heaviness | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   RanOn: System.String | json=ranOn | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ToneMapRanOn: System.String | json=toneMapRanOn | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   IsWatched: System.Boolean | json=isWatched | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   StopsInSeconds: System.Int32? | json=stopsInSeconds | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   OfflineQuality: System.String | json=offlineQuality | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   CanStop: System.Boolean | json=canStop | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   StartedAt: System.DateTimeOffset | json=startedAt | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"id":"sample","kind":"sample","title":"sample","subtitle":"sample","coverUrl":"sample","accountId":"sample","profileId":"sample","deviceId":"sample","personName":"sample","profileName":"sample","isKidsProfile":true,"deviceName":"sample","step":"sample","preparingReason":"sample","waitingForSlot":true,"percentPrepared":7,"positionSeconds":7,"durationSeconds":7,"heaviness":"sample","ranOn":"sample","isWatched":true,"stopsInSeconds":7,"offlineQuality":"sample","canStop":true,"startedAt":"2025-01-02T03:04:05+00:00"}
+  sample={"id":"sample","kind":"sample","title":"sample","subtitle":"sample","coverUrl":"sample","accountId":"sample","profileId":"sample","deviceId":"sample","personName":"sample","profileName":"sample","isKidsProfile":true,"deviceName":"sample","step":"sample","preparingReason":"sample","waitingForSlot":true,"percentPrepared":7,"positionSeconds":7,"durationSeconds":7,"heaviness":"sample","ranOn":"sample","toneMapRanOn":"sample","isWatched":true,"stopsInSeconds":7,"offlineQuality":"sample","canStop":true,"startedAt":"2025-01-02T03:04:05+00:00"}
 
 [contracts] MediaEngine.Contracts.Playback.PreferredTextTrackResponse
   kind=class | converter=default | number-handling=default | unmapped=default
