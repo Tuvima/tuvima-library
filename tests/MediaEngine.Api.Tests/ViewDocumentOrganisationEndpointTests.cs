@@ -86,6 +86,14 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         builder.Services.AddSingleton<IDocumentBulkRepository, DocumentBulkRepository>();
         builder.Services.AddScoped<ViewDocumentBulkService>();
         builder.Services.AddScoped<ViewItemsEditService>();
+        builder.Services.AddScoped<ViewLibraryCapacityService>();
+        builder.Services.AddScoped<ViewScopeService>();
+        builder.Services.AddScoped<ViewAssetListingService>();
+        builder.Services.AddScoped<ViewUploadRequestService>();
+        builder.Services.AddScoped<ViewItemReadService>();
+        builder.Services.AddScoped<ViewItemStateService>();
+        builder.Services.AddScoped<ViewGalleryService>();
+        builder.Services.AddScoped<ViewSourceAdminService>();
         builder.Services.AddSingleton<WorkSignal>();
         builder.Services.AddSingleton<IMediaOperationRepository, MediaOperationRepository>();
         builder.Services.AddSingleton<DocumentRulesQueue>();
@@ -147,6 +155,9 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         typeof(ViewTrashDeletionPlanner),
         typeof(ViewTrashDeletionService),
         typeof(MediaEngine.Api.Services.Settings.ServerFolderBrowserService),
+        typeof(IVaultLibraryRepository),
+        typeof(ViewIntakeFiler),
+        typeof(PhoneBackupProfileService),
     ];
 
     public class UnexpectedUse : DispatchProxy
@@ -998,12 +1009,14 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
     {
         // The route fixes its scopes (never taken from the request) and its kinds, so a document or another person's photo cannot reach the strip.
         // Marker for the review table: on-this-day-route-asks-for-images-and-videos
-        var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "MediaEngine.Api", "Endpoints", "ViewEndpoints.cs"));
-        var start = source.IndexOf("\"/assets/on-this-day\"", StringComparison.Ordinal);
-        var route = source[start..source.IndexOf("GetViewOnThisDay", start, StringComparison.Ordinal)];
-        Assert.Contains("new[] { ViewScopeKind.Mine, ViewScopeKind.Shared }", route, StringComparison.Ordinal);
-        Assert.Contains("MediaKinds: [LocalAssetMediaKinds.Image, LocalAssetMediaKinds.Video]", route, StringComparison.Ordinal);
+        var route = ViewSurfaceSource.Route(ViewSurfaceSource.Read("Endpoints/ViewEndpoints.cs"), "group.MapGet(\"/assets/on-this-day\"");
+        var service = ViewSurfaceSource.Member(ViewSurfaceSource.Read("Services/View/ViewAssetListingService.cs"),
+            "public async Task<ViewOutcome<ViewOnThisDayDto>> OnThisDayAsync(");
+        Assert.Contains("listing.OnThisDayAsync(", route, StringComparison.Ordinal);
+        Assert.Contains("new[] { ViewScopeKind.Mine, ViewScopeKind.Shared }", service, StringComparison.Ordinal);
+        Assert.Contains("MediaKinds: [LocalAssetMediaKinds.Image, LocalAssetMediaKinds.Video]", service, StringComparison.Ordinal);
         Assert.DoesNotContain("string? scope", route, StringComparison.Ordinal);
+        Assert.DoesNotContain("string? scope", service, StringComparison.Ordinal);
     }
 
     [Fact]
