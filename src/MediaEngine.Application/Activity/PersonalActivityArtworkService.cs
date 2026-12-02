@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
-using MediaEngine.Api.Services.Artwork;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Contracts;
 using SkiaSharp;
 
-namespace MediaEngine.Api.Services.Activity;
+namespace MediaEngine.Application.Activity;
 
 /// <summary>
 /// Makes the small copy of a cover that an activity entry keeps, so the picture survives deleting the item. The copy

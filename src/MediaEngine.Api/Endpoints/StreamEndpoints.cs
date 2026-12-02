@@ -4,6 +4,7 @@ using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Details;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;

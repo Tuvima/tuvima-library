@@ -1,6 +1,7 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Activity;
+using MediaEngine.Application.Activity;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;

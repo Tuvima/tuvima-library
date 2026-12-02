@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Display;

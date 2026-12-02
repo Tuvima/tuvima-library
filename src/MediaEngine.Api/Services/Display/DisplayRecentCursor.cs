@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 
 namespace MediaEngine.Api.Services.Display;

@@ -1,6 +1,6 @@
 using MediaEngine.Domain.Contracts;
 
-namespace MediaEngine.Api.Services.Artwork;
+namespace MediaEngine.Application.Artwork;
 
 /// <summary>Which item owns an asset's cover: a book, audiobook or comic owns its own, anything else uses its parent.</summary>
 internal static class ArtworkOwnerResolver
