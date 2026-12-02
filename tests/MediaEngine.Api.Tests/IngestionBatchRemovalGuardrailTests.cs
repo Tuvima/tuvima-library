@@ -28,7 +28,10 @@ public sealed class IngestionBatchRemovalGuardrailTests
     ];
 
     // The scheduled-task runner (moved here with the plugin job scheduler, health pass WP27) names the id of a scheduled-task run 'runId'; it is not an ingestion run.
-    private static readonly string[] Allowed = ["src/MediaEngine.Application/ScheduledTasks/ScheduledTaskRunner.cs"];
+    private static readonly Dictionary<string, string[]> Allowed = new(StringComparer.Ordinal)
+    {
+        ["src/MediaEngine.Application/ScheduledTasks/ScheduledTaskRunner.cs"] = ["runId"],
+    };
 
     private static readonly string[] TextExtensions = [".cs", ".razor", ".js", ".mjs", ".json", ".css"];
 
@@ -42,14 +45,16 @@ public sealed class IngestionBatchRemovalGuardrailTests
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root, relativeRoot), "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                if (IsBuildOutput(relative) || Allowed.Contains(relative, StringComparer.Ordinal)
+                if (IsBuildOutput(relative)
                     || !TextExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
                 var source = File.ReadAllText(file);
+                var allowedTokens = Allowed.GetValueOrDefault(relative) ?? [];
                 offences.AddRange(Forbidden
+                    .Where(token => !allowedTokens.Contains(token, StringComparer.Ordinal))
                     // Case does not matter: "batchId" in a route or "INGESTION_BATCHES" in SQL is the same thing.
                     .Where(token => source.Contains(token, StringComparison.OrdinalIgnoreCase))
                     .Select(token => $"{relative} contains '{token}'"));
