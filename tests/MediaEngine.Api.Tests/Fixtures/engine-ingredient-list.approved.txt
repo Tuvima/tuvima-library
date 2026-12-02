@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1197 registrations
+# 1205 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -537,17 +537,25 @@ Singleton MediaEngine.Api.Services.View.IViewScopeResolver -> MediaEngine.Api.Se
 Singleton MediaEngine.Api.Services.View.IViewScopeStore -> MediaEngine.Api.Services.View.ViewScopePersistenceService
 Singleton MediaEngine.Api.Services.View.IViewSharedContributionQueue -> MediaEngine.Api.Services.View.ViewSharedContributionQueue
 Singleton MediaEngine.Api.Services.View.IViewSmartGalleryQueryService -> MediaEngine.Api.Services.View.ViewSmartGalleryQueryService
+Scoped    MediaEngine.Api.Services.View.ViewAssetListingService -> MediaEngine.Api.Services.View.ViewAssetListingService
 Scoped    MediaEngine.Api.Services.View.ViewDiscoveryService -> MediaEngine.Api.Services.View.ViewDiscoveryService
 Scoped    MediaEngine.Api.Services.View.ViewDocumentBulkService -> MediaEngine.Api.Services.View.ViewDocumentBulkService
 Singleton MediaEngine.Api.Services.View.ViewDocumentRuleService -> MediaEngine.Api.Services.View.ViewDocumentRuleService
+Scoped    MediaEngine.Api.Services.View.ViewGalleryService -> MediaEngine.Api.Services.View.ViewGalleryService
+Scoped    MediaEngine.Api.Services.View.ViewItemReadService -> MediaEngine.Api.Services.View.ViewItemReadService
+Scoped    MediaEngine.Api.Services.View.ViewItemStateService -> MediaEngine.Api.Services.View.ViewItemStateService
 Scoped    MediaEngine.Api.Services.View.ViewItemsEditService -> MediaEngine.Api.Services.View.ViewItemsEditService
+Scoped    MediaEngine.Api.Services.View.ViewLibraryCapacityService -> MediaEngine.Api.Services.View.ViewLibraryCapacityService
 Singleton MediaEngine.Api.Services.View.ViewOtherPeopleService -> MediaEngine.Api.Services.View.ViewOtherPeopleService
+Scoped    MediaEngine.Api.Services.View.ViewScopeService -> MediaEngine.Api.Services.View.ViewScopeService
 Scoped    MediaEngine.Api.Services.View.ViewSharedContributionService -> MediaEngine.Api.Services.View.ViewSharedContributionService
 Singleton MediaEngine.Api.Services.View.ViewSharedTransferService -> MediaEngine.Api.Services.View.ViewSharedTransferService
+Scoped    MediaEngine.Api.Services.View.ViewSourceAdminService -> MediaEngine.Api.Services.View.ViewSourceAdminService
 Singleton MediaEngine.Api.Services.View.ViewThumbnailService -> MediaEngine.Api.Services.View.ViewThumbnailService
 Scoped    MediaEngine.Api.Services.View.ViewTrashDeletionPlanner -> MediaEngine.Api.Services.View.ViewTrashDeletionPlanner
 Scoped    MediaEngine.Api.Services.View.ViewTrashDeletionService -> MediaEngine.Api.Services.View.ViewTrashDeletionService
 Singleton MediaEngine.Api.Services.View.ViewTrashRecoveryService -> MediaEngine.Api.Services.View.ViewTrashRecoveryService
+Scoped    MediaEngine.Api.Services.View.ViewUploadRequestService -> MediaEngine.Api.Services.View.ViewUploadRequestService
 Scoped    MediaEngine.Api.Services.Webhooks.ApplicationWebhookDispatcher -> MediaEngine.Api.Services.Webhooks.ApplicationWebhookDispatcher
 Scoped    MediaEngine.Api.Services.Webhooks.ApplicationWebhookService -> MediaEngine.Api.Services.Webhooks.ApplicationWebhookService
 Scoped    MediaEngine.Api.Services.Webhooks.ApplicationWebhookTestSender -> MediaEngine.Api.Services.Webhooks.ApplicationWebhookTestSender

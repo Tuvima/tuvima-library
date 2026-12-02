@@ -65,11 +65,10 @@ public sealed class ViewEndpointRouteTests
     [Fact]
     public void ScopeEndpointAuthorizesBeforeProvisioningAndResolvesAfterProvisioning()
     {
-        var endpoint = File.ReadAllText(Path.Combine(
-            FindRepoRoot(), "src", "MediaEngine.Api", "Endpoints", "ViewEndpoints.cs"));
-        var routeStart = endpoint.IndexOf("group.MapGet(\"/scopes\"", StringComparison.Ordinal);
-        var routeEnd = endpoint.IndexOf("group.MapGet(\"/preferences\"", routeStart, StringComparison.Ordinal);
-        var route = endpoint[routeStart..routeEnd];
+        // The route calls the scope service; the order of its steps is the service method's.
+        Assert.Contains("scopes.ResolveScopesAsync(", ViewSurfaceSource.Route(ViewSurfaceSource.Read("Endpoints/ViewEndpoints.cs"), "group.MapGet(\"/scopes\""), StringComparison.Ordinal);
+        var route = ViewSurfaceSource.Member(ViewSurfaceSource.Read("Services/View/ViewScopeService.cs"),
+            "public async Task<ViewOutcome<ViewScopeResolutionDto>> ResolveScopesAsync(");
 
         var permission = route.IndexOf("AuthorizePersonalScopeBootstrapAsync", StringComparison.Ordinal);
         var provision = route.IndexOf("EnsurePersonalSpaceAsync", StringComparison.Ordinal);
@@ -88,11 +87,9 @@ public sealed class ViewEndpointRouteTests
             root, "src", "MediaEngine.Api", "DependencyInjection", "ApiEndpointRouteBuilderExtensions.cs"));
         var hosted = File.ReadAllText(Path.Combine(
             root, "src", "MediaEngine.Api", "DependencyInjection", "TuvimaHostedServiceCollectionExtensions.cs"));
-        var endpointPath = Path.Combine(
-            root, "src", "MediaEngine.Api", "Endpoints", "ViewEndpoints.cs");
-        // The View routes are one partial class split over two files: the core surface and the organising routes.
-        var endpoint = File.ReadAllText(endpointPath)
-            + File.ReadAllText(Path.Combine(Path.GetDirectoryName(endpointPath)!, "ViewEndpoints.Organisation.cs"));
+        // The View routes are one partial class split over several files, and each calls a service in Services/View for its logic.
+        var endpoint = ViewSurfaceSource.Routes();
+        var surface = endpoint + ViewSurfaceSource.Services();
 
         Assert.Contains("app.MapViewEndpoints();", routes, StringComparison.Ordinal);
         Assert.DoesNotContain("MapPhotoEndpoints", routes, StringComparison.Ordinal);
@@ -110,8 +107,8 @@ public sealed class ViewEndpointRouteTests
         Assert.Contains("/galleries", endpoint, StringComparison.Ordinal);
         Assert.Contains("[FromBody] ViewGalleryItemsRequest request", endpoint, StringComparison.Ordinal);
         Assert.Contains("MapGet(\"/share-targets\"", endpoint, StringComparison.Ordinal);
-        Assert.Contains("GetGalleryShareTargetsAsync", endpoint, StringComparison.Ordinal);
-        Assert.Contains("TryValidateGalleryShares", endpoint, StringComparison.Ordinal);
+        Assert.Contains("GetGalleryShareTargetsAsync", surface, StringComparison.Ordinal);
+        Assert.Contains("TryValidateGalleryShares", surface, StringComparison.Ordinal);
         Assert.Contains("/admin/profiles/{profileId:guid}/sources", endpoint, StringComparison.Ordinal);
         Assert.Contains("/admin/profiles/{profileId:guid}/reconcile", endpoint, StringComparison.Ordinal);
         Assert.Contains("MapGet(\"/admin/shared/sources\"", endpoint, StringComparison.Ordinal);
@@ -122,28 +119,28 @@ public sealed class ViewEndpointRouteTests
         var scanRoute = endpoint.IndexOf("/admin/profiles/{profileId:guid}/reconcile", sourcesRoute, StringComparison.Ordinal);
         Assert.True(sourcesRoute >= 0 && scanRoute > sourcesRoute);
         Assert.Contains(".RequireEffectiveAdministrator();", endpoint[sourcesRoute..scanRoute], StringComparison.Ordinal);
-        Assert.DoesNotContain("RequireAnyRole", endpoint, StringComparison.Ordinal);
-        Assert.DoesNotContain("RequireAdmin", endpoint, StringComparison.Ordinal);
-        Assert.Contains("new ViewPersonalSpaceAdminReviewDto(profileId, null, [], [])", endpoint, StringComparison.Ordinal);
+        Assert.DoesNotContain("RequireAnyRole", surface, StringComparison.Ordinal);
+        Assert.DoesNotContain("RequireAdmin", surface, StringComparison.Ordinal);
+        Assert.Contains("new ViewPersonalSpaceAdminReviewDto(profileId, null, [], [])", surface, StringComparison.Ordinal);
         Assert.DoesNotContain("ClientDeviceId", endpoint[sourcesRoute..scanRoute], StringComparison.Ordinal);
-        Assert.DoesNotContain("Guid? profileId, HttpContext", endpoint, StringComparison.Ordinal);
-        Assert.DoesNotContain("/admin/libraries/", endpoint, StringComparison.Ordinal);
+        Assert.DoesNotContain("Guid? profileId, HttpContext", surface, StringComparison.Ordinal);
+        Assert.DoesNotContain("/admin/libraries/", surface, StringComparison.Ordinal);
         Assert.Contains("Guid? scopeProfileId", endpoint, StringComparison.Ordinal);
         Assert.DoesNotContain("MapGet(\"/libraries\"", endpoint, StringComparison.Ordinal);
         Assert.DoesNotContain("MapGet(\"/{libraryId:guid}\"", endpoint, StringComparison.Ordinal);
-        Assert.Contains("IViewRequestProfileContext", endpoint, StringComparison.Ordinal);
-        Assert.Contains("IViewResourceAuthorizationService", endpoint, StringComparison.Ordinal);
-        Assert.Contains(": ViewScopeRequest.Shared;", endpoint, StringComparison.Ordinal);
-        Assert.Contains("AuthorizeOwnedItemAsync", endpoint, StringComparison.Ordinal);
-        Assert.Contains("ViewThumbnailService thumbnails", endpoint, StringComparison.Ordinal);
-        Assert.Contains("thumbnails.GetOrCreateAsync", endpoint, StringComparison.Ordinal);
+        Assert.Contains("IViewRequestProfileContext", surface, StringComparison.Ordinal);
+        Assert.Contains("IViewResourceAuthorizationService", surface, StringComparison.Ordinal);
+        Assert.Contains(": ViewScopeRequest.Shared;", surface, StringComparison.Ordinal);
+        Assert.Contains("AuthorizeOwnedItemAsync", surface, StringComparison.Ordinal);
+        Assert.Contains("ViewThumbnailService thumbnails", surface, StringComparison.Ordinal);
+        Assert.Contains("thumbnails.GetOrCreateAsync", surface, StringComparison.Ordinal);
     }
 
     [Fact]
     public void AdministratorSourceRoutesRequireTheUnlockedAdministratorPolicy()
     {
-        var endpoint = File.ReadAllText(FindRepoRoot() +
-            @"/src/MediaEngine.Api/Endpoints/ViewEndpoints.cs");
+        // The administrator's source routes moved to their own route file; the Intake routes carry their own administrator rules.
+        var endpoint = ViewSurfaceSource.Read("Endpoints/ViewEndpoints.SourceAdmin.cs");
         var extensions = File.ReadAllText(FindRepoRoot() +
             @"/src/MediaEngine.Api/Security/RequestAuthorityServices.cs");
 
