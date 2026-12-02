@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1625; api=0; web-client=56
+# scopes: contracts=1629; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -15486,6 +15486,39 @@
   HoverStills: System.Boolean | json=hoverStills | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   HiddenReminderDismissed: System.Boolean | json=hiddenReminderDismissed | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
+[contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEventDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Id: System.String | json=id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Description: System.String | json=description | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"id":"sample","title":"sample","description":"sample"}
+
+[contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementPayload
+  kind=class | converter=default | number-handling=default | unmapped=default
+  SessionId: System.Guid | json=session_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Actor: System.String | json=actor | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Action: System.String | json=action | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Reason: System.String | json=reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Members: System.Collections.Generic.IReadOnlyList<System.String> | json=members | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  MemberCount: System.Int32 | json=member_count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Title: System.String | json=title | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=WhenWritingNull | converter=default | number-handling=default | extension-data=no
+  sample={"session_id":"11111111-2222-3333-4444-555555555555","actor":"sample","action":"sample","reason":"sample","members":[],"member_count":7,"title":"sample"}
+
+[contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementSettingsDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  AllOff: System.Boolean | json=allOff | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AllowTitles: System.Boolean | json=allowTitles | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Events: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEventDto> | json=events | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WebhookCount: System.Int32 | json=webhookCount | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"allOff":true,"allowTitles":true,"events":[],"webhookCount":7}
+
+[contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementSettingsUpdateDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  AllOff: System.Boolean? | json=allOff | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AllowTitles: System.Boolean? | json=allowTitles | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ApprovalHash: System.String | json=approvalHash | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"allOff":true,"allowTitles":true,"approvalHash":"sample"}
+
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherBandwidthEstimateDto
   kind=class | converter=default | number-handling=default | unmapped=default
   People: System.Int32 | json=people | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -15605,13 +15638,15 @@
   AllowInvites: System.Boolean | json=allowInvites | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   KidsMayJoin: System.Boolean | json=kidsMayJoin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   IsKidsProfile: System.Boolean | json=isKidsProfile | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"profileId":"11111111-2222-3333-4444-555555555555","allowInvites":true,"kidsMayJoin":true,"isKidsProfile":true}
+  AnnounceSessions: System.Boolean | json=announceSessions | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"profileId":"11111111-2222-3333-4444-555555555555","allowInvites":true,"kidsMayJoin":true,"isKidsProfile":true,"announceSessions":true}
 
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsUpdateDto
   kind=class | converter=default | number-handling=default | unmapped=default
   AllowInvites: System.Boolean? | json=allowInvites | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   KidsMayJoin: System.Boolean? | json=kidsMayJoin | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"allowInvites":true,"kidsMayJoin":true}
+  AnnounceSessions: System.Boolean? | json=announceSessions | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"allowInvites":true,"kidsMayJoin":true,"announceSessions":true}
 
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherStartRequestDto
   kind=class | converter=default | number-handling=default | unmapped=default

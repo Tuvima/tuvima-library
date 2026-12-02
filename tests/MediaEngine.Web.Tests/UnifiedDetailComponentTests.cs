@@ -844,7 +844,7 @@ public sealed class UnifiedDetailComponentTests
             BrowseShellSource.ReadAll(),
             ListenPageSource(),
             ReadSequenceMarkup(),
-            ReadSource("src/MediaEngine.Api/Services/Display/DisplayCardBuilder.cs"),
+            ReadSource("src/MediaEngine.Application/Display/DisplayCardBuilder.cs"),
             ReadSource("src/MediaEngine.Api/Services/ReadServices/UniversalSearchReadService.cs"),
             ReadSource("src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.CollectionBuilder.cs"));
 

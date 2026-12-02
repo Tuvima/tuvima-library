@@ -1,6 +1,5 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Library;

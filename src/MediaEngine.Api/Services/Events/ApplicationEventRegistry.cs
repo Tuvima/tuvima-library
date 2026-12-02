@@ -23,9 +23,13 @@ public sealed class ApplicationEventRegistry(IPermissionRegistry permissions)
     public static bool IsKnownType(string? eventType) =>
         eventType is not null && Array.Exists(Values, value => string.Equals(value.EventType, eventType, StringComparison.Ordinal));
 
-    /// <summary>True for the events that say what people watch, read and listen to (<c>playback.*</c>).</summary>
+    /// <summary>True for the events that say what people watch, read and listen to (<c>playback.*</c> and the Watch Together announcements).</summary>
     public static bool IsWatchActivity(string eventType) =>
-        eventType.StartsWith("playback.", StringComparison.Ordinal);
+        eventType.StartsWith("playback.", StringComparison.Ordinal) || IsWatchTogether(eventType);
+
+    /// <summary>True for the Watch Together announcements (<c>watch_together.*</c>).</summary>
+    public static bool IsWatchTogether(string eventType) =>
+        eventType.StartsWith(MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents.Prefix, StringComparison.Ordinal);
 
     public IReadOnlyList<string> ListAvailableTypes() =>
         Values.Where(value =>

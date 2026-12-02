@@ -48,6 +48,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
     private static readonly Dictionary<string, string> DirectProducers = new(StringComparer.Ordinal)
     {
         ["src/MediaEngine.Api/Services/Events/ApplicationEventProjectionPublisher.cs"] = "Drops path events by VaultPathClassifier; id events by the producer and the trigger.",
+        ["src/MediaEngine.Application/WatchTogether/WatchTogetherAnnouncementService.cs"] = "Watch Together announcements: the subject is a session id with no library, and the room's title is never a Vault item (CatalogueWatchTogetherTitleAccess refuses the Vault for the host, every joiner and every title change); a title is added only when the administrator allowed titles after the approval, and chat does not exist.",
         ["src/MediaEngine.Api/Services/Events/ApplicationEventProducer.cs"] = "Drops any draft whose library is a Vault library before it is stored.",
         ["src/MediaEngine.Storage/Playback/PlaybackTelemetryRepository.cs"] = "Playback of a Vault asset records no session and no event (checked by NotVaultAsset first).",
         ["src/MediaEngine.Api/Endpoints/PluginEndpoints.cs"] = "Publishes plugin job events with a fixed subject (a job name), never an item.",

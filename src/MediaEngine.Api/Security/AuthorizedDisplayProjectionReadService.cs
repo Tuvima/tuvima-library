@@ -1,7 +1,6 @@
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;

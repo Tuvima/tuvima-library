@@ -1,3 +1,4 @@
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -8,7 +9,8 @@ public sealed class WatchTogetherService(
     IWatchTogetherSessionService sessions,
     IWatchTogetherAccessService access,
     IWatchTogetherSettingsRepository settings,
-    IProfileRepository profiles) : IWatchTogetherService
+    IProfileRepository profiles,
+    IWatchTogetherAnnouncementSettingsSource announcements) : IWatchTogetherService
 {
     public async Task<WatchTogetherCall<WatchTogetherStartResultDto>> StartAsync(
         RequestAuthority caller, bool requestIsOutside, WatchTogetherStartRequestDto request, CancellationToken ct)
@@ -271,6 +273,33 @@ public sealed class WatchTogetherService(
             kidsMayJoin = wantKids;
         }
 
+        if (update.AnnounceSessions is { } wantAnnounced)
+        {
+            // Whether a Kid's sessions are announced to Notifications and webhooks is a parent's choice (spec v2 D18), like letting them join.
+            if (!profile.IsKidsProfile
+                || profileId == own
+                || caller.ActiveProfileIsRestricted
+                || !await MayManageAsync(caller, profileId, ct).ConfigureAwait(false))
+            {
+                return Fail<WatchTogetherSettingsDto>(
+                    WatchTogetherRefusals.KidNotAllowed,
+                    "Only a parent can change whether a Kid's profile's sessions are announced.",
+                    StatusCodes.Status403Forbidden);
+            }
+
+            var saved = await announcements.LoadAsync(ct).ConfigureAwait(false);
+            if (wantAnnounced)
+            {
+                saved.SilencedKidProfileIds.Remove(profileId);
+            }
+            else if (!saved.SilencedKidProfileIds.Contains(profileId))
+            {
+                saved.SilencedKidProfileIds.Add(profileId);
+            }
+
+            await announcements.SaveAsync(saved, ct).ConfigureAwait(false);
+        }
+
         await settings.SaveAsync(profileId, new WatchTogetherProfileSettings(allowInvites, kidsMayJoin), ct).ConfigureAwait(false);
         return await ReadSettingsAsync(profileId, ct).ConfigureAwait(false);
     }
@@ -290,6 +319,7 @@ public sealed class WatchTogetherService(
             AllowInvites = stored.AllowInvites,
             KidsMayJoin = stored.KidsMayJoin,
             IsKidsProfile = profile.IsKidsProfile,
+            AnnounceSessions = !(await announcements.LoadAsync(ct).ConfigureAwait(false)).IsSilenced(profileId),
         });
     }
 

@@ -1,6 +1,7 @@
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Taste;
 using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Processors;
 using MediaEngine.Processors.Contracts;

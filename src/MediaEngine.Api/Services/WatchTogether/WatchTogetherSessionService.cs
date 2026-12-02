@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Services;
 
@@ -11,9 +12,15 @@ namespace MediaEngine.Api.Services.WatchTogether;
 /// </summary>
 public sealed class WatchTogetherSessionService(
     IWatchTogetherPublisher publisher,
-    TimeProvider clock) : IWatchTogetherSessionService
+    TimeProvider clock,
+    IWatchTogetherAnnouncer announcer) : IWatchTogetherSessionService
 {
     private const int MaxInvitesPerRoom = 50;
+
+    /// <summary>A skip or speed change is announced to the outside at most this often per room; play and pause always are.</summary>
+    private static readonly TimeSpan QuietChangeAnnounceInterval = TimeSpan.FromSeconds(10);
+
+    private readonly IWatchTogetherAnnouncer _announcer = announcer;
 
     private readonly ConcurrentDictionary<Guid, WatchTogetherRoom> _rooms = new();
 
@@ -32,6 +39,7 @@ public sealed class WatchTogetherSessionService(
         _rooms[room.Id] = room;
         var snapshot = Snapshot(room, now);
         publisher.SessionChanged(snapshot);
+        Announce(WatchTogetherAnnouncementEvents.Started, host, snapshot);
         return WatchTogetherResult<WatchTogetherSessionDto>.Ok(snapshot);
     }
 
@@ -130,6 +138,7 @@ public sealed class WatchTogetherSessionService(
         if (added)
         {
             publisher.SessionChanged(snapshot);
+            Announce(WatchTogetherAnnouncementEvents.Joined, person, snapshot);
         }
 
         return WatchTogetherResult<WatchTogetherSessionDto>.Ok(snapshot);
@@ -166,6 +175,8 @@ public sealed class WatchTogetherSessionService(
         }
 
         WatchTogetherSessionDto snapshot;
+        WatchTogetherPerson actor;
+        string? announcedAction = null;
         lock (room.Gate)
         {
             if (room.Ended)
@@ -186,6 +197,7 @@ public sealed class WatchTogetherSessionService(
 
             var now = clock.GetUtcNow();
             member.LastSeen = now;
+            actor = member.Person;
             // A wait that already ran its 10 seconds is over before the command is applied.
             room.ExpireWait(now);
 
@@ -193,9 +205,11 @@ public sealed class WatchTogetherSessionService(
             {
                 case WatchTogetherControlActions.Pause:
                     room.Pause(member, now);
+                    announcedAction = WatchTogetherAnnouncedActions.Pause;
                     break;
                 case WatchTogetherControlActions.Play:
                     room.Play(member, now);
+                    announcedAction = WatchTogetherAnnouncedActions.Play;
                     break;
                 case WatchTogetherControlActions.Seek:
                     if (request.PositionSeconds is not { } position || !double.IsFinite(position) || position < 0)
@@ -204,6 +218,7 @@ public sealed class WatchTogetherSessionService(
                     }
 
                     room.Seek(member, position, now);
+                    announcedAction = QuietChangeDue(room, now) ? WatchTogetherAnnouncedActions.Seek : null;
                     break;
                 case WatchTogetherControlActions.Speed:
                     if (request.Rate is not { } rate || !PlaybackRatePolicy.IsValid(rate))
@@ -212,6 +227,7 @@ public sealed class WatchTogetherSessionService(
                     }
 
                     room.SetRate(member, rate, now);
+                    announcedAction = QuietChangeDue(room, now) ? WatchTogetherAnnouncedActions.Speed : null;
                     break;
                 default:
                     return WatchTogetherResult<WatchTogetherSessionDto>.Fail(WatchTogetherOutcome.Invalid);
@@ -221,6 +237,11 @@ public sealed class WatchTogetherSessionService(
         }
 
         publisher.SessionChanged(snapshot);
+        if (announcedAction is not null)
+        {
+            Announce(WatchTogetherAnnouncementEvents.PlaybackChanged, actor, snapshot, announcedAction);
+        }
+
         return WatchTogetherResult<WatchTogetherSessionDto>.Ok(snapshot);
     }
 
@@ -238,7 +259,9 @@ public sealed class WatchTogetherSessionService(
         }
 
         WatchTogetherSessionDto snapshot;
+        WatchTogetherPerson actorPerson;
         var removed = new List<(Guid ProfileId, WatchTogetherEndedDto Note)>();
+        var removedPeople = new List<WatchTogetherPerson>();
         lock (room.Gate)
         {
             if (room.Ended)
@@ -261,8 +284,9 @@ public sealed class WatchTogetherSessionService(
             var now = clock.GetUtcNow();
             foreach (var profileId in removeProfileIds.Where(id => id != actorProfileId))
             {
-                if (room.Find(profileId) is not null)
+                if (room.Find(profileId) is { } leaving)
                 {
+                    removedPeople.Add(leaving.Person);
                     room.RemoveMember(profileId, now);
                     removed.Add((profileId, new WatchTogetherEndedDto
                     {
@@ -274,6 +298,7 @@ public sealed class WatchTogetherSessionService(
             }
 
             actor.LastSeen = now;
+            actorPerson = actor.Person;
             room.ChangeTitle(actor, assetId, now, workId);
             snapshot = room.Snapshot(now);
         }
@@ -284,6 +309,12 @@ public sealed class WatchTogetherSessionService(
         }
 
         publisher.SessionChanged(snapshot);
+        foreach (var person in removedPeople)
+        {
+            Announce(WatchTogetherAnnouncementEvents.Left, person, snapshot);
+        }
+
+        Announce(WatchTogetherAnnouncementEvents.PlaybackChanged, actorPerson, snapshot, WatchTogetherAnnouncedActions.ChangeTitle);
         return WatchTogetherResult<WatchTogetherSessionDto>.Ok(snapshot);
     }
 
@@ -473,13 +504,17 @@ public sealed class WatchTogetherSessionService(
     {
         WatchTogetherSessionDto? snapshot = null;
         WatchTogetherEndedDto? ended = null;
+        WatchTogetherPerson leaver;
+        Guid assetId;
         lock (room.Gate)
         {
-            if (room.Ended || room.Find(profileId) is null)
+            if (room.Ended || room.Find(profileId) is not { } leaving)
             {
                 return false;
             }
 
+            leaver = leaving.Person;
+            assetId = room.AssetId;
             var now = clock.GetUtcNow();
             var endReason = room.RemoveMember(profileId, now);
             if (endReason is null)
@@ -514,11 +549,19 @@ public sealed class WatchTogetherSessionService(
         if (snapshot is not null)
         {
             publisher.SessionChanged(snapshot);
+            Announce(WatchTogetherAnnouncementEvents.Left, leaver, snapshot);
         }
 
         if (ended is not null)
         {
             publisher.SessionEnded(ended);
+            _announcer.Announce(new WatchTogetherAnnouncement(
+                WatchTogetherAnnouncementEvents.Ended,
+                ended.SessionId,
+                new WatchTogetherAnnouncedPerson(leaver.ProfileId, leaver.DisplayName),
+                [],
+                assetId,
+                Reason: ended.Reason));
         }
 
         return true;
@@ -534,6 +577,28 @@ public sealed class WatchTogetherSessionService(
             }
         }
     }
+
+    /// <summary>True when a skip or speed change may be announced now (and notes that it was), so a burst of skips is announced once.</summary>
+    private static bool QuietChangeDue(WatchTogetherRoom room, DateTimeOffset now)
+    {
+        if (room.LastQuietChangeAnnouncedAt is { } last && now - last < QuietChangeAnnounceInterval)
+        {
+            return false;
+        }
+
+        room.LastQuietChangeAnnouncedAt = now;
+        return true;
+    }
+
+    /// <summary>Hands the outside the news of one change. Names only: the room holds nothing else to say, and the announcer never throws.</summary>
+    private void Announce(string eventType, WatchTogetherPerson actor, WatchTogetherSessionDto snapshot, string? action = null) =>
+        _announcer.Announce(new WatchTogetherAnnouncement(
+            eventType,
+            snapshot.SessionId,
+            new WatchTogetherAnnouncedPerson(actor.ProfileId, actor.DisplayName),
+            [.. snapshot.Members.Select(member => new WatchTogetherAnnouncedPerson(member.ProfileId, member.DisplayName))],
+            snapshot.AssetId,
+            action));
 
     private WatchTogetherSessionDto Snapshot(WatchTogetherRoom room, DateTimeOffset now)
     {

@@ -7,9 +7,10 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Collections;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
@@ -119,7 +120,7 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         foreach (var source in new[]
                  {
                      "src/MediaEngine.Api/Endpoints/CollectionClientEndpoints.cs",
-                     "src/MediaEngine.Api/Services/ReadServices/UniverseClientReadService.cs",
+                     "src/MediaEngine.Application/ReadServices/UniverseClientReadService.cs",
                  })
         {
             var text = File.ReadAllText(Path.GetFullPath(Path.Combine(

@@ -5,8 +5,7 @@ using System.Text.Json.Nodes;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
@@ -211,7 +210,7 @@ public sealed class CollectionGroupNarrowingRouteTests : IDisposable
         builder.Services.AddSingleton<IUnmatchedAssetRepository, UnmatchedAssetRepository>();
         builder.Services.AddSingleton<ICollectionBrowseReadService>(provider => new CollectionBrowseReadService(
             provider.GetRequiredService<ICollectionRepository>(), _database, NullLogger<CollectionBrowseReadService>.Instance));
-        builder.Services.AddSingleton(new MediaEngine.Api.Services.Display.BrowseFolderScope(null!, null!));
+        builder.Services.AddSingleton(new MediaEngine.Application.Display.BrowseFolderScope(null!, null!));
         builder.Services.AddSingleton<DisplayWorkProjectionReader>();
         builder.Services.AddSingleton<IRawDisplayProjectionReadService, LiveProjection>();
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IVaultLibraryRepository>(new FixedVaultLibraries());

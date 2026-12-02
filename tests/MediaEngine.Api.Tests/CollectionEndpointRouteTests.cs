@@ -1,4 +1,5 @@
 using System.IO;
+using MediaEngine.Application.Display;
 
 namespace MediaEngine.Api.Tests;
 
@@ -32,7 +33,7 @@ public sealed class CollectionEndpointRouteTests
         // The routes are thin and the services they call hold the work; scan the routes, the services and the shaping helpers as one surface.
         var source =
             CollectionSurfaceSource.All()
-            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Collections/CollectionResponseFormatting.cs"));
+            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Collections/CollectionResponseFormatting.cs"));
         var browseReadServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionBrowseReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionBrowseReadRepository.cs"));
 
         var readServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionMediaLookupReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionMediaLookupReadRepository.cs"));
@@ -68,7 +69,7 @@ public sealed class CollectionEndpointRouteTests
         Assert.Contains("AS EarliestYear", browseReadServiceSource, StringComparison.Ordinal);
         Assert.Contains("AS LatestYear", browseReadServiceSource, StringComparison.Ordinal);
 
-        var accessPolicySource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Models/CollectionAccessPolicy.cs"));
+        var accessPolicySource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Collections/CollectionAccessPolicy.cs"));
         Assert.Contains("Smart", accessPolicySource, StringComparison.Ordinal);
         Assert.Contains("PlaylistFolder", accessPolicySource, StringComparison.Ordinal);
         Assert.Contains("CollectionOutcome.Forbidden(\"The active profile cannot edit this collection.\")", source, StringComparison.Ordinal);
@@ -160,7 +161,7 @@ public sealed class CollectionEndpointRouteTests
     {
         var source = CollectionSurfaceSource.Service("CollectionStreamUrls.cs");
 
-        Assert.Contains("using MediaEngine.Api.Services.Display;", source, StringComparison.Ordinal);
+        Assert.Contains("using MediaEngine.Application.Display;", source, StringComparison.Ordinal);
         Assert.Contains("DisplayArtworkUrlResolver.Resolve(value, assetId, streamKind, state)", source, StringComparison.Ordinal);
         Assert.Contains("SuppressExternalProviderArtworkUrl(value)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("return w.CanonicalValues\r\n            .FirstOrDefault(c =>\r\n                string.Equals(c.Key, MetadataFieldConstants.CoverUrl", source, StringComparison.Ordinal);
@@ -193,8 +194,8 @@ public sealed class CollectionEndpointRouteTests
     public void CollectionCatalog_ClassifiesCollectionsServerSide()
     {
         var endpointSource = CollectionSurfaceSource.All();
-        var catalogReadServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/CollectionCatalogReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionCatalogReadRepository.cs"));
-        var mapperSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Models/ManagedCollectionMapper.cs"));
+        var catalogReadServiceSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/CollectionCatalogReadService.cs")) + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Storage/ReadServices/CollectionCatalogReadRepository.cs"));
+        var mapperSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Collections/ManagedCollectionMapper.cs"));
         var source = endpointSource + catalogReadServiceSource + mapperSource;
         var dtoSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Collections/ManagedCollections.cs"));
 

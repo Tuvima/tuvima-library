@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MediaEngine.Application.Diagnostics;
 
 namespace MediaEngine.Api.Services;
 
