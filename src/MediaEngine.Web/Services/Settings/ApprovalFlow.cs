@@ -32,6 +32,7 @@ public sealed class ApprovalFlow(IAppDialogService dialogs)
             ApprovalKinds.ApplicationCredential => "Issue this key?",
             ApprovalKinds.Webhook => "Save this webhook?",
             ApprovalKinds.Application => "Change what these keys can do?",
+            ApprovalKinds.WatchTogetherTitles => "Show titles in Watch together announcements?",
             _ => $"Turn on {preview.Title}?",
         };
     }

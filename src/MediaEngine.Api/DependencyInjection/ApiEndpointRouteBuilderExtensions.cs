@@ -45,6 +45,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapEditorBookmarkEndpoints();
         app.MapCompanionEndpoints();
         app.MapWatchTogetherEndpoints();
+        app.MapWatchTogetherAnnouncementEndpoints();
         app.MapReadEndpoints();
         app.MapReaderEndpoints();
         app.MapIngestionEndpoints();
@@ -102,6 +103,8 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapBackupDestinationEndpoints();
         app.MapLiveTvEndpoints();
         app.MapLiveTvChannelEndpoints();
+        app.MapLiveTvStreamEndpoints();
+        app.MapLiveTvRecordingEndpoints();
         app.MapPluginHostEndpoints();
         app.MapPluginPageEndpoints();
         app.MapApprovalEndpoints();

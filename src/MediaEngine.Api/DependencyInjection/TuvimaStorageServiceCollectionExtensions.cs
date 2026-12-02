@@ -278,6 +278,7 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IProfileExtrasRepository, ProfileExtrasRepository>();
         services.AddSingleton<IWeeklyDigestRepository, WeeklyDigestRepository>();
         services.AddSingleton<IWatchTogetherSettingsRepository, WatchTogetherSettingsRepository>();
+        services.AddSingleton<IWatchTogetherTitleReadRepository, WatchTogetherTitleReadRepository>();
         services.AddSingleton<ITasteOverrideRepository, TasteOverrideRepository>();
         services.TryAddSingleton<IIngestionQueueProgressRepository, IngestionQueueProgressRepository>();
         services.AddSingleton<IFolderOrganiseLogRepository, FolderOrganiseLogRepository>();

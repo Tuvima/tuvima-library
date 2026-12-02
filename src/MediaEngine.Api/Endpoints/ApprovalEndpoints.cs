@@ -45,7 +45,7 @@ internal static class ApprovalEndpoints
             return ApiErrors.BadRequest("Give both kind and item_id.");
         }
 
-        if (kind is not (ApprovalKinds.Plugin or ApprovalKinds.ApplicationCredential or ApprovalKinds.Application or ApprovalKinds.Webhook))
+        if (kind is not (ApprovalKinds.Plugin or ApprovalKinds.ApplicationCredential or ApprovalKinds.Application or ApprovalKinds.Webhook or ApprovalKinds.WatchTogetherTitles))
         {
             return ApiErrors.BadRequest($"Unknown kind '{kind}'.");
         }

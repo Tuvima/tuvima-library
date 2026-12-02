@@ -56,6 +56,9 @@ internal sealed class WatchTogetherRoom
     public DateTimeOffset WaitingSince { get; private set; }
     public WatchTogetherLastActionDto? LastAction { get; private set; }
 
+    /// <summary>When a skip or speed change was last announced to the outside, so a burst of skips is announced once (spec v2 D14).</summary>
+    public DateTimeOffset? LastQuietChangeAnnouncedAt { get; set; }
+
     public IReadOnlyList<Member> Members => _members;
     public IReadOnlyCollection<Invite> Invites => _invites.Values;
 

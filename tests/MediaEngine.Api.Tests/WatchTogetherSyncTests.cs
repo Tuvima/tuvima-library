@@ -76,7 +76,7 @@ public sealed class WatchTogetherSyncTests
         {
             Clock = new WatchTogetherClock(new DateTimeOffset(2026, 12, 1, 20, 0, 0, TimeSpan.Zero));
             Publisher = new SpyWatchTogetherPublisher();
-            Sessions = new WatchTogetherSessionService(Publisher, Clock);
+            Sessions = new WatchTogetherSessionService(Publisher, Clock, MediaEngine.Application.WatchTogether.NullWatchTogetherAnnouncer.Instance);
             Players = skews.Select((skew, index) => new FakePlayer(WatchTogetherPeople.Person($"Person {index}"), skew)).ToList();
             var created = Sessions.Create(Players[0].Person, Asset, hostOnlyControl: false).Value!;
             SessionId = created.SessionId;

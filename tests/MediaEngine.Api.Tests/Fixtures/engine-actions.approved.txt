@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1110 actions
+# 1130 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -49,7 +49,10 @@ DELETE	/collections/{id:guid}/set	DenyAnonymousAuthorization + AdministratorOrAp
 DELETE	/imports/uploads/{uploadId:guid}	policy administrator	-
 DELETE	/library/editor-subjects/things/{id:guid}	policy administrator	-
 DELETE	/library/items/recycle-bin/{id:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+DELETE	/livetv/recording-rules/{ruleId:guid}	policy authenticated_user	-
+DELETE	/livetv/recordings/{recordingId:guid}	policy authenticated_user	-
 DELETE	/livetv/sources/{sourceId:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+DELETE	/livetv/streams/{streamId:guid}	policy authenticated_user	-
 DELETE	/metadata/artwork/{variantId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 DELETE	/notifications/channels/{channelId}	policy administrator	-
 DELETE	/plugins/{pluginId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
@@ -220,6 +223,7 @@ GET	/api/v1/view/people/{key}/items	policy authenticated_user + policy authentic
 GET	/api/v1/view/places	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/places/{key}/items	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/timeline	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/watch-together/announcements/	policy administrator	-
 GET	/api/v1/watch-together/estimate	policy authenticated_user	-
 GET	/api/v1/watch-together/invitees	policy authenticated_user	-
 GET	/api/v1/watch-together/invites	policy authenticated_user	-
@@ -323,12 +327,20 @@ GET	/library/unmatched/libraries/{libraryId}	policy administrator	-
 GET	/library/works	policy authenticated_user	-
 GET	/livetv/channels	policy authenticated_user	-
 GET	/livetv/guide/now-next	policy authenticated_user	-
+GET	/livetv/recording-permissions	policy administrator	-
+GET	/livetv/recording-rules	policy authenticated_user	-
+GET	/livetv/recording-settings	policy administrator	-
+GET	/livetv/recordings	policy authenticated_user	-
+GET	/livetv/recordings/shows	policy authenticated_user	-
+GET	/livetv/recordings/summary	policy authenticated_user	-
 GET	/livetv/sources	policy administrator	-
 GET	/livetv/sources/{sourceId:guid}	policy administrator	-
 GET	/livetv/sources/{sourceId:guid}/channels	policy administrator	-
 GET	/livetv/sources/{sourceId:guid}/groups	policy administrator	-
 GET	/livetv/sources/{sourceId:guid}/unmatched	policy administrator	-
 GET	/livetv/status	policy authenticated_user	-
+GET	/livetv/streams/{streamId:guid}	policy authenticated_user	-
+GET	/livetv/tuners	policy authenticated_user	-
 GET	/livetv/usb-tuners	policy administrator	-
 GET	/logs/retention	policy administrator	-
 GET	/logs/technical	policy administrator	-
@@ -771,8 +783,12 @@ POST	/library/unmatched/items/{assetId:guid}/retry	policy administrator	-
 POST	/library/unmatched/items/{assetId:guid}/unkeep	policy administrator	-
 POST	/library/unmatched/libraries/{libraryId}/keep	policy administrator	-
 POST	/library/unmatched/libraries/{libraryId}/retry	policy administrator	-
+POST	/livetv/recordings	policy authenticated_user	-
+POST	/livetv/recordings/now	policy authenticated_user	-
 POST	/livetv/sources/iptv	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/livetv/sources/{sourceId:guid}/refresh	policy administrator	-
+POST	/livetv/streams	policy authenticated_user	-
+POST	/livetv/streams/{streamId:guid}/keepalive	policy authenticated_user	-
 POST	/livetv/tuners/confirm	policy administrator	-
 POST	/livetv/tuners/discover	policy administrator	-
 POST	/logs/export	policy administrator	-
@@ -1003,6 +1019,7 @@ PUT	/api/v1/vault/images/galleries/{galleryId:guid}	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/favorite	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/tags	policy authenticated_user	-
 PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+PUT	/api/v1/watch-together/announcements/	policy administrator	-
 PUT	/api/v1/watch-together/settings/{profileId:guid}	policy authenticated_user	-
 PUT	/auth/profiles/{profileId:guid}/pin	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 PUT	/backup/settings	policy administrator	-
@@ -1028,6 +1045,9 @@ PUT	/library/items/{entityId:guid}/preferences	DenyAnonymousAuthorization + Admi
 PUT	/library/items/{entityId:guid}/video-order	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/library/items/{entityId:guid}/video-series	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/livetv/channels	policy administrator	-
+PUT	/livetv/recording-permissions/{profileId:guid}	policy administrator	-
+PUT	/livetv/recording-rules/{ruleId:guid}	policy authenticated_user	-
+PUT	/livetv/recording-settings	policy administrator	-
 PUT	/livetv/sources/{sourceId:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/livetv/sources/{sourceId:guid}/channels/order	policy administrator	-
 PUT	/livetv/sources/{sourceId:guid}/groups	policy administrator	-

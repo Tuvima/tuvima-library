@@ -4,7 +4,8 @@ namespace MediaEngine.Domain.Contracts;
 /// <param name="EventId">An id from the notification catalogue, e.g. <c>backup.failed</c>.</param>
 /// <param name="Subject">What it was about (a plugin name, a tool name), used to fold repeats together. May be empty.</param>
 /// <param name="Detail">One or two plain sentences for the Dashboard inbox. Never a secret, a token or a file path outside the Library.</param>
-public sealed record NotificationRequest(string EventId, string Subject = "", string Detail = "");
+/// <param name="DetailMayLeave">True when the raiser already decided that <paramref name="Detail"/> is fit to leave the computer as it is (for example a Watch Together announcement, which holds only display names and a title only when the administrator allowed it). Channels then send it instead of the generic line even when the channel's own "include details" choice is off. Everything else leaves as the generic title only.</param>
+public sealed record NotificationRequest(string EventId, string Subject = "", string Detail = "", bool DetailMayLeave = false);
 
 /// <summary>
 /// Hands something that happened to the notification service. Fire and forget: it returns at once, never throws, and never
