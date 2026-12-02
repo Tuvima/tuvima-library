@@ -1,6 +1,6 @@
 # Spec: Tools become a tab of System
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-02 · **Related docs:** [Settings and setup simplified](settings-and-setup-simplified.md) · [Mobile versions of films](mobile-versions-of-films.md) · [Playback path](playback-path.md) · [Plugins v5](plugins-and-integrations-v6.md) · [Mock-ups](../design/mockups/tools-review.html)
+> **Status:** Built · **Version:** 1 · **Last updated:** 2026-12-02 · **Related docs:** [Settings and setup simplified](settings-and-setup-simplified.md) · [Mobile versions of films](mobile-versions-of-films.md) · [Playback path](playback-path.md) · [Plugins v5](plugins-and-integrations-v6.md) · [Mock-ups](../design/mockups/tools-review.html)
 
 ## Goal
 One clear place to see whether this computer and the programs Library needs are ready, the same in Settings and in first-run setup, with each feature's settings living in exactly one place.

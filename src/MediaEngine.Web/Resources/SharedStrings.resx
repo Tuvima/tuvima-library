@@ -6533,9 +6533,6 @@
   <data name="TemporaryPasswordShare_CopyPassword" xml:space="preserve">
     <value>Copy password</value>
   </data>
-  <data name="ToolsRequirementsTab_SomethingTheLibraryNeedsIsn" xml:space="preserve">
-    <value>Something the Library needs isn't ready. Files that need it wait until it is.</value>
-  </data>
   <data name="ToolsRequirementsTab_CheckingTools" xml:space="preserve">
     <value>Checking tools</value>
   </data>
@@ -6545,23 +6542,11 @@
   <data name="ToolsRequirementsTab_CouldNotCheckTheTools" xml:space="preserve">
     <value>Could not check the tools</value>
   </data>
-  <data name="ToolsRequirementsTab_TheLibraryCouldNotGet" xml:space="preserve">
-    <value>The Library could not get the tools list from the server. Check that the server is online, then try again.</value>
-  </data>
   <data name="Common_Tools" xml:space="preserve">
     <value>Tools</value>
   </data>
-  <data name="ToolsRequirementsTab_OutsideProgramsTheLibraryUses" xml:space="preserve">
-    <value>Outside programs the Library uses to read and prepare your media.</value>
-  </data>
   <data name="Common_RunInstaller" xml:space="preserve">
     <value>Run installer</value>
-  </data>
-  <data name="ToolsRequirementsTab_LocalAIModels" xml:space="preserve">
-    <value>Local AI models</value>
-  </data>
-  <data name="ToolsRequirementsTab_ModelFilesForTheOptional" xml:space="preserve">
-    <value>Model files for the optional local AI features are looked after on the Local AI page. They are downloaded only when you ask.</value>
   </data>
   <data name="ViewKindAccessSettings_LoadingWhoCanSee" xml:space="preserve">
     <value>Loading who can see {0}…</value>
@@ -7008,7 +6993,7 @@
     <value>Downloading</value>
   </data>
   <data name="ToolRequirementRow_StatusBroken" xml:space="preserve">
-    <value>Broken</value>
+    <value>Needs a fix</value>
   </data>
   <data name="ToolRequirementRow_NoAction" xml:space="preserve">
     <value>Nothing to do</value>
@@ -7030,21 +7015,6 @@
   </data>
   <data name="ToolRequirementRow_Describes_ai_runtime" xml:space="preserve">
     <value>Runs the optional local AI features</value>
-  </data>
-  <data name="ToolsSummaryLine_DetectedOne" xml:space="preserve">
-    <value>1 tool detected</value>
-  </data>
-  <data name="ToolsSummaryLine_DetectedMany" xml:space="preserve">
-    <value>{0} tools detected</value>
-  </data>
-  <data name="ToolsSummaryLine_Ready" xml:space="preserve">
-    <value>{0} ready</value>
-  </data>
-  <data name="ToolsSummaryLine_NeedsSetupOne" xml:space="preserve">
-    <value>1 needs setup</value>
-  </data>
-  <data name="ToolsSummaryLine_NeedsSetupMany" xml:space="preserve">
-    <value>{0} need setup</value>
   </data>
   <data name="AdaptationTree_AdaptationTree" xml:space="preserve">
     <value>Adaptation Tree</value>
@@ -8051,9 +8021,6 @@
   <data name="ViewAccessTab_SharingAndAccess" xml:space="preserve">
     <value>Sharing &amp; Access</value>
   </data>
-  <data name="ToolsRequirementsTab_OpenModelsAndHardware" xml:space="preserve">
-    <value>Open Models &amp; Hardware</value>
-  </data>
   <data name="ExtraViewerPage_Extra" xml:space="preserve">
     <value>Extra</value>
   </data>
@@ -8635,9 +8602,6 @@
   </data>
   <data name="EditorPopover_EditingItem" xml:space="preserve">
     <value>Editing: {0}</value>
-  </data>
-  <data name="ToolsSummaryLine_Downloading" xml:space="preserve">
-    <value>{0} downloading</value>
   </data>
   <data name="SetupIntro_Tagline" xml:space="preserve">
     <value>One library. Every story.</value>
@@ -13007,14 +12971,8 @@
   <data name="SetupVaultOffer_TurnOffInSettings" xml:space="preserve">
     <value>You can turn the Vault off later in Settings.</value>
   </data>
-  <data name="SetupToolsStage_LocalAIName" xml:space="preserve">
-    <value>Local AI</value>
-  </data>
   <data name="SetupToolsStage_LocalAIDetail" xml:space="preserve">
     <value>Set up later in Settings, Local AI</value>
-  </data>
-  <data name="SetupToolsStage_LocalAILater" xml:space="preserve">
-    <value>Later</value>
   </data>
   <data name="SetupMetadataStage_CouldNotLoadTitle" xml:space="preserve">
     <value>Could not load the sources</value>
@@ -14558,29 +14516,8 @@
   <data name="SetupCapacity_Running" xml:space="preserve">
     <value>Benchmarking this computer…</value>
   </data>
-  <data name="SetupCapacity_RowTitle" xml:space="preserve">
-    <value>Videos at once</value>
-  </data>
-  <data name="SetupCapacity_RowLineOne" xml:space="preserve">
-    <value>This computer can prepare 1 video at a time. You can change this in Settings.</value>
-  </data>
-  <data name="SetupCapacity_RowLineMany" xml:space="preserve">
-    <value>This computer can prepare {0} videos at the same time without falling behind. You can change this in Settings.</value>
-  </data>
-  <data name="SetupCapacity_RowNotMeasured" xml:space="preserve">
-    <value>Not measured, so Library prepares 1 video at a time. Check again from Settings later.</value>
-  </data>
-  <data name="SetupCapacity_BadgeMeasured" xml:space="preserve">
-    <value>Measured</value>
-  </data>
-  <data name="SetupCapacity_BadgeDefault" xml:space="preserve">
-    <value>Default</value>
-  </data>
   <data name="GraphicsHardware_Title" xml:space="preserve">
     <value>Graphics hardware</value>
-  </data>
-  <data name="GraphicsHardware_Helper" xml:space="preserve">
-    <value>What the Engine found and whether it works.</value>
   </data>
   <data name="GraphicsHardware_BadgeWorking" xml:space="preserve">
     <value>Working</value>
@@ -14629,30 +14566,6 @@
   </data>
   <data name="GraphicsHardware_Unavailable" xml:space="preserve">
     <value>FFmpeg is not ready yet, so the graphics hardware could not be tested.</value>
-  </data>
-  <data name="GraphicsHardware_TestButton" xml:space="preserve">
-    <value>Test hardware</value>
-  </data>
-  <data name="GraphicsHardware_TestAgain" xml:space="preserve">
-    <value>Test again</value>
-  </data>
-  <data name="GraphicsHardware_Testing" xml:space="preserve">
-    <value>Testing…</value>
-  </data>
-  <data name="GraphicsHardware_OpenTools" xml:space="preserve">
-    <value>Open Tools</value>
-  </data>
-  <data name="GraphicsHardware_ShowDetails" xml:space="preserve">
-    <value>Show details</value>
-  </data>
-  <data name="GraphicsHardware_HideDetails" xml:space="preserve">
-    <value>Hide details</value>
-  </data>
-  <data name="GraphicsHardware_TestCouldNotRun" xml:space="preserve">
-    <value>The test could not run. Check that the Engine is running, then try again.</value>
-  </data>
-  <data name="GraphicsHardware_Unreachable" xml:space="preserve">
-    <value>The Engine could not be reached, so the graphics hardware answer is unavailable.</value>
   </data>
   <data name="GraphicsHardware_SetupNone" xml:space="preserve">
     <value>No graphics encoding found · Library will use the processor</value>
@@ -14883,7 +14796,7 @@
     <value>Use this</value>
   </data>
   <data name="CapacityPanel_Title" xml:space="preserve">
-    <value>Computer capacity</value>
+    <value>Graphics and speed</value>
   </data>
   <data name="CapacityPanel_Tested" xml:space="preserve">
     <value>Last tested {0}</value>
@@ -14904,10 +14817,10 @@
     <value>Faster than real time</value>
   </data>
   <data name="CapacityPanel_RunAgain" xml:space="preserve">
-    <value>Run again</value>
+    <value>Test this computer again</value>
   </data>
   <data name="CapacityPanel_RunTest" xml:space="preserve">
-    <value>Run test</value>
+    <value>Test this computer</value>
   </data>
   <data name="CapacityPanel_Testing" xml:space="preserve">
     <value>Testing…</value>
@@ -17572,5 +17485,71 @@
   </data>
   <data name="InternetRadio_PlayerNote" xml:space="preserve">
     <value>Stations open in their own tab for now. Playing them in the Library player comes later.</value>
+  </data>
+  <data name="ToolsStatus_NeedsFixOne" xml:space="preserve">
+    <value>1 needs a fix</value>
+  </data>
+  <data name="ToolsStatus_NeedsFixMany" xml:space="preserve">
+    <value>{0} need a fix</value>
+  </data>
+  <data name="ToolsStatus_Downloading" xml:space="preserve">
+    <value>Downloading {0}</value>
+  </data>
+  <data name="ToolsStatus_AllReady" xml:space="preserve">
+    <value>All ready</value>
+  </data>
+  <data name="ToolsStatus_CheckedJustNow" xml:space="preserve">
+    <value>Checked just now</value>
+  </data>
+  <data name="ToolsStatus_Checked" xml:space="preserve">
+    <value>Checked {0}</value>
+  </data>
+  <data name="ToolsFeature_Manage" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="Tools_ThisComputerTitle" xml:space="preserve">
+    <value>This computer</value>
+  </data>
+  <data name="Tools_ProgramsTitle" xml:space="preserve">
+    <value>Programs</value>
+  </data>
+  <data name="Tools_ProgramsHelper" xml:space="preserve">
+    <value>Outside programs Library uses. Library can fetch the ones it needs.</value>
+  </data>
+  <data name="Tools_FeaturesTitle" xml:space="preserve">
+    <value>Features</value>
+  </data>
+  <data name="Tools_FeaturesHelper" xml:space="preserve">
+    <value>Things Library does for you that depend on the programs above.</value>
+  </data>
+  <data name="Tools_LocalAiName" xml:space="preserve">
+    <value>Local AI</value>
+  </data>
+  <data name="Tools_LocalAiLine" xml:space="preserve">
+    <value>Optional. Face matching and smarter search, on this computer</value>
+  </data>
+  <data name="Tools_StatusOn" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Tools_StatusOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Tools_StatusLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="Tools_SeeHealth" xml:space="preserve">
+    <value>Processor, memory and storage: see</value>
+  </data>
+  <data name="Tools_SeeHealthLink" xml:space="preserve">
+    <value>Health</value>
+  </data>
+  <data name="Tools_PlaybackPointer" xml:space="preserve">
+    <value>Your graphics card and how fast this computer converts video are on</value>
+  </data>
+  <data name="Tools_PlaybackPointerLink" xml:space="preserve">
+    <value>System > Tools</value>
+  </data>
+  <data name="Tools_CheckFailed" xml:space="preserve">
+    <value>Library could not check the tools. Check that the server is online, then try again.</value>
   </data>
 </root>

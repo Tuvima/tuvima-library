@@ -16,3 +16,10 @@
 .setup-tools__later > div { display: grid; min-width: 0; gap: 4px; }
 .setup-tools__later > div > strong { color: var(--tl-text-primary); font-weight: 600; }
 .setup-tools__later > div > span { color: var(--tl-text-muted); line-height: 1.45; }
+
+.setup-tools__heading {
+    margin: 8px 0 0;
+    color: var(--tl-text-primary);
+    font-size: var(--tl-type-heading-size);
+    font-weight: 600;
+}

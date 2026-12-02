@@ -100,7 +100,7 @@ public sealed class IngestionQueueProgressDisplayTests : LiveLibraryTestContext
 
         Assert.Equal("Waiting for media tools · 30 files are waiting", StatusText(cut));
         var link = cut.Find(".libs-status a");
-        Assert.Equal("/settings/tools", link.GetAttribute("href"));
+        Assert.Equal("/settings/system/tools", link.GetAttribute("href"));
         Assert.Contains("Tools and requirements", link.TextContent, StringComparison.Ordinal);
         Assert.Contains("is-waiting", cut.Find(".libs-status__text").ClassList);
     }

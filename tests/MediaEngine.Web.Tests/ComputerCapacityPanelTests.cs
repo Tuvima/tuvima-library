@@ -25,6 +25,8 @@ public sealed class ComputerCapacityPanelTests : AsyncBunitContext
     private int _runs;
     private readonly DeviceContextService _device;
 
+    private int _hardwareRuns;
+
     public ComputerCapacityPanelTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -39,6 +41,11 @@ public sealed class ComputerCapacityPanelTests : AsyncBunitContext
                 CardName = "NVIDIA GeForce RTX 5080",
                 Accelerator = "NVIDIA NVENC",
             }));
+            stub.SetHandler(nameof(IEngineApiClient.TestPlaybackHardwareAsync), _ =>
+            {
+                _hardwareRuns++;
+                return Task.FromResult<GraphicsHardwareDto?>(new GraphicsHardwareDto { Outcome = GraphicsHardwareOutcomes.Works, CardName = "NVIDIA GeForce RTX 5080", Accelerator = "NVIDIA NVENC" });
+            });
             stub.SetHandler(nameof(IEngineApiClient.TestPlaybackCapacityAsync), _ =>
             {
                 _runs++;
@@ -85,7 +92,7 @@ public sealed class ComputerCapacityPanelTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.Equal("87", cut.Find("[data-testid=capacity-score]").TextContent.Trim()));
         Assert.Equal("87 100", cut.Find("[data-testid=capacity-gauge-fill]").GetAttribute("stroke-dasharray"));
         Assert.Equal("Score 87 out of 100", cut.Find("[data-testid=capacity-gauge]").GetAttribute("aria-label"));
-        Assert.Equal("Computer capacity", cut.Find("#computer-capacity-title").TextContent.Trim());
+        Assert.Equal("Graphics and speed", cut.Find("#computer-capacity-title").TextContent.Trim());
         Assert.Equal("NVIDIA GeForce RTX 5080 · encoding works", cut.Find("[data-testid=capacity-hardware]").TextContent.Trim());
         Assert.Equal(
             $"Last tested {TestedAt.ToLocalTime().ToString("MMM d, h:mm tt", CultureInfo.CurrentCulture)}",
@@ -93,7 +100,7 @@ public sealed class ComputerCapacityPanelTests : AsyncBunitContext
         Assert.Equal("Video streams at once4", Compact(cut.Find("[data-testid=capacity-streams]").TextContent));
         Assert.Equal("4K conversions at once2", Compact(cut.Find("[data-testid=capacity-four-k]").TextContent));
         Assert.Equal("Faster than real time12×", Compact(cut.Find("[data-testid=capacity-speed]").TextContent));
-        Assert.Equal("Run again", cut.Find("[data-testid=capacity-run]").TextContent.Trim());
+        Assert.Equal("Test this computer again", cut.Find("[data-testid=capacity-run]").TextContent.Trim());
     }
 
     [Fact]
@@ -107,7 +114,7 @@ public sealed class ComputerCapacityPanelTests : AsyncBunitContext
         Assert.Equal("–", cut.Find("[data-testid=capacity-score]").TextContent.Trim());
         Assert.Equal("0 100", cut.Find("[data-testid=capacity-gauge-fill]").GetAttribute("stroke-dasharray"));
         Assert.Equal("Video streams at once–", Compact(cut.Find("[data-testid=capacity-streams]").TextContent));
-        Assert.Equal("Run test", cut.Find("[data-testid=capacity-run]").TextContent.Trim());
+        Assert.Equal("Test this computer", cut.Find("[data-testid=capacity-run]").TextContent.Trim());
     }
 
     [Fact]
@@ -123,7 +130,9 @@ public sealed class ComputerCapacityPanelTests : AsyncBunitContext
         cut.Find("[data-testid=capacity-run]").Click();
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=capacity-running]")));
+        // One button runs both checks (spec system-tools-tab D2).
         Assert.Equal(1, _runs);
+        Assert.Equal(1, _hardwareRuns);
         Assert.Contains("Testing", cut.Find("[data-testid=capacity-run]").TextContent, StringComparison.Ordinal);
 
         gate.SetResult(Measured(score: 93, streams: 6, fourK: 3, speed: 14));

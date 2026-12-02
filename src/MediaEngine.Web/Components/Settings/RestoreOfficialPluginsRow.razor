@@ -5,7 +5,7 @@
 @inject IAppDialogService DialogService
 @inject IStringLocalizer<SharedStrings> L
 
-@* Restore official plugins (Plugins and Integrations screens v5 D57): a quiet row on Settings > Tools, for administrators only. It is
+@* Restore official plugins (Plugins and Integrations screens v5 D57): a quiet row at the foot of Settings > Plugins, for administrators only. It is
    not on the Plugins tiles. The button opens a short dialog that lists each Tuvima plugin file that is missing, damaged or edited. *@
 @if (Session.Authority?.EffectiveAdministrator == true)
 {

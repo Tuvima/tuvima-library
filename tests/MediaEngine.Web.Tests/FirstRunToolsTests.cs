@@ -158,8 +158,8 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
                 Tool("tesseract", "Tesseract", requirement: ToolRequirementLevels.Optional, state: ToolRequirementStates.Ready),
                 Tool("exiftool", "ExifTool", requirement: ToolRequirementLevels.Optional, state: ToolRequirementStates.Ready)))));
 
-        Assert.Equal(3, cut.FindAll("[data-testid=setup-tools] article").Count);
-        Assert.All(cut.FindAll("[data-testid=setup-tools] article"), row => Assert.Equal(ToolRequirementStates.Ready, row.GetAttribute("data-state")));
+        Assert.Equal(3, cut.FindAll("[data-testid=setup-tools] article.tool-row").Count);
+        Assert.All(cut.FindAll("[data-testid=setup-tools] article.tool-row"), row => Assert.Equal(ToolRequirementStates.Ready, row.GetAttribute("data-state")));
         Assert.Empty(cut.FindAll("input[type=checkbox]"));
         Assert.Contains(cut.FindAll("button"), button => button.TextContent.Contains("Continue", StringComparison.Ordinal));
     }
@@ -188,7 +188,7 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
     [InlineData(ToolRequirementStates.Missing, "Not installed", "Install")]
     [InlineData(ToolRequirementStates.Downloading, "Downloading 30%", "Cancel")]
     [InlineData(ToolRequirementStates.InstallerReady, "Not installed", "Run installer")]
-    [InlineData(ToolRequirementStates.Problem, "Broken", "Install")]
+    [InlineData(ToolRequirementStates.Problem, "Needs a fix", "Install")]
     public void ToolRow_ForEachState_DrawsTheStatusAndTheActionInTheirOwnColumns(string state, string status, string? action)
     {
         var tool = Tool("tesseract", "Tesseract", requirement: ToolRequirementLevels.Optional, state: state, percent: 30, canInstall: true) with { Version = "5.3" };
@@ -229,7 +229,7 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
     }
 
     [Fact]
-    public void ToolsSummaryLine_CountsMatchTheRows()
+    public void ToolsStatusLine_SaysAllReadyNeedsAFixOrDownloading_FromTheSameRows()
     {
         var rows = new[]
         {
@@ -240,15 +240,19 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
             Tool("image_engine", "Image engine", state: ToolRequirementStates.Ready),
         };
 
-        var cut = Render<Components.Shared.Tools.ToolsSummaryLine>(parameters => parameters.Add(p => p.Tools, rows));
+        var cut = Render<Components.Shared.Tools.ToolsStatusLine>(parameters => parameters.Add(p => p.Tools, rows));
 
-        Assert.Equal("5 tools detected · 4 ready · 1 needs setup", cut.Find("[data-testid=tools-summary]").TextContent.Trim());
+        Assert.Equal("1 needs a fix", cut.Find(".tools-status__chip").TextContent.Trim());
 
-        var allReady = Render<Components.Shared.Tools.ToolsSummaryLine>(parameters => parameters.Add(p => p.Tools, rows.Where(row => row.State == ToolRequirementStates.Ready).ToList()));
-        Assert.Equal("4 tools detected · 4 ready", allReady.Find("[data-testid=tools-summary]").TextContent.Trim());
+        var allReady = Render<Components.Shared.Tools.ToolsStatusLine>(parameters => parameters.Add(p => p.Tools, rows.Where(row => row.State == ToolRequirementStates.Ready).ToList()));
+        Assert.Equal("All ready", allReady.Find(".tools-status__chip").TextContent.Trim());
 
-        var two = Render<Components.Shared.Tools.ToolsSummaryLine>(parameters => parameters.Add(p => p.Tools, new[] { rows[2], Tool("x", "X", state: ToolRequirementStates.Problem) }));
-        Assert.Equal("2 tools detected · 0 ready · 2 need setup", two.Find("[data-testid=tools-summary]").TextContent.Trim());
+        var two = Render<Components.Shared.Tools.ToolsStatusLine>(parameters => parameters.Add(p => p.Tools, new[] { rows[2], Tool("x", "X", state: ToolRequirementStates.Problem) }));
+        Assert.Equal("2 need a fix", two.Find(".tools-status__chip").TextContent.Trim());
+
+        var downloading = Render<Components.Shared.Tools.ToolsStatusLine>(parameters => parameters.Add(p => p.Tools, new[] { rows[0], Tool("y", "Y", state: ToolRequirementStates.Downloading) }));
+        Assert.Equal("Downloading 1", downloading.Find(".tools-status__chip").TextContent.Trim());
+        Assert.Equal("busy", downloading.Find(".tools-status__chip").GetAttribute("data-tone"));
     }
 
     [Fact]
@@ -256,11 +260,11 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
     {
         var setup = Render<SetupToolsStage>(parameters => parameters.Add(p => p.Preflight, Passed(Tools(
             Tool("ffmpeg", "FFmpeg", state: ToolRequirementStates.Ready), Tool("tesseract", "Tesseract", requirement: ToolRequirementLevels.Optional)))));
-        Assert.Equal("2 tools detected · 1 ready · 1 needs setup", setup.Find("[data-testid=tools-summary]").TextContent.Trim());
+        Assert.Equal("1 needs a fix", setup.Find("[data-testid=tools-status] .tools-status__chip").TextContent.Trim());
 
         _onGet = _ => Tools(Tool("ffmpeg", "FFmpeg", state: ToolRequirementStates.Ready));
         var settings = Render<ToolsRequirementsTab>();
-        Assert.Equal("1 tool detected · 1 ready", settings.Find("[data-testid=tools-summary]").TextContent.Trim());
+        settings.WaitForAssertion(() => Assert.Equal("All ready", settings.Find("[data-testid=tools-status] .tools-status__chip").TextContent.Trim()));
     }
 
     [Fact]
@@ -271,9 +275,9 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
                 Tool("ffmpeg", "FFmpeg", state: ToolRequirementStates.Ready),
                 Tool(ToolRequirementIds.AiRuntime, "Local AI engine", requirement: ToolRequirementLevels.Optional)))));
 
-        Assert.Single(cut.FindAll("[data-testid=setup-tools] article"));
+        Assert.Single(cut.FindAll("[data-testid=setup-tools] article.tool-row"));
         Assert.Empty(cut.FindAll("[data-testid=setup-tools] [data-tool-id=ai_runtime]"));
-        Assert.Contains("Settings, Local AI", cut.Find("[data-testid=setup-tools] [data-tool-id=local-ai]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Settings, Local AI", cut.Find("[data-testid=setup-tools] [data-feature-id=local-ai]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -385,9 +389,9 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
         Assert.Equal("Not installed", cut.Find("[data-tool-id=ffmpeg] .app-chip").TextContent.Trim());
         Assert.Equal("Not installed", cut.Find("[data-tool-id=tesseract] .app-chip").TextContent.Trim());
         Assert.Equal("Ready", cut.Find("[data-tool-id=image_engine] .app-chip").TextContent.Trim());
-        // The model files are listed once, on Local AI > Models & Hardware; Tools and requirements only links there.
+        // The model files are listed once, on Local AI > Models & Hardware; the Tools tab only has a Local AI Features row that links there.
         Assert.Empty(cut.FindAll("[data-testid=models-list]"));
-        Assert.Equal("/settings/ai/status", cut.Find("[data-testid=models-link]").GetAttribute("href"));
+        Assert.Equal("/settings/ai/status", cut.Find("[data-feature-id=local-ai] a").GetAttribute("href"));
 
         var models = Render<LocalAiModelFilesPanel>();
         Assert.Contains("Local AI text model", models.Find("[data-testid=models-list]").TextContent, StringComparison.Ordinal);
@@ -458,7 +462,8 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
 
         cut.WaitForAssertion(() => Assert.Equal("Ready", cut.Find("[data-tool-id=ffmpeg] .app-chip").TextContent.Trim()));
         Assert.Equal(1, _checkCalls);
-        Assert.Contains("Everything the Library needs is ready.", cut.Find("[data-testid=tools-message]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("All ready", cut.Find("[data-testid=tools-status] .tools-status__chip").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-testid=tools-message]"));
     }
 
     [Fact]
@@ -509,7 +514,7 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
     {
         var settings = File.ReadAllText(RepoFile("src", "MediaEngine.Web", "Components", "Pages", "Settings.razor"));
 
-        Assert.Contains("case SettingsSection.Tools:", settings, StringComparison.Ordinal);
+        Assert.Contains("SettingsNav.ToolsSubsection", settings, StringComparison.Ordinal);
         Assert.Contains("<ToolsRequirementsTab />", settings, StringComparison.Ordinal);
     }
 
