@@ -241,6 +241,9 @@ else
                             case SettingsSection.Playback:
                                 <PlaybackDeliverySettingsTab Subsection="@_activeSubsection" />
                                 break;
+                            case SettingsSection.LiveTv:
+                                <LiveTvSettingsTab Subsection="@_activeSubsection" />
+                                break;
                             case SettingsSection.Tools:
                                 <ToolsRequirementsTab />
                                 break;
@@ -1044,6 +1047,11 @@ else
         {
             SettingsNav.AdvancedSubsection => "Hardware acceleration, optimized copies and technical checks on playback.",
             _ => "Set the limits and quality for streaming away from home.",
+        },
+        SettingsSection.LiveTv => _activeSubsection switch
+        {
+            SettingsNav.LiveTvRecordingSubsection => "Where recordings are saved, and who may record.",
+            _ => "Antenna boxes and IPTV sources, with their channels and guide.",
         },
         SettingsSection.Tools => "The tools and downloads the Library relies on.",
         SettingsSection.General => "The Library's name and address, language and region, and what the Library tells you about and where those messages go.",

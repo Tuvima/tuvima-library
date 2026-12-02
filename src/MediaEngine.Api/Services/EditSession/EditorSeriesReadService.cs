@@ -1,4 +1,5 @@
 using System.Globalization;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;

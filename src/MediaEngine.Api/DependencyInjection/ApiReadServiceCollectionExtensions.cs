@@ -8,6 +8,7 @@ using MediaEngine.Api.Services.Matching;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Storage;
@@ -58,7 +59,6 @@ public static class ApiReadServiceCollectionExtensions
         services.AddSingleton<IEditSessionService, EditSessionService>();
         services.AddScoped<IUniversalSearchReadService, UniversalSearchReadService>();
         services.AddScoped<CharacterCreditSpoilerFilter>();
-        services.AddScoped<EntityAppearanceReadService>();
         services.AddSingleton<ICompanionChapterSource, CompanionChapterSource>();
         services.AddScoped<CollectionPersonalMediaService>();
         services.AddScoped<CollectionBrowseService>();

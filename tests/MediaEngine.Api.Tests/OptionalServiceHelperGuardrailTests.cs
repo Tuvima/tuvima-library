@@ -28,7 +28,7 @@ namespace MediaEngine.Api.Tests;
 public sealed class OptionalServiceHelperGuardrailTests
 {
     /// <summary>Optional service helpers across the Engine projects when WP5 was built (416 before the named blueprints were fixed, less the by-design one).</summary>
-    private const int RecordedOptionalHelperCount = 343;
+    private const int RecordedOptionalHelperCount = 341;
 
     private const string BaselineFileName = "OptionalServiceHelperGuardrailBaseline.txt";
 

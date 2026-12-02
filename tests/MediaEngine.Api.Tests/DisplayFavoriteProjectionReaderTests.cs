@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.Details.Internals;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Storage;

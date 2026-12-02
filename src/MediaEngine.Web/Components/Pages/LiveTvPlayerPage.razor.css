@@ -1,0 +1,11 @@
+.live-tv-player-page {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--tl-space-3, 12px) var(--tl-space-3, 12px) 56px;
+}
+
+@media (min-width: 600px) {
+    .live-tv-player-page {
+        padding: var(--tl-space-5, 24px) clamp(24px, 2.2vw, 32px) 56px;
+    }
+}

@@ -1,8 +1,8 @@
 using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Details;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Details;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;

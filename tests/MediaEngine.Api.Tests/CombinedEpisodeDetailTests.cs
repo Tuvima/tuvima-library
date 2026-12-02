@@ -1,7 +1,7 @@
 using Dapper;
-using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Details.Internals;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Aggregates;
