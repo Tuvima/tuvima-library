@@ -106,6 +106,19 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<ServerFolderBrowserService>();
         services.AddSingleton<MediaEngine.Api.Services.Libraries.LibraryAddFilesService>();
         services.AddSingleton<ImportFolderApplier>();
+        // What the /settings connection point calls: one service per area, scoped because the sign-in policy takes the scoped secure-account check.
+        services.AddScoped<AuthSettingsService>();
+        services.AddScoped<LibrarySettingsReadService>();
+        services.AddScoped<LibrarySettingsWriteService>();
+        services.AddScoped<WriteBackSettingsService>();
+        services.AddScoped<PathProbeService>();
+        services.AddScoped<ProviderSettingsService>();
+        services.AddScoped<ProviderSampleService>();
+        services.AddScoped<ProviderIconService>();
+        services.AddScoped<OrganizationTemplateService>();
+        services.AddScoped<PipelineSettingsService>();
+        services.AddScoped<MediaTypeSettingsService>();
+        services.AddScoped<ServerGeneralSettingsService>();
         services.AddSingleton<SetupMediaLocationValidationService>();
         services.AddSingleton<IFileHashCacheRepository, FileHashCacheRepository>();
         services.AddSingleton(_ => new TuvimaDataPaths(configuredPath: null));

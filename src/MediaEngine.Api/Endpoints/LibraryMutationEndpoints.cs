@@ -14,8 +14,6 @@ namespace MediaEngine.Api.Endpoints;
 
 internal static class LibraryMutationEndpoints
 {
-    internal static readonly SemaphoreSlim WriteGate = new(1, 1);
-
     internal static void MapLibraryMutations(this RouteGroupBuilder group)
     {
         group.MapGet("/libraries/view-summary", async (IViewPersonalSpaceRepository spaces, CancellationToken ct) =>
@@ -29,7 +27,7 @@ internal static class LibraryMutationEndpoints
             IFileOrganizer organizer, ViewStorageService storage, IProfileRepository profiles,
             IViewProfileRepository policies, ImportFolderApplier importFolder, FolderJobService folderJobs, [Microsoft.AspNetCore.Mvc.FromServices] IVaultLibraryRepository vaultLibraries, [Microsoft.AspNetCore.Mvc.FromServices] FolderFirstCheckService firstChecks, CancellationToken ct) =>
         {
-            await WriteGate.WaitAsync(ct);
+            await LibraryWriteGate.Gate.WaitAsync(ct);
             try
             {
                 var vaultIds = await vaultLibraries.GetIdsAsync(ct);
@@ -60,8 +58,8 @@ internal static class LibraryMutationEndpoints
                 // Whether a folder is mid-conversion belongs to the Engine, never to what a settings screen last read.
                 FolderJobService.KeepEngineOwnedConversionState(current, proposed);
                 libraryKinds.NormaliseLookupFields(proposed);
-                var error = SettingsEndpoints.ValidateViewStorage(proposed)
-                    ?? SettingsEndpoints.ValidateViewRootChange(current, proposed)
+                var error = LibraryConfigurationValidation.ValidateViewStorage(proposed)
+                    ?? LibraryConfigurationValidation.ValidateViewRootChange(current, proposed)
                     ?? ImportFolderValidation.Validate(proposed)
                     ?? libraryKinds.ValidateLibraries(VaultLibrarySettings.WithoutVault(proposed, vaultIds));
                 if (error is not null)
@@ -141,7 +139,7 @@ internal static class LibraryMutationEndpoints
             {
                 return ApiErrors.BadRequest(ex.Message);
             }
-            finally { WriteGate.Release(); }
+            finally { LibraryWriteGate.Gate.Release(); }
         }).WithName("MutateLibrarySettings").Produces<LibrariesConfigurationDto>().RequireAdmin();
     }
 

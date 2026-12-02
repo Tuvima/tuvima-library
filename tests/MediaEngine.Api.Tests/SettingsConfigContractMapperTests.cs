@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
 using ContractPipelineConfiguration = MediaEngine.Contracts.Settings.PipelineConfiguration;

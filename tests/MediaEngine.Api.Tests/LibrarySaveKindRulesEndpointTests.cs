@@ -425,6 +425,8 @@ public sealed class LibrarySaveKindRulesEndpointTests : IDisposable
         builder.Services.AddSingleton(_firstChecks);
         builder.Services.AddSingleton(sp => new FolderFirstCheckService(
             sp.GetRequiredService<FirstCheckSpy>(), _loader, NullLogger<FolderFirstCheckService>.Instance));
+        builder.Services.AddScoped<LibrarySettingsReadService>();
+        builder.Services.AddScoped<LibrarySettingsWriteService>();
         var app = builder.Build();
         app.MapSettingsEndpoints();
         app.MapSetupEndpoints();
