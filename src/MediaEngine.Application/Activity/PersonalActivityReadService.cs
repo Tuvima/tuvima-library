@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Activity;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 
-namespace MediaEngine.Api.Services.Activity;
+namespace MediaEngine.Application.Activity;
 
 public enum PersonalActivityFailure
 {

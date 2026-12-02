@@ -153,7 +153,7 @@ public sealed class HomeNetworkSignInTests : IDisposable
         Assert.DoesNotContain("development:localhost", handler, StringComparison.Ordinal);
         Assert.DoesNotContain("RemoteIpAddress", handler, StringComparison.Ordinal);
 
-        foreach (var folder in new[] { "MediaEngine.Api", "MediaEngine.Domain", "MediaEngine.Contracts", "MediaEngine.Web" })
+        foreach (var folder in new[] { "MediaEngine.Api", "MediaEngine.Application", "MediaEngine.Domain", "MediaEngine.Contracts", "MediaEngine.Web" })
         {
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", folder), "*.*", SearchOption.AllDirectories)
                          .Where(path => path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".razor", StringComparison.Ordinal))

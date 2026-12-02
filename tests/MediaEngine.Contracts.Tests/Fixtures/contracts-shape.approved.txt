@@ -12860,6 +12860,135 @@ MediaEngine.Contracts.Vault.MediaEngine.Contracts.Vault.VaultViewPreferences
   HoverStills: System.Boolean | nullability=not-null | accessors=get,init
   HiddenReminderDismissed: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAdviceKinds
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherBandwidthEstimateDto
+  People: System.Int32 | nullability=not-null | accessors=get,init
+  Height: System.Int32 | nullability=not-null | accessors=get,init
+  PerPersonMbps: System.Double | nullability=not-null | accessors=get,init
+  TotalMbps: System.Double | nullability=not-null | accessors=get,init
+  PerPersonText: System.String | nullability=not-null | accessors=get,init
+  TotalText: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherClientMethods
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherControlActions
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherControlRequestDto
+  Action: System.String | nullability=not-null | accessors=get,init
+  PositionSeconds: System.Double? | nullability=nullable | accessors=get,init
+  Rate: System.Double? | nullability=nullable | accessors=get,init
+  AssetId: System.Guid? | nullability=nullable | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherEndedDto
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  Reason: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteDto
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
+  HostDisplayName: System.String | nullability=not-null | accessors=get,init
+  InvitedAtUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteListDto
+  Invites: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherInviteDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteRequestDto
+  ProfileIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteResultDto
+  Invited: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+  NotInvited: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherRefusedInviteDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteeDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  DisplayName: System.String | nullability=not-null | accessors=get,init
+  AvatarColor: System.String | nullability=nullable | accessors=get,init
+  IsOnline: System.Boolean | nullability=not-null | accessors=get,init
+  AwayReady: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteeListDto
+  Invitees: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherInviteeDto> | nullability=not-null | accessors=get,init
+  AwayAccessOn: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherLastActionDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  DisplayName: System.String | nullability=not-null | accessors=get,init
+  Action: System.String | nullability=not-null | accessors=get,init
+  AtUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherMemberDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  DisplayName: System.String | nullability=not-null | accessors=get,init
+  AvatarColor: System.String | nullability=nullable | accessors=get,init
+  IsHost: System.Boolean | nullability=not-null | accessors=get,init
+  IsBuffering: System.Boolean | nullability=not-null | accessors=get,init
+  IsBehind: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherPlayStates
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherRefusals
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherRefusedInviteDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Reason: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherReportDto
+  PositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  IsBuffering: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherRoutes
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSessionDto
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+  PositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  Rate: System.Double | nullability=not-null | accessors=get,init
+  ServerTimeUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  Version: System.Int64 | nullability=not-null | accessors=get,init
+  HostOnlyControl: System.Boolean | nullability=not-null | accessors=get,init
+  WaitingForProfileId: System.Guid? | nullability=nullable | accessors=get,init
+  Members: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherMemberDto> | nullability=not-null | accessors=get,init
+  LastAction: MediaEngine.Contracts.WatchTogether.WatchTogetherLastActionDto | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  AllowInvites: System.Boolean | nullability=not-null | accessors=get,init
+  KidsMayJoin: System.Boolean | nullability=not-null | accessors=get,init
+  IsKidsProfile: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsUpdateDto
+  AllowInvites: System.Boolean? | nullability=nullable | accessors=get,init
+  KidsMayJoin: System.Boolean? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherStartRequestDto
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
+  HostOnlyControl: System.Boolean | nullability=not-null | accessors=get,init
+  InviteProfileIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherStartResultDto
+  Session: MediaEngine.Contracts.WatchTogether.WatchTogetherSessionDto | nullability=not-null | accessors=get,init
+  Invited: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+  NotInvited: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherRefusedInviteDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSyncAdviceDto
+  Action: System.String | nullability=not-null | accessors=get,init
+  TargetPositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  SpeedFactor: System.Double | nullability=not-null | accessors=get,init
+  DriftSeconds: System.Double | nullability=not-null | accessors=get,init
+  ShowCatchingUp: System.Boolean | nullability=not-null | accessors=get,init
+  SuggestLowerQuality: System.Boolean | nullability=not-null | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+  Rate: System.Double | nullability=not-null | accessors=get,init
+  Version: System.Int64 | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.WriteBack.MediaEngine.Contracts.WriteBack.AssetFileWriteStatusDto
   Waiting: System.Boolean | nullability=not-null | accessors=get,init
   NextRunAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init

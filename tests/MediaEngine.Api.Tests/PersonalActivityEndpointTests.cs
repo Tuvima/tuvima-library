@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Activity;
+using MediaEngine.Application.Activity;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;

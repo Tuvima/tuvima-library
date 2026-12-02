@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Activity;
+using MediaEngine.Application.Activity;
 using MediaEngine.Contracts.Activity;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Paging;

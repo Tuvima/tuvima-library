@@ -1,16 +1,15 @@
+// Linked into the Api and Application test projects (see each .csproj): the pieces of the personal activity record over a real data store.
 using Dapper;
-using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Activity;
+using MediaEngine.Application.Activity;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
-using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.TestSupport;
 
 /// <summary>Builds the pieces of the personal activity record over a real data store.</summary>
 internal static class PersonalActivityTestKit
@@ -59,7 +58,7 @@ internal sealed class ManualActivityClock(DateTimeOffset start) : TimeProvider
 /// Two households, a server administrator and a paired app over a temp data store, with the real scope authorizer, audit
 /// writer and activity read service. Each person has an account (the audit log refers to accounts) and a profile.
 /// </summary>
-internal sealed class PersonalActivityWorld : IAsyncDisposable
+internal sealed partial class PersonalActivityWorld : IAsyncDisposable
 {
     private readonly string _path;
     private readonly Guid _lockedSession = Guid.NewGuid();
@@ -69,21 +68,14 @@ internal sealed class PersonalActivityWorld : IAsyncDisposable
         _path = path;
         Database = database;
         Repository = new PersonalActivityRepository(database);
-        var accounts = new AccountRepository(database);
-        Scope = new PersonalScopeAuthorizer(
-            new Decisions(_lockedSession),
-            new ProfileRepository(database),
-            new HouseholdRepository(database),
-            accounts,
-            new AuthorizationAuditWriter(accounts),
-            Clock);
-        Service = new PersonalActivityReadService(Repository, Scope, new AuthorizationAuditWriter(accounts), Clock);
+        AttachReadSide(database, new AccountRepository(database));
     }
+
+    /// <summary>The Api tests add the real scope authorizer and the activity read service over the same data store; the Application tests need neither.</summary>
+    partial void AttachReadSide(DatabaseConnection database, AccountRepository accounts);
 
     public DatabaseConnection Database { get; }
     public PersonalActivityRepository Repository { get; }
-    public PersonalScopeAuthorizer Scope { get; }
-    public PersonalActivityReadService Service { get; }
     public ManualActivityClock Clock { get; } = new(new DateTimeOffset(2026, 10, 19, 9, 0, 0, TimeSpan.Zero));
 
     public Guid HouseholdA { get; } = Guid.NewGuid();
@@ -248,31 +240,5 @@ internal sealed class PersonalActivityWorld : IAsyncDisposable
         public string SubjectType { get; init; } = string.Empty;
         public string SubjectId { get; init; } = string.Empty;
         public string ChangesJson { get; init; } = string.Empty;
-    }
-
-    /// <summary>The real rule for who is an administrator; one session can be marked as not yet unlocked.</summary>
-    private sealed class Decisions(Guid lockedSession) : IAccountAccessDecisionService
-    {
-        public ValueTask<AuthorizationDecision> EvaluateHouseholdAdministratorAsync(RequestAuthority authority,
-            bool requireSurfaceUnlock, CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(!authority.IsEffectiveHouseholdAdministrator
-                ? AuthorizationDecision.Deny(AuthorizationDenialReason.AdministratorRequired)
-                : requireSurfaceUnlock && authority.SessionId == lockedSession
-                    ? AuthorizationDecision.Deny(AuthorizationDenialReason.AdministratorUnlockRequired)
-                    : AuthorizationDecision.Allow());
-
-        public ValueTask<AuthorizationDecision> EvaluateFeatureAsync(RequestAuthority authority, AccountFeatureId feature,
-            CancellationToken cancellationToken = default) => ValueTask.FromResult(AuthorizationDecision.Allow());
-
-        public ValueTask<AuthorizationDecision> EvaluateLibraryAsync(RequestAuthority authority, Guid libraryId,
-            CancellationToken cancellationToken = default) => ValueTask.FromResult(AuthorizationDecision.Allow());
-
-        public ValueTask<AuthorizationDecision> EvaluateAdministratorAsync(RequestAuthority authority, bool requireSurfaceUnlock,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(!authority.IsEffectiveAdministrator
-                ? AuthorizationDecision.Deny(AuthorizationDenialReason.AdministratorRequired)
-                : requireSurfaceUnlock && authority.SessionId == lockedSession
-                    ? AuthorizationDecision.Deny(AuthorizationDenialReason.AdministratorUnlockRequired)
-                    : AuthorizationDecision.Allow());
     }
 }

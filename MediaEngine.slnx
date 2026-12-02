@@ -21,6 +21,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MediaEngine.Admin.Tests/MediaEngine.Admin.Tests.csproj" />
+    <Project Path="tests/MediaEngine.Application.Tests/MediaEngine.Application.Tests.csproj" />
     <Project Path="tests/MediaEngine.Domain.Tests/MediaEngine.Domain.Tests.csproj" />
     <Project Path="tests/MediaEngine.Ingestion.Tests/MediaEngine.Ingestion.Tests.csproj" />
     <Project Path="tests/MediaEngine.Identity.Tests/MediaEngine.Identity.Tests.csproj" />

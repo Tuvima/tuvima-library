@@ -31,6 +31,7 @@ public sealed class StorageGuardrailTests
         {
             Path.Combine(repoRoot, "src", "MediaEngine.Storage"),
             Path.Combine(repoRoot, "src", "MediaEngine.Api"),
+            Path.Combine(repoRoot, "src", "MediaEngine.Application"),
         };
         var internalIdName = "(?:entity|work|asset|edition|collection|parent|root|show|batch|profile|person|operation|event|job|segment|placement)Id";
         Regex[] forbiddenPatterns =

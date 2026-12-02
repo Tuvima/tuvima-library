@@ -1,5 +1,6 @@
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Aggregates;

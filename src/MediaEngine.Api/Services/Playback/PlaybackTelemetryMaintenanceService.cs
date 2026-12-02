@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Activity;
+using MediaEngine.Application.Activity;
 using MediaEngine.Domain.Contracts;
 
 namespace MediaEngine.Api.Services.Playback;

@@ -552,6 +552,7 @@ builder.Services.AddTuvimaApprovals();
 builder.Services.AddTuvimaHostedServices();
 builder.Services.AddTuvimaToolRequirements();
 builder.Services.AddTuvimaNotifications();
+builder.Services.AddTuvimaWatchTogether();
 builder.Services.AddTuvimaBackupDestinations();
 builder.Services.AddTuvimaLiveTv();
 
