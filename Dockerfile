@@ -131,18 +131,28 @@ RUN apt-get update \
       xz-utils \
  && rm -rf /var/lib/apt/lists/*
 
-# Static GPL build from the FFmpeg 9.0 release line, taken from BtbN's rolling
-# "latest" release. Dated autobuild releases are pruned upstream, so a pinned URL
-# eventually returns 404; the rolling tag keeps the container build working at
-# the cost of an unpinned (non-reproducible) FFmpeg patch level.
+# Static GPL build from the FFmpeg 9.1 release line, taken from the FFmpeg-Builds
+# project's rolling "latest" release (formerly BtbN/FFmpeg-Builds; the old address
+# redirects here). Dated autobuild releases are pruned upstream, so a pinned URL
+# eventually returns 404, and the rolling "latest" assets are replaced as new
+# patch levels land, so a hard-coded hash would break the build too. Instead the
+# build downloads the release's own checksums.sha256 and verifies the archive
+# against it (catches truncated or corrupted downloads) at the cost of an
+# unpinned (non-reproducible) FFmpeg patch level. When upstream moves to the next
+# release line (n9.2 ...), update the two names below.
 RUN case "$TARGETARCH" in \
       amd64) ffmpeg_platform="linux64" ;; \
       arm64) ffmpeg_platform="linuxarm64" ;; \
       *) echo "Unsupported FFmpeg architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
- && ffmpeg_archive="ffmpeg-n9.0-latest-${ffmpeg_platform}-gpl-9.0.tar.xz" \
- && ffmpeg_url="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/${ffmpeg_archive}" \
- && curl --fail --location --retry 3 "$ffmpeg_url" --output /tmp/tuvima-ffmpeg.tar.xz \
+ && ffmpeg_archive="ffmpeg-n9.1-latest-${ffmpeg_platform}-gpl-9.1.tar.xz" \
+ && ffmpeg_base="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest" \
+ && mkdir -p /tmp/tuvima-ffmpeg-dl \
+ && curl --fail --location --retry 3 "${ffmpeg_base}/${ffmpeg_archive}" --output "/tmp/tuvima-ffmpeg-dl/${ffmpeg_archive}" \
+ && curl --fail --location --retry 3 "${ffmpeg_base}/checksums.sha256" --output /tmp/tuvima-ffmpeg-dl/checksums.sha256 \
+ && (cd /tmp/tuvima-ffmpeg-dl && grep -F " ${ffmpeg_archive}" checksums.sha256 | sha256sum --check --strict -) \
+ && mv "/tmp/tuvima-ffmpeg-dl/${ffmpeg_archive}" /tmp/tuvima-ffmpeg.tar.xz \
+ && rm -rf /tmp/tuvima-ffmpeg-dl \
  && mkdir -p /tmp/tuvima-ffmpeg-extract /usr/share/licenses/tuvima-ffmpeg \
  && tar -xJf /tmp/tuvima-ffmpeg.tar.xz -C /tmp/tuvima-ffmpeg-extract \
  && install -m 0755 "$(find /tmp/tuvima-ffmpeg-extract -type f -path '*/bin/ffmpeg' -print -quit)" /usr/bin/ffmpeg \
