@@ -281,7 +281,7 @@ public sealed class EditorScopeRulesCharacterizationTests
     /// <summary>The one place that names where the scope rules live.</summary>
     private static class Rules
     {
-        private static readonly Type Owner = typeof(MetadataEndpoints);
+        private static readonly Type Owner = typeof(EditorScopeRules);
 
         public static object Capabilities(EditorScopeResolution scope, string? qidMethod) =>
             Call("BuildEditorScopeCapabilities", scope, qidMethod)!;

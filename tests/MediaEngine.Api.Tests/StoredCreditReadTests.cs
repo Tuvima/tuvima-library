@@ -131,7 +131,7 @@ public sealed class StoredCreditReadTests : IDisposable
 
     private async Task<EditorScopeResolution> ResolveAlbumScopeAsync(Guid entityId)
     {
-        var method = typeof(MetadataEndpoints).GetMethod(
+        var method = typeof(EditorScopeRules).GetMethod(
             "ResolveEditorScopeContextAsync",
             BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
