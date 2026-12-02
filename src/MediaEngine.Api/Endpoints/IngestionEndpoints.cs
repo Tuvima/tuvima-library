@@ -6,6 +6,8 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Unmatched;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.Services;
+using MediaEngine.Application.Unmatched;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;

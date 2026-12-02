@@ -65,11 +65,8 @@ public static class TuvimaDisplayServiceCollectionExtensions
         services.AddScoped<DisplayRecentComposerService>();
         services.AddTuvimaDetailsArea();
         services.AddSingleton<MediaEngine.Storage.YourCopyReadRepository>();
-        services.AddSingleton<ISupportingFileTitleResolver, SupportingFileTitleResolver>();
-        services.AddSingleton<SupportingFileListService>();
-        services.AddSingleton<SupportingFileDiskService>();
+        services.AddTuvimaExtrasArea();
         services.AddSingleton<SupportingFileBulkService>();
-        services.AddSingleton<SupportingFileSearchService>();
         return services;
     }
 }

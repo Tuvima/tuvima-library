@@ -16,6 +16,10 @@ public static class TuvimaLibrariesAreaServiceCollectionExtensions
         services.AddSingleton<IEntityRescorer, ClaimRescorer>();
         // Removes the files Tuvima wrote for a title that a library move or a change of kind merged away. Registered here only, so every composition has it.
         services.AddSingleton<MoveOwnedFileCleaner>();
+        services.AddSingleton<FolderJobService>();
+        services.AddSingleton<FolderKindChangeRunner>();
+        services.AddSingleton<FolderKindChangeService>();
+        services.AddSingleton<LibraryAddFilesService>();
         return services;
     }
 

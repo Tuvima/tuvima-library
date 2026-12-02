@@ -12,6 +12,7 @@ public static class TuvimaCollectionsAreaServiceCollectionExtensions
         services.AddScoped<CollectionSystemViewService>();
         services.AddScoped<CollectionContentGroupService>();
         services.AddScoped<CollectionFieldValueService>();
+        services.AddScoped<CollectionPersonalMediaService>();
         services.AddScoped<CollectionPackPlanner>();
         services.AddScoped<CollectionPackService>();
         services.AddScoped<IPackFileImporter>(sp => sp.GetRequiredService<CollectionPackService>());

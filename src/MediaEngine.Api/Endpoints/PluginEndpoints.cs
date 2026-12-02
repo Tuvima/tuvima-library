@@ -11,6 +11,7 @@ using MediaEngine.Api.Services.Plugins.Service;
 using MediaEngine.Api.Services.Plugins.Setup;
 using MediaEngine.Api.Services.Plugins.Sources;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Contracts.Operations;
 using MediaEngine.Contracts.Paging;

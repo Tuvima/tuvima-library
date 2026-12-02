@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MediaEngine.AI.Configuration;
+using MediaEngine.Application.Faces;
 using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Tools;
 using MediaEngine.Application.Tools.ExifTool;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Constants;
@@ -37,7 +39,7 @@ public sealed partial class ToolRequirementsService : IToolRequirementsService
     private readonly IToolInstallerService? _installer;
     private readonly ISystemActivityRepository? _activity;
     private readonly IExifToolRunner? _exifTool;
-    private readonly Faces.FaceModelProvider? _faceModels;
+    private readonly FaceModelProvider? _faceModels;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ToolRequirementsDto? _last;
 
@@ -56,7 +58,7 @@ public sealed partial class ToolRequirementsService : IToolRequirementsService
         IToolInstallerService? installer = null,
         ISystemActivityRepository? activity = null,
         IExifToolRunner? exifTool = null,
-        Faces.FaceModelProvider? faceModels = null)
+        FaceModelProvider? faceModels = null)
     {
         _ffmpeg = ffmpeg;
         _ocr = ocr;
@@ -322,9 +324,9 @@ public sealed partial class ToolRequirementsService : IToolRequirementsService
                 var runtime = model.IsRuntime;
                 var state = model.State switch
                 {
-                    Faces.FaceModelState.Ready => ToolRequirementStates.Ready,
-                    Faces.FaceModelState.Downloading => ToolRequirementStates.Downloading,
-                    Faces.FaceModelState.Problem => ToolRequirementStates.Problem,
+                    FaceModelState.Ready => ToolRequirementStates.Ready,
+                    FaceModelState.Downloading => ToolRequirementStates.Downloading,
+                    FaceModelState.Problem => ToolRequirementStates.Problem,
                     _ => ToolRequirementStates.Missing,
                 };
                 // A plain name and one line on what it does; the technical name and the file name stay out of the row (issue 1238).

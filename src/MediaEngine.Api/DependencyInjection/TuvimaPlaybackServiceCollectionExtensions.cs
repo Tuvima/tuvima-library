@@ -1,7 +1,7 @@
 using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.Taste;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Playback;
+using MediaEngine.Application.Taste;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Processors;
 using MediaEngine.Processors.Contracts;
@@ -88,7 +88,7 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddSingleton<IPlaybackTelemetryRepository, PlaybackTelemetryRepository>();
         services.AddSingleton<IPlaybackActivityProbe, PlaybackActivityProbe>();
         services.AddTuvimaActivity();
-        services.AddScoped<PersonalTasteService>();
+        services.AddTuvimaTasteArea();
         services.AddSingleton<PlaybackTelemetryLifecycleService>();
         services.AddHostedService<PlaybackTelemetryMaintenanceService>();
         services.AddSingleton<PlayerService>();

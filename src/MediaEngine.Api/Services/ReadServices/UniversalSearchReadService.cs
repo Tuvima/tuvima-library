@@ -3,6 +3,7 @@ using MediaEngine.Api.Services.Extras;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Extras;
 using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Display;

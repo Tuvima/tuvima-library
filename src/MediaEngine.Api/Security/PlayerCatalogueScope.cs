@@ -1,4 +1,5 @@
 using MediaEngine.Api.Http;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;

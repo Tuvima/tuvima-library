@@ -9,6 +9,7 @@ using MediaEngine.Api.Services.Plugins.Sources;
 using MediaEngine.Api.Services.Plugins.Trakt;
 using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Vault;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Plugin.CommercialSkip;
 using MediaEngine.Plugin.FandomLore;
