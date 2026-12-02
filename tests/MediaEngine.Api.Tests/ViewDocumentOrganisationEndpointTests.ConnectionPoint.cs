@@ -313,7 +313,10 @@ public sealed partial class ViewDocumentOrganisationEndpointTests
         {
             LibraryFolderConfig Library(Guid id, string name, string area) => new()
             {
-                Id = id.ToString("D"), Name = name, Area = area, Category = "Books",
+                Id = id.ToString("D"),
+                Name = name,
+                Area = area,
+                Category = "Books",
                 Sources = [new LibrarySourceConfig { Id = Guid.NewGuid().ToString("D"), Path = Directory.CreateDirectory(Path.Combine(folder, name)).FullName }],
             };
             libraries.Libraries = [Library(books, "Books", "read"), Library(novels, "Novels", "read"), Library(secret, "Secret", "read"),

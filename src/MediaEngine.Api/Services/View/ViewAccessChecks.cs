@@ -1,5 +1,5 @@
-using MediaEngine.Domain.Authorization;
 using MediaEngine.Contracts.LocalAssets;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
