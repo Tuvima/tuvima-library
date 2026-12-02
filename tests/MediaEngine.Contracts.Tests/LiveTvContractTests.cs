@@ -105,4 +105,157 @@ public sealed class LiveTvContractTests
         Assert.DoesNotContain(names, name => name.Contains("playlist_location", StringComparison.OrdinalIgnoreCase) && !name.EndsWith("_kind", StringComparison.Ordinal));
         Assert.DoesNotContain(names, name => name.Equals("guide_location", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void ALiveStream_UsesTheAgreedNames_AndRoundTrips()
+    {
+        var id = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var at = new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.Zero);
+        var stream = new LiveTvStreamDto
+        {
+            Id = id,
+            ChannelId = id,
+            ChannelName = "KABC",
+            State = LiveTvStreamStates.Live,
+            IsLive = true,
+            HlsUrl = "/livetv/stream/grant/" + id + "/index.m3u8",
+            TunedInAt = at,
+            BufferedSeconds = 90,
+            MaxRewindSeconds = 7200,
+            CanRecord = true,
+            IsRecording = false,
+        };
+
+        var json = JsonSerializer.Serialize(stream, MediaEngineJson.Web);
+        var roundTrip = JsonSerializer.Deserialize<LiveTvStreamDto>(json, MediaEngineJson.Web)!;
+
+        foreach (var name in new[]
+        {
+            "\"id\":", "\"channel_id\":", "\"channel_name\":\"KABC\"", "\"state\":\"live\"", "\"is_live\":true", "\"hls_url\":", "\"tuned_in_at\":",
+            "\"buffered_seconds\":90", "\"max_rewind_seconds\":7200", "\"expires_at\":null", "\"playback_path\":null", "\"now\":null", "\"next\":null",
+            "\"can_record\":true", "\"is_recording\":false", "\"ended_reason\":null",
+        })
+        {
+            Assert.Contains(name, json, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(7200, roundTrip.MaxRewindSeconds);
+        Assert.Equal(at, roundTrip.TunedInAt);
+    }
+
+    [Fact]
+    public void AStartRequest_ReadsTheAgreedNames_FromAPlayerThatDescribesItsConnection()
+    {
+        var request = JsonSerializer.Deserialize<StartLiveStreamRequest>(
+            "{\"channel_id\":\"11111111-1111-1111-1111-111111111111\",\"client\":\"web\",\"browser\":\"b-1\",\"connection_path\":\"remote\",\"provider\":\"tailscale\",\"bandwidth_mbps\":12.5,\"latency_ms\":30}",
+            MediaEngineJson.Web)!;
+
+        Assert.Equal(Guid.Parse("11111111-1111-1111-1111-111111111111"), request.ChannelId);
+        Assert.Equal("remote", request.ConnectionPath);
+        Assert.Equal(12.5, request.BandwidthMbps);
+        Assert.Equal(30, request.LatencyMs);
+    }
+
+    [Fact]
+    public void ATunersBusyAnswer_NamesTheSourceTheLimitAndWhatUsesIt_WithAFixedCode()
+    {
+        var busy = new LiveTvBusyResponse
+        {
+            Message = "Both tuners on HDHomeRun are busy: Alex is watching KABC and News is recording on KNBC. Stop one to continue.",
+            SourceName = "HDHomeRun",
+            Limit = 2,
+            InUse = [new LiveTvTunerUseDto { Kind = "live", ChannelName = "KABC", ProfileName = "Alex", CanStop = true }, new LiveTvTunerUseDto { Kind = "recording", ChannelName = "KNBC", Title = "News" }],
+        };
+
+        var json = JsonSerializer.Serialize(busy, MediaEngineJson.Web);
+
+        Assert.Contains("\"code\":\"tuners_busy\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"source_name\":\"HDHomeRun\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"limit\":2", json, StringComparison.Ordinal);
+        Assert.Contains("\"in_use\":[{", json, StringComparison.Ordinal);
+        Assert.Contains("\"can_stop\":true", json, StringComparison.Ordinal);
+        Assert.Contains("\"profile_name\":\"Alex\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASchedulingRequest_ReadsTheAgreedNames_AndAnOmittedScopeMeansThisShowingOnly()
+    {
+        var full = JsonSerializer.Deserialize<ScheduleLiveTvRecordingRequest>(
+            "{\"channel_id\":\"11111111-1111-1111-1111-111111111111\",\"program_starts_at\":\"2026-12-02T20:00:00+00:00\",\"scope\":\"series_new\",\"start_early_minutes\":2,\"end_late_minutes\":5,\"keep_last\":3}",
+            MediaEngineJson.Web)!;
+        var minimal = JsonSerializer.Deserialize<ScheduleLiveTvRecordingRequest>(
+            "{\"channel_id\":\"11111111-1111-1111-1111-111111111111\",\"program_starts_at\":\"2026-12-02T20:00:00+00:00\"}", MediaEngineJson.Web)!;
+
+        Assert.Equal(LiveTvRuleScopeNames.SeriesNew, full.Scope);
+        Assert.Equal(2, full.StartEarlyMinutes);
+        Assert.Equal(5, full.EndLateMinutes);
+        Assert.Equal(3, full.KeepLast);
+        Assert.Equal(LiveTvRuleScopeNames.Once, minimal.Scope);
+        Assert.Null(minimal.KeepLast);
+    }
+
+    [Fact]
+    public void ARecording_UsesTheAgreedNames_AndNamesTheStatesTheListsFilterOn()
+    {
+        var at = new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.Zero);
+        var recording = new LiveTvRecordingDto { Title = "Evening News", State = LiveTvRecordingStates.Partial, Note = "Stopped early.", ProgramStartsAt = at, CanManage = true, InLibrary = true };
+
+        var json = JsonSerializer.Serialize(recording, MediaEngineJson.Web);
+
+        foreach (var name in new[] { "\"title\":\"Evening News\"", "\"state\":\"partial\"", "\"note\":\"Stopped early.\"", "\"program_starts_at\":", "\"program_ends_at\":", "\"starts_at\":", "\"ends_at\":", "\"file_bytes\":0", "\"can_manage\":true", "\"in_library\":true", "\"season_number\":null" })
+        {
+            Assert.Contains(name, json, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(
+            ["scheduled", "conflict", "recording", "recorded", "partial", "failed", "missed", "cancelled"],
+            new[]
+            {
+                LiveTvRecordingStates.Scheduled, LiveTvRecordingStates.Conflict, LiveTvRecordingStates.Recording, LiveTvRecordingStates.Recorded,
+                LiveTvRecordingStates.Partial, LiveTvRecordingStates.Failed, LiveTvRecordingStates.Missed, LiveTvRecordingStates.Cancelled,
+            });
+    }
+
+    [Fact]
+    public void TheRecordingChoices_AreReadAndWrittenWithTheAgreedNames()
+    {
+        var update = JsonSerializer.Deserialize<UpdateLiveTvRecordingRuleRequest>(
+            "{\"scope\":\"series_all\",\"clear_keep_last\":true,\"start_early_minutes\":1,\"status\":\"paused\"}", MediaEngineJson.Web)!;
+        var permission = JsonSerializer.Deserialize<SetLiveTvRecordingPermissionRequest>("{\"can_record\":null}", MediaEngineJson.Web)!;
+        var settings = JsonSerializer.Deserialize<SetLiveTvRecordingSettingsRequest>("{\"recordings_folder\":\"/tv/recordings\"}", MediaEngineJson.Web)!;
+        var summary = JsonSerializer.Serialize(new LiveTvRecordingSummaryDto { RecordingsPaused = true, Warning = "Low." }, MediaEngineJson.Web);
+
+        Assert.Equal("series_all", update.Scope);
+        Assert.True(update.ClearKeepLast);
+        Assert.Equal(1, update.StartEarlyMinutes);
+        Assert.Equal("paused", update.Status);
+        Assert.Null(permission.CanRecord);
+        Assert.Equal("/tv/recordings", settings.RecordingsFolder);
+        foreach (var name in new[] { "\"can_record\":", "\"is_set_up\":", "\"upcoming\":", "\"recording_now\":", "\"needs_attention\":", "\"space_used_bytes\":", "\"free_bytes\":null", "\"recordings_paused\":true", "\"warning\":\"Low.\"" })
+        {
+            Assert.Contains(name, summary, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void NothingTheEngineSendsAboutRecordingsOrTuners_CarriesAStreamAddressOrAPassword()
+    {
+        var outbound = new[]
+        {
+            typeof(LiveTvRecordingDto), typeof(LiveTvRecordingsResponse), typeof(LiveTvRecordedShowDto), typeof(ScheduleLiveTvRecordingResponse),
+            typeof(LiveTvRecordingRuleDto), typeof(LiveTvRecordingSummaryDto), typeof(LiveTvRecordingPermissionDto), typeof(LiveTvBusyResponse),
+            typeof(LiveTvTunerUseDto), typeof(LiveTvTunerStatusResponse),
+        };
+
+        var names = outbound
+            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            .Select(property => property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? property.Name)
+            .ToList();
+
+        Assert.DoesNotContain(names, name => name.Contains("url", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(names, name => name.Contains("password", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(names, name => name.Contains("address", StringComparison.OrdinalIgnoreCase));
+        // The file's place on the computer is the administrator's folder setting, never a field of a recording.
+        Assert.DoesNotContain(names, name => name.Contains("file_path", StringComparison.OrdinalIgnoreCase));
+    }
 }

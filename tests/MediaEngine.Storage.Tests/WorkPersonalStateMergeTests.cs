@@ -175,6 +175,28 @@ public sealed class WorkPersonalStateMergeTests : IDisposable
         Assert.Equal(0, Scalar<long>("SELECT COUNT(*) FROM profile_work_preferences WHERE work_id = @source;", new { source }));
     }
 
+    [Fact]
+    public void TheLanguageChosenForAShow_FollowsTheShowItIsMergedInto_AndTheTargetsOwnChoiceWins()
+    {
+        var source = Work("TV");
+        var target = Work("TV");
+        var other = Work("TV");
+        var otherTarget = Work("TV");
+        Execute(
+            """
+            INSERT INTO profile_show_playback_choices (profile_id, show_id, audio_language, updated_at) VALUES (@person, @source, 'Japanese', '2026-10-01T00:00:00Z');
+            INSERT INTO profile_show_playback_choices (profile_id, show_id, audio_language, updated_at) VALUES (@person, @other, 'French', '2026-10-01T00:00:00Z');
+            INSERT INTO profile_show_playback_choices (profile_id, show_id, audio_language, updated_at) VALUES (@person, @otherTarget, 'German', '2026-10-01T00:00:00Z');
+            """,
+            new { person = Person, source, other, otherTarget });
+
+        Carry(source, target);
+        Carry(other, otherTarget);
+
+        Assert.Equal("Japanese", Scalar<string>("SELECT audio_language FROM profile_show_playback_choices WHERE show_id = @target;", new { target }));
+        Assert.Equal("German", Scalar<string>("SELECT audio_language FROM profile_show_playback_choices WHERE show_id = @otherTarget;", new { otherTarget }));
+    }
+
     private void Carry(Guid source, Guid target)
     {
         using var connection = _database.CreateConnection();
