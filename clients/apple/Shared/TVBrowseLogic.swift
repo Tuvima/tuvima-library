@@ -20,6 +20,12 @@ public enum TVWords {
     public static let tryAgain = "Try again"
     public static let anotherAddress = "Use another address"
     public static let somethingWrong = "Something went wrong."
+    public static let settings = "Settings"
+    public static let settingsLine = "These choices are kept on this Apple TV only."
+    public static let matchFrameRate = "Match frame rate and resolution"
+    public static let matchFrameRateLine =
+        "Asks the Apple TV to show films at their own speed. The screen may go dark for a moment when a film starts."
+    public static let moreFailed = "Could not load more. Move along the row to try again."
     public static let search = "Search"
     public static let collections = "Collections"
     public static let collectionsLine = "Shows, series, collections and lists from your library"
@@ -86,6 +92,49 @@ public enum TVBrowse {
             )
             return seen.insert(row.id).inserted ? row : nil
         }
+    }
+}
+
+/// Smaller Home rows for the Apple TV app (spec tv-speed-and-remote-navigation, D7). Home asks the Engine for `pageSize` cards a
+/// row; a row the Engine cut says `hasMore`, and the rest is read a page at a time as the person nears the end of it.
+public enum TVRowPaging {
+    /// Cards per Home row on first paint, and per page after that.
+    public static let pageSize = 12
+    /// The next page is read once a tile this close to the last loaded card is drawn.
+    public static let prefetch = 4
+
+    /// True when the tile at `index` of a row holding `count` loaded cards is near enough to the end to read the next page:
+    /// the Engine said the row has more, and no page is already coming.
+    public static func shouldLoadMore(index: Int, count: Int, hasMore: Bool, loading: Bool) -> Bool {
+        hasMore && !loading && count > 0 && index >= 0 && count - 1 - index <= prefetch
+    }
+
+    /// The row with `page` added at its end. Cards are appended as they come, so the next page is always asked for by the
+    /// number of cards the row holds, which is what the Engine's shelf route counts. A page with no cards ends the row, so a
+    /// row that ends early never asks again.
+    public static func merge(_ shelf: DisplayShelf, page: DisplayShelfPage) -> DisplayShelf {
+        DisplayShelf(
+            key: shelf.key, title: shelf.title, subtitle: shelf.subtitle,
+            items: shelf.items + page.shelf.items, seeAllRoute: shelf.seeAllRoute,
+            hasMore: (page.hasMore ?? false) && !page.shelf.items.isEmpty
+        )
+    }
+}
+
+/// "Match frame rate and resolution" on the Apple TV app (spec hdr-and-surround, D5 and WP5). When the person turns it on, a film
+/// that is 24 frames a second asks the Apple TV to show 24 instead of 60 (tvOS picks the mode and the picture size from the
+/// request, and the system's own Match Content settings still apply). Off until the person turns it on.
+public enum TVDisplayMatch {
+    /// Where the choice is kept: this Apple TV only, never sent to the Engine.
+    public static let defaultsKey = "tv.matchFrameRate"
+    /// Frame rates above this are not film or television rates; nothing is asked for.
+    public static let maxFrameRate = 120.0
+
+    /// The refresh rate to ask the screen for, or nil to leave the screen alone: the setting is off, what plays is not a picture,
+    /// or the Engine did not give a usable frame rate.
+    public static func requestedRate(enabled: Bool, isVideo: Bool, frameRate: Double?) -> Float? {
+        guard enabled, isVideo, let frameRate, frameRate > 0, frameRate <= maxFrameRate else { return nil }
+        return Float(frameRate)
     }
 }
 

@@ -77,6 +77,10 @@ sub init()
     m.rowHint = m.top.findNode("rowHint")
     m.focusMemory = {}
     m.pendingRestore = invalid
+    ' Home rows the Engine cut short read their next page near the end of the row (spec tv-speed-and-remote-navigation D7).
+    m.rowShelves = []
+    m.moreBusy = false
+    m.pendingMore = invalid
     m.viewKey = ""
     m.pendingViewKey = ""
     m.skeletonDrawn = ""
@@ -177,7 +181,7 @@ sub loadHome()
     m.continuePage = invalid
     m.collectionsPage = invalid
     m.photosPage = invalid
-    runApi("home", {})
+    runApi("home", { limit: navRowPageSize() })
 end sub
 sub loadWatch(): loadLane("watch"): end sub
 sub loadRead(): loadLane("read"): end sub
@@ -361,6 +365,8 @@ sub onApiResult()
         ' Home is followed by Continue, Collections, and Photos; each one is optional and a failure only drops its row.
         m.homePage = value
         runApi("continue", {})
+    else if operation = "homeShelf"
+        appendHomeRow(value)
     else if operation = "continue"
         m.continuePage = value
         runApi("collections", {})
@@ -407,10 +413,15 @@ sub onApiError()
         if error.interval <> invalid then m.pairingTimer.duration = error.interval
         return
     end if
+    ' A page of a Home row that could not be read leaves the row as it is; it is asked for again when the focus next nears its end.
+    if error.operation = "homeShelf" then m.moreBusy = false
     if error.status = 401
         m.registry.Delete("access_token")
         m.registry.Delete("refresh_token")
         m.registry.Flush()
+    else if error.operation = "homeShelf"
+        m.status.text = "Could not load more of this row. Move along it to try again."
+        return
     else if error.operation = "continue"
         runApi("collections", {})
         return
@@ -466,28 +477,11 @@ sub showLibrary(page as Object, viewKey as String)
         row = root.CreateChild("ContentNode")
         row.title = shelf.title
         for each card in shelf.items
-            item = row.CreateChild("ContentNode")
-            item.title = card.title
-            item.description = card.description
-            artwork = card.artwork
-            if artwork <> invalid
-                if artwork.coverLargeUrl <> invalid then item.HDPosterUrl = absoluteMediaUrl(artwork.coverLargeUrl)
-                if item.HDPosterUrl = "" and artwork.squareLargeUrl <> invalid then item.HDPosterUrl = absoluteMediaUrl(artwork.squareLargeUrl)
-                if item.HDPosterUrl = "" and artwork.backgroundLargeUrl <> invalid then item.HDPosterUrl = absoluteMediaUrl(artwork.backgroundLargeUrl)
-            end if
-            assetId = ""
-            if card.assetId <> invalid then assetId = card.assetId
-            for each action in card.actions
-                if action.assetId <> invalid then assetId = action.assetId: exit for
-            end for
-            kind = ""
-            if card.kind <> invalid then kind = card.kind
-            mediaKind = ""
-            if card.mediaKind <> invalid then mediaKind = card.mediaKind
-            item.AddFields({ kind: kind, mediaKind: mediaKind, assetId: assetId, entityId: card.id, entityType: detailEntityType(card.mediaType), mediaType: card.mediaType, httpHeaders: { Authorization: "Bearer " + m.api.accessToken } })
-            item.AddFields(playFields(card))
+            row.AppendChild(cardNode(card))
         end for
     end for
+    ' The rows' shelves, in order: a row the Engine cut short (hasMore) grows in place as the focus nears its end.
+    m.rowShelves = page.shelves
     counts = []
     for each shelf in page.shelves
         counts.Push(shelf.items.Count())
@@ -499,6 +493,31 @@ sub showLibrary(page as Object, viewKey as String)
     if counts.Count() > 0 then m.rows.jumpToRowItem = restore
     if navFocusAfterLoad(keepFocus) = "rows" then m.rows.setFocus(true)
 end sub
+
+' One tile of a row: the card's title, picture and what a press on it opens or plays.
+function cardNode(card as Object) as Object
+    item = CreateObject("roSGNode", "ContentNode")
+    item.title = card.title
+    item.description = card.description
+    artwork = card.artwork
+    if artwork <> invalid
+        if artwork.coverLargeUrl <> invalid then item.HDPosterUrl = absoluteMediaUrl(artwork.coverLargeUrl)
+        if item.HDPosterUrl = "" and artwork.squareLargeUrl <> invalid then item.HDPosterUrl = absoluteMediaUrl(artwork.squareLargeUrl)
+        if item.HDPosterUrl = "" and artwork.backgroundLargeUrl <> invalid then item.HDPosterUrl = absoluteMediaUrl(artwork.backgroundLargeUrl)
+    end if
+    assetId = ""
+    if card.assetId <> invalid then assetId = card.assetId
+    for each action in card.actions
+        if action.assetId <> invalid then assetId = action.assetId: exit for
+    end for
+    kind = ""
+    if card.kind <> invalid then kind = card.kind
+    mediaKind = ""
+    if card.mediaKind <> invalid then mediaKind = card.mediaKind
+    item.AddFields({ kind: kind, mediaKind: mediaKind, assetId: assetId, entityId: card.id, entityType: detailEntityType(card.mediaType), mediaType: card.mediaType, httpHeaders: { Authorization: "Bearer " + m.api.accessToken } })
+    item.AddFields(playFields(card))
+    return item
+end function
 
 ' What the player needs to know about a card (the work, the show, the episode), read again when the card is selected.
 function playFields(card as Object) as Object
@@ -529,6 +548,40 @@ sub onItemFocused()
     m.top.findNode("detailTitle").text = item.title
     m.top.findNode("detailText").text = item.description
     m.rowHint.text = navRowHint(location[1], row.getChildCount())
+    maybeLoadMoreRow(location[0], location[1], row.getChildCount())
+end sub
+
+' Reads the next page of a Home row the Engine cut short when the focus gets near its last loaded tile.
+sub maybeLoadMoreRow(rowIndex as Integer, col as Integer, count as Integer)
+    if m.viewKey <> "home" or rowIndex >= m.rowShelves.Count() then return
+    shelf = m.rowShelves[rowIndex]
+    hasMore = false
+    if shelf.hasMore <> invalid then hasMore = (shelf.hasMore = true)
+    if shelf.key = invalid then return
+    if not navShouldLoadMore(col, count, hasMore, m.moreBusy) then return
+    if m.api.state = "RUN" then return
+    m.moreBusy = true
+    m.pendingMore = { row: rowIndex, key: shelf.key }
+    runApi("homeShelf", { key: shelf.key, offset: count, limit: navRowPageSize() })
+end sub
+
+' Adds a page the Engine sent to the end of its row, and to the page kept for when Home is drawn again.
+sub appendHomeRow(page as Object)
+    m.moreBusy = false
+    pending = m.pendingMore
+    m.pendingMore = invalid
+    if pending = invalid or m.viewKey <> "home" or pending.row >= m.rowShelves.Count() then return
+    shelf = m.rowShelves[pending.row]
+    if shelf.key <> pending.key or page.shelf = invalid or page.shelf.items = invalid then return
+    node = m.rows.content.getChild(pending.row)
+    if node = invalid then return
+    for each card in page.shelf.items
+        shelf.items.Push(card)
+        node.AppendChild(cardNode(card))
+    end for
+    more = false
+    if page.hasMore <> invalid then more = (page.hasMore = true)
+    shelf.hasMore = more and page.shelf.items.Count() > 0
 end sub
 
 sub onItemSelected()

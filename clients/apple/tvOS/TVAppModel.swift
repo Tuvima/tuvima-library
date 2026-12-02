@@ -11,6 +11,7 @@ enum TVRoute: Hashable {
     case collection(id: UUID, name: String, kind: String)
     case universe(qid: String)
     case photos([ViewItem], Int)
+    case settings
 }
 
 /// The paired server, connecting and pairing, the pages the person is on and the player.

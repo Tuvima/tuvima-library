@@ -239,6 +239,20 @@ test('signOut revokes the device and forgets the tokens but keeps the server add
   assert.strictEqual(api.server(), 'http://nas.local');
 });
 
+test('Home asks for smaller rows and the next page of a row is read by how many cards it already holds', async () => {
+  await reset();
+  script = [reply(200, tokenBody(1))];
+  await api.pollPairing({ device_code: 'dc-paging', server: 'http://nas.local' });
+  calls.length = 0;
+  script = [reply(200, { shelves: [] }), reply(200, { shelves: [] }), reply(200, { shelf: { items: [] }, hasMore: false })];
+  await api.home(12);
+  await api.home();
+  await api.shelfPage('new releases', 12, 12);
+  assert.ok(calls[0].url.endsWith('/api/v1/display/home?includeCatalog=false&limit=12'), calls[0].url);
+  assert.ok(calls[1].url.endsWith('/api/v1/display/home?includeCatalog=false'), 'without a limit the rows are full, as before: ' + calls[1].url);
+  assert.ok(calls[2].url.endsWith('/api/v1/display/shelves/new%20releases?offset=12&limit=12'), calls[2].url);
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {
