@@ -47,16 +47,19 @@ public static class DisplayEndpoints
 
         group.MapGet("/home", async (
             bool? includeCatalog,
+            int? limit,
             HttpContext http,
             ClaimsPrincipal user,
             DisplayComposerService display,
             [FromServices] IRequestAuthorityResolver authorityResolver,
             CancellationToken ct) =>
+            // limit is the optional smaller page of cards per row (a TV asks for a few and reads the rest from /shelves/{key}); absent keeps full rows.
             Results.Ok(await display.BuildHomeAsync(
                 includeCatalog ?? true, ProfileId(user), ct,
-                requester: PluginAccessGate.RequesterOf(await authorityResolver.ResolveAsync(http, ct)))))
+                requester: PluginAccessGate.RequesterOf(await authorityResolver.ResolveAsync(http, ct)),
+                rowLimit: limit is null ? null : PagedRequest.From(null, limit, defaultLimit: 20, maxLimit: 100).Limit)))
             .WithName("GetDisplayHome")
-            .WithSummary("Returns the cross-platform consumer Home display model.")
+            .WithSummary("Returns the cross-platform consumer Home display model; limit (1 to 100) sends smaller rows with hasMore set, the rest is read from the shelf route.")
             .Produces<DisplayPageDto>(StatusCodes.Status200OK)
             .RequireClientScope(ClientApiScopes.LibraryRead);
 
