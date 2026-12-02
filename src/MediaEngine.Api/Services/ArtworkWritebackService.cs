@@ -1,4 +1,3 @@
-using Dapper;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
@@ -9,6 +8,7 @@ using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Artwork;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Api.Services;
@@ -180,14 +180,7 @@ public sealed class ArtworkWritebackService(
             return 0;
         }
         using var connection = database.CreateConnection();
-        var ids = (await connection.QueryAsync<Guid>(new CommandDefinition("""
-            SELECT ma.id FROM media_assets ma
-            INNER JOIN editions e ON e.id = ma.edition_id
-            INNER JOIN works w ON w.id = e.work_id
-            WHERE w.media_type IN ('Music','Audiobooks')
-              AND (@cursor IS NULL OR ma.id > @cursor)
-            ORDER BY ma.id LIMIT @limit;
-            """, new { cursor = _sweepCursor, limit = Math.Clamp(limit, 1, 100) }, cancellationToken: ct))).ToList();
+        var ids = ArtworkWritebackRepository.QueryMusicAssetIdsAfter(connection, _sweepCursor, Math.Clamp(limit, 1, 100), ct);
         if (ids.Count == 0)
         {
             _sweepCursor = null;
@@ -247,73 +240,39 @@ public sealed class ArtworkWritebackService(
     {
         await database.ExecuteWriteAsync((connection, transaction, _) =>
         {
-            connection.Execute("""
-                INSERT INTO media_artwork_writeback (
-                    media_asset_id, desired_artwork_asset_id, desired_version, embedded_artwork_asset_id,
-                    status, attempts, last_error, file_modified_utc, file_size_bytes, updated_at)
-                VALUES (@mediaAssetId, @desiredArtworkAssetId, @desiredVersion, @embeddedArtworkAssetId,
-                    @state, @attempts, @error, @fileModifiedUtc, @fileSizeBytes, @updatedAt)
-                ON CONFLICT(media_asset_id) DO UPDATE SET
-                    desired_artwork_asset_id = excluded.desired_artwork_asset_id,
-                    desired_version = excluded.desired_version,
-                    embedded_artwork_asset_id = excluded.embedded_artwork_asset_id,
-                    status = excluded.status,
-                    attempts = media_artwork_writeback.attempts + @incrementAttempt,
-                    last_error = excluded.last_error,
-                    file_modified_utc = excluded.file_modified_utc,
-                    file_size_bytes = excluded.file_size_bytes,
-                    updated_at = excluded.updated_at;
-                """, new
-            {
-                mediaAssetId = status.MediaAssetId,
-                desiredArtworkAssetId = status.DesiredArtworkAssetId,
-                desiredVersion = status.DesiredVersion,
-                embeddedArtworkAssetId = state == "embedded" ? status.DesiredArtworkAssetId : null,
+            ArtworkWritebackRepository.UpsertState(
+                connection,
+                transaction,
+                status.MediaAssetId,
+                status.DesiredArtworkAssetId,
+                status.DesiredVersion,
+                state == "embedded" ? status.DesiredArtworkAssetId : null,
                 state,
-                attempts = incrementAttempt ? 1 : 0,
-                incrementAttempt = incrementAttempt ? 1 : 0,
+                incrementAttempt ? 1 : 0,
+                incrementAttempt ? 1 : 0,
                 error,
                 fileModifiedUtc,
                 fileSizeBytes,
-                updatedAt = DateTimeOffset.UtcNow.ToString("O"),
-            }, transaction);
+                DateTimeOffset.UtcNow.ToString("O"));
         }, ct);
     }
 
-    private AssetRow? LoadAsset(Guid id)
+    private ArtworkWritebackAsset? LoadAsset(Guid id)
     {
         using var connection = database.CreateConnection();
-        return connection.QueryFirstOrDefault<AssetRow>("""
-            SELECT ma.id AS AssetId, ma.file_path_root AS FilePath,
-                   e.work_id AS WorkId, w.media_type AS MediaType
-            FROM media_assets ma
-            INNER JOIN editions e ON e.id = ma.edition_id
-            INNER JOIN works w ON w.id = e.work_id
-            WHERE ma.id = @id LIMIT 1;
-            """, new { id });
+        return ArtworkWritebackRepository.QueryAsset(connection, id);
     }
 
-    private StateRow? LoadState(Guid id)
+    private ArtworkWritebackState? LoadState(Guid id)
     {
         using var connection = database.CreateConnection();
-        return connection.QueryFirstOrDefault<StateRow>("""
-            SELECT desired_artwork_asset_id AS DesiredArtworkAssetId,
-                   desired_version AS DesiredVersion,
-                   embedded_artwork_asset_id AS EmbeddedArtworkAssetId,
-                   status AS Status, attempts AS Attempts, last_error AS LastError,
-                   file_modified_utc AS FileModifiedUtc, file_size_bytes AS FileSizeBytes,
-                   updated_at AS UpdatedAt
-            FROM media_artwork_writeback WHERE media_asset_id = @id LIMIT 1;
-            """, new { id });
+        return ArtworkWritebackRepository.QueryState(connection, id);
     }
 
     private string? LoadArtworkPath(Guid id)
     {
         using var connection = database.CreateConnection();
-        var paths = connection.QueryFirstOrDefault<ArtworkPathRow>("""
-            SELECT medium_path AS MediumPath, original_path AS OriginalPath
-            FROM artwork_assets WHERE id = @id LIMIT 1;
-            """, new { id });
+        var paths = ArtworkWritebackRepository.QueryArtworkPaths(connection, id);
         if (paths is null)
         {
             return null;
@@ -321,35 +280,8 @@ public sealed class ArtworkWritebackService(
         return File.Exists(paths.MediumPath) ? paths.MediumPath : paths.OriginalPath;
     }
 
-    private static ArtworkWritebackStatusDto Status(AssetRow asset, string state, string? reason) =>
+    private static ArtworkWritebackStatusDto Status(ArtworkWritebackAsset asset, string state, string? reason) =>
         new(asset.AssetId, state, null, null, null, reason, 0, null);
-
-    private sealed class AssetRow
-    {
-        public Guid AssetId { get; set; }
-        public Guid WorkId { get; set; }
-        public string MediaType { get; set; } = string.Empty;
-        public string FilePath { get; set; } = string.Empty;
-    }
-
-    private sealed class StateRow
-    {
-        public Guid DesiredArtworkAssetId { get; set; }
-        public string? DesiredVersion { get; set; }
-        public Guid? EmbeddedArtworkAssetId { get; set; }
-        public string Status { get; set; } = string.Empty;
-        public int Attempts { get; set; }
-        public string? LastError { get; set; }
-        public string? FileModifiedUtc { get; set; }
-        public long? FileSizeBytes { get; set; }
-        public DateTimeOffset? UpdatedAt { get; set; }
-    }
-
-    private sealed class ArtworkPathRow
-    {
-        public string? MediumPath { get; set; }
-        public string? OriginalPath { get; set; }
-    }
 }
 
 public sealed class ArtworkWritebackWorker(ArtworkWritebackService writeback,
