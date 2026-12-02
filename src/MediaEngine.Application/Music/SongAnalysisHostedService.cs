@@ -1,7 +1,7 @@
+using MediaEngine.Storage.Music;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using MediaEngine.Storage.Music;
 
 namespace MediaEngine.Application.Music;
 
