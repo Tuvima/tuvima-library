@@ -1,3 +1,4 @@
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Models;
@@ -21,7 +22,7 @@ public static class LearnedPlaybackLimits
     /// <summary>The kind of file in a stored inspection, or null when the file has no known video codec.</summary>
     public static (string VideoCodec, string Container, bool TenBit)? KindOf(string extension, MediaProbeResult? probe)
     {
-        var video = PlaybackCapabilitiesService.NormalizeCodecName(probe?.VideoCodec);
+        var video = PlaybackStreamFacts.NormalizeCodecName(probe?.VideoCodec);
         if (video.Length == 0)
         {
             return null;
