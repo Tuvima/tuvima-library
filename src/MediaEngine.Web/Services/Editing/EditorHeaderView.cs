@@ -89,7 +89,17 @@ public static class EditorTabRules
     public static readonly IReadOnlyList<string> Standard = ["details", "artwork", "match", "history"];
 
     /// <summary>The fixed order of every tab there is: Preview is a supporting file's (WP7) and Bookmarks a title's (WP15); Pictures takes Artwork's place for a Universe.</summary>
-    public static readonly IReadOnlyList<string> Order = ["details", "artwork", "pictures", "match", "preview", "bookmarks", "history"];
+    public static readonly IReadOnlyList<string> Order = ["details", "artwork", "pictures", "match", "preview", "bookmarks", "history", "versions"];
+
+    /// <summary>
+    /// True when the open item is a film in the library (not a supporting file, person, Series or Universe): the kind that has a Versions tab after History
+    /// (mobile versions spec section 6c). The Dashboard adds it for the film kind, so it does not depend on the Engine's tab list naming it.
+    /// </summary>
+    public static bool HasVersionsTab(EditorHeaderConfigDto? config, ItemFieldEditSession fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        return string.Equals(config?.Kind, "movie", StringComparison.OrdinalIgnoreCase) && fields.SupportingFile is null && fields.SubjectKind is null;
+    }
 
     /// <param name="showBookmarks">True for an administrator: the Bookmarks tab is theirs alone (the Engine checks again), so it is left out for everyone else.</param>
     public static IReadOnlyList<EditorTab> For(EditorHeaderConfigDto? config, ItemFieldEditSession fields, bool showHistory, bool showBookmarks = false)
@@ -97,7 +107,12 @@ public static class EditorTabRules
         ArgumentNullException.ThrowIfNull(fields);
         // The config chooses which tabs a kind has; the order is the product's and fixed here (D34 leaves it out of configuration).
         var wanted = (config is { Tabs.Count: > 0 } ? config.Tabs : Standard).Select(tab => tab.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
-        var tabs = new List<EditorTab>(wanted.Count);
+        if (HasVersionsTab(config, fields))
+        {
+            wanted.Add("versions");
+        }
+
+        var tabs =new List<EditorTab>(wanted.Count);
         foreach (var id in Order.Where(wanted.Contains))
         {
             switch (id)
@@ -119,6 +134,9 @@ public static class EditorTabRules
                     break;
                 case "history" when showHistory:
                     tabs.Add(new EditorTab(EditTool.History, "History"));
+                    break;
+                case "versions" when HasVersionsTab(config, fields):
+                    tabs.Add(new EditorTab(EditTool.Versions, "Versions"));
                     break;
             }
         }

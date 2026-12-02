@@ -15,6 +15,7 @@ public enum EditingSection
     Bookmarks,
     History,
     Preview,
+    Versions,
 }
 
 /// <summary>The person's answer to "Save or discard?". Closing the dialog (Esc or the close button) is <see cref="Cancel"/>.</summary>

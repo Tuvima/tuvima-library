@@ -32,6 +32,12 @@ internal static class NativeUiTestServices
         services.TryAddScoped<IAppDialogService>(provider => provider.GetRequiredService<AppDialogService>());
         // Components that vary by form factor read it; tests that care register their own, initialised service first.
         services.TryAddScoped(_ => new DeviceContextService(EngineApiClientStub.CreateDefault()));
+        // Mobile versions: shared by Settings, the Tools row and setup, so any page that draws the Tools features row needs it.
+        // A page that does not register its own Engine stub gets the default one, which answers nothing, so the row stays hidden.
+        services.AddLogging();
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.Settings.MobileVersionsState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Web.Services.Settings.MobileVersionsState>>()));
         services.TryAddScoped<MediaEngine.Web.Services.Settings.ApprovalFlow>();
         services.TryAddScoped<MediaEngine.Web.Services.Settings.ImportUploadState>();
         // Vault mode and the Vault. The state asks the page's own IEngineApiClient; a stub that does not know the route leaves it
