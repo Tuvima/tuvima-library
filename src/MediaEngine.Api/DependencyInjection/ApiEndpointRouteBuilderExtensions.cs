@@ -103,6 +103,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapTuvimaIdEndpoints();
         app.MapPlayerConvenienceEndpoints();
         app.MapMusicRadioEndpoints();
+        app.MapMobileVersionEndpoints();
         app.MapBackupDestinationEndpoints();
         app.MapLiveTvEndpoints();
         app.MapLiveTvChannelEndpoints();
