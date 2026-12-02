@@ -1,0 +1,42 @@
+/* The radio strip at the top of the player's Queue: the seed line, the Familiar to Adventurous slider, two actions and a quiet note. */
+.music-radio {
+    display: grid;
+    gap: var(--tl-space-2);
+    margin: 0 var(--tl-space-3) var(--tl-space-3);
+    padding: var(--tl-space-3);
+    border: 1px solid var(--tl-divider);
+    border-radius: var(--tl-radius-md, 8px);
+    background: var(--tl-bg-surface-raised);
+}
+
+.music-radio__head {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-2);
+    min-width: 0;
+    color: var(--tl-text-primary);
+    font-weight: 500;
+}
+
+.music-radio__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.music-radio__choice {
+    padding: 0 var(--tl-space-2);
+}
+
+.music-radio__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-2);
+}
+
+.music-radio__note {
+    margin: 0;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+}

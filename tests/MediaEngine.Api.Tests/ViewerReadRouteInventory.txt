@@ -34,6 +34,11 @@
 /api/v1/weekly-digests* | own-data | Endpoints/SmallExtrasEndpoints.cs | the signed-in profile's own weekly counts (their own activity, and the additions Home's Recently added would list for them); a Kids digest only reaches the parent chosen for it; no titles, names or pictures
 /api/v1/devices* | own-data | Endpoints/ClientAuthorizationEndpoints.cs | the caller's own paired devices and downloads
 /api/v1/display/* | display-projection | Endpoints/DisplayEndpoints.cs | Home, browse, search, shelves and grids composed from the authorized projection
+/api/v1/internet-radio/favourites | own-data | Endpoints/MusicRadioEndpoints.cs | the caller's own favourite stations, read by the active profile's claim; no catalogue content
+/api/v1/internet-radio* | system | Endpoints/MusicRadioEndpoints.cs | whether the optional internet radio is on, and station search results from the public Radio Browser directory: no catalogue title, person or count of the Library
+/api/v1/music/analysis | display-projection | Endpoints/MusicRadioEndpoints.cs | how many of the songs the caller may see are analysed; counted over the authorized projection's work ids, so a hidden library or the Vault never shows in the numbers
+/api/v1/music/radio/settings | own-data | Endpoints/MusicRadioEndpoints.cs | the active profile's own Familiar, Mixed or Adventurous choice; no catalogue content
+/api/v1/music/songs/* | display-projection | Endpoints/MusicRadioEndpoints.cs | similar songs start from, and only return, the works the caller may see (the authorized projection's work ids); a song outside them answers not found
 /api/v1/nsfw/status | own-data | Endpoints/VaultEndpoints.cs | whether the caller's own session has Vault mode on
 /api/v1/pairing/review/* | own-data | Endpoints/ClientAuthorizationEndpoints.cs | a pairing code the caller is approving
 /api/v1/playback/conveniences/options | own-data | Endpoints/PlayerConvenienceEndpoints.cs | the Skipping and skip lengths list: the caller's own playback choices, no catalogue content

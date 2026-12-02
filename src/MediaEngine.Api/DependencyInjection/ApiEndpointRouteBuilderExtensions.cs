@@ -101,6 +101,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapNotificationEndpoints();
         app.MapSmallExtrasEndpoints();
         app.MapPlayerConvenienceEndpoints();
+        app.MapMusicRadioEndpoints();
         app.MapBackupDestinationEndpoints();
         app.MapLiveTvEndpoints();
         app.MapLiveTvChannelEndpoints();
