@@ -1,9 +1,9 @@
-using MediaEngine.Domain.Constants;
+using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Contracts.Items;
+using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Ingestion.Organise;
 using MediaEngine.Storage.Contracts;
 

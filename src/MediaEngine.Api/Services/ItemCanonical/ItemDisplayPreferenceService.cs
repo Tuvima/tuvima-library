@@ -1,6 +1,6 @@
-using MediaEngine.Domain.Constants;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Contracts.Items;
+using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
@@ -188,15 +188,15 @@ internal sealed class ItemDisplayPreferenceService(
         return response;
     }
 
-private static ItemEditorPreferencesResponse ToEditorPreferencesResponse(
-    ProfileWorkPreferences preferences,
-    IReadOnlyDictionary<string, string>? displayOverrides = null) => new()
-    {
-        ProfileId = preferences.ProfileId,
-        WorkId = preferences.WorkId,
-        LocalTags = preferences.LocalTags,
-        Revision = preferences.Revision,
-        UpdatedAt = preferences.UpdatedAt,
-        DisplayOverrides = displayOverrides ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-    };
+    private static ItemEditorPreferencesResponse ToEditorPreferencesResponse(
+        ProfileWorkPreferences preferences,
+        IReadOnlyDictionary<string, string>? displayOverrides = null) => new()
+        {
+            ProfileId = preferences.ProfileId,
+            WorkId = preferences.WorkId,
+            LocalTags = preferences.LocalTags,
+            Revision = preferences.Revision,
+            UpdatedAt = preferences.UpdatedAt,
+            DisplayOverrides = displayOverrides ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+        };
 }

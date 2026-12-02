@@ -1,8 +1,8 @@
-using static MediaEngine.Api.Services.Canonical.RetailCandidateRules;
+using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Api.Services.Metadata;
-using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
@@ -11,7 +11,7 @@ using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
-using MediaEngine.Api.Services.Canonical;
+using static MediaEngine.Api.Services.Canonical.RetailCandidateRules;
 
 namespace MediaEngine.Api.Services.ItemCanonical;
 

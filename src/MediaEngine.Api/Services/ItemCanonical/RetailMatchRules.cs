@@ -1,10 +1,10 @@
-using MediaEngine.Domain;
-using MediaEngine.Domain.Contracts;
+using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Contracts.Matching;
+using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
-using MediaEngine.Api.Services.Canonical;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Api.Services.ItemCanonical;

@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.Matching;
 using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Api.Services.Matching;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
