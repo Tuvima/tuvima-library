@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 397 logger names
+# 405 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -51,6 +51,7 @@ Ingestion	MediaEngine.Api.Services.MissingUniverseSweepService
 Ingestion	MediaEngine.Api.Services.Plugins.PluginOrphanSweepHostedService
 Ingestion	MediaEngine.Api.Services.RetagSweepWorker
 Ingestion	MediaEngine.Api.Services.Vault.VaultSiblingLibraryService
+Ingestion	MediaEngine.Application.LiveTv.RecordingLibraryHandoff
 Ingestion	MediaEngine.Ingestion.AudioMetadataTagger
 Ingestion	MediaEngine.Ingestion.AutoOrganizeService
 Ingestion	MediaEngine.Ingestion.BackgroundWorker
@@ -280,6 +281,8 @@ Other	MediaEngine.Api.Services.Webhooks.ApplicationWebhookWorker
 Other	MediaEngine.Api.Services.WorkReadinessService
 Other	MediaEngine.Application.Activity.PersonalActivityArtworkService
 Other	MediaEngine.Application.Activity.PersonalActivityRecorder
+Other	MediaEngine.Application.LiveTv.LiveTvRecordingEngine
+Other	MediaEngine.Application.LiveTv.LiveTvRecordingScheduler
 Other	MediaEngine.Domain.Contracts.ITextTrackExportService
 Other	MediaEngine.Intelligence.ParentCollectionResolver
 Other	MediaEngine.Intelligence.PriorityCascadeEngine
@@ -317,6 +320,11 @@ Playback	MediaEngine.Api.Services.Playback.ScrubPreviewBackfillService
 Playback	MediaEngine.Api.Services.Playback.ScrubPreviewGenerator
 Playback	MediaEngine.Api.Services.Playback.ScrubPreviewOperationWorker
 Playback	MediaEngine.Api.Services.Playback.ScrubPreviewSettingsService
+Playback	MediaEngine.Application.LiveTv.FfmpegLiveStreamPackager
+Playback	MediaEngine.Application.LiveTv.FfmpegStreamRecorder
+Playback	MediaEngine.Application.LiveTv.FfprobeLiveStreamProbe
+Playback	MediaEngine.Application.LiveTv.LiveStreamReaper
+Playback	MediaEngine.Application.LiveTv.LiveStreamService
 Providers	MediaEngine.Api.Services.Collections.ListImport.Sources.MusicBrainzCollectionSource
 Providers	MediaEngine.Api.Services.Collections.ListImport.Sources.TmdbListSource
 Providers	MediaEngine.Api.Services.EditSession.EditorConfigurationProvider
