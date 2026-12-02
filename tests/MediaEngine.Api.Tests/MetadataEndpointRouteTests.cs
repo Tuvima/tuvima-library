@@ -7,7 +7,7 @@ public sealed class MetadataEndpointRouteTests
     {
         var endpointSource = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs");
         var serviceSource = ReadSource("src/MediaEngine.Application/ReadServices/MetadataClaimHistoryReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MetadataClaimHistoryReadRepository.cs");
-        var registrations = ReadSource("src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs");
+        var registrations = ReadSource("src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs") + ReadSource("src/MediaEngine.Application/DependencyInjection/TuvimaReadServiceCollectionExtensions.cs");
 
         var start = endpointSource.IndexOf("group.MapGet(\"/claims/{entityId:guid}\"", StringComparison.Ordinal);
         var end = endpointSource.IndexOf(".WithName(\"GetClaimHistory\")", start, StringComparison.Ordinal);

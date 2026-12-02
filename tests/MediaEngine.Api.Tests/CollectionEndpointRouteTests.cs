@@ -170,7 +170,8 @@ public sealed class CollectionEndpointRouteTests
     public void CollectionReadRoutes_DelegateMigratedProjectionSqlToReadServices()
     {
         var endpointSource = CollectionSurfaceSource.All();
-        var registrations = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs"));
+        var registrations = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs"))
+            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/DependencyInjection/TuvimaReadServiceCollectionExtensions.cs"));
 
         Assert.Contains("ICollectionBrowseReadService browseReadService", endpointSource, StringComparison.Ordinal);
         Assert.Contains("ICollectionSearchReadService searchReadService", endpointSource, StringComparison.Ordinal);

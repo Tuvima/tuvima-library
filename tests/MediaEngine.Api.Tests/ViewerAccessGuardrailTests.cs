@@ -64,6 +64,7 @@ public sealed class ViewerAccessGuardrailTests
         ["src/MediaEngine.Api/DevSupport/BaselineExport.cs"] = ("development", "development-only baseline export"),
         ["src/MediaEngine.Api/DevSupport/BaselineWait.cs"] = ("development", "development-only baseline wait"),
         ["src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs"] = ("registration", "registers the people read services"),
+        ["src/MediaEngine.Application/DependencyInjection/TuvimaReadServiceCollectionExtensions.cs"] = ("registration", "registers the people read services (moved out of ApiReadServiceCollectionExtensions.cs with the read services, health pass WP23)"),
         ["src/MediaEngine.Providers/Workers/PersonEnrichmentWorker.cs"] = ("background", "background enrichment: no viewer, publishes only classified events"),
         ["src/MediaEngine.Domain/Contracts/IPersonRepository.cs"] = ("contract", "the repository contract"),
         ["src/MediaEngine.Domain/Contracts/IRecursiveIdentityService.cs"] = ("contract", "documents what ingestion writes"),
