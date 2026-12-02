@@ -5,8 +5,8 @@ using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
-using static MediaEngine.Application.Collections.CollectionStreamUrls;
 using static MediaEngine.Application.Collections.CollectionResponseFormatting;
+using static MediaEngine.Application.Collections.CollectionStreamUrls;
 
 namespace MediaEngine.Application.Collections;
 
