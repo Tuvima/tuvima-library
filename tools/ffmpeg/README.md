@@ -11,10 +11,10 @@ gitignored because of their size.
 - FFmpeg SHA-256: `3256173F3F8BFFD7DF12227C68ADF68025EDB1832273A9530688A7BB1ED8EDEC`
 - FFprobe SHA-256: `F0D36ECBBDD3BCFAC3EFA078C96C7271C2E68B3810595552AC3B7F17E9A65C52`
 
-Containers use static GPL builds from BtbN's rolling `latest` release
-(`ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz` and the `linuxarm64` equivalent).
+Containers use static GPL builds from the FFmpeg-Builds project's rolling `latest` release
+(`ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz` and the `linuxarm64` equivalent).
 Dated autobuild releases are pruned upstream, so the container build is not
-checksum-pinned; the Windows download below still is.
+hash-pinned (it checks the archive against the release's own checksums file); the Windows download below still is.
 
 The Windows download script validates all three hashes. `build-installer.bat` validates
 the two executable hashes and required HLS codecs/muxers before publishing.

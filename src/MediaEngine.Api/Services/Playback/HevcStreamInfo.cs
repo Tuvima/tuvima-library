@@ -58,6 +58,38 @@ public static class HevcStreamInfo
         return label;
     }
 
+    /// <summary>
+    /// The size, frame rate, codecs and colour range a stream list gives for a copied HEVC picture (each only when known). Apple players
+    /// refuse a 4K HDR stream list that leaves out the frame rate (issue 1510).
+    /// </summary>
+    public static string StreamAttributes(string hevcLabel, int? width, int? height, double? frameRate, string? videoRange, IReadOnlyList<string> soundLabels)
+    {
+        var text = new System.Text.StringBuilder();
+        if (width is > 0 && height is > 0)
+        {
+            text.Append(",RESOLUTION=").Append(width).Append('x').Append(height);
+        }
+
+        if (frameRate is > 0)
+        {
+            text.Append(",FRAME-RATE=").Append(frameRate.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        text.Append(",CODECS=\"").Append(hevcLabel);
+        foreach (var sound in soundLabels)
+        {
+            text.Append(',').Append(sound);
+        }
+
+        text.Append('"');
+        if (videoRange is not null)
+        {
+            text.Append(",VIDEO-RANGE=").Append(videoRange);
+        }
+
+        return text.ToString();
+    }
+
     /// <summary>"PQ" or "HLG" for HDR pictures, "SDR" for a picture that says it is standard, and null when the file does not say (nothing is claimed then).</summary>
     public static string? VideoRange(string? colorTransfer) => colorTransfer switch
     {
