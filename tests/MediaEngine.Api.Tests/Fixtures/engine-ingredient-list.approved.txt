@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1169 registrations
+# 1179 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -282,9 +282,19 @@ Scoped    MediaEngine.Api.Services.Matching.RetailMatchWriter -> MediaEngine.Api
 Singleton MediaEngine.Api.Services.Matching.TvPairingLocalTargetReadService -> MediaEngine.Api.Services.Matching.TvPairingLocalTargetReadService
 Singleton MediaEngine.Api.Services.Matching.WikidataMatchConfigurationProvider -> MediaEngine.Api.Services.Matching.WikidataMatchConfigurationProvider
 Singleton MediaEngine.Api.Services.Metadata.ArtworkCanonicalSync -> MediaEngine.Api.Services.Metadata.ArtworkCanonicalSync
+Scoped    MediaEngine.Api.Services.Metadata.ArtworkEditorService -> MediaEngine.Api.Services.Metadata.ArtworkEditorService
 Singleton MediaEngine.Api.Services.Metadata.ArtworkScopeService -> MediaEngine.Api.Services.Metadata.ArtworkScopeService
+Scoped    MediaEngine.Api.Services.Metadata.ArtworkUploadService -> MediaEngine.Api.Services.Metadata.ArtworkUploadService
+Scoped    MediaEngine.Api.Services.Metadata.ArtworkVariantService -> MediaEngine.Api.Services.Metadata.ArtworkVariantService
+Scoped    MediaEngine.Api.Services.Metadata.EditorContextService -> MediaEngine.Api.Services.Metadata.EditorContextService
 Scoped    MediaEngine.Api.Services.Metadata.MediaTypeReclassifyService -> MediaEngine.Api.Services.Metadata.MediaTypeReclassifyService
+Scoped    MediaEngine.Api.Services.Metadata.MetadataCanonicalReadService -> MediaEngine.Api.Services.Metadata.MetadataCanonicalReadService
+Scoped    MediaEngine.Api.Services.Metadata.MetadataClaimLockService -> MediaEngine.Api.Services.Metadata.MetadataClaimLockService
+Scoped    MediaEngine.Api.Services.Metadata.MetadataHydrationService -> MediaEngine.Api.Services.Metadata.MetadataHydrationService
+Scoped    MediaEngine.Api.Services.Metadata.MetadataProviderSearchService -> MediaEngine.Api.Services.Metadata.MetadataProviderSearchService
+Scoped    MediaEngine.Api.Services.Metadata.ProviderArtworkRefreshService -> MediaEngine.Api.Services.Metadata.ProviderArtworkRefreshService
 Singleton MediaEngine.Api.Services.Metadata.VideoFrameArtworkService -> MediaEngine.Api.Services.Metadata.VideoFrameArtworkService
+Scoped    MediaEngine.Api.Services.Metadata.WikidataAliasService -> MediaEngine.Api.Services.Metadata.WikidataAliasService
 Singleton MediaEngine.Api.Services.Networking.ICommandRunner -> MediaEngine.Api.Services.Networking.SystemCommandRunner
 Singleton MediaEngine.Api.Services.Networking.IGatewayDiscoveryService -> MediaEngine.Api.Services.Networking.GatewayDiscoveryService
 Transient MediaEngine.Api.Services.Networking.INetworkDiagnosticsService -> factory in Microsoft.Extensions.DependencyInjection.HttpClientBuilderExtensions

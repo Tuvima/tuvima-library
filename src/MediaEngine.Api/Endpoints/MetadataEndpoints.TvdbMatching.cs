@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
@@ -14,14 +15,14 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Caching.Memory;
 using SkiaSharp;
+using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
+using static MediaEngine.Api.Services.Metadata.TvdbPreviewUrls;
+using static MediaEngine.Api.Services.Metadata.TvdbShowOrderRules;
 
 namespace MediaEngine.Api.Endpoints;
 
 public static partial class MetadataEndpoints
 {
-    private sealed record TvdbPreviewEntry(Guid EntityId, Guid OwnerWorkId, string SourceUrl);
-    private const string TvdbSeasonTypeKey = "tvdb_season_type";
-    private static readonly string[] SupportedTvdbSeasonTypes = ["default", "official", "dvd", "absolute"];
     private static readonly IReadOnlyDictionary<string, string> EmptyTvdbScopeValues =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -547,8 +548,6 @@ public static partial class MetadataEndpoints
             ? root : null;
     }
 
-    private static string? TvdbText(JsonNode? node, string key) =>
-        string.IsNullOrWhiteSpace(node?[key]?.ToString()) ? null : node![key]!.ToString().Trim();
 
     private static async Task<IReadOnlyDictionary<string, string>> LoadTvdbSeasonScopeValuesAsync(
         EditorScopeResolution? seasonScope,
@@ -557,24 +556,6 @@ public static partial class MetadataEndpoints
         ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         : BuildLatestCanonicalMap(await canonicals.GetByEntityAsync(seasonScope.FieldEntityId, ct));
 
-    internal static string? ResolveTvdbSeasonType(
-        string? requested,
-        IReadOnlyDictionary<string, string> seasonScopeValues,
-        IReadOnlyDictionary<string, string> rootScopeValues,
-        JsonNode? show)
-    {
-        var type = string.IsNullOrWhiteSpace(requested)
-            ? rootScopeValues.GetValueOrDefault(TvdbSeasonTypeKey)
-              ?? seasonScopeValues.GetValueOrDefault(TvdbSeasonTypeKey)
-              ?? "default"
-            : requested.Trim().ToLowerInvariant();
-        if (!SupportedTvdbSeasonTypes.Contains(type, StringComparer.Ordinal))
-        {
-            return null;
-        }
-        return type == "default" || GetAvailableTvdbSeasonTypes(show).Contains(type, StringComparer.Ordinal)
-            ? type : null;
-    }
 
     private static async Task<TvdbShowOrderPreviewDto> BuildTvdbShowOrderPreviewAsync(
         Guid rootWorkId, string seriesId, JsonNode show,
@@ -635,196 +616,5 @@ public static partial class MetadataEndpoints
             seriesId, currentSeasonType, requestedSeasonType,
             rootValues.GetValueOrDefault(MetadataFieldConstants.IdentityRevision) ?? string.Empty,
             GetAvailableTvdbSeasonTypes(show), impacts, blocked.Count == 0, message);
-    }
-
-    internal static IReadOnlyList<string> GetAvailableTvdbSeasonTypes(JsonNode? show)
-    {
-        var available = new HashSet<string>(StringComparer.Ordinal) { "default" };
-        foreach (var season in show?["seasons"]?.AsArray() ?? [])
-        {
-            var type = GetTvdbSeasonType(season);
-            if (type is not null)
-            {
-                available.Add(type);
-            }
-        }
-        return SupportedTvdbSeasonTypes.Where(available.Contains).ToList();
-    }
-
-    internal static bool IsTvdbSeasonInOrder(JsonNode? season, JsonNode? show, string seasonType)
-    {
-        if (string.Equals(seasonType, "default", StringComparison.Ordinal))
-        {
-            return IsDefaultTvdbSeason(season, show);
-        }
-        return string.Equals(GetTvdbSeasonType(season), seasonType, StringComparison.Ordinal);
-    }
-
-    internal static bool IsTvdbEpisodeInSeason(JsonNode? episode, JsonNode? season)
-    {
-        var episodeSeasonId = TvdbText(episode, "seasonId");
-        var confirmedSeasonId = TvdbText(season, "id");
-        if (!string.IsNullOrWhiteSpace(episodeSeasonId) && !string.IsNullOrWhiteSpace(confirmedSeasonId))
-        {
-            return string.Equals(episodeSeasonId, confirmedSeasonId, StringComparison.Ordinal);
-        }
-
-        return ParseTvdbNumber(TvdbText(episode, "seasonNumber")) is { } episodeSeason
-            && ParseTvdbNumber(TvdbText(season, "number")) is { } confirmedSeason
-            && episodeSeason == confirmedSeason;
-    }
-
-    internal static JsonNode? FindDefaultTvdbSeason(JsonNode? show, int ownedSeasonNumber) =>
-        show?["seasons"]?.AsArray().FirstOrDefault(node =>
-            IsTvdbSeasonInOrder(node, show, "default")
-            && ParseTvdbNumber(TvdbText(node, "number")) == ownedSeasonNumber);
-
-    private static string? GetTvdbSeasonType(JsonNode? season)
-    {
-        var type = season?["type"];
-        var value = type is JsonObject
-            ? TvdbText(type, "name") ?? TvdbText(type, "type")
-            : type?.ToString();
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            var normalized = value.Trim().ToLowerInvariant();
-            if (SupportedTvdbSeasonTypes.Contains(normalized, StringComparer.Ordinal))
-            {
-                return normalized;
-            }
-        }
-
-        var id = type is JsonObject ? TvdbText(type, "id") : null;
-        return id switch
-        {
-            "1" => "official",
-            "2" => "dvd",
-            "3" => "absolute",
-            _ => null,
-        };
-    }
-    internal static string? CreateTvdbPreviewUrl(IMemoryCache cache, Guid entityId,
-        Guid ownerId, string? sourceUrl)
-    {
-        if (!TryNormalizeTvdbImageUrl(sourceUrl, out var source))
-        {
-            return null;
-        }
-        var token = Guid.NewGuid().ToString("N");
-        cache.Set($"tvdb-preview:{token}", new TvdbPreviewEntry(entityId, ownerId, source.ToString()),
-            TimeSpan.FromMinutes(15));
-        return $"/metadata/{entityId}/tvdb-match/previews/{token}";
-    }
-
-    internal static bool TryNormalizeTvdbImageUrl(string? sourceUrl, out Uri source)
-    {
-        source = null!;
-        if (string.IsNullOrWhiteSpace(sourceUrl) || sourceUrl.Any(char.IsControl))
-        {
-            return false;
-        }
-
-        var trimmed = sourceUrl.Trim();
-        string rawPath;
-        if (trimmed.StartsWith("/banners/", StringComparison.Ordinal))
-        {
-            if (trimmed.StartsWith("//", StringComparison.Ordinal)
-                || trimmed.Contains('\\')
-                || trimmed.Contains('?')
-                || trimmed.Contains('#'))
-            {
-                return false;
-            }
-            rawPath = trimmed;
-        }
-        else
-        {
-            var schemeDelimiter = trimmed.IndexOf("://", StringComparison.Ordinal);
-            if (schemeDelimiter <= 0)
-            {
-                return false;
-            }
-            var pathStart = trimmed.IndexOf('/', schemeDelimiter + 3);
-            rawPath = pathStart < 0 ? "/" : trimmed[pathStart..];
-            var queryStart = rawPath.IndexOfAny(['?', '#']);
-            if (queryStart >= 0)
-            {
-                rawPath = rawPath[..queryStart];
-            }
-        }
-
-        if (HasTvdbPathTraversal(rawPath))
-        {
-            return false;
-        }
-
-        Uri? normalized;
-        if (trimmed.StartsWith("/banners/", StringComparison.Ordinal))
-        {
-            if (!Uri.TryCreate($"https://artworks.thetvdb.com{trimmed}", UriKind.Absolute, out normalized))
-            {
-                return false;
-            }
-        }
-        else if (!Uri.TryCreate(trimmed, UriKind.Absolute, out normalized))
-        {
-            return false;
-        }
-
-        source = normalized;
-        return source.Scheme == Uri.UriSchemeHttps
-            && source.IsDefaultPort
-            && string.IsNullOrEmpty(source.UserInfo)
-            && (source.Host.Equals("thetvdb.com", StringComparison.OrdinalIgnoreCase)
-                || source.Host.EndsWith(".thetvdb.com", StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static bool HasTvdbPathTraversal(string rawPath)
-    {
-        var decoded = rawPath;
-        try
-        {
-            for (var attempt = 0; attempt < 4; attempt++)
-            {
-                var next = Uri.UnescapeDataString(decoded);
-                if (string.Equals(next, decoded, StringComparison.Ordinal))
-                {
-                    break;
-                }
-                decoded = next;
-            }
-        }
-        catch (UriFormatException)
-        {
-            return true;
-        }
-
-        if (decoded.Contains('\\'))
-        {
-            return true;
-        }
-        return decoded.Split('/', StringSplitOptions.RemoveEmptyEntries)
-            .Any(segment => segment is "." or "..");
-    }
-    private static int? ParseTvdbNumber(string? value) => int.TryParse(value, out var number) ? number : null;
-    private static string SeasonLabel(int number) => number == 0 ? "Specials" : $"Season {number}";
-    private static int? ParseOwnedSeasonNumber(EditorScopeResolution scope)
-    {
-        var text = scope.ScopeId == "season" ? scope.DisplayTitle : scope.DisplaySubtitle;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-        var match = System.Text.RegularExpressions.Regex.Match(text,
-            @"\bSeason\s+(\d+)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        return match.Success ? ParseTvdbNumber(match.Groups[1].Value) : null;
-    }
-    internal static bool IsDefaultTvdbSeason(JsonNode? season, JsonNode? show)
-    {
-        var type = season?["type"];
-        var typeId = type is JsonObject ? TvdbText(type, "id") : type?.ToString();
-        var defaultType = show?["defaultSeasonType"];
-        var defaultId = defaultType is JsonObject ? TvdbText(defaultType, "id") : defaultType?.ToString();
-        return string.IsNullOrWhiteSpace(defaultId) || typeId == defaultId;
     }
 }

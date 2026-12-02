@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Services;
 
@@ -50,7 +51,7 @@ internal static class TvMatchBrowserMapper
         var seasons = new List<TvMatchBrowserSeasonDto>();
         foreach (var node in show?["seasons"]?.AsArray() ?? [])
         {
-            if (node is null || !Api.Endpoints.MetadataEndpoints.IsTvdbSeasonInOrder(node, show, "default"))
+            if (node is null || !TvdbShowOrderRules.IsTvdbSeasonInOrder(node, show, "default"))
             {
                 continue;
             }
@@ -113,7 +114,7 @@ internal static class TvMatchBrowserMapper
     public static IReadOnlyList<JsonNode> SelectSeasonEpisodes(IEnumerable<JsonNode> orderedEpisodes, TvMatchBrowserSeasonDto season)
     {
         var seasonNode = SeasonNode(season);
-        return orderedEpisodes.Where(node => Api.Endpoints.MetadataEndpoints.IsTvdbEpisodeInSeason(node, seasonNode)).ToList();
+        return orderedEpisodes.Where(node => TvdbShowOrderRules.IsTvdbEpisodeInSeason(node, seasonNode)).ToList();
     }
 
     private static JsonNode SeasonNode(TvMatchBrowserSeasonDto season) => new JsonObject

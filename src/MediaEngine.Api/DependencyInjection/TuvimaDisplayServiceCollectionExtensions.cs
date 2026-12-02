@@ -29,6 +29,17 @@ public static class TuvimaDisplayServiceCollectionExtensions
         services.AddSingleton<IItemCanonicalRepository, ItemCanonicalRepository>();
         services.AddSingleton<AlbumTrackManifestService>();
         services.AddSingleton<ArtworkScopeService>();
+        // The metadata connection point's actions (health pass WP19): each one is a service the endpoint calls, scoped like the request.
+        services.AddScoped<MetadataClaimLockService>();
+        services.AddScoped<MetadataHydrationService>();
+        services.AddScoped<MetadataProviderSearchService>();
+        services.AddScoped<MetadataCanonicalReadService>();
+        services.AddScoped<WikidataAliasService>();
+        services.AddScoped<EditorContextService>();
+        services.AddScoped<ArtworkEditorService>();
+        services.AddScoped<ArtworkUploadService>();
+        services.AddScoped<ArtworkVariantService>();
+        services.AddScoped<ProviderArtworkRefreshService>();
         services.AddSingleton<CanonicalCandidateBuilder>();
 
         // Raw projections remain shared and cacheable. The authorization projection

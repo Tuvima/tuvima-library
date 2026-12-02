@@ -2,12 +2,15 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
+using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
+using static MediaEngine.Api.Services.Metadata.TvdbShowOrderRules;
 
 namespace MediaEngine.Api.Endpoints;
 

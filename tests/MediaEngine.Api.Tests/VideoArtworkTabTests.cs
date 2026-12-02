@@ -57,7 +57,7 @@ public sealed class VideoArtworkTabTests : IDisposable
     [InlineData("TV", "episode")]
     public void TheEditorOffersAnArtworkTab_OnEachOfTheseKinds(string mediaType, string scopeId)
     {
-        var tabs = MetadataEndpoints.BuildEditorAvailableTabs("edit", mediaType, scopeId, canEditArtwork: true, _video);
+        var tabs = EditorScopeRules.BuildEditorAvailableTabs("edit", mediaType, scopeId, canEditArtwork: true, _video);
 
         Assert.Contains("artwork", tabs);
         Assert.Contains("details", tabs);

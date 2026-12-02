@@ -1,6 +1,7 @@
 using System.Reflection;
 using Dapper;
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -128,9 +129,9 @@ public sealed class StoredCreditReadTests : IDisposable
         Assert.Equal("Main Band", albumScope.DisplaySubtitle);
     }
 
-    private async Task<MetadataEndpoints.EditorScopeResolution> ResolveAlbumScopeAsync(Guid entityId)
+    private async Task<EditorScopeResolution> ResolveAlbumScopeAsync(Guid entityId)
     {
-        var method = typeof(MetadataEndpoints).GetMethod(
+        var method = typeof(EditorScopeRules).GetMethod(
             "ResolveEditorScopeContextAsync",
             BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
@@ -145,7 +146,7 @@ public sealed class StoredCreditReadTests : IDisposable
         await task;
         var context = task.GetType().GetProperty("Result")!.GetValue(task);
         Assert.NotNull(context);
-        var scopes = (IReadOnlyList<MetadataEndpoints.EditorScopeResolution>)context.GetType()
+        var scopes = (IReadOnlyList<EditorScopeResolution>)context.GetType()
             .GetProperty("Scopes")!.GetValue(context)!;
         return Assert.Single(scopes, scope => scope.ScopeId == "album");
     }
