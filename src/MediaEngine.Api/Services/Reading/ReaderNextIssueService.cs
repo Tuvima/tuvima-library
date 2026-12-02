@@ -1,4 +1,3 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -73,7 +72,7 @@ internal sealed class ReaderNextIssueService(
             foreach (var candidate in allowed)
             {
                 var asset = await assets.FindByIdAsync(candidate, ct);
-                if (asset is null || ReadEndpoints.ReaderFormatOf(asset.FilePathRoot) != "comic")
+                if (asset is null || ReaderFormats.ReaderFormatOf(asset.FilePathRoot) != "comic")
                 {
                     continue;
                 }

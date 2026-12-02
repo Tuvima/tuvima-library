@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Reading;
 
 namespace MediaEngine.Api.Tests;
 
@@ -18,6 +18,6 @@ public sealed class ReaderFormatsTests
     [InlineData(null, "unsupported")]
     public void ReaderFormatOf_NamesTheReaderForTheFileExtension(string? path, string expected)
     {
-        Assert.Equal(expected, ReadEndpoints.ReaderFormatOf(path));
+        Assert.Equal(expected, ReaderFormats.ReaderFormatOf(path));
     }
 }

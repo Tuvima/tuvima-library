@@ -1,5 +1,5 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
@@ -30,7 +30,7 @@ public sealed class ActiveProfileResolverTests : IDisposable
     {
         var http = HttpContextFor(new RequestAuthority(PrincipalKind.DelegatedUserClient, true, ActiveProfileId: Profile.SeedProfileId));
 
-        var profile = await CollectionClientEndpoints.ResolveActiveProfileAsync(http, new ProfileRepository(_database), CancellationToken.None);
+        var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, new ProfileRepository(_database), CancellationToken.None);
 
         Assert.Equal(Profile.SeedProfileId, profile?.Id);
     }
@@ -40,7 +40,7 @@ public sealed class ActiveProfileResolverTests : IDisposable
     {
         var http = HttpContextFor(new RequestAuthority(PrincipalKind.Anonymous, false));
 
-        var profile = await CollectionClientEndpoints.ResolveActiveProfileAsync(http, new ProfileRepository(_database), CancellationToken.None);
+        var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, new ProfileRepository(_database), CancellationToken.None);
 
         Assert.Null(profile);
     }
@@ -50,7 +50,7 @@ public sealed class ActiveProfileResolverTests : IDisposable
     {
         var http = HttpContextFor(new RequestAuthority(PrincipalKind.DelegatedUserClient, true, ActiveProfileId: Guid.NewGuid()));
 
-        var profile = await CollectionClientEndpoints.ResolveActiveProfileAsync(http, new ProfileRepository(_database), CancellationToken.None);
+        var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, new ProfileRepository(_database), CancellationToken.None);
 
         Assert.Null(profile);
     }

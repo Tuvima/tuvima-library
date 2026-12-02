@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 
@@ -30,7 +30,7 @@ public sealed class ArtworkOwnerResolverTests : IDisposable
     {
         var (parentId, workId, assetId) = Seed(mediaType);
 
-        var owner = await StreamEndpoints.ResolveArtworkOwnerEntityIdAsync(assetId, new WorkRepository(_database), CancellationToken.None);
+        var owner = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, new WorkRepository(_database), CancellationToken.None);
 
         Assert.Equal(workId, owner);
         Assert.NotEqual(parentId, owner);
@@ -43,7 +43,7 @@ public sealed class ArtworkOwnerResolverTests : IDisposable
     {
         var (parentId, workId, assetId) = Seed(mediaType);
 
-        var owner = await StreamEndpoints.ResolveArtworkOwnerEntityIdAsync(assetId, new WorkRepository(_database), CancellationToken.None);
+        var owner = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, new WorkRepository(_database), CancellationToken.None);
 
         Assert.Equal(parentId, owner);
         Assert.NotEqual(workId, owner);
@@ -56,8 +56,8 @@ public sealed class ArtworkOwnerResolverTests : IDisposable
         var fallback = Guid.NewGuid();
         var works = new WorkRepository(_database);
 
-        Assert.Equal(fallback, await StreamEndpoints.ResolveArtworkOwnerEntityIdAsync(unknown, works, CancellationToken.None, fallback));
-        Assert.Equal(unknown, await StreamEndpoints.ResolveArtworkOwnerEntityIdAsync(unknown, works, CancellationToken.None));
+        Assert.Equal(fallback, await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(unknown, works, CancellationToken.None, fallback));
+        Assert.Equal(unknown, await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(unknown, works, CancellationToken.None));
     }
 
     public void Dispose()

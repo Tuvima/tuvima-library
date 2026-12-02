@@ -38,6 +38,9 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     // Connection points that import the data store module at all (repositories and read services included).
     private static readonly int[] FilesImportingTheDataStoreModuleChain = [45, 44, 43, 42, 41];
 
+    // Service files (under Services/) that import the connection-point module (MediaEngine.Api.Endpoints): a service never reaches back into a connection point (done in the WP19 close-out; it was 19).
+    private static readonly int[] ServiceFilesImportingConnectionPointsChain = [19, 0];
+
     // The large files WP19 thinned: CollectionEndpoints.cs, ItemCanonicalEndpoints.cs and SettingsEndpoints.cs sit at their caps, and ViewEndpoints.cs sits at its size after file 4. Each change appends a lower number to the file's own chain.
     private static readonly Dictionary<string, int[]> LargeFileChains = new(StringComparer.Ordinal)
     {
@@ -60,6 +63,8 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
 
     private static int UnlistedFileCeiling => UnlistedFileChain[^1];
 
+    private static int ServiceFilesImportingConnectionPoints => ServiceFilesImportingConnectionPointsChain[^1];
+
     private static int FilesHoldingTheirOwnConnection => FilesHoldingTheirOwnConnectionChain[^1];
 
     private static int FilesImportingTheDataStoreModule => FilesImportingTheDataStoreModuleChain[^1];
@@ -72,6 +77,10 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
 
     private static readonly Regex DataStoreImport = new(
         @"^using\s+(static\s+)?MediaEngine\.Storage\b",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
+
+    private static readonly Regex ConnectionPointImport = new(
+        @"^using\s+(static\s+)?MediaEngine\.Api\.Endpoints\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
     // Whole-line comments (// and ///) and block comments, so a mention in prose does not count.
@@ -198,6 +207,22 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     }
 
     [Fact]
+    public void NoMoreServiceFilesImportTheConnectionPointModule_ThanRecordedToday()
+    {
+        // Only a real using line counts; a logger name such as "MediaEngine.Api.Endpoints.ItemCanonicalEndpoints" in a string does not.
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services");
+        var importing = Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
+            .Where(path => ConnectionPointImport.IsMatch(File.ReadAllText(path)))
+            .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(
+            importing.Count == ServiceFilesImportingConnectionPoints,
+            $"{importing.Count} service files import the connection-point module (MediaEngine.Api.Endpoints); the ratchet records {ServiceFilesImportingConnectionPoints} (a service never reaches back into a connection point; move the shared helper into the services): " + string.Join(", ", importing));
+    }
+
+    [Fact]
     public void TheCeilingChainsOnlyGoDown()
     {
         var chains = new Dictionary<string, int[]>(StringComparer.Ordinal)
@@ -211,6 +236,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
             [nameof(UnlistedFileChain)] = UnlistedFileChain,
             [nameof(FilesHoldingTheirOwnConnectionChain)] = FilesHoldingTheirOwnConnectionChain,
             [nameof(FilesImportingTheDataStoreModuleChain)] = FilesImportingTheDataStoreModuleChain,
+            [nameof(ServiceFilesImportingConnectionPointsChain)] = ServiceFilesImportingConnectionPointsChain,
         };
         foreach (var (file, chain) in LargeFileChains)
         {
