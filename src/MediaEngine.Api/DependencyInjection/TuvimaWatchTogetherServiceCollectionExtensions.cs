@@ -1,0 +1,30 @@
+using MediaEngine.Api.Services.WatchTogether;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace MediaEngine.Api.DependencyInjection;
+
+public static class TuvimaWatchTogetherServiceCollectionExtensions
+{
+    /// <summary>
+    /// Watch Together (watch-together spec v1 WP1 and WP2): the in-memory rooms and the Engine clock, the permission rules, the live channel
+    /// that pushes room changes to members, and the once-a-second sweep. Rooms live in memory only and are never stored; the one stored thing is
+    /// each profile's own setting (<c>IWatchTogetherSettingsRepository</c>, registered with the other repositories).
+    /// </summary>
+    public static IServiceCollection AddTuvimaWatchTogether(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+
+        // One object is both the publisher the rooms call and the presence list the invite window reads; it needs the live channel's hub and registry.
+        services.AddSingleton<WatchTogetherLiveChannel>();
+        services.AddSingleton<IWatchTogetherPublisher>(provider => provider.GetRequiredService<WatchTogetherLiveChannel>());
+        services.AddSingleton<IWatchTogetherPresence>(provider => provider.GetRequiredService<WatchTogetherLiveChannel>());
+        services.AddSingleton<IWatchTogetherSessionService, WatchTogetherSessionService>();
+        services.AddHostedService<WatchTogetherSweepWorker>();
+
+        // Scoped because the title rule is the catalogue's own request-scoped authorization.
+        services.AddScoped<IWatchTogetherTitleAccess, CatalogueWatchTogetherTitleAccess>();
+        services.AddScoped<IWatchTogetherAccessService, WatchTogetherAccessService>();
+        services.AddScoped<IWatchTogetherService, WatchTogetherService>();
+        return services;
+    }
+}

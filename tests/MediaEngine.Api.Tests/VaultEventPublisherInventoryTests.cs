@@ -33,6 +33,8 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
             "The one place that sends a live push to a screen (moved out of SignalREventPublisher by the live-update sender packet): it asks IntercomAudienceAuthorizer per recipient, in the background, for every update except those the authorizer lists as free of Vault content, which it checks once per batch.",
         ["src/MediaEngine.Api/Services/Events/ApplicationEventDispatcher.cs"] =
             "Reads only rows already in the application_events outbox, which refuses Vault rows by trigger and in the producer.",
+        ["src/MediaEngine.Api/Services/WatchTogether/WatchTogetherLiveChannel.cs"] =
+            "Watch Together: sends a room only to connections a member of that room subscribed from their own signed-in session, and an invitation only to the invited person's own sessions. A room's title is never a Vault item (CatalogueWatchTogetherTitleAccess refuses the Vault for the host, every joiner and every member when the title changes), and it names no path, count or other library fact.",
     };
 
     private static readonly Dictionary<string, string> OutboxTouchers = new(StringComparer.Ordinal)
