@@ -14666,8 +14666,59 @@
   <data name="GraphicsHardware_SetupWaiting" xml:space="preserve">
     <value>Checked automatically once FFmpeg is ready</value>
   </data>
+  <data name="AudioSubtitles_UseForThisShow" xml:space="preserve">
+    <value>Use for this show</value>
+  </data>
+  <data name="AudioSubtitles_UseForThisShowHelp" xml:space="preserve">
+    <value>Keeps this audio and subtitle language for every episode of the show, on every device.</value>
+  </data>
+  <data name="AudioSubtitles_Timing" xml:space="preserve">
+    <value>Subtitle timing</value>
+  </data>
+  <data name="AudioSubtitles_TimingEarlier" xml:space="preserve">
+    <value>Show subtitles 0.1 seconds earlier</value>
+  </data>
+  <data name="AudioSubtitles_TimingLater" xml:space="preserve">
+    <value>Show subtitles 0.1 seconds later</value>
+  </data>
+  <data name="AudioSubtitles_TimingReset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="AudioSubtitles_SyncAutomatically" xml:space="preserve">
+    <value>Sync automatically</value>
+  </data>
+  <data name="AudioSubtitles_RenameATrack" xml:space="preserve">
+    <value>Rename a track</value>
+  </data>
+  <data name="AudioSubtitles_TrackName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="AudioSubtitles_UseOriginalName" xml:space="preserve">
+    <value>Use original name</value>
+  </data>
+  <data name="AudioSubtitles_ChooseATrack" xml:space="preserve">
+    <value>Choose a track</value>
+  </data>
+  <data name="AudioSubtitles_SyncNeedsTwo" xml:space="preserve">
+    <value>Can't sync automatically, use the nudge.</value>
+  </data>
+  <data name="SubtitleAppearance_ThisShowOnly" xml:space="preserve">
+    <value>This show only</value>
+  </data>
+  <data name="SubtitleAppearance_ThisShowOnlyHelp" xml:space="preserve">
+    <value>Keep this look for this show. Other titles use your own look.</value>
+  </data>
+  <data name="VideoPlaybackHost_SkippingSegment" xml:space="preserve">
+    <value>Skipping {0}</value>
+  </data>
   <data name="VideoOptions_Title" xml:space="preserve">
     <value>Video quality and devices</value>
+  </data>
+  <data name="PlayerConveniences_Title" xml:space="preserve">
+    <value>Skipping and skip lengths</value>
+  </data>
+  <data name="PlayerConveniences_Description" xml:space="preserve">
+    <value>What happens when an intro, credits, a recap or commercials start, and how far the skip buttons jump. Follows you to every device.</value>
   </data>
   <data name="VideoOptions_PerProfile" xml:space="preserve">
     <value>Per profile. Follows you to every device.</value>

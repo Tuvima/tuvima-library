@@ -19,7 +19,7 @@
   var MAX_SKIP = 600;
 
   // The profile's choices for video (the contract's skip-defaults table); used by the Skip back and Skip forward views.
-  var SKIP_CHOICES = { back: [5, 10, 15, 30], forward: [10, 30, 60, 90] };
+  var SKIP_CHOICES = { back: [5, 10, 15, 30], forward: [10, 15, 30, 60] };
 
   // Speed presets (the contract's speed-presets table) and the fine steps Left and Right take on a television.
   var SPEED_PRESETS = [0.75, 1, 1.25, 1.5, 2];

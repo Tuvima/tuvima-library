@@ -559,7 +559,10 @@ public sealed class FFmpegService : IFFmpegService
                             && disposition.TryGetProperty("default", out var defaultFlag) && defaultFlag.GetInt32() == 1;
                         var streamChannels = stream.TryGetProperty("channels", out var streamChannelCount) && streamChannelCount.ValueKind == JsonValueKind.Number
                             && streamChannelCount.GetInt32() > 0 ? streamChannelCount.GetInt32() : (int?)null;
-                        audioStreams.Add(new MediaProbeAudioStream(audioStreams.Count, codecName, language, isDefault, streamChannels));
+                        var audioTitle = stream.TryGetProperty("tags", out var audioTitleTags) ? TryReadTag(audioTitleTags, "title")?.Trim() : null;
+                        var commentary = HasDisposition(stream, "comment");
+                        var descriptive = HasDisposition(stream, "descriptions") || HasDisposition(stream, "visual_impaired");
+                        audioStreams.Add(new MediaProbeAudioStream(audioStreams.Count, codecName, language, isDefault, streamChannels, audioTitle, commentary, descriptive));
                     }
 
                     if (codecType == "audio" && audioCodec is null)
@@ -933,6 +936,12 @@ public sealed class FFmpegService : IFFmpegService
             return null;
         }
     }
+
+    private static bool HasDisposition(JsonElement stream, string name) =>
+        stream.TryGetProperty("disposition", out var disposition)
+        && disposition.TryGetProperty(name, out var flag)
+        && flag.ValueKind == JsonValueKind.Number
+        && flag.GetInt32() == 1;
 
     private static string? TryReadLanguage(JsonElement tags)
     {

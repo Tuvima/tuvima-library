@@ -126,7 +126,7 @@ object TvPlayerLogic {
 
     /** The profile's choices for video (the contract's skip-defaults table). */
     val SKIP_BACK_CHOICES = listOf(5, 10, 15, 30)
-    val SKIP_FORWARD_CHOICES = listOf(10, 30, 60, 90)
+    val SKIP_FORWARD_CHOICES = listOf(10, 15, 30, 60)
 
     /** Speed presets (the contract's speed-presets table) and the range and step the Left and Right keys use. */
     val SPEED_PRESETS = listOf(0.75, 1.0, 1.25, 1.5, 2.0)

@@ -175,7 +175,7 @@ words, the order, the keys and the package.
     two empty states. The Options key on a row of Mine opens **Edit** (rename with
     Roku's keyboard dialog) and **Delete** (asks once: Delete or Keep). There is no
     note field and no search box: a remote cannot type.
-  - **Playback settings**: Skip back (5, 10, 15, 30), Skip forward (10, 30, 60, 90),
+  - **Playback settings**: Skip back (5, 10, 15, 30), Skip forward (10, 15, 30, 60),
     Playback information, and the footer Reset playback preferences.
 - **End card** (an episode with a next episode, in its last 10 seconds): "Up next",
   "Starts in {0} seconds" (autoplay on; with autoplay off the card stays and has no

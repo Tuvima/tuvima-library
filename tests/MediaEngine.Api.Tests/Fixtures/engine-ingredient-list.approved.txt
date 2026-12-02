@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1280 registrations
+# 1284 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -581,6 +581,9 @@ Singleton MediaEngine.Application.LiveTv.LiveTvTunerLedger -> MediaEngine.Applic
 Singleton MediaEngine.Application.LiveTv.RecordingLibraryHandoff -> MediaEngine.Application.LiveTv.RecordingLibraryHandoff
 Singleton MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder -> MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder
 Singleton MediaEngine.Application.Playback.IUserPlaybackSettingsService -> MediaEngine.Api.Services.Playback.UserPlaybackSettingsService
+Scoped    MediaEngine.Application.PlayerConveniences.IPlaybackShowResolver -> MediaEngine.Application.PlayerConveniences.PlaybackShowResolver
+Scoped    MediaEngine.Application.PlayerConveniences.ISubtitleCueSource -> MediaEngine.Api.Http.SubtitleCueSource
+Scoped    MediaEngine.Application.PlayerConveniences.PlayerConvenienceService -> MediaEngine.Application.PlayerConveniences.PlayerConvenienceService
 Singleton MediaEngine.Application.ReadServices.ActivityRunReadService -> MediaEngine.Application.ReadServices.ActivityRunReadService
 Singleton MediaEngine.Application.ReadServices.AreaReadinessReadService -> MediaEngine.Application.ReadServices.AreaReadinessReadService
 Singleton MediaEngine.Application.ReadServices.ArtworkLibraryReadService -> MediaEngine.Application.ReadServices.ArtworkLibraryReadService
@@ -775,6 +778,7 @@ Singleton MediaEngine.Domain.Contracts.IPipelineExecutionSnapshotProvider -> fac
 Singleton MediaEngine.Domain.Contracts.IPlaybackActivityProbe -> MediaEngine.Storage.Playback.PlaybackActivityProbe
 Singleton MediaEngine.Domain.Contracts.IPlaybackSegmentRepository -> MediaEngine.Storage.PlaybackSegmentRepository
 Singleton MediaEngine.Domain.Contracts.IPlaybackTelemetryRepository -> MediaEngine.Storage.Playback.PlaybackTelemetryRepository
+Singleton MediaEngine.Domain.Contracts.IPlayerConvenienceRepository -> MediaEngine.Storage.PlayerConvenienceRepository
 Singleton MediaEngine.Domain.Contracts.IPlaylistRepository -> MediaEngine.Storage.PlaylistRepository
 Singleton MediaEngine.Domain.Contracts.IPluginAccessGate -> MediaEngine.Api.Services.Plugins.PluginAccessGate
 Singleton MediaEngine.Domain.Contracts.IPluginLoreRepository -> MediaEngine.Storage.PluginLoreRepository

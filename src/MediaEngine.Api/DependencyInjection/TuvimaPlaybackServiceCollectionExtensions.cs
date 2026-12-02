@@ -27,6 +27,9 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddSingleton<BrowserPlaybackAbilityRegistryService>();
         // The one "Video quality and devices" list and its saved values (playback-path D15).
         services.AddSingleton<VideoOptionsService>();
+        // The player conveniences (spec player-conveniences): the services live in the Application project; this adds the reader of subtitle lines.
+        services.AddTuvimaPlayerConveniencesServices();
+        services.AddScoped<MediaEngine.Application.PlayerConveniences.ISubtitleCueSource, MediaEngine.Api.Http.SubtitleCueSource>();
         services.AddSingleton<PlaybackCapacityBenchmark>();
         services.AddSingleton<PlaybackActivityRegistry>();
         services.AddSingleton<IEncodeLoadSampler, FfmpegProcessLoadSampler>();

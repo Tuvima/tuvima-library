@@ -186,6 +186,21 @@ public sealed record PlaybackTrackDto
     public bool IsDefault { get; init; }
     public int? Channels { get; init; }
     public int? BitrateKbps { get; init; }
+
+    /// <summary>What this track is for: <c>commentary</c>, <c>description</c> (audio description) or null for an ordinary track (spec player-conveniences D6).</summary>
+    public string? Role { get; init; }
+
+    /// <summary>True for an audio file found beside the video (<c>Movie.en.ac3</c>), played in place of the film's own sound (spec player-conveniences D7).</summary>
+    public bool IsExternal { get; init; }
+
+    /// <summary>The key a rename of this track is kept under: <c>a:</c> and the track's number, or <c>x:</c> and the file's name for a separate audio file.</summary>
+    public string? Key { get; init; }
+
+    /// <summary>The Engine's plain words for the track, from the file: language, channel layout and role ("English, 5.1, Commentary"). Every client shows the same words.</summary>
+    public string? PlainName { get; init; }
+
+    /// <summary>The person's own name for this track on this title, or null. It is a local choice and is never written into the file.</summary>
+    public string? CustomName { get; init; }
 }
 
 public sealed record PlaybackSubtitleTrackDto
@@ -212,6 +227,15 @@ public sealed record PlaybackSubtitleTrackDto
 
     /// <summary>The stream number inside the file, used to burn a picture track into the video.</summary>
     public int? StreamIndex { get; init; }
+
+    /// <summary>The key a rename of this track is kept under: <c>s:</c> and the stream's number, or <c>t:</c> and the language for a track the Engine keeps.</summary>
+    public string? Key { get; init; }
+
+    /// <summary>The Engine's plain words for the track ("English, Hearing impaired"), from the file. Every client shows the same words.</summary>
+    public string? PlainName { get; init; }
+
+    /// <summary>The person's own name for this track on this title, or null. It is a local choice and is never written into the file.</summary>
+    public string? CustomName { get; init; }
 }
 
 public sealed record PlaybackChapterDto
@@ -732,6 +756,18 @@ public sealed class WatchingSettingsDto
 
     /// <summary>"Allow HDR" (D15), on by default; off treats HDR as needing a picture conversion.</summary>
     public bool AllowHdr { get; set; } = true;
+
+    /// <summary>"Skip intro" (player conveniences D4): <c>off</c>, <c>ask</c> (the Skip button, the default) or <c>auto</c>.</summary>
+    public string AutoSkipIntro { get; set; } = AutoSkipModes.Ask;
+
+    /// <summary>The same three choices for credits.</summary>
+    public string AutoSkipCredits { get; set; } = AutoSkipModes.Ask;
+
+    /// <summary>The same three choices for a recap.</summary>
+    public string AutoSkipRecap { get; set; } = AutoSkipModes.Ask;
+
+    /// <summary>The same three choices for commercials.</summary>
+    public string AutoSkipCommercials { get; set; } = AutoSkipModes.Ask;
 }
 
 public sealed class ListeningSettingsDto
