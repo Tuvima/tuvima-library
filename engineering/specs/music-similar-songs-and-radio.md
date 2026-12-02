@@ -1,6 +1,6 @@
 # Spec: Music: similar songs and radio, multi-artist albums, CUE sheets, internet radio
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** music-player-and-queue · listen-playlists (archive) · plugin-architecture (Local AI, ListenBrainz) · Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9
+> **Status:** Built, awaiting Local checks (2026-12-02; parked items listed in the batch notes) · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** music-player-and-queue · listen-playlists (archive) · plugin-architecture (Local AI, ListenBrainz) · Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9
 
 Shy, 2026-12-01: similar songs should help build a radio-type feature.
 
