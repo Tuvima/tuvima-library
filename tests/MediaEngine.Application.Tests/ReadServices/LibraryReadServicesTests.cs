@@ -1,10 +1,9 @@
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Storage;
 using Microsoft.Data.Sqlite;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class LibraryReadServicesTests : IDisposable
 {

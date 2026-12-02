@@ -1,9 +1,8 @@
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class MediaEditorOwnedChildScaleTests
 {

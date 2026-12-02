@@ -11,8 +11,9 @@ public sealed class ShellServicesShrinkGuardrailTests
     // The number of files on the list, as a chain of the values it has had, oldest first; the last one is in force.
     // Moving files out appends the new, lower number; the chain must never rise (TheRecordedCountChain_OnlyGoesDown).
     // 880 = the folder at the start of WP22; 876 after the Activity pilot moved four files out; 874 after the two files
-    // the pilot leans on (the display rules and the artwork owner rule) moved with it.
-    private static readonly int[] RecordedFileCountChain = [880, 876, 874];
+    // the pilot leans on (the display rules and the artwork owner rule) moved with it; 825 after WP23's read services moved (39 files)
+    // with the nine leaf helpers they lean on.
+    private static readonly int[] RecordedFileCountChain = [880, 876, 874, 825];
 
     // Files other threads merged into the shell's services folder after the baseline was recorded (Services/LiveTv, 21 files). They are
     // allowed only until they move into the Application module; this second list may only get shorter and never takes a new line.

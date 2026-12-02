@@ -1,10 +1,9 @@
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The Engine reads behind the editor's family tree (universal editor v3 WP2): the navigator's structure-only answer (root and parents, each

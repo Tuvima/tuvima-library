@@ -1,12 +1,11 @@
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>Honest waiting messages WP1: the area readiness summary picks the true reason on a real temp data store.</summary>
 public sealed class AreaReadinessReadServiceTests : IDisposable

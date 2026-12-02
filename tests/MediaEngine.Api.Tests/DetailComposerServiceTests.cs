@@ -655,7 +655,7 @@ public sealed class DetailComposerServiceTests
     [Fact]
     public void MediaEditorNavigator_UsesSettableRowsForSqliteMaterialization()
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs")) + File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs"));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Application/ReadServices/MediaEditorNavigationReadService.cs")) + File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs"));
 
         Assert.Contains("public sealed class NavigatorTreeRow", source);
         Assert.Contains("public long? Ordinal { get; init; }", source);

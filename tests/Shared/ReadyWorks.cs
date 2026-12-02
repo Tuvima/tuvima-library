@@ -1,7 +1,7 @@
 using Dapper;
 using MediaEngine.Storage.Contracts;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.TestSupport;
 
 /// <summary>
 /// Test seam for fixtures that exercise something other than readiness. Display queries show only Ready works,

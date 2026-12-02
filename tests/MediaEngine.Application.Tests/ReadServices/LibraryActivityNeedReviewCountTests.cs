@@ -1,5 +1,4 @@
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Domain;
@@ -11,7 +10,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using ProviderConfiguration = MediaEngine.Domain.Configuration.ProviderConfiguration;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Library Activity (spec library-activity, WP7, D28, issue #866): there is one "need review" number. The Activity card, the Needs Review tab

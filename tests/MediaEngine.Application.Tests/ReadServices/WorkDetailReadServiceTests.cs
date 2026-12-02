@@ -1,12 +1,11 @@
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Services;
 using MediaEngine.TestSupport;
 using Microsoft.Data.Sqlite;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class WorkDetailReadServiceTests : IDisposable
 {

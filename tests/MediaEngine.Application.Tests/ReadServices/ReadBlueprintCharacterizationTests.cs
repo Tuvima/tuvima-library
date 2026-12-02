@@ -1,10 +1,9 @@
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Storage;
 using MediaEngine.TestSupport;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Pins the rows (and their order) that read services return from a real temporary data store, so the query text can

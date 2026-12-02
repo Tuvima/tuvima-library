@@ -1,11 +1,9 @@
 using Dapper;
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.EditSession;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// What "matched" means in the editor is one rule (<see cref="EditorMatchRule"/>). The Match tab's own read, the family navigation read and the

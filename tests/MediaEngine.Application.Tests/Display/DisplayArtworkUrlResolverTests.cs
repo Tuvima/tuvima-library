@@ -1,7 +1,6 @@
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Display;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class DisplayArtworkUrlResolverTests
 {

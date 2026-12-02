@@ -1,5 +1,4 @@
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
@@ -9,7 +8,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Identity.Contracts;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class ProfileOverviewReadServiceTests : IDisposable
 {

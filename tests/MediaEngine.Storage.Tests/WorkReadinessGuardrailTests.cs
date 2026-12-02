@@ -42,6 +42,9 @@ public sealed class WorkReadinessGuardrailTests
         var api = Path.Combine(repoRoot, "src", "MediaEngine.Api");
         var candidates = new[] { "Services/Display", "Services/ReadServices", "Services/Details", "Security", "Endpoints" }
             .SelectMany(folder => SourceFiles(Path.Combine(api, folder)))
+            // The read services (and the display helpers pulled in with them) moved into the Application module (health pass WP23).
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application", "ReadServices")))
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application", "Display")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage")).Where(IsStorageDisplayCandidate))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "ReadServices")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "Details")))
