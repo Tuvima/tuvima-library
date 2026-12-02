@@ -1,6 +1,6 @@
 # Spec: TV speed budget and remote navigation
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9 · native-apps (TV web, Android TV, Roku, Apple TV) · playback stress test issues 1475 to 1491
+> **Status:** Built, awaiting Local checks (2026-12-02; parked items listed in the batch notes) · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9 · native-apps (TV web, Android TV, Roku, Apple TV) · playback stress test issues 1475 to 1491
 
 Shy, 2026-12-01 (3A): a speed budget on the weakest supported TV is a launch gate.
 
