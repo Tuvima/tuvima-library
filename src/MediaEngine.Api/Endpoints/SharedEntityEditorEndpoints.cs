@@ -4,6 +4,7 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain;

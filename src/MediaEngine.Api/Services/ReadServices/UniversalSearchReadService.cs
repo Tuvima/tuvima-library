@@ -1,6 +1,8 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Extras;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Display;

@@ -4,6 +4,7 @@ using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Vault;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;

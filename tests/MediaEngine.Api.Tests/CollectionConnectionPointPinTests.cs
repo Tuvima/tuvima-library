@@ -906,7 +906,7 @@ public sealed class CollectionConnectionPointPinTests : IDisposable
         builder.Services.AddTuvimaStorage();
         builder.Services.AddTuvimaDisplay();
         // The routes under test reach these through services the host does not otherwise build; the folder scope is never asked for a folder here.
-        builder.Services.AddSingleton(new MediaEngine.Api.Services.Display.BrowseFolderScope(null!, null!));
+        builder.Services.AddSingleton(new MediaEngine.Application.Display.BrowseFolderScope(null!, null!));
         builder.Services.AddSingleton(provider => new MediaEngine.Providers.Services.AppleRetailClient(
             provider.GetRequiredService<IHttpClientFactory>(),
             new MediaEngine.Providers.Services.RetailRequestBuilder(),

@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Storage;
 
@@ -41,7 +42,7 @@ public sealed class UniverseOpenMembersTests : IDisposable
 
     // The member read looks at collection records only, so the display and connections services are never touched.
     private UniverseClientReadService Service() =>
-        new(new CollectionRepository(_db), display: null!, new MediaEngine.Api.Services.Display.DisplayCardBuilder(), connections: null!);
+        new(new CollectionRepository(_db), display: null!, new MediaEngine.Application.Display.DisplayCardBuilder(), connections: null!);
 
     [Fact]
     public async Task AProfileSeesTheSeriesItMayOpen_AndNotAnotherProfilesPrivateOne()

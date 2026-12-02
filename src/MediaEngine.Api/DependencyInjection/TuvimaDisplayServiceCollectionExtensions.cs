@@ -8,6 +8,9 @@ using MediaEngine.Api.Services.Extras;
 using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Processors;
@@ -22,7 +25,7 @@ public static class TuvimaDisplayServiceCollectionExtensions
     public static IServiceCollection AddTuvimaDisplay(this IServiceCollection services)
     {
         services.AddSingleton<IByteStreamer, ByteStreamer>();
-        services.AddSingleton<NewTagRule>();
+        services.AddTuvimaDisplayArea();
         services.AddApiReadServices();
         services.AddSingleton<ILibraryItemCurationRepository, LibraryItemCurationRepository>();
         services.AddSingleton<ILibraryItemDeletionRepository, LibraryItemDeletionRepository>();
@@ -53,32 +56,15 @@ public static class TuvimaDisplayServiceCollectionExtensions
 
         // Raw projections remain shared and cacheable. The authorization projection
         // and composers are request scoped so every response uses current authority.
-        services.AddSingleton<IRawDisplayProjectionReadService, DisplayProjectionReadService>();
         services.AddScoped<AuthorizedDisplayProjectionReadService>();
         services.AddScoped<IDisplayProjectionReadService>(services =>
             services.GetRequiredService<AuthorizedDisplayProjectionReadService>());
         // The one access service every viewer read goes through (Vault sections spec D32): people, counts and anything that is not a list of works
         // start from its catalogue, built from the same authorized projection.
         services.AddScoped<IViewerAccessService, ViewerAccessService>();
-        services.AddSingleton<DisplayWorkProjectionReader>();
-        services.AddSingleton<DisplayVisibleWorkReader>();
-        services.AddScoped<ContributorShelfReadService>();
-        services.AddSingleton<DisplayJourneyProjectionReader>();
-        services.AddSingleton<DisplayFavoriteProjectionReader>();
-        services.AddSingleton<DisplayHomeCollectionProjectionReader>();
-        services.AddSingleton<DisplayLaneGroupPolicy>();
-        services.AddSingleton<DisplayCardBuilder>();
-        services.AddSingleton<DisplayShelfBuilder>();
-        services.AddSingleton<DisplayFormatReader>();
-        services.AddSingleton<DisplayGridPersonalReader>();
-        services.TryAddSingleton<IHeroOrderer, DefaultHeroOrderer>();
         services.TryAddSingleton<IHeroPluginSlides, HeroPluginSlides>();
-        services.AddScoped<DisplayComposerService>();
-        services.AddScoped<BrowseLibraryListService>();
-        services.AddSingleton<BrowseFolderScope>();
         services.AddScoped<RecentCatalogueReadService>();
         services.AddScoped<DisplayRecentComposerService>();
-        services.AddScoped<ProfileStateAccessService>();
         services.AddSingleton<DetailComposerService>();
         services.AddSingleton<DetailUnmatchedStateService>();
         services.AddSingleton<DetailExtrasService>();
