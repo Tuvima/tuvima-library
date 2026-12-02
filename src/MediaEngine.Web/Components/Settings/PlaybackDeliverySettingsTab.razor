@@ -10,10 +10,14 @@
         case "watch-together":
             <WatchTogetherAnnouncementSettings />
             break;
+        case "internet-radio":
+            <InternetRadioSettings />
+            break;
         case "advanced":
             <EncodeSettingsTab Section="hardware" />
             <EncodeSettingsTab Section="optimized-copies" />
             <ScrubPreviewSettingsCard />
+            <MusicAnalysisSettingsCard />
             <EncodeSettingsTab Section="diagnostics" />
             <PlaybackToolsStatusCard />
             break;
@@ -31,6 +35,7 @@
     {
         "advanced" => "advanced",
         SettingsNav.WatchTogetherSubsection => "watch-together",
+        SettingsNav.InternetRadioSubsection => "internet-radio",
         _ => "limits",
     };
 
@@ -38,6 +43,7 @@
     {
         "advanced" => "Advanced playback settings",
         "watch-together" => "Watch together settings",
+        "internet-radio" => "Internet radio settings",
         _ => "Playback limits and quality",
     };
 }

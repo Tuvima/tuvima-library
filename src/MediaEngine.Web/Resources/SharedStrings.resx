@@ -17426,4 +17426,151 @@
   <data name="LiveTvSettings_UseDefault" xml:space="preserve">
     <value>Use the default</value>
   </data>
+  <data name="MusicRadio_StartRadio" xml:space="preserve">
+    <value>Start radio</value>
+  </data>
+  <data name="MusicRadio_SimilarSongs" xml:space="preserve">
+    <value>Similar songs</value>
+  </data>
+  <data name="MusicRadio_SimilarTitle" xml:space="preserve">
+    <value>Similar to {0}</value>
+  </data>
+  <data name="MusicRadio_SimilarHint" xml:space="preserve">
+    <value>Songs from your own music that fit this one. Worked out on this computer.</value>
+  </data>
+  <data name="MusicRadio_SimilarNone" xml:space="preserve">
+    <value>No similar songs found yet.</value>
+  </data>
+  <data name="MusicRadio_SimilarFailed" xml:space="preserve">
+    <value>Similar songs could not be loaded. Try again in a moment.</value>
+  </data>
+  <data name="MusicRadio_TagsOnly" xml:space="preserve">
+    <value>Matched on tags only (genre, mood, year and artist). Sound analysis is not set up on this computer.</value>
+  </data>
+  <data name="MusicRadio_Analysing" xml:space="preserve">
+    <value>Analysing your music: {0} of {1}</value>
+  </data>
+  <data name="MusicRadio_Reason_same-mood" xml:space="preserve">
+    <value>Same mood</value>
+  </data>
+  <data name="MusicRadio_Reason_similar-sound" xml:space="preserve">
+    <value>Similar sound</value>
+  </data>
+  <data name="MusicRadio_Reason_same-artist" xml:space="preserve">
+    <value>Same artist</value>
+  </data>
+  <data name="MusicRadio_Reason_same-genre" xml:space="preserve">
+    <value>Same genre</value>
+  </data>
+  <data name="MusicRadio_Reason_same-era" xml:space="preserve">
+    <value>Same era</value>
+  </data>
+  <data name="MusicRadio_Reason_same-album" xml:space="preserve">
+    <value>Same album</value>
+  </data>
+  <data name="MusicRadio_NothingToStart" xml:space="preserve">
+    <value>There are no songs to start a radio from there.</value>
+  </data>
+  <data name="MusicRadio_RadioFrom" xml:space="preserve">
+    <value>Radio: from {0}</value>
+  </data>
+  <data name="MusicRadio_Choice" xml:space="preserve">
+    <value>How adventurous the radio is</value>
+  </data>
+  <data name="MusicRadio_Familiar" xml:space="preserve">
+    <value>Familiar</value>
+  </data>
+  <data name="MusicRadio_Mixed" xml:space="preserve">
+    <value>Mixed</value>
+  </data>
+  <data name="MusicRadio_Adventurous" xml:space="preserve">
+    <value>Adventurous</value>
+  </data>
+  <data name="MusicRadio_SaveAsPlaylist" xml:space="preserve">
+    <value>Save as playlist</value>
+  </data>
+  <data name="MusicRadio_Saved" xml:space="preserve">
+    <value>Saved as the playlist "{0}".</value>
+  </data>
+  <data name="MusicRadio_SaveFailed" xml:space="preserve">
+    <value>The radio could not be saved as a playlist.</value>
+  </data>
+  <data name="MusicRadio_Stop" xml:space="preserve">
+    <value>Stop radio</value>
+  </data>
+  <data name="InternetRadio_Title" xml:space="preserve">
+    <value>Internet radio</value>
+  </data>
+  <data name="InternetRadio_Switch" xml:space="preserve">
+    <value>Turn on internet radio</value>
+  </data>
+  <data name="InternetRadio_Warning" xml:space="preserve">
+    <value>Internet radio finds free public stations in the open Radio Browser directory. While it is on, this Library contacts that directory when someone searches for a station, and the player contacts the station itself to play it. Nothing about your music or your listening is sent. It stays off until you turn it on.</value>
+  </data>
+  <data name="InternetRadio_On" xml:space="preserve">
+    <value>Internet radio is on.</value>
+  </data>
+  <data name="InternetRadio_Off" xml:space="preserve">
+    <value>Internet radio is off.</value>
+  </data>
+  <data name="InternetRadio_Failed" xml:space="preserve">
+    <value>Internet radio could not be changed. Try again in a moment.</value>
+  </data>
+  <data name="MusicAnalysis_Title" xml:space="preserve">
+    <value>Music analysis</value>
+  </data>
+  <data name="MusicAnalysis_Description" xml:space="preserve">
+    <value>Similar songs and radio use a small fingerprint of each song, made on this computer in the background and never while something is playing. Nothing leaves this computer.</value>
+  </data>
+  <data name="MusicAnalysis_Complete" xml:space="preserve">
+    <value>All {0} songs are analysed.</value>
+  </data>
+  <data name="MusicAnalysis_SoundOff" xml:space="preserve">
+    <value>Sound analysis is not set up on this computer, so only tags (genre, mood, year and artist) are used.</value>
+  </data>
+  <data name="MusicAnalysis_Rebuild" xml:space="preserve">
+    <value>Rebuild</value>
+  </data>
+  <data name="MusicAnalysis_RebuildHelp" xml:space="preserve">
+    <value>Forgets every fingerprint so they are all made again.</value>
+  </data>
+  <data name="MusicAnalysis_Rebuilt" xml:space="preserve">
+    <value>Started again. The analysis will begin shortly.</value>
+  </data>
+  <data name="MusicAnalysis_Failed" xml:space="preserve">
+    <value>The music analysis could not be read or restarted. Try again in a moment.</value>
+  </data>
+  <data name="InternetRadio_SearchLabel" xml:space="preserve">
+    <value>Search stations by name</value>
+  </data>
+  <data name="InternetRadio_SearchButton" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="InternetRadio_NoStations" xml:space="preserve">
+    <value>No stations found.</value>
+  </data>
+  <data name="InternetRadio_SearchFailed" xml:space="preserve">
+    <value>The radio directory could not be reached. Try again in a moment.</value>
+  </data>
+  <data name="InternetRadio_Favourites" xml:space="preserve">
+    <value>Your favourite stations</value>
+  </data>
+  <data name="InternetRadio_NoFavourites" xml:space="preserve">
+    <value>No favourite stations yet.</value>
+  </data>
+  <data name="InternetRadio_Favourite" xml:space="preserve">
+    <value>Add {0} to your favourites</value>
+  </data>
+  <data name="InternetRadio_Unfavourite" xml:space="preserve">
+    <value>Remove {0} from your favourites</value>
+  </data>
+  <data name="InternetRadio_Open" xml:space="preserve">
+    <value>Open the stream</value>
+  </data>
+  <data name="InternetRadio_OpenTitle" xml:space="preserve">
+    <value>Open the stream of {0} in a new tab</value>
+  </data>
+  <data name="InternetRadio_PlayerNote" xml:space="preserve">
+    <value>Stations open in their own tab for now. Playing them in the Library player comes later.</value>
+  </data>
 </root>

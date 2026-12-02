@@ -1,0 +1,76 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Music
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* Settings > Playback > Internet radio (spec music-similar-songs-and-radio D8). One switch for the whole Library, off until an administrator turns it on.
+   The description names the outside contact before anything is enabled: the open Radio Browser directory for station searches, and the stations
+   themselves when one plays. Nothing about the person's music or listening is sent. *@
+<SettingsSectionPanel Title="@L["InternetRadio_Title"].Value"
+                      Description="@L["InternetRadio_Warning"].Value">
+    @if (_loading)
+    {
+        <AppSkeleton Size="AppControlSize.Large" />
+    }
+    else if (_status is null)
+    {
+        <AppErrorState Title="@L["InternetRadio_Title"].Value" Message="@L["InternetRadio_Failed"].Value" />
+    }
+    else
+    {
+        @if (_failure is not null)
+        {
+            <AppAlert Tone="AppUiTone.Error" ShowCloseIcon="true" CloseIconClicked="@(() => { _failure = null; })" data-internet-radio-failure>@_failure</AppAlert>
+        }
+        <AppSwitchRow Label="@L["InternetRadio_Switch"].Value"
+                      Description="@(_status.Enabled ? L["InternetRadio_On"].Value : L["InternetRadio_Off"].Value)"
+                      Value="@_status.Enabled"
+                      ValueChanged="@SetEnabledAsync"
+                      Disabled="@_busy" />
+    }
+</SettingsSectionPanel>
+@if (_status is { Enabled: true })
+{
+    <InternetRadioStationsPanel />
+}
+
+@code {
+    private InternetRadioStatusDto? _status;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _failure;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _status = await ApiClient.GetInternetRadioStatusAsync();
+        _loading = false;
+    }
+
+    private async Task SetEnabledAsync(bool enabled)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _failure = null;
+        try
+        {
+            var saved = await ApiClient.SetInternetRadioEnabledAsync(enabled);
+            if (saved is null)
+            {
+                _failure = L["InternetRadio_Failed"].Value;
+            }
+            else
+            {
+                _status = saved;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

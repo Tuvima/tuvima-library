@@ -1,0 +1,135 @@
+@namespace MediaEngine.Web.Components.Listen
+@using MediaEngine.Contracts.Music
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.MediaTiles
+@using MediaEngine.Web.Services.Playback
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient ApiClient
+@inject PlaybackSessionController Playback
+@inject IStringLocalizer<SharedStrings> L
+
+@* Similar songs (spec music-similar-songs-and-radio D1, D3, D5; the "Similar songs" row of section 4): twenty songs from the person's own
+   music that fit one song, each with why (Same mood, Similar sound and so on) and Play and Add to queue. It says so when the answer used tags
+   only, and shows the analysis progress while the Library is still being analysed. A bottom sheet on a phone and a touch tablet. *@
+<AppDialogShell Title="@L["MusicRadio_SimilarSongs"].Value" Subtitle="@L["MusicRadio_SimilarTitle", SongTitle].Value" Size="Medium" OnClose="@(() => Dialog.Cancel())">
+    <ChildContent>
+        @if (_loading)
+        {
+            <p class="similar-songs__hint" data-similar-loading>@L["Common_Loading"]</p>
+        }
+        else if (_failed)
+        {
+            <AppAlert Tone="AppUiTone.Warning" data-similar-failed>@L["MusicRadio_SimilarFailed"]</AppAlert>
+        }
+        else
+        {
+            <p class="similar-songs__hint">@L["MusicRadio_SimilarHint"]</p>
+            @if (_answer!.TagsOnly)
+            {
+                <p class="similar-songs__note" data-similar-tags-only>@L["MusicRadio_TagsOnly"]</p>
+            }
+            @if (_answer.Analysis is { IsComplete: false, TotalSongs: > 0 } analysis)
+            {
+                <p class="similar-songs__note" data-similar-analysing>@L["MusicRadio_Analysing", analysis.Analysed.ToString("N0"), analysis.TotalSongs.ToString("N0")]</p>
+            }
+            @if (_answer.Items.Count == 0)
+            {
+                <p class="similar-songs__hint" data-similar-none>@L["MusicRadio_SimilarNone"]</p>
+            }
+            else
+            {
+                <ul class="similar-songs__list" aria-label="@L["MusicRadio_SimilarSongs"].Value">
+                    @for (var index = 0; index < _answer.Items.Count; index++)
+                    {
+                        var position = index;
+                        var song = _answer.Items[index];
+                        <li class="similar-songs__row" @key="song.WorkId" data-similar-row="@song.WorkId">
+                            <span class="similar-songs__art">
+                                @if (!string.IsNullOrWhiteSpace(song.CoverUrl))
+                                {
+                                    <img src="@MediaTileArtworkUrl.ForDrawnSize(song.CoverUrl, 40)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(song.CoverUrl, 40)" alt="" loading="lazy" decoding="async" />
+                                }
+                            </span>
+                            <span class="similar-songs__text">
+                                <span class="similar-songs__title">@song.Title</span>
+                                <span class="similar-songs__sub">@song.Artist</span>
+                                @if (song.Reasons.Count > 0)
+                                {
+                                    <span class="similar-songs__reasons">
+                                        @foreach (var reason in song.Reasons)
+                                        {
+                                            <AppChip Text="@ReasonText(reason)" data-similar-reason="@reason" />
+                                        }
+                                    </span>
+                                }
+                            </span>
+                            <AppButton ButtonStyle="AppButtonStyle.Outlined"
+                                       Size="AppControlSize.Compact"
+                                       Label="@L["Common_Play"].Value"
+                                       data-similar-play="@song.WorkId"
+                                       OnClick="@(() => PlayAsync(position))" />
+                            <AppButton ButtonStyle="AppButtonStyle.Outlined"
+                                       Size="AppControlSize.Compact"
+                                       Label="@L["Common_AddToQueue"].Value"
+                                       data-similar-queue="@song.WorkId"
+                                       OnClick="@(() => QueueAsync(song))" />
+                        </li>
+                    }
+                </ul>
+            }
+        }
+    </ChildContent>
+    <FooterContent>
+        <AppButton Label="@L["Common_Done"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="@(() => Dialog.Cancel())" data-similar-done="true" />
+    </FooterContent>
+</AppDialogShell>
+
+@code {
+    /// <summary>How many songs the window asks for (spec section 4: a list of 20).</summary>
+    private const int Wanted = 20;
+
+    [CascadingParameter] private IAppDialogContext Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Guid WorkId { get; set; }
+
+    [Parameter, EditorRequired] public string SongTitle { get; set; } = string.Empty;
+
+    private SimilarSongsResponse? _answer;
+    private bool _loading = true;
+    private bool _failed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _answer = await ApiClient.GetSimilarSongsAsync(WorkId, Wanted);
+        _failed = _answer is null;
+        _loading = false;
+    }
+
+    // The word for a reason code the Engine sent; a code this window does not know yet is shown as it came rather than hidden.
+    private string ReasonText(string reason)
+    {
+        // Literal keys, so the unused-key check can see each one is used.
+        var key = reason switch
+        {
+            "same-mood" => "MusicRadio_Reason_same-mood",
+            "similar-sound" => "MusicRadio_Reason_similar-sound",
+            "same-artist" => "MusicRadio_Reason_same-artist",
+            "same-genre" => "MusicRadio_Reason_same-genre",
+            "same-era" => "MusicRadio_Reason_same-era",
+            "same-album" => "MusicRadio_Reason_same-album",
+            _ => null,
+        };
+        return key is null ? reason : L[key].Value;
+    }
+
+    // Play starts the list from the chosen song, as the player does for a playlist, so the next ones follow.
+    private Task PlayAsync(int index) =>
+        Playback.ReplaceQueueItemsAsync(
+            _answer!.Items.Select(MusicRadioSession.ToQueueItem),
+            index,
+            L["MusicRadio_SimilarTitle", SongTitle].Value,
+            shuffle: false);
+
+    private Task QueueAsync(MusicSongDto song) => Playback.AddQueueItemAsync(MusicRadioSession.ToQueueItem(song));
+}

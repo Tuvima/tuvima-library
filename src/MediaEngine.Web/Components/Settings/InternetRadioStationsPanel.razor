@@ -1,0 +1,161 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Music
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* Station search and favourites (spec music-similar-songs-and-radio D8). Shown once internet radio is on. Searching asks the open Radio Browser
+   directory; favourites are the signed-in profile's own. A station opens in its own tab for now: playing it in the Library player comes later. *@
+<SettingsSectionPanel Title="@L["InternetRadio_Favourites"].Value" Description="@L["InternetRadio_PlayerNote"].Value">
+    @if (_failure is not null)
+    {
+        <AppAlert Tone="AppUiTone.Warning" ShowCloseIcon="true" CloseIconClicked="@(() => { _failure = null; })" data-internet-radio-panel-failure>@_failure</AppAlert>
+    }
+    <div class="internet-radio__search">
+        <AppTextField Label="@L["InternetRadio_SearchLabel"].Value"
+                      Value="@_query"
+                      ValueChanged="@(value => _query = value ?? string.Empty)"
+                      OnKeyDown="OnKeyDownAsync"
+                      MaxLength="100"
+                      data-internet-radio-search="true" />
+        <AppButton ButtonStyle="AppButtonStyle.Outlined"
+                   Label="@L["InternetRadio_SearchButton"].Value"
+                   Loading="@_searching"
+                   Disabled="@(_searching || string.IsNullOrWhiteSpace(_query))"
+                   OnClick="SearchAsync"
+                   data-internet-radio-search-button="true" />
+    </div>
+
+    @if (_results is not null)
+    {
+        @if (_results.Count == 0)
+        {
+            <p class="internet-radio__note" data-internet-radio-none>@L["InternetRadio_NoStations"]</p>
+        }
+        else
+        {
+            <ul class="internet-radio__list" data-internet-radio-results>
+                @foreach (var station in _results)
+                {
+                    @StationRow(station)
+                }
+            </ul>
+        }
+    }
+
+    @if (_favourites.Count == 0)
+    {
+        <p class="internet-radio__note" data-internet-radio-no-favourites>@L["InternetRadio_NoFavourites"]</p>
+    }
+    else
+    {
+        <ul class="internet-radio__list" data-internet-radio-favourites>
+            @foreach (var station in _favourites)
+            {
+                @StationRow(station)
+            }
+        </ul>
+    }
+</SettingsSectionPanel>
+
+@code {
+    private List<InternetRadioStationDto> _favourites = [];
+    private List<InternetRadioStationDto>? _results;
+    private string _query = string.Empty;
+    private bool _searching;
+    private string? _failure;
+
+    private RenderFragment StationRow(InternetRadioStationDto station) => @<li class="internet-radio__row" @key="station.StationId" data-internet-radio-station="@station.StationId">
+        <span class="internet-radio__text">
+            <span class="internet-radio__name">@station.Name</span>
+            <span class="internet-radio__sub">@Subtitle(station)</span>
+        </span>
+        <a class="internet-radio__open"
+           href="@station.StreamUrl"
+           target="_blank"
+           rel="noopener noreferrer"
+           aria-label="@L["InternetRadio_OpenTitle", station.Name].Value"
+           data-internet-radio-open="@station.StationId">@L["InternetRadio_Open"]</a>
+        @if (IsFavourite(station))
+        {
+            <AppIconButton Icon="@AppMaterialIcons.Filled.Favorite"
+                           ButtonStyle="AppButtonStyle.Text"
+                           Tooltip="@L["InternetRadio_Unfavourite", station.Name].Value"
+                           AriaLabel="@L["InternetRadio_Unfavourite", station.Name].Value"
+                           data-internet-radio-unfavourite="@station.StationId"
+                           OnClick="@(() => RemoveAsync(station))" />
+        }
+        else
+        {
+            <AppIconButton Icon="@AppMaterialIcons.Outlined.FavoriteBorder"
+                           ButtonStyle="AppButtonStyle.Text"
+                           Tooltip="@L["InternetRadio_Favourite", station.Name].Value"
+                           AriaLabel="@L["InternetRadio_Favourite", station.Name].Value"
+                           data-internet-radio-favourite="@station.StationId"
+                           OnClick="@(() => AddAsync(station))" />
+        }
+    </li>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var answer = await ApiClient.GetInternetRadioFavouritesAsync();
+        _favourites = answer?.Stations ?? [];
+    }
+
+    private bool IsFavourite(InternetRadioStationDto station) =>
+        _favourites.Any(favourite => string.Equals(favourite.StationId, station.StationId, StringComparison.Ordinal));
+
+    private static string Subtitle(InternetRadioStationDto station) =>
+        string.Join(" · ", new[] { station.Country, station.Tags, station.BitrateKbps is > 0 ? $"{station.BitrateKbps} kbps" : null }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+
+    private Task OnKeyDownAsync(KeyboardEventArgs args) =>
+        string.Equals(args.Key, "Enter", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(_query) ? SearchAsync() : Task.CompletedTask;
+
+    private async Task SearchAsync()
+    {
+        _searching = true;
+        _failure = null;
+        try
+        {
+            var answer = await ApiClient.SearchInternetRadioStationsAsync(_query.Trim());
+            if (answer is null)
+            {
+                _results = null;
+                _failure = L["InternetRadio_SearchFailed"].Value;
+            }
+            else
+            {
+                _results = answer.Stations;
+            }
+        }
+        finally
+        {
+            _searching = false;
+        }
+    }
+
+    private async Task AddAsync(InternetRadioStationDto station)
+    {
+        if (await ApiClient.AddInternetRadioFavouriteAsync(station))
+        {
+            _favourites = [station, .. _favourites];
+        }
+        else
+        {
+            _failure = L["InternetRadio_Failed"].Value;
+        }
+    }
+
+    private async Task RemoveAsync(InternetRadioStationDto station)
+    {
+        if (await ApiClient.RemoveInternetRadioFavouriteAsync(station.StationId))
+        {
+            _favourites = [.. _favourites.Where(favourite => !string.Equals(favourite.StationId, station.StationId, StringComparison.Ordinal))];
+        }
+        else
+        {
+            _failure = L["InternetRadio_Failed"].Value;
+        }
+    }
+}

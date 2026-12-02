@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1138 actions
+# 1152 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -30,6 +30,8 @@ DELETE	/api/v1/devices/current/downloads/photos/{itemId:guid}	policy authenticat
 DELETE	/api/v1/devices/current/downloads/{variantId:guid}	policy authenticated_user + policy authenticated_user	-
 DELETE	/api/v1/devices/{deviceId:guid}	policy authenticated_user	-
 DELETE	/api/v1/display/artwork/links/{linkId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+DELETE	/api/v1/internet-radio/favourites/{stationId}	policy authenticated_user + policy authenticated_user	-
+DELETE	/api/v1/music/radio/{sessionId:guid}	policy authenticated_user + policy authenticated_user	-
 DELETE	/api/v1/playback/{assetId:guid}/conveniences/show-choice	policy authenticated_user	-
 DELETE	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
 DELETE	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides/{assetId:guid}/{chapterIndex:int}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
@@ -165,6 +167,12 @@ GET	/api/v1/extras/{id:guid}	policy authenticated_user	-
 GET	/api/v1/extras/{id:guid}/file	policy authenticated_user	streaming
 GET	/api/v1/extras/{id:guid}/thumbnail	policy authenticated_user	-
 GET	/api/v1/household-messages/	policy authenticated_user	-
+GET	/api/v1/internet-radio/	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/internet-radio/favourites	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/internet-radio/stations	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/music/analysis	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/music/radio/settings	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/music/songs/{workId:guid}/similar	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/nsfw/status	policy human_self_service	-
 GET	/api/v1/pairing/review/{userCode}	policy dashboard_interactive	-
 GET	/api/v1/playback/conveniences/options	policy authenticated_user	-
@@ -652,6 +660,9 @@ POST	/api/v1/editor-bookmarks/families/{workId:guid}/export	policy administrator
 POST	/api/v1/editor-bookmarks/titles/{workId:guid}/compare	policy administrator	-
 POST	/api/v1/editor-bookmarks/titles/{workId:guid}/export	policy administrator	-
 POST	/api/v1/household-messages/{id:guid}/dismiss	policy authenticated_user	-
+POST	/api/v1/music/analysis/rebuild	policy authenticated_user + policy administrator	-
+POST	/api/v1/music/radio/	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/music/radio/{sessionId:guid}/next	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/nsfw/keepalive	policy human_self_service	-
 POST	/api/v1/nsfw/lock	policy human_self_service	-
 POST	/api/v1/nsfw/unlock	policy human_self_service	-
@@ -1008,6 +1019,9 @@ PUT	/api/v1/display/hero-settings/plugins/{pluginId}	policy authenticated_user	-
 PUT	/api/v1/display/lanes/{place}/hidden/{collectionId:guid}	policy authenticated_user	-
 PUT	/api/v1/display/lanes/{place}/mine	policy authenticated_user	-
 PUT	/api/v1/display/lanes/{place}/shared	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/api/v1/internet-radio/	policy authenticated_user + policy administrator	-
+PUT	/api/v1/internet-radio/favourites	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/music/radio/settings	policy authenticated_user + policy authenticated_user	-
 PUT	/api/v1/nsfw/idle	policy human_self_service	-
 PUT	/api/v1/nsfw/navigation	policy human_self_service	-
 PUT	/api/v1/playback/browser-capabilities	policy authenticated_user	-

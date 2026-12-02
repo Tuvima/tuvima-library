@@ -7489,6 +7489,81 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.WikidataAliasesRes
   Label: System.String | nullability=nullable | accessors=get,init
   Aliases: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.CueTrackDto
+  Number: System.Int32 | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Artist: System.String | nullability=not-null | accessors=get,set
+  StartSeconds: System.Double | nullability=not-null | accessors=get,set
+  DurationSeconds: System.Double? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.CueTracksResponse
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid | nullability=not-null | accessors=get,set
+  AlbumTitle: System.String | nullability=nullable | accessors=get,set
+  Year: System.Int32? | nullability=nullable | accessors=get,set
+  Tracks: System.Collections.Generic.List<MediaEngine.Contracts.Music.CueTrackDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStationDto
+  StationId: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  StreamUrl: System.String | nullability=not-null | accessors=get,set
+  HomepageUrl: System.String | nullability=nullable | accessors=get,set
+  FaviconUrl: System.String | nullability=nullable | accessors=get,set
+  Country: System.String | nullability=nullable | accessors=get,set
+  Tags: System.String | nullability=nullable | accessors=get,set
+  Codec: System.String | nullability=nullable | accessors=get,set
+  BitrateKbps: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStationsResponse
+  Stations: System.Collections.Generic.List<MediaEngine.Contracts.Music.InternetRadioStationDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStatusDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.MusicAnalysisProgressDto
+  TotalSongs: System.Int32 | nullability=not-null | accessors=get,set
+  Analysed: System.Int32 | nullability=not-null | accessors=get,set
+  SoundAnalysisAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  IsComplete: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.MusicSongDto
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid? | nullability=nullable | accessors=get,set
+  AlbumId: System.Guid? | nullability=nullable | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Artist: System.String | nullability=not-null | accessors=get,set
+  Album: System.String | nullability=nullable | accessors=get,set
+  CoverUrl: System.String | nullability=nullable | accessors=get,set
+  Reasons: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
+  Score: System.Double | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.RadioBatchResponse
+  SessionId: System.Guid | nullability=not-null | accessors=get,set
+  SeedKind: System.String | nullability=not-null | accessors=get,set
+  SeedLabel: System.String | nullability=not-null | accessors=get,set
+  Variety: System.String | nullability=not-null | accessors=get,set
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.Music.MusicSongDto> | nullability=not-null | accessors=get,set
+  Analysis: MediaEngine.Contracts.Music.MusicAnalysisProgressDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.RadioSettingsDto
+  Variety: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SaveRadioSettingsRequest
+  Variety: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SetInternetRadioEnabledRequest
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SimilarSongsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.Music.MusicSongDto> | nullability=not-null | accessors=get,set
+  TagsOnly: System.Boolean | nullability=not-null | accessors=get,set
+  Analysis: MediaEngine.Contracts.Music.MusicAnalysisProgressDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.StartRadioRequest
+  Kind: System.String | nullability=not-null | accessors=get,set
+  Id: System.Guid? | nullability=nullable | accessors=get,set
+  Text: System.String | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.MailServerRequest
   Host: System.String | nullability=not-null | accessors=get,set
   Port: System.Int32 | nullability=not-null | accessors=get,set

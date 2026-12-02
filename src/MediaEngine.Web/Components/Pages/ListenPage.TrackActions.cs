@@ -59,6 +59,21 @@ public partial class ListenPage
         await Playback.ReplaceQueueItemsAsync(items, startIndex, sourceLabel, shuffle);
     }
 
+    // Start radio on a playlist's page: the radio draws on the playlist's songs; nothing to start from says so in the page's notice.
+    private async Task StartActivePlaylistRadioAsync()
+    {
+        if (ActivePlaylistCollection is not { } playlist || Services.GetService<MusicRadioSession>() is not { } radio)
+        {
+            return;
+        }
+
+        _notice = null;
+        if (!await radio.StartAsync(MusicRadioSeeds.Playlist, playlist.Id, null))
+        {
+            ShowNotice(L["MusicRadio_NothingToStart"].Value, AppUiTone.Warning);
+        }
+    }
+
     private async Task QueueTrackAsync(WorkViewModel work)
     {
         await Playback.AddToQueueAsync(work);
