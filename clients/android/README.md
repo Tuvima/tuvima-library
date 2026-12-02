@@ -150,6 +150,19 @@ hide after 5 seconds and never while a panel, the Find window, the end card or a
 the same screen as a full-screen Now playing with Lyrics or Chapters as the side panel. The television app has no Cast
 button yet; when it gets one it must be hidden on Fire TV, and the rule is ready (`TvDevice.isFireTv`, with `isFireTv(context)`
 in `tv`: the maker is Amazon or the system has `amazon.hardware.fire_tv`).
+**Remote rules and TV settings** (spec `tv-speed-and-remote-navigation`, D4 to D6; rules and settings in `core` `TvRemoteRules.kt`, tests in
+`TvRemoteRulesTest`). Back always goes up one level (`TvBackRules`): during a page load it stops the load and returns to the page before,
+from Pairing it goes to the address screen, and from Home (or any screen with nothing above) it asks "Leave Library?" with Stay focused; Back
+on that question stays. Focus never jumps when content arrives: every tile has a stable key, each screen's scroll position and last-focused
+tile are remembered (`TvFocusMemory`) so Back from a title page puts focus back on the tile that opened it, and "More" in a collection adds
+tiles in place and moves focus to the first new one. A row of ten or more tiles wraps (Right on the last tile goes to the first, Left on the
+first to the last). The remote's Play key on a focused tile that has something to play plays it (Select still opens the title page); the
+media Next and Previous keys press the player's Next and Previous buttons. The address and search fields have keyboard Done and Search
+actions. **Settings** on Home has **Row density** (Normal, Compact, Large) and **Reduce animation**, kept on this television only
+(`TvDisplayStore`): Reduce animation is on until changed when the device is below the speed threshold (the system's low-RAM flag, fewer than
+4 cores or under 2 GB, `TvDeviceSpeed`), and turns off the loading pulse and spinner and the animated scrolling in the player panels.
+A page that is loading shows placeholder shapes in the form of the page that is coming. There is no PIN entry on the television yet (the app
+pairs with a code and has no profile switcher), so there is nothing to change there.
 The **Audio & subtitles** side panel (spec "Find another on TV", WP3) is the tool the remote's captions or menu key opens
 directly. The panel lists Audio
 rows when there are several tracks, then Subtitles: Off, then each track, and a footer row **Find subtitles…** that is

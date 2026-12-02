@@ -518,8 +518,12 @@ private fun HeaderPill(text: String, ringed: Boolean) {
 private fun PanelBody(items: List<TvItem>, focusedKey: String?, sub: Int, loader: TvImageLoader) {
     val listState = rememberLazyListState()
     val focusedAt = items.indexOfFirst { it.focusKey() != null && it.focusKey() == focusedKey }
+    val reduceAnimation = LocalTvDisplay.current.reduceAnimation
     LaunchedEffect(focusedAt) {
-        if (focusedAt >= 0) listState.animateScrollToItem((focusedAt - 2).coerceAtLeast(0))
+        if (focusedAt >= 0) {
+            val first = (focusedAt - 2).coerceAtLeast(0)
+            if (reduceAnimation) listState.scrollToItem(first) else listState.animateScrollToItem(first)
+        }
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = px(28), vertical = px(20))) {
         itemsIndexed(items) { _, item -> PanelItemView(item, focusedKey, sub, loader) }
@@ -692,8 +696,12 @@ private fun LyricNote(text: String) {
 private fun LyricLines(view: LyricsView, currentIndex: Int) {
     val lines = view.parsed?.lines.orEmpty()
     val listState = rememberLazyListState()
+    val reduceAnimation = LocalTvDisplay.current.reduceAnimation
     LaunchedEffect(currentIndex, lines.size) {
-        if (lines.isNotEmpty()) listState.animateScrollToItem((currentIndex - 2).coerceIn(0, lines.size - 1))
+        if (lines.isNotEmpty()) {
+            val first = (currentIndex - 2).coerceIn(0, lines.size - 1)
+            if (reduceAnimation) listState.scrollToItem(first) else listState.animateScrollToItem(first)
+        }
     }
     LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(px(14)), modifier = Modifier.fillMaxSize()) {
         itemsIndexed(lines) { index, line ->
