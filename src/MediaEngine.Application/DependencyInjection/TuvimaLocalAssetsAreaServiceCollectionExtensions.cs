@@ -16,6 +16,8 @@ public static class TuvimaLocalAssetsAreaServiceCollectionExtensions
         services.AddSingleton<IViewMissingFileSweeper>(sp => sp.GetRequiredService<ViewMissingFileService>());
         services.AddSingleton<ViewIntakeAreas>();
         services.AddSingleton<ViewIntakeActivity>();
+        services.AddSingleton<ViewIntakeFiler>();
+        services.AddSingleton<ViewIntakeAdminService>();
         services.AddSingleton<ViewDuplicatesService>();
         services.AddSingleton<ViewTidyService>();
         services.AddSingleton<IViewPathIndexer>(sp => sp.GetRequiredService<ViewLibraryService>());

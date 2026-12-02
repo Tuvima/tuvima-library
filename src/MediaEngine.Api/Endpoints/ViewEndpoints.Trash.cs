@@ -1,5 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using static MediaEngine.Api.Http.ViewOutcomeResults;

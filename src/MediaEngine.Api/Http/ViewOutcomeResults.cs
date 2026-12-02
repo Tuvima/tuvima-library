@@ -1,5 +1,6 @@
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 
 namespace MediaEngine.Api.Http;
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 
 namespace MediaEngine.Api.Security;
 

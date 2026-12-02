@@ -1,6 +1,7 @@
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Services.Faces;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Faces;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
