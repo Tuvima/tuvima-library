@@ -43,7 +43,7 @@ public sealed class WatchTogetherLiveChannelTests : IDisposable
         _accounts = new AccountRepository(_database);
         _identities = new IdentityRepository(_database);
         _channel = new WatchTogetherLiveChannel(new RecordingHub(_clients), _registry, _identities, _clock, NullLogger<WatchTogetherLiveChannel>.Instance);
-        _sessions = new WatchTogetherSessionService(_channel, _clock);
+        _sessions = new WatchTogetherSessionService(_channel, _clock, MediaEngine.Application.WatchTogether.NullWatchTogetherAnnouncer.Instance);
     }
 
     [Fact]
