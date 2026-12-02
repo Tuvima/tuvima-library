@@ -1,5 +1,4 @@
 using System.Globalization;
-using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Contracts.Backups;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Contracts;

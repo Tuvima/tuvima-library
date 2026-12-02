@@ -1,3 +1,4 @@
+using MediaEngine.Application.Libraries;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Settings;

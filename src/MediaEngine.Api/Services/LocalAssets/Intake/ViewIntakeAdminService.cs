@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;

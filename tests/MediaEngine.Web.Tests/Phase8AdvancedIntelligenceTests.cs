@@ -34,8 +34,7 @@ public sealed class Phase8AdvancedIntelligenceTests : AsyncBunitContext
         var endpoint = File.ReadAllText(Path.Combine(
             RepoRoot,
             "src",
-            "MediaEngine.Api",
-            "Services",
+            "MediaEngine.Application",
             "Collections",
             "CollectionBrowseService.cs"));
 

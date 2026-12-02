@@ -1,5 +1,4 @@
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Domain;

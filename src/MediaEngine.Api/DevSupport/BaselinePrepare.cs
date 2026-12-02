@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dapper;
-using MediaEngine.Api.Services.LocalAssets;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Plugins.AiFeatures;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Domain.Services;

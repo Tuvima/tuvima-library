@@ -1,6 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Libraries;
+using MediaEngine.Application.Libraries;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;

@@ -1,3 +1,4 @@
+using MediaEngine.Application.FileWrites;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;

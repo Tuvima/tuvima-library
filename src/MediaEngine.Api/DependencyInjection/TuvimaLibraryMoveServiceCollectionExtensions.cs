@@ -1,5 +1,6 @@
 using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Libraries.Moves;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 
@@ -15,13 +16,7 @@ public static class TuvimaLibraryMoveServiceCollectionExtensions
     public static IServiceCollection AddTuvimaLibraryMoves(this IServiceCollection services)
     {
         services.AddSingleton<ILibraryMoveRepository, LibraryMoveRepository>();
-        services.AddSingleton<IMoveListProvider, AlbumTrackMoveListProvider>();
-        services.AddSingleton<IMoveListProvider, SeasonEpisodeMoveListProvider>();
-        services.AddSingleton<IMoveListProvider, SeriesAddAnywayOnlyMoveListProvider>();
-        services.AddSingleton<IMoveListProvider, AudiobookPartMoveListProvider>();
-        services.AddSingleton<MoveListRegistry>();
-        services.AddSingleton<MoveFilePlanner>();
-        services.AddSingleton<ILibraryMoveService, LibraryMoveService>();
+        services.AddTuvimaLibraryMovesArea();
 
         // The Match tool's parent change and physical-files change save through the same move service and organiser.
         services.AddSingleton<IEditSessionChangeHandler, RelationshipEditSessionChangeHandler>();

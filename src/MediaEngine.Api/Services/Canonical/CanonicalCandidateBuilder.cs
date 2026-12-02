@@ -1,5 +1,3 @@
-using MediaEngine.Api.Models;
-using MediaEngine.Api.Services;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;

@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Collections;
+using MediaEngine.Application.Collections;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
