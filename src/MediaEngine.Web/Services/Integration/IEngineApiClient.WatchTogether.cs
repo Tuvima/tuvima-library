@@ -35,6 +35,12 @@ public partial interface IEngineApiClient
     /// <summary>POST /api/v1/watch-together/sessions/{id}/report - this player's position; the answer says what to do to stay in step.</summary>
     Task<WatchTogetherOutcome<WatchTogetherSyncAdviceDto>> ReportWatchTogetherAsync(Guid sessionId, WatchTogetherReportDto report, CancellationToken ct = default);
 
+    /// <summary>GET /api/v1/watch-together/announcements - the administrator's announcement choices (turn all off, titles).</summary>
+    Task<WatchTogetherOutcome<WatchTogetherAnnouncementSettingsDto>> GetWatchTogetherAnnouncementSettingsAsync(CancellationToken ct = default);
+
+    /// <summary>PUT /api/v1/watch-together/announcements - change them. Allowing titles first answers with <see cref="WatchTogetherOutcome{T}.Approval"/>; repeat with the approved hash.</summary>
+    Task<WatchTogetherOutcome<WatchTogetherAnnouncementSettingsDto>> UpdateWatchTogetherAnnouncementSettingsAsync(WatchTogetherAnnouncementSettingsUpdateDto update, CancellationToken ct = default);
+
     /// <summary>GET /api/v1/watch-together/invites - invitations waiting for the signed-in person.</summary>
     Task<WatchTogetherOutcome<WatchTogetherInviteListDto>> GetWatchTogetherInvitesAsync(CancellationToken ct = default);
 

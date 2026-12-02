@@ -203,6 +203,9 @@ public static class SettingsNav
     /// <summary>The Advanced tab of any page that has one (settings-and-setup-simplified D1): always the same address segment.</summary>
     public const string AdvancedSubsection = "advanced";
 
+    /// <summary>The Watch together tab of Playback (server administrators only): announcements, chat and the one switch that turns every outside connection off.</summary>
+    public const string WatchTogetherSubsection = "watch-together";
+
     /// <summary>The Destinations tab of Backups.</summary>
     public const string DestinationsSubsection = "destinations";
 
@@ -399,6 +402,7 @@ public static class SettingsNav
             Page("Playback", AppMaterialIcons.Outlined.Stream, SettingsSection.Playback,
             [
                 Tab("Quality", AppMaterialIcons.Outlined.Speed, SettingsSection.Playback),
+                Tab("Watch together", AppMaterialIcons.Outlined.Groups, SettingsSection.Playback, WatchTogetherSubsection),
                 AdvancedTab(SettingsSection.Playback),
             ]),
         ]),
@@ -506,6 +510,7 @@ public static class SettingsNav
             [SettingsSection.Plugins] = [],
             [SettingsSection.Playback] =
             [
+                new(WatchTogetherSubsection, "Watch together", AppMaterialIcons.Outlined.Groups),
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
             ],
             [SettingsSection.Network] =

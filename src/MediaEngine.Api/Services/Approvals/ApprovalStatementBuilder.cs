@@ -441,6 +441,28 @@ internal static class ApprovalStatementBuilder
             allowLocalNetwork ? ["Allowed to reach a device on your home network"] : []);
     }
 
+    /// <summary>The label and item id for allowing titles in Watch Together announcements.</summary>
+    public const string WatchTogetherTitlesKindLabel = "Watch Together announcements";
+
+    /// <summary>The one item id the Watch Together titles approval is recorded under.</summary>
+    public const string WatchTogetherTitlesItemId = "announcements";
+
+    /// <summary>
+    /// What a person is shown before Watch Together announcements may name the film or episode (watch-together spec v2 D15). The words
+    /// are fixed, so the fingerprint is too: one approval covers titles until the words change. The destinations are the ones the
+    /// administrator already set up (Notifications and webhooks); this adds a title to what they receive.
+    /// </summary>
+    public static ApprovalStatement ForWatchTogetherTitles() => new(
+        "Titles in Watch Together announcements",
+        WatchTogetherTitlesKindLabel,
+        ["Adds the name of the film or episode to each announcement of a Watch Together session"],
+        SendsDataOut: true,
+        SendsDataTo: "every Notifications destination and webhook that receives Watch Together announcements",
+        [
+            "Announcements already carry the display names of the people in the session. Chat is never included.",
+            "Anyone who can read those destinations will see what your household is watching.",
+        ]);
+
     // ── Hash and wire ────────────────────────────────────────────────────────
 
     /// <summary>SHA-256 (lower-case hex) of the canonical JSON of the statement's shown fields.</summary>
