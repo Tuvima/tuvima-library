@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.Details;
+using MediaEngine.Application.Details;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;

@@ -1,6 +1,6 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Details.Internals;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Persons;
 using MediaEngine.Domain;
@@ -81,7 +81,7 @@ public sealed class DetailComposerServiceTests
     public void RestartActionPreservesAValidPlayerRoute(string route, string expected)
     {
         var composer = typeof(DetailComposerService).Assembly.GetType(
-            "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator")!;
+            "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator")!;
         var method = composer.GetMethod("BuildRestartAction",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         var action = Assert.IsType<DetailAction>(method.Invoke(null, [route]));
@@ -102,7 +102,7 @@ public sealed class DetailComposerServiceTests
         var collectionId = Guid.NewGuid();
         var rootId = Guid.NewGuid();
         var composer = typeof(DetailComposerService).Assembly.GetType(
-            "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator")!;
+            "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator")!;
         var method = composer.GetMethod("BuildCollectionEditorTarget",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         var target = Assert.IsType<DetailEditorTarget>(method.Invoke(null, [collectionId, entityType, rootId]));
@@ -1045,7 +1045,7 @@ public sealed class DetailComposerServiceTests
         var source = ReadDetailComposerSource();
         var resolver = File.ReadAllText(Path.Combine(
             FindRepoRoot(),
-            "src/MediaEngine.Api/Services/Details/Internals/ProviderSourceLinkResolver.cs"));
+            "src/MediaEngine.Application/Details/Internals/ProviderSourceLinkResolver.cs"));
         var contracts = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Contracts/Details/DetailDtos.cs"));
 
         Assert.Contains("SourceLinks = BuildExternalSourceLinks(detail.WikidataQid", source);
@@ -1668,7 +1668,7 @@ public sealed class DetailComposerServiceTests
     public void DetailComposer_StaysAThinFacadeWithBoundedInternalComponents()
     {
         var root = FindRepoRoot();
-        var detailsRoot = Path.Combine(root, "src", "MediaEngine.Api", "Services", "Details");
+        var detailsRoot = Path.Combine(root, "src", "MediaEngine.Application", "Details");
         var facade = Path.Combine(detailsRoot, "DetailComposerService.cs");
         var implementationFiles = Directory
             .EnumerateFiles(Path.Combine(detailsRoot, "Internals"), "*.cs", SearchOption.TopDirectoryOnly)
@@ -1771,7 +1771,7 @@ public sealed class DetailComposerServiceTests
     public void SecondaryTitleText_IsOnlyComposedForTvShowsOnCollectionPages()
     {
         var source = File.ReadAllText(Path.Combine(
-            FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Details", "Internals",
+            FindRepoRoot(), "src", "MediaEngine.Application", "Details", "Internals",
             "DetailCompositionOrchestrator.Collections.cs"));
 
         Assert.Contains("var secondaryTitle = entityType == DetailEntityType.TvShow", source, StringComparison.Ordinal);
@@ -1824,7 +1824,7 @@ public sealed class DetailComposerServiceTests
 
     private static Type DetailComposerImplementationType =>
         typeof(DetailComposerService).Assembly.GetType(
-            "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator",
+            "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator",
             throwOnError: true)!;
 
     private static string ReadDetailComposerSource()
@@ -1832,8 +1832,7 @@ public sealed class DetailComposerServiceTests
         var detailsRoot = Path.Combine(
             FindRepoRoot(),
             "src",
-            "MediaEngine.Api",
-            "Services",
+            "MediaEngine.Application",
             "Details");
         var paths = new[]
             {

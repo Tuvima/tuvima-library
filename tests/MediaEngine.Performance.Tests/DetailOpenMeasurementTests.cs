@@ -3,8 +3,9 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Services.Details;
+using MediaEngine.Application.Details;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Details;
@@ -207,7 +208,7 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
             ?? throw new InvalidOperationException("DetailComposerService._composer was not found.");
 
         private static readonly Type AuthorizationContextType = typeof(DetailComposerService).Assembly
-            .GetType("MediaEngine.Api.Services.Details.Internals.DetailActionAuthorizationContext")
+            .GetType("MediaEngine.Application.Details.Internals.DetailActionAuthorizationContext")
             ?? throw new InvalidOperationException("DetailActionAuthorizationContext was not found.");
 
         private static readonly JsonSerializerOptions WebOptions = new(JsonSerializerDefaults.Web);

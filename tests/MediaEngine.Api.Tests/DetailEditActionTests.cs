@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Details.Internals;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Details;
 
 namespace MediaEngine.Api.Tests;

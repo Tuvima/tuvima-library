@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.Extras;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Configuration;

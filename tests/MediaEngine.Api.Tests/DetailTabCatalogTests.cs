@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Details.Internals;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Details;
 
 namespace MediaEngine.Api.Tests;
@@ -98,8 +98,8 @@ public sealed class DetailTabCatalogTests
 
     private static List<DetailTab> BuildTabs(DetailEntityType entityType, DetailPresentationContext context)
     {
-        var orchestrator = typeof(MediaEngine.Api.Services.Details.DetailComposerService).Assembly.GetType(
-            "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator", throwOnError: true)!;
+        var orchestrator = typeof(MediaEngine.Application.Details.DetailComposerService).Assembly.GetType(
+            "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator", throwOnError: true)!;
         var method = orchestrator.GetMethod(
             "BuildTabs",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);

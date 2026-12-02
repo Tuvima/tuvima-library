@@ -1,14 +1,8 @@
+using MediaEngine.Application.Extras;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.Contracts;
 
 namespace MediaEngine.Api.Services.Extras;
-
-/// <summary>Finds the folders a root title keeps its supporting files in.</summary>
-public interface ISupportingFileTitleResolver
-{
-    /// <summary>The title folders of this title, or an empty list when it has none a library reads.</summary>
-    Task<IReadOnlyList<string>> ResolveItemFoldersAsync(Guid titleId, CancellationToken ct = default);
-}
 
 /// <summary>
 /// Finds the folders a root title keeps its supporting files in (universal editor v5 WP4). The editor opens on a work, a show, a season,

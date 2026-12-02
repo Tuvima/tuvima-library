@@ -445,7 +445,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.DoesNotContain("\"universe\"", detailPage);
         Assert.DoesNotContain("IsRecommendationGroup", navigation);
         Assert.False(File.Exists(Path.Combine(FindRepoRoot(), "src/MediaEngine.Contracts/Details/DetailTabVisibility.cs")));
-        Assert.False(File.Exists(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api/Services/Details/DetailRecommendationService.cs")));
+        Assert.False(File.Exists(Path.Combine(FindRepoRoot(), "src/MediaEngine.Application/Details/DetailRecommendationService.cs")));
     }
 
     [Fact]
@@ -846,7 +846,7 @@ public sealed class UnifiedDetailComponentTests
             ReadSequenceMarkup(),
             ReadSource("src/MediaEngine.Application/Display/DisplayCardBuilder.cs"),
             ReadSource("src/MediaEngine.Api/Services/ReadServices/UniversalSearchReadService.cs"),
-            ReadSource("src/MediaEngine.Api/Services/Details/Internals/DetailCompositionOrchestrator.CollectionBuilder.cs"));
+            ReadSource("src/MediaEngine.Application/Details/Internals/DetailCompositionOrchestrator.CollectionBuilder.cs"));
 
         foreach (var legacyRoute in new[]
                  {
@@ -1662,8 +1662,7 @@ public sealed class UnifiedDetailComponentTests
         var detailsRoot = Path.Combine(
             FindRepoRoot(),
             "src",
-            "MediaEngine.Api",
-            "Services",
+            "MediaEngine.Application",
             "Details");
         var paths = new[]
             {

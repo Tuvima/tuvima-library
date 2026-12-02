@@ -2,6 +2,7 @@ using Dapper;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Entities;
