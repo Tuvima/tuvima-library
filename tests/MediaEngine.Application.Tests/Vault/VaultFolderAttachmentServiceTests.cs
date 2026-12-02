@@ -1,7 +1,6 @@
 using Dapper;
-using MediaEngine.Api.Realtime;
-using MediaEngine.Api.Services.Settings;
-using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Settings;
+using MediaEngine.Application.Vault;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -14,7 +13,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 // Adding a folder to the Vault (Videos spec D45, D25, D17): the administrator's own profile PIN is asked for again, the folder must
 // exist and be free, and once added it is part of the Vault library in libraries.json, read-only, and counts as the Vault to the

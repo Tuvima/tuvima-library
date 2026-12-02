@@ -1,9 +1,9 @@
 using System.Text;
-using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Storage.Contracts;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class ViewDocumentCsvTests
 {

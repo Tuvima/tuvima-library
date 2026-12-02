@@ -10,6 +10,8 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.Tools;
 using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Settings;
+using MediaEngine.Application.Tools;
 using MediaEngine.Application.Tools.ExifTool;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;

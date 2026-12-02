@@ -4,11 +4,11 @@ using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -419,7 +419,7 @@ public sealed class LibrarySaveKindRulesEndpointTests : IDisposable
         builder.Services.AddSingleton(NothingThere.Create<IFileOrganizer>());
         builder.Services.AddSingleton(new SetupSessionService(null!, null!, TimeProvider.System));
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new FixedAuthority(() => _asAdministrator));
-        builder.Services.AddSingleton(sp => new MediaEngine.Api.Services.Unmatched.UnmatchedCountService(
+        builder.Services.AddSingleton(sp => new MediaEngine.Application.Unmatched.UnmatchedCountService(
             new UnmatchedCountsSpy(), sp.GetRequiredService<IVaultLibraryRepository>()));
         builder.Services.AddSingleton<MediaEngine.Application.Services.IReviewQueueReadService>(new ReviewCountsSpy());
         builder.Services.AddSingleton<IAccountAccessDecisionService>(new AllowEverything());

@@ -1,10 +1,10 @@
-using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The folder picker never shows the Vault's folders to a caller whose Vault mode is off: they and everything under them are left out

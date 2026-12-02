@@ -7,11 +7,12 @@ using System.Text.Encodings.Web;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.LocalAssets.Intake;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Application.LocalAssets.Intake;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -155,7 +156,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         typeof(ViewSourceIndexingHostedService),
         typeof(ViewTrashDeletionPlanner),
         typeof(ViewTrashDeletionService),
-        typeof(MediaEngine.Api.Services.Settings.ServerFolderBrowserService),
+        typeof(MediaEngine.Application.Settings.ServerFolderBrowserService),
         typeof(IVaultLibraryRepository),
         typeof(ViewIntakeFiler),
         typeof(PhoneBackupProfileService),

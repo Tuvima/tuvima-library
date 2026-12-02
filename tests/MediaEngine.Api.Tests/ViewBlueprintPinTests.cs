@@ -61,7 +61,7 @@ public sealed class ViewBlueprintPinTests
     [InlineData("ViewSharedTransferService.cs", "ViewSharedTransferStoreRepository.UpdateTransferState(connection, transaction, itemId, state, error, DateTimeOffset.UtcNow)")]
     public void TheViewShells_HandTheMovedQueriesTheSameArguments_AsTheQueriesTheyReplaced(string file, string call)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "View", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "View", file));
 
         Assert.Contains(call, Squash(source), StringComparison.Ordinal);
     }
@@ -73,7 +73,7 @@ public sealed class ViewBlueprintPinTests
     [InlineData("ViewSharedTransferService.cs")]
     public void TheViewShells_HoldNoQueryText_AndDoNotUseDapperDirectly(string file)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "View", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "View", file));
 
         Assert.DoesNotContain("using Dapper;", source, StringComparison.Ordinal);
         Assert.DoesNotContain("CommandDefinition", source, StringComparison.Ordinal);

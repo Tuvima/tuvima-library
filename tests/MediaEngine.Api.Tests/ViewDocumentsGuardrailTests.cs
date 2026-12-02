@@ -119,7 +119,7 @@ public sealed class ViewDocumentsGuardrailTests
         }
 
         // The contribution list and detail read items through one place that leaves documents out.
-        var contributions = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Services", "View", "ViewSharedContributionService.cs"));
+        var contributions = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Application", "View", "ViewSharedContributionService.cs"));
         // The list's query text lives in the contribution blueprint; the service still hands it the profile's blocked kinds.
         var contributionStore = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Storage", "View", "ViewSharedContributionStoreRepository.cs"));
         Assert.Contains("media_kind <> 'document'", contributionStore, StringComparison.Ordinal);

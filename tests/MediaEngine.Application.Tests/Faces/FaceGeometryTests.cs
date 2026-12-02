@@ -1,8 +1,8 @@
-using MediaEngine.Api.Services.Faces;
+using MediaEngine.Application.Faces;
 using MediaEngine.Domain.Configuration;
 using SkiaSharp;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>Spec view-people-search WP7: the maths around the two face models, checked without any model.</summary>
 public sealed class FaceGeometryTests

@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
-using MediaEngine.Api.Services.Faces;
-using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Faces;
+using MediaEngine.Application.Tools;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>Spec view-people-search WP6: the two face models are fetched once, verified against pinned checksums and never trusted otherwise.</summary>
 public sealed class FaceModelStoreTests : IDisposable

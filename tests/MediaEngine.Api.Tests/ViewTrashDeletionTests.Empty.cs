@@ -5,6 +5,7 @@ using Dapper;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.Activity;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
