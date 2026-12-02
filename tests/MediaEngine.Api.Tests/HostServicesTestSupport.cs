@@ -297,7 +297,7 @@ internal sealed class HostServicesHarness : IDisposable
     public HostServicesContextFactory Contexts { get; private set; } = null!;
     public string LibraryRoot => Path.Combine(_root, "library");
 
-    public PluginJobScheduler NewScheduler(MediaEngine.Api.Services.IIngestionQueueProgressService? ingestion = null) =>
+    public PluginJobScheduler NewScheduler(MediaEngine.Application.Services.IIngestionQueueProgressService? ingestion = null) =>
         new(Catalog, Statuses, Contexts, Runner, Runs, Limits, Clock, NullLogger<PluginJobScheduler>.Instance, ingestion: ingestion);
 
     public PluginEventDispatcher NewDispatcher() =>

@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Canonical;
+using MediaEngine.Application.Canonical;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;

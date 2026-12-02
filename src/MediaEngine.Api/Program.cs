@@ -14,6 +14,7 @@ using MediaEngine.Api.Services.Backups;
 using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.HealthChecks;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Startup;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;

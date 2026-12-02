@@ -1,4 +1,5 @@
 using System.Data;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Domain;
 using MediaEngine.Storage;
 using MediaEngine.Storage.EditSession;

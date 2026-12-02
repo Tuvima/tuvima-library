@@ -1,6 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;

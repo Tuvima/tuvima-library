@@ -3,6 +3,8 @@ using MediaEngine.Api.Models;
 using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.Collections;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Persons;

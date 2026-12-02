@@ -542,7 +542,7 @@ public sealed class EditorHeaderReadServiceTests : IDisposable
         var folders = new LibraryRootResolver(_world.Library, MediaEngine.Domain.Enums.MediaType.Videos);
         var service = new EditorHeaderReadService(
             _world.Database,
-            new MediaEngine.Api.Services.ReadServices.MediaEditorNavigationReadService(_world.Database, null!, new MediaEngine.Api.Services.ReadServices.HierarchyAlignmentService(_world.Database, null!)),
+            new MediaEngine.Application.ReadServices.MediaEditorNavigationReadService(_world.Database, null!, new MediaEngine.Application.ReadServices.HierarchyAlignmentService(_world.Database, null!)),
             _world.Extras,
             scanner,
             new MediaEngine.Api.Services.EditSession.EditorConfigurationProvider(() => null),
@@ -567,7 +567,7 @@ public sealed class EditorHeaderReadServiceTests : IDisposable
         var folders = new LibraryRootResolver(_world.Library, MediaEngine.Domain.Enums.MediaType.Books);
         var service = new EditorHeaderReadService(
             _world.Database,
-            new MediaEngine.Api.Services.ReadServices.MediaEditorNavigationReadService(_world.Database, null!, new MediaEngine.Api.Services.ReadServices.HierarchyAlignmentService(_world.Database, null!)),
+            new MediaEngine.Application.ReadServices.MediaEditorNavigationReadService(_world.Database, null!, new MediaEngine.Application.ReadServices.HierarchyAlignmentService(_world.Database, null!)),
             _world.Extras,
             scanner,
             new MediaEngine.Api.Services.EditSession.EditorConfigurationProvider(() => null),

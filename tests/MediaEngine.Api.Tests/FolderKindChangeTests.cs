@@ -14,6 +14,8 @@ using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Libraries.Moves;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain;

@@ -14,7 +14,7 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class LibraryVisibilityGuardrailTests
 {
-    private const string RuleType = "src/MediaEngine.Api/Security/LibraryVisibilityRule.cs";
+    private const string RuleType = "src/MediaEngine.Application/Security/LibraryVisibilityRule.cs";
 
     // The per-profile library list and the per-profile area switches are gone (step 0069). Only the steps that created or dropped them,
     // or that say what they add to, may spell them. Nothing else, including the generated snapshot, may.

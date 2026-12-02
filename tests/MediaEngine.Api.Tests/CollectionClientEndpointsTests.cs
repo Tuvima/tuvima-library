@@ -10,6 +10,8 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Authorization;
@@ -1206,7 +1208,7 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         builder.Services.AddSingleton<IProfileRepository, ProfileRepository>();
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IHouseholdLibraryAccessRepository, TestLibraryVisibility.NoHouseholdLibraries>();
         builder.Services.AddSingleton<IVaultLibraryRepository>(new FixedVaultLibraries());
-        builder.Services.AddSingleton<MediaEngine.Api.Security.LibraryVisibilityRule>();
+        builder.Services.AddSingleton<MediaEngine.Application.Security.LibraryVisibilityRule>();
         builder.Services.AddSingleton<ICollectionRepository, CollectionRepository>();
         builder.Services.AddSingleton<IPlaylistRepository, PlaylistRepository>();
         builder.Services.AddSingleton<CollectionDisplayOverrideRepository>();
