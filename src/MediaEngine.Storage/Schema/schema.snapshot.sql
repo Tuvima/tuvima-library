@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0101 music_similar_songs_and_radio).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0102 media_versions).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -676,6 +676,15 @@ CREATE TABLE consumption_history (
     updated_at TEXT NOT NULL,
     progress_pct REAL NOT NULL,
     UNIQUE(profile_id, asset_id, session_key)
+);
+
+CREATE TABLE conversion_speed_measurements (
+    hardware_fingerprint  TEXT NOT NULL,
+    encoder               TEXT NOT NULL,
+    quality               TEXT NOT NULL CHECK (quality IN ('mobile', 'high')),
+    times_real_time       REAL NOT NULL,
+    measured_at           TEXT NOT NULL,        -- ISO 8601 UTC
+    PRIMARY KEY (hardware_fingerprint, encoder, quality)
 );
 
 CREATE TABLE data_store_upgrades (
@@ -1814,6 +1823,29 @@ CREATE TABLE media_operations (
   completed_at        TEXT,
   idempotency_key     TEXT NOT NULL
 , requested_audience TEXT NULL);
+
+CREATE TABLE media_versions (
+    id                  BLOB    NOT NULL PRIMARY KEY,
+    asset_id            BLOB    NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    label               TEXT    NOT NULL CHECK (label IN ('mobile', 'high')),
+    state               TEXT    NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'preparing', 'ready', 'failed', 'removed')),
+    path                TEXT,
+    size_bytes          INTEGER NOT NULL DEFAULT 0,
+    progress_pct        INTEGER NOT NULL DEFAULT 0 CHECK (progress_pct BETWEEN 0 AND 100),
+    picture_summary     TEXT,
+    audio_summary       TEXT,
+    subtitle_summary    TEXT,
+    audio_language      TEXT,
+    created_at          TEXT    NOT NULL,       -- ISO 8601 UTC
+    last_used_at        TEXT,                   -- last streamed or downloaded; ISO 8601 UTC
+    make_now_at         TEXT,                   -- when a person asked for it now; ISO 8601 UTC
+    removed_on_purpose  INTEGER NOT NULL DEFAULT 0 CHECK (removed_on_purpose IN (0, 1)),
+    keep_for_good       INTEGER NOT NULL DEFAULT 0 CHECK (keep_for_good IN (0, 1)),
+    warned_at           TEXT,                   -- when the clean-up warning for this copy was first shown; ISO 8601 UTC
+    last_error          TEXT,
+    retry_count         INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (asset_id, label)
+);
 
 CREATE TABLE metadata_claims (
     id          BLOB NOT NULL PRIMARY KEY,  -- UUID
@@ -3926,6 +3958,8 @@ ON media_operations(operation_type, source_path, status);
 CREATE INDEX idx_media_operations_type_created ON media_operations (operation_type, created_at);
 
 CREATE INDEX idx_media_operations_type_status ON media_operations (operation_type, status);
+
+CREATE INDEX idx_media_versions_state_label ON media_versions(state, label);
 
 CREATE INDEX idx_metadata_claims_claimed_at
     ON metadata_claims (claimed_at);
