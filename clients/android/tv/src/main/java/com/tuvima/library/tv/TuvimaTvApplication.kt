@@ -16,6 +16,9 @@ class TuvimaTvApplication : Application() {
     var client: TuvimaClient? = null
         private set
 
+    /** Row density and Reduce animation, kept on this television only. */
+    val displayStore: TvDisplayStore by lazy { TvDisplayStore(this) }
+
     override fun onCreate() {
         super.onCreate()
         // Home or outside address: move to whichever answers whenever the television changes network.

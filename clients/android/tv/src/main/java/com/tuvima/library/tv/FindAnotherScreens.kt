@@ -3,6 +3,7 @@ package com.tuvima.library.tv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -161,7 +162,11 @@ private fun ListArea(state: FindAnotherState, rows: List<FindAnotherRow>) {
         FindAnotherPhase.Problem -> CenteredText(state.problem.orEmpty())
         FindAnotherPhase.Rows -> {
             val listState = rememberLazyListState()
-            LaunchedEffect(state.keys.row) { listState.animateScrollToItem((state.keys.row - 1).coerceAtLeast(0)) }
+            val reduceAnimation = LocalTvDisplay.current.reduceAnimation
+            LaunchedEffect(state.keys.row) {
+                val first = (state.keys.row - 1).coerceAtLeast(0)
+                if (reduceAnimation) listState.scrollToItem(first) else listState.animateScrollToItem(first)
+            }
             LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
                 itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
                     ResultRow(
@@ -246,8 +251,11 @@ private fun Pane(state: FindAnotherState, row: FindAnotherRow?) {
                 // A new row or the full words start at the top.
                 key(row.key, pane.full) {
                     val scroll = rememberScrollState()
+                    val reduceAnimation = LocalTvDisplay.current.reduceAnimation
                     LaunchedEffect(state.paneScrollTick) {
-                        if (state.paneScrollTick > 0) scroll.animateScrollBy(state.paneScrollLines * 96f)
+                        if (state.paneScrollTick > 0) {
+                            if (reduceAnimation) scroll.scrollBy(state.paneScrollLines * 96f) else scroll.animateScrollBy(state.paneScrollLines * 96f)
+                        }
                     }
                     Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         pane.lines.forEach { line ->
