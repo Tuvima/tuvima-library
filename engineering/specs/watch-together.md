@@ -1,6 +1,6 @@
 # Spec: Watch Together (home and away)
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9 · remote-access (D13, D15) · playback-path · unified-player-v2 · users-profiles-households
+> **Status:** Built, awaiting Local checks (2026-12-02; parked items listed in the batch notes) · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9 · remote-access (D13, D15) · playback-path · unified-player-v2 · users-profiles-households
 
 Shy, 2026-12-01 (2): plan it for home networks AND remote networks; the point is to watch together with friends on the same server, wherever they are.
 

@@ -1,6 +1,6 @@
 # Spec: Small extras (messages to the household, expiring share link, theme music, weekly digest, app icon)
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** notifications-and-delivery · remote-access · users-profiles-households · native-apps · Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9
+> **Status:** Built, awaiting Local checks (2026-12-02; parked items listed in the batch notes) · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** notifications-and-delivery · remote-access · users-profiles-households · native-apps · Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9
 
 Locked by Shy on 2026-12-01 ("lock them with all recommendations").
 

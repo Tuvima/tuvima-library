@@ -1,6 +1,6 @@
 # Spec: Live TV and recording (DVR)
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** [Product overview](../product/overview.md) · Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9 · developer-tools (Live TV "only has to remain possible", WP22) · playback-path · native-apps · remote-access
+> **Status:** Built, awaiting Local checks (2026-12-02; parked items listed in the batch notes) · **Version:** 1 · **Last updated:** 2026-12-01 · **Related docs:** [Product overview](../product/overview.md) · Plex gap review https://claude.ai/artifact/TE9LPhwo81Pw1p4DZKD4z9 · developer-tools (Live TV "only has to remain possible", WP22) · playback-path · native-apps · remote-access
 
 Shy answered "write the spec now, build after the finishing cycle" (2026-12-01, 1A). 
 
