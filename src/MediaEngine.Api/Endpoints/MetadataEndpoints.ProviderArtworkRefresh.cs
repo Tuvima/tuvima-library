@@ -1,7 +1,7 @@
-using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Providers.Services;
-using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
 using ProviderArtworkRefreshEnvelope = MediaEngine.Contracts.Metadata.ProviderArtworkRefreshDto;
 
 namespace MediaEngine.Api.Endpoints;

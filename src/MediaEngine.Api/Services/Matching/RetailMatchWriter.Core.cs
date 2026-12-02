@@ -1,7 +1,5 @@
-using MediaEngine.Api.Services.Canonical;
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Application.Collections;
+using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
@@ -16,10 +14,10 @@ using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
 using MediaEngine.Storage.Contracts;
-using static MediaEngine.Api.Services.Canonical.CanonicalTargetPolicies;
-using static MediaEngine.Api.Services.Canonical.RetailCandidateRules;
-using static MediaEngine.Api.Services.ItemCanonical.RetailMatchRules;
-using static MediaEngine.Api.Services.ItemCanonical.RetailMatchVerification;
+using static MediaEngine.Application.Canonical.CanonicalTargetPolicies;
+using static MediaEngine.Application.Canonical.RetailCandidateRules;
+using static MediaEngine.Application.ItemCanonical.RetailMatchRules;
+using static MediaEngine.Application.ItemCanonical.RetailMatchVerification;
 
 namespace MediaEngine.Api.Services.Matching;
 

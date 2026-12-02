@@ -1,8 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.ItemCanonical;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Paging;
@@ -14,7 +13,7 @@ namespace MediaEngine.Api.Endpoints;
 public static partial class ItemCanonicalEndpoints
 {
     // The canonical search, the canonical apply, the retail match (and its move preview) and the Wikidata match of an item; the work is
-    // in the item services (Services/ItemCanonical) and the one retail-match write path (RetailMatchWriter).
+    // in the item services (Application/ItemCanonical) and the one retail-match write path (RetailMatchWriter).
     private static void MapItemMatchEndpoints(RouteGroupBuilder group)
     {
         group.MapPost("/{entityId:guid}/canonical-search", async (

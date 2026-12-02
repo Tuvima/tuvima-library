@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Matching;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage.Matching;
 using Microsoft.Extensions.Caching.Memory;

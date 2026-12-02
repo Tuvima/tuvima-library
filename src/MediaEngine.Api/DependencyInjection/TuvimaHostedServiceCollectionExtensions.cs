@@ -1,5 +1,4 @@
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Api.Services.Playback;
@@ -7,6 +6,7 @@ using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.FileWrites;
 using MediaEngine.Application.Libraries;

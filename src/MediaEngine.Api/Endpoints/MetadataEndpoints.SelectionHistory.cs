@@ -1,10 +1,9 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Authorization;
-using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

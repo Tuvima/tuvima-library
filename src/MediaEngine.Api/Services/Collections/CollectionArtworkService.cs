@@ -1,3 +1,4 @@
+using MediaEngine.Application.Artwork;
 using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Collections;

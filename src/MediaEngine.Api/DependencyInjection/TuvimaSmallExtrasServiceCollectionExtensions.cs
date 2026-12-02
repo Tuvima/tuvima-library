@@ -1,5 +1,4 @@
 using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.Extras;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Extras;
 using MediaEngine.Application.SmallExtras;
