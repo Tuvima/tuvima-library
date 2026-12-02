@@ -1006,6 +1006,7 @@ GET	/stream/{assetId:guid}/text-tracks/sources	dashboard,apps
 GET	/stream/{assetId:guid}/text-tracks/{trackId:guid}	dashboard,apps
 POST	/stream/{assetId:guid}/text-tracks/{trackId:guid}/preferred	dashboard
 POST	/stream/{assetId:guid}/text-tracks/{trackId:guid}/wrong	dashboard
+GET	/stream/{assetId:guid}/version/{label}	dashboard,apps
 GET	/system/activity-status	dashboard
 GET	/system/backups	dashboard
 POST	/system/backups	dashboard

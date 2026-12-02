@@ -408,6 +408,12 @@ public sealed class AdaptiveHlsService
                 .OrderBy(r => r.Height).ToArray();
             // Captions can require reading the entire source. Publish video independently.
             captionTask = PrepareCaptionsAsync(package.AssetId, asset.FilePathRoot, staging, probe, startSeconds, ct);
+            if (plan.Versions is { } versionStreams)
+            {
+                // A film streaming from its ready versions: one stream across them, built here, never a second packaging stack.
+                await PrepareVersionedStreamsAsync(package, staging, versionStreams, startSeconds, settings, run, captionTask, ct).ConfigureAwait(false);
+                return;
+            }
             // A copied HEVC picture travels in fragmented MP4: Apple players show no picture for HEVC in transport stream pieces and
             // Android's stalls (issue 1502). The sound goes the same way, so one package uses one kind of piece.
             var fragmented = copyVideo && PlaybackStreamFacts.NormalizeCodecName(probe.VideoCodec) == "hevc";
@@ -575,6 +581,119 @@ public sealed class AdaptiveHlsService
                 slots.Release();
             }
         }
+    }
+
+    /// <summary>
+    /// Builds one stream for a film that plays from its ready versions (mobile-versions-of-films D18): every picture (original, High, Mobile) is cut as
+    /// it is into its own folder, and one sound track is cut once into <c>a0</c>. The pieces are a whole number of the two-second keyframe beat long,
+    /// every version is made with a keyframe on that beat, and the stream list names all the pictures, so a player moves down and up among them as the
+    /// connection changes and the film never restarts. Nothing is converted, so this takes a light "copy" slot.
+    /// </summary>
+    private async Task PrepareVersionedStreamsAsync(
+        AdaptiveHlsPackageRecord package,
+        string staging,
+        HlsVersionStreams versions,
+        double startSeconds,
+        TranscodingSettings settings,
+        AdaptiveHlsRunInfo run,
+        Task<IReadOnlyList<HlsCaption>> captionTask,
+        CancellationToken ct)
+    {
+        const int beat = EncodeQueueService.KeyframeSeconds;
+        var segmentSeconds = Math.Max(beat, settings.AdaptiveHls.SegmentSeconds / beat * beat);
+        run.Encoder = "copy";
+        run.RanOn = PlaybackEncodePlaces.None;
+        var renditions = versions.Pictures.Select(picture => new HlsRenditionProfile
+        {
+            Name = picture.Name,
+            Height = picture.HeightPx,
+            VideoBitrateKbps = picture.BitrateKbps,
+            MaxRateKbps = picture.BitrateKbps,
+            BufferSizeKbps = picture.BitrateKbps * 2,
+        }).ToArray();
+        var sound = versions.Sound;
+        var soundTrack = new PlaybackTrackDto
+        {
+            Index = 0,
+            Kind = "audio",
+            Codec = sound.Codec,
+            Language = sound.Language,
+            DisplayName = sound.Name,
+            IsDefault = true,
+        };
+        Task Publish(IReadOnlyList<HlsCaption> captions) =>
+            WriteMasterPlaylistAsync(staging, renditions, [soundTrack], captions, copiedVideo: true, fragmented: false, copied: null, ct);
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var work = new List<Task<(int ExitCode, string Output, string Error)>>();
+        try
+        {
+            var audioDirectory = Path.Combine(staging, "a0");
+            Directory.CreateDirectory(audioDirectory);
+            work.Add(EncodeAudioAsync(
+                sound.Path, audioDirectory, sound.StreamIndex, segmentSeconds, sound.CopyCodecs, sound.Codec, sound.Conversion, sound.SourceChannels,
+                startSeconds, fragmented: false, stop.Token));
+            for (var index = 0; index < versions.Pictures.Count; index++)
+            {
+                var directory = Path.Combine(staging, $"v{index}");
+                Directory.CreateDirectory(directory);
+                work.Add(CopyVideoAsync(versions.Pictures[index].Path, directory, segmentSeconds, startSeconds, fragmented: false, stop.Token));
+            }
+
+            // The stream list goes out once every picture and the sound have their first piece, so a player never sees a step that has nothing yet.
+            bool EveryStepStarted() => HasPublishedSegment(audioDirectory)
+                && Enumerable.Range(0, versions.Pictures.Count).All(index => HasPublishedSegment(Path.Combine(staging, $"v{index}")));
+            var published = false;
+            while (!work.All(task => task.IsCompleted))
+            {
+                if (!published && EveryStepStarted())
+                {
+                    await Publish(captionTask.IsCompletedSuccessfully ? captionTask.Result : []).ConfigureAwait(false);
+                    published = true;
+                }
+
+                await Task.Delay(250, ct).ConfigureAwait(false);
+            }
+
+            foreach (var result in await Task.WhenAll(work).ConfigureAwait(false))
+            {
+                if (result.ExitCode != 0)
+                {
+                    throw new InvalidOperationException($"FFmpeg version stream failed: {Tail(result.Error)}");
+                }
+            }
+        }
+        catch
+        {
+            // Stop what is still running and let it finish unwinding before the folder is removed by the caller.
+            await stop.CancelAsync().ConfigureAwait(false);
+            foreach (var task in work)
+            {
+                try { await task.ConfigureAwait(false); }
+                catch (Exception stopped) when (stopped is OperationCanceledException or InvalidOperationException)
+                {
+                    _logger.LogDebug(stopped, "A version stream piece stopped after another one failed");
+                }
+            }
+
+            throw;
+        }
+
+        for (var index = 0; index < versions.Pictures.Count; index++)
+        {
+            NormalizePlaylist(Path.Combine(staging, $"v{index}", "index.m3u8"));
+        }
+
+        NormalizePlaylist(Path.Combine(staging, "a0", "index.m3u8"));
+        await Publish(await captionTask.ConfigureAwait(false)).ConfigureAwait(false);
+        ValidatePackage(staging);
+
+        var bytes = Directory.EnumerateFiles(package.RootPath, "*", SearchOption.AllDirectories).Sum(path => new FileInfo(path).Length);
+        await _packages.MarkReadyAsync(package.Id, package.RootPath, bytes, ct).ConfigureAwait(false);
+        _logger.LogInformation(
+            "Version stream {PackageId} is ready for asset {AssetId}: {Pictures} ({Bytes} bytes)",
+            package.Id, package.AssetId, string.Join(", ", versions.Pictures.Select(picture => picture.Name)), bytes);
+        _runs.TryRemove(package.Id, out _);
     }
 
     /// <summary>How long a graphics encoder gets to write its first segment before the start moves to the processor.</summary>
@@ -1108,7 +1227,8 @@ public sealed class AdaptiveHlsService
         var json = JsonSerializer.Serialize(settings);
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..16];
         var audio = string.Join('+', plan.Decision.CopyAudioCodecs.Order(StringComparer.Ordinal)) + $">{plan.Decision.Conversion.Codec}{plan.Decision.Conversion.MaxChannels}";
-        return $"progressive-v5:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}:{fingerprint}";
+        var versions = plan.Versions is { } streams ? $":vers{streams.Fingerprint()}" : string.Empty;
+        return $"progressive-v5:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}{versions}:{fingerprint}";
     }
 
     private static bool HasPublishedSegment(string directory)
@@ -1252,7 +1372,8 @@ public sealed record AdaptiveHlsPreparation(Guid PackageId, string Status, strin
 /// <param name="BurnSubtitleStreamIndex">The same stream by its number in the file; part of the package's identity so each choice keeps its own package.</param>
 /// <param name="StartSeconds">Where in the film the conversion starts (a whole number of segments); 0 converts from the beginning. Part of the package's identity.</param>
 /// <param name="Owner">Who is watching (profile and device), so a jump drops that viewer's earlier conversion and nobody else's; null for none.</param>
-public sealed record HlsStartPlan(PlaybackDecision Decision, int? MaxHeight = null, int? MaxBitrateKbps = null, bool OfferLowerQuality = false, int? BurnSubtitleRelativeIndex = null, int? BurnSubtitleStreamIndex = null, double StartSeconds = 0, string? Owner = null)
+/// <param name="Versions">Set for a film that streams from its ready versions (mobile-versions-of-films D18): one stream across the original, High and Mobile with one sound track. The pictures are cut as they are, so the plan's decision copies the picture.</param>
+public sealed record HlsStartPlan(PlaybackDecision Decision, int? MaxHeight = null, int? MaxBitrateKbps = null, bool OfferLowerQuality = false, int? BurnSubtitleRelativeIndex = null, int? BurnSubtitleStreamIndex = null, double StartSeconds = 0, string? Owner = null, HlsVersionStreams? Versions = null)
 {
     /// <summary>What a caller with no ladder (an older cast path) gets: encode the picture, copy nothing.</summary>
     public static HlsStartPlan EncodeDefault { get; } = new(new PlaybackDecision(PlaybackRungs.EncodePicture, "The player needs a prepared stream", false, []));
