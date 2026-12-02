@@ -1,7 +1,7 @@
 using MediaEngine.Application.Details.Internals;
 using MediaEngine.Domain.Configuration;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>The Details panel names a source by its product ("Apple Books"), never by the Engine's connection name ("Apple API").</summary>
 public sealed class ProviderSourceLinkNameTests

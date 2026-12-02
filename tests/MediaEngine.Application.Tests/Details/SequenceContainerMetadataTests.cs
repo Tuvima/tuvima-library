@@ -3,7 +3,7 @@ using System.Text;
 using MediaEngine.Application.Details;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class SequenceContainerMetadataTests : IDisposable
 {

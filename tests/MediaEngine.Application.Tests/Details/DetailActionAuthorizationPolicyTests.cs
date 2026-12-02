@@ -2,7 +2,7 @@ using MediaEngine.Application.Details.Internals;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class DetailActionAuthorizationPolicyTests
 {
