@@ -1,0 +1,151 @@
+@namespace MediaEngine.Web.Components.LiveTv
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.LiveTv
+@using MediaEngine.Web.Services.Ui
+@implements IDisposable
+@inject LiveTvRecordingsState Recordings
+@inject IAppDialogService Dialogs
+@inject IStringLocalizer<SharedStrings> L
+
+@* Schedule: the one list of series rules (spec live-tv-and-dvr D6): no separate priority screen. Each rule can be paused, changed between new
+   episodes and every showing, given a keep-how-many limit, or deleted (what was already recorded stays). *@
+<div class="live-tv-schedule" data-live-tv-schedule>
+    @if (!Recordings.Loaded)
+    {
+        <AppSkeleton />
+    }
+    else if (Recordings.Failed)
+    {
+        <AppErrorState Title="@L["LiveTv_RecordingsCouldNotLoad"].Value" Message="@(Recordings.Message ?? L["LiveTv_RecordingsCouldNotLoadMessage"].Value)"
+                       Retry="@(() => Recordings.LoadAsync())" />
+    }
+    else if (Recordings.Rules.Count == 0)
+    {
+        <AppEmptyState Title="@L["LiveTv_NoRules"].Value" Message="@L["LiveTv_NoRulesMessage"].Value" Icon="@AppMaterialIcons.Outlined.Schedule" />
+    }
+    else
+    {
+        @if (_problem is not null)
+        {
+            <AppAlert Tone="AppUiTone.Error" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _problem = null; })" data-live-tv-rule-problem>@_problem</AppAlert>
+        }
+
+        @foreach (var rule in Recordings.Rules)
+        {
+            var current = rule;
+            var paused = current.Status == "paused";
+            <div class="live-tv-schedule__rule" data-live-tv-rule="@current.Id">
+                <div class="live-tv-schedule__head">
+                    <div class="live-tv-schedule__text">
+                        <span class="live-tv-schedule__title">@current.Title</span>
+                        <span class="live-tv-schedule__sub">@RuleLine(current)</span>
+                        @if (!string.IsNullOrWhiteSpace(current.Note))
+                        {
+                            <span class="live-tv-schedule__warn">@current.Note</span>
+                        }
+                    </div>
+                    @if (current.CanManage)
+                    {
+                        <AppSwitchRow Label="@L["LiveTv_RuleActive"].Value" Value="@(!paused)"
+                                      ValueChanged="@(on => SetStatusAsync(current, on))" Class="live-tv-schedule__switch" />
+                    }
+                </div>
+                @if (current.CanManage)
+                {
+                    <div class="live-tv-schedule__fields">
+                        <AppSelect Label="@L["LiveTv_RecordWhat"].Value" Options="@ScopeOptions" Value="@current.Scope"
+                                   ValueChanged="@(value => SetScopeAsync(current, value))" />
+                        <AppSelect Label="@L["LiveTv_RecordKeep"].Value" Options="@KeepOptions(current)" Value="@KeepValue(current)"
+                                   ValueChanged="@(value => SetKeepAsync(current, value))" />
+                        <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Error" OnClick="@(() => DeleteAsync(current))" data-live-tv-delete-rule>@L["LiveTv_DeleteRule"]</AppButton>
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private string? _problem;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Recordings.Changed += Refresh;
+        await Recordings.LoadAsync();
+    }
+
+    public void Dispose() => Recordings.Changed -= Refresh;
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private IReadOnlyList<AppSelectOption> ScopeOptions =>
+    [
+        new(LiveTvRuleScopeNames.SeriesNew, L["LiveTv_RecordNewEpisodes"].Value),
+        new(LiveTvRuleScopeNames.SeriesAll, L["LiveTv_RecordEveryShowing"].Value),
+    ];
+
+    private IReadOnlyList<AppSelectOption> KeepOptions(LiveTvRecordingRuleDto rule)
+    {
+        var options = new List<AppSelectOption> { new(string.Empty, L["LiveTv_RecordKeepAll"].Value) };
+        var values = new SortedSet<int> { 3, 5, 10, 20 };
+        if (rule.KeepLast is { } current)
+        {
+            values.Add(current);
+        }
+
+        options.AddRange(values.Select(value => new AppSelectOption(value.ToString(System.Globalization.CultureInfo.InvariantCulture), string.Format(L["LiveTv_RecordKeepLatest"].Value, value))));
+        return options;
+    }
+
+    private static string KeepValue(LiveTvRecordingRuleDto rule) =>
+        rule.KeepLast?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private string RuleLine(LiveTvRecordingRuleDto rule)
+    {
+        var what = rule.Scope == LiveTvRuleScopeNames.SeriesAll ? L["LiveTv_RecordEveryShowing"].Value : L["LiveTv_RecordNewEpisodes"].Value;
+        var keep = rule.KeepLast is { } n ? string.Format(L["LiveTv_RecordKeepLatest"].Value, n) : L["LiveTv_RecordKeepAll"].Value;
+        var paused = rule.Status == "paused" ? " · " + L["LiveTv_RulePaused"].Value : string.Empty;
+        var who = string.IsNullOrWhiteSpace(rule.ProfileName) ? string.Empty : " · " + rule.ProfileName;
+        return $"{rule.ChannelName} · {what} · {keep}{paused}{who}";
+    }
+
+    private Task SetStatusAsync(LiveTvRecordingRuleDto rule, bool active) =>
+        ChangeAsync(rule, new UpdateLiveTvRecordingRuleRequest { Status = active ? "active" : "paused" });
+
+    private Task SetScopeAsync(LiveTvRecordingRuleDto rule, string? scope) =>
+        string.IsNullOrEmpty(scope) || scope == rule.Scope ? Task.CompletedTask : ChangeAsync(rule, new UpdateLiveTvRecordingRuleRequest { Scope = scope });
+
+    private Task SetKeepAsync(LiveTvRecordingRuleDto rule, string? keep) =>
+        int.TryParse(keep, out var count)
+            ? ChangeAsync(rule, new UpdateLiveTvRecordingRuleRequest { KeepLast = count })
+            : ChangeAsync(rule, new UpdateLiveTvRecordingRuleRequest { ClearKeepLast = true });
+
+    private async Task ChangeAsync(LiveTvRecordingRuleDto rule, UpdateLiveTvRecordingRuleRequest change)
+    {
+        _problem = null;
+        var outcome = await Recordings.UpdateRuleAsync(rule.Id, change);
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+        }
+    }
+
+    private async Task DeleteAsync(LiveTvRecordingRuleDto rule)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            string.Format(L["LiveTv_DeleteRuleTitle"].Value, rule.Title),
+            L["LiveTv_DeleteRuleMessage"].Value,
+            yesText: L["LiveTv_DeleteRule"].Value, cancelText: L["LiveTv_Keep"].Value, options: AppDialogOptions.DestructiveConfirm);
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        _problem = null;
+        var outcome = await Recordings.DeleteRuleAsync(rule.Id);
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+        }
+    }
+}

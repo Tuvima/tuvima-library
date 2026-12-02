@@ -342,7 +342,7 @@ public struct PlayerDeviceChoices: Codable, Equatable, Sendable {
 
 public enum PlayerSettingsRules {
     public static let videoSkipBack = [5, 10, 15, 30]
-    public static let videoSkipForward = [10, 30, 60, 90]
+    public static let videoSkipForward = [10, 15, 30, 60]
     public static let audioSkipBack = [10, 15, 30]
     public static let audioSkipForward = [15, 30, 60]
     public static let defaultSkip = SkipSeconds(back: 10, forward: 30)

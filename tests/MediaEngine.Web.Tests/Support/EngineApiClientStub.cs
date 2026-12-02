@@ -982,6 +982,12 @@ internal class EngineApiClientStub : DispatchProxy
                 return Activator.CreateInstance(typeof(List<>).MakeGenericType(resultType.GenericTypeArguments[0]));
             }
 
+            // Live TV answers: by default the Engine "cannot be reached", which the pages read as nothing to show.
+            if (openGeneric == typeof(MediaEngine.Web.Services.LiveTv.LiveTvOutcome<>))
+            {
+                return resultType.GetMethod("Down")!.Invoke(null, null);
+            }
+
             if (openGeneric == typeof(IReadOnlyDictionary<,>))
             {
                 return Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(resultType.GenericTypeArguments));

@@ -1,0 +1,141 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.LiveTv
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient Api
+@inject LiveTvAvailabilityState Availability
+@inject IAppDialogService Dialogs
+@inject IStringLocalizer<SharedStrings> L
+
+@* The sources list: every antenna box and IPTV source with how many shows it can run at once and what its last refresh said. A source opens
+   to its own settings, groups and channels. Adding one is a window (LiveTvAddSourceDialog). *@
+<SettingsSectionPanel Title="@L["LiveTvSettings_SourcesTitle"].Value" Description="@L["LiveTvSettings_SourcesDescription"].Value">
+    <Actions>
+        <AppButton Label="@L["LiveTvSettings_AddTuner"].Value" StartIcon="@AppMaterialIcons.Outlined.Add" Tone="AppUiTone.Primary"
+                   ButtonStyle="AppButtonStyle.Filled" OnClick="@(() => AddAsync(LiveTvSourceKindNames.NetworkTuner))" data-live-tv-add-tuner />
+        <AppButton Label="@L["LiveTvSettings_AddIptv"].Value" StartIcon="@AppMaterialIcons.Outlined.Add"
+                   OnClick="@(() => AddAsync(LiveTvSourceKindNames.Iptv))" data-live-tv-add-iptv />
+    </Actions>
+    <ChildContent>
+        @if (_problem is not null)
+        {
+            <AppAlert Tone="AppUiTone.Warning" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _problem = null; })" data-live-tv-sources-problem>@_problem</AppAlert>
+        }
+
+        @if (_loading)
+        {
+            <AppSkeleton Height="56px" />
+        }
+        else if (_sources.Count == 0)
+        {
+            <AppEmptyState Title="@L["LiveTvSettings_NoSources"].Value" Message="@L["LiveTvSettings_NoSourcesMessage"].Value"
+                           Icon="@AppMaterialIcons.Outlined.LiveTv" />
+        }
+        else
+        {
+            <div class="live-tv-sources" data-live-tv-sources>
+                @foreach (var source in _sources)
+                {
+                    var current = source;
+                    var open = _openId == current.Id;
+                    <div class="live-tv-sources__row" data-live-tv-source="@current.Id">
+                        <div class="live-tv-sources__summary">
+                            <AppRowButton OnClick="@(() => Toggle(current.Id))" aria-expanded="@(open ? "true" : "false")" data-live-tv-source-toggle>
+                                <div class="live-tv-sources__face">
+                                    <AppMaterialIcon Icon="@(current.Kind == LiveTvSourceKindNames.Iptv ? AppMaterialIcons.Outlined.Public : AppMaterialIcons.Outlined.LiveTv)" />
+                                    <span class="live-tv-sources__text">
+                                        <span class="live-tv-sources__name">@current.Name</span>
+                                        <span class="live-tv-sources__sub">@Line(current)</span>
+                                    </span>
+                                    @if (current.Status == "paused")
+                                    {
+                                        <span class="live-tv-sources__chip">@L["LiveTvSettings_Paused"]</span>
+                                    }
+                                    <AppMaterialIcon Icon="@(open ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)" />
+                                </div>
+                            </AppRowButton>
+                        </div>
+                        @if (open)
+                        {
+                            <LiveTvSourceDetail Source="@current" Changed="ReloadAsync" Removed="RemovedAsync" />
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </ChildContent>
+</SettingsSectionPanel>
+
+@code {
+    private readonly List<LiveTvSourceDto> _sources = [];
+    private readonly Dictionary<Guid, int> _inUse = [];
+    private bool _loading = true;
+    private string? _problem;
+    private Guid? _openId;
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        var sources = await Api.GetLiveTvSourcesAsync();
+        if (sources.IsOk)
+        {
+            _sources.Clear();
+            _sources.AddRange(sources.Value?.Items ?? []);
+            _problem = null;
+        }
+        else
+        {
+            _problem = sources.Message;
+        }
+
+        var tuners = await Api.GetLiveTvTunersAsync();
+        _inUse.Clear();
+        if (tuners.IsOk)
+        {
+            foreach (var item in tuners.Value?.Items ?? [])
+            {
+                _inUse[item.SourceId] = item.InUse.Count;
+            }
+        }
+
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private string Line(LiveTvSourceDto source)
+    {
+        var line = LiveTvText.SourceLine(source, _inUse.GetValueOrDefault(source.Id));
+        return source.LastRefreshOk == false && !string.IsNullOrWhiteSpace(source.LastRefreshNote)
+            ? $"{line} · {source.LastRefreshNote}"
+            : $"{line} · {string.Format(L["LiveTvSettings_ChannelCount"].Value, source.VisibleChannelCount)}";
+    }
+
+    private void Toggle(Guid id) => _openId = _openId == id ? null : id;
+
+    private async Task AddAsync(string kind)
+    {
+        var parameters = new AppDialogParameters<LiveTvAddSourceDialog> { { dialog => dialog.InitialKind, kind } };
+        var reference = await Dialogs.ShowAsync<LiveTvAddSourceDialog>(
+            string.Empty,
+            parameters,
+            new AppDialogOptions { MaxWidth = AppMaxWidth.Small, FullWidth = true, CloseButton = false, NoHeader = true, CloseOnEscapeKey = true, Sheet = AppDialogSheetMode.PhoneAndTablet });
+        var result = await reference.Result;
+        if (result is not { Canceled: false, Data: LiveTvSourceDto added })
+        {
+            return;
+        }
+
+        _openId = added.Id;
+        await Availability.RefreshAsync();
+        await ReloadAsync();
+    }
+
+    private async Task RemovedAsync()
+    {
+        _openId = null;
+        await Availability.RefreshAsync();
+        await ReloadAsync();
+    }
+}

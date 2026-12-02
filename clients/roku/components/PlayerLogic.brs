@@ -222,7 +222,7 @@ function plSkipBackChoices() as Object
 end function
 
 function plSkipForwardChoices() as Object
-    return [10, 30, 60, 90]
+    return [10, 15, 30, 60]
 end function
 
 ' ---- Transport and tools -----------------------------------------------------------------------------------------

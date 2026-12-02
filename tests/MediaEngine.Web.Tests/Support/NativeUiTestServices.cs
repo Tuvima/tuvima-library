@@ -69,6 +69,17 @@ internal static class NativeUiTestServices
             provider.GetService<MediaEngine.Web.Services.Playback.PlaybackSessionController>()
                 ?? new MediaEngine.Web.Services.Playback.PlaybackSessionController(null!, null!),
             provider.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()));
+        // Live TV: Watch draws its menu entries from whether a source exists; by default the stub says the Engine cannot be reached, so nothing shows.
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvAvailabilityState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault()));
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvGuideState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvPlayerState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvRecordingsState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault()));
         return services;
     }
 }

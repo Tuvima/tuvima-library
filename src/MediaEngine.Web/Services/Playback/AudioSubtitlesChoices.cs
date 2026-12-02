@@ -66,7 +66,9 @@ public static class AudioSubtitlesChoices
             {
                 var purpose = PurposeOf(track);
                 var isCurrent = index == current;
-                return new AudioChoice(index, AudioLabel(L, track, index, purpose), AudioDetail(L, track, purpose), purpose,
+                // The person's own name for the track on this title wins over the generated one (player conveniences D6).
+                var label = !string.IsNullOrWhiteSpace(track.CustomName) ? track.CustomName : AudioLabel(L, track, index, purpose);
+                return new AudioChoice(index, label, AudioDetail(L, track, purpose), purpose,
                     isCurrent, Switchable: tracks.Count > 1 && canSwitch);
             })
             .ToList();

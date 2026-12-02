@@ -1,0 +1,5 @@
+.live-tv-settings {
+    display: grid;
+    gap: var(--tl-space-5, 24px);
+    min-width: 0;
+}

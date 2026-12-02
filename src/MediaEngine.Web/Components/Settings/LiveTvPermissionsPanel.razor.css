@@ -1,0 +1,8 @@
+.live-tv-permissions__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tl-space-2, 8px);
+    border-bottom: 1px solid var(--tl-border-default);
+}
