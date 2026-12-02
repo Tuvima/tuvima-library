@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
 using Microsoft.AspNetCore.Http;
@@ -96,7 +97,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var cached = new PersonAssetScopeReadService(
             new PersonRepository(_database),
             _database,
-            new MediaEngine.Api.Services.Display.SharedListCache(new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions())));
+            new MediaEngine.Application.Display.SharedListCache(new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions())));
 
         Assert.Equal(
             (await direct.GetCanonicalPersonIdsAsync(viewer, default)).Order(),

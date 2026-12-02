@@ -1,0 +1,120 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.SmallExtras
+@using MediaEngine.Web.Models.ViewDTOs
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* Send a message (spec small-extras D1): a short note from an administrator to everyone in the household or to chosen people, such as
+   "Server restarts at 9". It appears on each person's Home until they close it and is kept for 30 days. Kids see it too. This page is
+   for administrators only; the Engine refuses anyone else. The answer ("Sent", or why not) stays inline under the button: no pop-ups. *@
+<AppSettingsGroup Heading="@L["HouseholdMessageComposer_SendAMessage"].Value" Helper="@L["HouseholdMessageComposer_ShowsOnHomeUntilClosed"].Value">
+    <div class="household-message" data-testid="household-message">
+        <AppTextField Label="@L["HouseholdMessageComposer_Message"].Value"
+                      Value="@_body"
+                      ValueChanged="@(value => { _body = value ?? string.Empty; _result = null; })"
+                      Placeholder="@L["HouseholdMessageComposer_MessagePlaceholder"].Value"
+                      Lines="3"
+                      MaxLength="280"
+                      Disabled="_busy" />
+        <div class="household-message__to">
+            <span class="household-message__to-label">@L["HouseholdMessageComposer_To"]</span>
+            <AppSegmentedControl Options="Audiences"
+                                 Value="@(_everyone ? "everyone" : "choose")"
+                                 ValueChanged="OnAudienceChanged"
+                                 AriaLabel="@L["HouseholdMessageComposer_WhoGetsIt"].Value"
+                                 Disabled="_busy" />
+        </div>
+        @if (!_everyone)
+        {
+            <div class="household-message__people" role="group" aria-label="@L["HouseholdMessageComposer_WhoGetsIt"].Value" data-testid="household-message-people">
+                @if (_profiles is null)
+                {
+                    <AppSkeleton Height="40px" />
+                }
+                else
+                {
+                    @foreach (var person in _profiles)
+                    {
+                        <AppCheckbox Label="@person.DisplayName"
+                                     Value="_chosen.Contains(person.Id)"
+                                     Disabled="_busy"
+                                     ValueChanged="@(on => Choose(person.Id, on))" />
+                    }
+                }
+            </div>
+        }
+        <div class="household-message__send">
+            <AppButton Label="@L["HouseholdMessageComposer_Send"].Value"
+                       ButtonStyle="AppButtonStyle.Filled"
+                       Tone="AppUiTone.Primary"
+                       Loading="_busy"
+                       Disabled="@(!CanSend)"
+                       OnClick="SendAsync"
+                       data-testid="household-message-send" />
+        </div>
+        @if (_result is { } result)
+        {
+            <AppAlert Tone="@(result.Sent ? AppUiTone.Success : AppUiTone.Error)" Dense="true" data-household-message-result>@result.Text</AppAlert>
+        }
+    </div>
+</AppSettingsGroup>
+
+@code {
+    private readonly HashSet<Guid> _chosen = [];
+    private IReadOnlyList<ProfileViewModel>? _profiles;
+    private string _body = string.Empty;
+    private bool _everyone = true;
+    private bool _busy;
+    private (bool Sent, string Text)? _result;
+
+    private IReadOnlyList<AppSelectOption> Audiences =>
+        [new("everyone", L["HouseholdMessageComposer_Everyone"].Value), new("choose", L["HouseholdMessageComposer_Choose"].Value)];
+
+    private bool CanSend => !_busy && !string.IsNullOrWhiteSpace(_body) && (_everyone || _chosen.Count > 0);
+
+    private async Task OnAudienceChanged(string value)
+    {
+        _everyone = value != "choose";
+        _result = null;
+        if (!_everyone && _profiles is null)
+        {
+            _profiles = await ApiClient.GetProfilesAsync();
+        }
+    }
+
+    private void Choose(Guid id, bool on)
+    {
+        _result = null;
+        if (on)
+        {
+            _chosen.Add(id);
+        }
+        else
+        {
+            _chosen.Remove(id);
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        _busy = true;
+        _result = null;
+        var (sent, problem) = await ApiClient.SendHouseholdMessageAsync(new SendHouseholdMessageRequest
+        {
+            Body = _body.Trim(),
+            Everyone = _everyone,
+            ProfileIds = _everyone ? [] : [.. _chosen],
+        });
+        if (sent)
+        {
+            _body = string.Empty;
+            _result = (true, L["HouseholdMessageComposer_Sent"].Value);
+        }
+        else
+        {
+            _result = (false, problem ?? L["HouseholdMessageComposer_CouldNotBeSent"].Value);
+        }
+
+        _busy = false;
+    }
+}

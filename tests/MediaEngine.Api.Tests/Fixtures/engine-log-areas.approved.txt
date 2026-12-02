@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 407 logger names
+# 409 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -132,7 +132,6 @@ Other	MediaEngine.Api.Services.Details.DetailComposerService
 Other	MediaEngine.Api.Services.Details.DetailExtrasService
 Other	MediaEngine.Api.Services.Display.DisplayProjectionReadService
 Other	MediaEngine.Api.Services.Display.DisplayWorkProjectionReader
-Other	MediaEngine.Api.Services.Display.SharedListCache
 Other	MediaEngine.Api.Services.EditSession.ArtworkEditSessionChangeHandler
 Other	MediaEngine.Api.Services.EditSession.EditSessionFileWrites
 Other	MediaEngine.Api.Services.EditSession.EditSessionService
@@ -183,7 +182,6 @@ Other	MediaEngine.Api.Services.LocalAssets.Ocr.DocumentOcrQueue
 Other	MediaEngine.Api.Services.LocalAssets.Ocr.DocumentOcrService
 Other	MediaEngine.Api.Services.LocalAssets.Ocr.OcrLanguageDownloader
 Other	MediaEngine.Api.Services.LocalAssets.Ocr.OcrService
-Other	MediaEngine.Api.Services.LocalAssets.PersonalMediaActivityRecorder
 Other	MediaEngine.Api.Services.LocalAssets.ViewMissingFileHostedService
 Other	MediaEngine.Api.Services.LocalAssets.ViewMissingFileService
 Other	MediaEngine.Api.Services.LocalAssets.ViewSourceIndexingHostedService
@@ -229,12 +227,9 @@ Other	MediaEngine.Api.Services.Plugins.PluginUniverseLoreService
 Other	MediaEngine.Api.Services.Plugins.Service.PluginServiceHost
 Other	MediaEngine.Api.Services.Plugins.Setup.PluginPageModelService
 Other	MediaEngine.Api.Services.Plugins.Sources.PluginMetadataSourceFiles
-Other	MediaEngine.Api.Services.ReadServices.CollectionBrowseReadService
 Other	MediaEngine.Api.Services.ReadServices.CollectionCatalogReadService
 Other	MediaEngine.Api.Services.ReadServices.CollectionLaneReadService
 Other	MediaEngine.Api.Services.ReadServices.CompanionChapterSource
-Other	MediaEngine.Api.Services.ReadServices.MediaEditorSelectionHistoryReadService
-Other	MediaEngine.Api.Services.ReadServices.NeedsReviewListReadService
 Other	MediaEngine.Api.Services.RejectedFileCleanupService
 Other	MediaEngine.Api.Services.Review.ReviewChooseService
 Other	MediaEngine.Api.Services.Review.ReviewMoveToTvService
@@ -281,8 +276,15 @@ Other	MediaEngine.Api.Services.Webhooks.ApplicationWebhookWorker
 Other	MediaEngine.Api.Services.WorkReadinessService
 Other	MediaEngine.Application.Activity.PersonalActivityArtworkService
 Other	MediaEngine.Application.Activity.PersonalActivityRecorder
+Other	MediaEngine.Application.Display.SharedListCache
 Other	MediaEngine.Application.LiveTv.LiveTvRecordingEngine
 Other	MediaEngine.Application.LiveTv.LiveTvRecordingScheduler
+Other	MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder
+Other	MediaEngine.Application.ReadServices.CollectionBrowseReadService
+Other	MediaEngine.Application.ReadServices.MediaEditorSelectionHistoryReadService
+Other	MediaEngine.Application.ReadServices.NeedsReviewListReadService
+Other	MediaEngine.Application.SmallExtras.WeeklyDigestHostedService
+Other	MediaEngine.Application.SmallExtras.WeeklyDigestService
 Other	MediaEngine.Domain.Contracts.ITextTrackExportService
 Other	MediaEngine.Intelligence.ParentCollectionResolver
 Other	MediaEngine.Intelligence.PriorityCascadeEngine

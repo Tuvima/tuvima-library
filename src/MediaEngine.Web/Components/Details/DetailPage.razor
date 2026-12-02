@@ -58,6 +58,11 @@ else if (Model is not null)
         {
             <AppUndoNote Offer="_undoOffer" OnCleared="ClearUndo" data-detail-undo="true" />
         }
+        @* A theme tune next to a film, show or collection plays softly when this profile turned it on (small extras D3); drawn only then. *@
+        @if (Model.EntityType is DetailEntityType.Movie or DetailEntityType.MovieSeries or DetailEntityType.TvShow or DetailEntityType.Collection)
+        {
+            <MediaEngine.Web.Components.SmallExtras.ThemeMusicSpeaker TitleId="@Model.Id" />
+        }
         <section class="@DetailStageClass">
             <DetailHero Model="Model"
                         CanDelete="@CanDeleteFromLibrary"

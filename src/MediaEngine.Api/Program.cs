@@ -14,6 +14,7 @@ using MediaEngine.Api.Services.Backups;
 using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.HealthChecks;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Startup;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
@@ -537,6 +538,7 @@ builder.Services.AddSingleton(sp => new SystemResourcesService(
     sp.GetRequiredService<IOptions<IngestionOptions>>(),
     dbPath));
 builder.Services.AddTuvimaDisplay();
+builder.Services.AddTuvimaSmallExtras();
 builder.Services.AddTuvimaLibraryMoves();
 builder.Services.AddTuvimaIntelligence();
 builder.Services.AddTuvimaProviders(configLoader);

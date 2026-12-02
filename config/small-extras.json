@@ -1,0 +1,10 @@
+{
+  "_comment": "Settings for the small extras (spec small-extras). household_message: how long a message to the household is kept and how long it may be. theme_music: the file names (without the extension) and extensions that count as a theme tune next to a title, and how loud it plays (0 to 1). weekly_digest: the day and hour (this computer's own time) the digest is built, and how many days its card stays on Home. Edit and save: no rebuild or restart needed.",
+  "household_message": { "retention_days": 30, "max_length": 280 },
+  "theme_music": {
+    "file_names": ["theme", "theme-music", "theme_music"],
+    "extensions": [".mp3", ".m4a", ".flac", ".ogg", ".opus", ".wav"],
+    "volume": 0.25
+  },
+  "weekly_digest": { "day": "monday", "hour": 8, "card_visible_days": 1, "keep_days": 60 }
+}
