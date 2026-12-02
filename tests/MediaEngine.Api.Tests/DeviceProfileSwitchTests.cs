@@ -829,7 +829,7 @@ public sealed partial class DeviceProfileSwitchTests : IAsyncLifetime
             new RequestAuthorityResolver(_accounts, downloadApplications),
             downloadDecisions,
             downloadEvaluator));
-        builder.Services.AddSingleton(new MediaEngine.Api.Services.Playback.DeviceDownloadService(
+        builder.Services.AddSingleton(new MediaEngine.Application.Playback.DeviceDownloadService(
             _devices, new MediaEngine.Storage.Playback.DeviceDownloadRepository(_database), TimeProvider.System));
         var app = builder.Build();
         app.MapClientAuthorizationEndpoints();

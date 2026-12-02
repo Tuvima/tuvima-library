@@ -13,7 +13,7 @@ public sealed class ShellSeamsRatchetGuardrailTests
     // Each ceiling is a chain of the values it has had, oldest first; the last is in force. A chain only ever goes down.
 
     // Service files that name the shell's security module (MediaEngine.Api.Security: who is asking, what they may see).
-    private static readonly int[] FilesNamingTheSecurityModuleChain = [39, 38, 35, 31];
+    private static readonly int[] FilesNamingTheSecurityModuleChain = [39, 38, 35, 31, 29];
 
     // Service files that name the shell's request modules (MediaEngine.Api.Http, .Realtime and .Models).
     private static readonly int[] FilesNamingTheRequestModulesChain = [50, 46, 40, 24, 9, 7];

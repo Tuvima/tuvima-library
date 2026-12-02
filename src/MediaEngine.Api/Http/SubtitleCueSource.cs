@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;

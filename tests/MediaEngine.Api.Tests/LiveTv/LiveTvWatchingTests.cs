@@ -3,6 +3,7 @@ using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.LiveTv;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.LiveTv;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
