@@ -45,6 +45,9 @@ public static partial class BackupTableClassification
         Config("metadata_providers", "The list of metadata providers and whether each is switched on."),
         Config("provider_config", "Provider settings; rows marked secret are left out of a backup.", keepWhere: "is_secret = 0"),
         Config("notification_settings", "Notification channels and rules."),
+        Config("live_tv_sources", "Live TV sources (network tuners and IPTV providers): name, streams at once, refresh schedule. The provider addresses are not rows: they are in the encrypted keys store."),
+        Config("live_tv_source_groups", "Which groups of an IPTV playlist the person ticked."),
+        Config("live_tv_channels", "The channel list with the person's own names, order and hidden choices; the machine-encrypted stream addresses are left out and a refresh fills them again.", excluded: ["stream_url_protected"]),
         Config("backup_settings", "Backup schedule, destination and retention settings; the machine-encrypted destination logins are left out.", excludedJson: [new ExcludedJsonProperty("value_json", "EncryptedSecret")]),
         Config("doc_types", "Document types a person defined."),
         Config("doc_field_definitions", "Custom document fields a person defined."),
@@ -110,6 +113,7 @@ public static partial class BackupTableClassification
         // ---------------------------------------------------------------------------------------------------------
         Catalogue("works", "Titles; rebuilt by a rescan, but display changes a person typed are kept. Matching and placement choices (locked or rejected matches, a locked series placement) are left to the rescan.", choices: ["display_overrides_json"]),
         Catalogue("editions", "Editions of a title; rebuilt by a rescan."),
+        Catalogue("live_tv_guide_entries", "The Live TV guide window; rebuilt from the tuner and the guide file on the next refresh."),
         Catalogue("media_assets", "The files themselves; rebuilt by a rescan."),
         Catalogue("media_asset_chapters", "Chapters read from a file."),
         Catalogue("media_asset_coverage", "Which part of a work a file covers; rebuilt by a rescan, including coverage a person set by hand (moves are left to the rescan)."),
