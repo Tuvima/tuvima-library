@@ -1,4 +1,5 @@
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Storage.Configuration;

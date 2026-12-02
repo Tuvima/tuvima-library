@@ -10,6 +10,7 @@ using MediaEngine.Application.FileWrites;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.FileWrites;
 using MediaEngine.Application.Tools.ExifTool;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;

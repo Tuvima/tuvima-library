@@ -1,11 +1,12 @@
 using System.Text.Json;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.Settings;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.Contracts;

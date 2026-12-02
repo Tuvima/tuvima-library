@@ -61,7 +61,6 @@ public static class ApiReadServiceCollectionExtensions
         services.AddScoped<IUniversalSearchReadService, UniversalSearchReadService>();
         services.AddScoped<CharacterCreditSpoilerFilter>();
         services.AddSingleton<ICompanionChapterSource, CompanionChapterSource>();
-        services.AddScoped<CollectionPersonalMediaService>();
         services.AddTuvimaCollectionsArea();
         services.AddScoped<CollectionCatalogService>();
         services.AddScoped<CollectionItemService>();

@@ -7,6 +7,7 @@ using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Contracts.Setup;
@@ -287,7 +288,7 @@ public static class SetupEndpoints
 
             // The Vault is in no library list, including the one setup shows (Videos spec D45).
             return Results.Ok(SettingsContractMapper.ToContract(
-                MediaEngine.Api.Services.Vault.VaultLibrarySettings.WithoutVault(
+                MediaEngine.Application.Vault.VaultLibrarySettings.WithoutVault(
                     configuration.LoadLibraries(), await vaultLibraries.GetIdsAsync(ct).ConfigureAwait(false)), configuration));
         }).Produces<LibrariesConfigurationDto>();
 
@@ -305,7 +306,7 @@ public static class SetupEndpoints
 
         group.MapPut("/libraries", async (
             UpdateLibrariesRequest request, HttpContext context, ClaimsPrincipal user,
-            SetupSessionService sessions, IConfigurationLoader configuration, [FromServices] LibraryKindListService libraryKinds, MediaEngine.Api.Services.Settings.ServerFolderBrowserService folders, MediaEngine.Ingestion.Contracts.IFileOrganizer organizer,
+            SetupSessionService sessions, IConfigurationLoader configuration, [FromServices] LibraryKindListService libraryKinds, MediaEngine.Application.Settings.ServerFolderBrowserService folders, MediaEngine.Ingestion.Contracts.IFileOrganizer organizer,
             [Microsoft.AspNetCore.Mvc.FromServices] IVaultLibraryRepository vaultLibraries, CancellationToken ct) =>
         {
             if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
@@ -318,17 +319,17 @@ public static class SetupEndpoints
             // Setup is for the ordinary libraries only. A Vault library is never made or changed here, and saving never drops one that exists:
             // a submitted Vault entry is refused with the same wording as any other unusable library, and the existing ones are kept as they are.
             var vaultIds = await vaultLibraries.GetIdsAsync(ct).ConfigureAwait(false);
-            if (config.Libraries.Any(library => MediaEngine.Api.Services.Vault.VaultLibrarySettings.IsVault(library, vaultIds)))
+            if (config.Libraries.Any(library => MediaEngine.Application.Vault.VaultLibrarySettings.IsVault(library, vaultIds)))
             {
                 return ApiErrors.BadRequest("That can't be done.");
             }
 
-            MediaEngine.Api.Services.Vault.VaultLibrarySettings.KeepVault(configuration.LoadLibraries(), config, vaultIds);
+            MediaEngine.Application.Vault.VaultLibrarySettings.KeepVault(configuration.LoadLibraries(), config, vaultIds);
             libraryKinds.NormaliseLookupFields(config);
             var error = LibraryConfigurationValidation.ValidateViewStorage(config)
                 ?? LibraryConfigurationValidation.ValidateViewRootChange(configuration.LoadLibraries(), config)
                 ?? ImportFolderValidation.Validate(config)
-                ?? libraryKinds.ValidateLibraries(MediaEngine.Api.Services.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds))
+                ?? libraryKinds.ValidateLibraries(MediaEngine.Application.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds))
                 ?? LibraryConfigurationValidation.ValidateConfiguredPaths(config);
             if (error is not null)
             {
@@ -360,7 +361,7 @@ public static class SetupEndpoints
 
             // Setup only prepares the folders; the engine starts watching once first-run setup is complete.
             context.RequestServices.GetService<MediaEngine.Api.Services.Settings.ImportFolderApplier>()?.CreateFolders();
-            return Results.Ok(SettingsContractMapper.ToContract(MediaEngine.Api.Services.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds), configuration));
+            return Results.Ok(SettingsContractMapper.ToContract(MediaEngine.Application.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds), configuration));
         }).Produces<LibrariesConfigurationDto>()
           .ProducesProblem(StatusCodes.Status400BadRequest);
 

@@ -1,13 +1,9 @@
 using MediaEngine.Api.Security;
+using MediaEngine.Application.View;
 using MediaEngine.Domain.Authorization;
 using Microsoft.AspNetCore.Http;
 
 namespace MediaEngine.Api.Services.View;
-
-public interface IViewRequestProfileContext
-{
-    ValueTask<RequestAuthority> ResolveAuthorityAsync(CancellationToken ct = default);
-}
 
 /// <summary>
 /// Resolves View identity only through the common authenticated request authority.

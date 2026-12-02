@@ -3,6 +3,7 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Tools;
 using MediaEngine.Application.Tools.ExifTool;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;

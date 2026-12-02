@@ -3,7 +3,7 @@
 # 98 background services
 001  Microsoft.AspNetCore.DataProtection.Internal.DataProtectionHostedService
 002  MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder
-003  MediaEngine.Api.Services.View.ViewSharedContributionHostedService
+003  MediaEngine.Application.View.ViewSharedContributionHostedService
 004  MediaEngine.Api.Services.Playback.PlaybackTelemetryMaintenanceService
 005  MediaEngine.Api.Services.Networking.RouterPortMappingCoordinator
 006  MediaEngine.Api.Services.Networking.LocalDiscoveryHostedService
@@ -15,8 +15,8 @@
 012  MediaEngine.Application.Collections.ListImport.CollectionListRefreshWorker
 013  MediaEngine.Api.Services.Events.ApplicationEventDispatchWorker
 014  MediaEngine.Api.Services.Webhooks.ApplicationWebhookWorker
-015  MediaEngine.Api.Services.Vault.VaultLocationGuardRefreshService
-016  MediaEngine.Api.Services.Vault.VaultMoveWorker
+015  MediaEngine.Application.Vault.VaultLocationGuardRefreshService
+016  MediaEngine.Application.Vault.VaultMoveWorker
 017  MediaEngine.Api.Services.EngineLogs.LogFileRetentionService
 018  MediaEngine.Api.Services.EngineLogs.WriteQueueSummaryService
 019  MediaEngine.Api.Services.UISettingsCacheWarmupHostedService
@@ -38,22 +38,22 @@
 035  MediaEngine.Api.Services.ProviderStartupCheckService
 036  MediaEngine.Api.Services.ActivityPruningService
 037  MediaEngine.Api.Services.MediaOperationRecoveryHostedService
-038  MediaEngine.Api.Services.Libraries.FolderOrganiseJobWorker
+038  MediaEngine.Application.Libraries.FolderOrganiseJobWorker
 039  MediaEngine.Api.Services.FileWrites.FileWriteScheduler
 040  MediaEngine.Api.Services.IngestionQueueProgressService
 041  MediaEngine.Api.Services.TextTrackRefreshOperationWorker
 042  MediaEngine.Application.LocalAssets.DocumentTextReadOperationWorker
 043  MediaEngine.Application.LocalAssets.Filing.DocumentApplyRulesOperationWorker
 044  MediaEngine.Application.LocalAssets.Ocr.DocumentOcrOperationWorker
-045  MediaEngine.Api.Services.Faces.FaceScanWorker
+045  MediaEngine.Application.Faces.FaceScanWorker
 046  MediaEngine.Api.Services.ArtworkRenditionRepairStartupService
 047  MediaEngine.Api.Services.Artwork.ArtworkRenditionBackgroundService
 048  MediaEngine.Api.Services.RejectedFileCleanupService
 049  MediaEngine.Api.Services.ImportUploadSweepHostedService
 050  MediaEngine.Application.LocalAssets.ViewSourceIndexingHostedService
 051  MediaEngine.Application.LocalAssets.ViewMissingFileHostedService
-052  MediaEngine.Api.Services.View.ViewTrashRecoveryHostedService
-053  MediaEngine.Api.Services.LocalAssets.Intake.ViewIntakeHostedService
+052  MediaEngine.Application.View.ViewTrashRecoveryHostedService
+053  MediaEngine.Application.LocalAssets.Intake.ViewIntakeHostedService
 054  MediaEngine.Application.LocalAssets.Intake.ViewDuplicatesHostedService
 055  MediaEngine.Application.LocalAssets.Intake.ViewTidyHostedService
 056  MediaEngine.Api.Services.RetagSweepWorker
@@ -67,7 +67,7 @@
 064  MediaEngine.Api.Services.InitialSweepCommandService
 065  MediaEngine.Api.Services.LibraryReconciliationService
 066  MediaEngine.Api.Services.StorageMaintenanceHostedService
-067  MediaEngine.Api.Services.Extras.ItemExtrasSyncHostedService
+067  MediaEngine.Application.Extras.ItemExtrasSyncHostedService
 068  MediaEngine.Api.Services.ModelAutoDownloadService
 069  MediaEngine.Api.Services.UniverseEnrichmentService
 070  MediaEngine.Api.Services.EnrichmentRefreshScheduleWorker
@@ -85,7 +85,7 @@
 082  MediaEngine.Api.Services.Plugins.PluginEventDispatcher
 083  MediaEngine.Api.Services.Plugins.PluginBackgroundHost
 084  MediaEngine.Api.Services.Plugins.Service.PluginServiceHost
-085  MediaEngine.Api.Services.Faces.FaceModelDownloadService
+085  MediaEngine.Application.Faces.FaceModelDownloadService
 086  MediaEngine.Api.Services.Tools.ToolRequirementsStartupService
 087  MediaEngine.Api.Services.Notifications.NotificationDispatchWorker
 088  MediaEngine.Api.Services.Notifications.NotificationSummaryWorker

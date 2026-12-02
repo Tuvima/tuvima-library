@@ -3,7 +3,7 @@ using System.Text.Json;
 using MediaEngine.AI.Configuration;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Taste;
+using MediaEngine.Application.Taste;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Taste;
 using MediaEngine.Domain.Authorization;

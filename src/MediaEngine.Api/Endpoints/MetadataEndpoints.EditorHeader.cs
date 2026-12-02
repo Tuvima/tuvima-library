@@ -4,6 +4,7 @@ using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Extras;
 using MediaEngine.Api.Services.Matching;
 using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Extras;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;

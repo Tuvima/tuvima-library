@@ -6,6 +6,7 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.Security;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Aggregates;

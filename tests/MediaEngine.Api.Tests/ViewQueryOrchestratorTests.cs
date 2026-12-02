@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.PersonalMedia;
