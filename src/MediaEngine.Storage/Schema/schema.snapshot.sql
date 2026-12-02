@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0101 music_similar_songs_and_radio).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0102 tuvima_id_link).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2929,6 +2929,20 @@ CREATE TABLE transaction_log (
     entity_type TEXT    NOT NULL,
     entity_id   BLOB    NOT NULL,  -- UUID of affected entity
     timestamp   TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE tuvima_id_link (
+    id                    INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    installation_id       TEXT    NOT NULL,
+    server_id             TEXT,
+    client_id             TEXT,
+    server_name           TEXT,
+    hostname_label        TEXT,
+    plan_proof            TEXT,
+    plan_proof_fetched_at TEXT,   -- ISO 8601 UTC
+    key_thumbprint        TEXT,
+    linked_at             TEXT,   -- ISO 8601 UTC
+    created_at            TEXT    NOT NULL   -- ISO 8601 UTC
 );
 
 CREATE TABLE tv_episode_credits (
