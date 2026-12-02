@@ -24,7 +24,10 @@
     quality: 'tuvima.tv.quality',
     hevc: 'tuvima.tv.hevc',
     profile: 'tuvima.tv.profile',
-    playback: 'tuvima.tv.playback'
+    playback: 'tuvima.tv.playback',
+    density: 'tuvima.tv.density',
+    reduceAnimation: 'tuvima.tv.reduceAnimation',
+    speedProbe: 'tuvima.tv.speedProbe'
   };
 
   /* ---- storage (localStorage only; a blocked store simply behaves as empty) ---- */
@@ -275,6 +278,23 @@
 
   function qualityValue() { return readStore(KEYS.quality) || 'auto'; }
   function hevcEnabled() { return readStore(KEYS.hevc) === '1'; }
+
+  /* ---- display choices (spec tv-speed-and-remote-navigation D4, D6): kept on this TV only, never sent to the server, and
+   * kept through Sign out because they describe the device, not the person. */
+  function densityValue() {
+    var v = readStore(KEYS.density);
+    return v === 'compact' || v === 'large' ? v : 'normal';
+  }
+  /** 'on' or 'off' once a person chose; null means "not chosen", so the speed probe decides. */
+  function reduceAnimationChoice() {
+    var v = readStore(KEYS.reduceAnimation);
+    return v === 'on' || v === 'off' ? v : null;
+  }
+  /** 'slow' or 'fast' once the start-up speed probe has run on this TV; null before that. */
+  function speedProbeResult() {
+    var v = readStore(KEYS.speedProbe);
+    return v === 'slow' || v === 'fast' ? v : null;
+  }
 
   // The TV declares adaptive HLS only (H.264/AAC, optional HEVC): a browser video element cannot send the bearer token,
   // so the client plays everything through hls.js, which can. An empty container list is what forces HLS on the Engine.
@@ -582,6 +602,12 @@
       setQuality: function (value) { writeStore(KEYS.quality, value); },
       hevc: hevcEnabled,
       setHevc: function (on) { writeStore(KEYS.hevc, on ? '1' : '0'); },
+      density: densityValue,
+      setDensity: function (value) { writeStore(KEYS.density, value === 'compact' || value === 'large' ? value : 'normal'); },
+      reduceAnimationChoice: reduceAnimationChoice,
+      setReduceAnimation: function (on) { writeStore(KEYS.reduceAnimation, on ? 'on' : 'off'); },
+      speedProbe: speedProbeResult,
+      setSpeedProbe: function (slow) { writeStore(KEYS.speedProbe, slow ? 'slow' : 'fast'); },
       playback: playbackChoices,
       setPlayback: setPlaybackChoices,
       clearPlayback: clearPlaybackChoices

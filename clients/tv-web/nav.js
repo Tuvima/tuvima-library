@@ -38,8 +38,10 @@
   };
 
   var keyHandler = null;
+  var keyFilter = null;
   var backStack = [];
   var scope = null;
+  var moves = 0; // how many times a direction key moved the focus; a screen that is still loading checks it before it takes the focus
 
   function actionFor(event) {
     if (event.key && KEY_NAMES[event.key]) { return KEY_NAMES[event.key]; }
@@ -131,12 +133,21 @@
   function move(direction) {
     var from = current();
     if (!from || !visible(from)) {
+      moves++;
       return focus(candidates()[0]);
     }
-    if (typeof from.tvKey === 'function' && from.tvKey(direction) === true) { return true; }
+    if (typeof from.tvKey === 'function' && from.tvKey(direction) === true) { moves++; return true; }
     var next = findNext(from, direction);
-    if (next) { return focus(next); }
+    if (next) { moves++; return focus(next); }
     return false;
+  }
+
+  // The Play key on a focused tile plays it (a tile with nothing to play has no tvPlay and the key does nothing).
+  function playFocused() {
+    var from = current();
+    if (!from || typeof from.tvPlay !== 'function') { return false; }
+    from.tvPlay();
+    return true;
   }
 
   function activate() {
@@ -157,6 +168,12 @@
 
   function onKeyDown(event) {
     var action = actionFor(event);
+    var startedAt = global.TV.perf ? global.TV.perf.now() : 0;
+    // A dialog that reads number keys (the PIN pad) sees every key first, including the ones with no remote action.
+    if (keyFilter && keyFilter(event, action) === true) {
+      event.preventDefault();
+      return;
+    }
     if (!action) { return; }
     var from = document.activeElement;
     var typing = isTextInput(from);
@@ -180,9 +197,12 @@
     if (action === 'left' || action === 'right' || action === 'up' || action === 'down') {
       handled = move(action);
       if (typing && handled) { from.blur(); }
+      if (handled && global.TV.perf) { global.TV.perf.focusMove(startedAt); }
       handled = true; // arrows never scroll the page themselves
     } else if (action === 'enter') {
       handled = activate();
+    } else if (action === 'play' || action === 'playpause') {
+      handled = playFocused();
     } else if (action === 'back') {
       // Unhandled Back is left to the platform (it may leave the app from the first screen).
       handled = goBack();
@@ -238,7 +258,8 @@
       var element = current();
       return element ? element.getAttribute('data-key') : null;
     },
-    restore: function (container, key) {
+    /** Focuses the element with the remembered data-key, else `preferred` (when it is on screen), else the first one. */
+    restore: function (container, key, preferred) {
       var root = container || document;
       if (key) {
         var match = Array.prototype.filter.call(root.querySelectorAll('.focusable'), function (element) {
@@ -246,8 +267,13 @@
         })[0];
         if (match) { return focus(match); }
       }
+      if (preferred && root.contains(preferred) && visible(preferred)) { return focus(preferred); }
       return TV.nav.first(root);
     },
+    /** How many times a direction key has moved the focus. A screen compares it before and after loading. */
+    moves: function () { return moves; },
+    /** While set, the filter sees every key (with its action, or null) before anything else; return true to say it was used. */
+    setKeyFilter: function (filter) { keyFilter = filter || null; },
     /** While set, the handler sees every action first; return true to say it was used. Used by the player. */
     setKeyHandler: function (handler) { keyHandler = handler || null; },
     /** Back handlers run newest first; a handler returns false to pass the key down. */
