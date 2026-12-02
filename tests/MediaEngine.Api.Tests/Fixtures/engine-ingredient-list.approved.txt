@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1251 registrations
+# 1280 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -19,6 +19,8 @@ Singleton MediaEngine.AI.Llama.ITextInferenceService -> factory in MediaEngine.A
 Singleton MediaEngine.AI.Llama.LlamaInferenceService -> MediaEngine.AI.Llama.LlamaInferenceService
 Singleton MediaEngine.AI.Whisper.IAudioTranscriptionService -> factory in MediaEngine.Api.DependencyInjection.TuvimaAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Whisper.WhisperInferenceService -> MediaEngine.AI.Whisper.WhisperInferenceService
+Scoped    MediaEngine.Api.Endpoints.LiveTvCallerResolver -> MediaEngine.Api.Endpoints.LiveTvCallerResolver
+Scoped    MediaEngine.Api.Endpoints.LiveTvStreamPlanner -> MediaEngine.Api.Endpoints.LiveTvStreamPlanner
 Singleton MediaEngine.Api.Realtime.IIntercomAudienceAuthorizer -> MediaEngine.Api.Realtime.IntercomAudienceAuthorizer
 Singleton MediaEngine.Api.Realtime.IVaultPathClassifier -> MediaEngine.Api.Realtime.VaultPathClassifier
 Singleton MediaEngine.Api.Realtime.IntercomAudienceRegistry -> MediaEngine.Api.Realtime.IntercomAudienceRegistry
@@ -579,6 +581,18 @@ Singleton MediaEngine.Application.Activity.PersonalActivityArtworkService -> Med
 Scoped    MediaEngine.Application.Activity.PersonalActivityReadService -> MediaEngine.Application.Activity.PersonalActivityReadService
 Singleton MediaEngine.Application.Activity.PersonalActivityRecorder -> MediaEngine.Application.Activity.PersonalActivityRecorder
 Singleton MediaEngine.Application.Display.SharedListCache -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
+Singleton MediaEngine.Application.LiveTv.IDiskSpaceProbe -> MediaEngine.Application.LiveTv.DriveDiskSpaceProbe
+Singleton MediaEngine.Application.LiveTv.ILiveStreamPackager -> MediaEngine.Application.LiveTv.FfmpegLiveStreamPackager
+Singleton MediaEngine.Application.LiveTv.ILiveStreamProbe -> MediaEngine.Application.LiveTv.FfprobeLiveStreamProbe
+Singleton MediaEngine.Application.LiveTv.IStreamRecorder -> MediaEngine.Application.LiveTv.FfmpegStreamRecorder
+Singleton MediaEngine.Application.LiveTv.LiveStreamService -> MediaEngine.Application.LiveTv.LiveStreamService
+Singleton MediaEngine.Application.LiveTv.LiveTvRecordingBooker -> MediaEngine.Application.LiveTv.LiveTvRecordingBooker
+Singleton MediaEngine.Application.LiveTv.LiveTvRecordingEngine -> MediaEngine.Application.LiveTv.LiveTvRecordingEngine
+Singleton MediaEngine.Application.LiveTv.LiveTvRecordingPermissions -> MediaEngine.Application.LiveTv.LiveTvRecordingPermissions
+Singleton MediaEngine.Application.LiveTv.LiveTvRecordingService -> MediaEngine.Application.LiveTv.LiveTvRecordingService
+Singleton MediaEngine.Application.LiveTv.LiveTvRecordingSettingsService -> MediaEngine.Application.LiveTv.LiveTvRecordingSettingsService
+Singleton MediaEngine.Application.LiveTv.LiveTvTunerLedger -> MediaEngine.Application.LiveTv.LiveTvTunerLedger
+Singleton MediaEngine.Application.LiveTv.RecordingLibraryHandoff -> MediaEngine.Application.LiveTv.RecordingLibraryHandoff
 Singleton MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder -> MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder
 Singleton MediaEngine.Application.ReadServices.ActivityRunReadService -> MediaEngine.Application.ReadServices.ActivityRunReadService
 Singleton MediaEngine.Application.ReadServices.AreaReadinessReadService -> MediaEngine.Application.ReadServices.AreaReadinessReadService
@@ -619,6 +633,13 @@ Singleton MediaEngine.Application.Services.IProfileOverviewReadService -> MediaE
 Singleton MediaEngine.Application.Services.IReviewQueueReadService -> MediaEngine.Application.ReadServices.ReviewQueueReadService
 Scoped    MediaEngine.Application.Services.IUniversalSearchReadService -> MediaEngine.Api.Services.ReadServices.UniversalSearchReadService
 Singleton MediaEngine.Application.Services.IWorkDetailReadService -> MediaEngine.Application.ReadServices.WorkDetailReadService
+Singleton MediaEngine.Application.SmallExtras.HouseholdMessageService -> MediaEngine.Application.SmallExtras.HouseholdMessageService
+Scoped    MediaEngine.Application.SmallExtras.IRecentAdditionsSource -> MediaEngine.Api.DependencyInjection.TuvimaSmallExtrasServiceCollectionExtensions+CatalogueRecentAdditionsSource
+Singleton MediaEngine.Application.SmallExtras.IThemeFolderSource -> MediaEngine.Api.DependencyInjection.TuvimaSmallExtrasServiceCollectionExtensions+SupportingFileThemeFolderSource
+Singleton MediaEngine.Application.SmallExtras.ProfileExtrasService -> MediaEngine.Application.SmallExtras.ProfileExtrasService
+Singleton MediaEngine.Application.SmallExtras.SmallExtrasConfigurationProvider -> MediaEngine.Application.SmallExtras.SmallExtrasConfigurationProvider
+Singleton MediaEngine.Application.SmallExtras.ThemeMusicService -> MediaEngine.Application.SmallExtras.ThemeMusicService
+Scoped    MediaEngine.Application.SmallExtras.WeeklyDigestService -> MediaEngine.Application.SmallExtras.WeeklyDigestService
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncementSettingsSource -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementSettingsSource
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncer -> factory in MediaEngine.Application.DependencyInjection.TuvimaWatchTogetherServiceCollectionExtensions
 Singleton MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementReach -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementReach
@@ -689,6 +710,7 @@ Singleton MediaEngine.Domain.Contracts.IFolderOrganiseLogRepository -> MediaEngi
 Scoped    MediaEngine.Domain.Contracts.IGrantAdminUnlockService -> MediaEngine.Api.Security.GrantAdminUnlockService
 Singleton MediaEngine.Domain.Contracts.IHouseholdKidSettingsRepository -> MediaEngine.Storage.HouseholdKidSettingsRepository
 Singleton MediaEngine.Domain.Contracts.IHouseholdLibraryAccessRepository -> MediaEngine.Storage.HouseholdLibraryAccessRepository
+Singleton MediaEngine.Domain.Contracts.IHouseholdMessageRepository -> MediaEngine.Storage.HouseholdMessageRepository
 Singleton MediaEngine.Domain.Contracts.IHouseholdRepository -> MediaEngine.Storage.HouseholdRepository
 Singleton MediaEngine.Domain.Contracts.IHydrationPipelineService -> MediaEngine.Providers.Services.SynchronousIdentityPipelineService
 Singleton MediaEngine.Domain.Contracts.IIdentityJobRepository -> MediaEngine.Storage.IdentityJobRepository
@@ -757,6 +779,8 @@ Singleton MediaEngine.Domain.Contracts.IPlaylistRepository -> MediaEngine.Storag
 Singleton MediaEngine.Domain.Contracts.IPluginAccessGate -> MediaEngine.Api.Services.Plugins.PluginAccessGate
 Singleton MediaEngine.Domain.Contracts.IPluginLoreRepository -> MediaEngine.Storage.PluginLoreRepository
 Singleton MediaEngine.Domain.Contracts.IProfileAccessRepository -> MediaEngine.Storage.ProfileAccessRepository
+Scoped    MediaEngine.Domain.Contracts.IProfileContentLimitRepository -> MediaEngine.Storage.ProfileContentLimitRepository
+Singleton MediaEngine.Domain.Contracts.IProfileExtrasRepository -> MediaEngine.Storage.ProfileExtrasRepository
 Singleton MediaEngine.Domain.Contracts.IProfileGridPreferenceRepository -> MediaEngine.Storage.ProfileGridPreferenceRepository
 Singleton MediaEngine.Domain.Contracts.IProfileHeroSettingsRepository -> MediaEngine.Storage.ProfileHeroSettingsRepository
 Singleton MediaEngine.Domain.Contracts.IProfileNoticeDismissalRepository -> MediaEngine.Storage.ProfileNoticeDismissalRepository
@@ -842,6 +866,7 @@ Singleton MediaEngine.Domain.Contracts.IViewTrashPurgeRepository -> MediaEngine.
 Singleton MediaEngine.Domain.Contracts.IViewTrashRepository -> MediaEngine.Storage.ViewTrashRepository
 Singleton MediaEngine.Domain.Contracts.IViewerProgressRepository -> MediaEngine.Storage.ViewerProgressRepository
 Singleton MediaEngine.Domain.Contracts.IWatchTogetherSettingsRepository -> MediaEngine.Storage.WatchTogetherSettingsRepository
+Singleton MediaEngine.Domain.Contracts.IWeeklyDigestRepository -> MediaEngine.Storage.WeeklyDigestRepository
 Singleton MediaEngine.Domain.Contracts.IWikidataCandidateRepository -> MediaEngine.Storage.WikidataCandidateRepository
 Singleton MediaEngine.Domain.Contracts.IWorkIdentityReconciliationService -> MediaEngine.Storage.Services.WorkIdentityReconciliationService
 Singleton MediaEngine.Domain.Contracts.IWorkReadinessRepository -> MediaEngine.Storage.WorkReadinessRepository
@@ -1097,6 +1122,7 @@ Singleton MediaEngine.Storage.FolderFirstCheckSignal -> MediaEngine.Storage.Fold
 Singleton MediaEngine.Storage.ItemQuickFactsRepository -> MediaEngine.Storage.ItemQuickFactsRepository
 Singleton MediaEngine.Storage.LiveTv.LiveTvChannelRepository -> MediaEngine.Storage.LiveTv.LiveTvChannelRepository
 Singleton MediaEngine.Storage.LiveTv.LiveTvGuideRepository -> MediaEngine.Storage.LiveTv.LiveTvGuideRepository
+Singleton MediaEngine.Storage.LiveTv.LiveTvRecordingRepository -> MediaEngine.Storage.LiveTv.LiveTvRecordingRepository
 Singleton MediaEngine.Storage.LiveTv.LiveTvSourceRepository -> MediaEngine.Storage.LiveTv.LiveTvSourceRepository
 Singleton MediaEngine.Storage.MediaEditorCommitRepository -> MediaEngine.Storage.MediaEditorCommitRepository
 Singleton MediaEngine.Storage.MediaEditorEditionArtworkRepository -> MediaEngine.Storage.MediaEditorEditionArtworkRepository
@@ -1151,6 +1177,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Networking.LocalDiscoveryHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Networking.RemoteConnectivityMonitor
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.SmallExtras.WeeklyDigestHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaPluginServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Plugins.PluginOrphanSweepHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Collections.ListImport.CollectionListRefreshWorker
@@ -1234,6 +1261,8 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Service
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Backups.WaitingStateReattachHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.LiveTv.LiveStreamReaper
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.LiveTv.LiveTvRecordingScheduler
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.LiveTv.LiveTvRefreshOperationWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.LiveTv.LiveTvRefreshScheduler
 Singleton Microsoft.Extensions.Options.IConfigureOptions<MediaEngine.Ingestion.Models.IngestionOptions> -> instance of Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MediaEngine.Ingestion.Models.IngestionOptions>

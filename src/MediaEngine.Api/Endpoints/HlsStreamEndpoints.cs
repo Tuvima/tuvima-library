@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.LiveTv;
 using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Api.Endpoints;
@@ -26,6 +27,7 @@ public static class HlsStreamEndpoints
         string? resourcePath,
         HttpContext context,
         HlsAccessGrantService grants,
+        [Microsoft.AspNetCore.Mvc.FromServices] LiveStreamService liveStreams,
         [Microsoft.AspNetCore.Mvc.FromServices] CatalogueResourceAuthorizationService authorization,
         AdaptiveHlsService hls,
         CancellationToken ct)
@@ -36,6 +38,12 @@ public static class HlsStreamEndpoints
         if (validation is null)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        // A Live TV stream's pieces ride the same grant: the id names a live stream of the person the grant belongs to, never a video package.
+        if (await LiveTvStreamEndpoints.TryServePieceAsync(context, validation.Authority, liveStreams, packageId, resourcePath, ct).ConfigureAwait(false))
+        {
             return;
         }
 

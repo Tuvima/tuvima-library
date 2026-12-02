@@ -98,7 +98,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         var cut = RenderFor(OwnId, "preferences");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("section#playback")));
-        Assert.Equal(["Watching", "Listening", "Reading", "Home"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
+        Assert.Equal(["Watching", "Listening", "Reading", "Home", "More"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
         // One section at a time: Watching first, then each switch shows only its own section.
         Assert.Equal(["Watching"], cut.FindAll(".profile-detail__section-heading").Select(heading => heading.TextContent));
         cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Single(item => item.TextContent.Trim() == "Listening").Click();
@@ -178,7 +178,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         var cut = RenderFor(SamId, "preferences");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("section#playback")));
-        Assert.Equal(["Watching", "Listening", "Reading"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
+        Assert.Equal(["Watching", "Listening", "Reading", "More"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
         Assert.Equal(["Watching"], cut.FindAll(".profile-detail__section-heading").Select(heading => heading.TextContent));
     }
 
