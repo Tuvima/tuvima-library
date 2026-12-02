@@ -2,7 +2,6 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.FileWrites;
-using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.WriteBack;
 using MediaEngine.Domain.Authorization;
@@ -11,7 +10,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using static MediaEngine.Api.Services.Metadata.EditorScopeRules;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

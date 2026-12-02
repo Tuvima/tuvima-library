@@ -1,10 +1,9 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Matching;
 using MediaEngine.Application.EditSession;
 using MediaEngine.Application.Libraries.Moves;
+using MediaEngine.Application.Matching;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Contracts.Matching;

@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 

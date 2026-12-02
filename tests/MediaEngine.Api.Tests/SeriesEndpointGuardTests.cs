@@ -39,7 +39,7 @@ public sealed class SeriesEndpointGuardTests
     }
 
     [Theory]
-    [InlineData("../Services/ItemCanonical/ItemDisplayPreferenceService.cs", "public async Task<ItemCanonicalOutcome<ItemDisplayOverridesResponse>> SaveDisplayOverridesAsync(", "IsSeriesAsync(entityId, ct)", "SeriesIsReadOnly")]
+    [InlineData("../../MediaEngine.Application/ItemCanonical/ItemDisplayPreferenceService.cs", "public async Task<ItemCanonicalOutcome<ItemDisplayOverridesResponse>> SaveDisplayOverridesAsync(", "IsSeriesAsync(entityId, ct)", "SeriesIsReadOnly")]
     public void AWriteRoute_RefusesASeries_WithThePlainReason(string file, string marker, string check, string reason)
     {
         // The item display-overrides action moved into ItemDisplayPreferenceService (health pass WP19 file 3); the route calls it.

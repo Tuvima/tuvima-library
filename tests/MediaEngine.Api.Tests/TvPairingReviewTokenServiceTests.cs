@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.Matching;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Matching;

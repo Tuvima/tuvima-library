@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.Matching;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;

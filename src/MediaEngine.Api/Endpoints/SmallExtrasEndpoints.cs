@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Extras;
 using MediaEngine.Application.Extras;
 using MediaEngine.Application.SmallExtras;
 using MediaEngine.Contracts.Authentication;

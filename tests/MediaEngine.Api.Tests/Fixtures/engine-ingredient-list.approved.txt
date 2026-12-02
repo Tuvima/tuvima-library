@@ -53,9 +53,6 @@ Singleton MediaEngine.Api.Services.ActivityRetentionPruner -> MediaEngine.Api.Se
 Singleton MediaEngine.Api.Services.AiConfigurationService -> MediaEngine.Api.Services.AiConfigurationService
 Scoped    MediaEngine.Api.Services.ApplicationAdministrationService -> MediaEngine.Api.Services.ApplicationAdministrationService
 Singleton MediaEngine.Api.Services.Approvals.ApprovalService -> MediaEngine.Api.Services.Approvals.ApprovalService
-Singleton MediaEngine.Api.Services.Artwork.ArtworkRenditionQueue -> MediaEngine.Api.Services.Artwork.ArtworkRenditionQueue
-Singleton MediaEngine.Api.Services.Artwork.IArtworkRenditionService -> MediaEngine.Api.Services.Artwork.ArtworkRenditionService
-Singleton MediaEngine.Api.Services.ArtworkAssetService -> MediaEngine.Api.Services.ArtworkAssetService
 Singleton MediaEngine.Api.Services.ArtworkWritebackService -> MediaEngine.Api.Services.ArtworkWritebackService
 Singleton MediaEngine.Api.Services.Backups.BackupOrchestrator -> MediaEngine.Api.Services.Backups.BackupOrchestrator
 Singleton MediaEngine.Api.Services.Backups.BackupScheduleWorker -> MediaEngine.Api.Services.Backups.BackupScheduleWorker
@@ -65,9 +62,7 @@ Singleton MediaEngine.Api.Services.Backups.ConfiguredBackupDestinations -> Media
 Singleton MediaEngine.Api.Services.Backups.IBackupDestination -> MediaEngine.Api.Services.Backups.LocalFolderBackupDestination
 Singleton MediaEngine.Api.Services.Backups.IBackupHttp -> MediaEngine.Api.Services.Backups.BackupHttp
 Singleton MediaEngine.Api.Services.Backups.IPendingRestoreImportService -> factory in the composition root
-Singleton MediaEngine.Api.Services.BatchEdit.ILibraryBatchEditService -> MediaEngine.Api.Services.BatchEdit.LibraryBatchEditService
 Scoped    MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService -> MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService
-Singleton MediaEngine.Api.Services.Canonical.CanonicalCandidateBuilder -> MediaEngine.Api.Services.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Api.Services.CollectionBackfillService -> MediaEngine.Api.Services.CollectionBackfillService
 Scoped    MediaEngine.Api.Services.Collections.CollectionArtworkService -> MediaEngine.Api.Services.Collections.CollectionArtworkService
 Scoped    MediaEngine.Api.Services.Collections.CollectionAuthoringService -> MediaEngine.Api.Services.Collections.CollectionAuthoringService
@@ -82,44 +77,6 @@ Singleton MediaEngine.Api.Services.DescriptionIntelligenceRunner -> MediaEngine.
 Scoped    MediaEngine.Api.Services.Display.DisplayRecentComposerService -> MediaEngine.Api.Services.Display.DisplayRecentComposerService
 Scoped    MediaEngine.Api.Services.Display.RecentCatalogueReadService -> MediaEngine.Api.Services.Display.RecentCatalogueReadService
 Scoped    MediaEngine.Api.Services.EditSession.EditSessionAccessService -> MediaEngine.Api.Services.EditSession.EditSessionAccessService
-Singleton MediaEngine.Api.Services.EditSession.EditSessionCallerAccessor -> MediaEngine.Api.Services.EditSession.EditSessionCallerAccessor
-Singleton MediaEngine.Api.Services.EditSession.EditSubjectDirectory -> MediaEngine.Api.Services.EditSession.EditSubjectDirectory
-Scoped    MediaEngine.Api.Services.EditSession.EditorCurrentMatchService -> MediaEngine.Api.Services.EditSession.EditorCurrentMatchService
-Scoped    MediaEngine.Api.Services.EditSession.EditorFolderTreeService -> MediaEngine.Api.Services.EditSession.EditorFolderTreeService
-Scoped    MediaEngine.Api.Services.EditSession.EditorHeaderReadService -> MediaEngine.Api.Services.EditSession.EditorHeaderReadService
-Singleton MediaEngine.Api.Services.EditSession.EditorSeriesGuard -> MediaEngine.Api.Services.EditSession.EditorSeriesGuard
-Singleton MediaEngine.Api.Services.EditSession.EditorSeriesReadService -> MediaEngine.Api.Services.EditSession.EditorSeriesReadService
-Scoped    MediaEngine.Api.Services.EditSession.EditorSuggestDetailsService -> MediaEngine.Api.Services.EditSession.EditorSuggestDetailsService
-Scoped    MediaEngine.Api.Services.EditSession.EditorUniverseThingsService -> MediaEngine.Api.Services.EditSession.EditorUniverseThingsService
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.DetailsEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.ThingAddEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.IdentityEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.MatchRemovalEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.WikidataLinkEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.WikidataRemovalEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.ExtraMoveEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.SupportingFilesEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.BookmarksEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.VideoSeriesEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.VideoOrderEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.VideoRenameEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.SiblingMatchEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.ArtworkEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.RelationshipEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.ChildRematchEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.FileMoveEditSessionChangeHandler
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionFileWrites -> MediaEngine.Api.Services.EditSession.EditSessionFileWrites
-Singleton MediaEngine.Api.Services.EditSession.IEditSessionService -> MediaEngine.Api.Services.EditSession.EditSessionService
-Singleton MediaEngine.Api.Services.EditSession.IEditSubject -> MediaEngine.Api.Services.EditSession.PersonEditSubject
-Singleton MediaEngine.Api.Services.EditSession.IEditSubject -> MediaEngine.Api.Services.EditSession.SeriesEditSubject
-Singleton MediaEngine.Api.Services.EditSession.IEditSubject -> MediaEngine.Api.Services.EditSession.UniverseEditSubject
-Singleton MediaEngine.Api.Services.EditSession.IEditSubject -> MediaEngine.Api.Services.EditSession.CuratedCollectionEditSubject
-Singleton MediaEngine.Api.Services.EditSession.IEditSubject -> MediaEngine.Api.Services.EditSession.FictionalEntityEditSubject
-Scoped    MediaEngine.Api.Services.EditSession.IEditorFamilySource -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
-Singleton MediaEngine.Api.Services.EditSession.IVideoSeriesPlacement -> factory in MediaEngine.Api.DependencyInjection.TuvimaLibraryMoveServiceCollectionExtensions
-Singleton MediaEngine.Api.Services.EditSession.ItemQuickFactsService -> MediaEngine.Api.Services.EditSession.ItemQuickFactsService
-Singleton MediaEngine.Api.Services.EditSession.VideoOrderWriter -> MediaEngine.Api.Services.EditSession.VideoOrderWriter
-Singleton MediaEngine.Api.Services.EditSession.VideoSeriesPlacementService -> MediaEngine.Api.Services.EditSession.VideoSeriesPlacementService
 Singleton MediaEngine.Api.Services.EngineLogs.EngineLogLocation -> instance of MediaEngine.Api.Services.EngineLogs.EngineLogLocation
 Singleton MediaEngine.Api.Services.EngineLogs.ILogExportService -> MediaEngine.Api.Services.EngineLogs.LogExportService
 Singleton MediaEngine.Api.Services.EngineLogs.ITechnicalLogService -> MediaEngine.Api.Services.EngineLogs.TechnicalLogService
@@ -129,8 +86,6 @@ Singleton MediaEngine.Api.Services.Events.ApplicationEventDispatcher -> MediaEng
 Singleton MediaEngine.Api.Services.Events.ApplicationEventProjectionPublisher -> MediaEngine.Api.Services.Events.ApplicationEventProjectionPublisher
 Singleton MediaEngine.Api.Services.Events.ApplicationEventRegistry -> MediaEngine.Api.Services.Events.ApplicationEventRegistry
 Scoped    MediaEngine.Api.Services.Events.ApplicationEventSubscriptionAuthorizer -> MediaEngine.Api.Services.Events.ApplicationEventSubscriptionAuthorizer
-Singleton MediaEngine.Api.Services.Extras.SupportingFileBulkService -> MediaEngine.Api.Services.Extras.SupportingFileBulkService
-Scoped    MediaEngine.Api.Services.Extras.SupportingFileEditorReadService -> MediaEngine.Api.Services.Extras.SupportingFileEditorReadService
 Singleton MediaEngine.Api.Services.FileWrites.FileWriteScheduler -> MediaEngine.Api.Services.FileWrites.FileWriteScheduler
 Singleton MediaEngine.Api.Services.FileWrites.LibraryMoveRunner -> MediaEngine.Api.Services.FileWrites.LibraryMoveRunner
 Singleton MediaEngine.Api.Services.FileWrites.RestoredFileWriteQueuer -> MediaEngine.Api.Services.FileWrites.RestoredFileWriteQueuer
@@ -140,14 +95,6 @@ Singleton MediaEngine.Api.Services.IngestionQueueProgressService -> MediaEngine.
 Singleton MediaEngine.Api.Services.InitialSweepCommandService -> MediaEngine.Api.Services.InitialSweepCommandService
 Scoped    MediaEngine.Api.Services.IntegrationHealthService -> MediaEngine.Api.Services.IntegrationHealthService
 Singleton MediaEngine.Api.Services.InteractiveRequestTracker -> MediaEngine.Api.Services.InteractiveRequestTracker
-Scoped    MediaEngine.Api.Services.ItemCanonical.ItemCanonicalApplyService -> MediaEngine.Api.Services.ItemCanonical.ItemCanonicalApplyService
-Scoped    MediaEngine.Api.Services.ItemCanonical.ItemCanonicalSearchService -> MediaEngine.Api.Services.ItemCanonical.ItemCanonicalSearchService
-Scoped    MediaEngine.Api.Services.ItemCanonical.ItemDisplayPreferenceService -> MediaEngine.Api.Services.ItemCanonical.ItemDisplayPreferenceService
-Scoped    MediaEngine.Api.Services.ItemCanonical.ItemPreferenceService -> MediaEngine.Api.Services.ItemCanonical.ItemPreferenceService
-Scoped    MediaEngine.Api.Services.ItemCanonical.ItemRetailMatchMovePreviewService -> MediaEngine.Api.Services.ItemCanonical.ItemRetailMatchMovePreviewService
-Scoped    MediaEngine.Api.Services.ItemCanonical.ItemVideoOrderService -> MediaEngine.Api.Services.ItemCanonical.ItemVideoOrderService
-Scoped    MediaEngine.Api.Services.ItemCanonical.ItemVideoSeriesService -> MediaEngine.Api.Services.ItemCanonical.ItemVideoSeriesService
-Scoped    MediaEngine.Api.Services.ItemCanonical.ItemWikidataMatchService -> MediaEngine.Api.Services.ItemCanonical.ItemWikidataMatchService
 Singleton MediaEngine.Api.Services.LibraryReconciliationService -> MediaEngine.Api.Services.LibraryReconciliationService
 Singleton MediaEngine.Api.Services.LiveTv.HdHomeRunClient -> MediaEngine.Api.Services.LiveTv.HdHomeRunClient
 Singleton MediaEngine.Api.Services.LiveTv.ILiveTvHttp -> MediaEngine.Api.Services.LiveTv.LiveTvHttp
@@ -168,41 +115,8 @@ Singleton MediaEngine.Api.Services.LocalAi.AiAdmissionRules -> MediaEngine.Api.S
 Singleton MediaEngine.Api.Services.LocalAi.IAiAdmissionRules -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.LocalAi.LocalAiEngineRoom -> MediaEngine.Api.Services.LocalAi.LocalAiEngineRoom
 Singleton MediaEngine.Api.Services.LocalAi.PluginAiBudget -> MediaEngine.Api.Services.LocalAi.PluginAiBudget
-Scoped    MediaEngine.Api.Services.Matching.EditorGroupMatchService -> MediaEngine.Api.Services.Matching.EditorGroupMatchService
-Scoped    MediaEngine.Api.Services.Matching.EditorMatchLocalEvidenceReader -> MediaEngine.Api.Services.Matching.EditorMatchLocalEvidenceReader
-Scoped    MediaEngine.Api.Services.Matching.EditorMatchPlacementService -> MediaEngine.Api.Services.Matching.EditorMatchPlacementService
-Scoped    MediaEngine.Api.Services.Matching.EditorMatchSearchService -> MediaEngine.Api.Services.Matching.EditorMatchSearchService
-Scoped    MediaEngine.Api.Services.Matching.EditorMatchVerdictCalculator -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
-Scoped    MediaEngine.Api.Services.Matching.EditorMusicMatchService -> MediaEngine.Api.Services.Matching.EditorMusicMatchService
-Scoped    MediaEngine.Api.Services.Matching.EditorWikidataMatchService -> MediaEngine.Api.Services.Matching.EditorWikidataMatchService
-Singleton MediaEngine.Api.Services.Matching.EpisodeStillReviewReadService -> MediaEngine.Api.Services.Matching.EpisodeStillReviewReadService
-Scoped    MediaEngine.Api.Services.Matching.IEditorMatchCandidateSearch -> MediaEngine.Api.Services.Matching.CanonicalEditorMatchCandidateSearch
-Scoped    MediaEngine.Api.Services.Matching.IEditorMatchKindResolver -> MediaEngine.Api.Services.Matching.HeaderEditorMatchKindResolver
-Scoped    MediaEngine.Api.Services.Matching.IEditorMatchPlacement -> factory in MediaEngine.Api.DependencyInjection.TuvimaLibraryMoveServiceCollectionExtensions
-Scoped    MediaEngine.Api.Services.Matching.IEditorMatchProviderCatalog -> MediaEngine.Api.Services.Matching.RetailEditorMatchProviderCatalog
-Scoped    MediaEngine.Api.Services.Matching.IEpisodeSiblingMatcher -> MediaEngine.Api.Services.Matching.EpisodeSiblingMatcher
 Scoped    MediaEngine.Api.Services.Matching.IRetailMatchWriter -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
-Scoped    MediaEngine.Api.Services.Matching.IShowChildRematcher -> MediaEngine.Api.Services.Matching.ShowChildRematcher
-Scoped    MediaEngine.Api.Services.Matching.IVideoIdentifyWriter -> MediaEngine.Api.Services.Matching.VideoIdentifyWriter
-Scoped    MediaEngine.Api.Services.Matching.IWikidataIdentityWriter -> MediaEngine.Api.Services.Matching.WikidataIdentityWriter
-Singleton MediaEngine.Api.Services.Matching.PairingAssetReadService -> MediaEngine.Api.Services.Matching.PairingAssetReadService
 Scoped    MediaEngine.Api.Services.Matching.RetailMatchWriter -> MediaEngine.Api.Services.Matching.RetailMatchWriter
-Singleton MediaEngine.Api.Services.Matching.TvPairingLocalTargetReadService -> MediaEngine.Api.Services.Matching.TvPairingLocalTargetReadService
-Singleton MediaEngine.Api.Services.Matching.WikidataMatchConfigurationProvider -> MediaEngine.Api.Services.Matching.WikidataMatchConfigurationProvider
-Singleton MediaEngine.Api.Services.Metadata.ArtworkCanonicalSync -> MediaEngine.Api.Services.Metadata.ArtworkCanonicalSync
-Scoped    MediaEngine.Api.Services.Metadata.ArtworkEditorService -> MediaEngine.Api.Services.Metadata.ArtworkEditorService
-Singleton MediaEngine.Api.Services.Metadata.ArtworkScopeService -> MediaEngine.Api.Services.Metadata.ArtworkScopeService
-Scoped    MediaEngine.Api.Services.Metadata.ArtworkUploadService -> MediaEngine.Api.Services.Metadata.ArtworkUploadService
-Scoped    MediaEngine.Api.Services.Metadata.ArtworkVariantService -> MediaEngine.Api.Services.Metadata.ArtworkVariantService
-Scoped    MediaEngine.Api.Services.Metadata.EditorContextService -> MediaEngine.Api.Services.Metadata.EditorContextService
-Scoped    MediaEngine.Api.Services.Metadata.MediaTypeReclassifyService -> MediaEngine.Api.Services.Metadata.MediaTypeReclassifyService
-Scoped    MediaEngine.Api.Services.Metadata.MetadataCanonicalReadService -> MediaEngine.Api.Services.Metadata.MetadataCanonicalReadService
-Scoped    MediaEngine.Api.Services.Metadata.MetadataClaimLockService -> MediaEngine.Api.Services.Metadata.MetadataClaimLockService
-Scoped    MediaEngine.Api.Services.Metadata.MetadataHydrationService -> MediaEngine.Api.Services.Metadata.MetadataHydrationService
-Scoped    MediaEngine.Api.Services.Metadata.MetadataProviderSearchService -> MediaEngine.Api.Services.Metadata.MetadataProviderSearchService
-Scoped    MediaEngine.Api.Services.Metadata.ProviderArtworkRefreshService -> MediaEngine.Api.Services.Metadata.ProviderArtworkRefreshService
-Singleton MediaEngine.Api.Services.Metadata.VideoFrameArtworkService -> MediaEngine.Api.Services.Metadata.VideoFrameArtworkService
-Scoped    MediaEngine.Api.Services.Metadata.WikidataAliasService -> MediaEngine.Api.Services.Metadata.WikidataAliasService
 Singleton MediaEngine.Api.Services.Networking.ICommandRunner -> MediaEngine.Api.Services.Networking.SystemCommandRunner
 Singleton MediaEngine.Api.Services.Networking.IGatewayDiscoveryService -> MediaEngine.Api.Services.Networking.GatewayDiscoveryService
 Transient MediaEngine.Api.Services.Networking.INetworkDiagnosticsService -> factory in Microsoft.Extensions.DependencyInjection.HttpClientBuilderExtensions
@@ -345,9 +259,6 @@ Singleton MediaEngine.Api.Services.Reading.IComicPageService -> MediaEngine.Api.
 Scoped    MediaEngine.Api.Services.Reading.IReaderNextIssueService -> MediaEngine.Api.Services.Reading.ReaderNextIssueService
 Singleton MediaEngine.Api.Services.Reading.IReaderTitleService -> MediaEngine.Api.Services.Reading.ReaderTitleService
 Singleton MediaEngine.Api.Services.Reading.ReaderConfigurationProvider -> MediaEngine.Api.Services.Reading.ReaderConfigurationProvider
-Scoped    MediaEngine.Api.Services.Review.IReviewChoiceApplier -> MediaEngine.Api.Services.Review.ReviewChoiceApplier
-Scoped    MediaEngine.Api.Services.Review.IReviewChooseService -> MediaEngine.Api.Services.Review.ReviewChooseService
-Singleton MediaEngine.Api.Services.Review.IReviewMoveToTvService -> MediaEngine.Api.Services.Review.ReviewMoveToTvService
 Singleton MediaEngine.Api.Services.ScheduledTasks.IScheduledTaskDescriptorSource -> factory in MediaEngine.Api.DependencyInjection.TuvimaPluginServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.ScheduledTasks.IScheduledTaskDescriptorSource -> factory in MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions
 Singleton MediaEngine.Api.Services.ScheduledTasks.IScheduledTaskRegistry -> factory in MediaEngine.Api.DependencyInjection.TuvimaScheduledTaskServiceCollectionExtensions
@@ -398,6 +309,11 @@ Singleton MediaEngine.Api.Services.Webhooks.WebhookDestinationPolicy -> MediaEng
 Singleton MediaEngine.Application.Activity.PersonalActivityArtworkService -> MediaEngine.Application.Activity.PersonalActivityArtworkService
 Scoped    MediaEngine.Application.Activity.PersonalActivityReadService -> MediaEngine.Application.Activity.PersonalActivityReadService
 Singleton MediaEngine.Application.Activity.PersonalActivityRecorder -> MediaEngine.Application.Activity.PersonalActivityRecorder
+Singleton MediaEngine.Application.Artwork.ArtworkAssetService -> MediaEngine.Application.Artwork.ArtworkAssetService
+Singleton MediaEngine.Application.Artwork.ArtworkRenditionQueue -> MediaEngine.Application.Artwork.ArtworkRenditionQueue
+Singleton MediaEngine.Application.Artwork.IArtworkRenditionService -> MediaEngine.Application.Artwork.ArtworkRenditionService
+Singleton MediaEngine.Application.BatchEdit.ILibraryBatchEditService -> MediaEngine.Application.BatchEdit.LibraryBatchEditService
+Singleton MediaEngine.Application.Canonical.CanonicalCandidateBuilder -> MediaEngine.Application.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Application.Collections.AlbumTrackManifestService -> MediaEngine.Application.Collections.AlbumTrackManifestService
 Scoped    MediaEngine.Application.Collections.CollectionBrowseService -> MediaEngine.Application.Collections.CollectionBrowseService
 Scoped    MediaEngine.Application.Collections.CollectionContentGroupService -> MediaEngine.Application.Collections.CollectionContentGroupService
@@ -451,10 +367,50 @@ Singleton MediaEngine.Application.Display.IHeroPluginSlides -> MediaEngine.Api.S
 Singleton MediaEngine.Application.Display.IRawDisplayProjectionReadService -> MediaEngine.Application.Display.DisplayProjectionReadService
 Singleton MediaEngine.Application.Display.NewTagRule -> MediaEngine.Application.Display.NewTagRule
 Singleton MediaEngine.Application.Display.SharedListCache -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
+Singleton MediaEngine.Application.EditSession.EditSessionCallerAccessor -> MediaEngine.Application.EditSession.EditSessionCallerAccessor
+Singleton MediaEngine.Application.EditSession.EditSubjectDirectory -> MediaEngine.Application.EditSession.EditSubjectDirectory
 Singleton MediaEngine.Application.EditSession.EditorConfigurationProvider -> MediaEngine.Application.EditSession.EditorConfigurationProvider
-Singleton MediaEngine.Application.EditSession.EditorProviderNames -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
+Scoped    MediaEngine.Application.EditSession.EditorCurrentMatchService -> MediaEngine.Application.EditSession.EditorCurrentMatchService
+Scoped    MediaEngine.Application.EditSession.EditorFolderTreeService -> MediaEngine.Application.EditSession.EditorFolderTreeService
+Scoped    MediaEngine.Application.EditSession.EditorHeaderReadService -> MediaEngine.Application.EditSession.EditorHeaderReadService
+Singleton MediaEngine.Application.EditSession.EditorProviderNames -> factory in MediaEngine.Application.DependencyInjection.TuvimaEditSessionAreaServiceCollectionExtensions
+Singleton MediaEngine.Application.EditSession.EditorSeriesGuard -> MediaEngine.Application.EditSession.EditorSeriesGuard
+Singleton MediaEngine.Application.EditSession.EditorSeriesReadService -> MediaEngine.Application.EditSession.EditorSeriesReadService
+Scoped    MediaEngine.Application.EditSession.EditorSuggestDetailsService -> MediaEngine.Application.EditSession.EditorSuggestDetailsService
+Scoped    MediaEngine.Application.EditSession.EditorUniverseThingsService -> MediaEngine.Application.EditSession.EditorUniverseThingsService
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.DetailsEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.ThingAddEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.IdentityEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.MatchRemovalEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.WikidataLinkEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.WikidataRemovalEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.ExtraMoveEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.SupportingFilesEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Api.Services.EditSession.BookmarksEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.VideoSeriesEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.VideoOrderEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.VideoRenameEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.SiblingMatchEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.ArtworkEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.RelationshipEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.ChildRematchEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionChangeHandler -> MediaEngine.Application.EditSession.FileMoveEditSessionChangeHandler
+Singleton MediaEngine.Application.EditSession.IEditSessionFileWrites -> MediaEngine.Application.EditSession.EditSessionFileWrites
+Singleton MediaEngine.Application.EditSession.IEditSessionService -> MediaEngine.Application.EditSession.EditSessionService
+Singleton MediaEngine.Application.EditSession.IEditSubject -> MediaEngine.Application.EditSession.PersonEditSubject
+Singleton MediaEngine.Application.EditSession.IEditSubject -> MediaEngine.Application.EditSession.SeriesEditSubject
+Singleton MediaEngine.Application.EditSession.IEditSubject -> MediaEngine.Application.EditSession.UniverseEditSubject
+Singleton MediaEngine.Application.EditSession.IEditSubject -> MediaEngine.Application.EditSession.CuratedCollectionEditSubject
+Singleton MediaEngine.Application.EditSession.IEditSubject -> MediaEngine.Application.EditSession.FictionalEntityEditSubject
+Scoped    MediaEngine.Application.EditSession.IEditorFamilySource -> factory in MediaEngine.Application.DependencyInjection.TuvimaEditSessionAreaServiceCollectionExtensions
+Singleton MediaEngine.Application.EditSession.IVideoSeriesPlacement -> factory in MediaEngine.Api.DependencyInjection.TuvimaLibraryMoveServiceCollectionExtensions
+Singleton MediaEngine.Application.EditSession.ItemQuickFactsService -> MediaEngine.Application.EditSession.ItemQuickFactsService
+Singleton MediaEngine.Application.EditSession.VideoOrderWriter -> MediaEngine.Application.EditSession.VideoOrderWriter
+Singleton MediaEngine.Application.EditSession.VideoSeriesPlacementService -> MediaEngine.Application.EditSession.VideoSeriesPlacementService
 Singleton MediaEngine.Application.Extras.ISupportingFileTitleResolver -> MediaEngine.Application.Extras.SupportingFileTitleResolver
+Singleton MediaEngine.Application.Extras.SupportingFileBulkService -> MediaEngine.Application.Extras.SupportingFileBulkService
 Singleton MediaEngine.Application.Extras.SupportingFileDiskService -> MediaEngine.Application.Extras.SupportingFileDiskService
+Scoped    MediaEngine.Application.Extras.SupportingFileEditorReadService -> MediaEngine.Application.Extras.SupportingFileEditorReadService
 Singleton MediaEngine.Application.Extras.SupportingFileListService -> MediaEngine.Application.Extras.SupportingFileListService
 Singleton MediaEngine.Application.Extras.SupportingFileSearchService -> MediaEngine.Application.Extras.SupportingFileSearchService
 Singleton MediaEngine.Application.Faces.FaceModelProvider -> MediaEngine.Application.Faces.FaceModelProvider
@@ -470,6 +426,14 @@ Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Appli
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.CollectionListImportKindHandler
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Api.Services.Import.PluginSettingsImportKindHandler
 Singleton MediaEngine.Application.Import.ImportRecogniser -> MediaEngine.Application.Import.ImportRecogniser
+Scoped    MediaEngine.Application.ItemCanonical.ItemCanonicalApplyService -> MediaEngine.Application.ItemCanonical.ItemCanonicalApplyService
+Scoped    MediaEngine.Application.ItemCanonical.ItemCanonicalSearchService -> MediaEngine.Application.ItemCanonical.ItemCanonicalSearchService
+Scoped    MediaEngine.Application.ItemCanonical.ItemDisplayPreferenceService -> MediaEngine.Application.ItemCanonical.ItemDisplayPreferenceService
+Scoped    MediaEngine.Application.ItemCanonical.ItemPreferenceService -> MediaEngine.Application.ItemCanonical.ItemPreferenceService
+Scoped    MediaEngine.Application.ItemCanonical.ItemRetailMatchMovePreviewService -> MediaEngine.Application.ItemCanonical.ItemRetailMatchMovePreviewService
+Scoped    MediaEngine.Application.ItemCanonical.ItemVideoOrderService -> MediaEngine.Application.ItemCanonical.ItemVideoOrderService
+Scoped    MediaEngine.Application.ItemCanonical.ItemVideoSeriesService -> MediaEngine.Application.ItemCanonical.ItemVideoSeriesService
+Scoped    MediaEngine.Application.ItemCanonical.ItemWikidataMatchService -> MediaEngine.Application.ItemCanonical.ItemWikidataMatchService
 Singleton MediaEngine.Application.Libraries.ExcludedFileService -> MediaEngine.Application.Libraries.ExcludedFileService
 Singleton MediaEngine.Application.Libraries.FolderFirstCheckService -> MediaEngine.Application.Libraries.FolderFirstCheckService
 Singleton MediaEngine.Application.Libraries.FolderJobService -> MediaEngine.Application.Libraries.FolderJobService
@@ -528,6 +492,39 @@ Singleton MediaEngine.Application.LocalAssets.ViewSharedSourceService -> MediaEn
 Singleton MediaEngine.Application.LocalAssets.ViewSourceIndexingHostedService -> MediaEngine.Application.LocalAssets.ViewSourceIndexingHostedService
 Singleton MediaEngine.Application.LocalAssets.ViewSourceIndexingOptions -> MediaEngine.Application.LocalAssets.ViewSourceIndexingOptions
 Singleton MediaEngine.Application.LocalAssets.ViewStorageService -> MediaEngine.Application.LocalAssets.ViewStorageService
+Scoped    MediaEngine.Application.Matching.EditorGroupMatchService -> MediaEngine.Application.Matching.EditorGroupMatchService
+Scoped    MediaEngine.Application.Matching.EditorMatchLocalEvidenceReader -> MediaEngine.Application.Matching.EditorMatchLocalEvidenceReader
+Scoped    MediaEngine.Application.Matching.EditorMatchPlacementService -> MediaEngine.Application.Matching.EditorMatchPlacementService
+Scoped    MediaEngine.Application.Matching.EditorMatchSearchService -> MediaEngine.Application.Matching.EditorMatchSearchService
+Scoped    MediaEngine.Application.Matching.EditorMatchVerdictCalculator -> factory in MediaEngine.Application.DependencyInjection.TuvimaMatchingAreaServiceCollectionExtensions
+Scoped    MediaEngine.Application.Matching.EditorMusicMatchService -> MediaEngine.Application.Matching.EditorMusicMatchService
+Scoped    MediaEngine.Application.Matching.EditorWikidataMatchService -> MediaEngine.Application.Matching.EditorWikidataMatchService
+Singleton MediaEngine.Application.Matching.EpisodeStillReviewReadService -> MediaEngine.Application.Matching.EpisodeStillReviewReadService
+Scoped    MediaEngine.Application.Matching.IEditorMatchCandidateSearch -> MediaEngine.Application.Matching.CanonicalEditorMatchCandidateSearch
+Scoped    MediaEngine.Application.Matching.IEditorMatchKindResolver -> MediaEngine.Application.Matching.HeaderEditorMatchKindResolver
+Scoped    MediaEngine.Application.Matching.IEditorMatchPlacement -> factory in MediaEngine.Api.DependencyInjection.TuvimaLibraryMoveServiceCollectionExtensions
+Scoped    MediaEngine.Application.Matching.IEditorMatchProviderCatalog -> MediaEngine.Application.Matching.RetailEditorMatchProviderCatalog
+Scoped    MediaEngine.Application.Matching.IEpisodeSiblingMatcher -> MediaEngine.Api.Services.Matching.EpisodeSiblingMatcher
+Scoped    MediaEngine.Application.Matching.IShowChildRematcher -> MediaEngine.Api.Services.Matching.ShowChildRematcher
+Scoped    MediaEngine.Application.Matching.IVideoIdentifyWriter -> MediaEngine.Application.Matching.VideoIdentifyWriter
+Scoped    MediaEngine.Application.Matching.IWikidataIdentityWriter -> MediaEngine.Application.Matching.WikidataIdentityWriter
+Singleton MediaEngine.Application.Matching.PairingAssetReadService -> MediaEngine.Application.Matching.PairingAssetReadService
+Singleton MediaEngine.Application.Matching.TvPairingLocalTargetReadService -> MediaEngine.Application.Matching.TvPairingLocalTargetReadService
+Singleton MediaEngine.Application.Matching.WikidataMatchConfigurationProvider -> MediaEngine.Application.Matching.WikidataMatchConfigurationProvider
+Singleton MediaEngine.Application.Metadata.ArtworkCanonicalSync -> MediaEngine.Application.Metadata.ArtworkCanonicalSync
+Scoped    MediaEngine.Application.Metadata.ArtworkEditorService -> MediaEngine.Application.Metadata.ArtworkEditorService
+Singleton MediaEngine.Application.Metadata.ArtworkScopeService -> MediaEngine.Application.Metadata.ArtworkScopeService
+Scoped    MediaEngine.Application.Metadata.ArtworkUploadService -> MediaEngine.Application.Metadata.ArtworkUploadService
+Scoped    MediaEngine.Application.Metadata.ArtworkVariantService -> MediaEngine.Application.Metadata.ArtworkVariantService
+Scoped    MediaEngine.Application.Metadata.EditorContextService -> MediaEngine.Application.Metadata.EditorContextService
+Scoped    MediaEngine.Application.Metadata.MediaTypeReclassifyService -> MediaEngine.Application.Metadata.MediaTypeReclassifyService
+Scoped    MediaEngine.Application.Metadata.MetadataCanonicalReadService -> MediaEngine.Application.Metadata.MetadataCanonicalReadService
+Scoped    MediaEngine.Application.Metadata.MetadataClaimLockService -> MediaEngine.Application.Metadata.MetadataClaimLockService
+Scoped    MediaEngine.Application.Metadata.MetadataHydrationService -> MediaEngine.Application.Metadata.MetadataHydrationService
+Scoped    MediaEngine.Application.Metadata.MetadataProviderSearchService -> MediaEngine.Application.Metadata.MetadataProviderSearchService
+Scoped    MediaEngine.Application.Metadata.ProviderArtworkRefreshService -> MediaEngine.Application.Metadata.ProviderArtworkRefreshService
+Singleton MediaEngine.Application.Metadata.VideoFrameArtworkService -> MediaEngine.Application.Metadata.VideoFrameArtworkService
+Scoped    MediaEngine.Application.Metadata.WikidataAliasService -> MediaEngine.Application.Metadata.WikidataAliasService
 Singleton MediaEngine.Application.Music.CueSheetService -> MediaEngine.Application.Music.CueSheetService
 Singleton MediaEngine.Application.Music.IInternetRadioDirectory -> MediaEngine.Application.Music.RadioBrowserDirectory
 Singleton MediaEngine.Application.Music.ISongSoundAnalyser -> MediaEngine.Application.Music.NoSongSoundAnalyser
@@ -566,6 +563,9 @@ Scoped    MediaEngine.Application.ReadServices.UniverseConnectionsReadService ->
 Scoped    MediaEngine.Application.ReadServices.UniverseContentsReadService -> MediaEngine.Application.ReadServices.UniverseContentsReadService
 Singleton MediaEngine.Application.ReadServices.UniverseLinkCache -> MediaEngine.Application.ReadServices.UniverseLinkCache
 Scoped    MediaEngine.Application.ReadServices.UniversePageReadService -> MediaEngine.Application.ReadServices.UniversePageReadService
+Scoped    MediaEngine.Application.Review.IReviewChoiceApplier -> MediaEngine.Api.Services.Review.ReviewChoiceApplier
+Scoped    MediaEngine.Application.Review.IReviewChooseService -> MediaEngine.Application.Review.ReviewChooseService
+Singleton MediaEngine.Application.Review.IReviewMoveToTvService -> MediaEngine.Application.Review.ReviewMoveToTvService
 Singleton MediaEngine.Application.Security.LibraryVisibilityRule -> MediaEngine.Application.Security.LibraryVisibilityRule
 Scoped    MediaEngine.Application.Security.PhoneBackupProfileService -> MediaEngine.Application.Security.PhoneBackupProfileService
 Singleton MediaEngine.Application.Services.IActivityLogReadService -> MediaEngine.Application.ReadServices.ActivityLogReadService
@@ -662,7 +662,7 @@ Singleton MediaEngine.Application.WatchTogether.WatchTogetherAnnouncer -> MediaE
 Singleton MediaEngine.Domain.Authorization.PermissionDefinition -> instance of MediaEngine.Domain.Authorization.PermissionDefinition
 Singleton MediaEngine.Domain.Capabilities.CapabilityPlanner -> MediaEngine.Domain.Capabilities.CapabilityPlanner
 Singleton MediaEngine.Domain.Capabilities.CapabilityRegistry -> MediaEngine.Domain.Capabilities.CapabilityRegistry
-Scoped    MediaEngine.Domain.Configuration.MusicMatchSettings -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
+Scoped    MediaEngine.Domain.Configuration.MusicMatchSettings -> factory in MediaEngine.Application.DependencyInjection.TuvimaMatchingAreaServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IAccessRepository -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
 Scoped    MediaEngine.Domain.Contracts.IAccountAccessDecisionService -> MediaEngine.Api.Security.AccountAccessDecisionService
 Singleton MediaEngine.Domain.Contracts.IAccountAccessMutationRepository -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
@@ -697,7 +697,7 @@ Singleton MediaEngine.Domain.Contracts.IConfigSecretsStore -> instance of MediaE
 Singleton MediaEngine.Domain.Contracts.IConfigurationLoader -> instance of MediaEngine.Storage.ConfigurationDirectoryLoader
 Singleton MediaEngine.Domain.Contracts.ICoverArtHashService -> MediaEngine.AI.Features.CoverArtHashService
 Singleton MediaEngine.Domain.Contracts.IDescriptionIntelligenceService -> MediaEngine.AI.Features.DescriptionIntelligenceService
-Singleton MediaEngine.Domain.Contracts.IEditorConfigurationSource -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
+Singleton MediaEngine.Domain.Contracts.IEditorConfigurationSource -> factory in MediaEngine.Application.DependencyInjection.TuvimaEditSessionAreaServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IEnrichmentConcurrencyLimiter -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IEnrichmentService -> MediaEngine.Providers.Services.EnrichmentService
 Singleton MediaEngine.Domain.Contracts.IEntityAssetRepository -> MediaEngine.Storage.EntityAssetRepository
@@ -1234,7 +1234,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.LocalAssets.Ocr.DocumentOcrOperationWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Faces.FaceScanWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.ArtworkRenditionRepairStartupService
-Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.Artwork.ArtworkRenditionBackgroundService
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Artwork.ArtworkRenditionBackgroundService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.RejectedFileCleanupService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Api.Services.ImportUploadSweepHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions

@@ -37,7 +37,7 @@ public sealed class VideoEditingEndpointRouteTests
     {
         // The route calls the video order service; the folder check and the rename live there (health pass WP19 file 3).
         Assert.Contains("videoOrder.RenameAsync(", Between(ReadCanonicalEndpoints(), "\"/{entityId:guid}/video-rename\"", ".WithName(\"RenameVideoFilesToOrder\")"), StringComparison.Ordinal);
-        var service = ReadSource("src/MediaEngine.Api/Services/ItemCanonical/ItemVideoOrderService.cs");
+        var service = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemVideoOrderService.cs");
         var rename = service[service.IndexOf("RenameAsync(", StringComparison.Ordinal)..];
 
         Assert.Contains("renamer.CanRenameAllAsync(", rename, StringComparison.Ordinal);
@@ -58,7 +58,7 @@ public sealed class VideoEditingEndpointRouteTests
     public void JoiningOrLeavingASeries_NeverTouchesAFile()
     {
         // The series actions live in ItemVideoSeriesService; the connection point only calls it.
-        var series = ReadSource("src/MediaEngine.Api/Services/ItemCanonical/ItemVideoSeriesService.cs");
+        var series = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemVideoSeriesService.cs");
         var routes = ReadCanonicalEndpoints();
 
         Assert.DoesNotContain("File.", series, StringComparison.Ordinal);
@@ -78,7 +78,7 @@ public sealed class VideoEditingEndpointRouteTests
     {
         // The routes hand the service the caller's own access check (asked only when the answer is needed); the service asks it.
         var source = ReadCanonicalEndpoints();
-        var service = ReadSource("src/MediaEngine.Api/Services/ItemCanonical/ItemVideoSeriesService.cs");
+        var service = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemVideoSeriesService.cs");
         var listRoute = Between(source, "group.MapGet(\"/{entityId:guid}/video-series\"", "group.MapPut(\"/{entityId:guid}/video-series\"");
         var putRoute = Between(source, "group.MapPut(\"/{entityId:guid}/video-series\"", ".WithName(\"PromoteVideoToSeries\")");
         var list = Between(service, "GetStateAsync(", "PromoteAsync(");
@@ -100,7 +100,7 @@ public sealed class VideoEditingEndpointRouteTests
     {
         // The route hands the link to the one video writer the Match tab also uses; the checks live there.
         var route = Between(ReadCanonicalEndpoints(), "group.MapPost(\"/{entityId:guid}/video-identify\"", ".WithName(\"IdentifyVideoFromLink\")");
-        var identify = ReadSource("src/MediaEngine.Api/Services/Matching/VideoIdentifyWriter.cs");
+        var identify = ReadSource("src/MediaEngine.Application/Matching/VideoIdentifyWriter.cs");
 
         Assert.Contains("writer.ApplyAsync(", route, StringComparison.Ordinal);
         var gate = identify.IndexOf("YoutubeLookup != true", StringComparison.Ordinal);
@@ -113,7 +113,7 @@ public sealed class VideoEditingEndpointRouteTests
     [Fact]
     public void IdentifyingFromALink_NeverAsksYoutubeAboutAVaultVideo()
     {
-        var identify = ReadSource("src/MediaEngine.Api/Services/Matching/VideoIdentifyWriter.cs");
+        var identify = ReadSource("src/MediaEngine.Application/Matching/VideoIdentifyWriter.cs");
 
         var gate = identify.IndexOf("audienceGate.MayAskAboutItemAsync(\"youtube\"", StringComparison.Ordinal);
         var lookup = identify.IndexOf("lookup.LookupAsync(videoId", StringComparison.Ordinal);

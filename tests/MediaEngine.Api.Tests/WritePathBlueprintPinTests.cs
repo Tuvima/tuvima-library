@@ -14,7 +14,7 @@ public sealed class WritePathBlueprintPinTests
 {
     private static readonly string[] Shells =
     [
-        "ArtworkAssetService.cs",
+        "../../MediaEngine.Application/Artwork/ArtworkAssetService.cs",
         "ArtworkWritebackService.cs",
         "EnrichmentRefreshScheduleService.cs",
         "RejectedFileCleanupService.cs",
@@ -31,32 +31,32 @@ public sealed class WritePathBlueprintPinTests
     ];
 
     [Theory]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryBrowse(connection, query, new ArtworkBrowseFilter(search, normalizedRoles, aspects, mediaTypes, providers, years, entityTypes, targetRole, targetSourceAssetType, boundedOffset, boundedLimit))")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryEntityVariants(connection, entityId, entityType)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryWorkAncestorIds(connection, workId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.InsertAsset(connection, transaction, new NewArtworkAsset(assetId, hash, originalPath,")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.ClearPreferredLinks(connection, transaction, entityId, entityType, role, context, DateTimeOffset.UtcNow.ToString(\"O\"))")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.UpsertLink(connection, transaction, BuildLinkWrite(linkId, entityId, entityType, role, context, request))")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkId(connection, transaction, entityId, entityType, request.ArtworkAssetId, role, context)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkIsPreferred(connection, transaction, durableLinkId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.ClearPreferredMirrors(connection, transaction, entityId, entityType, legacyType, DateTimeOffset.UtcNow.ToString(\"O\"))")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.UpsertMirror(connection, transaction, durableLinkId, entityId, entityType, legacyType, request.ArtworkAssetId, context, durablePreferred ? 1 : 0, DateTimeOffset.UtcNow.ToString(\"O\"))")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryStoredOriginalPath(connection, transaction, request.ArtworkAssetId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.SetCollectionArtwork(connection, transaction, role, stored.OriginalPath, mimeType, entityId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLink(connection, transaction, linkId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.DeleteLink(connection, transaction, linkId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.DeleteUserMirror(connection, transaction, linkId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.DeleteOrphanedContext(connection, transaction, removed)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.ClearCollectionArtwork(connection, transaction, removed.Role, removed.EntityId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.ClearChosen(connection, transaction, entityId, entityType, role, now)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.ClearCollectionArtwork(connection, transaction, role, entityId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.AssetExists(connection, assetId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.AssetBelongsToEntity(connection, assetId, entityId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkedEntityType(connection, entityId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryChosen(connection, entityType, entityId, role)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkContext(connection, entityType, entityId, role, assetId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryContentPaths(connection, assetId)")]
-    [InlineData("ArtworkAssetService.cs", "ArtworkAssetRepository.QueryAssetByHash(connection, hash)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryBrowse(connection, query, new ArtworkBrowseFilter(search, normalizedRoles, aspects, mediaTypes, providers, years, entityTypes, targetRole, targetSourceAssetType, boundedOffset, boundedLimit))")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryEntityVariants(connection, entityId, entityType)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryWorkAncestorIds(connection, workId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.InsertAsset(connection, transaction, new NewArtworkAsset(assetId, hash, originalPath,")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.ClearPreferredLinks(connection, transaction, entityId, entityType, role, context, DateTimeOffset.UtcNow.ToString(\"O\"))")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.UpsertLink(connection, transaction, BuildLinkWrite(linkId, entityId, entityType, role, context, request))")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkId(connection, transaction, entityId, entityType, request.ArtworkAssetId, role, context)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkIsPreferred(connection, transaction, durableLinkId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.ClearPreferredMirrors(connection, transaction, entityId, entityType, legacyType, DateTimeOffset.UtcNow.ToString(\"O\"))")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.UpsertMirror(connection, transaction, durableLinkId, entityId, entityType, legacyType, request.ArtworkAssetId, context, durablePreferred ? 1 : 0, DateTimeOffset.UtcNow.ToString(\"O\"))")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryStoredOriginalPath(connection, transaction, request.ArtworkAssetId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.SetCollectionArtwork(connection, transaction, role, stored.OriginalPath, mimeType, entityId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLink(connection, transaction, linkId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.DeleteLink(connection, transaction, linkId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.DeleteUserMirror(connection, transaction, linkId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.DeleteOrphanedContext(connection, transaction, removed)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.ClearCollectionArtwork(connection, transaction, removed.Role, removed.EntityId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.ClearChosen(connection, transaction, entityId, entityType, role, now)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.ClearCollectionArtwork(connection, transaction, role, entityId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.AssetExists(connection, assetId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.AssetBelongsToEntity(connection, assetId, entityId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkedEntityType(connection, entityId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryChosen(connection, entityType, entityId, role)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkContext(connection, entityType, entityId, role, assetId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryContentPaths(connection, assetId)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryAssetByHash(connection, hash)")]
     [InlineData("ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryMusicAssetIdsAfter(connection, _sweepCursor, Math.Clamp(limit, 1, 100), ct)")]
     [InlineData("ArtworkWritebackService.cs", "ArtworkWritebackRepository.UpsertState(connection, transaction, status.MediaAssetId, status.DesiredArtworkAssetId, status.DesiredVersion, state == \"embedded\" ? status.DesiredArtworkAssetId : null, state, incrementAttempt ? 1 : 0, incrementAttempt ? 1 : 0, error, fileModifiedUtc, fileSizeBytes, DateTimeOffset.UtcNow.ToString(\"O\"))")]
     [InlineData("ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryAsset(connection, id)")]
@@ -96,7 +96,7 @@ public sealed class WritePathBlueprintPinTests
     }
 
     [Theory]
-    [InlineData("ArtworkAssetService.cs")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs")]
     [InlineData("ArtworkWritebackService.cs")]
     [InlineData("EnrichmentRefreshScheduleService.cs")]
     [InlineData("RejectedFileCleanupService.cs")]
@@ -112,7 +112,7 @@ public sealed class WritePathBlueprintPinTests
     }
 
     [Theory]
-    [InlineData("ArtworkAssetService.cs", 10, 4)]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", 10, 4)]
     [InlineData("ArtworkWritebackService.cs", 4, 1)]
     [InlineData("EnrichmentRefreshScheduleService.cs", 3, 3)]
     [InlineData("RejectedFileCleanupService.cs", 7, 0)]
@@ -193,7 +193,7 @@ public sealed class WritePathBlueprintPinTests
     [Fact]
     public void TheArtworkLibrary_StillRunsEachWriteInsideTheWriteQueueTransaction_InTheSameOrderAndWithTheSameBranches()
     {
-        var source = Squash(ReadShell("ArtworkAssetService.cs"));
+        var source = Squash(ReadShell("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs"));
 
         AssertInOrder(
             source,

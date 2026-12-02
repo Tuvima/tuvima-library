@@ -917,7 +917,7 @@ public sealed class CollectionConnectionPointPinTests : IDisposable
             new MediaEngine.Providers.Services.ProviderRateLimiterCoordinator(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Providers.Services.MusicBrainzReleaseClient>.Instance));
         builder.Services.AddSingleton(new MediaEngine.Domain.Services.AssetPathService(Path.Combine(Path.GetTempPath(), "tuvima_collection_pins_library")));
-        builder.Services.AddSingleton<MediaEngine.Api.Services.ArtworkAssetService>();
+        builder.Services.AddSingleton<MediaEngine.Application.Artwork.ArtworkAssetService>();
         builder.Services.AddSingleton<IVaultLibraryRepository>(_vault);
         builder.Services.AddSingleton<IHouseholdLibraryAccessRepository, TestLibraryVisibility.NoHouseholdLibraries>();
         builder.Services.AddSingleton<LibraryVisibilityRule>();

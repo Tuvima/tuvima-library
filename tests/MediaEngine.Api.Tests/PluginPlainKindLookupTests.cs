@@ -1,6 +1,5 @@
 using Dapper;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Approvals;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Domain.Configuration;

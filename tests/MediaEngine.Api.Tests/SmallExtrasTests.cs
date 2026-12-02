@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Services.Extras;
 using MediaEngine.Application.SmallExtras;
 using MediaEngine.Contracts.SmallExtras;
 using MediaEngine.Domain.Aggregates;
