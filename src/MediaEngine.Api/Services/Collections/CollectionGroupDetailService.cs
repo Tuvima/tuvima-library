@@ -1,6 +1,6 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Models;
+using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Application.Services;

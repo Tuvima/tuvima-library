@@ -1,5 +1,5 @@
 using System.Globalization;
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Display;

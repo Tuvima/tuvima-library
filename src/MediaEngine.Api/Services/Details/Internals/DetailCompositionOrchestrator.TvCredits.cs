@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Storage;
 namespace MediaEngine.Api.Services.Details.Internals;
