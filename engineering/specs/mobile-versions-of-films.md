@@ -1,6 +1,6 @@
 # Spec: Automatic mobile versions of films
 
-> **Status:** Locked · **Version:** 2 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
+> **Status:** Locked · **Version:** 3 · **Last updated:** 2026-12-02 · **Related docs:** [Playback path](playback-path.md) · [Native apps](native-apps.md) · [Videos](videos.md) · [Mock-ups](../design/mockups/mobile-versions-of-films.html)
 
 ## 0. Product walkthrough (plain English)
 
@@ -57,6 +57,7 @@ Films are ready to take on a phone before anyone asks, at sizes close to what st
 - **D8.** Storage cap 500 GB (existing setting), stop and tell when full; automatic copies kept until the film is removed (Q5A).
 - **D9.** Pause and resume mid-film is part of the first build (Shy 12-02: a server shared with other things must be able to stop background work). A film is converted in pieces of about 10 minutes, so a pause, a closed window or a viewer needing the slot stops it at the next piece and it later resumes without starting over (Q6A, moved up).
 - **D12.** (Version 2, Shy 12-02) Active hours are a weekly grid of hours switched on or off by click or drag, not typed start and end times.
+- **D13.** (Version 3, Shy 12-02) The film page only shows the state in the "..." menu; the controls live in an editor tab (Mobile version) whose buttons act at once like artwork.
 - **D11.** Settings for when conversion may run (Shy 12-02): see section 6b. They govern background and automatic conversions. A person watching is never blocked: live playback conversion is unaffected by the window, only by the slot limit.
 - **D10.** A request before the first measurement measures first, one-time wait (Q7A).
 
@@ -92,7 +93,9 @@ Today's "small" is about twice Netflix's Standard; the new single size replaces 
 
 | Situation | What the person sees |
 |---|---|
-| Film details page, copy ready | The page itself is unchanged. On the Dashboard the hero's "..." menu (Restart, Mark as watched, Edit, Delete) gets one new row, Mobile version, between Mark as watched and Edit, with its state on the right (size when ready, time left, Tonight 1 AM, Paused, Not enough space, Trying again). Choosing it opens a small panel (progress, Make now, Pause; Remove when ready). On a phone or tablet app Download is one more icon in the icon row (home-detail-and-tiles D19); its sheet shows size, what it holds and a Download button |
+| Film details page | The page is unchanged. The hero's "..." menu (Restart, Mark as watched, Edit, Delete) gets one row, Mobile version, between Mark as watched and Edit, that only states where things stand: Ready · 0.9 GB, Preparing · 35%, Queued, Paused, Not enough space, Trying again. Choosing it opens the editor on its Mobile version tab |
+| Editor, Mobile version tab (films only, people who may edit; after History) | While being made: percentage, time left, Make now, Pause. What the copy holds (picture, audio, subtitles, size). When ready: Make again, Remove. These buttons act at once, like artwork, and are not part of Save changes (Review changes never lists them). A phone shows it as one more tab in the full-screen editor |
+| Phone or tablet app | Download is one more icon in the film page's icon row (home-detail-and-tiles D19); its sheet shows size, what it holds and a Download button |
 | Copy being made | "Preparing · about 40 minutes" (estimate from the measurement), with Make now |
 | Waiting for the window | "Queued for tonight" |
 | Computer not measured yet | "Checking this computer" once, then the normal states |
@@ -150,7 +153,7 @@ Phone and desktop show the same Settings page (admin only).
 - **Done when:** a test shows Pause and a closing window stop work at the next piece and resume later, and a live viewer takes a slot within one piece and the film then finishes with no restart.
 
 ### WP5 — Dashboard and Settings
-- **What it does:** Film page states, Settings > Playback > Mobile versions card, estimates; phone and desktop identical.
+- **What it does:** "..." menu row, editor Mobile version tab (CLAUDE.md's editor tab list and the editor specs gain this tab), Settings > Playback > Mobile versions card, estimates; phone and desktop identical.
 - **Files likely touched:** `src/MediaEngine.Web` playback settings and details components (to be confirmed)
 - **Depends on:** WP1, WP3 · **Size:** Standard
 - **Done when:** component tests and the visual checks at 1024, 1280, 1440 and phone width.
