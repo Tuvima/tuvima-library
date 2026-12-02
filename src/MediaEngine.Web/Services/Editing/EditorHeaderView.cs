@@ -112,7 +112,7 @@ public static class EditorTabRules
             wanted.Add("versions");
         }
 
-        var tabs =new List<EditorTab>(wanted.Count);
+        var tabs = new List<EditorTab>(wanted.Count);
         foreach (var id in Order.Where(wanted.Contains))
         {
             switch (id)
