@@ -229,6 +229,86 @@ public sealed class MediaVersionRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task PresentedFilmsWithoutAMobileVersion_AreListedNewestFirst_AndOnlyFilms()
+    {
+        var older = SeedFilm("Movies", presentedAt: Now.AddDays(-10));
+        var newer = SeedFilm("Movies", presentedAt: Now.AddDays(-1));
+        var notYetShown = SeedFilm("Movies", presentedAt: null);
+        var book = SeedFilm("Books", presentedAt: Now);
+        var hasOne = SeedFilm("Movies", presentedAt: Now.AddDays(-5));
+        await _versions.UpsertAsync(Row(hasOne.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Removed));
+
+        var listed = await _versions.ListFilmsWithoutMobileVersionAsync(0, 10);
+
+        Assert.Equal([newer.AssetId, older.AssetId], listed.Select(film => film.AssetId));
+        Assert.DoesNotContain(listed, film => film.AssetId == notYetShown.AssetId || film.AssetId == book.AssetId);
+        Assert.Equal(Now.AddDays(-1), listed[0].PresentedAt);
+    }
+
+    [Fact]
+    public async Task AddingAVersionThatAlreadyExists_LeavesTheExistingOneAlone()
+    {
+        var film = SeedFilm("Movies");
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting) with { MakeNowAt = Now });
+
+        var added = await _versions.AddIfMissingAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting));
+
+        Assert.False(added);
+        Assert.Equal(Now, (await _versions.GetAsync(film.AssetId, MediaVersionLabels.Mobile))!.MakeNowAt);
+    }
+
+    [Fact]
+    public async Task AFilmFile_IsFoundByItsPath_WithoutRegardToLetterCase_AndOnlyForFilms()
+    {
+        var film = SeedFilm("Movies");
+        var book = SeedFilm("Books");
+
+        Assert.Equal(film.AssetId, (await _versions.FindFilmFileByPathAsync($"/FILMS/{film.AssetId:N}.MKV"))!.AssetId);
+        Assert.Null(await _versions.FindFilmFileByPathAsync($"/films/{book.AssetId:N}.mkv"));
+        Assert.Null(await _versions.FindFilmFileByPathAsync("/films/nothing.mkv"));
+    }
+
+    [Fact]
+    public async Task VersionsAStoppedEngineLeftPreparing_GoBackToWaiting_KeepingTheirProgress()
+    {
+        var film = SeedFilm("Movies");
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Preparing) with { ProgressPct = 40 });
+
+        Assert.Equal(1, await _versions.PutInterruptedBackAsync());
+
+        var version = (await _versions.GetAsync(film.AssetId, MediaVersionLabels.Mobile))!;
+        Assert.Equal((MediaVersionStates.Waiting, 40), (version.State, version.ProgressPct));
+    }
+
+    [Fact]
+    public async Task AFinishedVersion_IsReadyWithWhatItHolds_AndItsEarlierErrorIsCleared()
+    {
+        var film = SeedFilm("Movies");
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Preparing) with { LastError = "old", RetryCount = 1 });
+
+        await _versions.MarkReadyAsync(film.AssetId, MediaVersionLabels.Mobile, "/films/a - Mobile.mp4", 700, "480p H.264", "eng, stereo", "eng", "eng");
+
+        var version = (await _versions.GetAsync(film.AssetId, MediaVersionLabels.Mobile))!;
+        Assert.Equal((MediaVersionStates.Ready, 100, 700L, null, 0), (version.State, version.ProgressPct, version.SizeBytes, version.LastError, version.RetryCount));
+        Assert.Equal(("/films/a - Mobile.mp4", "eng, stereo", "eng"), (version.Path, version.AudioSummary, version.AudioLanguage));
+    }
+
+    [Fact]
+    public async Task AFailedTry_KeepsThePlainReason_AndCountsOneMoreTry()
+    {
+        var film = SeedFilm("Movies");
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Preparing));
+
+        var first = await _versions.RecordFailureAsync(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting, "The video tool could not convert this film.");
+        var second = await _versions.RecordFailureAsync(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Failed, "The video tool could not convert this film.");
+
+        Assert.Equal((1, 2), (first, second));
+        var version = (await _versions.GetAsync(film.AssetId, MediaVersionLabels.Mobile))!;
+        Assert.Equal((MediaVersionStates.Failed, "The video tool could not convert this film."), (version.State, version.LastError));
+        Assert.Null(await _versions.RecordFailureAsync(Guid.NewGuid(), MediaVersionLabels.Mobile, MediaVersionStates.Failed, "x"));
+    }
+
+    [Fact]
     public async Task ASpeedMeasurement_IsKeptPerComputerEncoderAndQuality_AndMeasuringAgainReplacesIt()
     {
         var measurements = new ConversionSpeedMeasurementRepository(_database);
@@ -250,7 +330,7 @@ public sealed class MediaVersionRepositoryTests : IDisposable
     private static MediaVersionRow Row(Guid assetId, string label, string state) => new(
         Guid.NewGuid(), assetId, label, state, null, 0, 0, null, null, null, null, Now, null, null, false, false, null, null, 0);
 
-    private (Guid WorkId, Guid AssetId) SeedFilm(string mediaType)
+    private (Guid WorkId, Guid AssetId) SeedFilm(string mediaType, DateTimeOffset? presentedAt = null)
     {
         var work = Guid.NewGuid();
         var edition = Guid.NewGuid();
@@ -259,8 +339,8 @@ public sealed class MediaVersionRepositoryTests : IDisposable
         connection.Execute("INSERT INTO works(id, media_type, work_kind) VALUES (@work, @mediaType, 'standalone');", new { work, mediaType });
         connection.Execute("INSERT INTO editions(id, work_id) VALUES (@edition, @work);", new { edition, work });
         connection.Execute(
-            "INSERT INTO media_assets(id, edition_id, content_hash, file_path_root) VALUES (@asset, @edition, @hash, @path);",
-            new { asset, edition, hash = asset.ToString("N"), path = $"/films/{asset:N}.mkv" });
+            "INSERT INTO media_assets(id, edition_id, content_hash, file_path_root, presented_at) VALUES (@asset, @edition, @hash, @path, @presentedAt);",
+            new { asset, edition, hash = asset.ToString("N"), path = $"/films/{asset:N}.mkv", presentedAt = presentedAt?.UtcDateTime.ToString("O") });
         return (work, asset);
     }
 

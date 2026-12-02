@@ -41,12 +41,15 @@ public sealed class MobileVersionStatusService(
     IMobileVersionMeasurementRunner measurementRunner,
     IConfigurationLoader configuration,
     ILibraryFolderResolver folders,
-    TimeProvider clock)
+    TimeProvider clock,
+    IMobileVersionActivity activity)
 {
     private const long BytesPerGb = 1024L * 1024L * 1024L;
     private const int MaxPauseHours = 168;
-    private const string ReadOnlyFolderReason = "folder is read-only";
-    private const string WriteBackOffReason = "file write-back is off";
+    private const string ReadOnlyFolderReason = MobileVersionFolderPolicy.ReadOnlyFolderReason;
+    private const string WriteBackOffReason = MobileVersionFolderPolicy.WriteBackOffReason;
+
+    private readonly MobileVersionFolderPolicy _folderPolicy = new(folders, configuration);
 
     // ── Settings ────────────────────────────────────────────────────────────────────────────────
 
@@ -130,7 +133,9 @@ public sealed class MobileVersionStatusService(
         var usedBytes = summary.Sum(row => row.ReadyBytes);
         var limitBytes = Math.Max(1, configuration.LoadTranscoding().ShadowStorageLimitGb) * BytesPerGb;
 
-        var (state, text) = DescribeState(settings, snapshot.IsMeasuring, measured, waiting, isPaused, localNow);
+        var (state, text) = DescribeState(
+            settings, snapshot.IsMeasuring, measured, waiting, isPaused, localNow,
+            activity.IsSomeonePlaying, activity.IsIngesting);
         return new MobileVersionStatusDto
         {
             State = state,
@@ -158,10 +163,10 @@ public sealed class MobileVersionStatusService(
         };
     }
 
-    // The schedule words need to know whether someone is watching or the library is being scanned; this packet has no such feed, so they are
-    // reported as "no" and the conversion work refines the sentence once it runs.
+    // The schedule words say whether someone is watching or the library is being scanned, from the live feed of the conversion work.
     private static (string State, string Text) DescribeState(
-        MobileVersionSettings settings, bool measuring, bool measured, int waiting, bool isPaused, DateTimeOffset localNow)
+        MobileVersionSettings settings, bool measuring, bool measured, int waiting, bool isPaused, DateTimeOffset localNow,
+        bool isSomeonePlaying, bool isIngesting)
     {
         if (measuring)
         {
@@ -169,7 +174,7 @@ public sealed class MobileVersionStatusService(
         }
         if (isPaused)
         {
-            return ("paused", ConversionSchedule.StateText(localNow, settings, isSomeonePlaying: false, isIngesting: false, isPaused: true));
+            return ("paused", ConversionSchedule.StateText(localNow, settings, isSomeonePlaying, isIngesting, isPaused: true));
         }
         if (!settings.Enabled)
         {
@@ -184,8 +189,13 @@ public sealed class MobileVersionStatusService(
             return ("up_to_date", "Up to date");
         }
 
-        var text = ConversionSchedule.StateText(localNow, settings, isSomeonePlaying: false, isIngesting: false, isPaused: false);
-        var running = ConversionSchedule.CanStartBackground(localNow, settings, isSomeonePlaying: false, isIngesting: false, isPaused: false);
+        var text = ConversionSchedule.StateText(localNow, settings, isSomeonePlaying, isIngesting, isPaused: false);
+        if (text.StartsWith("Paused:", StringComparison.Ordinal))
+        {
+            return ("paused", text);
+        }
+
+        var running = ConversionSchedule.CanStartBackground(localNow, settings, isSomeonePlaying, isIngesting, isPaused: false);
         return (running ? "running" : "waiting", text);
     }
 
@@ -421,16 +431,7 @@ public sealed class MobileVersionStatusService(
     }
 
     /// <summary>Why no version is made for a film at this path, or null when they are (managed folder and file write-back on).</summary>
-    private string? UnavailableReason(string filePath)
-    {
-        var source = folders.ResolveSourceForPath(filePath)?.Source;
-        if (source is null || !source.AllowsFileMutation)
-        {
-            return ReadOnlyFolderReason;
-        }
-        var writeBack = configuration.LoadConfig<WriteBackConfiguration>(string.Empty, "writeback") ?? new WriteBackConfiguration();
-        return writeBack.Enabled ? null : WriteBackOffReason;
-    }
+    private string? UnavailableReason(string filePath) => _folderPolicy.UnavailableReason(filePath);
 
     private static MediaVersionRow NewRow(Guid assetId, string label, DateTimeOffset now) => new(
         Guid.NewGuid(), assetId, label, MediaVersionStates.Waiting, null, 0, 0, null, null, null, null, now, null, null, false, false, null, null, 0);
