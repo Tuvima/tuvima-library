@@ -463,6 +463,11 @@ GET	/entity-editor/universes/{qid}/history	unreferenced	health pass spec: known 
 POST	/entity-editor/universes/{qid}/refresh	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
 GET	/entity-editor/universes/{qid}/sources	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
 GET	/entity-editor/universes/{qid}/timeline	unreferenced	health pass spec: known false alarm; Dashboard wrapper has no UI caller, removal candidate
+GET	/films/{workId:guid}/versions/	dashboard,apps
+POST	/films/{workId:guid}/versions/add-version	dashboard
+POST	/films/{workId:guid}/versions/keep	dashboard
+POST	/films/{workId:guid}/versions/make-now	dashboard,apps
+POST	/films/{workId:guid}/versions/remove	dashboard
 POST	/import/apply	dashboard
 POST	/import/recognise	dashboard
 POST	/imports/uploads/	dashboard
@@ -860,6 +865,12 @@ GET	/settings/media-types	dashboard
 PUT	/settings/media-types	dashboard
 POST	/settings/media-types/add	dashboard
 DELETE	/settings/media-types/{key}	dashboard
+GET	/settings/mobile-versions/	dashboard
+PUT	/settings/mobile-versions/	dashboard
+POST	/settings/mobile-versions/measure	dashboard
+POST	/settings/mobile-versions/pause	dashboard
+POST	/settings/mobile-versions/resume	dashboard
+GET	/settings/mobile-versions/status	dashboard
 GET	/settings/network/	dashboard,tool
 PUT	/settings/network/	dashboard,tool
 POST	/settings/network/firewall-answered	dashboard

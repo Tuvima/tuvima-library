@@ -27,7 +27,7 @@ public sealed class PlaybackCapacityBenchmark(
     private string StorePath => Path.Combine(dataPaths.Root, "playback-capacity.json");
 
     /// <summary>Seconds of video each test conversion makes.</summary>
-    internal const int TestSeconds = 8;
+    internal const int TestSeconds = SyntheticTestEncode.TestSeconds;
 
     /// <summary>A conversion must run at least this many times faster than playback to count (room for busy moments).</summary>
     internal const double RequiredSpeed = 1.3;
@@ -40,8 +40,6 @@ public sealed class PlaybackCapacityBenchmark(
 
     /// <summary>Conversion speed (times faster than playback) at or above which the speed part of the score is full.</summary>
     internal const double FullScoreSpeed = 16;
-
-    private static readonly TimeSpan OneRunLimit = TimeSpan.FromSeconds(45);
 
     /// <summary>
     /// The number of streams a machine keeps up with, given how fast <paramref name="slowestSpeedAt"/> says the slowest of n
@@ -239,38 +237,9 @@ public sealed class PlaybackCapacityBenchmark(
         return speeds.Min();
     }
 
-    /// <summary>The generated test picture: its size and the bitrate a real conversion of that size would use.</summary>
-    private readonly record struct TestPicture(int Width, int Height, int BitrateKbps);
+    private static readonly TestPicture Full = SyntheticTestEncode.Full;
+    private static readonly TestPicture FourK = SyntheticTestEncode.FourK;
 
-    private static readonly TestPicture Full = new(1920, 1080, 6000);
-    private static readonly TestPicture FourK = new(3840, 2160, 16000);
-
-    private async Task<double> OneRunAsync(string encoder, TestPicture picture, CancellationToken ct)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(OneRunLimit);
-        var arguments = new List<string> { "-hide_banner", "-loglevel", "error", "-nostdin" };
-        if (encoder != "libx264")
-        {
-            arguments.AddRange(["-hwaccel", "auto"]);
-        }
-
-        arguments.AddRange(
-        [
-            "-f", "lavfi", "-i", $"testsrc2=size={picture.Width}x{picture.Height}:rate=30:duration={TestSeconds}",
-            "-vf", "format=yuv420p", "-c:v", encoder, "-b:v", $"{picture.BitrateKbps}k",
-            "-maxrate", $"{picture.BitrateKbps * 11 / 10}k", "-bufsize", $"{picture.BitrateKbps * 2}k",
-        ]);
-        if (encoder == "libx264")
-        {
-            arguments.AddRange(["-preset", "veryfast", "-profile:v", "main"]);
-        }
-
-        arguments.AddRange(["-f", "null", "-"]);
-        // Timed on the injected clock (the system clock in production) so tests can drive it and not depend on how busy the machine is.
-        var runStarted = clock.GetTimestamp();
-        var (exitCode, _, _) = await ffmpeg.RunAsync(arguments, limit.Token).ConfigureAwait(false);
-        var elapsed = clock.GetElapsedTime(runStarted);
-        return exitCode == 0 && elapsed.TotalSeconds > 0 ? TestSeconds / elapsed.TotalSeconds : 0;
-    }
+    private Task<double> OneRunAsync(string encoder, TestPicture picture, CancellationToken ct) =>
+        SyntheticTestEncode.RunAsync(ffmpeg, clock, encoder, picture, ct);
 }

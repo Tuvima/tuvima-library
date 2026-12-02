@@ -19,6 +19,7 @@ public sealed class EncodeQueueService : BackgroundService
     private readonly EncodeSlotGate? _slots;
     private readonly IProfileRepository? _profiles;
     private readonly INotificationPublisher _notifications;
+    private readonly IEncodeLanguageSource _languages;
     private int _failuresInARow;
 
     // Names this running Engine on the jobs it claims. A new process gets a new name, so a job still claimed under an old one was abandoned.
@@ -42,12 +43,14 @@ public sealed class EncodeQueueService : BackgroundService
         IFFmpegService ffmpeg,
         IConfigurationLoader config,
         ILogger<EncodeQueueService> logger,
+        IEncodeLanguageSource languages,
         PlaybackActivityRegistry? activity = null,
         EncodeSlotGate? slots = null,
         IProfileRepository? profiles = null,
         INotificationPublisher? notifications = null)
     {
         _notifications = notifications ?? NullNotificationPublisher.Instance;
+        _languages = languages;
         _activity = activity;
         _slots = slots;
         _profiles = profiles;
@@ -204,7 +207,8 @@ public sealed class EncodeQueueService : BackgroundService
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 
         var probe = await LoadProbeAsync(asset.Id, asset.ContentHash, asset.FilePathRoot, ct);
-        var args = BuildArguments(asset.FilePathRoot, outputPath, job.ProfileKey, probe);
+        var languages = await _languages.ForAsync(job.AssetId, job.OwnerProfileId, ct);
+        var args = BuildArguments(asset.FilePathRoot, outputPath, job.ProfileKey, probe, languages: languages);
         _logger.LogInformation("Starting encode job {JobId} for asset {AssetId} with profile {ProfileKey}", job.Id, job.AssetId, job.ProfileKey);
 
         // Stop in Playing now cancels this one job; it goes back to "cancelled" and can be requested again (playing-now spec WP1, D8).
@@ -352,10 +356,10 @@ public sealed class EncodeQueueService : BackgroundService
         }
     }
 
-    private static string QualityWords(string profileKey) => profileKey.ToLowerInvariant() switch
+    private static string QualityWords(string profileKey) => EncodeProfiles.Normalize(profileKey) switch
     {
-        "mobile-small" => "Small",
-        "mobile-standard" => "Standard",
+        EncodeProfiles.Mobile => "Mobile",
+        EncodeProfiles.High => "High",
         "audio-mobile" => "Audio",
         "tv-adaptive-hls" => "TV",
         _ => profileKey,
@@ -393,21 +397,54 @@ public sealed class EncodeQueueService : BackgroundService
         return Path.Combine(variantRoot, job.AssetId.ToString("N"), profile, job.Id.ToString("N"), fileName);
     }
 
+    /// <summary>The fixed gap between keyframes in a film copy, so every version of a film switches at the same moments (mobile versions spec D18).</summary>
+    internal const int KeyframeSeconds = 2;
+
+    // What each film copy is made of: height, quality number, video bitrate ceiling and the audio bitrate (spec section 4 and D14).
+    private sealed record FilmProfile(int Height, int Crf, int VideoKbps, int AudioKbps, string H264Profile);
+
+    private static readonly FilmProfile MobileProfile = new(480, 27, 700, 96, "main");
+    private static readonly FilmProfile HighProfile = new(1080, 21, 5400, 128, "high");
+
+    /// <summary>What a film copy of this profile weighs per hour, in GB, from the bitrates it is capped at (a ceiling, so real copies come out at or under it).</summary>
+    internal static double EstimatedGigabytesPerHour(string profileKey)
+    {
+        var profile = FilmProfileFor(profileKey) ?? throw new ArgumentException($"'{profileKey}' is not a film profile.", nameof(profileKey));
+        return (profile.VideoKbps + profile.AudioKbps) * 1000.0 * 3600 / 8 / 1_000_000_000;
+    }
+
+    private static FilmProfile? FilmProfileFor(string profileKey) => EncodeProfiles.Normalize(profileKey) switch
+    {
+        EncodeProfiles.Mobile => MobileProfile,
+        EncodeProfiles.High => HighProfile,
+        _ => null,
+    };
+
+    /// <summary>The path of a text subtitle written beside the copy: the copy's own name, then the language and <c>.vtt</c>.</summary>
+    internal static string SideSubtitlePath(string outputPath, string language) =>
+        Path.Combine(Path.GetDirectoryName(outputPath) ?? string.Empty, $"{Path.GetFileNameWithoutExtension(outputPath)}.{language}.vtt");
+
     /// <summary>
     /// The ffmpeg arguments for one offline copy. Every picture comes out as 8-bit H.264 with normal colour (issue 1490): the filter chain is
     /// the one live conversion uses, which also tone-maps an HDR source, and a tone-mapped picture is tagged as ordinary SDR so the HDR labels
     /// are not carried over. <paramref name="encoder"/> may also be <c>h264_videotoolbox</c>, which takes the same 8-bit input but is steered by
-    /// a bitrate rather than a quality number.
+    /// a bitrate rather than a quality number. A film copy (<c>mobile</c>, <c>high</c>) keeps one stereo audio track chosen by
+    /// <paramref name="languages"/>, drops picture subtitles (burning one in only for a foreign-language film) and writes the text subtitles of
+    /// the profile's and the original language as side files; the old keys <c>mobile-small</c> and <c>mobile-standard</c> make the mobile copy.
     /// </summary>
-    internal static string BuildArguments(string inputPath, string outputPath, string profileKey, MediaProbeResult? probe = null, string encoder = "libx264")
+    internal static string BuildArguments(string inputPath, string outputPath, string profileKey, MediaProbeResult? probe = null, string encoder = "libx264", EncodeLanguages? languages = null)
     {
         var input = Quote(inputPath);
         var output = Quote(outputPath);
+        var key = EncodeProfiles.Normalize(profileKey);
 
-        return profileKey.ToLowerInvariant() switch
+        if (FilmProfileFor(key) is { } film)
         {
-            "mobile-small" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 540, 29, 1200)} -c:a aac -b:a 128k -movflags +faststart {output}",
-            "mobile-standard" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 720, 26, 2500)} -c:a aac -b:a 160k -movflags +faststart {output}",
+            return BuildFilmArguments(input, output, outputPath, film, probe, encoder, languages ?? new EncodeLanguages(null, null));
+        }
+
+        return key switch
+        {
             "audio-mobile" => $"-y -i {input} -vn -c:a aac -b:a 96k {output}",
             "tv-adaptive-hls" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, null, 23, 6000)} -c:a aac -b:a 192k -f hls -hls_time 6 -hls_playlist_type vod {output}",
             _ => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 720, 26, 2500)} -c:a aac -b:a 160k -movflags +faststart {output}",
@@ -415,28 +452,100 @@ public sealed class EncodeQueueService : BackgroundService
     }
 
     /// <summary>
-    /// The picture half of an offline copy's arguments. A null height keeps the source size (the TV copy); the filter then only forces 8-bit,
-    /// or, for an HDR source, tones it down at the source's own height.
+    /// The ffmpeg arguments for one piece of a film copy (mobile versions spec D9): <paramref name="lengthSeconds"/> of the film from
+    /// <paramref name="startSeconds"/>, converted exactly as the whole copy would be, into a part file that is joined to the others later. A piece
+    /// starts on a keyframe and the pieces are a multiple of <see cref="KeyframeSeconds"/> long, so the joined copy keeps the same two-second
+    /// beat. Side subtitle files are not part of a piece (<see cref="BuildSideSubtitleArguments"/> writes them once for the whole film).
     /// </summary>
-    private static string VideoArguments(string encoder, MediaProbeResult? probe, int? height, int crf, int videoBitrateKbps)
+    internal static string BuildFilmPieceArguments(
+        string inputPath, string partPath, string profileKey, double startSeconds, double lengthSeconds,
+        MediaProbeResult? probe, string encoder, EncodeLanguages languages)
+    {
+        var film = FilmProfileFor(EncodeProfiles.Normalize(profileKey))
+            ?? throw new ArgumentException($"'{profileKey}' is not a film profile.", nameof(profileKey));
+        var plan = EncodeTrackSelector.Plan(probe, languages);
+        var burned = plan.BurnedSubtitleStreamIndex;
+        var video = VideoArguments(encoder, probe, film.Height, film.Crf, film.VideoKbps, burned, film);
+        var videoMap = burned is null ? "-map 0:v:0? " : string.Empty;
+        var audioMap = plan.AudioIndex is { } audio ? $"-map 0:a:{audio}" : "-map 0:a:0?";
+        var start = startSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        var length = lengthSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        return $"-y -ss {start} -t {length} -i {Quote(inputPath)} {videoMap}{audioMap} {video} -c:a aac -ac 2 -b:a {film.AudioKbps}k -sn -dn -f mp4 {Quote(partPath)}";
+    }
+
+    /// <summary>
+    /// The ffmpeg arguments that write the text subtitles a film copy keeps as small WebVTT files beside <paramref name="copyPath"/>, in one run
+    /// over the whole film; null when the film has none to keep.
+    /// </summary>
+    internal static string? BuildSideSubtitleArguments(string inputPath, string copyPath, MediaProbeResult? probe, EncodeLanguages languages)
+    {
+        var plan = EncodeTrackSelector.Plan(probe, languages);
+        if (plan.SideSubtitles.Count == 0)
+        {
+            return null;
+        }
+
+        var outputs = string.Concat(plan.SideSubtitles.Select(subtitle =>
+            $" -map 0:{subtitle.StreamIndex} -c:s webvtt -f webvtt {Quote(SideSubtitlePath(copyPath, subtitle.Language))}"));
+        return $"-y -i {Quote(inputPath)}{outputs}";
+    }
+
+    private static string BuildFilmArguments(string input, string output, string outputPath, FilmProfile film, MediaProbeResult? probe, string encoder, EncodeLanguages languages)
+    {
+        var plan = EncodeTrackSelector.Plan(probe, languages);
+        var burned = plan.BurnedSubtitleStreamIndex;
+        var video = VideoArguments(encoder, probe, film.Height, film.Crf, film.VideoKbps, burned, film);
+
+        // A burned-in picture is mapped from the filter graph; otherwise the first picture. Exactly one audio track, whichever way it was chosen.
+        var videoMap = burned is null ? "-map 0:v:0? " : string.Empty;
+        var audioMap = plan.AudioIndex is { } audio ? $"-map 0:a:{audio}" : "-map 0:a:0?";
+
+        // No subtitle stream is copied into the mp4 (-sn); the text ones are written as their own small files by the same run.
+        var sideFiles = string.Concat(plan.SideSubtitles.Select(subtitle =>
+            $" -map 0:{subtitle.StreamIndex} -c:s webvtt -f webvtt {Quote(SideSubtitlePath(outputPath, subtitle.Language))}"));
+
+        return $"-y -i {input} {videoMap}{audioMap} {video} -c:a aac -ac 2 -b:a {film.AudioKbps}k -sn -dn -movflags +faststart {output}{sideFiles}";
+    }
+
+    /// <summary>
+    /// The picture half of an offline copy's arguments. A null height keeps the source size (the TV copy); the filter then only forces 8-bit,
+    /// or, for an HDR source, tones it down at the source's own height. A film copy also caps the bitrate for streaming and forces a keyframe
+    /// every <see cref="KeyframeSeconds"/> seconds; a picture subtitle to burn in is laid over the picture before it is scaled and tone-mapped.
+    /// </summary>
+    private static string VideoArguments(string encoder, MediaProbeResult? probe, int? height, int crf, int videoBitrateKbps, int? burnSubtitleStream = null, FilmProfile? film = null)
     {
         var transfer = probe?.ColorTransfer?.Trim().ToLowerInvariant();
         var hdr = PlaybackChoiceRules.IsHdr(probe);
         var filterHeight = height ?? (hdr && probe?.Height is > 0 and var sourceHeight ? sourceHeight : (int?)null);
         var filter = filterHeight is { } h ? AdaptiveHlsService.BuildVideoFilter(h, transfer) : "format=yuv420p";
+        var h264Profile = film?.H264Profile ?? "main";
 
-        var arguments = encoder == "libx264"
-            ? $"-c:v libx264 -preset veryfast -crf {crf} -vf {filter}"
-            : $"-c:v {encoder} -b:v {videoBitrateKbps}k -maxrate {videoBitrateKbps}k -bufsize {videoBitrateKbps * 2}k -profile:v main -vf {filter}";
+        var picture = burnSubtitleStream is { } subtitle
+            ? $"-filter_complex \"[0:v:0][0:{subtitle}]overlay[burned];[burned]{filter}[v]\" -map \"[v]\""
+            : $"-vf {filter}";
+
+        string arguments;
+        if (encoder == "libx264")
+        {
+            var cap = film is null ? string.Empty : $" -maxrate {videoBitrateKbps}k -bufsize {videoBitrateKbps * 2}k -profile:v {h264Profile}";
+            var keyframes = film is null ? string.Empty : $" -force_key_frames \"expr:gte(t,n_forced*{KeyframeSeconds})\" -sc_threshold 0";
+            arguments = $"-c:v libx264 -preset veryfast -crf {crf}{cap}{keyframes} {picture}";
+        }
+        else
+        {
+            var keyframes = film is null ? string.Empty : $" -force_key_frames \"expr:gte(t,n_forced*{KeyframeSeconds})\"";
+            arguments = $"-c:v {encoder} -b:v {videoBitrateKbps}k -maxrate {videoBitrateKbps}k -bufsize {videoBitrateKbps * 2}k -profile:v {h264Profile}{keyframes} {picture}";
+        }
+
         return hdr && filterHeight is not null
             ? $"{arguments} -color_primaries bt709 -color_trc bt709 -colorspace bt709"
             : arguments;
     }
 
-    private static EncodeOutputMetadata MetadataFor(string profileKey, string outputPath) => profileKey.ToLowerInvariant() switch
+    private static EncodeOutputMetadata MetadataFor(string profileKey, string outputPath) => EncodeProfiles.Normalize(profileKey) switch
     {
-        "mobile-small" => new("Mobile small", "mp4", "h264", "aac", null, 540, null),
-        "mobile-standard" => new("Mobile standard", "mp4", "h264", "aac", null, 720, null),
+        EncodeProfiles.Mobile => new("Mobile", "mp4", "h264", "aac", null, MobileProfile.Height, null),
+        EncodeProfiles.High => new("High", "mp4", "h264", "aac", null, HighProfile.Height, null),
         "audio-mobile" => new("Audio mobile", "m4a", null, "aac", null, null, 96),
         "tv-adaptive-hls" => new("TV adaptive HLS", "hls", "h264", "aac", null, null, null),
         _ => new(profileKey, Path.GetExtension(outputPath).TrimStart('.'), "h264", "aac", null, null, null),

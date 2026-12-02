@@ -126,7 +126,7 @@ public sealed class SettingsConfigContractMapperTests
         {
             HardwareAcceleration = "nvenc",
             MaxConcurrentTranscodes = 3,
-            DefaultMobileProfile = "mobile-standard",
+            DefaultMobileProfile = "mobile",
         };
         var pipelines = new StoragePipelineConfiguration
         {

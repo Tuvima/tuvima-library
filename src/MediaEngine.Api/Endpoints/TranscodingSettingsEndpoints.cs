@@ -49,7 +49,7 @@ public static class TranscodingSettingsEndpoints
                 ? ".data/variants"
                 : settings.VariantCachePath.Trim();
             settings.DefaultMobileProfile = string.IsNullOrWhiteSpace(settings.DefaultMobileProfile)
-                ? settings.QualityProfiles.FirstOrDefault()?.Name ?? "mobile-small"
+                ? settings.QualityProfiles.FirstOrDefault()?.Name ?? "mobile"
                 : settings.DefaultMobileProfile.Trim();
             settings.AdaptiveHls.ProfileName = string.IsNullOrWhiteSpace(settings.AdaptiveHls.ProfileName)
                 ? "tv-adaptive-hls"
