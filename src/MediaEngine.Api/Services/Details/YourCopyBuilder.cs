@@ -156,7 +156,7 @@ internal static class YourCopyBuilder
         }
 
         AddIfKnown(chips, resolution);
-        AddIfKnown(chips, hdr is "HDR10" or "HLG" ? hdr : null);
+        AddIfKnown(chips, hdr is not null and not HdrFormats.Sdr ? hdr : null);
         AddIfKnown(chips, codec);
         AddIfKnown(chips, audio);
         AddIfKnown(chips, container);
@@ -511,14 +511,8 @@ internal static class YourCopyBuilder
         var other => other.ToUpperInvariant(),
     };
 
-    // SDR, HDR10 or HLG from the stored transfer characteristic; null when the file does not say.
-    private static string? HdrLabel(MediaProbeResult? probe) => probe?.ColorTransfer?.Trim().ToLowerInvariant() switch
-    {
-        "smpte2084" => "HDR10",
-        "arib-std-b67" => "HLG",
-        "bt709" or "smpte170m" or "bt470bg" or "bt470m" or "smpte240m" or "bt2020-10" or "bt2020-12" or "iec61966-2-1" or "iec61966-2-4" or "srgb" => "SDR",
-        _ => null,
-    };
+    // SDR, HDR10, HDR10+, HLG or Dolby Vision from the stored picture range (older facts: their transfer characteristic); null when the file does not say.
+    private static string? HdrLabel(MediaProbeResult? probe) => MediaFormatDetection.HdrFormatOf(probe);
 
     private static string? AudioCodecLabel(string? codec) => NormalizeCodec(codec) switch
     {
@@ -537,8 +531,11 @@ internal static class YourCopyBuilder
         var other => other.ToUpperInvariant(),
     };
 
-    // "AAC 5.1": the codec and its channel layout read as one word group, not as two facts.
-    private static string? AudioChip(MediaProbeResult? probe) => Spaced(AudioCodecLabel(probe?.AudioCodec), ChannelLayout(probe?.Channels));
+    // "AAC 5.1": the codec and its channel layout read as one word group, not as two facts. A sound format with its own name ("Dolby Atmos", "DTS:X")
+    // stands in for the codec, and the file's own layout ("7.1.4") for the count.
+    private static string? AudioChip(MediaProbeResult? probe) =>
+        Spaced(string.IsNullOrWhiteSpace(probe?.AudioFormat) ? AudioCodecLabel(probe?.AudioCodec) : probe.AudioFormat,
+            string.IsNullOrWhiteSpace(probe?.AudioChannelLayout) ? ChannelLayout(probe?.Channels) : probe.AudioChannelLayout);
 
     private static string? FirstAudioLanguage(MediaProbeResult? probe) =>
         probe?.AudioStreams.FirstOrDefault()?.Language ?? probe?.AudioLanguage;

@@ -126,8 +126,14 @@ public sealed record PlaybackTechnicalInfoDto
 
     public long? FileSizeBytes { get; init; }
 
-    /// <summary>"SDR", "HDR10" or "HLG"; null when the file's transfer characteristic is not known.</summary>
+    /// <summary>"SDR", "HDR10", "HDR10+", "HLG" or "Dolby Vision"; null when the file's picture range is not known.</summary>
     public string? ColorFormat { get; init; }
+
+    /// <summary>The sound format's own name when it has one ("Dolby Atmos", "DTS:X", "DTS-HD Master Audio", "Dolby TrueHD", "Dolby Digital Plus"); null otherwise.</summary>
+    public string? AudioFormat { get; init; }
+
+    /// <summary>The sound's channel layout as a number group ("2.0", "5.1", "7.1", "7.1.4"); null when the file does not say.</summary>
+    public string? ChannelLayout { get; init; }
 
     /// <summary>The video stream's profile as ffprobe names it (for example "Main 10" or "High"); null when not known.</summary>
     public string? VideoProfile { get; init; }

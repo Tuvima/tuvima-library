@@ -205,7 +205,7 @@ public sealed class PlaybackCapabilitiesService
             decision = PlaybackLadder.Decide(new PlaybackLadderInput(
                 extension, profile, probe, forceStreamableCopy, networkCap is not null || hdrOffReason is not null,
                 networkCap is not null ? conversionReason : hdrOffReason, learnedMinimum, tenBitCodecs,
-                choices.StereoOnly, streamableCopyReason));
+                choices.StereoOnly, streamableCopyReason, negotiatedCapabilities?.MaxAudioChannels));
             recommendedDelivery = decision.Rung == PlaybackRungs.Direct ? PlaybackDeliveryModes.DirectStream : PlaybackDeliveryModes.Hls;
         }
 
@@ -216,7 +216,7 @@ public sealed class PlaybackCapabilitiesService
         if (burn is not null && isVideoFile)
         {
             decision = new PlaybackDecision(PlaybackRungs.EncodePicture, "A picture subtitle was chosen, so it is burned into the video", false,
-                decision?.CopyAudioCodecs ?? [], "burn-subtitle");
+                decision?.CopyAudioCodecs ?? [], "burn-subtitle", decision?.AudioConversionPlan);
             recommendedDelivery = PlaybackDeliveryModes.Hls;
             conversionReason = "A picture subtitle was chosen, so it is burned into the video";
         }
@@ -928,7 +928,9 @@ public sealed class PlaybackCapabilitiesService
             Channels = probe?.Channels is > 0 ? probe.Channels : null,
             FileName = FileNameOnly(filePath),
             FileSizeBytes = probe?.FileSizeBytes is > 0 ? probe.FileSizeBytes : null,
-            ColorFormat = ColorFormatFor(probe?.ColorTransfer),
+            ColorFormat = MediaFormatDetection.HdrFormatOf(probe),
+            AudioFormat = string.IsNullOrWhiteSpace(probe?.AudioFormat) ? null : probe.AudioFormat,
+            ChannelLayout = string.IsNullOrWhiteSpace(probe?.AudioChannelLayout) ? null : probe.AudioChannelLayout,
             VideoProfile = string.IsNullOrWhiteSpace(probe?.VideoProfile) ? null : probe.VideoProfile.Trim(),
         };
     }
@@ -952,14 +954,8 @@ public sealed class PlaybackCapabilitiesService
         return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 
-    /// <summary>SDR, HDR10 or HLG from the video stream's transfer characteristic; null when it is missing or not one the player can name.</summary>
-    internal static string? ColorFormatFor(string? colorTransfer) => colorTransfer?.Trim().ToLowerInvariant() switch
-    {
-        "smpte2084" => "HDR10",
-        "arib-std-b67" => "HLG",
-        "bt709" or "smpte170m" or "bt470bg" or "bt470m" or "smpte240m" or "bt2020-10" or "bt2020-12" or "iec61966-2-1" or "iec61966-2-4" or "srgb" => "SDR",
-        _ => null,
-    };
+    /// <summary>SDR, HDR10 or HLG from the video stream's transfer characteristic; null when it is missing or not one the player can name. Dolby Vision and HDR10+ need the stream's side data and come from the stored range.</summary>
+    internal static string? ColorFormatFor(string? colorTransfer) => MediaFormatDetection.ClassifyHdr(colorTransfer, hasDolbyVision: false, hasHdr10Plus: false);
 
     private async Task<(IReadOnlyList<PlaybackSubtitleTrackDto> Tracks, bool Preparing)> BuildSubtitleTracksAsync(
         Guid assetId,
