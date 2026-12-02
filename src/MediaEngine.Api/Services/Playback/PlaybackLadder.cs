@@ -305,7 +305,12 @@ public static class PlaybackLadder
                 copyAudio);
         }
 
-        if (containerOk && pictureOk && audioOk && !input.ForceStreamableCopy)
+        // HEVC in an MP4 that carries the "hev1" label shows sound with no picture in Apple players, which only accept "hvc1" (issue 1507).
+        // A repackage writes the label they accept, so such a file is never sent as it is. Files not inspected for the label are unaffected.
+        var labelOk = !(video == "hevc" && container is "mp4" or "m4v" or "mov"
+            && string.Equals(input.Probe?.VideoCodecTag, "hev1", StringComparison.OrdinalIgnoreCase));
+
+        if (containerOk && pictureOk && audioOk && labelOk && !input.ForceStreamableCopy)
         {
             return new PlaybackDecision(PlaybackRungs.Direct, "The file already plays in this player", CopyVideo: false, [], "plays-as-it-is");
         }
@@ -320,8 +325,11 @@ public static class PlaybackLadder
             {
                 var why = input.ForceStreamableCopy && containerOk
                     ? input.StreamableCopyReason ?? "An alternate audio track needs a streamable copy"
-                    : $"{container.ToUpperInvariant()} is not a {player} container";
-                return new PlaybackDecision(PlaybackRungs.Repackage, why, CopyVideo: true, copyAudio, input.ForceStreamableCopy && containerOk ? "alternate-audio-track" : "container-not-supported");
+                    : containerOk && !labelOk
+                        ? "The picture's HEVC label (hev1) is not accepted by every player"
+                        : $"{container.ToUpperInvariant()} is not a {player} container";
+                return new PlaybackDecision(PlaybackRungs.Repackage, why, CopyVideo: true, copyAudio,
+                    input.ForceStreamableCopy && containerOk ? "alternate-audio-track" : containerOk && !labelOk ? "picture-label" : "container-not-supported");
             }
 
             return new PlaybackDecision(
