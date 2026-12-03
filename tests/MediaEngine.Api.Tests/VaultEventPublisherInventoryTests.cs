@@ -70,6 +70,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
         ["src/MediaEngine.Application/ItemCanonical/ItemCanonicalApplyService.cs"] = "Applying a canonical candidate (moved out of ItemCanonicalEndpoints.cs, WP19); events carry ids that the audience and the outbox classify.",
         ["src/MediaEngine.Application/ItemCanonical/ItemWikidataMatchService.cs"] = "Replacing a Wikidata match (moved out of ItemCanonicalEndpoints.cs, WP19); events carry ids that the audience and the outbox classify.",
         ["src/MediaEngine.Api/Services/Matching/RetailMatchWriter.cs"] = "The retail-match write shared by the editor action and the edit session; its event carries ids that the audience and the outbox classify.",
+        ["src/MediaEngine.Application/EditSession/EditSessionService.cs"] = "Announces what Save changes saved, one message per item with its id; the audience classifies the id (a Vault title by any of its files) and the producer drops a Vault library's event before it is stored.",
         ["src/MediaEngine.Application/Metadata/MetadataClaimLockService.cs"] = "Locking a metadata field (moved out of MetadataEndpoints.cs, WP19); its event carries ids that the audience and the outbox classify.",
         ["src/MediaEngine.Api/Endpoints/ReviewEndpoints.cs"] = "Review actions; Vault items answer not found before any event.",
         ["src/MediaEngine.Api/DependencyInjection/EngineHostExtensions.cs"] = "Registration only.",

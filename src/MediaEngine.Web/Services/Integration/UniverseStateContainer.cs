@@ -145,6 +145,12 @@ public sealed class UniverseStateContainer : IDisposable
     public event Action? OnStateChanged;
     public event Action<MediaAddedEvent>? MediaAddedReceived;
 
+    /// <summary>
+    /// Raised when a person saved a change by hand (Save changes in the editor, a lock, a preference), here or in another window.
+    /// Enrichment messages never raise it: they arrive by the hundred during ingestion. Runs on a SignalR thread.
+    /// </summary>
+    public event Action<MetadataHarvestedEvent>? ManualMetadataSavedReceived;
+
     /// <summary>Raised with each live ingestion snapshot the Engine publishes (the Engine's counting, shown as-is).</summary>
     public event Action<IngestionQueueProgressDto>? IngestionQueueProgressReceived;
 
@@ -361,6 +367,10 @@ public sealed class UniverseStateContainer : IDisposable
             $"Metadata updated by {ev.ProviderName}",
             $"Fields enriched: {fields}"));
         Invalidate(requiresSnapshotRefresh: false);
+        if (string.Equals(ev.ProviderName, MetadataHarvestedEvent.ManualProviderName, StringComparison.Ordinal))
+        {
+            ManualMetadataSavedReceived?.Invoke(ev);
+        }
     }
 
     public void PushProviderActivity(ProviderActivityEvent ev)

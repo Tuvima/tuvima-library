@@ -124,20 +124,36 @@ public sealed class ApplicationEventProjectionPublisher(
         ApplicationEventResourceProvenance? provenance = null)
     {
         provenance ??= await ResolveAsync(assetId, ct).ConfigureAwait(false);
-        return provenance is null ? null : Draft(type, "media-asset", assetId.ToString("D"), at,
+        if (provenance is null)
+        {
+            // A removed file is gone from the data store by the time its message arrives, so only the other kinds say it was not placed.
+            return type == "library.item_removed" ? null : NotPlaced(type, assetId);
+        }
+
+        return Draft(type, "media-asset", assetId.ToString("D"), at,
             new { action, media_type = mediaType, work_id = workId }, provenance);
     }
 
     private async Task<ApplicationEventDraft?> MetadataDraftAsync(Guid entityId, string provider, IReadOnlyList<string> fields, DateTimeOffset at, CancellationToken ct, int? stage = null)
     {
         var provenance = await ResolveAsync(entityId, ct).ConfigureAwait(false);
-        return provenance is null ? null : Draft("metadata.updated", "media-asset", entityId.ToString("D"), at, new { provider, updated_fields = fields, stage }, provenance);
+        return provenance is null ? NotPlaced("metadata.updated", entityId) : Draft("metadata.updated", "media-asset", entityId.ToString("D"), at, new { provider, updated_fields = fields, stage }, provenance);
     }
 
     private async Task<ApplicationEventDraft?> ReviewDraftAsync(Guid reviewId, Guid entityId, string trigger, DateTimeOffset at, CancellationToken ct)
     {
         var provenance = await ResolveAsync(entityId, ct).ConfigureAwait(false);
-        return provenance is null ? null : Draft("metadata.review_required", "review-item", reviewId.ToString("D"), at, new { entity_id = entityId, trigger }, provenance);
+        return provenance is null ? NotPlaced("metadata.review_required", entityId) : Draft("metadata.review_required", "review-item", reviewId.ToString("D"), at, new { entity_id = entityId, trigger }, provenance);
+    }
+
+    // No library could be found for the item, so no event can be recorded for it (an event always says which library it came from).
+    // That is never silent: an item an app should have heard about is named in the Engine log.
+    private ApplicationEventDraft? NotPlaced(string eventType, Guid entityId)
+    {
+        logger.LogWarning(
+            "No library could be found for item {ItemId}, so the {EventType} event was not recorded for apps and webhooks",
+            entityId.ToString("D"), eventType);
+        return null;
     }
 
     private Task<ApplicationEventResourceProvenance?> ResolveAsync(Guid entityId, CancellationToken ct)
