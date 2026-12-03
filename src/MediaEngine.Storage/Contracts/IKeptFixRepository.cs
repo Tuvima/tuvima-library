@@ -49,14 +49,24 @@ public interface IKeptFixRepository
     /// <summary>Every deferred fix whose file is now in the Library, oldest first, to be tried again.</summary>
     Task<IReadOnlyList<DeferredKeptFix>> ListDeferredAsync(CancellationToken ct = default);
 
-    /// <summary>Counts one more try made after the file's identity work settled, and returns how many have been made.</summary>
-    Task<int> NoteSettledTryAsync(string fingerprint, KeptFixKind kind, CancellationToken ct = default);
+    /// <summary>
+    /// Records that a deferred fix was tried now (so the retry visits the fix tried longest ago first and none is starved). When
+    /// <paramref name="settled"/> is true the try was made after all identity work had finished, and counts towards giving up. Returns how many
+    /// such tries have been made.
+    /// </summary>
+    Task<int> NoteTryAsync(string fingerprint, KeptFixKind kind, bool settled, CancellationToken ct = default);
 
     /// <summary>
-    /// True when the file's identity work has finished: it has no identity job still waiting or running (the quick and the Universe pass
-    /// alike). A file with no identity job at all has settled.
+    /// True when this file's identity work has finished: it has an identity job and none is still waiting or running. A file with no job yet is
+    /// not settled (its job is about to be created), unless the fix was put off at <paramref name="deferredAt"/> long ago and no job ever came.
     /// </summary>
-    Task<bool> IsIdentitySettledAsync(Guid assetId, CancellationToken ct = default);
+    Task<bool> IsFileIdentitySettledAsync(Guid assetId, DateTimeOffset deferredAt, CancellationToken ct = default);
+
+    /// <summary>
+    /// True when no identity job is waiting or running anywhere in the Library. What a fix names (a Series, a show, a title) can be built by
+    /// the hydration of any file, so a fix is given up on only when all of them have finished.
+    /// </summary>
+    Task<bool> IsLibraryIdentitySettledAsync(CancellationToken ct = default);
 
     /// <summary>Adds to the counters of the latest restore (no restore row means nothing to count against, and nothing is written).</summary>
     Task AddRestoreCountsAsync(int applied, int sentToReview, CancellationToken ct = default);

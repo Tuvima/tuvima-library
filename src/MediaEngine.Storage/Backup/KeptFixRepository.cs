@@ -222,7 +222,7 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
             SELECT k.fingerprint AS Fingerprint, k.kind AS Kind, k.fix_json AS Json, k.deferred_at AS DeferredAt, k.settled_tries AS SettledTries, ma.id AS AssetId
             FROM kept_fixes k JOIN media_assets ma ON ma.content_hash = k.fingerprint
             WHERE k.deferred_at IS NOT NULL
-            ORDER BY k.deferred_at, k.fingerprint, k.kind
+            ORDER BY COALESCE(k.last_tried_at, k.deferred_at), k.fingerprint, k.kind
             LIMIT 200;
             """,
             cancellationToken: ct)).ToList();
@@ -247,7 +247,7 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
     }
 
     /// <inheritdoc/>
-    public Task<int> NoteSettledTryAsync(string fingerprint, KeptFixKind kind, CancellationToken ct = default)
+    public Task<int> NoteTryAsync(string fingerprint, KeptFixKind kind, bool settled, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(fingerprint);
         ct.ThrowIfCancellationRequested();
@@ -256,8 +256,8 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
         var key = fingerprint.Trim().ToLowerInvariant();
         var name = KeptFixJson.KindName(kind);
         connection.Execute(new CommandDefinition(
-            "UPDATE kept_fixes SET settled_tries = settled_tries + 1 WHERE fingerprint = @key AND kind = @name;",
-            new { key, name },
+            "UPDATE kept_fixes SET last_tried_at = @now, settled_tries = settled_tries + @settled WHERE fingerprint = @key AND kind = @name;",
+            new { now = DateTimeOffset.UtcNow.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), settled = settled ? 1 : 0, key, name },
             cancellationToken: ct));
         return Task.FromResult(connection.ExecuteScalar<int>(new CommandDefinition(
             "SELECT COALESCE((SELECT settled_tries FROM kept_fixes WHERE fingerprint = @key AND kind = @name), 0);",
@@ -265,21 +265,41 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
             cancellationToken: ct)));
     }
 
+    /// <summary>How long a file with no identity job at all is waited for before it is treated as settled (its job was never created).</summary>
+    private static readonly TimeSpan NoJobGrace = TimeSpan.FromMinutes(10);
+
     /// <inheritdoc/>
-    public Task<bool> IsIdentitySettledAsync(Guid assetId, CancellationToken ct = default)
+    public Task<bool> IsFileIdentitySettledAsync(Guid assetId, DateTimeOffset deferredAt, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
 
         // The same finished states the job store uses (IdentityJobRepository): anything else is still waiting or running.
         using var connection = db.CreateConnection();
-        var unfinished = connection.ExecuteScalar<int>(new CommandDefinition(
+        var jobs = connection.QuerySingle<(int Total, int Unfinished)>(new CommandDefinition(
             """
-            SELECT COUNT(*) FROM identity_jobs
-            WHERE entity_id = @asset AND state NOT IN ('Ready', 'ReadyWithoutUniverse', 'Failed', 'RetailNoMatch', 'QidNoMatch', 'QidNeedsReview');
+            SELECT COUNT(*) AS Total,
+                   COALESCE(SUM(CASE WHEN state NOT IN ('Ready', 'ReadyWithoutUniverse', 'Failed', 'RetailNoMatch', 'QidNoMatch', 'QidNeedsReview') THEN 1 ELSE 0 END), 0) AS Unfinished
+            FROM identity_jobs WHERE entity_id = @asset;
             """,
             new { asset = GuidSql.ToBlob(assetId) },
             cancellationToken: ct));
-        return Task.FromResult(unfinished == 0);
+
+        // No job yet is not settled: the job is created just after the fix is put off. Only a file that never got one is let go after a while.
+        var settled = jobs.Total == 0 ? DateTimeOffset.UtcNow - deferredAt >= NoJobGrace : jobs.Unfinished == 0;
+        return Task.FromResult(settled);
+    }
+
+    /// <inheritdoc/>
+    public Task<bool> IsLibraryIdentitySettledAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        // Same count as IdentityJobRepository.CountActiveAsync: every job anywhere that is not in a finished state.
+        using var connection = db.CreateConnection();
+        var active = connection.ExecuteScalar<int>(new CommandDefinition(
+            "SELECT COUNT(*) FROM identity_jobs WHERE state NOT IN ('Ready', 'ReadyWithoutUniverse', 'Failed', 'RetailNoMatch', 'QidNoMatch', 'QidNeedsReview');",
+            cancellationToken: ct));
+        return Task.FromResult(active == 0);
     }
 
     private sealed class DeferredRow

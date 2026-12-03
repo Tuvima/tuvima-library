@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Domain.Constants;
+using MediaEngine.Domain.Entities;
 using MediaEngine.Ingestion.Pipeline;
 using MediaEngine.Ingestion.Tests.Helpers;
 using MediaEngine.Storage;
@@ -156,8 +157,13 @@ public sealed class KeptFixApplierTests : IDisposable
         var target = RestoreOntoEmptyLibrary(source);
         var destination = target.AddMovie("Home", qid: "Q777", hash: Hash('e'));
         var guess = target.AddMovie("Moved", qid: null, hash: Hash('d'));
+        target.AddIdentityJob(guess.Asset, "Ready");
+        var applier = target.Applier();
 
-        var outcome = await target.Applier().ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+        // The move waits for the file's identity work to settle (moving an edition under a running pipeline would race its workers).
+        var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), identified);
+        var outcome = await applier.RetryAsync();
 
         Assert.Equal(1, outcome.Applied);
         Assert.Equal(1, target.Scalar("SELECT COUNT(*) FROM editions WHERE id = @edition AND work_id = @work", new { edition = guess.Edition, work = destination.Work }));
@@ -266,6 +272,7 @@ public sealed class KeptFixApplierTests : IDisposable
             new { asset = moved.Asset, sourceWork = moved.Work, home = home.Work, edition = moved.Edition });
         var target = RestoreOntoEmptyLibrary(source);
         var guess = target.AddMovie("Moved", qid: null, hash: Hash('d')); // the title it was moved to does not exist here yet
+        target.AddIdentityJob(guess.Asset, "Ready");
         var applier = target.Applier();
 
         var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
@@ -389,7 +396,11 @@ public sealed class KeptFixApplierTests : IDisposable
         var guess = target.AddMovie("Moved", qid: null, hash: Hash('d'));
         target.Run("INSERT INTO media_assets (id, edition_id, content_hash, file_path_root) VALUES (@asset, @edition, @hash, '/media/extra.mkv')", new { asset = GuidSql.ToBlob(Guid.NewGuid()), edition = guess.Edition, hash = Hash('9') });
 
-        var outcome = await target.Applier().ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+        target.AddIdentityJob(guess.Asset, "Ready");
+        var applier = target.Applier();
+        await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+
+        var outcome = await applier.RetryAsync();
 
         Assert.Equal(new KeptFixOutcome(0, 0, 1), outcome);
         var review = Assert.Single(await new ReviewQueueRepository(target.Connection).GetByEntityAsync(Id(guess.Asset)));
@@ -470,6 +481,176 @@ public sealed class KeptFixApplierTests : IDisposable
     }
 
     [Fact]
+    public async Task AMoveTargetBuiltByALaterFilesHydration_IsNotLostWhileOtherIdentityJobsAreStillRunning()
+    {
+        var target = RestoreOntoEmptyLibrary(MovedEditionSource());
+        var guess = target.AddMovie("Moved", qid: null, hash: Hash('d'));
+        target.AddIdentityJob(guess.Asset, "Ready"); // this file is done...
+        var later = target.AddMovie("Another file", qid: null, hash: Hash('2'));
+        target.AddIdentityJob(later.Asset, "Queued"); // ...but another file is still to be identified, and its hydration may build the title
+        var applier = target.Applier();
+        await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+
+        for (var attempt = 0; attempt < KeptFixApplier.MaxSettledTries + 2; attempt++)
+        {
+            Assert.Equal(new KeptFixOutcome(0, 1, 0), await applier.RetryAsync());
+        }
+
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM review_queue"));
+        Assert.Equal(0, target.Scalar("SELECT settled_tries FROM kept_fixes")); // no try counts while any identity job is unfinished
+
+        var destination = target.AddMovie("Home", qid: "Q777", hash: Hash('1')); // the other file's hydration built it
+        var after = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(1, 0, 0), after);
+        Assert.Equal(1, target.Scalar("SELECT COUNT(*) FROM editions WHERE id = @edition AND work_id = @work", new { edition = guess.Edition, work = destination.Work }));
+    }
+
+    [Fact]
+    public async Task AMovedEdition_IsNotMadeWhileTheFilesOwnIdentityWorkIsStillRunning()
+    {
+        var target = RestoreOntoEmptyLibrary(MovedEditionSource());
+        var destination = target.AddMovie("Home", qid: "Q777", hash: Hash('1'));
+        var guess = target.AddMovie("Moved", qid: null, hash: Hash('d'));
+        target.AddIdentityJob(guess.Asset, "Hydrating");
+        var applier = target.Applier();
+
+        var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+        var whileRunning = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), identified);
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), whileRunning);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM editions WHERE id = @edition AND work_id = @work", new { edition = guess.Edition, work = destination.Work }));
+
+        target.Run("UPDATE identity_jobs SET state = 'Ready'");
+        var settled = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(1, 0, 0), settled);
+        Assert.Equal(1, target.Scalar("SELECT COUNT(*) FROM editions WHERE id = @edition AND work_id = @work", new { edition = guess.Edition, work = destination.Work }));
+    }
+
+    [Fact]
+    public async Task AMatchMadeForAMovedToTitle_WaitsForTheMove_AndIsAppliedToThatTitleAfterIt()
+    {
+        var target = RestoreOntoEmptyLibrary(MovedEditionSource(homeMatchLocked: true));
+        var destination = target.AddMovie("Home", qid: "Q777", hash: Hash('1'));
+        var guess = target.AddMovie("Moved", qid: null, hash: Hash('d'));
+        target.AddIdentityJob(guess.Asset, "Ready");
+        var applier = target.Applier();
+
+        var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+
+        Assert.Equal(new KeptFixOutcome(0, 2, 0), identified); // the move and the match made for the title it was moved to
+        Assert.Equal(0, target.Scalar("SELECT wikidata_match_locked FROM works WHERE id = @work", new { work = guess.Work }));
+
+        var after = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(2, 0, 0), after);
+        Assert.Equal(1, target.Scalar("SELECT wikidata_match_locked FROM works WHERE id = @work", new { work = destination.Work }));
+        Assert.Equal(0, target.Scalar("SELECT wikidata_match_locked FROM works WHERE id = @work", new { work = guess.Work })); // not the title it left
+    }
+
+    [Fact]
+    public async Task AMoveThatIsGivenUp_TakesTheMatchMadeForItsTitleWithIt_SoItIsNotAppliedToTheWrongTitle()
+    {
+        var target = RestoreOntoEmptyLibrary(MovedEditionSource(homeMatchLocked: true));
+        var guess = target.AddMovie("Moved", qid: null, hash: Hash('d')); // the title it was moved to never appears
+        target.AddIdentityJob(guess.Asset, "Ready");
+        var applier = target.Applier();
+        await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+        for (var attempt = 1; attempt < KeptFixApplier.MaxSettledTries; attempt++)
+        {
+            Assert.Equal(new KeptFixOutcome(0, 2, 0), await applier.RetryAsync());
+        }
+
+        var last = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(0, 0, 2), last);
+        Assert.Equal(0, target.Scalar("SELECT wikidata_match_locked FROM works WHERE id = @work", new { work = guess.Work }));
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes WHERE fingerprint = @hash", new { hash = Hash('d') }));
+        var review = Assert.Single(await new ReviewQueueRepository(target.Connection).GetByEntityAsync(Id(guess.Asset)));
+        Assert.Equal("The title you had moved this file to is not in your Library, so it needs another look.", review.Detail);
+    }
+
+    [Fact]
+    public async Task AFixThatErrors_IsPutOffAndKept_AndGivenUpOnByTheSameRule()
+    {
+        var source = NewLibrary();
+        var sourceShow = source.AddWork("TV", "Q900", "parent", null, null);
+        var sourceSeason = source.AddWork("TV", null, "parent", sourceShow, 1);
+        var sourceOne = source.AddWork("TV", null, "child", sourceSeason, 1);
+        var sourceFile = source.AddFile(sourceOne, Hash('c'), "/tv/one.mkv");
+        source.Run("INSERT INTO media_asset_coverage (asset_id, work_id, position, start_seconds, end_seconds, source) VALUES (@a, @w, 1, 0.0, 1400.25, 'manual')", new { a = sourceFile.Asset, w = sourceOne });
+        var target = RestoreOntoEmptyLibrary(source);
+        var show = target.AddWork("TV", "Q900", "parent", null, null);
+        var season = target.AddWork("TV", null, "parent", show, 1);
+        target.AddWork("TV", null, "child", season, 1);
+        var guess = target.AddMovie("One", qid: null, hash: Hash('c'));
+        target.AddIdentityJob(guess.Asset, "Ready");
+        target.Run("DROP TABLE media_asset_coverage"); // writing the coverage will now fail
+        var applier = target.Applier();
+
+        var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('c'), CancellationToken.None);
+
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), identified);
+        Assert.Equal(1, target.Scalar("SELECT COUNT(*) FROM kept_fixes WHERE deferred_at IS NOT NULL")); // kept, and so kept in the next backup
+        for (var attempt = 1; attempt < KeptFixApplier.MaxSettledTries; attempt++)
+        {
+            Assert.Equal(new KeptFixOutcome(0, 1, 0), await applier.RetryAsync());
+        }
+
+        var last = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(0, 0, 1), last);
+        var review = Assert.Single(await new ReviewQueueRepository(target.Connection).GetByEntityAsync(Id(guess.Asset)));
+        Assert.Equal("A change you had made to this file could not be put back, so it needs another look.", review.Detail);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
+    }
+
+    [Fact]
+    public async Task AFileWithNoIdentityJobYet_IsNotGivenUpOn_BecauseItsJobIsAboutToBeCreated()
+    {
+        var source = NewLibrary();
+        var series = source.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup");
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('b'), seriesLockedTo: series);
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddMovie("Dune", qid: "Q111", hash: Hash('b')); // the fix is put off just before its job is created
+        var applier = target.Applier();
+        await applier.ApplyAsync(Id(guess.Asset), Hash('b'), CancellationToken.None);
+
+        for (var attempt = 0; attempt < KeptFixApplier.MaxSettledTries + 2; attempt++)
+        {
+            Assert.Equal(new KeptFixOutcome(0, 1, 0), await applier.RetryAsync());
+        }
+
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM review_queue"));
+        Assert.Equal(0, target.Scalar("SELECT settled_tries FROM kept_fixes"));
+    }
+
+    [Fact]
+    public async Task ReportingTheSameFileForKeptFixesTwice_ListsItOnce()
+    {
+        var target = NewLibrary();
+        var file = target.AddMovie("Dune", qid: null, hash: Hash('a'));
+        var reviews = new ReviewQueueRepository(target.Connection);
+
+        foreach (var line in new[] { "first line", "second line" })
+        {
+            await reviews.InsertAsync(new ReviewQueueEntry
+            {
+                Id = Guid.NewGuid(),
+                EntityId = Id(file.Asset),
+                EntityType = "MediaAsset",
+                Trigger = ReviewTrigger.KeptFixTargetGone,
+                Detail = line,
+                ReviewReadyAt = DateTimeOffset.UtcNow,
+            });
+        }
+
+        Assert.Single(await reviews.GetByEntityAsync(Id(file.Asset)));
+    }
+
+    [Fact]
     public async Task AFixThatWasApplied_IsConsumed_SoALaterRescanOfTheSameFileDoesNotPutItBackWrongly()
     {
         var source = NewLibrary();
@@ -502,6 +683,22 @@ public sealed class KeptFixApplierTests : IDisposable
     }
 
     // ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>A library where one file's edition was moved to another title (and, optionally, that title's match was locked).</summary>
+    private Library MovedEditionSource(bool homeMatchLocked = false)
+    {
+        var source = NewLibrary();
+        var home = source.AddMovie("Home", qid: "Q777", hash: Hash('e'), matchLocked: homeMatchLocked, matchSource: homeMatchLocked ? "user" : null);
+        var moved = source.AddMovie("Moved", qid: "Q778", hash: Hash('d'));
+        source.Run("UPDATE editions SET work_id = @home WHERE id = @edition", new { home = home.Work, edition = moved.Edition });
+        source.Run(
+            """
+            INSERT INTO media_editor_commits (operation_token, request_hash, asset_id, source_work_id, target_work_id, target_tvdb_episode_id, committed_at) VALUES ('m1', 'm1', @asset, @sourceWork, @home, 'none', '2026-12-02T10:00:00Z');
+            INSERT INTO media_editor_commit_items (operation_token, asset_id, source_edition_id, source_work_id, target_work_id, source_season_work_id, target_season_work_id) VALUES ('m1', @asset, @edition, @sourceWork, @home, @sourceWork, @home);
+            """,
+            new { asset = moved.Asset, sourceWork = moved.Work, home = home.Work, edition = moved.Edition });
+        return source;
+    }
 
     private static string Hash(char c) => new(c, 64);
 
