@@ -18212,4 +18212,43 @@
   <data name="BackupRecoveryPanel_IncludesFixes_Many" xml:space="preserve">
     <value>Includes {0} fixes you made.</value>
   </data>
+  <data name="RemoteAccessDoorCard_TuvimaHelps" xml:space="preserve">
+    <value>Tuvima helps your friends find your server. Video goes straight from your computer to their device. Tuvima can see when your server is online, never what is on it.</value>
+  </data>
+  <data name="RemoteAccessAwayCard_Reachable" xml:space="preserve">
+    <value>Reachable from anywhere</value>
+  </data>
+  <data name="RemoteAccessAwayCard_NotReachable" xml:space="preserve">
+    <value>Not reachable from outside yet</value>
+  </data>
+  <data name="RemoteAccessAwayCard_NotLinked" xml:space="preserve">
+    <value>Link your Tuvima ID first, then Library can give your server an address.</value>
+  </data>
+  <data name="RemoteAccessAwayCard_LinkTuvimaId" xml:space="preserve">
+    <value>Link your Tuvima ID</value>
+  </data>
+  <data name="RemoteAccessAwayCard_PlanRequired" xml:space="preserve">
+    <value>Your Tuvima plan does not include the address. Renewing the plan brings back the same address.</value>
+  </data>
+  <data name="RemoteAccessAwayCard_TuvimaOffline" xml:space="preserve">
+    <value>Tuvima's address service is not answering. Home use is unaffected.</value>
+  </data>
+  <data name="RemoteAccessAwayCard_ComingSoon" xml:space="preserve">
+    <value>Tuvima's address service is not available yet.</value>
+  </data>
+  <data name="RemoteAccessAwayCard_CheckAgain" xml:space="preserve">
+    <value>Check again</value>
+  </data>
+  <data name="RemoteAccessAwayCard_CertificateReady" xml:space="preserve">
+    <value>Secure connection ready</value>
+  </data>
+  <data name="RemoteAccessAwayCard_CertificateRenews" xml:space="preserve">
+    <value>Renews on {0}</value>
+  </data>
+  <data name="RemoteAccessAwayCard_CertificateExpiresSoon" xml:space="preserve">
+    <value>Expires soon. Library is asking for a new certificate.</value>
+  </data>
+  <data name="RemoteAccessAwayCard_CertificateExpired" xml:space="preserve">
+    <value>Not reachable: certificate expired. Library will keep trying to get a new one.</value>
+  </data>
 </root>

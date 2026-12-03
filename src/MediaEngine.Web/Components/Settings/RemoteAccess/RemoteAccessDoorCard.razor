@@ -25,6 +25,7 @@
             else if (!IsOpen && _status.Situation != RouterDoorSituations.PortInUse)
             {
                 <p class="ra-door__text">@L["RemoteAccessDoorCard_Intro"]</p>
+                <p class="ra-door__text" data-door-tuvima-helps>@L["RemoteAccessDoorCard_TuvimaHelps"]</p>
                 <p class="ra-door__text ra-door__note" data-door-unlisted>@L["RemoteAccessDoorCard_UnlistedNotSecret"]</p>
             }
 
@@ -40,6 +41,11 @@
             else if (_status.Situation == RouterDoorSituations.PortInUse)
             {
                 <p class="ra-door__text" data-door-port-in-use>@_status.Summary</p>
+            }
+
+            @if (_status.Situation == RouterDoorSituations.SecureReady)
+            {
+                <RemoteAccessAwayCard />
             }
 
             @if (_status.CertificateExpiresSoon)
@@ -87,7 +93,7 @@
                     <AppButton Label="@string.Format(L["RemoteAccessDoorCard_UsePort"].Value, next)" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary"
                                Disabled="@_busy" OnClick="@(() => UsePortAsync(next))" data-door-action="use-port" />
                 }
-                @if (IsOpen)
+                @if (IsOpen && _status.Situation != RouterDoorSituations.SecureReady)
                 {
                     <AppButton Label="@L["RemoteAccessDoorCard_CheckAgain"].Value" Disabled="@_busy" OnClick="CheckAgainAsync" data-door-action="check-again" />
                 }

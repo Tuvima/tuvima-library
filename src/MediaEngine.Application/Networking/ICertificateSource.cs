@@ -16,6 +16,12 @@ public interface ICertificateSource
     /// </summary>
     string? TestHostname => null;
 
+    /// <summary>
+    /// The server's own address as Tuvima ID assigned it, or null when none is known. Tuvima's real service always has one once the
+    /// server is linked; the stand-in and the unavailable source have none.
+    /// </summary>
+    Task<string?> GetAssignedHostnameAsync(CancellationToken ct) => Task.FromResult<string?>(null);
+
     /// <summary>Sends the signing request for <paramref name="hostname"/> (the server's own address).</summary>
     Task<CertificateOrderResult> OrderAsync(string hostname, string signingRequestPem, CancellationToken ct);
 
