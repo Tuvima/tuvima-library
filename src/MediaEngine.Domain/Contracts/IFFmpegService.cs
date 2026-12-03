@@ -71,4 +71,13 @@ public interface IFFmpegService
     Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
         string arguments, CancellationToken ct = default) =>
         RunAsync(arguments, ct);
+
+    /// <summary>
+    /// Like <see cref="RunBackgroundAsync(string, CancellationToken)"/>, and <paramref name="started"/> is called once with the process's
+    /// identity as soon as it is running, so the caller can note it for the next start if the Engine is killed before the process ends.
+    /// Implementations that cannot report it run the process without calling it.
+    /// </summary>
+    Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
+        string arguments, Action<BackgroundProcessStart> started, CancellationToken ct) =>
+        RunBackgroundAsync(arguments, ct);
 }

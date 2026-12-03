@@ -43,7 +43,8 @@ public sealed class MobileVersionConversionService(
     ILogger<MobileVersionConversionService> logger,
     IProfileRepository profiles,
     PlaybackActivityRegistry playback,
-    EncodeSlotGate slots) : BackgroundService, IMobileVersionJobControl
+    EncodeSlotGate slots,
+    IRunningProcessControl processes) : BackgroundService, IMobileVersionJobControl
 {
     /// <summary>A copy that fails this many times is left failed.</summary>
     internal const int MaxAttempts = 2;
@@ -52,6 +53,10 @@ public sealed class MobileVersionConversionService(
 
     private readonly ConcurrentDictionary<string, RunningJob> _running = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _retryNotBefore = new();
+
+    // Versions whose video tool process from an earlier Engine could not be ended: nothing is started for them (so two conversions never share a
+    // folder) until the next look finds the leftover gone. Value is the pieces folder.
+    private readonly ConcurrentDictionary<string, string> _held = new();
     private DateTimeOffset _lastMeasurementRequest = DateTimeOffset.MinValue;
 
     /// <summary>How long a piece is. A multiple of the keyframe beat, shortened in tests.</summary>
@@ -137,8 +142,9 @@ public sealed class MobileVersionConversionService(
     internal Task WhenIdleAsync() => Task.WhenAll(_running.Values.Select(job => job.Task));
 
     /// <summary>
-    /// What a stopped Engine left behind: versions it was part-way through go back to waiting (their finished pieces stay), half-written pieces are
-    /// removed, and folders of pieces nobody is waiting for any more are cleared.
+    /// What a stopped Engine left behind: a video tool process that outlived an Engine that was killed is ended first (so two conversions never write
+    /// the same film), versions it was part-way through go back to waiting (their finished pieces stay), half-written pieces are removed, and folders of
+    /// pieces nobody is waiting for any more are cleared.
     /// </summary>
     internal async Task RecoverAsync(CancellationToken ct)
     {
@@ -159,6 +165,16 @@ public sealed class MobileVersionConversionService(
             foreach (var labelFolder in Directory.EnumerateDirectories(assetFolder))
             {
                 ct.ThrowIfCancellationRequested();
+                if (!TryClearLeftover(labelFolder))
+                {
+                    if (Guid.TryParseExact(Path.GetFileName(assetFolder), "N", out var heldAsset))
+                    {
+                        _held[KeyOf(heldAsset, Path.GetFileName(labelFolder))] = labelFolder;
+                    }
+
+                    continue;
+                }
+
                 var keep = Guid.TryParseExact(Path.GetFileName(assetFolder), "N", out var assetId)
                     && await versions.GetAsync(assetId, Path.GetFileName(labelFolder), ct).ConfigureAwait(false)
                         is { State: MediaVersionStates.Waiting or MediaVersionStates.Preparing };
@@ -179,6 +195,67 @@ public sealed class MobileVersionConversionService(
             {
                 TryDeleteFolder(assetFolder);
             }
+        }
+    }
+
+    /// <summary>
+    /// Ends the video tool process an earlier Engine left running for this folder, but only when it is verifiably the same one: the process id, the
+    /// start time and the program file all match what was noted when it started. Anything else under that id is left alone.
+    /// </summary>
+    private bool StopLeftoverProcess(string folder)
+    {
+        var noted = ConversionProcessMarker.Read(folder);
+        if (noted is null)
+        {
+            return true;
+        }
+
+        var running = processes.Find(noted.ProcessId);
+        if (running is null || !ConversionProcessMarker.IsTheSameProcess(noted, running))
+        {
+            // Gone, or the id now belongs to another program: nothing to end.
+            ConversionProcessMarker.Delete(folder);
+            return true;
+        }
+
+        if (processes.Stop(noted.ProcessId, running))
+        {
+            logger.LogInformation("Ended the video tool process {ProcessId} that an earlier Engine left running for {Folder}", noted.ProcessId, folder);
+            ConversionProcessMarker.Delete(folder);
+            return true;
+        }
+
+        logger.LogWarning("The video tool process {ProcessId} that an earlier Engine left running for {Folder} could not be ended; that copy waits until it is gone", noted.ProcessId, folder);
+        return false;
+    }
+
+    /// <summary>
+    /// <see cref="StopLeftoverProcess"/> for one folder that never throws, so one folder cannot stop the others from being looked at. False means the
+    /// leftover may still be running (it could not be ended or could not be checked), and the folder must not be used.
+    /// </summary>
+    private bool TryClearLeftover(string folder)
+    {
+        try
+        {
+            return StopLeftoverProcess(folder);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not check for a video tool process left running in {Folder}; that copy waits", folder);
+            return false;
+        }
+    }
+
+    /// <summary>Runs the video tool in the background and keeps a note of its process in the pieces folder until it ends (see <see cref="ConversionProcessMarker"/>).</summary>
+    private async Task<(int ExitCode, string Output, string Error)> RunNotedAsync(string folder, string arguments, CancellationToken ct)
+    {
+        try
+        {
+            return await ffmpeg.RunBackgroundAsync(arguments, start => ConversionProcessMarker.Write(folder, start, logger), ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            ConversionProcessMarker.Delete(folder);
         }
     }
 
@@ -251,6 +328,21 @@ public sealed class MobileVersionConversionService(
             if (_running.ContainsKey(key) || (_retryNotBefore.TryGetValue(key, out var notBefore) && now < notBefore))
             {
                 continue;
+            }
+
+            if (_held.TryGetValue(key, out var heldFolder))
+            {
+                // An earlier Engine's video tool was still running here at the last look: try again, and start nothing until it is gone.
+                if (!TryClearLeftover(heldFolder))
+                {
+                    continue;
+                }
+
+                _held.TryRemove(key, out _);
+                foreach (var half in Directory.Exists(heldFolder) ? Directory.EnumerateFiles(heldFolder, "*" + PieceTemporarySuffix) : [])
+                {
+                    TryDelete(half);
+                }
             }
 
             var label = row.Label == MediaVersionLabels.High ? VersionLabel.High : VersionLabel.Mobile;
@@ -453,8 +545,8 @@ public sealed class MobileVersionConversionService(
 
         // The copy is written beside the film under a name the scanner does not read, then renamed over the final name in one step.
         var partial = finalPath + ".partial";
-        var join = await ffmpeg.RunBackgroundAsync(
-            $"-v error -y -f concat -safe 0 -i {Quote(list)} -c copy -movflags +faststart -f mp4 {Quote(partial)}", ct).ConfigureAwait(false);
+        var join = await RunNotedAsync(
+            folder, $"-v error -y -f concat -safe 0 -i {Quote(list)} -c copy -movflags +faststart -f mp4 {Quote(partial)}", ct).ConfigureAwait(false);
         if (join.ExitCode != 0 || !File.Exists(partial))
         {
             logger.LogWarning("Joining the pieces of asset {AssetId} failed: {Error}", row.AssetId, join.Error);
@@ -481,7 +573,7 @@ public sealed class MobileVersionConversionService(
         var subtitleArguments = EncodeQueueService.BuildSideSubtitleArguments(source, finalPath, probe, languages);
         if (subtitleArguments is not null)
         {
-            var subtitles = await ffmpeg.RunBackgroundAsync("-v error " + subtitleArguments, ct).ConfigureAwait(false);
+            var subtitles = await RunNotedAsync(folder, "-v error " + subtitleArguments, ct).ConfigureAwait(false);
             if (subtitles.ExitCode != 0)
             {
                 logger.LogWarning("The subtitle files of asset {AssetId} could not be written: {Error}", row.AssetId, subtitles.Error);
@@ -506,7 +598,7 @@ public sealed class MobileVersionConversionService(
         var length = piece == pieceCount - 1 ? probe.Duration.TotalSeconds - start + 1 : pieceSeconds;
         var temporary = Path.Combine(folder, PieceName(piece) + PieceTemporarySuffix);
         var arguments = EncodeQueueService.BuildFilmPieceArguments(source, temporary, label, start, length, probe, encoder, languages);
-        var result = await ffmpeg.RunBackgroundAsync("-v error -nostdin " + arguments, ct).ConfigureAwait(false);
+        var result = await RunNotedAsync(folder, "-v error -nostdin " + arguments, ct).ConfigureAwait(false);
         var usedHardware = encoder != "libx264";
         if (result.ExitCode != 0 || !File.Exists(temporary) || new FileInfo(temporary).Length == 0)
         {
