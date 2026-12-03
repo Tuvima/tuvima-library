@@ -291,7 +291,8 @@ public sealed class EngineCompositionValidationTests
             sp.GetRequiredService<MediaEngine.Storage.Backup.IBackupPortableValueCodec>(),
             Path.GetTempPath(),
             sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Application.Backups.PendingRestoreImportService>>()));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Application.Backups.PendingRestoreImportService>>(),
+            sp.GetRequiredService<MediaEngine.Application.Backups.RestoreImportGate>()));
         services.AddSingleton(sp => new SystemResourcesService(sp.GetRequiredService<MediaEngine.AI.Infrastructure.ResourceMonitorService>(),
             sp.GetRequiredService<IOptions<MediaEngine.Ingestion.Models.IngestionOptions>>(), Path.Combine(Path.GetTempPath(), "tuvima_di_resources.db")));
         services.AddTuvimaDisplay();

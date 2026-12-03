@@ -47,11 +47,18 @@ public sealed partial class EngineApiClient
         }
     }
 
-    public Task<ScheduleRestoreResultDto?> ScheduleRestoreAsync(string fileName, string? keysPin = null, CancellationToken ct = default) =>
+    public Task<ScheduleRestoreResultDto?> ScheduleRestoreAsync(string fileName, string? keysPin = null, IReadOnlyList<RestoreFolderMoveDto>? folderMoves = null, CancellationToken ct = default) =>
         PostAsync<ScheduleRestoreRequest, ScheduleRestoreResultDto>(
             "POST /system/backups/restore",
             "/system/backups/restore",
-            new ScheduleRestoreRequest(fileName, keysPin),
+            new ScheduleRestoreRequest(fileName, keysPin, folderMoves),
+            ct: ct);
+
+    public Task<IReadOnlyList<RestoreFolderDto>?> GetRestoreMissingFoldersAsync(string fileName, CancellationToken ct = default) =>
+        PostAsync<ScheduleRestoreRequest, IReadOnlyList<RestoreFolderDto>>(
+            "POST /system/backups/restore/folders",
+            "/system/backups/restore/folders",
+            new ScheduleRestoreRequest(fileName),
             ct: ct);
 
     public async Task<RestoreValidationResultDto?> ValidateRestoreAsync(string fileName, CancellationToken ct = default)

@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1673; api=0; web-client=56
+# scopes: contracts=1675; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14347,6 +14347,7 @@
   ConfigurationFiles: System.Int32 | json=configuration_files | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Warning: System.String | json=warning | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Contents: MediaEngine.Contracts.System.BackupContentsDto | json=contents | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  MissingFolders: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderDto> | json=missing_folders | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Setup.SetupBeginRefusalDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14414,6 +14415,8 @@
   Scheduled: System.Boolean | json=scheduled | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   RestartRequired: System.Boolean | json=restart_required | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Message: System.String | json=message | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FoldersToScan: System.Int32 | json=folders_to_scan | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FoldersOffline: System.Int32 | json=folders_offline | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Setup.SetupServerIdentityDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14556,6 +14559,7 @@
 [contracts] MediaEngine.Contracts.System.ConfirmSetupRestoreRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   KeysPin: System.String | json=keys_pin | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FolderMoves: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderMoveDto> | json=folder_moves | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.System.CreateBackupRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14580,6 +14584,9 @@
   Attached: System.Int32 | json=attached | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Yielded: System.Int32 | json=yielded | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Purged: System.Int32 | json=purged | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  RebuildingFromFolders: System.Boolean | json=rebuilding_from_folders | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FoldersScanning: System.Int32 | json=folders_scanning | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FoldersOffline: System.Int32 | json=folders_offline | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.System.LogExportPreviewDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14616,6 +14623,16 @@
   LogTotalBytes: System.Int64 | json=log_total_bytes | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"settings":null,"activity_event_count":7,"log_file_count":7,"log_total_bytes":7}
 
+[contracts] MediaEngine.Contracts.System.RestoreFolderDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Path: System.String | json=path | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  LibraryName: System.String | json=library_name | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.System.RestoreFolderMoveDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  OldPath: System.String | json=old_path | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  NewPath: System.String | json=new_path | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
 [contracts] MediaEngine.Contracts.System.RestoreValidationResultDto
   kind=class | converter=default | number-handling=default | unmapped=default
   Valid: System.Boolean | json=valid | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -14628,6 +14645,7 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   FileName: System.String | json=file_name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   KeysPin: System.String | json=keys_pin | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FolderMoves: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderMoveDto> | json=folder_moves | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.System.ScheduleRestoreResultDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14636,6 +14654,9 @@
   Message: System.String | json=message | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   KeysStatus: System.String | json=keys_status | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   RestoredKeys: System.Collections.Generic.IReadOnlyList<System.String> | json=restored_keys | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FoldersToScan: System.Int32 | json=folders_to_scan | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FoldersOffline: System.Int32 | json=folders_offline | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FoldersRepointed: System.Int32 | json=folders_repointed | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.System.ScheduledTaskDto
   kind=class | converter=default | number-handling=default | unmapped=default
