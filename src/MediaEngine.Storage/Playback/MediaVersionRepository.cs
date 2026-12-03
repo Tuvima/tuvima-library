@@ -62,6 +62,22 @@ public sealed record MediaVersionFilmFile(Guid AssetId, string FilePath);
 /// <summary>A film that is presented but has no Mobile version row yet: its file, where it lives and when it was first shown (used to queue newest first).</summary>
 public sealed record MediaVersionFilmCandidate(Guid AssetId, string FilePath, DateTimeOffset PresentedAt);
 
+/// <summary>
+/// A presented film with what the Engine learned about its file (<see cref="HeightPx"/> and <see cref="VideoCodec"/> from the Media Asset's probe data,
+/// <see cref="DurationSeconds"/> from the playback inspection) and where its High version stands: <see cref="HighState"/> is null when the film has no High row
+/// at all, otherwise that row's state; <see cref="HighRemovedOnPurpose"/> says a person removed it (rules never remake it).
+/// </summary>
+public sealed record MediaVersionFilmFacts(
+    Guid WorkId,
+    Guid AssetId,
+    string FilePath,
+    DateTimeOffset PresentedAt,
+    int HeightPx,
+    string? VideoCodec,
+    double? DurationSeconds,
+    string? HighState,
+    bool HighRemovedOnPurpose);
+
 /// <summary>The total running time of the films still waiting or being prepared for one label, so a time estimate can be made from a measured speed.</summary>
 public sealed record MediaVersionPendingDuration(string Label, int Films, int FilmsWithKnownLength, double TotalSeconds);
 
@@ -471,11 +487,164 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
             [.. rows.Select(row => new MediaVersionPendingDuration(row.Label, (int)row.Films, (int)row.Known, row.Seconds))]);
     }
 
+    private const string FilmFactsSelect = """
+        SELECT w.id AS WorkId, ma.id AS AssetId, ma.file_path_root AS FilePath, ma.presented_at AS PresentedAt,
+               COALESCE((SELECT CAST(cv.value AS INTEGER) FROM canonical_values cv WHERE cv.entity_id = ma.id AND cv.key = 'video_height' LIMIT 1), 0) AS HeightPx,
+               (SELECT cv.value FROM canonical_values cv WHERE cv.entity_id = ma.id AND cv.key = 'video_codec' LIMIT 1) AS VideoCodec,
+               (SELECT MAX(pic.duration_secs) FROM playback_inspection_cache pic WHERE pic.asset_id = ma.id AND pic.duration_secs > 0) AS DurationSeconds,
+               (SELECT v.state FROM media_versions v WHERE v.asset_id = ma.id AND v.label = 'high') AS HighState,
+               COALESCE((SELECT v.removed_on_purpose FROM media_versions v WHERE v.asset_id = ma.id AND v.label = 'high'), 0) AS HighRemovedOnPurpose
+        """;
+
+    /// <summary>
+    /// Every presented film (Works of media type Movies, their first file) with its picture facts and where its High version stands, newest first.
+    /// The rules for High and the estimate before saving read this list.
+    /// </summary>
+    public Task<IReadOnlyList<MediaVersionFilmFacts>> ListFilmFactsAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        var rows = connection.Query<FilmFactsRow>(new CommandDefinition(
+            $"""
+            {FilmFactsSelect}
+            FROM works w
+            JOIN media_assets ma ON ma.id = {EditorFirstFileRule.FirstAssetIdOfWork("w.id")}
+            WHERE w.media_type = 'Movies'
+              AND ma.status = 'Normal'
+              AND ma.is_orphaned = 0
+              AND ma.presented_at IS NOT NULL
+              AND ma.rendition_purpose = 'Original'
+            ORDER BY ma.presented_at DESC, ma.id DESC;
+            """, cancellationToken: ct));
+        return Task.FromResult<IReadOnlyList<MediaVersionFilmFacts>>([.. rows.Select(row => row.ToFacts())]);
+    }
+
+    /// <summary>The picture facts and High state of the film whose file this is, or null when it is not a film file.</summary>
+    public Task<MediaVersionFilmFacts?> GetFilmFactsAsync(Guid assetId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        var row = connection.QueryFirstOrDefault<FilmFactsRow>(new CommandDefinition(
+            $"""
+            {FilmFactsSelect}
+            FROM media_assets ma
+            JOIN editions e ON e.id = ma.edition_id
+            JOIN works w ON w.id = e.work_id
+            WHERE ma.id = @assetId AND w.media_type = 'Movies';
+            """,
+            new { assetId }, cancellationToken: ct));
+        return Task.FromResult(row?.ToFacts());
+    }
+
+    /// <summary>The title of each film (its own title, else the one on its file), for the words of planned removals and the activity lines. Films without a title are left out.</summary>
+    public Task<IReadOnlyDictionary<Guid, string>> GetFilmTitlesAsync(IReadOnlyCollection<Guid> workIds, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (workIds.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+        }
+
+        using var connection = database.CreateConnection();
+        var rows = connection.Query<(Guid WorkId, string? Title)>(new CommandDefinition(
+            """
+            SELECT w.id AS WorkId,
+                   COALESCE(
+                       (SELECT cv.value FROM canonical_values cv WHERE cv.entity_id = w.id AND cv.key = 'title' AND NULLIF(TRIM(cv.value), '') IS NOT NULL LIMIT 1),
+                       (SELECT cv.value FROM editions e JOIN media_assets ma ON ma.edition_id = e.id
+                          JOIN canonical_values cv ON cv.entity_id = ma.id AND cv.key = 'title'
+                         WHERE e.work_id = w.id AND NULLIF(TRIM(cv.value), '') IS NOT NULL LIMIT 1)) AS Title
+            FROM works w
+            WHERE w.id IN @ids;
+            """,
+            new { ids = workIds.Select(GuidSql.ToBlob).ToArray() }, cancellationToken: ct));
+        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+            rows.Where(row => !string.IsNullOrWhiteSpace(row.Title)).ToDictionary(row => row.WorkId, row => row.Title!));
+    }
+
+    /// <summary>
+    /// Notes the first time each of these versions was listed as a planned removal (the start of its warning period). A version that already has a time keeps it.
+    /// </summary>
+    public Task SetWarnedAsync(IReadOnlyCollection<Guid> versionIds, DateTimeOffset when, CancellationToken ct = default)
+    {
+        if (versionIds.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                "UPDATE media_versions SET warned_at = @when WHERE id IN @ids AND warned_at IS NULL;",
+                new { when = ToText(when), ids = versionIds.Select(GuidSql.ToBlob).ToArray() }, transaction, cancellationToken: token)), ct);
+    }
+
+    /// <summary>Clears the warning time of these versions (storage went back under the warning level, so a later warning starts its waiting period afresh).</summary>
+    public Task ClearWarnedAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct = default)
+    {
+        if (versionIds.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                "UPDATE media_versions SET warned_at = NULL WHERE id IN @ids AND warned_at IS NOT NULL;",
+                new { ids = versionIds.Select(GuidSql.ToBlob).ToArray() }, transaction, cancellationToken: token)), ct);
+    }
+
+    /// <summary>
+    /// "Keep": the version counts as used now and its warning is cleared, so clean-up leaves it for the whole unused period again. Returns false when the
+    /// version does not exist.
+    /// </summary>
+    public Task<bool> KeepAsync(Guid versionId, DateTimeOffset now, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                "UPDATE media_versions SET last_used_at = @now, warned_at = NULL WHERE id = @versionId;",
+                new { versionId, now = ToText(now) }, transaction, cancellationToken: token)) > 0, ct);
+
+    /// <summary>The version with this id and the film it belongs to, or null.</summary>
+    public Task<MediaVersionWithWork?> GetWithWorkAsync(Guid versionId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        var row = connection.QueryFirstOrDefault<StoredRow>(new CommandDefinition(
+            """
+            SELECT v.id AS Id, v.asset_id AS AssetId, v.label AS Label, v.state AS State, v.path AS Path, v.size_bytes AS SizeBytes,
+                   v.progress_pct AS ProgressPct, v.picture_summary AS PictureSummary, v.audio_summary AS AudioSummary,
+                   v.subtitle_summary AS SubtitleSummary, v.audio_language AS AudioLanguage, v.created_at AS CreatedAt,
+                   v.last_used_at AS LastUsedAt, v.make_now_at AS MakeNowAt, v.removed_on_purpose AS RemovedOnPurpose, v.keep_for_good AS KeepForGood,
+                   v.warned_at AS WarnedAt, v.last_error AS LastError, v.retry_count AS RetryCount, e.work_id AS WorkId
+            FROM media_versions v
+            JOIN media_assets ma ON ma.id = v.asset_id
+            JOIN editions e ON e.id = ma.edition_id
+            WHERE v.id = @versionId;
+            """,
+            new { versionId }, cancellationToken: ct));
+        return Task.FromResult(row is null ? null : new MediaVersionWithWork(row.ToRow(), row.WorkId));
+    }
+
     private static string? ToText(DateTimeOffset? value) =>
         value?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
 
     private static DateTimeOffset? ParseOptional(string? text) =>
         string.IsNullOrWhiteSpace(text) ? null : DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+
+    private sealed class FilmFactsRow
+    {
+        public Guid WorkId { get; init; }
+        public Guid AssetId { get; init; }
+        public string FilePath { get; init; } = string.Empty;
+        public string? PresentedAt { get; init; }
+        public long HeightPx { get; init; }
+        public string? VideoCodec { get; init; }
+        public double? DurationSeconds { get; init; }
+        public string? HighState { get; init; }
+        public long HighRemovedOnPurpose { get; init; }
+
+        public MediaVersionFilmFacts ToFacts() => new(
+            WorkId, AssetId, FilePath, ParseOptional(PresentedAt) ?? DateTimeOffset.MinValue, (int)Math.Clamp(HeightPx, 0, int.MaxValue), VideoCodec,
+            DurationSeconds, HighState, HighRemovedOnPurpose == 1);
+    }
 
     private sealed class StoredRow
     {

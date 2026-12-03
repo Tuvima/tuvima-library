@@ -68,6 +68,23 @@ public static class MobileVersionWords
         _ => "Queued",
     };
 
+    /// <summary>The Add High row's quiet line: "About 5.0 GB · about 30 minutes". Empty when the Engine does not know the film's length.</summary>
+    public static string HighEstimateLine(FilmVersionsDto film)
+    {
+        var parts = new List<string>();
+        if (film.HighSizeEstimateBytes is { } bytes && SizeText(bytes) is { } size)
+        {
+            parts.Add($"About {size}");
+        }
+
+        if (film.HighTimeEstimateMinutes is { } minutes && Estimate(minutes, null) is { } time)
+        {
+            parts.Add(parts.Count == 0 ? char.ToUpperInvariant(time[0]) + time[1..] : time);
+        }
+
+        return string.Join(" · ", parts);
+    }
+
     /// <summary>The quiet line under a version's name: size, what it holds and when it was last used.</summary>
     public static string VersionLine(FilmVersionDto version)
     {

@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1163 actions
+# 1168 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -763,7 +763,9 @@ POST	/entity-editor/universes/{qid}/entities/{id:guid}/artwork/{assetType}/uploa
 POST	/entity-editor/universes/{qid}/entities/{id:guid}/refresh	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
 POST	/entity-editor/universes/{qid}/refresh	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
 POST	/films/{workId:guid}/versions/add-version	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/films/{workId:guid}/versions/cancel	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/films/{workId:guid}/versions/keep	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/films/{workId:guid}/versions/keep-for-now	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/films/{workId:guid}/versions/make-now	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/films/{workId:guid}/versions/remove	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/import/apply	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
@@ -915,9 +917,12 @@ POST	/settings/libraries/folders/{sourceId}/change-kind	policy administrator	-
 POST	/settings/libraries/folders/{sourceId}/change-kind/preview	policy administrator	-
 POST	/settings/libraries/mutations	policy administrator	-
 POST	/settings/media-types/add	policy administrator	-
+POST	/settings/mobile-versions/estimate	policy administrator	-
+POST	/settings/mobile-versions/keep-all	policy administrator	-
 POST	/settings/mobile-versions/measure	policy administrator	-
 POST	/settings/mobile-versions/pause	policy administrator	-
 POST	/settings/mobile-versions/resume	policy administrator	-
+POST	/settings/mobile-versions/run-now	policy administrator	-
 POST	/settings/network/firewall-answered	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
 POST	/settings/notices/{key}/dismiss	policy administrator	-
 POST	/settings/ocr/languages/{code}	policy administrator	-
