@@ -13,7 +13,7 @@ public sealed class DashboardFirstRunExperienceTests
         var setupClient = Read("src/MediaEngine.Web/Services/Integration/EngineApiClient.Setup.cs");
         var preflight = Read("src/MediaEngine.Web/Components/Setup/SetupWelcomeStage.razor");
         var engine = Read("src/MediaEngine.Api/Endpoints/AuthenticationEndpoints.cs");
-        var setupSessions = Read("src/MediaEngine.Api/Services/SetupSessionService.cs");
+        var setupSessions = Read("src/MediaEngine.Application/Setup/SetupSessionService.cs");
 
         Assert.Contains("Results.Redirect(\"/setup\")", dashboard, StringComparison.Ordinal);
         Assert.Contains("BeginSetupAsync", setup, StringComparison.Ordinal);

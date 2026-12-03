@@ -438,7 +438,7 @@ public sealed class FileWatcher : IFileWatcher
     }
 
     /// <summary>
-    /// Prefix shared with <see cref="MediaEngine.Api.Services.FolderHealthService"/>.
+    /// Prefix shared with <see cref="MediaEngine.Application.Upkeep.FolderHealthService"/>.
     /// Must stay in sync with the probe file naming used there.
     /// </summary>
     private const string ProbeFilePrefix = ".tuvima_probe_";

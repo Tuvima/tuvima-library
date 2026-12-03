@@ -1,5 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Enrichment;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;

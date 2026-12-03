@@ -68,7 +68,7 @@ public sealed class RealMediaHarnessTests : IDisposable
     public void ReadOnlyFolderHealthDoesNotCreateProbeFilesOrChangeDirectoryTimestamp()
     {
         var before = Directory.GetLastWriteTimeUtc(_root);
-        var health = MediaEngine.Api.Services.FolderHealthService.ProbePath(_root);
+        var health = MediaEngine.Application.Upkeep.FolderHealthService.ProbePath(_root);
         Assert.True(health.IsAccessible);
         Assert.True(health.HasRead);
         Assert.False(health.HasWrite);
@@ -87,9 +87,9 @@ public sealed class RealMediaHarnessTests : IDisposable
     public void RejectedCleanupCannotDeleteAnOriginalOutsideStaging()
     {
         var staging = Path.Combine(_root, ".data", "staging", "rejected");
-        Assert.False(MediaEngine.Api.Services.RejectedFileCleanupService.IsRejectedStagingPath(Path.Combine(_root, "movie.mkv"), staging));
-        Assert.False(MediaEngine.Api.Services.RejectedFileCleanupService.IsRejectedStagingPath(staging + "-other/movie.mkv", staging));
-        Assert.True(MediaEngine.Api.Services.RejectedFileCleanupService.IsRejectedStagingPath(Path.Combine(staging, "movie.mkv"), staging));
+        Assert.False(MediaEngine.Application.Pipeline.RejectedFileCleanupService.IsRejectedStagingPath(Path.Combine(_root, "movie.mkv"), staging));
+        Assert.False(MediaEngine.Application.Pipeline.RejectedFileCleanupService.IsRejectedStagingPath(staging + "-other/movie.mkv", staging));
+        Assert.True(MediaEngine.Application.Pipeline.RejectedFileCleanupService.IsRejectedStagingPath(Path.Combine(staging, "movie.mkv"), staging));
     }
 
     [Fact]
