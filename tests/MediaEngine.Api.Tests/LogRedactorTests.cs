@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.EngineLogs;
+using MediaEngine.Application.EngineLogs;
 
 namespace MediaEngine.Api.Tests;
 

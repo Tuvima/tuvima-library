@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.HealthChecks;
+using MediaEngine.Application.EngineLogs;
 using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.Plugins.Trakt;

@@ -8,7 +8,6 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Application.FileWrites;
 using MediaEngine.Application.Libraries;

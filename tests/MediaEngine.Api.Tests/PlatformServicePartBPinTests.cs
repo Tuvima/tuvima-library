@@ -1,10 +1,13 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.WatchTogether;
+using MediaEngine.Application.EngineLogs;
+using MediaEngine.Application.Networking;
+using MediaEngine.Application.Settings;
+using MediaEngine.Application.WatchTogether;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Api.Tests;

@@ -1,5 +1,6 @@
 using System.Net;
 using MediaEngine.Api.Services.Networking;
+using MediaEngine.Application.Networking;
 
 namespace MediaEngine.Api.Tests;
 

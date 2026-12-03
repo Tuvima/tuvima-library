@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Networking;
+using MediaEngine.Application.Networking;
 using MediaEngine.Contracts.Setup;
 using MediaEngine.Storage;
 
