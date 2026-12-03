@@ -21,13 +21,14 @@ public sealed class NetworkEndpointRouteTests
     {
         var source = Read(@"src/MediaEngine.Application/Networking/RouterPortMappingCoordinator.cs");
         var registration = Read(@"src/MediaEngine.Api/DependencyInjection/TuvimaNetworkServiceCollectionExtensions.cs");
+        var areaRegistration = Read(@"src/MediaEngine.Application/DependencyInjection/TuvimaNetworkingAreaServiceCollectionExtensions.cs");
 
         Assert.Contains("OrderBy(mapper => mapper.Priority)", source, StringComparison.Ordinal);
         Assert.Contains("RemoveActiveMappingAsync", source, StringComparison.Ordinal);
         Assert.Contains("RemoveOwnedAsync", source, StringComparison.Ordinal);
-        Assert.Contains("PcpRouterPortMapper", registration, StringComparison.Ordinal);
-        Assert.Contains("NatPmpRouterPortMapper", registration, StringComparison.Ordinal);
-        Assert.Contains("UpnpRouterPortMapper", registration, StringComparison.Ordinal);
+        Assert.Contains("PcpRouterPortMapper", areaRegistration, StringComparison.Ordinal);
+        Assert.Contains("NatPmpRouterPortMapper", areaRegistration, StringComparison.Ordinal);
+        Assert.Contains("UpnpRouterPortMapper", areaRegistration, StringComparison.Ordinal);
         Assert.Contains("LocalDiscoveryHostedService", registration, StringComparison.Ordinal);
     }
 
