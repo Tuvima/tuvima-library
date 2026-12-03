@@ -204,7 +204,8 @@ public sealed class StoredNamesTests
     // Every Engine module the Engine project builds on, loaded by name so the list does not depend on what a test touched first.
     private static IEnumerable<Assembly> EngineAssemblies()
     {
-        var api = typeof(LogAreas).Assembly;
+        // The shell assembly (LogAreas moved to the Application module with the Engine logs area, so it no longer names the shell).
+        var api = typeof(MediaEngine.Api.Security.DashboardServiceCredentialOptions).Assembly;
         return api.GetReferencedAssemblies()
             .Where(name => name.Name?.StartsWith("MediaEngine.", StringComparison.Ordinal) == true)
             .Select(Assembly.Load)

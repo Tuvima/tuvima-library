@@ -152,7 +152,7 @@ public sealed class ShippedPluginSettingsTests
     {
         var root = FindRepoRoot();
         var folders = Directory.GetDirectories(Path.Combine(root, "src"), "MediaEngine.Plugin.*")
-            .Append(Path.Combine(root, "src", "MediaEngine.Api", "Services", "Plugins", "AiFeatures"));
+            .Append(Path.Combine(root, "src", "MediaEngine.Application", "Plugins", "AiFeatures"));
 
         foreach (var folder in folders)
         {
