@@ -18,6 +18,12 @@ public sealed class OutsideSignInRefusedException : UnauthorizedAccessException
     /// <summary>The stable reason code sent to the Dashboard when outside access is switched off.</summary>
     public const string AccessOffCode = "outside_access_off";
 
+    /// <summary>The stable reason code sent to the Dashboard when the Tuvima address is in use and the sign-in was not made with Tuvima ID.</summary>
+    public const string TuvimaIdOnlyCode = "outside_needs_tuvima_id";
+
+    /// <summary>The refusal for an away-from-home sign-in that did not use Tuvima ID, in plain words.</summary>
+    public const string TuvimaIdOnlyMessage = "Away from home, sign in with your Tuvima ID.";
+
     /// <summary>The refusal for switched-off outside access, in plain words.</summary>
     public const string AccessOffMessage = "Away-from-home access is switched off, so Library can only be used at home right now.";
 
@@ -39,11 +45,15 @@ public sealed class OutsideSignInRefusedException : UnauthorizedAccessException
     /// <summary>A refusal because away-from-home access is switched off.</summary>
     public static OutsideSignInRefusedException AccessOff() => new(AccessOffCode, AccessOffMessage);
 
+    /// <summary>A refusal because away from home only Tuvima ID signs in.</summary>
+    public static OutsideSignInRefusedException TuvimaIdOnly() => new(TuvimaIdOnlyCode, TuvimaIdOnlyMessage);
+
     /// <summary>The reason code for a refusal message returned as plain text (<c>null</c> when the text is not one of the refusals).</summary>
     public static string? CodeForMessage(string? message) => message switch
     {
         PlainMessage => Code,
         AccessOffMessage => AccessOffCode,
+        TuvimaIdOnlyMessage => TuvimaIdOnlyCode,
         _ => null,
     };
 }

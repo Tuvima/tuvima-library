@@ -18,6 +18,7 @@ public sealed class ConfigurationOutsideAccessPolicy(IConfigurationLoader config
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly object _gate = new();
     private bool _cachedOn;
+    private bool _cachedTuvimaIdOnly;
     private long _cachedAt;
     private bool _hasCache;
 
@@ -32,16 +33,39 @@ public sealed class ConfigurationOutsideAccessPolicy(IConfigurationLoader config
             }
         }
 
+        return Refresh().On;
+    }
+
+    /// <inheritdoc />
+    public bool RequiresTuvimaIdFromOutside()
+    {
+        lock (_gate)
+        {
+            if (_hasCache && _time.GetElapsedTime(_cachedAt, _time.GetTimestamp()) < CacheLifetime)
+            {
+                return _cachedTuvimaIdOnly;
+            }
+        }
+
+        return Refresh().TuvimaIdOnly;
+    }
+
+    private (bool On, bool TuvimaIdOnly) Refresh()
+    {
         // Read outside the lock: the file read is the slow part, and two racing readers get the same answer.
-        var on = IsKnownOutsideMode(configuration.LoadNetwork().Remote.ConnectionMode);
+        var remote = configuration.LoadNetwork().Remote;
+        var on = IsKnownOutsideMode(remote.ConnectionMode);
+        // The Tuvima address is in use only while the built-in secure connection is on; a person's own tunnel or Tailscale is not brokered by Tuvima ID.
+        var tuvimaIdOnly = on && remote.BuiltInHttps;
         lock (_gate)
         {
             _cachedOn = on;
+            _cachedTuvimaIdOnly = tuvimaIdOnly;
             _cachedAt = _time.GetTimestamp();
             _hasCache = true;
         }
 
-        return on;
+        return (on, tuvimaIdOnly);
     }
 
     /// <inheritdoc />
