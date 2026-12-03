@@ -246,7 +246,7 @@ public sealed class ImportUploadRelayTests
     {
         Assert.Equal(TimeSpan.FromMinutes(5), ImportUploadRelayEndpoint.PieceTimeout);
         Assert.True(ImportUploadRelayEndpoint.ControlTimeout < ImportUploadRelayEndpoint.PieceTimeout);
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Web", "Program.cs"));
+        var program = DashboardStartupSource.All;
         var registration = program[program.IndexOf("AddHttpClient(ImportUploadRelayEndpoint.EngineClientName", StringComparison.Ordinal)..];
         registration = registration[..registration.IndexOf("ViewProfileAssertionHandler>();", StringComparison.Ordinal)];
         Assert.Contains("Timeout.InfiniteTimeSpan", registration, StringComparison.Ordinal);

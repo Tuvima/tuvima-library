@@ -7,15 +7,18 @@ public sealed class EngineSmokeGuardrailTests
     {
         var repoRoot = FindRepoRoot();
         var program = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Api", "Program.cs"));
+        var host = EngineStartupSources.Host;
+        var pipeline = EngineStartupSources.Pipeline;
 
-        Assert.Contains("AddHealthChecks", program);
-        Assert.Contains("SqliteHealthCheck", program);
-        Assert.Contains("MapHealthChecks(\"/health\")", program);
-        Assert.Contains("MapHealthChecks(\"/health/live\",", program);
-        Assert.Contains("MapHealthChecks(\"/health/ready\",", program);
-        Assert.Contains("StartupReadinessService", program);
-        Assert.Contains("WorkerReadinessHealthCheck", program);
-        Assert.Contains("MediaRuntimeHealthCheck", program);
+        Assert.Contains("AddEngineHealthChecks()", program);
+        Assert.Contains("AddHealthChecks", host);
+        Assert.Contains("SqliteHealthCheck", host);
+        Assert.Contains("MapHealthChecks(\"/health\")", pipeline);
+        Assert.Contains("MapHealthChecks(\"/health/live\",", pipeline);
+        Assert.Contains("MapHealthChecks(\"/health/ready\",", pipeline);
+        Assert.Contains("StartupReadinessService", host);
+        Assert.Contains("WorkerReadinessHealthCheck", host);
+        Assert.Contains("MediaRuntimeHealthCheck", host);
         Assert.Contains("MapEngineEndpoints()", program);
         Assert.Contains("AddTuvimaStorage()", program);
         Assert.Contains("AddTuvimaProviders(configLoader)", program);
@@ -32,8 +35,11 @@ public sealed class EngineSmokeGuardrailTests
     public void EngineLiveness_IsPublicWhileReadinessDetailsRequireAdministratorPolicy()
     {
         var repoRoot = FindRepoRoot();
-        var program = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Api", "Program.cs"));
-        var dashboard = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Web", "Program.cs"));
+        var program = EngineStartupSources.Pipeline;
+        // The Dashboard's start-up is Program.cs plus the modules in Startup/ (health pass WP29).
+        var dashboard = string.Join(
+            '\n',
+            Directory.EnumerateFiles(Path.Combine(repoRoot, "src", "MediaEngine.Web", "Startup"), "*.cs").Select(File.ReadAllText));
 
         Assert.Contains("app.MapHealthChecks(\"/health/live\"", program);
         Assert.Contains(".AllowAnonymous()", program);
@@ -49,11 +55,13 @@ public sealed class EngineSmokeGuardrailTests
     {
         var repoRoot = FindRepoRoot();
         var program = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Api", "Program.cs"));
+        var configuration = EngineStartupSources.Configuration;
 
-        Assert.Contains("TUVIMA_DB_PATH", program);
+        Assert.Contains("TUVIMA_DB_PATH", configuration);
         Assert.Contains("TUVIMA_CONFIG_DIR", program);
-        Assert.Contains("TUVIMA_LIBRARY_ROOT", program);
+        Assert.Contains("TUVIMA_LIBRARY_ROOT", configuration);
         Assert.DoesNotContain("DownloadModel", program, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DownloadModel", configuration, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -87,7 +95,7 @@ public sealed class EngineSmokeGuardrailTests
     public void EngineProgram_PreservesSecurityCriticalMiddlewareOrder()
     {
         var repoRoot = FindRepoRoot();
-        var program = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Api", "Program.cs"));
+        var program = EngineStartupSources.Pipeline;
         string[] orderedMarkers =
         [
             "app.UseExceptionHandler",
@@ -97,7 +105,6 @@ public sealed class EngineSmokeGuardrailTests
             "app.UseAuthorization()",
             "app.MapHealthChecks(\"/health\")",
             "app.UseSwagger()",
-            "app.MapEngineEndpoints()",
         ];
 
         var previous = -1;
@@ -107,6 +114,12 @@ public sealed class EngineSmokeGuardrailTests
             Assert.True(current > previous, $"{marker} must remain after the preceding pipeline stage.");
             previous = current;
         }
+
+        // Program.cs sets the pipeline up after the app is built and only then maps the Engine's actions.
+        var startup = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Api", "Program.cs"));
+        var pipelineCall = startup.IndexOf("app.UseEnginePipeline(", StringComparison.Ordinal);
+        var mapActions = startup.IndexOf("app.MapEngineEndpoints()", StringComparison.Ordinal);
+        Assert.True(pipelineCall >= 0 && mapActions > pipelineCall, "app.MapEngineEndpoints() must come after app.UseEnginePipeline().");
     }
 
     private static string FindRepoRoot()

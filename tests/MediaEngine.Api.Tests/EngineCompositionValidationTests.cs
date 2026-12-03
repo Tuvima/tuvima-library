@@ -252,36 +252,8 @@ public sealed class EngineCompositionValidationTests
         services.AddSingleton<IConfigSecretsStore>(new ConfigFolderSecretsStore(Path.Combine(repoRoot, "config")));
 
         services.AddTuvimaStorage();
-        services.AddSingleton<IPermissionRegistry, PermissionRegistry>();
-        services.AddScoped<IRequestAuthorityResolver, RequestAuthorityResolver>();
-        services.AddScoped<CatalogueResourceAuthorizationService>();
-        services.AddScoped<DashboardAuthorityProjector>();
-        services.AddScoped<IAccountAccessMutationService, AccountAccessMutationService>();
-        services.AddScoped<ApplicationAdministrationService>();
-        services.AddScoped<IntegrationHealthService>();
-        services.AddScoped<IGrantAdminUnlockService, GrantAdminUnlockService>();
-        services.AddSingleton<LibraryVisibilityRule>();
-        services.AddScoped<IAccountAccessDecisionService, AccountAccessDecisionService>();
-        services.AddScoped<ISelfServiceAuthorizationService>(provider =>
-            (AccountAccessDecisionService)provider.GetRequiredService<IAccountAccessDecisionService>());
-        services.AddScoped<MediaEngine.Domain.Contracts.IAuthorizationEvaluator, AuthorizationEvaluator>();
-        services.AddSingleton<IAuthorizationAuditWriter, AuthorizationAuditWriter>();
-        services.AddSingleton<MediaEngine.Identity.Contracts.ITwoStepSecretProtector, DataProtectionTwoStepSecretProtector>();
-        services.AddScoped<IAuthorizationHandler, EffectiveAdministratorHandler>();
-        services.AddScoped<IAuthorizationHandler, HumanSelfServiceHandler>();
-        services.AddScoped<IAuthorizationHandler, ApplicationPermissionHandler>();
-        services.AddScoped<IAuthorizationHandler, AdministratorOrApplicationHandler>();
-        services.AddScoped<IAuthorizationHandler, HumanOrApplicationPermissionHandler>();
-        // Program.cs's own registrations that sit between the modules. The AddTuvima* module calls below follow Program.cs's order
-        // (ProgramAndTestCompositionCallTheSameModulesInTheSameOrder checks it), because hosted services start in registration order;
-        // the single registrations between them sit near their Program.cs position, but their order cannot change any start order.
-        services.AddSingleton(new DashboardServiceCredentialOptions(Path.Combine(repoRoot, "config")));
-        services.AddSingleton<DashboardServiceCredentialRecognizer>();
-        services.AddSingleton<DashboardServiceCredentialBootstrapper>();
-        services.AddSingleton<IntercomTokenService>();
-        services.AddSingleton<IntercomConnectionLimiter>();
-        services.AddAuthentication(TuvimaAuthDefaults.Scheme)
-            .AddScheme<AuthenticationSchemeOptions, TuvimaAuthenticationHandler>(TuvimaAuthDefaults.Scheme, _ => { });
+        // The Engine's sign-in, authorization policies and handlers come from the same module Program.cs calls.
+        services.AddTuvimaApiSecurity(Path.Combine(repoRoot, "config"));
         services.AddTuvimaPlayback();
         services.AddTuvimaNetworking();
         services.AddMediaEngineIngestion(configuration, configLoader);

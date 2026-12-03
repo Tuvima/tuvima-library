@@ -42,7 +42,7 @@ dotnet test MediaEngine.slnx --no-build
 | Format check | `dotnet format MediaEngine.slnx --verify-no-changes --no-restore` |
 | Node tests | `node --test tests/build/*.test.mjs tests/MediaEngine.Web.Tests/JavaScript/*.test.mjs` |
 | Run Engine, then Dashboard | `dotnet run --project src/MediaEngine.Api` (http://localhost:61495), `dotnet run --project src/MediaEngine.Web` (http://localhost:5016) |
-| Docs site | `pwsh -File scripts/docs/build-docs.ps1` (`-InstallDependencies` first time, Node 24) |
+| Docs site | built from the `tuvima-docs` repository (`npm ci`, `npm run build` in its `site/`, Node 24) |
 | Wire snapshot refresh | `pwsh -File tools/Update-ContractFixtures.ps1` |
 | Engine snapshot refresh | `pwsh -File tools/Update-EngineSnapshots.ps1` |
 | Clean outputs | `pwsh -File tools/Clean-RepoOutputs.ps1` (after stopping Engine/Dashboard) |
@@ -53,10 +53,10 @@ Only one Engine may run on the machine at a time, across all sessions: claim the
 ## Conventions actually used
 
 - One test project per source project; real temp SQLite; ~50 guardrail suites (`*GuardrailTests.cs`) encode architecture rules — fix the code, not the guardrail.
-- Engine services register through focused `AddTuvima*` modules in `src/MediaEngine.Api/DependencyInjection/`; `Program.cs` stays thin.
+- Engine services register through focused `AddTuvima*` modules in `src/MediaEngine.Api/DependencyInjection/`; `Program.cs` stays thin (a ratchet holds the Engine's under 250 lines and the Dashboard's under 70; ADR 0017).
 - Data access: repositories in `Storage/` with the `Repository` suffix; short-lived `IDatabaseConnection.CreateConnection()` per unit of work.
 - `src/MediaEngine.Contracts/` alone owns Engine↔Dashboard wire types.
-- Dashboard: feature-sliced folders, scoped state services (`*State`, `*StateContainer`), shared `App*` primitives, component-scoped CSS.
+- Dashboard: start-up registrations live in `src/MediaEngine.Web/Startup/`; feature-sliced folders, scoped state services (`*State`, `*StateContainer`), shared `App*` primitives, component-scoped CSS.
 - Behaviour that looks configurable lives in `config/*.json` (providers in `config/providers/`, secrets in gitignored `config/secrets/`) — check there before changing C#.
 - Long-running work runs in hosted background services with durable job rows.
 - Test names read as behaviour sentences (`Pending…_DoesNot…`); `.editorconfig`: CRLF, 4 spaces, system usings first.

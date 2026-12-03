@@ -18,7 +18,7 @@ public sealed class BookmarkFrameProxyRouteTests
     [InlineData("11111111-1111-1111-1111-111111111111.jpg", false)]
     public void TheProxyRouteAcceptsOnlyABookmarkId(string value, bool accepted)
     {
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Web", "Program.cs"));
+        var program = DashboardStartupSource.All;
         var start = program.IndexOf("app.MapGet(\"/engine-bookmark-frame/", StringComparison.Ordinal);
         Assert.True(start >= 0, "the bookmark frame proxy route is mapped");
         start += "app.MapGet(\"".Length;

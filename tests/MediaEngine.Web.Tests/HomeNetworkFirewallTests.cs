@@ -176,7 +176,7 @@ public sealed class HomeNetworkFirewallTests
     [Fact]
     public void TheDashboardRegistersTheNoOpRunnerOffWindowsAndTheWindowsOneOnWindows()
     {
-        var program = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MediaEngine.Web", "Program.cs"));
+        var program = DashboardStartupSource.All;
 
         Assert.Contains("OperatingSystem.IsWindows()", program, StringComparison.Ordinal);
         Assert.Contains("AddSingleton<IFirewallCommandRunner, WindowsFirewallCommandRunner>()", program, StringComparison.Ordinal);

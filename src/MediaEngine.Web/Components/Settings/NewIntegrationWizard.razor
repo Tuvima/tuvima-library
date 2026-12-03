@@ -78,8 +78,8 @@
                 <section class="integration-wizard__section" aria-label="@L["Common_Events"].Value">
                     <strong>@L["Common_Events"]</strong>
                     <small>Choose which events are sent to @(string.IsNullOrWhiteSpace(_webhookUrl) ? "the address" : _webhookUrl.Trim()).</small>
-                    @if (_eventTypes.Count == 0) { <AppAlert Severity="AppSeverity.Warning">@L["NewIntegrationWizard_TheListOfEventsCould"]</AppAlert> }
-                    @foreach (var eventType in _eventTypes)
+                    @if (_webhookEvents.Count == 0) { <AppAlert Severity="AppSeverity.Warning">@L["NewIntegrationWizard_TheListOfEventsCould"]</AppAlert> }
+                    @foreach (var eventType in EventTypes)
                     {
                         <AppCheckbox Value="@_events.Contains(eventType)" ValueChanged="@((bool on) => ToggleEvent(eventType, on))" Label="@eventType" />
                     }
@@ -136,12 +136,17 @@
                         {
                             <dt>@L["NewIntegrationWizard_SendsTo"]</dt><dd>@_webhookUrl</dd>
                             <dt>@L["Common_Events"]</dt><dd>@string.Join(", ", _events.Order())</dd>
+                            <dt>@L["Common_Access"]</dt><dd>@string.Join(", ", WebhookPermissionIds.Select(PermissionName))</dd>
                         }
                         else
                         {
                             <dt>@L["Common_Access"]</dt><dd>@AccessLabel</dd>
                         }
                     </dl>
+                    @if (_kind == KindWebhook)
+                    {
+                        <small>@L["NewIntegrationWizard_WebhookKeyAccessNote"]</small>
+                    }
                     <AppSelect Native="true" Label="@L["NewIntegrationWizard_KeyExpires"].Value" Value="@_expiry" Options="@ExpiryOptions" ValueChanged="@(value => _expiry = value ?? "year")" />
                 </section>
                 break;
@@ -177,7 +182,7 @@
     [Parameter] public EventCallback<ApplicationResponse?> OnFinished { get; set; }
 
     private IReadOnlyList<ApplicationPermissionPresetDto> _presets = [];
-    private IReadOnlyList<string> _eventTypes = [];
+    private IReadOnlyList<ApplicationWebhookEventResponse> _webhookEvents = [];
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
     private readonly HashSet<string> _events = new(StringComparer.Ordinal);
     private readonly HashSet<string> _openGroups = new(StringComparer.Ordinal);
@@ -204,6 +209,17 @@
         .Where(permission => permission.ApplicationTypes.Contains(EffectiveType))
         .OrderBy(permission => permission.Category).ThenBy(permission => permission.SortOrder);
 
+    private IEnumerable<string> EventTypes => _webhookEvents.Select(value => value.EventType);
+
+    // A webhook's key needs events.subscribe plus the read access of each chosen event; the Engine says which (the same rule it
+    // checks when it saves the webhook), so nothing is guessed here and nothing extra is granted.
+    private IReadOnlyList<string> WebhookPermissionIds => _webhookEvents
+        .Where(value => _events.Contains(value.EventType))
+        .SelectMany(value => value.RequiredPermissionIds)
+        .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+
+    private string PermissionName(string id) => Permissions.FirstOrDefault(permission => permission.Id == id)?.DisplayName ?? id;
+
     private bool Completed => _created is not null && _issuedKey is not null && (_kind != KindWebhook || _webhookDone);
     private ApplicationTypeDto EffectiveType => _kind == KindWebhook ? ApplicationTypeDto.Automation : _type;
     private bool Entered => !string.IsNullOrWhiteSpace(_name) || !string.IsNullOrWhiteSpace(_description) || !string.IsNullOrWhiteSpace(_webhookUrl);
@@ -227,10 +243,10 @@
     private async Task ContinueAsync()
     {
         _error = string.Empty;
-        if (_step == 1 && _kind == KindWebhook && _eventTypes.Count == 0)
+        if (_step == 1 && _kind == KindWebhook && _webhookEvents.Count == 0)
         {
             // The list of events does not depend on any one integration, so any id will do before one exists.
-            _eventTypes = await Identity.GetApplicationWebhookEventTypesAsync(Guid.Empty);
+            _webhookEvents = await Identity.GetApplicationWebhookEventsAsync(Guid.Empty);
         }
 
         _step++;
@@ -320,10 +336,11 @@
         {
             if (_created is null)
             {
-                var permissionIds = _administrator ? [] : Permissions
+                var administrator = _administrator && _kind != KindWebhook;
+                var permissionIds = _kind == KindWebhook ? WebhookPermissionIds : administrator ? [] : Permissions
                     .Where(permission => _selected.Contains(permission.Id) && permission.IsAvailable && permission.ApplicationTypes.Contains(EffectiveType))
                     .Select(permission => permission.Id).Order().ToArray();
-                var result = await Identity.CreateApplicationResultAsync(new(_name.Trim(), string.IsNullOrWhiteSpace(_description) ? null : _description.Trim(), EffectiveType, _administrator, permissionIds));
+                var result = await Identity.CreateApplicationResultAsync(new(_name.Trim(), string.IsNullOrWhiteSpace(_description) ? null : _description.Trim(), EffectiveType, administrator, permissionIds));
                 if (!result.Succeeded || result.Value is null)
                 {
                     Fail("The integration could not be created. Check the values and try again.");

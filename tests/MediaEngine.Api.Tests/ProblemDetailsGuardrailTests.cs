@@ -20,9 +20,9 @@ public sealed class ProblemDetailsGuardrailTests
     [Fact]
     public void Program_RegistersStructuredSafeExceptionHandling()
     {
-        var source = Read(@"src/MediaEngine.Api/Program.cs");
+        var source = EngineStartupSources.Host + EngineStartupSources.Pipeline;
 
-        Assert.Contains("builder.Services.AddProblemDetails", source, StringComparison.Ordinal);
+        Assert.Contains("services.AddProblemDetails", source, StringComparison.Ordinal);
         Assert.Contains("app.UseExceptionHandler", source, StringComparison.Ordinal);
         Assert.Contains("application/problem+json", source, StringComparison.Ordinal);
         Assert.Contains("traceId", source, StringComparison.Ordinal);

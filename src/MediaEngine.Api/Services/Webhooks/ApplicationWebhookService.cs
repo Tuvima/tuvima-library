@@ -27,6 +27,14 @@ internal sealed class ApplicationWebhookService(
 {
     public IReadOnlyList<string> EventTypes => eventTypes.ListAvailableTypes();
 
+    /// <summary>Each available event with the permissions a key needs before a webhook for it can be saved.</summary>
+    public IReadOnlyList<ApplicationWebhookEventResponse> Events => EventTypes
+        .Select(type => eventTypes.TryGet(type, out var definition)
+            ? new ApplicationWebhookEventResponse(type, ApplicationEventRegistry.RequiredPermissions(definition).Select(id => id.Value).ToArray())
+            : null)
+        .OfType<ApplicationWebhookEventResponse>()
+        .ToArray();
+
     public async Task<IReadOnlyList<ApplicationWebhookResponse>> ListAsync(Guid applicationId, CancellationToken ct)
     {
         await RequireApplicationAsync(applicationId, ct);

@@ -283,7 +283,7 @@ public sealed class ImportUploadEndpointTests : IDisposable
         var piece = Assert.Single(exempt);
         Assert.Equal("/imports/uploads/{uploadId:guid}/pieces/{index:int}", piece.RoutePattern.RawText);
         Assert.Contains("PUT", piece.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Program.cs"));
+        var program = EngineStartupSources.RateLimiting;
         var limiter = program[program.IndexOf("options.GlobalLimiter", StringComparison.Ordinal)..];
         Assert.Contains("ImportUploadEndpoints.IsPieceRoute(context)", limiter[..limiter.IndexOf("GetNoLimiter", StringComparison.Ordinal)], StringComparison.Ordinal);
     }

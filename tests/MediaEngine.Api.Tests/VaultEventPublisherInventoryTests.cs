@@ -72,7 +72,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
         ["src/MediaEngine.Api/Services/Matching/RetailMatchWriter.cs"] = "The retail-match write shared by the editor action and the edit session; its event carries ids that the audience and the outbox classify.",
         ["src/MediaEngine.Application/Metadata/MetadataClaimLockService.cs"] = "Locking a metadata field (moved out of MetadataEndpoints.cs, WP19); its event carries ids that the audience and the outbox classify.",
         ["src/MediaEngine.Api/Endpoints/ReviewEndpoints.cs"] = "Review actions; Vault items answer not found before any event.",
-        ["src/MediaEngine.Api/Program.cs"] = "Registration only.",
+        ["src/MediaEngine.Api/DependencyInjection/EngineHostExtensions.cs"] = "Registration only.",
         ["src/MediaEngine.Application/Upkeep/FolderHealthService.cs"] = "Folder health events carry a path; classified by path.",
         ["src/MediaEngine.Application/Pipeline/IngestionQueueProgressService.cs"] = "Counts only; the queue query leaves Vault files out.",
         ["src/MediaEngine.Application/Libraries/LibraryItemDeletionService.cs"] = "Deletion events carry ids and a path; classified.",

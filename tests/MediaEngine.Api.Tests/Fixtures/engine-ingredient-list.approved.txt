@@ -875,7 +875,7 @@ Singleton MediaEngine.Domain.Contracts.ISearchIndexRepository -> MediaEngine.Sto
 Singleton MediaEngine.Domain.Contracts.ISearchResultsCacheRepository -> MediaEngine.Storage.SearchResultsCacheRepository
 Singleton MediaEngine.Domain.Contracts.ISearchService -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.ISecretStore -> MediaEngine.Api.Services.DataProtectionSecretStore
-Scoped    MediaEngine.Domain.Contracts.ISelfServiceAuthorizationService -> factory in the composition root
+Scoped    MediaEngine.Domain.Contracts.ISelfServiceAuthorizationService -> factory in MediaEngine.Api.DependencyInjection.TuvimaSecurityServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.ISeriesAligner -> MediaEngine.AI.Features.SeriesAligner
 Singleton MediaEngine.Domain.Contracts.ISeriesManifestRepository -> MediaEngine.Storage.SeriesManifestRepository
 Singleton MediaEngine.Domain.Contracts.ISeriesPlacementRepository -> MediaEngine.Storage.SeriesPlacementRepository
