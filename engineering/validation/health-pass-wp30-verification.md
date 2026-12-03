@@ -175,3 +175,24 @@ Run folders under `.tmp/ingestion-baseline/` in the main checkout (ignored by gi
 ## Plain English summary
 
 A fresh full ingestion of the real library now matches the old baseline in size and counts and is slightly faster, and restarting the Engine in the middle of one no longer leaves tasks stuck or creates odd temporary series. Playing, reading, resuming, collections, backup and photo archiving worked in the checks run. The main thing that does not work: saving an edit is not announced, so other open windows, webhooks and plugins never hear about it. Until that is fixed and the unrun checks are done, the health pass should not be called finished.
+
+## Re-check of L4 after PR 1610 (2026-12-03, main a4944bd31)
+
+Restore and strict build: 0 errors, 0 warnings. Throwaway copy of ingestion run 1 outside the code folder, non-default ports, one Engine.
+
+| Check | Result | What was seen |
+|---|---|---|
+| Second window updates after Save changes | Pass | The book renamed in one window appeared in the other within about a second, with no reload and no toast |
+| Book list updates | Pass | The Books list showed the new name within about 1 to 2 seconds |
+| Test webhook | Pass | metadata.updated and library.item_updated arrived about 4 seconds after each of two book saves |
+| Window with the editor open | Pass | Neither the editor nor the page behind it changed while another window saved; both showed the new name about a second after the editor closed |
+| Save a person (display name) | Pass | Saved; the page and its title showed the new name |
+| Save a Series (sort title; its name is locked by design) | Pass | Saved and still there when the editor was reopened |
+| Rename a curated collection | Saves, list stale | The rename saved, but the Curated list in the same window and in a second window kept the old name until reloaded |
+
+Observations:
+- The collection list staying stale (fix brief 4) and the New collection cover preview covering the fields (fix brief 3) are both still present. PR 1610 did not set out to fix them.
+- The webhook received nothing for the person, Series or collection saves, only for the two book saves.
+- The Engine log showed no failures or unexpected errors during the re-check.
+
+Verdict change: L4's editor-save refresh and webhook parts now pass (fix briefs 1 and 2 are resolved). The three-tab ingestion part of L4 was not re-run. Gate D stays not passed for the remaining items.
