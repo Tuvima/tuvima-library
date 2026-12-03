@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 420 logger names
+# 424 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -104,6 +104,7 @@ Network	MediaEngine.Api.Services.Networking.RemoteConnectivityMonitor
 Network	MediaEngine.Api.Services.Networking.RouterPortMappingCoordinator
 Network	MediaEngine.Api.Services.Networking.TailscaleRemoteConnectivityProvider
 Network	MediaEngine.Api.Services.Networking.UpnpRouterPortMapper
+Network	MediaEngine.Application.TuvimaId.TuvimaIdDiscovery
 Other	MediaEngine.Api.DevSupport.DevHarnessResetService
 Other	MediaEngine.Api.DevSupport.DevelopmentTestService
 Other	MediaEngine.Api.DevSupport.RealMediaProtectionService
@@ -266,6 +267,9 @@ Other	MediaEngine.Application.SmallExtras.WeeklyDigestHostedService
 Other	MediaEngine.Application.SmallExtras.WeeklyDigestService
 Other	MediaEngine.Application.Tools.ExifTool.ExifToolLocator
 Other	MediaEngine.Application.Tools.ExifTool.ExifToolRunner
+Other	MediaEngine.Application.TuvimaId.TuvimaIdLinkService
+Other	MediaEngine.Application.TuvimaId.TuvimaIdLocalLink
+Other	MediaEngine.Application.TuvimaId.TuvimaIdServerClient
 Other	MediaEngine.Application.Unmatched.UnmatchedAssetService
 Other	MediaEngine.Application.Unmatched.UnmatchedRetryHostedService
 Other	MediaEngine.Application.Vault.VaultAdministrationService
