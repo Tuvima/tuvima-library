@@ -78,7 +78,10 @@ public partial interface IEngineApiClient
     /// <summary>PUT /system/backups/waiting-period: how many days restored progress waits for its files. Returns the new state, or <c>null</c> when it was not saved.</summary>
     Task<BackupStateDto?> SetBackupWaitingPeriodAsync(int days, CancellationToken ct = default);
 
-    Task<ScheduleRestoreResultDto?> ScheduleRestoreAsync(string fileName, string? keysPin = null, CancellationToken ct = default);
+    Task<ScheduleRestoreResultDto?> ScheduleRestoreAsync(string fileName, string? keysPin = null, IReadOnlyList<RestoreFolderMoveDto>? folderMoves = null, CancellationToken ct = default);
+
+    /// <summary>POST /system/backups/restore/folders: the library folders of a backup on this computer that are not found now (spec D25); <c>null</c> when the Engine could not be asked.</summary>
+    Task<IReadOnlyList<RestoreFolderDto>?> GetRestoreMissingFoldersAsync(string fileName, CancellationToken ct = default);
 
     Task<IReadOnlyList<PluginSummaryResponse>> GetPluginsAsync(CancellationToken ct = default);
 

@@ -46,6 +46,7 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
     private readonly IngestionEventIntake _eventIntake;
     private readonly IngestionCandidatePipeline _pipeline;
     private readonly AssetMetadataRereader _rereader;
+    private readonly IRestoreImportGate _restoreImportGate;
 
     private readonly SemaphoreSlim _watcherRecoveryLock = new(1, 1);
     private int _disposeState;
@@ -63,8 +64,10 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
         FolderScanner scanner,
         IngestionEventIntake eventIntake,
         IngestionCandidatePipeline pipeline,
-        AssetMetadataRereader rereader)
+        AssetMetadataRereader rereader,
+        IRestoreImportGate restoreImportGate)
     {
+        _restoreImportGate = restoreImportGate;
         _watcher = watcher;
         _debounce = debounce;
         _debounce.FileVanished += OnFileVanished;
@@ -92,6 +95,10 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
             _logger.LogInformation("Ingestion is waiting for first-run setup to complete");
             await _onboardingGate.WaitAsync(stoppingToken).ConfigureAwait(false);
         }
+
+        // A restored backup is imported before anything is reconciled, scanned or identified (backup and restore spec D24). The Engine's
+        // start-up opens this gate when its import step ends, however it ends; with nothing to restore that is before the host starts.
+        await WaitForRestoreImportAsync(stoppingToken).ConfigureAwait(false);
 
         var lifetimeToken = _lifetime.StartRun(stoppingToken);
 
@@ -164,6 +171,17 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
         }
     }
 
+    private async Task WaitForRestoreImportAsync(CancellationToken ct)
+    {
+        if (_restoreImportGate.IsOpen)
+        {
+            return;
+        }
+
+        _logger.LogInformation("Ingestion is waiting for the restored backup to finish importing");
+        await _restoreImportGate.WaitUntilOpenAsync(ct).ConfigureAwait(false);
+    }
+
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         _lifetime.Cancel();
@@ -194,6 +212,13 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
     /// <inheritdoc/>
     void IIngestionEngine.Start()
     {
+        if (!_restoreImportGate.IsOpen)
+        {
+            // The scan this call would start waits for the restore import (spec D24); the engine's own start-up scan does the same.
+            _lifetime.TrackBackgroundTask(StartAfterRestoreImportAsync(), "explicit-start after restore import");
+            return;
+        }
+
         // BackgroundService is started by the host; this satisfies the interface
         // for callers that hold an IIngestionEngine reference.
         _watcher.Start();
@@ -209,17 +234,29 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
             "explicit-start initial scan");
     }
 
+    private async Task StartAfterRestoreImportAsync()
+    {
+        await WaitForRestoreImportAsync(_lifetime.Token).ConfigureAwait(false);
+        ((IIngestionEngine)this).Start();
+    }
+
     /// <inheritdoc/>
     async Task IIngestionEngine.StopAsync(CancellationToken ct)
         => await StopAsync(ct).ConfigureAwait(false);
 
     /// <inheritdoc/>
-    Task IIngestionEngine.ScanDirectory(string directory, bool includeSubdirectories, CancellationToken ct)
-        => _scanner.ScanExistingFilesAsync([new IngestionScanTarget(directory, includeSubdirectories)], ct);
+    async Task IIngestionEngine.ScanDirectory(string directory, bool includeSubdirectories, CancellationToken ct)
+    {
+        await WaitForRestoreImportAsync(ct).ConfigureAwait(false);
+        await _scanner.ScanExistingFilesAsync([new IngestionScanTarget(directory, includeSubdirectories)], ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc/>
-    Task IIngestionEngine.ScanDirectories(IReadOnlyList<IngestionScanTarget> targets, CancellationToken ct)
-        => _scanner.ScanExistingFilesAsync(targets, ct);
+    async Task IIngestionEngine.ScanDirectories(IReadOnlyList<IngestionScanTarget> targets, CancellationToken ct)
+    {
+        await WaitForRestoreImportAsync(ct).ConfigureAwait(false);
+        await _scanner.ScanExistingFilesAsync(targets, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc/>
     async Task IIngestionEngine.PauseWatcherAsync(CancellationToken ct)

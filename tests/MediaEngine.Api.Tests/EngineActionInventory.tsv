@@ -1020,6 +1020,7 @@ GET	/system/activity-status	dashboard
 GET	/system/backups	dashboard
 POST	/system/backups	dashboard
 POST	/system/backups/restore	dashboard
+POST	/system/backups/restore/folders	dashboard
 GET	/system/backups/state	dashboard
 POST	/system/backups/validate	dashboard
 PUT	/system/backups/waiting-period	dashboard
