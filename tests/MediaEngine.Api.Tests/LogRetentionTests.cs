@@ -1,5 +1,6 @@
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.EngineLogs;
+using MediaEngine.Application.LibraryActivity;
 using MediaEngine.Contracts.System;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Entities;

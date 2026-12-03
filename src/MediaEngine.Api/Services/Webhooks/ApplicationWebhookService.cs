@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using MediaEngine.Application.Approvals;
 using MediaEngine.Application.Events;
+using MediaEngine.Application.Webhooks;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;

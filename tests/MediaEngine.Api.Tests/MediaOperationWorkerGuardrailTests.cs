@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Filing;
@@ -66,7 +67,7 @@ public sealed class MediaOperationWorkerGuardrailTests
     // entry is stale).
     private static readonly Dictionary<string, string> BatchKeepAliveExceptions = new(StringComparer.Ordinal)
     {
-        ["src/MediaEngine.Api/Services/PeopleEnrichmentHostedService.cs"] =
+        ["src/MediaEngine.Application/Enrichment/PeopleEnrichmentHostedService.cs"] =
             "existing behavior, kept unchanged by WP17; follow-up",
     };
 
@@ -95,10 +96,10 @@ public sealed class MediaOperationWorkerGuardrailTests
     }
 
     [Theory]
-    [InlineData("src/MediaEngine.Api/Services/TextTrackRefreshOperationWorker.cs", 4)]
+    [InlineData("src/MediaEngine.Application/Enrichment/TextTrackRefreshOperationWorker.cs", 4)]
     [InlineData("src/MediaEngine.Application/LocalAssets/DocumentTextReadOperationWorker.cs", 4)]
     [InlineData("src/MediaEngine.Application/LocalAssets/Filing/DocumentApplyRulesOperationWorker.cs", 8)]
-    [InlineData("src/MediaEngine.Api/Services/PeopleEnrichmentHostedService.cs", 3)]
+    [InlineData("src/MediaEngine.Application/Enrichment/PeopleEnrichmentHostedService.cs", 3)]
     public void TheScan_SeesTheBatchSizeOfEachRealWorkerThatClaimsSeveralTasks(string path, int expected)
     {
         var source = ApiSources().Single(entry => entry.Path == path).Source;

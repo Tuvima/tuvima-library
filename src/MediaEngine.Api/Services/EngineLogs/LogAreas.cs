@@ -41,6 +41,15 @@ public static class LogAreas
             ["Ingestion", "Pipeline", "Watcher", "Scan", "Organi", "Reconciliation", "Retag", "Sweep", "Intake", "Library"]),
     ];
 
+    // Application areas that did not exist as folders of the shell's services (health pass WP28 part A). A logger that moved
+    // into one of them must group as it did under MediaEngine.Api.Services, so the folder name is not read as a word of its
+    // name. Areas that were shell folders (Playback and the rest) keep their segment: it was part of the old name too. A new
+    // area name that never was a shell folder must be added here.
+    private static readonly string[] NewApplicationAreas =
+        ["Pipeline", "Enrichment", "LibraryActivity", "ProviderStatus", "Upkeep", "Setup", "Diagnostics"];
+
+    private const string ApplicationPrefix = "MediaEngine.Application.";
+
     /// <summary>The area for a logger name; <see cref="Other"/> when nothing fits or the name is missing.</summary>
     public static string Classify(string? sourceContext)
     {
@@ -48,6 +57,8 @@ public static class LogAreas
         {
             return Other;
         }
+
+        sourceContext = WithoutNewAreaSegment(sourceContext);
 
         foreach (var (area, prefixes, _) in Rules)
         {
@@ -66,6 +77,32 @@ public static class LogAreas
         }
 
         return Other;
+    }
+
+    private static string WithoutNewAreaSegment(string sourceContext)
+    {
+        if (!sourceContext.StartsWith(ApplicationPrefix, StringComparison.Ordinal))
+        {
+            return sourceContext;
+        }
+
+        var rest = sourceContext.AsSpan(ApplicationPrefix.Length);
+        var dot = rest.IndexOf('.');
+        if (dot <= 0)
+        {
+            return sourceContext;
+        }
+
+        var segment = rest[..dot];
+        foreach (var area in NewApplicationAreas)
+        {
+            if (segment.SequenceEqual(area))
+            {
+                return string.Concat(ApplicationPrefix, rest[(dot + 1)..]);
+            }
+        }
+
+        return sourceContext;
     }
 
     /// <summary>Matches a requested area name to a known one, ignoring case; <see langword="null"/> when unknown.</summary>
