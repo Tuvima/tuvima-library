@@ -633,6 +633,60 @@ public sealed class MobileVersionConversionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RunNow_DoesNotOverrideSwitchingMobileVersionsOff_AndIsClearedByIt()
+    {
+        var film = SeedFilm(seconds: 100);
+        Measured();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting));
+        await _store.SaveAsync(new MobileVersionSettings { Enabled = false }, CancellationToken.None);
+        _clock.Set(Daytime);
+        _activity.SetRunNow(true);
+
+        var service = Service();
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        Assert.Equal(0, _ffmpeg.RunCount);
+        Assert.False(_activity.RunNowActive);
+        Assert.Equal(MediaVersionStates.Waiting, (await _versions.GetAsync(film.AssetId, "mobile"))!.State);
+    }
+
+    [Fact]
+    public async Task AFilmAPersonAskedForNow_StillConvertsWhileMobileVersionsIsOff()
+    {
+        var film = SeedFilm(seconds: 100);
+        Measured();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting) with { MakeNowAt = Daytime });
+        await _store.SaveAsync(new MobileVersionSettings { Enabled = false }, CancellationToken.None);
+        _clock.Set(Daytime);
+
+        var service = Service();
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        Assert.Equal(MediaVersionStates.Ready, (await _versions.GetAsync(film.AssetId, "mobile"))!.State);
+    }
+
+    [Fact]
+    public async Task ACopyThatIsNotNamedLikeTheCopyLibraryMakes_IsNeverAttached()
+    {
+        var film = SeedFilm(name: "Dune (2021)", seconds: 100);
+        var mkv = WriteCopy(film, "Dune (2021) - Mobile.mkv", seconds: 100);
+        var other = WriteCopy(film, "Dune (2021) - Mobile - Extra.mp4", seconds: 100);
+        var elsewhere = Path.Combine(_root, "films", "sub");
+        Directory.CreateDirectory(elsewhere);
+        var nested = Path.Combine(elsewhere, "Dune (2021) - Mobile.mp4");
+        File.WriteAllText(nested, "a person's own file");
+        _ffmpeg.Durations[nested] = TimeSpan.FromSeconds(100);
+
+        Assert.False(await Attacher().AttachAsync(new VideoVersionFile(mkv, film.Path, "Mobile"), CancellationToken.None));
+        Assert.False(await Attacher().AttachAsync(new VideoVersionFile(other, film.Path, "Mobile"), CancellationToken.None));
+        Assert.False(await Attacher().AttachAsync(new VideoVersionFile(nested, film.Path, "Mobile"), CancellationToken.None));
+
+        Assert.Empty(await _versions.ListByAssetAsync(film.AssetId));
+    }
+
+    [Fact]
     public async Task RunNow_DoesNotOverridePause()
     {
         var film = SeedFilm(seconds: 100);

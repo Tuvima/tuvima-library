@@ -64,7 +64,14 @@ internal sealed class SpyNotifications : INotificationPublisher
 {
     public List<NotificationRequest> Published { get; } = [];
 
-    public void Publish(NotificationRequest request) => Published.Add(request);
+    /// <summary>Runs when a notification is published, so a test can change things between a plan and its removals.</summary>
+    public Action<NotificationRequest>? OnPublish { get; set; }
+
+    public void Publish(NotificationRequest request)
+    {
+        Published.Add(request);
+        OnPublish?.Invoke(request);
+    }
 }
 
 /// <summary>Remembers every activity line the clean-up wrote.</summary>
@@ -221,7 +228,7 @@ internal sealed class ExtrasWorld : IDisposable
         jobs ?? new SpyJobControl(), new MobileVersionCleanupReader(Versions, Configuration));
 
     public MobileVersionCleanupService Cleanup(SpyNotifications notifications, SpyActivityLog log) => new(
-        Versions, Store, new MobileVersionCleanupReader(Versions, Configuration), notifications, log, Clock,
+        Versions, Store, new MobileVersionCleanupReader(Versions, Configuration), Policy(), notifications, log, Clock,
         NullLogger<MobileVersionCleanupService>.Instance);
 
     /// <summary>This computer converts both qualities at the given times real time.</summary>

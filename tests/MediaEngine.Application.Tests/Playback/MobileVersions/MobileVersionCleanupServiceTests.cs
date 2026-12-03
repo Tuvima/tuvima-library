@@ -30,9 +30,9 @@ public sealed class MobileVersionCleanupServiceTests : IDisposable
 
     // A ready copy of a film: its file (and a subtitle file beside it) really exists, so a removal can be seen on disk.
     private async Task<(Guid WorkId, Guid AssetId, MediaVersionRow Row, string File)> ReadyAsync(
-        string title, string label, long megabytes, DateTimeOffset lastUsed, bool keepForGood = false)
+        string title, string label, long megabytes, DateTimeOffset lastUsed, bool keepForGood = false, bool managed = true)
     {
-        var film = _world.SeedFilm(title);
+        var film = _world.SeedFilm(title, managed);
         var folder = Path.GetDirectoryName(film.Path)!;
         var file = Path.Combine(folder, $"{title} (2020) - {(label == MediaVersionLabels.High ? "High" : "Mobile")}.mp4");
         File.WriteAllText(file, "copy");
@@ -246,6 +246,151 @@ public sealed class MobileVersionCleanupServiceTests : IDisposable
         Assert.True(File.Exists(unused.File));
     }
 
+    // ── Never delete what Library did not make, or in a folder it no longer manages ─────────────
+
+    [Fact]
+    public async Task AHighWhoseFileIsNotNamedLikeTheCopyLibraryMade_IsNeverDeleted_AndStaysListed()
+    {
+        var unused = await ReadyAsync("Unused high", MediaVersionLabels.High, 450, DaysAgo(60));
+        await ReadyAsync("A mobile copy", MediaVersionLabels.Mobile, 550, DaysAgo(2));
+        var persons = Path.Combine(Path.GetDirectoryName(unused.File)!, "Unused high (2020) - High.mkv");
+        File.WriteAllText(persons, "a person's own file");
+        await _world.Versions.UpsertAsync(unused.Row with { Path = persons });
+
+        await Cleanup().RunOnceAsync(CancellationToken.None);
+        _world.Clock.Set(ExtrasWorld.Daytime.AddDays(3));
+        var due = await Cleanup().RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(0, due.Removed);
+        Assert.True(File.Exists(persons));
+        Assert.True(File.Exists(unused.File));
+        Assert.Equal(MediaVersionStates.Ready, (await _world.Versions.GetAsync(unused.AssetId, MediaVersionLabels.High))!.State);
+        Assert.Empty(_log.Entries);
+    }
+
+    [Fact]
+    public async Task AHighBesideAFilmInAReadOnlyFolder_IsNeverDeleted()
+    {
+        var unused = await ReadyAsync("Old film", MediaVersionLabels.High, 450, DaysAgo(60), managed: false);
+        await ReadyAsync("A mobile copy", MediaVersionLabels.Mobile, 550, DaysAgo(2));
+
+        await Cleanup().RunOnceAsync(CancellationToken.None);
+        _world.Clock.Set(ExtrasWorld.Daytime.AddDays(3));
+        var due = await Cleanup().RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(0, due.Removed);
+        Assert.True(File.Exists(unused.File));
+        Assert.Equal(MediaVersionStates.Ready, (await _world.Versions.GetAsync(unused.AssetId, MediaVersionLabels.High))!.State);
+    }
+
+    [Fact]
+    public async Task AHighPointingAtTheOriginalFilm_NeverDeletesTheOriginal()
+    {
+        var unused = await ReadyAsync("Pointing high", MediaVersionLabels.High, 450, DaysAgo(60));
+        await ReadyAsync("A mobile copy", MediaVersionLabels.Mobile, 550, DaysAgo(2));
+        var film = Path.Combine(Path.GetDirectoryName(unused.File)!, "Pointing high (2020).mkv");
+        File.WriteAllText(film, "the original");
+        await _world.Versions.UpsertAsync(unused.Row with { Path = film });
+
+        await Cleanup().RunOnceAsync(CancellationToken.None);
+        _world.Clock.Set(ExtrasWorld.Daytime.AddDays(3));
+        await Cleanup().RunOnceAsync(CancellationToken.None);
+
+        Assert.True(File.Exists(film));
+    }
+
+    // ── Listed on a connected device (D16) ──────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AHighThatAConnectedDeviceHolds_CountsAsInUse_AndIsNeverPlannedOrRemoved()
+    {
+        var held = await ReadyAsync("Held high", MediaVersionLabels.High, 450, DaysAgo(60));
+        await ReadyAsync("A mobile copy", MediaVersionLabels.Mobile, 550, DaysAgo(2));
+        ListOnDevice(held.AssetId, held.File);
+
+        var first = await Cleanup().RunOnceAsync(CancellationToken.None);
+        _world.Clock.Set(ExtrasWorld.Daytime.AddDays(3));
+        var due = await Cleanup().RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal((false, 0, false, 0), (first.Warned, first.Removed, due.Warned, due.Removed));
+        Assert.True(File.Exists(held.File));
+        Assert.Empty(_notifications.Published);
+    }
+
+    private void ListOnDevice(Guid assetId, string path)
+    {
+        var variant = Guid.NewGuid();
+        var device = Guid.NewGuid();
+        var profile = MediaEngine.Domain.Aggregates.Profile.SeedProfileId;
+        var now = ExtrasWorld.Daytime.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        using var connection = _world.Database.CreateConnection();
+        connection.Execute("PRAGMA foreign_keys = OFF;");
+        connection.Execute(
+            "INSERT INTO offline_variants (id, asset_id, profile_key, source_hash, display_name, status, output_path, created_at) VALUES (@variant, @assetId, 'mobile', 'h', 'Mobile', 'ready', @path, @now);",
+            new { variant, assetId, path, now });
+        connection.Execute(
+            "INSERT INTO device_downloads (device_id, profile_id, asset_id, variant_id, stored_bytes, stored_at, updated_at) VALUES (@device, @profile, @assetId, @variant, 11, @now, @now);",
+            new { device, profile, assetId, variant, now });
+    }
+
+    // ── A person's choice made after the plan ───────────────────────────────────────────────────
+
+    // Two unused Highs of 150 MB beside a 740 MB Mobile copy: removing the older one still leaves 87%, so the newer one is listed too and its
+    // notification goes out after the plan is made and before the older one is removed.
+    private async Task<((Guid WorkId, Guid AssetId, MediaVersionRow Row, string File) Due, (Guid WorkId, Guid AssetId, MediaVersionRow Row, string File) Newer)> DueAndNewlyListedAsync()
+    {
+        var due = await ReadyAsync("Due high", MediaVersionLabels.High, 150, DaysAgo(60));
+        await ReadyAsync("A mobile copy", MediaVersionLabels.Mobile, 740, DaysAgo(2));
+        await Cleanup().RunOnceAsync(CancellationToken.None);
+        Assert.NotNull((await _world.Versions.GetAsync(due.AssetId, MediaVersionLabels.High))!.WarnedAt);
+
+        _world.Clock.Set(ExtrasWorld.Daytime.AddDays(3));
+        var newer = await ReadyAsync("Newer high", MediaVersionLabels.High, 150, DaysAgo(50));
+        _notifications.Published.Clear();
+        return (due, newer);
+    }
+
+    [Fact]
+    public async Task AKeepMadeAfterThePlan_IsHonouredBeforeTheFileIsDeleted()
+    {
+        var (due, _) = await DueAndNewlyListedAsync();
+        var kept = (await _world.Versions.GetAsync(due.AssetId, MediaVersionLabels.High))!;
+        _notifications.OnPublish = _ => _world.Versions.KeepAsync(kept.Id, _world.Clock.GetUtcNow()).GetAwaiter().GetResult();
+
+        var run = await Cleanup().RunOnceAsync(CancellationToken.None);
+
+        Assert.True(run.Warned);
+        Assert.Equal(0, run.Removed);
+        Assert.True(File.Exists(due.File));
+        Assert.Equal(MediaVersionStates.Ready, (await _world.Versions.GetAsync(due.AssetId, MediaVersionLabels.High))!.State);
+        Assert.Empty(_log.Entries);
+    }
+
+    [Fact]
+    public async Task AVersionUsedAfterThePlan_IsNotDeleted()
+    {
+        var (due, _) = await DueAndNewlyListedAsync();
+        _notifications.OnPublish = _ => _world.Versions.MarkUsedAsync(due.AssetId, MediaVersionLabels.High, _world.Clock.GetUtcNow()).GetAwaiter().GetResult();
+
+        var run = await Cleanup().RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(0, run.Removed);
+        Assert.True(File.Exists(due.File));
+    }
+
+    [Fact]
+    public async Task AVersionWhoseWarningWasClearedAfterThePlan_IsNotDeleted()
+    {
+        var (due, _) = await DueAndNewlyListedAsync();
+        var row = (await _world.Versions.GetAsync(due.AssetId, MediaVersionLabels.High))!;
+        _notifications.OnPublish = _ => _world.Versions.ClearWarnedAsync([row.Id]).GetAwaiter().GetResult();
+
+        var run = await Cleanup().RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(0, run.Removed);
+        Assert.True(File.Exists(due.File));
+    }
+
     // ── Library activity and not remaking ───────────────────────────────────────────────────────
 
     [Fact]
@@ -279,7 +424,7 @@ public sealed class MobileVersionCleanupServiceTests : IDisposable
         }
 
         var real = new MobileVersionCleanupService(
-            _world.Versions, _world.Store, new MobileVersionCleanupReader(_world.Versions, _world.Configuration), _notifications,
+            _world.Versions, _world.Store, new MobileVersionCleanupReader(_world.Versions, _world.Configuration), _world.Policy(), _notifications,
             new SystemActivityRepository(_world.Database), _world.Clock,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<MobileVersionCleanupService>.Instance);
         await real.RunOnceAsync(CancellationToken.None);

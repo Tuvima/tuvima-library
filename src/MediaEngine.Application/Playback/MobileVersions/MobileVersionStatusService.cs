@@ -31,8 +31,8 @@ public sealed record MobileVersionResult<T>(T? Value, MobileVersionFailure? Fail
 
 /// <summary>
 /// What the Engine connection points of Mobile versions do (spec mobile-versions-of-films sections 6, 6b, 6c): the settings, the status
-/// Settings and the status row show, pause and resume, and a film's versions. Actions only record intent in <c>media_versions</c>; making and
-/// removing the files is done by the conversion work wired in a later packet.
+/// Settings and the status row show, pause and resume, and a film's versions. Making a copy is the conversion work's job; Remove (and Cancel, where a
+/// copy file exists) also deletes the copy and its subtitle files, through <see cref="MobileVersionFileRemover"/> and its guards.
 /// </summary>
 public sealed class MobileVersionStatusService(
     IMobileVersionSettingsStore settingsStore,
@@ -53,6 +53,7 @@ public sealed class MobileVersionStatusService(
     private const string WriteBackOffReason = MobileVersionFolderPolicy.WriteBackOffReason;
 
     private readonly MobileVersionFolderPolicy _folderPolicy = new(folders, configuration);
+    private readonly MobileVersionFileRemover _fileRemover = new(new MobileVersionFolderPolicy(folders, configuration));
 
     // ── Settings ────────────────────────────────────────────────────────────────────────────────
 
@@ -73,6 +74,12 @@ public sealed class MobileVersionStatusService(
         var current = await settingsStore.LoadAsync(ct).ConfigureAwait(false);
         var toSave = requested with { PausedUntil = current.PausedUntil };
         await settingsStore.SaveAsync(toSave, ct).ConfigureAwait(false);
+        if (!toSave.Enabled)
+        {
+            // Switching Mobile versions off ends a "Run now" that is still going.
+            activity.SetRunNow(false);
+        }
+
         return MobileVersionResult<MobileVersionSettingsDto>.Ok(MobileVersionSettingsMapper.ToDto(toSave));
     }
 
@@ -411,7 +418,27 @@ public sealed class MobileVersionStatusService(
             return MobileVersionResult<FilmVersionsDto>.Fail(MobileVersionFailure.NotFound, "That version does not exist.");
         }
 
+        // A copy being made is stopped first, so nothing writes to the file while it is deleted.
+        if (existing.State == MediaVersionStates.Preparing)
+        {
+            jobs.CancelRunning(file.AssetId, label);
+        }
+
+        // The files go with it (the copy and its subtitle files), guarded: only the copy Library made beside the film, and never in a Read-only folder.
+        var removal = _fileRemover.Remove(file.FilePath, ToVersionLabel(label), existing.Path);
+        if (removal.Outcome == MobileVersionFileOutcome.Failed)
+        {
+            return MobileVersionResult<FilmVersionsDto>.Fail(
+                MobileVersionFailure.Conflict, $"The copy could not be deleted ({removal.Reason}). Nothing was changed; try again.");
+        }
+
         await versions.SetRemovedAsync(file.AssetId, label, onPurpose: true, ct).ConfigureAwait(false);
+        if (removal.IsGone)
+        {
+            // The space is free: a removed version no longer holds a path or a size.
+            await versions.ClearFileAsync(file.AssetId, label, ct).ConfigureAwait(false);
+        }
+
         return MobileVersionResult<FilmVersionsDto>.Ok(await BuildFilmAsync(workId, file, ct).ConfigureAwait(false));
     }
 
@@ -463,6 +490,15 @@ public sealed class MobileVersionStatusService(
 
         await versions.SetRemovedAsync(file.AssetId, label, onPurpose: true, ct).ConfigureAwait(false);
         jobs.CancelRunning(file.AssetId, label);
+
+        // Where a copy file or a half-written one exists, it is deleted too (same guard as Remove). A file that cannot be deleted now stays; the
+        // version is already off the queue, and the film's next Make again replaces it in one step.
+        var removal = _fileRemover.Remove(file.FilePath, ToVersionLabel(label), existing.Path);
+        if (removal.IsGone)
+        {
+            await versions.ClearFileAsync(file.AssetId, label, ct).ConfigureAwait(false);
+        }
+
         return MobileVersionResult<FilmVersionsDto>.Ok(await BuildFilmAsync(workId, file, ct).ConfigureAwait(false));
     }
 
@@ -676,6 +712,8 @@ public sealed class MobileVersionStatusService(
         label = trimmed ?? string.Empty;
         return trimmed is MediaVersionLabels.Mobile or MediaVersionLabels.High;
     }
+
+    private static VersionLabel ToVersionLabel(string label) => label == MediaVersionLabels.High ? VersionLabel.High : VersionLabel.Mobile;
 
     private static MobileVersionResult<FilmVersionsDto> InvalidLabel() =>
         MobileVersionResult<FilmVersionsDto>.Fail(MobileVersionFailure.Invalid, "The version must be \"mobile\" or \"high\".");

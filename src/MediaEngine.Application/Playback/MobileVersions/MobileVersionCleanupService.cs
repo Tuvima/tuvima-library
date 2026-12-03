@@ -28,11 +28,14 @@ public sealed class MobileVersionCleanupService(
     MediaVersionRepository versions,
     IMobileVersionSettingsStore settingsStore,
     MobileVersionCleanupReader reader,
+    MobileVersionFolderPolicy folderPolicy,
     INotificationPublisher notifications,
     ISystemActivityRepository activity,
     TimeProvider clock,
     ILogger<MobileVersionCleanupService> logger) : BackgroundService
 {
+    private readonly MobileVersionFileRemover _fileRemover = new(folderPolicy);
+
     /// <summary>How often clean-up looks at the storage.</summary>
     internal static readonly TimeSpan RunEvery = TimeSpan.FromMinutes(15);
 
@@ -124,19 +127,48 @@ public sealed class MobileVersionCleanupService(
 
     private async Task<bool> RemoveAsync(MediaVersionWithWork extra, MobileVersionCleanupSettings cleanup, double usedPercent, CancellationToken ct)
     {
-        // Read it again: a person may have kept it, or it may have been used, since the plan was made.
+        // Read it again: a person may have kept it ("Keep" counts as used now and clears the warning), or it may have been used, since the plan was made.
         var current = await versions.GetWithWorkAsync(extra.Version.Id, ct).ConfigureAwait(false);
         if (current is not { Version: { Label: MediaVersionLabels.High, State: MediaVersionStates.Ready, KeepForGood: false } })
         {
             return false;
         }
 
-        if (!TryDeleteFiles(current.Version.Path))
+        var now = clock.GetUtcNow();
+        var lastActivity = current.Version.LastUsedAt ?? current.Version.CreatedAt;
+        if (lastActivity > now - TimeSpan.FromDays(cleanup.UnusedDays))
         {
             return false;
         }
 
+        // A version that is no longer listed as a planned removal, or whose warning period has not run out, was kept (or never warned about).
+        if (current.Version.WarnedAt is not { } warnedAt || warnedAt + TimeSpan.FromDays(cleanup.WarnDaysBefore) > now)
+        {
+            return false;
+        }
+
+        if ((await versions.ListOnConnectedDeviceAsync(ct).ConfigureAwait(false)).Contains((current.Version.AssetId, current.Version.Label)))
+        {
+            return false;
+        }
+
+        // Only the copy Library made beside its film, in a folder that is still Managed, is ever deleted. An original is never touched.
+        var film = await versions.FindFilmFileAsync(current.WorkId, ct).ConfigureAwait(false);
+        if (film is null)
+        {
+            return false;
+        }
+
+        var removal = _fileRemover.Remove(film.FilePath, VersionLabel.High, current.Version.Path);
+        if (!removal.IsGone)
+        {
+            logger.LogWarning(
+                "The extra version {Path} was not deleted ({Outcome}: {Reason}); clean-up will look again", current.Version.Path, removal.Outcome, removal.Reason);
+            return false;
+        }
+
         await versions.SetRemovedAsync(current.Version.AssetId, current.Version.Label, onPurpose: true, ct).ConfigureAwait(false);
+        await versions.ClearFileAsync(current.Version.AssetId, current.Version.Label, ct).ConfigureAwait(false);
 
         var title = (await versions.GetFilmTitlesAsync([current.WorkId], ct).ConfigureAwait(false)).GetValueOrDefault(current.WorkId, "a film");
         var gigabytes = current.Version.SizeBytes / (double)MobileVersionCleanupReader.BytesPerGb;
@@ -154,34 +186,5 @@ public sealed class MobileVersionCleanupService(
         }, ct).ConfigureAwait(false);
         logger.LogInformation("{Detail}", detail);
         return true;
-    }
-
-    // The copy and the small subtitle files beside it. A file that cannot be deleted leaves the version as it is, to be tried at the next pass.
-    private bool TryDeleteFiles(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return true;
-        }
-
-        try
-        {
-            File.Delete(path);
-            var folder = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
-            {
-                foreach (var subtitle in Directory.EnumerateFiles(folder, Path.GetFileNameWithoutExtension(path) + ".*.vtt"))
-                {
-                    File.Delete(subtitle);
-                }
-            }
-
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "The extra version {Path} could not be deleted; clean-up will try again", path);
-            return false;
-        }
     }
 }

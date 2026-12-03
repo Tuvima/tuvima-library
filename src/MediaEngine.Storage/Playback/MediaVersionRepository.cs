@@ -455,7 +455,7 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
 
     /// <summary>
     /// Marks a version removed. <paramref name="onPurpose"/> is true when a person asked for it (rules then never remake it); the file's path is
-    /// kept so the work that deletes the file can find it. Returns false when the version does not exist.
+    /// kept so the work that deletes the file can find it (see <see cref="ClearFileAsync"/>). Returns false when the version does not exist.
     /// </summary>
     public Task<bool> SetRemovedAsync(Guid assetId, string label, bool onPurpose, CancellationToken ct = default) =>
         database.ExecuteWriteAsync((connection, transaction, token) =>
@@ -466,6 +466,20 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
                 WHERE asset_id = @assetId AND label = @label;
                 """,
                 new { assetId, label, onPurpose = onPurpose ? 1 : 0 }, transaction, cancellationToken: token)) > 0, ct);
+
+    /// <summary>
+    /// Forgets the file of a removed version once the file has been deleted: its path and size are cleared, so the version no longer shows a size.
+    /// Only a removed version is touched. Returns false when there was no such removed version.
+    /// </summary>
+    public Task<bool> ClearFileAsync(Guid assetId, string label, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                """
+                UPDATE media_versions
+                SET path = NULL, size_bytes = 0
+                WHERE asset_id = @assetId AND label = @label AND state = 'removed';
+                """,
+                new { assetId, label }, transaction, cancellationToken: token)) > 0, ct);
 
     /// <summary>Moves a version to a new state with its progress and, for a failure, the plain reason. Returns false when the version does not exist.</summary>
     public Task<bool> SetStateAsync(Guid assetId, string label, string state, int progressPct, string? lastError, CancellationToken ct = default) =>
