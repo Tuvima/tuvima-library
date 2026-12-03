@@ -1,10 +1,10 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Plugins.AiFeatures;
-using MediaEngine.Api.Services.Plugins.Setup;
-using MediaEngine.Api.Services.Plugins.Sources;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Setup;
+using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugin.CommercialSkip;
@@ -169,7 +169,7 @@ public sealed class ShippedPluginSettingsTests
     {
         var services = new ServiceCollection().BuildServiceProvider();
         var plugins = new List<ITuvimaPlugin>();
-        foreach (var type in PluginAssemblies.Append(typeof(MediaEngine.Api.Services.Plugins.Trakt.TraktPlugin).Assembly).Distinct()
+        foreach (var type in PluginAssemblies.Append(typeof(MediaEngine.Application.Plugins.Trakt.TraktPlugin).Assembly).Distinct()
                      .SelectMany(assembly => assembly.GetTypes())
                      .Where(type => type is { IsAbstract: false, IsInterface: false } && typeof(ITuvimaPlugin).IsAssignableFrom(type)))
         {

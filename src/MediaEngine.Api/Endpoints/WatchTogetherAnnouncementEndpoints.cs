@@ -1,7 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Approvals;
-using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Approvals;
+using MediaEngine.Application.Events;
 using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Contracts.WatchTogether;

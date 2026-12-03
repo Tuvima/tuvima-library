@@ -1,6 +1,6 @@
 using MediaEngine.Api.Services.Notifications;
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Notifications;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Authorization;
@@ -462,11 +462,11 @@ public sealed class NotificationServiceTests : IDisposable
     {
         foreach (var definition in NotificationEventCatalogue.All)
         {
-            Assert.True(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsKnownType(definition.Id), definition.Id);
+            Assert.True(MediaEngine.Application.Events.ApplicationEventRegistry.IsKnownType(definition.Id), definition.Id);
         }
 
         // An event that is only a notification today is still there for webhooks: the list is one list.
-        Assert.True(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsKnownType(NotificationEventIds.DiskLow));
+        Assert.True(MediaEngine.Application.Events.ApplicationEventRegistry.IsKnownType(NotificationEventIds.DiskLow));
     }
 
     private sealed class SpyEvents : MediaEngine.Domain.Events.IApplicationEventProducer

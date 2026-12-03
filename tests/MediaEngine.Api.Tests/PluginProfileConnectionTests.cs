@@ -4,7 +4,7 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

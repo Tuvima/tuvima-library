@@ -6,9 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Cronos: configurable cron scheduling for background services. -->
-    <PackageReference Include="Cronos" />
-    <PackageReference Include="Wasmtime" />
     <!-- Swashbuckle 7.x: intentionally pinned — see Directory.Packages.props for rationale. -->
     <PackageReference Include="Swashbuckle.AspNetCore" />
     <!-- Serilog: structured logging with rolling file sinks for headless Engine operation. -->
@@ -51,9 +48,6 @@
     <EmbeddedResource Include="..\..\config\providers\*.json" LogicalName="MediaEngine.Api.shipped-providers.%(Filename)%(Extension)" />
     <!-- The settings of the Local AI feature plugins, kept as JSON beside their code (Plugins screens v5 D51, D58). -->
     <EmbeddedResource Include="Services\Plugins\AiFeatures\*.settings.json" LogicalName="shipped-plugin-settings.%(Filename)%(Extension)" />
-    <!-- The published schema files the Plugin file check measures a plugin's JSON against (Plugins and Integrations screens v5 D55). -->
-    <EmbeddedResource Include="..\..\config\schemas\plugins\*.json" LogicalName="MediaEngine.Api.plugin-schemas.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\config\schemas\providers\provider.schema.json" LogicalName="MediaEngine.Api.plugin-schemas.provider.schema.json" />
     <!-- The notification channel types people can add from Settings > Notifications: one small JSON file per type (notifications and delivery spec WP2, WP3). -->
     <EmbeddedResource Include="Services\Notifications\ChannelTypes\*.json" LogicalName="MediaEngine.Api.notification-channel-types.%(Filename)%(Extension)" />
   </ItemGroup>

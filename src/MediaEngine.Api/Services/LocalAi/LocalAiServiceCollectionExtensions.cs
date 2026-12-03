@@ -1,5 +1,6 @@
 using MediaEngine.AI.EngineRoom;
 using MediaEngine.AI.Llama;
+using MediaEngine.Application.LocalAi;
 
 namespace MediaEngine.Api.Services.LocalAi;
 

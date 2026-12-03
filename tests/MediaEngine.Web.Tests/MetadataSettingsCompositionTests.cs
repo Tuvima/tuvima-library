@@ -23,7 +23,7 @@ public sealed class MetadataSettingsCompositionTests
     public void Providers_AreListedAsPluginTilesByTheEngine()
     {
         var state = Read("src/MediaEngine.Web/Services/Integration/MetadataSettingsStateService.cs");
-        var listings = Read("src/MediaEngine.Api/Services/Plugins/Sources/ProviderListings.cs");
+        var listings = Read("src/MediaEngine.Application/Plugins/Sources/ProviderListings.cs");
         var tab = Read("src/MediaEngine.Web/Components/Settings/PluginSettingsTab.razor");
 
         Assert.Contains("Where(IsUserVisibleProvider)", state, StringComparison.Ordinal);

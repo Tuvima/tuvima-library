@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Approvals;
+using MediaEngine.Application.Approvals;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MediaEngine.Api.DependencyInjection;

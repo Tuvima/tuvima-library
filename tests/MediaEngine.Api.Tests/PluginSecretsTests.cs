@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -303,10 +303,10 @@ public sealed class PluginSecretsTests : IDisposable
         using var kit = new ApprovalTestKit();
         var removal = new PluginRemovalService(
             catalog,
-            new MediaEngine.Api.Services.Plugins.Sources.ProviderCapabilityCatalogue(_loader),
+            new MediaEngine.Application.Plugins.Sources.ProviderCapabilityCatalogue(_loader),
             new PluginDataRepository(kit.Database),
             _store,
-            new MediaEngine.Api.Services.Plugins.AiFeatures.AiFeatureRetractionService(null!, NullLogger<MediaEngine.Api.Services.Plugins.AiFeatures.AiFeatureRetractionService>.Instance),
+            new MediaEngine.Application.Plugins.AiFeatures.AiFeatureRetractionService(null!, NullLogger<MediaEngine.Application.Plugins.AiFeatures.AiFeatureRetractionService>.Instance),
             new PluginActivityService(new PluginActivityRepository(kit.Database), new PluginCircuitBreaker(TimeProvider.System), TimeProvider.System, NullLogger<PluginActivityService>.Instance),
             NullLogger<PluginRemovalService>.Instance);
         var deleted = await Execute(await PluginEndpoints.DeletePluginAsync("tuvima.test.dynamic", null, catalog, removal, default));
