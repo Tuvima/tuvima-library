@@ -360,7 +360,7 @@ public sealed class TuvimaIdSyncService(
         }
     }
 
-    private const string DefaultSuspension = "Tuvima has suspended this server.";
+    private const string DefaultSuspension = "Tuvima ID has suspended this server.";
 
     private static bool TryReadPage(string? body, out string cursor, out bool more, out JsonDocument page)
     {
