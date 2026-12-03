@@ -10,6 +10,8 @@
 
 @inject IEngineApiClient ApiClient
 @inject UIOrchestratorService Orchestrator
+@inject UniverseStateContainer StateContainer
+@inject EditorHost Editor
 @inject DashboardSessionAccessor Session
 @inject CollectionEditorLauncherService CollectionEditorLauncher
 @inject DeviceContextService DeviceContext
@@ -670,7 +672,12 @@
             };
 
     private string MembershipFilterLabel => _membership == "manual" ? "Hand-picked" : "Rule-driven";
-    protected override void OnInitialized() => Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
+    protected override void OnInitialized()
+    {
+        Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
+        StateContainer.ManualMetadataSavedReceived += OnManualMetadataSaved;
+        Editor.Closed += OnEditorClosed;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -720,6 +727,60 @@
     private void OnLibraryItemsRemoved(MediaEngine.Contracts.Realtime.LibraryItemsRemovedEvent ev) =>
         _ = InvokeAsync(() => _loaded && !_pageCts.IsCancellationRequested ? ReloadAsync() : Task.CompletedTask);
 
+    // A manual save made in an editor window (a renamed collection, a new cover): the same quiet reload, with the tiles kept on screen and
+    // no notice. A burst of saves is one reload. While an editor window is open the list behind it does not change; the reload waits for
+    // the window to close (OnEditorClosed).
+    private bool _reloadWhenEditorCloses;
+    private CancellationTokenSource? _manualSaveReloadCts;
+
+    private void OnManualMetadataSaved(MediaEngine.Contracts.Realtime.MetadataHarvestedEvent ev)
+    {
+        if (_pageCts.IsCancellationRequested)
+            return;
+
+        if (Editor.IsOpen)
+        {
+            _reloadWhenEditorCloses = true;
+            return;
+        }
+
+        _ = ReloadQuietlyAfterManualSaveAsync();
+    }
+
+    private void OnEditorClosed(EditorClosedEventArgs closed)
+    {
+        if (!_reloadWhenEditorCloses || _pageCts.IsCancellationRequested)
+            return;
+
+        _reloadWhenEditorCloses = false;
+        _ = ReloadQuietlyAfterManualSaveAsync();
+    }
+
+    private async Task ReloadQuietlyAfterManualSaveAsync()
+    {
+        var previous = _manualSaveReloadCts;
+        var next = CancellationTokenSource.CreateLinkedTokenSource(_pageCts.Token);
+        _manualSaveReloadCts = next;
+        previous?.Cancel();
+        previous?.Dispose();
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500), next.Token);
+            await InvokeAsync(async () =>
+            {
+                if (_loaded && !next.IsCancellationRequested)
+                {
+                    await LoadAsync(quiet: true);
+                    StateHasChanged();
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer save or the page was left; the newer reload (if any) owns the list.
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_peopleObserver is not null)
@@ -729,22 +790,29 @@
     public void Dispose()
     {
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;
+        StateContainer.ManualMetadataSavedReceived -= OnManualMetadataSaved;
+        Editor.Closed -= OnEditorClosed;
         _pageCts.Cancel();
+        _manualSaveReloadCts?.Dispose();
         _peopleCts?.Dispose();
         _loadCts?.Dispose();
         _pageCts.Dispose();
     }
 
-    private async Task LoadAsync()
+    // quiet: a refresh behind a list that is already showing keeps its tiles on screen (no Loading state, no cleared ready flags).
+    private async Task LoadAsync(bool quiet = false)
     {
         var cts = BeginLoadRequest();
         var ct = cts.Token;
         _peopleCts?.Cancel();
-        _loading = true;
         _loadFailed = false;
         _loadError = null;
-        _collectionsReady = false;
-        _peopleReady = false;
+        if (!quiet)
+        {
+            _loading = true;
+            _collectionsReady = false;
+            _peopleReady = false;
+        }
         Task<List<CollectionManagementCatalogViewModel>>? catalogTask = null;
         Task<List<ContentGroupViewModel>>? shelvesTask = null;
         Task<Dictionary<string, int>>? peopleRolesTask = null;
@@ -784,6 +852,12 @@
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to load the Collections section.");
+            if (quiet)
+            {
+                // A quiet refresh that fails leaves the list as it was; the next load or Retry shows the error.
+                return;
+            }
+
             _loadFailed = true;
             _loadError = ApiClient.LastError ?? ex.Message;
         }
