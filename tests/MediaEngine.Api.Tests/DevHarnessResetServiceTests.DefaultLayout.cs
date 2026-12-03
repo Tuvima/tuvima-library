@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.DevSupport;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Storage;

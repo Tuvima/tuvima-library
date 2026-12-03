@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Enrichment;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;

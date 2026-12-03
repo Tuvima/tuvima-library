@@ -2,6 +2,9 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Dapper;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Enrichment;
+using MediaEngine.Application.Pipeline;
+using MediaEngine.Application.Upkeep;
 using MediaEngine.Storage;
 using MediaEngine.TestSupport;
 
