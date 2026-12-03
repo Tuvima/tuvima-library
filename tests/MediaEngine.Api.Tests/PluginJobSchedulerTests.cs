@@ -1,5 +1,6 @@
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage.Contracts;

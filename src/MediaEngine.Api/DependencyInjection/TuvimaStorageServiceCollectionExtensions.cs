@@ -149,7 +149,7 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IFirstPartyIdentityService, FirstPartyIdentityService>();
         services.AddSingleton<IProfilePinVerifier>(sp => (FirstPartyIdentityService)sp.GetRequiredService<IFirstPartyIdentityService>());
         services.AddSingleton<IOutsideSessionEnder>(sp => (FirstPartyIdentityService)sp.GetRequiredService<IFirstPartyIdentityService>());
-        services.AddSingleton<MediaEngine.Api.Services.Vault.VaultSiblingLibraryService>();
+        services.AddSingleton<MediaEngine.Application.Vault.VaultSiblingLibraryService>();
         services.AddTuvimaSecurity();
         services.AddSingleton<SetupSessionService>();
         services.AddSingleton<SetupPreflightService>();
@@ -221,6 +221,7 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IProfileExtrasRepository, ProfileExtrasRepository>();
         services.AddSingleton<IWeeklyDigestRepository, WeeklyDigestRepository>();
         services.AddSingleton<IWatchTogetherSettingsRepository, WatchTogetherSettingsRepository>();
+        services.AddSingleton<ITuvimaIdLinkRepository, TuvimaIdLinkRepository>();
         services.AddSingleton<IWatchTogetherTitleReadRepository, WatchTogetherTitleReadRepository>();
         services.AddSingleton<IPlayerConvenienceRepository, PlayerConvenienceRepository>();
         services.AddSingleton<ITasteOverrideRepository, TasteOverrideRepository>();

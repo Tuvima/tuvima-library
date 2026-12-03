@@ -1,3 +1,4 @@
+using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using ContractPipelineConfiguration = MediaEngine.Contracts.Settings.PipelineConfiguration;

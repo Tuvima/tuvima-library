@@ -4,6 +4,8 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Plugins.ApplicationServices;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.ApplicationServices;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

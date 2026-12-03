@@ -1,3 +1,5 @@
+using MediaEngine.Application.Pipeline;
+
 namespace MediaEngine.Api.Services.FileWrites;
 
 /// <summary>

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.Sources;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage;

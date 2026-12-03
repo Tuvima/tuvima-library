@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;

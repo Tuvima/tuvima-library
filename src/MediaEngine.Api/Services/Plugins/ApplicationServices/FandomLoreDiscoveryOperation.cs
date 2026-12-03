@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.ApplicationServices;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Plugin.FandomLore;

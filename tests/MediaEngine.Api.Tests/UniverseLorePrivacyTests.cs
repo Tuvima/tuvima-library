@@ -5,6 +5,8 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Plugins.ApplicationServices;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.ApplicationServices;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;

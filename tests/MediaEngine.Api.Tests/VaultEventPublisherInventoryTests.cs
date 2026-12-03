@@ -4,6 +4,8 @@ using Dapper;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
@@ -41,7 +43,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
     private static readonly Dictionary<string, string> OutboxTouchers = new(StringComparer.Ordinal)
     {
         ["src/MediaEngine.Storage/ApplicationEventRepository.cs"] = "The only writer; trg_application_events_no_vault runs on its insert.",
-        ["src/MediaEngine.Api/Services/Plugins/PluginEventDispatcher.cs"] = "Reads the outbox for plugins; it cannot see a row the trigger ignored.",
+        ["src/MediaEngine.Application/Plugins/PluginEventDispatcher.cs"] = "Reads the outbox for plugins; it cannot see a row the trigger ignored.",
         ["src/MediaEngine.Api/DevSupport/DevHarnessResetService.cs"] = "Development reset only; it deletes rows.",
         ["src/MediaEngine.Storage/Backup/BackupTableClassification.cs"] = "Names the table in the backup list only (marked as not backed up); it reads and writes nothing.",
     };
@@ -182,7 +184,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
     {
         foreach (var file in new[]
         {
-            "src/MediaEngine.Api/Services/Plugins/PluginEventDispatcher.cs",
+            "src/MediaEngine.Application/Plugins/PluginEventDispatcher.cs",
             "src/MediaEngine.Api/Services/Webhooks/ApplicationWebhookDispatcher.cs",
             "src/MediaEngine.Api/Services/Webhooks/WebhookTransport.cs",
         })

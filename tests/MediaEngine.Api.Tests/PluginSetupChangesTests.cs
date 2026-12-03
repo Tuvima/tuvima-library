@@ -1,6 +1,6 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.Setup;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Setup;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Entities;
