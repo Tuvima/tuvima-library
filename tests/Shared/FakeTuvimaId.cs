@@ -32,10 +32,18 @@ public sealed class FakeTuvimaId : HttpMessageHandler
     private readonly Dictionary<string, FakeServer> _servers = [];
     private readonly Dictionary<string, (string ClientId, DateTimeOffset Expires)> _serverTokens = [];
     private readonly Dictionary<string, DateTimeOffset> _linkTokens = [];
-    private readonly List<JsonObject> _queuedChanges = [];
+    private readonly List<(long Seq, JsonObject Change)> _feed = [];
+    private long _feedSequence;
+    private int _cursorEpoch = 1;
+    private readonly Dictionary<string, (ECDsa Key, bool Published)> _planKeys = [];
+    private string _planKeyId = "pp-1";
     private bool _deviceApproved;
 
-    public FakeTuvimaId(TimeProvider? clock = null) => _clock = clock ?? TimeProvider.System;
+    public FakeTuvimaId(TimeProvider? clock = null)
+    {
+        _clock = clock ?? TimeProvider.System;
+        _planKeys["pp-1"] = (ECDsa.Create(ECCurve.NamedCurves.nistP256), true);
+    }
 
     private sealed class FakeServer
     {
@@ -130,7 +138,196 @@ public sealed class FakeTuvimaId : HttpMessageHandler
         }
     }
 
-    public void QueueChange(JsonObject change) => _queuedChanges.Add(change);
+    /// <summary>Adds a change to the feed. A call with the cursor of an earlier call returns it; a call without a cursor returns only removals (a snapshot, contract 5).</summary>
+    public void RestoreServer(string clientId)
+    {
+        lock (_gate)
+        {
+            _servers[clientId].SuspendedReason = null;
+        }
+    }
+
+    public void QueueChange(JsonObject change)
+    {
+        lock (_gate)
+        {
+            _feed.Add((++_feedSequence, change));
+        }
+    }
+
+    public void QueueChange(string type, string? sub = null, string? name = null, string? reason = null)
+    {
+        var change = new JsonObject { ["type"] = type };
+        if (sub is not null)
+        {
+            change["sub"] = sub;
+        }
+
+        if (name is not null)
+        {
+            change["name"] = name;
+        }
+
+        if (reason is not null)
+        {
+            change["reason"] = reason;
+        }
+
+        QueueChange(change);
+    }
+
+    /// <summary>How many changes one call returns (the contract says up to 100); more than that sets <c>more</c>.</summary>
+    public int ChangesPageSize { get; set; } = 100;
+
+    /// <summary>Makes every cursor handed out so far run out (the next call with one answers 410 cursor_expired).</summary>
+    public void ExpireChangesCursors()
+    {
+        lock (_gate)
+        {
+            _cursorEpoch++;
+        }
+    }
+
+    // ---- plan proof (contract 6) ----------------------------------------------------------------------------------------------------
+
+    /// <summary>When true, registration and <c>plan-proof</c> answer with a real signed proof built from the settings below; when false they answer the plain text in <see cref="PlanProof"/>.</summary>
+    public bool SignedPlanProofs { get; set; }
+
+    /// <summary><c>active</c>, <c>grace</c> or <c>paused</c>.</summary>
+    public string PlanStatus { get; set; } = "active";
+
+    public IReadOnlyList<string> PlanFeatures { get; set; } = ["sign_in", "connect", "watch_chat", "watch_plus"];
+
+    public DateTimeOffset? PlanPaidThrough { get; set; }
+
+    public DateTimeOffset? PlanGraceUntil { get; set; }
+
+    /// <summary>Moves <c>iat</c> (and so <c>exp</c>) away from the fake's clock, to make a proof issued in the future.</summary>
+    public TimeSpan PlanProofIssuedAtOffset { get; set; }
+
+    /// <summary>Overrides <c>exp</c>; null gives 8 days after <c>iat</c>, or <c>graceUntil</c> when that comes sooner.</summary>
+    public DateTimeOffset? PlanProofExpiresAt { get; set; }
+
+    public string? PlanProofAudienceOverride { get; set; }
+
+    public string? PlanProofSubjectOverride { get; set; }
+
+    public string? PlanProofIssuerOverride { get; set; }
+
+    public string PlanProofHeaderType { get; set; } = "tuvima-plan+jwt";
+
+    /// <summary>Signs the next proofs with this key (not a published one) to make a bad signature.</summary>
+    public ECDsa? PlanProofSignerOverride { get; set; }
+
+    public int PlanProofVersion { get; set; } = 1;
+
+    /// <summary>The next proofs are signed by this key (by id) instead of the current one; it need not be published.</summary>
+    public void UsePlanProofKey(string keyId) => _planKeyId = keyId;
+
+    /// <summary>Makes a new signing key. Published keys appear in the key list; an unpublished one lets a test sign with a key id the server does not know yet.</summary>
+    public void AddPlanProofKey(string keyId, bool published)
+    {
+        lock (_gate)
+        {
+            _planKeys[keyId] = (ECDsa.Create(ECCurve.NamedCurves.nistP256), published);
+        }
+    }
+
+    public void PublishPlanProofKey(string keyId)
+    {
+        lock (_gate)
+        {
+            _planKeys[keyId] = (_planKeys[keyId].Key, true);
+        }
+    }
+
+    public string ServerIdOf(string clientId)
+    {
+        lock (_gate)
+        {
+            return _servers[clientId].ServerId;
+        }
+    }
+
+    /// <summary>Signs a proof for the given server with the current settings. <paramref name="signWith"/> signs it with another key (to make a bad signature).</summary>
+    public string MintPlanProof(string clientId, string serverId, ECDsa? signWith = null)
+    {
+        var now = _clock.GetUtcNow() + PlanProofIssuedAtOffset;
+        var expires = PlanProofExpiresAt
+            ?? (PlanGraceUntil is { } grace && grace < now.AddDays(8) ? (grace > now ? grace : now.AddHours(1)) : now.AddDays(8));
+        var payload = new JsonObject
+        {
+            ["iss"] = PlanProofIssuerOverride ?? Issuer.AbsoluteUri,
+            ["aud"] = PlanProofAudienceOverride ?? clientId,
+            ["sub"] = PlanProofSubjectOverride ?? serverId,
+            ["v"] = PlanProofVersion,
+            ["iat"] = now.ToUnixTimeSeconds(),
+            ["exp"] = expires.ToUnixTimeSeconds(),
+            ["jti"] = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(12)),
+            ["status"] = PlanStatus,
+            ["features"] = new JsonArray(PlanStatus == "paused" ? [] : PlanFeatures.Select(feature => (JsonNode?)JsonValue.Create(feature)).ToArray()),
+            ["limits"] = new JsonObject { ["servers"] = 3 },
+        };
+        if (PlanPaidThrough is { } paid)
+        {
+            payload["paidThrough"] = paid.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (PlanGraceUntil is { } until)
+        {
+            payload["graceUntil"] = until.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var header = new JsonObject { ["alg"] = "ES256", ["typ"] = PlanProofHeaderType, ["kid"] = _planKeyId };
+        var input = $"{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(header.ToJsonString()))}.{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(payload.ToJsonString()))}";
+        var key = signWith ?? PlanProofSignerOverride ?? _planKeys[_planKeyId].Key;
+        return $"{input}.{Base64Url.EncodeToString(key.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256))}";
+    }
+
+    private string ProofFor(FakeServer server) => SignedPlanProofs ? MintPlanProof(server.ClientId, server.ServerId) : PlanProof;
+
+    private object PlanProofKeyList() => new
+    {
+        keys = _planKeys.Where(pair => pair.Value.Published).Select(pair =>
+        {
+            var point = pair.Value.Key.ExportParameters(false).Q;
+            return new { kty = "EC", crv = "P-256", use = "sig", alg = "ES256", kid = pair.Key, x = Base64Url.EncodeToString(point.X!), y = Base64Url.EncodeToString(point.Y!) };
+        }).ToArray(),
+    };
+
+    private HttpResponseMessage Changes(Uri uri)
+    {
+        var after = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(pair => pair.Split('=', 2))
+            .Where(parts => parts[0] == "after")
+            .Select(parts => parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : string.Empty)
+            .FirstOrDefault();
+        if (after is null)
+        {
+            // No cursor: a snapshot of removed people and a fresh cursor.
+            var removed = _feed
+                .Where(entry => (string?)entry.Change["type"] is "person_removed" or "account_closed")
+                .Select(entry => new JsonObject { ["type"] = "person_removed", ["sub"] = (string?)entry.Change["sub"] })
+                .ToArray();
+            return Json(HttpStatusCode.OK, new { cursor = $"cur-{_cursorEpoch}-{_feedSequence}", changes = removed, more = false });
+        }
+
+        var parts = after.Split('-');
+        if (parts.Length != 3 || parts[0] != "cur" || parts[1] != _cursorEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture) || !long.TryParse(parts[2], out var seen))
+        {
+            return Json(HttpStatusCode.Gone, new { error = "cursor_expired" });
+        }
+
+        var later = _feed.Where(entry => entry.Seq > seen).ToArray();
+        var page = later.Take(ChangesPageSize).ToArray();
+        var last = page.Length == 0 ? seen : page[^1].Seq;
+        return Json(HttpStatusCode.OK, new
+        {
+            cursor = $"cur-{_cursorEpoch}-{last}",
+            changes = page.Select(entry => entry.Change.DeepClone()).ToArray(),
+            more = later.Length > page.Length,
+        });
+    }
 
     public string? ServerName(string clientId)
     {
@@ -227,6 +424,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             ("POST", "/connect/device") => DeviceAuthorization(form),
             ("POST", "/connect/token") => Token(form),
             ("POST", "/connect/par") => PushedRequest(form),
+            ("GET", "/.well-known/plan-proof-keys") => Json(HttpStatusCode.OK, PlanProofKeyList()),
             ("POST", "/api/servers") => Register(request, body),
             _ when path.StartsWith("/api/servers/me", StringComparison.Ordinal) => Me(request, uri, body),
             _ => Json(HttpStatusCode.NotFound, new { error = "not_found" }),
@@ -538,7 +736,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             serverId = server.ServerId,
             clientId,
             address = new { hostname, publicUrl = (string?)null, mode = "off" },
-            planProof = PlanProof,
+            planProof = ProofFor(server),
             redirectUris = server.RedirectUris.Prepend($"https://{hostname}/auth/tuvima/callback").ToArray(),
         });
     }
@@ -625,11 +823,9 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             case ("GET", "plan-proof"):
                 return server.SuspendedReason is { } reason
                     ? Json(HttpStatusCode.Forbidden, new { error = "suspended", reason })
-                    : Json(HttpStatusCode.OK, new { planProof = PlanProof });
+                    : Json(HttpStatusCode.OK, new { planProof = ProofFor(server) });
             case ("GET", "changes"):
-                var changes = _queuedChanges.ToArray();
-                _queuedChanges.Clear();
-                return Json(HttpStatusCode.OK, new { cursor = "cursor-" + Guid.NewGuid().ToString("N"), changes, more = false });
+                return Changes(uri);
             default:
                 if (method == "PUT" && tail.StartsWith("people/", StringComparison.Ordinal))
                 {

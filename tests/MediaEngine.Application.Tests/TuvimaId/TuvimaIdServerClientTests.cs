@@ -243,7 +243,7 @@ public sealed class TuvimaIdServerClientTests : IDisposable
         await _world.LinkAsync();
         _world.Fake.QueueChange(new JsonObject { ["type"] = "plan_changed" });
 
-        var result = await _world.ServerClient.GetAsync("me/changes");
+        var result = await _world.ServerClient.GetAsync("me/changes?after=cur-1-0");
 
         Assert.True(result.Succeeded);
         Assert.Contains("plan_changed", result.Body, StringComparison.Ordinal);

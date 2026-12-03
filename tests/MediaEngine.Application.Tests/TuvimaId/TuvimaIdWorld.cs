@@ -63,6 +63,11 @@ internal sealed class TuvimaIdWorld : IDisposable
         _factory = factory;
         Discovery = new TuvimaIdDiscovery(factory, Configuration, Clock, NullLogger<TuvimaIdDiscovery>.Instance);
         ServerClientImpl = RestartedClient();
+        SyncRepository = new TuvimaIdSyncRepository(_database);
+        People = new TuvimaIdPeopleRepository(_database);
+        KeySource = new TuvimaIdPlanProofKeySource(factory, Discovery, SyncRepository, Clock, NullLogger<TuvimaIdPlanProofKeySource>.Instance);
+        Plan = new TuvimaIdPlanService(Configuration, Repository, SyncRepository, People, Clock);
+        Sync = new TuvimaIdSyncService(Configuration, Store, ServerClientImpl, SyncRepository, Repository, People, KeySource, Clock, NullLogger<TuvimaIdSyncService>.Instance);
         Links = new TuvimaIdLinkService(
             factory, Configuration, Discovery, Store, Keys, Repository, ServerClientImpl, new TuvimaIdLinkOptions("1.0.0"), Clock, NullLogger<TuvimaIdLinkService>.Instance);
 
@@ -103,6 +108,35 @@ internal sealed class TuvimaIdWorld : IDisposable
     public ITuvimaIdServerClient ServerClient => ServerClientImpl;
 
     public TuvimaIdLinkService Links { get; }
+
+    public DatabaseConnection Database => _database;
+
+    public TuvimaIdSyncRepository SyncRepository { get; }
+
+    public TuvimaIdPeopleRepository People { get; }
+
+    public TuvimaIdPlanProofKeySource KeySource { get; }
+
+    public TuvimaIdPlanService Plan { get; }
+
+    public TuvimaIdSyncService Sync { get; }
+
+    /// <summary>A sync service with nothing remembered, as after the Engine restarted: every look is "the first look" again.</summary>
+    public TuvimaIdSyncService RestartedSync() =>
+        new(Configuration, Store, RestartedClient(), SyncRepository, Repository, People, KeySource, Clock, NullLogger<TuvimaIdSyncService>.Instance);
+
+    /// <summary>The client id Tuvima ID gave this server when it was linked.</summary>
+    public async Task<string> ClientIdAsync() => (await Repository.GetAsync())!.ClientId!;
+
+    /// <summary>Links with real signed plan proofs from the fake, and runs one pass so the first proof is fetched and checked, as the Engine does just after linking.</summary>
+    public async Task LinkWithSignedProofsAsync(Action<FakeTuvimaId>? configure = null)
+    {
+        Fake.SignedPlanProofs = true;
+        configure?.Invoke(Fake);
+        var linked = await LinkAsync();
+        Assert.Equal(Contracts.TuvimaId.TuvimaIdPollOutcomes.Linked, linked.Outcome);
+        await Sync.RunDueWorkAsync();
+    }
 
     public void Enable() =>
         File.WriteAllText(

@@ -17,10 +17,19 @@ internal static class TuvimaIdEndpoints
     {
         var group = routes.MapGroup(TuvimaIdRoutes.Base).WithTags("Tuvima ID");
 
-        group.MapGet("", async ([FromServices] ITuvimaIdLinkService links, CancellationToken ct) =>
-                Results.Ok(await links.GetStatusAsync(ct).ConfigureAwait(false)))
+        group.MapGet("", async ([FromServices] ITuvimaIdLinkService links, [FromServices] ITuvimaIdPlan plan, CancellationToken ct) =>
+            {
+                var status = await links.GetStatusAsync(ct).ConfigureAwait(false);
+                if (status.State == TuvimaIdLinkStates.Linked)
+                {
+                    // The plan as the server already holds it (the last good plan proof); this never calls Tuvima ID.
+                    status.Plan = await plan.GetStatusPlanAsync(ct).ConfigureAwait(false);
+                }
+
+                return Results.Ok(status);
+            })
             .WithName("GetTuvimaIdStatus")
-            .WithSummary("Whether this server is linked to Tuvima ID, with no call to Tuvima.")
+            .WithSummary("Whether this server is linked to Tuvima ID, and the plan it last learned, with no call to Tuvima.")
             .Produces<TuvimaIdStatusResponse>(StatusCodes.Status200OK)
             .RequireEffectiveAdministrator();
 

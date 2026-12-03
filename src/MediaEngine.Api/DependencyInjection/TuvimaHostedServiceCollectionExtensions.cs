@@ -153,6 +153,8 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<PluginEventDispatcher>());
         services.AddHostedService(sp => sp.GetRequiredService<PluginBackgroundHost>());
         services.AddHostedService(sp => sp.GetRequiredService<MediaEngine.Application.Plugins.Service.PluginServiceHost>());
+        // Tuvima ID changes feed and plan proof (spec tuvima-id-sign-in, ID-WP5): does nothing, and sends nothing, while the server is unlinked.
+        services.AddHostedService<MediaEngine.Application.TuvimaId.TuvimaIdSyncHostedService>();
         return services;
     }
 }
