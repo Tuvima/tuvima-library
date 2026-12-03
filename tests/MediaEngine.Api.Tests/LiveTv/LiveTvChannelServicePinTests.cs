@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.LiveTv;
+using MediaEngine.Application.LiveTv;
 using MediaEngine.Contracts.LiveTv;
 
 namespace MediaEngine.Api.Tests.LiveTv;

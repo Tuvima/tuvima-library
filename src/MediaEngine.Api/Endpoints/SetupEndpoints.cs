@@ -5,12 +5,13 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Settings;
-using MediaEngine.Api.Services.Tools;
 using MediaEngine.Application.Backups;
+using MediaEngine.Application.Networking;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.ProviderStatus;
 using MediaEngine.Application.Settings;
 using MediaEngine.Application.Setup;
+using MediaEngine.Application.Tools;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Contracts.Setup;
@@ -363,7 +364,7 @@ public static class SetupEndpoints
             }
 
             // Setup only prepares the folders; the engine starts watching once first-run setup is complete.
-            context.RequestServices.GetService<MediaEngine.Api.Services.Settings.ImportFolderApplier>()?.CreateFolders();
+            context.RequestServices.GetService<MediaEngine.Application.Settings.ImportFolderApplier>()?.CreateFolders();
             return Results.Ok(SettingsContractMapper.ToContract(MediaEngine.Application.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds), configuration));
         }).Produces<LibrariesConfigurationDto>()
           .ProducesProblem(StatusCodes.Status400BadRequest);

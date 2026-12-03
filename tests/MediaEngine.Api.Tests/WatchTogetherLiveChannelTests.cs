@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Claims;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Services.WatchTogether;
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Entities;

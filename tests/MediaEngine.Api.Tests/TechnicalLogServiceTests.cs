@@ -1,5 +1,5 @@
 using System.Text;
-using MediaEngine.Api.Services.EngineLogs;
+using MediaEngine.Application.EngineLogs;
 using MediaEngine.TestSupport;
 
 namespace MediaEngine.Api.Tests;
@@ -14,7 +14,7 @@ public sealed class TechnicalLogServiceTests : IDisposable
     private const string Providers = "MediaEngine.Providers.Workers.RetailMatchWorker";
     private const string Security = "MediaEngine.Identity.SignInService";
     private const string Playback = "MediaEngine.Application.Playback.EncodeQueueService";
-    private const string Network = "MediaEngine.Api.Services.Networking.RemoteConnectivityMonitor";
+    private const string Network = "MediaEngine.Application.Networking.RemoteConnectivityMonitor";
     private const string Ai = "MediaEngine.AI.Features.SeriesAligner";
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"tuvima-technical-log-{Guid.NewGuid():N}");
@@ -272,7 +272,7 @@ public sealed class TechnicalLogServiceTests : IDisposable
     [InlineData("MediaEngine.Providers.Workers.WikidataBridgeWorker", "Providers")]
     [InlineData("MediaEngine.Api.Services.ProviderActivityBroadcastService", "Providers")]
     [InlineData("MediaEngine.Application.Playback.AdaptiveHlsCleanupService", "Playback")]
-    [InlineData("MediaEngine.Api.Services.Networking.LocalDiscoveryHostedService", "Network")]
+    [InlineData("MediaEngine.Application.Networking.LocalDiscoveryHostedService", "Network")]
     [InlineData("Microsoft.AspNetCore.Hosting.Diagnostics", "Network")]
     [InlineData("MediaEngine.Api.Security.AuthorizationAuditWriter", "Security")]
     [InlineData("MediaEngine.AI.Infrastructure.ModelLifecycleManager", "AI")]
