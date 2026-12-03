@@ -25,7 +25,8 @@ All calls are for the signed-in account, using Library's own app client (like se
 | Call | Purpose | Answers |
 |---|---|---|
 | `GET /backups` | List the account's blobs, newest first: `[{name, created_at, size_bytes}]`. | `200`; `403 plan_required`; `403 plan_lapsed` |
-| `PUT /backups/{name}` | Store one blob (raw bytes, `Content-Length` required, `X-Created-At` header). The same name overwrites. When the account already holds 5, the **oldest is replaced in the same step**. | `201`; `403 plan_required`; `403 plan_lapsed`; `413 backup_too_large`; `409 account_full` |
+| `PUT /backups/{name}` | Store one blob (raw bytes, `Content-Length` required, `X-Created-At` header). The same name overwrites. It **never removes anything older**: the new blob is held as pending until Library confirms it (next row). The total-size check counts the blobs a confirm would replace as already gone. | `201`; `403 plan_required`; `403 plan_lapsed`; `413 backup_too_large`; `409 account_full` |
+| `POST /backups/{name}/confirm` | Library has downloaded the stored copy and checked its size and hash: it is good. **Now** the account keeps its 5, replacing the oldest. The confirmed blob is never one of those removed, even when another blob carries a later `created_at` (a computer clock that ran ahead). A pending blob that is never confirmed is deleted by Library (`DELETE`) or expires after 24 hours; either way no older blob is lost. | `204`; `404`; `403 plan_required`; `403 plan_lapsed` |
 | `GET /backups/{name}` | Download one blob's bytes. | `200`; `404`; `403 plan_required`; `403 plan_lapsed` |
 | `DELETE /backups/{name}` | Delete one blob. Deleting a missing blob is `204`. | `204`; `403 plan_required`; `403 plan_lapsed` |
 
@@ -35,7 +36,7 @@ Error bodies carry a short code only (above). Library writes the plain words its
 
 | Limit | Proposed value | Who enforces |
 |---|---|---|
-| Blobs per account | 5 (oldest replaced) | Tuvima ID; Library also removes any extra after an upload |
+| Blobs per account | 5 (oldest replaced when a copy is confirmed) | Tuvima ID, at the confirm call |
 | Size of one blob | 10 MB | Tuvima ID (`413`); Library checks first and does not send |
 | Total per account | 50 MB, counted after the oldest is replaced | Tuvima ID (`409`); Library checks first and does not send |
 
@@ -61,4 +62,4 @@ If the plan pauses past its grace period: keep the blobs **90 days** (proposed),
 
 ## 9. Library's side, for reference
 
-`ITuvimaCloudBackupStore` (list, put, get, delete) and `ITuvimaPlanFeatures` (`HasFeatureAsync("cloud_backup")`) in `src/MediaEngine.Application/Backups/`. When Tuvima ID ships this, Library adds one implementation of each and a new `store` value in the config; nothing else changes.
+`ITuvimaCloudBackupStore` (list, put, confirm, get, delete) and `ITuvimaPlanFeatures` (`HasFeatureAsync("cloud_backup")`) in `src/MediaEngine.Application/Backups/`. When Tuvima ID ships this, Library adds one implementation of each and a new `store` value in the config; nothing else changes.

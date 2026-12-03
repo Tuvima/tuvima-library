@@ -26,7 +26,7 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-cloud-service-{Guid.NewGuid():N}");
     private readonly CloudBackupSealer _sealer = new();
-    private readonly CloudBackupKeyStore _keys;
+    private readonly CloudBackupKeyService _keys;
     private readonly SpyPlan _plan = new() { Granted = true };
     private readonly SpyStore _store = new();
     private readonly SpyServerKey _serverKey = new();
@@ -38,7 +38,7 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
     public TuvimaCloudBackupServiceTests()
     {
         Directory.CreateDirectory(_root);
-        _keys = new CloudBackupKeyStore(new ConfigFolderSecretsStore(_root, new FixedSecretsRootKey(RandomNumberGenerator.GetBytes(32))));
+        _keys = new CloudBackupKeyService(new ConfigFolderSecretsStore(_root, new FixedSecretsRootKey(RandomNumberGenerator.GetBytes(32))));
         _configuration = new TuvimaCloudBackupConfigurationProvider(() => _root);
         _service = new TuvimaCloudBackupService(_sealer, _keys, _store, _plan, _serverKey, _configuration, _clock);
     }
@@ -104,7 +104,7 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TheSixthBackup_ReplacesTheOldest_EvenWhenTheStorageDoesNotTrimItself()
+    public async Task TheSixthBackup_ReplacesTheOldest_OnceTheNewCopyIsConfirmed()
     {
         await SetPassphraseAsync();
         var names = new List<string>();
@@ -120,6 +120,46 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
         Assert.DoesNotContain(names[0], _store.Blobs.Keys);
         Assert.Contains(names[5], _store.Blobs.Keys);
         Assert.Equal([names[0]], last.Removed);
+    }
+
+    [Fact]
+    public async Task WhenTheStoredCopyFailsItsCheck_TheDamagedCopyIsRemoved_AndNothingOlderIsDeleted()
+    {
+        await SetPassphraseAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            _clock.Advance(TimeSpan.FromMinutes(5));
+            await _service.SendSealedAsync(Archive(), CancellationToken.None);
+        }
+
+        var before = _store.Blobs.Keys.ToHashSet();
+        _store.DamageNextCopy = true;
+        _clock.Advance(TimeSpan.FromMinutes(5));
+
+        var ex = await Assert.ThrowsAsync<CloudBackupException>(() => _service.SendSealedAsync(Archive(), CancellationToken.None));
+
+        Assert.Contains("damaged", ex.Message);
+        Assert.Equal(before, _store.Blobs.Keys.ToHashSet());
+        Assert.Single(_store.Deleted);
+        Assert.DoesNotContain(_store.Deleted[0], before);
+    }
+
+    [Fact]
+    public async Task ACopyDatedLaterThanTheNewOne_NeverCostsTheNewCopy()
+    {
+        await SetPassphraseAsync();
+        var skewed = _clock.GetUtcNow().AddDays(30);
+        for (var i = 1; i <= 5; i++)
+        {
+            _store.Blobs[$"tuvima-backup-future-{i}.tvcloud"] = ([1, 2, 3], skewed.AddMinutes(i));
+        }
+
+        var sent = await _service.SendSealedAsync(Archive(), CancellationToken.None);
+
+        Assert.Contains(sent.Name, _store.Blobs.Keys);
+        Assert.Equal(5, _store.Blobs.Count);
+        Assert.DoesNotContain("tuvima-backup-future-1.tvcloud", _store.Blobs.Keys);
+        Assert.Single(sent.Removed);
     }
 
     [Fact]
@@ -210,7 +250,7 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
     [Fact]
     public async Task TheStandInStorage_EnforcesTheCapsAndThePlanItself()
     {
-        var store = new StandInFolderTuvimaCloudBackupStore(Path.Combine(_root, "stand-in"), _configuration, _plan);
+        var store = new StandInFolderTuvimaCloudBackupStorage(Path.Combine(_root, "stand-in"), _configuration, _plan);
         _plan.Granted = false;
         var noPlan = await Assert.ThrowsAsync<TuvimaCloudException>(() => store.ListAsync(CancellationToken.None));
         Assert.Equal(TuvimaCloudFailure.PlanRequired, noPlan.Failure);
@@ -226,12 +266,14 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TheStandInStorage_KeepsTheLastFive_AndReplacesTheOldest()
+    public async Task TheStandInStorage_RemovesNothingOlderUntilTheNewCopyIsConfirmed_ThenKeepsTheLastFive()
     {
-        var store = new StandInFolderTuvimaCloudBackupStore(Path.Combine(_root, "stand-in-five"), _configuration, _plan);
+        var store = new StandInFolderTuvimaCloudBackupStorage(Path.Combine(_root, "stand-in-five"), _configuration, _plan);
         for (var i = 1; i <= 6; i++)
         {
             await store.PutAsync($"tuvima-backup-{i}.tvcloud", _clock.GetUtcNow().AddMinutes(i), [1, 2, 3], CancellationToken.None);
+            Assert.Equal(i, (await store.ListAsync(CancellationToken.None)).Count);
+            await store.ConfirmAsync($"tuvima-backup-{i}.tvcloud", CancellationToken.None);
         }
 
         var held = await store.ListAsync(CancellationToken.None);
@@ -244,13 +286,26 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
     [Fact]
     public async Task WithTheStorageNotAvailableYet_EveryAttemptSaysItCannotBeReached()
     {
-        var store = new ConfiguredTuvimaCloudBackupStore(_configuration, _plan, () => _root);
+        var store = new ConfiguredTuvimaCloudBackupStorage(_configuration, _plan, () => Path.Combine(_root, "default-stand-in"));
 
         var ex = await Assert.ThrowsAsync<TuvimaCloudException>(() => store.ListAsync(CancellationToken.None));
 
         Assert.Equal(TuvimaCloudFailure.Unreachable, ex.Failure);
         Assert.Equal(TuvimaCloudException.UnreachableMessage, ex.Message);
         Assert.Equal(TuvimaCloudStoreKinds.None, _configuration.Current.Store);
+    }
+
+    [Fact]
+    public async Task TheStandInStorage_KeepsItsBlobsInTheFolderItIsGiven_NotInTheConfigFolder()
+    {
+        var defaultFolder = Path.Combine(_root, "data", TuvimaCloudBackupService.StandInFolderName);
+        WriteConfig(new TuvimaCloudBackupConfiguration { Store = TuvimaCloudStoreKinds.StandInFolder });
+        var store = new ConfiguredTuvimaCloudBackupStorage(_configuration, _plan, () => defaultFolder);
+
+        await store.PutAsync("a.tvcloud", _clock.GetUtcNow(), [1, 2, 3], CancellationToken.None);
+
+        Assert.True(File.Exists(Path.Combine(defaultFolder, "a.tvcloud")));
+        Assert.DoesNotContain(Directory.EnumerateFiles(_root, "*.tvcloud", SearchOption.TopDirectoryOnly), _ => true);
     }
 
     [Fact]
@@ -314,12 +369,19 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
         public Task<byte[]?> GetPrivateKeyAsync(CancellationToken ct) => Task.FromResult(Key?.ToArray());
     }
 
-    /// <summary>Tuvima ID's storage as a spy: keeps what it is given, counts the calls, and (like an older service) does not trim to the last five itself.</summary>
+    /// <summary>Tuvima ID's storage as a spy: keeps what it is given, counts the calls, and trims to the last five only when a copy is confirmed.</summary>
     private sealed class SpyStore : ITuvimaCloudBackupStore
     {
         public Dictionary<string, (byte[] Bytes, DateTimeOffset At)> Blobs { get; } = [];
 
         public bool Unreachable { get; set; }
+
+        /// <summary>When set, the next copy is stored with a flipped byte, as if it had been damaged on the way.</summary>
+        public bool DamageNextCopy { get; set; }
+
+        public int KeepLast { get; set; } = 5;
+
+        public List<string> Deleted { get; } = [];
 
         public int PutCalls { get; private set; }
 
@@ -336,7 +398,14 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
         {
             ThrowIfUnreachable();
             PutCalls++;
-            Blobs[name] = (sealedBackup, createdAt);
+            var stored = sealedBackup.ToArray();
+            if (DamageNextCopy)
+            {
+                stored[stored.Length / 2] ^= 0x01;
+                DamageNextCopy = false;
+            }
+
+            Blobs[name] = (stored, createdAt);
             return Task.FromResult(new TuvimaCloudBackup(name, createdAt, sealedBackup.Length));
         }
 
@@ -346,9 +415,22 @@ public sealed class TuvimaCloudBackupServiceTests : IDisposable
             return Task.FromResult(Blobs[name].Bytes);
         }
 
+        public Task ConfirmAsync(string name, CancellationToken ct)
+        {
+            ThrowIfUnreachable();
+            // Like the real storage: the oldest of the others make room once a copy is confirmed, and the confirmed copy itself always stays.
+            foreach (var old in Blobs.Where(item => item.Key != name).OrderByDescending(item => item.Value.At).ThenByDescending(item => item.Key, StringComparer.Ordinal).Skip(KeepLast - 1).Select(item => item.Key).ToList())
+            {
+                Blobs.Remove(old);
+            }
+
+            return Task.CompletedTask;
+        }
+
         public Task DeleteAsync(string name, CancellationToken ct)
         {
             ThrowIfUnreachable();
+            Deleted.Add(name);
             Blobs.Remove(name);
             return Task.CompletedTask;
         }

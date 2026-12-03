@@ -32,15 +32,22 @@ public partial interface IEngineApiClient
     /// <summary>GET /backup/cloud: the Tuvima Cloud backup card (on or off, plan, passphrase state, last backup). Null when the Engine could not be asked.</summary>
     Task<TuvimaCloudBackupStatusResponse?> GetTuvimaCloudBackupAsync(CancellationToken ct = default);
 
-    /// <summary>PUT /backup/cloud/enabled: switches Tuvima Cloud backup on or off. Null when it was refused.</summary>
-    Task<TuvimaCloudBackupStatusResponse?> SetTuvimaCloudBackupEnabledAsync(bool enabled, CancellationToken ct = default);
+    /// <summary>PUT /backup/cloud/enabled: switches Tuvima Cloud backup on or off. When the Engine refuses, <see cref="TuvimaCloudCall{T}.Problem"/> is its plain sentence.</summary>
+    Task<TuvimaCloudCall<TuvimaCloudBackupStatusResponse>> SetTuvimaCloudBackupEnabledAsync(bool enabled, CancellationToken ct = default);
 
-    /// <summary>PUT /backup/cloud/passphrase: sets the passphrase that seals Tuvima Cloud backups. Null when it was refused.</summary>
-    Task<TuvimaCloudBackupStatusResponse?> SetTuvimaCloudBackupPassphraseAsync(SetTuvimaCloudPassphraseRequest request, CancellationToken ct = default);
+    /// <summary>PUT /backup/cloud/passphrase: sets the passphrase that seals Tuvima Cloud backups. When the Engine refuses, <see cref="TuvimaCloudCall{T}.Problem"/> is its plain sentence.</summary>
+    Task<TuvimaCloudCall<TuvimaCloudBackupStatusResponse>> SetTuvimaCloudBackupPassphraseAsync(SetTuvimaCloudPassphraseRequest request, CancellationToken ct = default);
 
     /// <summary>POST /backup/cloud/passphrase-strength: a plain-words hint for a passphrase. Null when the Engine could not be asked.</summary>
     Task<TuvimaCloudPassphraseStrengthResponse?> CheckTuvimaCloudBackupPassphraseAsync(string passphrase, CancellationToken ct = default);
 
-    /// <summary>POST /backup/cloud/run: backs up to Tuvima Cloud only, now.</summary>
-    Task<BackupRunResponse?> RunTuvimaCloudBackupNowAsync(CancellationToken ct = default);
+    /// <summary>POST /backup/cloud/run: backs up to Tuvima Cloud only, now. When the Engine will not start it, <see cref="TuvimaCloudCall{T}.Problem"/> is its plain sentence.</summary>
+    Task<TuvimaCloudCall<BackupRunResponse>> RunTuvimaCloudBackupNowAsync(CancellationToken ct = default);
 }
+
+/// <summary>
+/// The answer to a Tuvima Cloud card action: the result, or the Engine's own plain sentence when it refused (for example "Tuvima Cloud backup needs a Trove
+/// plan."), so the card can show it instead of a generic failure. Both are null when the Engine could not be reached at all.
+/// </summary>
+public sealed record TuvimaCloudCall<T>(T? Value, string? Problem)
+    where T : class;

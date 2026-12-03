@@ -169,10 +169,10 @@ public static class BackupDestinationEndpoints
             return problem is null ? Results.Ok(await manager.GetStatusAsync(ct).ConfigureAwait(false)) : ApiErrors.BadRequest(problem);
         })
         .WithName("SetTuvimaCloudBackupEnabled")
-        .WithSummary("Switches Tuvima Cloud backup on or off. Turning it on needs a plan that includes it and a passphrase.")
+        .WithSummary("Switches Tuvima Cloud backup on or off. Turning it on needs a plan that includes it and a passphrase. Like adding a destination, it needs the administrator in person.")
         .Produces<TuvimaCloudBackupStatusResponse>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
-        .RequireEffectiveAdministrator();
+        .RequireEffectiveAdministratorInPerson();
 
         cloud.MapPut("/passphrase", async (SetTuvimaCloudPassphraseRequest request, [FromServices] TuvimaCloudBackupManager manager, CancellationToken ct) =>
         {

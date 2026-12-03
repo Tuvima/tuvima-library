@@ -16,12 +16,13 @@ public sealed class StandInTuvimaPlanFeatures(TuvimaCloudBackupConfigurationProv
 
 /// <summary>
 /// Chooses the store from the config each time it is used, so a changed file applies at once. <c>none</c> is the honest default until Tuvima ID's
-/// service exists.
+/// service exists. The default stand-in folder is outside the config folder (the shell passes one in the data folder), because everything in the config
+/// folder is swept into every backup.
 /// </summary>
-public sealed class ConfiguredTuvimaCloudBackupStore(
+public sealed class ConfiguredTuvimaCloudBackupStorage(
     TuvimaCloudBackupConfigurationProvider configuration,
     ITuvimaPlanFeatures plan,
-    Func<string> backupDirectory) : ITuvimaCloudBackupStore
+    Func<string> defaultFolder) : ITuvimaCloudBackupStore
 {
     private ITuvimaCloudBackupStore Pick()
     {
@@ -31,10 +32,8 @@ public sealed class ConfiguredTuvimaCloudBackupStore(
             throw TuvimaCloudException.Unreachable();
         }
 
-        var folder = string.IsNullOrWhiteSpace(current.StandInFolder)
-            ? Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(backupDirectory())) ?? backupDirectory(), "tuvima-cloud-stand-in")
-            : current.StandInFolder;
-        return new StandInFolderTuvimaCloudBackupStore(folder, configuration, plan);
+        var folder = string.IsNullOrWhiteSpace(current.StandInFolder) ? defaultFolder() : current.StandInFolder;
+        return new StandInFolderTuvimaCloudBackupStorage(folder, configuration, plan);
     }
 
     public Task<IReadOnlyList<TuvimaCloudBackup>> ListAsync(CancellationToken ct) => Pick().ListAsync(ct);
@@ -44,14 +43,16 @@ public sealed class ConfiguredTuvimaCloudBackupStore(
 
     public Task<byte[]> GetAsync(string name, CancellationToken ct) => Pick().GetAsync(name, ct);
 
+    public Task ConfirmAsync(string name, CancellationToken ct) => Pick().ConfirmAsync(name, ct);
+
     public Task DeleteAsync(string name, CancellationToken ct) => Pick().DeleteAsync(name, ct);
 }
 
 /// <summary>
 /// STAND-IN storage: keeps the sealed blobs as files in a folder on this computer and enforces what Tuvima ID will enforce (plan feature, per-backup and
-/// per-account size, keep-last-N with the oldest replaced). For testing only; it is not stored by Tuvima and survives nothing.
+/// per-account size, keep-last-N with the oldest replaced once a copy is confirmed). For testing only; it is not stored by Tuvima and survives nothing.
 /// </summary>
-public sealed class StandInFolderTuvimaCloudBackupStore(
+public sealed class StandInFolderTuvimaCloudBackupStorage(
     string folder,
     TuvimaCloudBackupConfigurationProvider configuration,
     ITuvimaPlanFeatures plan) : ITuvimaCloudBackupStore
@@ -79,7 +80,7 @@ public sealed class StandInFolderTuvimaCloudBackupStore(
         {
             Directory.CreateDirectory(folder);
             var others = Held().Where(item => item.Name != name).ToList();
-            // The oldest is replaced once the account already holds the most it may keep.
+            // The oldest is replaced once the library confirms the new copy, so for the total they count as already gone.
             var replaced = others.Count >= limits.KeepLast ? others.Skip(limits.KeepLast - 1).ToList() : [];
             var remaining = others.Except(replaced).Sum(item => item.SizeBytes);
             if (remaining + sealedBackup.Length > limits.MaxAccountBytes)
@@ -92,12 +93,32 @@ public sealed class StandInFolderTuvimaCloudBackupStore(
             await File.WriteAllBytesAsync(temporary, sealedBackup, ct).ConfigureAwait(false);
             File.Move(temporary, path, overwrite: true);
             File.SetLastWriteTimeUtc(path, createdAt.UtcDateTime);
-            foreach (var old in replaced)
+            return new TuvimaCloudBackup(name, createdAt, sealedBackup.Length);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    public async Task ConfirmAsync(string name, CancellationToken ct)
+    {
+        await RequirePlanAsync(ct).ConfigureAwait(false);
+        RequireName(name);
+        var limits = configuration.Current;
+        await Gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!File.Exists(Path.Combine(folder, name)))
+            {
+                throw new TuvimaCloudException(TuvimaCloudFailure.NotFound, "That backup was not found in Tuvima Cloud.");
+            }
+
+            // The confirmed copy stays whatever its date; the oldest of the others make room.
+            foreach (var old in Held().Where(item => item.Name != name).Skip(limits.KeepLast - 1).ToList())
             {
                 File.Delete(Path.Combine(folder, old.Name));
             }
-
-            return new TuvimaCloudBackup(name, createdAt, sealedBackup.Length);
         }
         finally
         {

@@ -47,10 +47,17 @@ public interface ITuvimaCloudBackupStore
     Task<IReadOnlyList<TuvimaCloudBackup>> ListAsync(CancellationToken ct);
 
     /// <summary>
-    /// Stores one sealed backup. When the account already holds the "keep last" number, the oldest is replaced in the same step. A name that is already
-    /// held is overwritten.
+    /// Stores one sealed backup. It never removes anything older: the oldest is replaced only when the Library confirms this copy with
+    /// <see cref="ConfirmAsync"/>, so a copy that arrived damaged can never cost the person an older good one. The per-backup and per-account limits are
+    /// checked here (the account total counts the copies a confirm would replace as already gone). A name that is already held is overwritten.
     /// </summary>
     Task<TuvimaCloudBackup> PutAsync(string name, DateTimeOffset createdAt, byte[] sealedBackup, CancellationToken ct);
+
+    /// <summary>
+    /// The Library checked the stored copy (size and hash) and it is good: the account now keeps the "keep last" number, replacing the oldest. The
+    /// confirmed copy is never one of those removed, even when another copy carries a later date (a clock that ran ahead).
+    /// </summary>
+    Task ConfirmAsync(string name, CancellationToken ct);
 
     Task<byte[]> GetAsync(string name, CancellationToken ct);
 

@@ -513,6 +513,8 @@ public sealed class DatabaseBackupService
             {
                 var relative = Path.GetRelativePath(_configDirectory, path).Replace('\\', '/');
                 return !relative.StartsWith("backups/", StringComparison.OrdinalIgnoreCase)
+                    && !relative.StartsWith(TuvimaCloudBackupService.StandInFolderName + "/", StringComparison.OrdinalIgnoreCase)
+                    && !relative.EndsWith(TuvimaCloudBackupService.Extension, StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith("secrets/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(".secrets/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(".keys/", StringComparison.OrdinalIgnoreCase)

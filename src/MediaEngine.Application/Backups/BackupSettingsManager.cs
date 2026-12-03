@@ -89,7 +89,7 @@ internal sealed class BackupSettingsManager(
 
         if (request.EnabledDestinations is { } enabledIds)
         {
-            foreach (var id in enabledIds)
+            foreach (var id in enabledIds.Where(id => id != TuvimaCloudBackupService.DestinationId))
             {
                 var destination = orchestrator.Find(id);
                 if (destination is null || !destination.LeavesMachine)
@@ -124,7 +124,13 @@ internal sealed class BackupSettingsManager(
 
             if (request.EnabledDestinations is { } ids)
             {
-                settings.EnabledDestinations = [.. ids.Distinct(StringComparer.Ordinal)];
+                // Tuvima Cloud is switched only from its own card (it needs the plan and a passphrase): this list neither turns it on nor off.
+                var cloudOn = settings.EnabledDestinations.Contains(TuvimaCloudBackupService.DestinationId, StringComparer.Ordinal);
+                settings.EnabledDestinations = [.. ids.Where(id => id != TuvimaCloudBackupService.DestinationId).Distinct(StringComparer.Ordinal)];
+                if (cloudOn)
+                {
+                    settings.EnabledDestinations.Add(TuvimaCloudBackupService.DestinationId);
+                }
             }
 
             await accessor.SaveAsync(settings, ct).ConfigureAwait(false);
@@ -296,12 +302,12 @@ internal sealed class BackupSettingsManager(
 /// <summary>
 /// What the Tuvima Cloud card on Settings > Backup does (spec tuvima-cloud-backup D1 to D6): switch it on, set the passphrase, show the last backup, back up now.
 /// The destination itself is <see cref="TuvimaCloudBackupService"/>; the weekly run is the backup schedule worker's. The passphrase is used once to make a key
-/// (<see cref="CloudBackupKeyStore"/>) and is never stored, logged or sent back.
+/// (<see cref="CloudBackupKeyService"/>) and is never stored, logged or sent back.
 /// </summary>
 internal sealed class TuvimaCloudBackupManager(
     BackupSettingsAccessor accessor,
     IBackupDestinationRepository repository,
-    CloudBackupKeyStore keys,
+    CloudBackupKeyService keys,
     ICloudBackupSealer sealer,
     ITuvimaPlanFeatures plan,
     ITuvimaCloudBackupStore store,

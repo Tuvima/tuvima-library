@@ -159,7 +159,7 @@
 
     private Task SetDestinationAsync(string id, bool on)
     {
-        var ids = _settings!.Destinations.Where(item => item.Enabled && item.Id != id).Select(item => item.Id).ToList();
+        var ids = _settings!.Destinations.Where(item => item.Enabled && item.Id != id && item.Id != BackupDestinationIds.TuvimaCloud).Select(item => item.Id).ToList();
         if (on) ids.Add(id);
         return SaveAsync(new() { EnabledDestinations = ids });
     }
