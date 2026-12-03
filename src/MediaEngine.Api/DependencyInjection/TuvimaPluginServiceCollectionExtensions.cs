@@ -1,5 +1,4 @@
 using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Api.Services.Plugins.Files;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.DependencyInjection;
@@ -45,7 +44,7 @@ public static class TuvimaPluginServiceCollectionExtensions
         services.AddSingleton<MediaEngine.Application.Settings.LibraryKindListService>();
         // The one merged list of kinds (built-in plus switched-on plugins) that ingestion, the lookup guard, text tracks and artwork read.
         services.AddSingleton<ILibraryKindSource>(sp => sp.GetRequiredService<MediaEngine.Application.Settings.LibraryKindListService>());
-        services.AddSingleton<MediaEngine.Api.Services.Settings.PipelineFlowEditor>();
+        services.AddSingleton<MediaEngine.Application.Settings.PipelineFlowEditor>();
         services.AddSingleton<PluginUniverseLoreService>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IVaultSectionOnlineLookup, VaultSectionOnlineLookup>();

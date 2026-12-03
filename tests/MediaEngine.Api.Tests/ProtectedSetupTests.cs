@@ -1,6 +1,7 @@
 using System.Reflection;
 using MediaEngine.Api.DevSupport;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Setup;
 using MediaEngine.Contracts.Setup;
 
 namespace MediaEngine.Api.Tests;

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dapper;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Application.Plugins.AiFeatures;

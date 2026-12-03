@@ -1,5 +1,5 @@
 using System.Net;
-using MediaEngine.Api.Services.LiveTv;
+using MediaEngine.Application.LiveTv;
 using MediaEngine.Contracts.LiveTv;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Storage.LiveTv;
