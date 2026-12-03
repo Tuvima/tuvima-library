@@ -44,9 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.tuvima.library.core.DownloadKind
 import com.tuvima.library.core.OfflineBatchLogic
-import com.tuvima.library.core.OfflineLogic
 import com.tuvima.library.core.Playlist
 import com.tuvima.library.core.PlaylistSong
 import com.tuvima.library.core.PlaylistsLogic
@@ -366,8 +364,7 @@ internal fun PlaylistScreen(
                             note = "Starting the downloads…"
                             scope.launch {
                                 // Queuing writes one record per file to disk, so it is done off the main thread.
-                                val quality = OfflineLogic.defaultQualityFor(DownloadKind.Audio, application.downloadQuality())
-                                val outcome = withContext(Dispatchers.IO) { application.offline.enqueueBatch(name, null, downloadable, quality) }
+                                val outcome = withContext(Dispatchers.IO) { application.offline.enqueueBatch(name, null, downloadable) }
                                 note = if (outcome.notPaired) {
                                     enqueueMessage(EnqueueResult.NotPaired)
                                 } else {

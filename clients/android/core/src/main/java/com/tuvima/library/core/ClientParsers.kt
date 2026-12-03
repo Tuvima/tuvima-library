@@ -172,6 +172,31 @@ internal fun parseDeviceDownloads(json: JSONObject): List<ServerDownloadEntry> =
         )
     }.orEmpty()
 
+/** A film's versions (`GET /films/{workId}/versions`): the Engine's `FilmVersionsDto`, snake_case. */
+internal fun parseFilmVersions(json: JSONObject): FilmVersions =
+    FilmVersions(
+        workId = json.optString("work_id"),
+        assetId = json.optionalString("asset_id"),
+        versions = json.optJSONArray("versions")?.objects { version ->
+            FilmVersion(
+                id = version.optString("id"),
+                label = version.optString("label", FilmVersionWords.LABEL_MOBILE),
+                state = version.optString("state", FilmVersionWords.STATE_WAITING),
+                sizeBytes = version.optLong("size_bytes"),
+                progressPct = version.optInt("progress_pct"),
+                picture = version.optionalString("picture"),
+                audio = version.optionalString("audio"),
+                subtitles = version.optionalString("subtitles"),
+                audioLanguage = version.optionalString("audio_language"),
+                lastUsedAtMs = OfflineLogic.parseIsoMillis(version.optionalString("last_used_at")),
+                keepForGood = version.optBoolean("keep_for_good"),
+                removedOnPurpose = version.optBoolean("removed_on_purpose"),
+                lastError = version.optionalString("last_error"),
+            )
+        }.orEmpty(),
+        readOnlyReason = json.optionalString("read_only_reason"),
+    )
+
 internal fun parseNextEpisodes(json: JSONObject, absolute: (String?) -> String?): NextEpisodes =
     NextEpisodes(
         showId = json.optString("show_id"),

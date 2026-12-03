@@ -182,6 +182,12 @@ object ClientRoutes {
 
     fun progress(assetId: String): String = "$API/progress/${encode(assetId)}"
 
+    /**
+     * GET lists a film's versions (Mobile, High) with state, size and what each holds. This Engine route is the Dashboard's own and sits
+     * outside `/api/v1`; the paired app reads it with the same token (the `library.read` scope).
+     */
+    fun filmVersions(workId: String): String = "/films/${encode(workId)}/versions"
+
     /** The owned episodes after the episode file [afterAssetId]; the Engine clamps [count] to 1-10. */
     fun nextEpisodes(showId: String, afterAssetId: String, count: Int = 3): String =
         "$API/details/show/${encode(showId)}/next-episodes?after=${encode(afterAssetId)}&count=${count.coerceIn(1, 10)}"

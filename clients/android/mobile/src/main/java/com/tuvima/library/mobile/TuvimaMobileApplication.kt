@@ -73,14 +73,6 @@ class TuvimaMobileApplication : Application() {
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putBoolean("photos_opt_in", value).apply()
     }
 
-    /** The quality profile key a new download asks for. */
-    fun downloadQuality(): String =
-        getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getString("download_quality", null) ?: DEFAULT_DOWNLOAD_QUALITY
-
-    fun setDownloadQuality(profileKey: String) {
-        getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putString("download_quality", profileKey).apply()
-    }
-
     /** How many bytes offline downloads may use on this phone; new downloads are blocked once it is reached. */
     fun storageCapBytes(): Long =
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getLong("storage_cap_bytes", StorageCap.DEFAULT_BYTES)
@@ -105,8 +97,4 @@ class TuvimaMobileApplication : Application() {
 
     /** The music and audiobook screens' hold on the media service: the mini player, the Now playing screen and every Play on a song or book. */
     internal val audio: AudioPlayerHost by lazy { AudioPlayerHost(this) }
-
-    companion object {
-        const val DEFAULT_DOWNLOAD_QUALITY = "mobile-standard"
-    }
 }

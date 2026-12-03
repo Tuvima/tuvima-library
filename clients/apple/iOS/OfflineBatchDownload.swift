@@ -11,12 +11,10 @@ extension OfflineDownloadManager {
 
     /// Queues many files (a season, an album, a playlist), stopping at the storage limit and the server's list limit,
     /// and says in words what began.
-    func downloadBatch(_ children: [DetailChild], parentTitle: String?, showID: UUID?, videoQuality: String) -> String {
-        func quality(_ child: DetailChild) -> String {
-            OfflineLogic.defaultQuality(
-                for: OfflineLogic.downloadKind(forEntityType: child.entityType),
-                preferred: videoQuality
-            )
+    func downloadBatch(_ children: [DetailChild], parentTitle: String?, showID: UUID?) -> String {
+        // A video asks for the one mobile size, audio for the audio copy.
+        func profileKey(_ child: DetailChild) -> String {
+            OfflineLogic.profileKey(for: OfflineLogic.downloadKind(forEntityType: child.entityType))
         }
         let now = Date()
         let plan = OfflineBatchLogic.plan(
@@ -25,7 +23,7 @@ extension OfflineDownloadManager {
             committedBytes: usedBytes,
             capBytes: Self.capBytes,
             listedCount: records.count,
-            estimate: { OfflineBatchLogic.estimateBytes(entityType: $0.entityType, profileKey: quality($0)) }
+            estimate: { OfflineBatchLogic.estimateBytes(entityType: $0.entityType) }
         )
         let parts = children.filter { $0.entityType == "audiobook" }.map(\.assetID)
         var started: [DetailChild] = []
@@ -45,7 +43,7 @@ extension OfflineDownloadManager {
                 artworkPath: child.artworkPath,
                 entityType: child.entityType,
                 showID: child.entityType == "tvEpisode" ? (child.showID ?? showID) : nil,
-                profileKey: quality(child)
+                profileKey: profileKey(child)
             ))
             switch result {
             case .queued: started.append(child)
@@ -67,25 +65,18 @@ extension OfflineDownloadManager {
     }
 }
 
-/// The "Download all…" choice: everything the page lists, or one season or group, and the quality when any is video.
+/// The "Download all…" choice: everything the page lists, or one season or group. There is no quality choice: video is the one mobile size.
 struct DownloadAllSheet: View {
     @Environment(\.dismiss) private var dismiss
     let scopes: [BatchScope]
-    let start: (BatchScope, String) -> Void
+    let start: (BatchScope) -> Void
     @State private var selected: String
-    @State private var quality: String
-    private let hasVideo: Bool
 
-    init(groups: [DetailChildGroup], start: @escaping (BatchScope, String) -> Void) {
+    init(groups: [DetailChildGroup], start: @escaping (BatchScope) -> Void) {
         let scopes = OfflineBatchLogic.scopes(groups)
         self.scopes = scopes
         self.start = start
         _selected = State(initialValue: scopes.first?.key ?? "")
-        hasVideo = OfflineBatchLogic.allChildren(groups)
-            .contains { OfflineLogic.downloadKind(forEntityType: $0.entityType) == .video }
-        _quality = State(initialValue: OfflineLogic.defaultQuality(
-            for: .video, preferred: OfflineDownloadManager.defaultProfileKey
-        ))
     }
 
     var body: some View {
@@ -98,17 +89,6 @@ struct DownloadAllSheet: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
-                if hasVideo {
-                    Section("Quality") {
-                        Picker("Quality", selection: $quality) {
-                            ForEach(OfflineLogic.qualityChoices(for: .video)) { choice in
-                                Text(choice.label).tag(choice.key)
-                            }
-                        }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                    }
-                }
                 Section {} footer: { Text(OfflineBatchLogic.footnote) }
             }
             .navigationTitle("Download")
@@ -117,7 +97,7 @@ struct DownloadAllSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Download") {
-                        if let scope = scopes.first(where: { $0.key == selected }) { start(scope, quality) }
+                        if let scope = scopes.first(where: { $0.key == selected }) { start(scope) }
                         dismiss()
                     }
                 }

@@ -51,11 +51,10 @@ final class ProfileSwitchModel: ObservableObject {
     }
 }
 
-/// Settings: server address, profile switch, photo access, default download quality, and sign out.
+/// Settings: server address, profile switch, photo access, the download storage limit, and sign out. Downloads have no quality choice.
 struct SettingsView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @StateObject private var model = ProfileSwitchModel()
-    @AppStorage("tuvima.downloadQuality") private var downloadQuality = "mobile-standard"
     @AppStorage("tuvima.downloadCapGB") private var downloadCapGB = 10
     @State private var pin = ""
     @State private var showingPin = false
@@ -65,11 +64,6 @@ struct SettingsView: View {
     var limited = false
     /// Set when the menu's Sign out row was pressed: ask, then clear it.
     @Binding var signOutAsked: Bool
-
-    private let qualityChoices: [(key: String, label: String)] = [
-        ("mobile-standard", "Standard (720p)"),
-        ("mobile-small", "Small (540p)"),
-    ]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,9 +87,6 @@ struct SettingsView: View {
                     Text("Photo access is chosen when this device is paired. To change it, sign out, tick Allow access to my photos and videos on the connect screen, and pair again.")
                 }
                 Section {
-                    Picker("Default quality", selection: $downloadQuality) {
-                        ForEach(qualityChoices, id: \.key) { choice in Text(choice.label).tag(choice.key) }
-                    }
                     Picker("Storage limit", selection: $downloadCapGB) {
                         ForEach(OfflineLogic.capOptionsGB, id: \.self) { gigabytes in
                             Text("\(gigabytes) GB").tag(gigabytes)
@@ -105,7 +96,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Downloads")
                 } footer: {
-                    Text("You choose the quality each time you download. New downloads are blocked once downloads use the whole limit; delete a download to make room.")
+                    Text("New downloads are blocked once downloads use the whole limit; delete a download to make room.")
                 }
               }
                 Section {

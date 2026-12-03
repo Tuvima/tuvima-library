@@ -159,9 +159,9 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
     /**
      * Queues the listed files of a Details page (a season or whole show, an album or playlist, every part of an audiobook). Files
      * already held are skipped, and it stops at the storage limit or the Engine's list limit; the files queued one by one go through
-     * [enqueue], so each keeps the same rules and its own resumable work. [quality] is the video quality; audio always uses the audio copy.
+     * [enqueue], so each keeps the same rules and its own resumable work. A video asks for the one mobile size, audio for the audio copy.
      */
-    fun enqueueBatch(parentTitle: String?, showId: String?, children: List<DetailChild>, quality: String): BatchOutcome {
+    fun enqueueBatch(parentTitle: String?, showId: String?, children: List<DetailChild>): BatchOutcome {
         val profileId = activeProfileId()
         if (profileId == null) {
             return BatchOutcome(BatchPlan(emptyList(), 0, children.size, BatchStop.None), notPaired = true)
@@ -179,7 +179,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
                 committedBytes = OfflineLogic.committedBytes(snapshot),
                 capBytes = app.storageCapBytes(),
                 listedCount = OfflineLogic.effectiveListedCount(snapshot.size, knownEngineListCount),
-                estimateFor = { OfflineStorageLogic.estimateBytes(it.entityType, qualityFor(it, quality)) },
+                estimateFor = { OfflineStorageLogic.estimateBytes(it.entityType) },
             )
         }
         val started = mutableListOf<DetailChild>()
@@ -195,7 +195,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
                     artworkUrl = child.artworkUrl,
                     entityType = child.entityType,
                     showId = if (child.entityType == "tvEpisode") child.showId ?: showId else null,
-                    profileKey = qualityFor(child, quality),
+                    profileKey = OfflineLogic.profileKeyFor(OfflineLogic.downloadKindFor(child.entityType)),
                     workId = child.workId,
                 ),
             )
@@ -215,10 +215,6 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
         }
         return BatchOutcome(BatchPlan(started, held, plan.total, stop))
     }
-
-    /** The quality one file is asked for: the person's video choice for a video, the audio copy for a song or an audiobook. */
-    private fun qualityFor(child: DetailChild, videoQuality: String): String =
-        OfflineLogic.defaultQualityFor(OfflineLogic.downloadKindFor(child.entityType), videoQuality)
 
     /**
      * Keeps one photo on the phone (its 2048 px preview, not the original, to save space) unless it is already held or

@@ -31,7 +31,7 @@ class DownloadsPageLogicTest {
         artworkPath = null,
         entityType = entityType,
         showId = null,
-        profileKey = OfflineLogic.QUALITY_STANDARD,
+        profileKey = OfflineLogic.QUALITY_MOBILE,
         state = state,
         bytesDone = bytesDone,
         totalBytes = totalBytes,
@@ -98,7 +98,7 @@ class DownloadsPageLogicTest {
         val failed = record("f", DownloadState.Failed, error = "Not enough free space on this phone. Free some space, then Retry.")
 
         assertEquals("Downloading 1 MB of 4 MB", DownloadsPageLogic.statusLine(going, now, false))
-        assertEquals("5 MB · Standard (720p) · Expires in 3 days", DownloadsPageLogic.statusLine(done, now, false))
+        assertEquals("5 MB · Mobile · Expires in 3 days", DownloadsPageLogic.statusLine(done, now, false))
         assertTrue(DownloadsPageLogic.statusLine(failed, now, false).startsWith("Not enough free space"))
     }
 
@@ -206,14 +206,13 @@ class DownloadsPageLogicTest {
     }
 
     @Test
-    fun estimateBytes_SizesAVideoByQualityAndAudioByKind() {
-        val song = OfflineStorageLogic.estimateBytes("musicTrack", OfflineLogic.QUALITY_AUDIO)
-        val book = OfflineStorageLogic.estimateBytes("audiobook", OfflineLogic.QUALITY_AUDIO)
-        val small = OfflineStorageLogic.estimateBytes("movie", OfflineLogic.QUALITY_SMALL)
-        val standard = OfflineStorageLogic.estimateBytes("movie", OfflineLogic.QUALITY_STANDARD)
+    fun estimateBytes_SizesAVideoAsTheOneMobileSizeAndAudioByKind() {
+        val song = OfflineStorageLogic.estimateBytes("musicTrack")
+        val book = OfflineStorageLogic.estimateBytes("audiobook")
+        val film = OfflineStorageLogic.estimateBytes("movie")
 
         assertTrue(song < book)
-        assertTrue(small < standard)
+        assertTrue(book < film)
         assertTrue(song > 0)
     }
 
