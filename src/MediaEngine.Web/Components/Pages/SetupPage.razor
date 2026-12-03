@@ -65,13 +65,19 @@
                 case "welcome" when ShowIntro:
                     <SetupIntroStage GetStarted="DismissIntro" Restore="RestoreFromIntro" />
                     break;
+                case "welcome" when _showRestore && _restoreSource == RestoreSource.None:
+                    <SetupRestoreChooser Local="ChooseLocalRestore" Cloud="ChooseCloudRestore" Back="BackFromRestoreChooser" />
+                    break;
+                case "welcome" when _showRestore && _restoreSource == RestoreSource.Cloud && _backup is null:
+                    <SetupCloudRestorePanel SetupSession="@(_setupSession ?? string.Empty)" Opened="CloudBackupOpened" UseLocal="ChooseLocalRestore" Back="BackToRestoreChooser" />
+                    break;
                 case "welcome":
                     <SetupWelcomeStage Locale="@_locale" LocaleChanged="@((SetupLocaleDto value) => _locale = value)"
                                       ServerName="@_serverName" ServerNameChanged="@((string value) => _serverName = value)"
                                       HostName="@_hostName" HostNameChanged="@((string value) => _hostName = value)"
                                       HostNameDerived="@_hostDerived" HostNameDerivedChanged="@((bool value) => _hostDerived = value)"
                                       Busy="@_busy" Save="SaveWelcomeAsync"
-                                      Backup="@_backup" BackupError="@_backupError" ShowRestore="@_showRestore" CancelRestore="CancelRestore"
+                                      Backup="@_backup" BackupError="@_backupError" ShowRestore="@_showRestore" FromCloud="@(_restoreSource == RestoreSource.Cloud)" CancelRestore="CancelRestore"
                                       UploadBackup="UploadBackupAsync" ConfirmRestore="ConfirmRestoreAsync" RestorePin="@_restorePin" RestorePinChanged="@((string? value) => _restorePin = value ?? string.Empty)"
                                       FolderMoves="@_folderMoves" FolderMovesChanged="@((IReadOnlyList<RestoreFolderMoveDto> value) => _folderMoves = value)" SetupSession="@_setupSession" />
                     break;
@@ -613,10 +619,18 @@
             await RunPreflightAsync();
     }
     private void DismissIntro() => _introDismissed = true;
-    private void RestoreFromIntro() { _introDismissed = true; _showRestore = true; }
+    private void RestoreFromIntro() { _introDismissed = true; _showRestore = true; _restoreSource = RestoreSource.None; }
     private string _restorePin = string.Empty;
     private IReadOnlyList<RestoreFolderMoveDto> _folderMoves = [];
-    private void CancelRestore() { _showRestore = false; _backup = null; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
+    private void CancelRestore() { _showRestore = false; _restoreSource = RestoreSource.None; _backup = null; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
+    // Restore offers two ways (spec tuvima-cloud-backup D7): a local backup file, or Tuvima Cloud. Either ends in the same first look and confirmation.
+    private enum RestoreSource { None, Local, Cloud }
+    private RestoreSource _restoreSource = RestoreSource.None;
+    private void ChooseLocalRestore() { _restoreSource = RestoreSource.Local; _backup = null; _backupError = null; }
+    private void ChooseCloudRestore() { _restoreSource = RestoreSource.Cloud; _backup = null; _backupError = null; }
+    private void BackToRestoreChooser() { _restoreSource = RestoreSource.None; _backup = null; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
+    private void BackFromRestoreChooser() { _showRestore = false; _introDismissed = false; _restoreSource = RestoreSource.None; }
+    private void CloudBackupOpened(SetupBackupInspectionDto inspection) { _backup = inspection; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
     private async Task UploadBackupAsync(InputFileChangeEventArgs args) { _busy = true; try { await using var stream = args.File.OpenReadStream(2L * 1024 * 1024 * 1024); _backupError = null; _folderMoves = []; _backup = await ApiClient.UploadSetupBackupAsync(stream, args.File.Name, _setupSession ?? string.Empty); if (_backup is null) { _backupError = ApiClient.LastError is { Length: > 0 } sentence ? sentence : "The backup failed validation."; } } finally { _busy = false; } }
     private async Task ConfirmRestoreAsync() { if (_backup is null || _setupSession is null) return; _busy = true; var result = await ApiClient.ConfirmSetupRestoreAsync(_backup.OperationId, _setupSession, _restorePin.Length == 4 && _restorePin.All(char.IsAsciiDigit) ? _restorePin : null, _folderMoves.Count > 0 ? _folderMoves : null); _busy = false; if (result is null) ShowStageNotice(L["Common_TheRestoreCouldNotBe"].Value, AppUiTone.Error); else ShowStageNotice(RestoreScheduledNotice(result), AppUiTone.Info); }
     // The restart note, plus the plain line that the Library fills itself from the folders that are there (spec D24) and which could not be found.

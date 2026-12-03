@@ -174,6 +174,7 @@ builder.Services.AddSingleton<IPendingRestoreImportService>(sp => new PendingRes
     configDirectory,
     sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<ILogger<PendingRestoreImportService>>(),
+    sp.GetRequiredService<ICloudRestoredServerKey>(),
     sp.GetRequiredService<RestoreImportGate>()));
 builder.Services.AddSingleton(sp => new SystemResourcesService(
     sp.GetRequiredService<ResourceMonitorService>(),

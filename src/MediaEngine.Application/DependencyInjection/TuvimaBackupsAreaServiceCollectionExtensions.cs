@@ -1,5 +1,6 @@
 using MediaEngine.Application.Backups;
 using MediaEngine.Application.ScheduledTasks;
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
 
 namespace MediaEngine.Application.DependencyInjection;
@@ -31,6 +32,14 @@ public static class TuvimaBackupsAreaServiceCollectionExtensions
             sp.GetRequiredService<ITuvimaPlanFeatures>(),
             () => Path.Combine(sp.GetRequiredService<TuvimaDataPaths>().Root, TuvimaCloudBackupService.StandInFolderName)));
         services.AddSingleton<TuvimaCloudBackupService>();
+
+        // Restore from Tuvima Cloud at setup (CB-WP3). The fresh-install sign-in is a STAND-IN until the real one exists (config "restore_sign_in").
+        services.AddSingleton<ITuvimaCloudRestoreSignIn, StandInTuvimaCloudRestoreSignIn>();
+        services.AddSingleton(sp => new CloudRestoreAttemptThrottle(
+            sp.GetRequiredService<TuvimaCloudBackupConfigurationProvider>(),
+            () => sp.GetRequiredService<IConfigurationLoader>().ConfigDirectoryPath,
+            sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<TuvimaCloudRestoreService>();
         services.AddSingleton<IBackupDestination, TuvimaCloudBackupDestination>();
         services.AddSingleton<TuvimaCloudBackupManager>();
         services.AddSingleton<BackupScheduleWorker>();

@@ -1,0 +1,12 @@
+.setup-cloud-restore { display: grid; gap: 16px; align-content: start; }
+.setup-cloud-restore__lead { margin: 0; color: var(--tl-text-secondary); line-height: 1.5; }
+.setup-cloud-restore__heading { margin: 0; color: var(--tl-text-primary); font-size: var(--tl-type-subheading-size); }
+.setup-cloud-restore__backups { display: grid; gap: 8px; }
+.setup-cloud-restore__passphrase { max-width: 480px; }
+.setup-cloud-restore__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-cloud-restore__waiting { display: flex; align-items: center; gap: 10px; color: var(--tl-text-muted); }
+
+@media (max-width: 600px) {
+    .setup-cloud-restore__passphrase { max-width: none; }
+    .setup-cloud-restore__actions { flex-direction: column; align-items: stretch; }
+}

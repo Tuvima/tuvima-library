@@ -6,6 +6,7 @@ namespace MediaEngine.Application.Backups;
 // this file stands in for them behind ITuvimaCloudBackupStore and ITuvimaPlanFeatures, selected by config/tuvima_cloud_backup.json, so the destination,
 // the schedule and the Settings card can be built and tested now. None of it is the real service: replace it when Tuvima ID ships its side, and
 // delete this file. By default (store "none") nothing here reaches anywhere: every attempt answers "Tuvima Cloud can't be reached right now."
+// CB-WP3 adds the stand-in for the fresh-install sign-in (ITuvimaCloudRestoreSignIn), chosen by "restore_sign_in" in the same file.
 
 /// <summary>STAND-IN plan proof: grants exactly the features listed in <c>stand_in_plan_features</c> of the config. A normal install lists none.</summary>
 public sealed class StandInTuvimaPlanFeatures(TuvimaCloudBackupConfigurationProvider configuration) : ITuvimaPlanFeatures
@@ -68,7 +69,7 @@ public sealed class StandInFolderTuvimaCloudBackupStorage(
     public async Task<TuvimaCloudBackup> PutAsync(string name, DateTimeOffset createdAt, byte[] sealedBackup, CancellationToken ct)
     {
         await RequirePlanAsync(ct).ConfigureAwait(false);
-        RequireName(name);
+        var path = SafePath(name);
         var limits = configuration.Current;
         if (sealedBackup.Length > limits.MaxBackupBytes)
         {
@@ -88,7 +89,6 @@ public sealed class StandInFolderTuvimaCloudBackupStorage(
                 throw new TuvimaCloudException(TuvimaCloudFailure.AccountFull, "Tuvima Cloud has no room for another backup.");
             }
 
-            var path = Path.Combine(folder, name);
             var temporary = path + ".part";
             await File.WriteAllBytesAsync(temporary, sealedBackup, ct).ConfigureAwait(false);
             File.Move(temporary, path, overwrite: true);
@@ -104,12 +104,12 @@ public sealed class StandInFolderTuvimaCloudBackupStorage(
     public async Task ConfirmAsync(string name, CancellationToken ct)
     {
         await RequirePlanAsync(ct).ConfigureAwait(false);
-        RequireName(name);
+        var confirmed = SafePath(name);
         var limits = configuration.Current;
         await Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (!File.Exists(Path.Combine(folder, name)))
+            if (!File.Exists(confirmed))
             {
                 throw new TuvimaCloudException(TuvimaCloudFailure.NotFound, "That backup was not found in Tuvima Cloud.");
             }
@@ -129,8 +129,7 @@ public sealed class StandInFolderTuvimaCloudBackupStorage(
     public async Task<byte[]> GetAsync(string name, CancellationToken ct)
     {
         await RequirePlanAsync(ct).ConfigureAwait(false);
-        RequireName(name);
-        var path = Path.Combine(folder, name);
+        var path = SafePath(name);
         return File.Exists(path)
             ? await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false)
             : throw new TuvimaCloudException(TuvimaCloudFailure.NotFound, "That backup was not found in Tuvima Cloud.");
@@ -139,8 +138,7 @@ public sealed class StandInFolderTuvimaCloudBackupStorage(
     public async Task DeleteAsync(string name, CancellationToken ct)
     {
         await RequirePlanAsync(ct).ConfigureAwait(false);
-        RequireName(name);
-        File.Delete(Path.Combine(folder, name));
+        File.Delete(SafePath(name));
     }
 
     private List<TuvimaCloudBackup> Held() =>
@@ -160,11 +158,59 @@ public sealed class StandInFolderTuvimaCloudBackupStorage(
         }
     }
 
-    private static void RequireName(string name)
+    /// <summary>Only the shape of a name this store makes (letters, digits, hyphens and underscores, then the fixed extension).</summary>
+    private static readonly System.Text.RegularExpressions.Regex ValidName =
+        new("^[A-Za-z0-9_-]{1,120}" + System.Text.RegularExpressions.Regex.Escape(TuvimaCloudBackupService.Extension) + "$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The file for a backup name from a request. A name that is not the shape this store makes (a path, <c>..</c>, a drive, another extension) is "not found",
+    /// and the path built from the folder and the name must still sit inside the folder.
+    /// </summary>
+    private string SafePath(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) || !name.EndsWith(TuvimaCloudBackupService.Extension, StringComparison.Ordinal))
+        if (string.IsNullOrEmpty(name) || !ValidName.IsMatch(name))
         {
             throw new TuvimaCloudException(TuvimaCloudFailure.NotFound, "That backup was not found in Tuvima Cloud.");
+        }
+
+        var root = Path.GetFullPath(folder);
+        var path = Path.GetFullPath(Path.Combine(root, name));
+        if (!path.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            throw new TuvimaCloudException(TuvimaCloudFailure.NotFound, "That backup was not found in Tuvima Cloud.");
+        }
+
+        return path;
+    }
+}
+
+/// <summary>
+/// STAND-IN sign-in for a restore (CB-WP3): the real sign-in with the person's own Tuvima ID, on a fresh install with no linked server, does not exist
+/// yet. When <c>restore_sign_in</c> is <c>stand_in</c> in the config it signs in at once as a test account whose backups are the stand-in store's;
+/// otherwise (the default) it answers "Tuvima Cloud can't be reached right now." No one is really signed in and nothing is sent anywhere.
+/// </summary>
+public sealed class StandInTuvimaCloudRestoreSignIn(
+    TuvimaCloudBackupConfigurationProvider configuration,
+    ITuvimaCloudBackupStore store,
+    TimeProvider clock) : ITuvimaCloudRestoreSignIn
+{
+    public Task<CloudRestoreSignInPrompt> BeginAsync(CancellationToken ct)
+    {
+        RequireAvailable();
+        return Task.FromResult(new CloudRestoreSignInPrompt(Guid.NewGuid().ToString("N"), null, null, clock.GetUtcNow().AddMinutes(10)));
+    }
+
+    public Task<CloudRestoreSignInResult> PollAsync(string signInId, CancellationToken ct)
+    {
+        RequireAvailable();
+        return Task.FromResult(new CloudRestoreSignInResult(CloudRestoreSignInStatus.SignedIn, store));
+    }
+
+    private void RequireAvailable()
+    {
+        if (configuration.Current.RestoreSignIn != TuvimaCloudRestoreSignInKinds.StandIn)
+        {
+            throw TuvimaCloudException.Unreachable();
         }
     }
 }

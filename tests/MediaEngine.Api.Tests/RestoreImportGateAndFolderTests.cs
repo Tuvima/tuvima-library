@@ -34,6 +34,7 @@ public sealed class RestoreImportGateAndFolderTests : IDisposable
             config,
             TimeProvider.System,
             NullLogger<PendingRestoreImportService>.Instance,
+            new BackupTestKit.NoRestoredServerKey(),
             gate,
             // Runs once the import has committed, still inside the import step: the scan must not have been let go yet.
             removeStagedFolder: folder =>
@@ -63,7 +64,7 @@ public sealed class RestoreImportGateAndFolderTests : IDisposable
 
         var outcome = new PendingRestoreImportService(
             new BackupRestoreRepository(database), BackupTestKit.Codec(), config, TimeProvider.System,
-            NullLogger<PendingRestoreImportService>.Instance, gate).ImportIfPending();
+            NullLogger<PendingRestoreImportService>.Instance, new BackupTestKit.NoRestoredServerKey(), gate).ImportIfPending();
 
         Assert.Equal(PendingRestoreImportOutcome.NothingPending, outcome);
         Assert.True(gate.IsOpen);
@@ -79,7 +80,7 @@ public sealed class RestoreImportGateAndFolderTests : IDisposable
 
         var outcome = new PendingRestoreImportService(
             new BackupRestoreRepository(database), BackupTestKit.Codec(), config, TimeProvider.System,
-            NullLogger<PendingRestoreImportService>.Instance, gate).ImportIfPending();
+            NullLogger<PendingRestoreImportService>.Instance, new BackupTestKit.NoRestoredServerKey(), gate).ImportIfPending();
 
         Assert.Equal(PendingRestoreImportOutcome.Failed, outcome);
         Assert.True(gate.IsOpen);

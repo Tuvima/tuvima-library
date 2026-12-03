@@ -507,6 +507,65 @@ public static class SetupEndpoints
                 new RequestFormLimitsAttribute { MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024 })
             .DisableAntiforgery();
 
+        // Restore from Tuvima Cloud (spec tuvima-cloud-backup D7 to D9, CB-WP3): sign in with Tuvima ID, list the account's backups, open one with its
+        // passphrase. An opened backup is staged exactly like an upload, so the confirm action below restores it.
+        group.MapPost("/restore/cloud/sign-in", async (
+            HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
+            [FromServices] TuvimaCloudRestoreService restore, CancellationToken ct) =>
+        {
+            if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                return Results.Ok(await restore.BeginSignInAsync(ct).ConfigureAwait(false));
+            }
+            catch (CloudBackupException ex)
+            {
+                return ApiErrors.Problem(StatusCodes.Status503ServiceUnavailable, "Tuvima Cloud is not available", ex.Message);
+            }
+        }).Produces<SetupCloudSignInDto>();
+
+        group.MapGet("/restore/cloud/sign-in/{signInId}", async (
+            string signInId, HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
+            [FromServices] TuvimaCloudRestoreService restore, CancellationToken ct) =>
+        {
+            if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await restore.CheckSignInAsync(signInId, ct).ConfigureAwait(false));
+        }).Produces<SetupCloudSignInStatusDto>();
+
+        group.MapGet("/restore/cloud/{signInId}/backups", async (
+            string signInId, HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
+            [FromServices] TuvimaCloudRestoreService restore, CancellationToken ct) =>
+        {
+            if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await restore.ListBackupsAsync(signInId, ct).ConfigureAwait(false));
+        }).Produces<SetupCloudBackupListDto>();
+
+        group.MapPost("/restore/cloud/{signInId}/open", async (
+            string signInId, SetupCloudOpenRequest request, HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
+            [FromServices] TuvimaCloudRestoreService restore, OnboardingRepository onboarding, CancellationToken ct) =>
+        {
+            if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
+            {
+                return Results.Unauthorized();
+            }
+
+            // The passphrase is only ever read from this body: it is never logged, kept or put in an address.
+            return Results.Ok(await restore.OpenAsync(
+                signInId, request.Name, request.Passphrase, TuvimaCloudRestoreService.SetupClient, onboarding, ct).ConfigureAwait(false));
+        }).Produces<SetupCloudOpenResultDto>();
+
         group.MapPost("/restore/{operationId:guid}/confirm", async (
             Guid operationId, HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
             DatabaseBackupService backups, OnboardingRepository onboarding,
@@ -549,16 +608,21 @@ public static class SetupEndpoints
 
         group.MapPost("/complete", async (
             HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
-            OnboardingRepository onboarding, CancellationToken ct) =>
+            OnboardingRepository onboarding, DatabaseBackupService backups, CancellationToken ct) =>
         {
             if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
             {
                 return Results.Unauthorized();
             }
 
-            return await onboarding.CompleteAsync(ct).ConfigureAwait(false)
-                ? Results.Ok(await sessions.GetStatusAsync(ct).ConfigureAwait(false))
-                : ApiErrors.Conflict("Required setup capabilities are still blocked.");
+            if (!await onboarding.CompleteAsync(ct).ConfigureAwait(false))
+            {
+                return ApiErrors.Conflict("Required setup capabilities are still blocked.");
+            }
+
+            // Setup is over: a backup opened from Tuvima Cloud and never confirmed (plain, and possibly holding the server's key) is not kept.
+            backups.DiscardCloudCopies();
+            return Results.Ok(await sessions.GetStatusAsync(ct).ConfigureAwait(false));
         }).Produces<SetupStatusDto>();
 
         return app;

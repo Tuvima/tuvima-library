@@ -1,6 +1,6 @@
 # The background services in the order the host starts them (registration order).
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 105 background services
+# 106 background services
 001  Microsoft.AspNetCore.DataProtection.Internal.DataProtectionHostedService
 002  MediaEngine.Application.LocalAssets.PersonalMediaActivityRecorder
 003  MediaEngine.Application.View.ViewSharedContributionHostedService
@@ -94,15 +94,16 @@
 091  MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementWorker
 092  MediaEngine.Ingestion.Pipeline.KeptFixRetryService
 093  MediaEngine.Application.Backups.WaitingStateReattachHostedService
-094  MediaEngine.Application.Backups.BackupScheduleWorker
-095  MediaEngine.Application.LiveTv.LiveStreamReaper
-096  MediaEngine.Application.LiveTv.LiveTvRecordingScheduler
-097  MediaEngine.Application.LiveTv.LiveTvRefreshOperationWorker
-098  MediaEngine.Application.LiveTv.LiveTvRefreshScheduler
-099  MediaEngine.Application.Music.SongAnalysisHostedService
-100  MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementWatcher
-101  MediaEngine.Application.Playback.MobileVersions.MobileVersionQueueingService
-102  MediaEngine.Application.Playback.MobileVersions.MobileVersionConversionService
-103  MediaEngine.Application.Playback.MobileVersions.MobileVersionCleanupService
-104  MediaEngine.Application.Playback.MobileVersions.MobileVersionFileAttacher
-105  Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService
+094  MediaEngine.Application.Backups.CloudRestoredServerKeyRotationWorker
+095  MediaEngine.Application.Backups.BackupScheduleWorker
+096  MediaEngine.Application.LiveTv.LiveStreamReaper
+097  MediaEngine.Application.LiveTv.LiveTvRecordingScheduler
+098  MediaEngine.Application.LiveTv.LiveTvRefreshOperationWorker
+099  MediaEngine.Application.LiveTv.LiveTvRefreshScheduler
+100  MediaEngine.Application.Music.SongAnalysisHostedService
+101  MediaEngine.Application.Playback.MobileVersions.ConversionSpeedMeasurementWatcher
+102  MediaEngine.Application.Playback.MobileVersions.MobileVersionQueueingService
+103  MediaEngine.Application.Playback.MobileVersions.MobileVersionConversionService
+104  MediaEngine.Application.Playback.MobileVersions.MobileVersionCleanupService
+105  MediaEngine.Application.Playback.MobileVersions.MobileVersionFileAttacher
+106  Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService

@@ -1,5 +1,5 @@
 {
-  "_comment": "Cloud backup (a Trove feature, off until the owner turns it on). 'store' is 'none' until the account service's storage exists: every attempt then says the cloud can't be reached right now. 'stand_in_folder' keeps sealed backups in a folder on this computer for testing only, and 'stand_in_plan_features' lists the plan features a test setup grants (put 'cloud_backup' there to try it). The limits are the account service's proposed ones and are enforced there; the Library checks them first. Edit and save: no rebuild or restart needed.",
+  "_comment": "Cloud backup (a Trove feature, off until the owner turns it on). 'store' is 'none' until the account service's storage exists: every attempt then says the cloud can't be reached right now. 'stand_in_folder' keeps sealed backups in a folder on this computer for testing only, and 'stand_in_plan_features' lists the plan features a test setup grants (put 'cloud_backup' there to try it). The limits are the account service's proposed ones and are enforced there; the Library checks them first. 'restore_sign_in' is how a new install signs in to restore at setup: 'none' until that sign-in exists (Tuvima Cloud then says it can't be reached right now), 'stand_in' signs in at once for testing. After a wrong passphrase at setup the next try waits restore_retry_base_seconds, doubling each time up to restore_retry_max_seconds. Edit and save: no rebuild or restart needed.",
   "store": "none",
   "stand_in_folder": "",
   "stand_in_plan_features": [],
@@ -7,5 +7,8 @@
   "max_backup_bytes": 10485760,
   "max_account_bytes": 52428800,
   "every_days": 7,
-  "retry_after_hours": 24
+  "retry_after_hours": 24,
+  "restore_sign_in": "none",
+  "restore_retry_base_seconds": 5,
+  "restore_retry_max_seconds": 900
 }

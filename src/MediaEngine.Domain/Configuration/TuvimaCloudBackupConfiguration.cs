@@ -47,6 +47,22 @@ public sealed class TuvimaCloudBackupConfiguration
     /// <summary>After a failed attempt, how many hours before the automatic run tries again.</summary>
     [JsonPropertyName("retry_after_hours")]
     public int RetryAfterHours { get; set; } = 24;
+
+    /// <summary>
+    /// How a fresh install signs in to Tuvima ID to restore (CB-WP3, D9). <c>none</c> (the default) means that sign-in does not exist yet, so choosing
+    /// Tuvima Cloud at setup answers "Tuvima Cloud can't be reached right now." <c>stand_in</c> signs in at once as a test account whose backups are the
+    /// stand-in store's, for testing only.
+    /// </summary>
+    [JsonPropertyName("restore_sign_in")]
+    public string RestoreSignIn { get; set; } = TuvimaCloudRestoreSignInKinds.None;
+
+    /// <summary>After the first wrong passphrase at setup, how many seconds before the next try is allowed; each further wrong one doubles it (D8).</summary>
+    [JsonPropertyName("restore_retry_base_seconds")]
+    public int RestoreRetryBaseSeconds { get; set; } = 5;
+
+    /// <summary>The longest wait between tries after wrong passphrases, in seconds.</summary>
+    [JsonPropertyName("restore_retry_max_seconds")]
+    public int RestoreRetryMaxSeconds { get; set; } = 900;
 }
 
 /// <summary>The values <see cref="TuvimaCloudBackupConfiguration.Store"/> can take.</summary>
@@ -55,4 +71,12 @@ public static class TuvimaCloudStoreKinds
     public const string None = "none";
 
     public const string StandInFolder = "stand_in_folder";
+}
+
+/// <summary>The values <see cref="TuvimaCloudBackupConfiguration.RestoreSignIn"/> can take.</summary>
+public static class TuvimaCloudRestoreSignInKinds
+{
+    public const string None = "none";
+
+    public const string StandIn = "stand_in";
 }
