@@ -91,6 +91,8 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Api/Endpoints/PluginEndpoints.cs", "Puts Tuvima's pristine copy", "The company's own copy of a plugin file that ships with Library (Plugins screens v5 D55)."),
         new("src/MediaEngine.Api/Endpoints/BackupDestinationEndpoints.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
         new("src/MediaEngine.Api/Endpoints/SetupEndpoints.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Application/Backups/DatabaseBackupService.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Application/Backups/PendingRestoreImportService.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
         new("src/MediaEngine.Application/Backups/TuvimaCloudRestoreService.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
         new("src/MediaEngine.Application/Backups/TuvimaCloudRestoreService.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
         new("src/MediaEngine.Application/Backups/CloudRestoredServerKeyRotationWorker.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app); this is a log line naming it."),
