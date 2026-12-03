@@ -5,6 +5,7 @@ using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Backups;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Profiles;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Web.Services.Configuration;
 
 namespace MediaEngine.Web.Services.Integration;
@@ -15,6 +16,9 @@ public sealed record DashboardSessionAttempt(AuthSessionResponse? Session, HttpS
 
 /// <summary>The result of asking the Engine for a live-updates token: the token, or the status and how long the Engine asked us to wait.</summary>
 public sealed record IntercomTokenAttempt(IntercomTokenResponse? Token, HttpStatusCode Status, TimeSpan? RetryAfter);
+
+/// <summary>The answer to turning a verified Tuvima ID ticket into a session: the session, or (for the refusals that have words for the person) the Engine's plain sentence.</summary>
+public sealed record TuvimaIdSessionAttempt(AuthSessionResponse? Session, string? RefusalMessage);
 
 public sealed partial class DashboardIdentityClient(
     IHttpClientFactory clients,
@@ -823,6 +827,24 @@ public sealed partial class DashboardIdentityClient(
             : null;
     }
 
+    /// <summary>Starts a Tuvima ID sign-in. Null means the Engine could not answer; a refusal still carries a typed outcome.</summary>
+    public async Task<BeginTuvimaIdSignInResponse?> BeginTuvimaIdSignInAsync(BeginTuvimaIdSignInRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.Begin, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>Finishes a Tuvima ID sign-in from what the callback received. Null means the Engine could not answer.</summary>
+    public async Task<CompleteTuvimaIdSignInResponse?> CompleteTuvimaIdSignInAsync(CompleteTuvimaIdSignInRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.Complete, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<CompleteTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
     public async Task<AccountExternalLoginDto?> LinkExternalLoginAsync(LinkAccountExternalLoginRequest request, CancellationToken ct = default)
     {
         using var response = await Client.PostAsJsonAsync("/auth/external-link", request, ct).ConfigureAwait(false);
@@ -1285,6 +1307,30 @@ public sealed partial class DashboardIdentityClient(
         return response.IsSuccessStatusCode
             ? await response.Content.ReadFromJsonAsync<AuthSessionResponse>(cancellationToken: ct).ConfigureAwait(false)
             : null;
+    }
+
+    /// <summary>
+    /// Turns a verified Tuvima ID ticket into a session. Like <see cref="CreateExternalSessionAsync"/>, but an administrator's sign-in without
+    /// two-step is refused with plain words the person can act on, which come back in <see cref="TuvimaIdSessionAttempt.RefusalMessage"/>.
+    /// </summary>
+    public async Task<TuvimaIdSessionAttempt> CreateTuvimaIdSessionAsync(ExternalSessionRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync("/auth/external-session", request, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return new TuvimaIdSessionAttempt(await response.Content.ReadFromJsonAsync<AuthSessionResponse>(cancellationToken: ct).ConfigureAwait(false), null);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            var (message, code) = await ReadPlainProblemAsync(response, DashboardAccessMutationFailure.Forbidden, ct, readAnyEngineSentence: true).ConfigureAwait(false);
+            if (code == TuvimaIdSignInRefusalCodes.AdministratorNeedsTwoStep && !string.IsNullOrWhiteSpace(message))
+            {
+                return new TuvimaIdSessionAttempt(null, message);
+            }
+        }
+
+        return new TuvimaIdSessionAttempt(null, null);
     }
 
     /// <summary>Mints a short-lived live-updates token; a refusal carries the Engine's status and any Retry-After wait.</summary>
