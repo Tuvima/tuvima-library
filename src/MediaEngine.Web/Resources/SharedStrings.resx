@@ -17552,140 +17552,6 @@
   <data name="Tools_CheckFailed" xml:space="preserve">
     <value>Library could not check the tools. Check that the server is online, then try again.</value>
   </data>
-  <data name="TuvimaIdCard_Title" xml:space="preserve">
-    <value>Tuvima ID</value>
-  </data>
-  <data name="TuvimaIdCard_Loading" xml:space="preserve">
-    <value>Loading Tuvima ID</value>
-  </data>
-  <data name="TuvimaIdCard_ComingSoon" xml:space="preserve">
-    <value>Coming soon</value>
-  </data>
-  <data name="TuvimaIdCard_ComingSoonNote" xml:space="preserve">
-    <value>Signing in to your Library with Tuvima ID is not available yet. Your Library sign-in works as it always has.</value>
-  </data>
-  <data name="TuvimaIdCard_Unreachable" xml:space="preserve">
-    <value>Tuvima ID can't be reached right now. Your Library sign-in still works.</value>
-  </data>
-  <data name="TuvimaIdCard_TryAgain" xml:space="preserve">
-    <value>Try again</value>
-  </data>
-  <data name="TuvimaIdCard_NotNow" xml:space="preserve">
-    <value>Not now</value>
-  </data>
-  <data name="TuvimaIdCard_NotLinked" xml:space="preserve">
-    <value>Not linked</value>
-  </data>
-  <data name="TuvimaIdCard_NotLinkedNote" xml:space="preserve">
-    <value>Link this server to your Tuvima ID so the people you invite can sign in with theirs. Your Library sign-in keeps working either way.</value>
-  </data>
-  <data name="TuvimaIdCard_Consent" xml:space="preserve">
-    <value>This will tell Tuvima ID this server's name and a random installation code. It will not share your library, titles, files or photos.</value>
-  </data>
-  <data name="TuvimaIdCard_LearnMore" xml:space="preserve">
-    <value>Learn more</value>
-  </data>
-  <data name="TuvimaIdCard_LinkButton" xml:space="preserve">
-    <value>Link with Tuvima ID</value>
-  </data>
-  <data name="TuvimaIdCard_LinkAgainButton" xml:space="preserve">
-    <value>Link again</value>
-  </data>
-  <data name="TuvimaIdCard_ApproveHeading" xml:space="preserve">
-    <value>Approve this server on Tuvima ID</value>
-  </data>
-  <data name="TuvimaIdCard_ApproveSteps" xml:space="preserve">
-    <value>Open Tuvima ID and check that the code below matches, then approve. On a phone, scan the QR code instead.</value>
-  </data>
-  <data name="TuvimaIdCard_CodeLabel" xml:space="preserve">
-    <value>Your code</value>
-  </data>
-  <data name="TuvimaIdCard_OpenButton" xml:space="preserve">
-    <value>Open Tuvima ID</value>
-  </data>
-  <data name="TuvimaIdCard_QrCaption" xml:space="preserve">
-    <value>Scan with your phone</value>
-  </data>
-  <data name="TuvimaIdCard_Waiting" xml:space="preserve">
-    <value>Waiting for you to approve it on Tuvima ID.</value>
-  </data>
-  <data name="TuvimaIdCard_CodeUntil" xml:space="preserve">
-    <value>The code works until {0}.</value>
-  </data>
-  <data name="TuvimaIdCard_CheckUnreachable" xml:space="preserve">
-    <value>Tuvima ID can't be reached right now. Library keeps trying while the code lasts.</value>
-  </data>
-  <data name="TuvimaIdCard_Cancel" xml:space="preserve">
-    <value>Cancel</value>
-  </data>
-  <data name="TuvimaIdCard_LinkingLost" xml:space="preserve">
-    <value>Linking was started, but its code is not shown here any more. Start again to get a new code.</value>
-  </data>
-  <data name="TuvimaIdCard_StartAgain" xml:space="preserve">
-    <value>Start again</value>
-  </data>
-  <data name="TuvimaIdCard_ProblemDenied" xml:space="preserve">
-    <value>The link request was declined on Tuvima ID. Nothing was linked.</value>
-  </data>
-  <data name="TuvimaIdCard_ProblemExpired" xml:space="preserve">
-    <value>That code ran out. Start again to get a new one.</value>
-  </data>
-  <data name="TuvimaIdCard_ProblemUnauthorized" xml:space="preserve">
-    <value>The approval ran out or was already used. Start again to get a new code.</value>
-  </data>
-  <data name="TuvimaIdCard_ProblemRejected" xml:space="preserve">
-    <value>Tuvima ID did not accept this server's details. Start again.</value>
-  </data>
-  <data name="TuvimaIdCard_ProblemAppUnavailable" xml:space="preserve">
-    <value>Sign in with Tuvima ID isn't available for Library yet.</value>
-  </data>
-  <data name="TuvimaIdCard_ProblemBadName" xml:space="preserve">
-    <value>Tuvima ID could not use this server's name. Change it in Settings &gt; General, then try again.</value>
-  </data>
-  <data name="TuvimaIdCard_ProblemServerLimit" xml:space="preserve">
-    <value>Your Tuvima ID already has the most servers its plan allows. Unlink one on Tuvima ID, then try again.</value>
-  </data>
-  <data name="TuvimaIdCard_ProblemServerLimitCount" xml:space="preserve">
-    <value>Your Tuvima ID already has {0} servers, the most its plan allows. Unlink one on Tuvima ID, then try again.</value>
-  </data>
-  <data name="TuvimaIdCard_PlanHeading" xml:space="preserve">
-    <value>Linking needs a plan</value>
-  </data>
-  <data name="TuvimaIdCard_PlanNote" xml:space="preserve">
-    <value>Tuvima ID linking is part of a Tuvima Trove plan. Subscribe on Tuvima ID, then come back and link this server. Your Library keeps working as it does now.</value>
-  </data>
-  <data name="TuvimaIdCard_SubscribeButton" xml:space="preserve">
-    <value>Subscribe on Tuvima ID</value>
-  </data>
-  <data name="TuvimaIdCard_Linked" xml:space="preserve">
-    <value>Linked to Tuvima ID</value>
-  </data>
-  <data name="TuvimaIdCard_ServerName" xml:space="preserve">
-    <value>Server name</value>
-  </data>
-  <data name="TuvimaIdCard_LinkedOn" xml:space="preserve">
-    <value>Linked on</value>
-  </data>
-  <data name="TuvimaIdCard_UnlinkButton" xml:space="preserve">
-    <value>Unlink</value>
-  </data>
-  <data name="TuvimaIdCard_UnlinkTitle" xml:space="preserve">
-    <value>Unlink from Tuvima ID?</value>
-  </data>
-  <data name="TuvimaIdCard_UnlinkMessage" xml:space="preserve">
-    <value>This removes only the link to Tuvima ID. Local accounts keep working and nothing in your Library is deleted.</value>
-  </data>
-  <data name="TuvimaIdCard_UnlinkFailed" xml:space="preserve">
-    <value>Tuvima ID can't be reached right now, so nothing was changed. Try again in a moment.</value>
-  </data>
-  <data name="TuvimaIdCard_MenuLabel" xml:space="preserve">
-    <value>More actions for Tuvima ID</value>
-  </data>
-  <data name="TuvimaIdCard_NeedsLinkHeading" xml:space="preserve">
-    <value>This server needs to be linked again</value>
-  </data>
-  <data name="TuvimaIdCard_NeedsLinkNote" xml:space="preserve">
-    <value>This computer no longer has the key this server uses with Tuvima ID, for example after restoring a backup. Link it again to keep using Tuvima ID. The old entry can be removed on Tuvima ID's Your servers page.</value>
   <data name="MobileVersions_ActiveHours" xml:space="preserve">
     <value>Active hours</value>
   </data>
@@ -17907,5 +17773,140 @@
   </data>
   <data name="MobileVersions_CouldNotBeReadFilm" xml:space="preserve">
     <value>This film's versions could not be read. Try again.</value>
+  </data>
+  <data name="TuvimaIdCard_Title" xml:space="preserve">
+    <value>Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_Loading" xml:space="preserve">
+    <value>Loading Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_ComingSoon" xml:space="preserve">
+    <value>Coming soon</value>
+  </data>
+  <data name="TuvimaIdCard_ComingSoonNote" xml:space="preserve">
+    <value>Signing in to your Library with Tuvima ID is not available yet. Your Library sign-in works as it always has.</value>
+  </data>
+  <data name="TuvimaIdCard_Unreachable" xml:space="preserve">
+    <value>Tuvima ID can't be reached right now. Your Library sign-in still works.</value>
+  </data>
+  <data name="TuvimaIdCard_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="TuvimaIdCard_NotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="TuvimaIdCard_NotLinked" xml:space="preserve">
+    <value>Not linked</value>
+  </data>
+  <data name="TuvimaIdCard_NotLinkedNote" xml:space="preserve">
+    <value>Link this server to your Tuvima ID so the people you invite can sign in with theirs. Your Library sign-in keeps working either way.</value>
+  </data>
+  <data name="TuvimaIdCard_Consent" xml:space="preserve">
+    <value>This will tell Tuvima ID this server's name and a random installation code. It will not share your library, titles, files or photos.</value>
+  </data>
+  <data name="TuvimaIdCard_LearnMore" xml:space="preserve">
+    <value>Learn more</value>
+  </data>
+  <data name="TuvimaIdCard_LinkButton" xml:space="preserve">
+    <value>Link with Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_LinkAgainButton" xml:space="preserve">
+    <value>Link again</value>
+  </data>
+  <data name="TuvimaIdCard_ApproveHeading" xml:space="preserve">
+    <value>Approve this server on Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_ApproveSteps" xml:space="preserve">
+    <value>Open Tuvima ID and check that the code below matches, then approve. On a phone, scan the QR code instead.</value>
+  </data>
+  <data name="TuvimaIdCard_CodeLabel" xml:space="preserve">
+    <value>Your code</value>
+  </data>
+  <data name="TuvimaIdCard_OpenButton" xml:space="preserve">
+    <value>Open Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_QrCaption" xml:space="preserve">
+    <value>Scan with your phone</value>
+  </data>
+  <data name="TuvimaIdCard_Waiting" xml:space="preserve">
+    <value>Waiting for you to approve it on Tuvima ID.</value>
+  </data>
+  <data name="TuvimaIdCard_CodeUntil" xml:space="preserve">
+    <value>The code works until {0}.</value>
+  </data>
+  <data name="TuvimaIdCard_CheckUnreachable" xml:space="preserve">
+    <value>Tuvima ID can't be reached right now. Library keeps trying while the code lasts.</value>
+  </data>
+  <data name="TuvimaIdCard_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="TuvimaIdCard_LinkingLost" xml:space="preserve">
+    <value>Linking was started, but its code is not shown here any more. Start again to get a new code.</value>
+  </data>
+  <data name="TuvimaIdCard_StartAgain" xml:space="preserve">
+    <value>Start again</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemDenied" xml:space="preserve">
+    <value>The link request was declined on Tuvima ID. Nothing was linked.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemExpired" xml:space="preserve">
+    <value>That code ran out. Start again to get a new one.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemUnauthorized" xml:space="preserve">
+    <value>The approval ran out or was already used. Start again to get a new code.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemRejected" xml:space="preserve">
+    <value>Tuvima ID did not accept this server's details. Start again.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemAppUnavailable" xml:space="preserve">
+    <value>Sign in with Tuvima ID isn't available for Library yet.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemBadName" xml:space="preserve">
+    <value>Tuvima ID could not use this server's name. Change it in Settings &gt; General, then try again.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemServerLimit" xml:space="preserve">
+    <value>Your Tuvima ID already has the most servers its plan allows. Unlink one on Tuvima ID, then try again.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemServerLimitCount" xml:space="preserve">
+    <value>Your Tuvima ID already has {0} servers, the most its plan allows. Unlink one on Tuvima ID, then try again.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanHeading" xml:space="preserve">
+    <value>Linking needs a plan</value>
+  </data>
+  <data name="TuvimaIdCard_PlanNote" xml:space="preserve">
+    <value>Tuvima ID linking is part of a Tuvima Trove plan. Subscribe on Tuvima ID, then come back and link this server. Your Library keeps working as it does now.</value>
+  </data>
+  <data name="TuvimaIdCard_SubscribeButton" xml:space="preserve">
+    <value>Subscribe on Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_Linked" xml:space="preserve">
+    <value>Linked to Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_ServerName" xml:space="preserve">
+    <value>Server name</value>
+  </data>
+  <data name="TuvimaIdCard_LinkedOn" xml:space="preserve">
+    <value>Linked on</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkButton" xml:space="preserve">
+    <value>Unlink</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkTitle" xml:space="preserve">
+    <value>Unlink from Tuvima ID?</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkMessage" xml:space="preserve">
+    <value>This removes only the link to Tuvima ID. Local accounts keep working and nothing in your Library is deleted.</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkFailed" xml:space="preserve">
+    <value>Tuvima ID can't be reached right now, so nothing was changed. Try again in a moment.</value>
+  </data>
+  <data name="TuvimaIdCard_MenuLabel" xml:space="preserve">
+    <value>More actions for Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_NeedsLinkHeading" xml:space="preserve">
+    <value>This server needs to be linked again</value>
+  </data>
+  <data name="TuvimaIdCard_NeedsLinkNote" xml:space="preserve">
+    <value>This computer no longer has the key this server uses with Tuvima ID, for example after restoring a backup. Link it again to keep using Tuvima ID. The old entry can be removed on Tuvima ID's Your servers page.</value>
   </data>
 </root>
