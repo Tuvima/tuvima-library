@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1335 registrations
+# 1339 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -173,6 +173,7 @@ Singleton MediaEngine.Application.Backups.ConfiguredBackupDestinations -> MediaE
 Singleton MediaEngine.Application.Backups.DatabaseBackupService -> factory in the composition root
 Singleton MediaEngine.Application.Backups.IBackupDestination -> MediaEngine.Application.Backups.LocalFolderBackupDestination
 Singleton MediaEngine.Application.Backups.IBackupHttp -> MediaEngine.Application.Backups.BackupHttp
+Singleton MediaEngine.Application.Backups.ICloudBackupSealer -> MediaEngine.Application.Backups.CloudBackupSealer
 Singleton MediaEngine.Application.Backups.IPendingRestoreImportService -> factory in the composition root
 Singleton MediaEngine.Application.BatchEdit.ILibraryBatchEditService -> MediaEngine.Application.BatchEdit.LibraryBatchEditService
 Singleton MediaEngine.Application.Canonical.CanonicalCandidateBuilder -> MediaEngine.Application.Canonical.CanonicalCandidateBuilder
@@ -624,8 +625,11 @@ Singleton MediaEngine.Application.Tools.IToolProcessLauncher -> MediaEngine.Api.
 Singleton MediaEngine.Application.Tools.ToolInstallPlatform -> instance of MediaEngine.Application.Tools.ToolInstallPlatform
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdDiscovery -> MediaEngine.Application.TuvimaId.TuvimaIdDiscovery
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdLinkService -> MediaEngine.Application.TuvimaId.TuvimaIdLinkService
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdReturnAddressService -> MediaEngine.Application.TuvimaId.TuvimaIdReturnAddressService
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdReturnAddressSource -> MediaEngine.Api.Security.TuvimaIdReturnAddressSource
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdServerClient -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdServerKeys -> MediaEngine.Application.TuvimaId.TuvimaIdServerKeys
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdSignInService -> MediaEngine.Application.TuvimaId.TuvimaIdSignInService
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider -> MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions -> instance of MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLocalLink -> MediaEngine.Application.TuvimaId.TuvimaIdLocalLink
