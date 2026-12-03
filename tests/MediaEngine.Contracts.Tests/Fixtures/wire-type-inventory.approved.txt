@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1668; api=0; web-client=56
+# scopes: contracts=1672; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14767,6 +14767,45 @@
   People: System.Collections.Generic.List<MediaEngine.Contracts.Taste.TastePersonDto> | json=people | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Suggestions: MediaEngine.Contracts.Taste.TasteSuggestionsDto | json=suggestions | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"scope":"sample","includes_others":true,"people":[],"suggestions":null}
+
+[contracts] MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  CallbackOrigin: System.String | json=callback_origin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReturnPath: System.String | json=return_path | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  EmailCheck: System.String | json=email_check | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ProfileName: System.String | json=profile_name | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"callback_origin":"sample","return_path":"sample","email_check":"sample","profile_name":"sample"}
+
+[contracts] MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInResponse
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Outcome: System.String | json=outcome | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AuthorizationUrl: System.String | json=authorization_url | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BrowserBinding: System.String | json=browser_binding | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ExpiresAt: System.DateTimeOffset? | json=expires_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  RetryAfterSeconds: System.Int32? | json=retry_after_seconds | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Message: System.String | json=message | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"outcome":"sample","authorization_url":"sample","browser_binding":"sample","expires_at":"2025-01-02T03:04:05+00:00","retry_after_seconds":7,"message":"sample"}
+
+[contracts] MediaEngine.Contracts.TuvimaId.CompleteTuvimaIdSignInRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  State: System.String | json=state | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Code: System.String | json=code | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Error: System.String | json=error | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BrowserBinding: System.String | json=browser_binding | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"state":"sample","code":"sample","error":"sample","browser_binding":"sample"}
+
+[contracts] MediaEngine.Contracts.TuvimaId.CompleteTuvimaIdSignInResponse
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Outcome: System.String | json=outcome | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  TransactionTicket: System.String | json=transaction_ticket | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ExpiresAt: System.DateTimeOffset? | json=expires_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Purpose: System.String | json=purpose | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Person: System.String | json=person | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  EmailMatch: System.String | json=email_match | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Mfa: System.Boolean | json=mfa | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReturnPath: System.String | json=return_path | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Message: System.String | json=message | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"outcome":"sample","transaction_ticket":"sample","expires_at":"2025-01-02T03:04:05+00:00","purpose":"sample","person":"sample","email_match":"sample","mfa":true,"return_path":"sample","message":"sample"}
 
 [contracts] MediaEngine.Contracts.TuvimaId.TuvimaIdLinkPollResponse
   kind=class | converter=default | number-handling=default | unmapped=default
