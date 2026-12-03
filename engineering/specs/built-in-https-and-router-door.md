@@ -1,8 +1,8 @@
 # Spec: Built-in HTTPS and router door
 
-> **Status:** Draft · **Version:** 1 · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · away-connection-port-first.md (Locked, this spec delivers its WP1 and WP3) · remote-access.md (D16 named built-in HTTPS as a later spec) · away-connection-spike.md
+> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · away-connection-port-first.md (Locked, this spec delivers its WP1 and WP3) · remote-access.md (D16 named built-in HTTPS as a later spec) · away-connection-spike.md
 
-Draft for Shy to lock. It is the first half of "port first" (decision Q179A, 2026-12-03). It has no dependency on Tuvima's address service, so it can be built now with a test certificate; it becomes useful to people when the away spec adds the Tuvima certificate.
+Locked by Shy 2026-12-03 (answers 183 agreed, 184B). It is the first half of "port first" (decision Q179A, 2026-12-03). It has no dependency on Tuvima's address service, so it can be built now with a test certificate; it becomes useful to people when the away spec adds the Tuvima certificate.
 
 ## 1. Goal
 
