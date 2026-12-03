@@ -151,6 +151,21 @@ public sealed class MediaVersionRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ClearingTheFileOfAVersion_ForgetsItsPathAndSize_OnlyOnceItIsRemoved()
+    {
+        var film = SeedFilm("Movies");
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.High, MediaVersionStates.Ready) with { Path = "copy.mp4", SizeBytes = 99 });
+
+        Assert.False(await _versions.ClearFileAsync(film.AssetId, MediaVersionLabels.High));
+        Assert.Equal(99, (await _versions.GetAsync(film.AssetId, MediaVersionLabels.High))!.SizeBytes);
+
+        await _versions.SetRemovedAsync(film.AssetId, MediaVersionLabels.High, onPurpose: true);
+        Assert.True(await _versions.ClearFileAsync(film.AssetId, MediaVersionLabels.High));
+        var cleared = (await _versions.GetAsync(film.AssetId, MediaVersionLabels.High))!;
+        Assert.Equal((null, 0L, MediaVersionStates.Removed), (cleared.Path, cleared.SizeBytes, cleared.State));
+    }
+
+    [Fact]
     public async Task TheStateOfAVersion_MovesWithItsProgressAndPlainReason()
     {
         var film = SeedFilm("Movies");

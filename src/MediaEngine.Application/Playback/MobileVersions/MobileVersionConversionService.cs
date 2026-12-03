@@ -215,13 +215,14 @@ public sealed class MobileVersionConversionService(
         var settings = await settingsStore.LoadAsync(ct).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         var paused = settings.IsPausedAt(now);
-        if (paused && activity.RunNowActive)
+        if ((paused || !settings.Enabled) && activity.RunNowActive)
         {
+            // Run now never goes through a pause, and never works while Mobile versions is switched off.
             activity.SetRunNow(false);
         }
 
         var onDemandAllowed = ConversionSchedule.CanStartOnDemand(paused);
-        var backgroundAllowed = activity.RunNowActive
+        var backgroundAllowed = activity.RunNowActive && settings.Enabled
             ? onDemandAllowed
             : ConversionSchedule.CanStartBackground(clock.GetLocalNow(), settings, activity.IsSomeonePlaying, activity.IsIngesting, paused);
 
@@ -526,7 +527,7 @@ public sealed class MobileVersionConversionService(
             return "paused";
         }
 
-        if (!(onDemand || activity.RunNowActive
+        if (!(onDemand || (activity.RunNowActive && settings.Enabled)
                 ? ConversionSchedule.CanStartOnDemand(paused)
                 : ConversionSchedule.CanStartBackground(clock.GetLocalNow(), settings, activity.IsSomeonePlaying, activity.IsIngesting, paused)))
         {
