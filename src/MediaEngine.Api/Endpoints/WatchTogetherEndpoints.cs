@@ -1,6 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.WatchTogether;
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Authorization;

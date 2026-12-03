@@ -28,8 +28,10 @@ public sealed class IngestionBatchRemovalGuardrailTests
     ];
 
     // The scheduled-task runner (moved here with the plugin job scheduler, health pass WP27) names the id of a scheduled-task run 'runId'; it is not an ingestion run.
+    // The file-write scheduler (moved here with the file writes area, health pass WP28 part B) names the id of one of its own write runs 'runId'; it is not an ingestion run either.
     private static readonly Dictionary<string, string[]> Allowed = new(StringComparer.Ordinal)
     {
+        ["src/MediaEngine.Application/FileWrites/FileWriteScheduler.cs"] = ["runId"],
         ["src/MediaEngine.Application/ScheduledTasks/ScheduledTaskRunner.cs"] = ["runId"],
     };
 

@@ -59,6 +59,8 @@
     <EmbeddedResource Include="..\..\config\schemas\providers\provider.schema.json" LogicalName="MediaEngine.Api.plugin-schemas.provider.schema.json" />
     <!-- The notification channel types people can add from Settings > Notifications: one small JSON file per type (notifications and delivery spec WP2, WP3). The embed entry moved here with the catalogue (it was in the shell's project file); the resource name is unchanged. -->
     <EmbeddedResource Include="Notifications\ChannelTypes\*.json" LogicalName="MediaEngine.Api.notification-channel-types.%(Filename)%(Extension)" />
+    <!-- The settings of the Local AI feature plugins, kept as JSON beside their code (Plugins screens v5 D51, D58). The embed entry moved here with the plugin classes (it was in the shell's project file); the resource name is unchanged. -->
+    <EmbeddedResource Include="Plugins\AiFeatures\*.settings.json" LogicalName="shipped-plugin-settings.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

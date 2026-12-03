@@ -1,7 +1,6 @@
 using System.Text.Json;
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Application.ScheduledTasks;
