@@ -41,6 +41,7 @@ public sealed class TuvimaIdLinkService(
     ITuvimaIdServerKeys keys,
     ITuvimaIdLinkRepository links,
     TuvimaIdServerClient serverClient,
+    ITuvimaIdReturnAddressService returnAddresses,
     TuvimaIdLinkOptions options,
     TimeProvider clock,
     ILogger<TuvimaIdLinkService> logger) : ITuvimaIdLinkService
@@ -332,6 +333,11 @@ public sealed class TuvimaIdLinkService(
             ["publicKey"] = TuvimaIdJose.PublicJwk(key),
             ["showOwnerName"] = configuration.Current.ShowOwnerName,
         };
+        // The server's own home-network return addresses go in with the registration (contract 3.2, spec A6); with none known the field is left out.
+        if (returnAddresses.AddressesForRegistration() is { Count: > 0 } addresses)
+        {
+            body["redirectUris"] = new JsonArray(addresses.Select(address => (JsonNode?)JsonValue.Create(address)).ToArray());
+        }
 
         var answer = await PostJsonAsync(new Uri(endpoints.ServersApi.AbsoluteUri.TrimEnd('/'), UriKind.Absolute), body, pending.LinkToken!, ct).ConfigureAwait(false);
         pending.NextPollAt = clock.GetUtcNow().AddSeconds(pending.IntervalSeconds);
