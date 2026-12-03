@@ -78,7 +78,7 @@ public sealed class VideoQualityAndDevicesTests : IAsyncLifetime
             assets, ffmpeg, _database, _state, new PlaybackSegmentRepository(_database), tracks,
             new AudiobookChapterTitleOverrideRepository(_database), new MediaTypeExtensionCatalog(), configuration, hls,
             new HlsAccessGrantService(protection, configuration, accounts, applications, identities, clients, new PermissionRegistry()),
-            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance);
+            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance, TestFilmVersions.Create(_database));
     }
 
     public Task DisposeAsync()
