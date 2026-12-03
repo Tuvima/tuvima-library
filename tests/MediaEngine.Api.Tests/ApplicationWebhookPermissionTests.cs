@@ -71,6 +71,37 @@ public sealed class ApplicationWebhookPermissionTests : IDisposable
         Assert.True(listed.IsEnabled);
     }
 
+    [Fact]
+    public async Task EveryEventTheEngineOffers_SavesAWebhook_ForAKeyGrantedExactlyTheAccessItAdvertises()
+    {
+        var offered = _service.Events;
+        Assert.NotEmpty(offered);
+
+        foreach (var offer in offered)
+        {
+            var applicationId = await CreateAutomationAsync(offer.RequiredPermissionIds.Select(id => new ApplicationPermissionId(id)).ToHashSet());
+            var hash = _approvals.PreviewWebhook(new Uri(Url), [offer.EventType], false, "").StatementHash;
+
+            var saved = await _service.SaveAsync(applicationId, null, new(Url, [offer.EventType], false, true, null, hash), Administrator, default);
+
+            Assert.True(saved.Webhook.IsEnabled, offer.EventType);
+            Assert.Contains("events.subscribe", offer.RequiredPermissionIds);
+        }
+    }
+
+    [Fact]
+    public async Task ALibraryEventAdvertisesLibraryRead_AndAKeyWithoutItIsRefused()
+    {
+        var offer = _service.Events.Single(value => value.EventType == "library.item_added");
+        Assert.Contains("library.read", offer.RequiredPermissionIds);
+        var applicationId = await CreateAutomationAsync(
+            new HashSet<ApplicationPermissionId> { ApplicationPermissionIds.EventsSubscribe, ApplicationPermissionIds.LibraryChangesRead });
+        var hash = _approvals.PreviewWebhook(new Uri(Url), [offer.EventType], false, "").StatementHash;
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveAsync(applicationId, null, new(Url, [offer.EventType], false, true, null, hash), Administrator, default));
+    }
+
     private async Task<Guid> CreateAutomationAsync(IReadOnlySet<ApplicationPermissionId> permissionIds)
     {
         var applicationId = Guid.NewGuid();

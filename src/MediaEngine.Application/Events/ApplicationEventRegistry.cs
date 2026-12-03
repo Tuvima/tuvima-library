@@ -38,6 +38,22 @@ public sealed class ApplicationEventRegistry(IPermissionRegistry permissions)
                 (!value.IsLibraryScoped || permissions.TryGet(ApplicationPermissionIds.LibraryRead, out var library) && library.IsAvailable))
             .Select(value => value.EventType).Order(StringComparer.Ordinal).ToArray();
 
+    /// <summary>
+    /// Every permission an application's key needs before an event can be subscribed to or delivered to it: <c>events.subscribe</c>,
+    /// the event's read permission and, for a library event, <c>library.read</c>. The delivery check and the list the New
+    /// integration window shows both read this, so what is asked for is what is checked.
+    /// </summary>
+    public static IReadOnlyList<ApplicationPermissionId> RequiredPermissions(ApplicationEventDefinition definition)
+    {
+        var required = new List<ApplicationPermissionId> { ApplicationPermissionIds.EventsSubscribe, definition.ReadPermission };
+        if (definition.IsLibraryScoped)
+        {
+            required.Add(ApplicationPermissionIds.LibraryRead);
+        }
+
+        return required.Distinct().ToArray();
+    }
+
     public bool TryGet(string eventType, out ApplicationEventDefinition definition) =>
         _byType.TryGetValue(eventType, out definition!);
 }
