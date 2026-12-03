@@ -40,6 +40,10 @@
     <PackageReference Include="DocumentFormat.OpenXml" />
     <PackageReference Include="PDFtoImage" />
     <PackageReference Include="PdfPig" />
+    <!-- Runs sandboxed WebAssembly plugins (WasmModuleRunner); moved here with the plugin host services, same package and version as the shell had. -->
+    <PackageReference Include="Wasmtime" />
+    <!-- Cron expressions (CronScheduler, used by the plugin job scheduler); moved here with it, same package and version as the shell had. -->
+    <PackageReference Include="Cronos" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" />
   </ItemGroup>
 
@@ -50,6 +54,9 @@
     <EmbeddedResource Include="..\..\config\exiftool\tuvima.config" LogicalName="MediaEngine.Api.exiftool.tuvima.config" />
     <!-- The Match tab's Wikidata side: result count, year tolerance and the Wikidata classes that are an item itself or its parent (universal editor v5 D34). The config folder's copy wins; this one is used when that folder predates it. The embed entry moved here with the provider (it was in the shell's project file); the resource name is unchanged. -->
     <EmbeddedResource Include="..\..\config\wikidata_match.json" LogicalName="MediaEngine.Api.wikidata_match.json" />
+    <!-- The published schema files the Plugin file check measures a plugin's JSON against (Plugins and Integrations screens v5 D55). The embed entries moved here with the schema validator (they were in the shell's project file); the resource names are unchanged. -->
+    <EmbeddedResource Include="..\..\config\schemas\plugins\*.json" LogicalName="MediaEngine.Api.plugin-schemas.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\config\schemas\providers\provider.schema.json" LogicalName="MediaEngine.Api.plugin-schemas.provider.schema.json" />
   </ItemGroup>
 
   <ItemGroup>

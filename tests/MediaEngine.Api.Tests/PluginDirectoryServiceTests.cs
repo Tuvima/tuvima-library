@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

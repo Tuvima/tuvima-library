@@ -347,7 +347,8 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
 
         var (status, saved) = await SendAsync(app, "PUT", $"{Settings}/libraries", current);
 
-        Assert.Equal(HttpStatusCode.OK, status);
+        // The answer is named in the failure so an intermittent 400 says which check refused (issue: pin test failed on CI shard "Api 3 of 3").
+        Assert.True(status == HttpStatusCode.OK, $"Expected OK but got {status}: {saved?.ToJsonString()}");
         Assert.Equal(current!["schema_version"]!.GetValue<string>(), saved!["schema_version"]!.GetValue<string>());
         Assert.Equal(current["libraries"]!.AsArray().Count, saved["libraries"]!.AsArray().Count);
     }

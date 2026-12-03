@@ -1,7 +1,6 @@
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.FileWrites;
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Api.Services.View;
@@ -14,6 +13,7 @@ using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Application.Playback;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Application.Services;
 using MediaEngine.Application.Vault;
 using MediaEngine.Application.View;
@@ -122,7 +122,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddSingleton<MediaEngine.Application.Libraries.FolderFirstCheckService>();
         services.AddHostedService<MediaEngine.Application.Libraries.FolderFirstCheckHostedService>();
         services.AddTuvimaUnmatchedArea();
-        services.AddHostedService<MediaEngine.Api.Services.Unmatched.UnmatchedRetryHostedService>();
+        services.AddHostedService<MediaEngine.Application.Unmatched.UnmatchedRetryHostedService>();
         services.AddSingleton<SubtitleIndexer>();
         services.AddHostedService<SubtitleIndexHostedService>();
 
@@ -152,7 +152,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<PluginJobScheduler>());
         services.AddHostedService(sp => sp.GetRequiredService<PluginEventDispatcher>());
         services.AddHostedService(sp => sp.GetRequiredService<PluginBackgroundHost>());
-        services.AddHostedService(sp => sp.GetRequiredService<MediaEngine.Api.Services.Plugins.Service.PluginServiceHost>());
+        services.AddHostedService(sp => sp.GetRequiredService<MediaEngine.Application.Plugins.Service.PluginServiceHost>());
         return services;
     }
 }

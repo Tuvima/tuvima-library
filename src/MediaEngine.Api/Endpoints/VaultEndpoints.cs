@@ -1,7 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Security;
-using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.Libraries;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.Vault;

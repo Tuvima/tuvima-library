@@ -306,6 +306,7 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaToolRequirements();
         services.AddTuvimaNotifications();
         services.AddTuvimaWatchTogether();
+        services.AddTuvimaId();
         services.AddTuvimaBackupDestinations();
         services.AddTuvimaLiveTv();
         services.AddTuvimaMusicRadio();
@@ -369,7 +370,7 @@ public sealed class EngineCompositionValidationTests
 
         Assert.IsType<MediaEngine.Providers.Services.ConfiguredExternalLookupGuard>(provider.GetRequiredService<IExternalLookupGuard>());
         // The one merged kinds list (plugins included) is what ingestion's folder list and the guard read.
-        Assert.IsType<MediaEngine.Api.Services.Settings.LibraryKindListService>(provider.GetRequiredService<ILibraryKindSource>());
+        Assert.IsType<MediaEngine.Application.Settings.LibraryKindListService>(provider.GetRequiredService<ILibraryKindSource>());
         Assert.NotNull(provider.GetRequiredService<IOptionsMonitor<MediaEngine.Ingestion.Models.IngestionOptions>>().CurrentValue);
         var guardKinds = typeof(MediaEngine.Providers.Services.ConfiguredExternalLookupGuard)
             .GetField("_kindSource", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
