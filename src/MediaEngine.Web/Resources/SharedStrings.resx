@@ -17686,5 +17686,226 @@
   </data>
   <data name="TuvimaIdCard_NeedsLinkNote" xml:space="preserve">
     <value>This computer no longer has the key this server uses with Tuvima ID, for example after restoring a backup. Link it again to keep using Tuvima ID. The old entry can be removed on Tuvima ID's Your servers page.</value>
+  <data name="MobileVersions_ActiveHours" xml:space="preserve">
+    <value>Active hours</value>
+  </data>
+  <data name="MobileVersions_Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="MobileVersions_Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="MobileVersions_EveryHour" xml:space="preserve">
+    <value>Every hour</value>
+  </data>
+  <data name="MobileVersions_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="MobileVersions_Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="MobileVersions_HoursOfTheWeek" xml:space="preserve">
+    <value>Hours of the week</value>
+  </data>
+  <data name="MobileVersions_TimingTheCard" xml:space="preserve">
+    <value>Timing the graphics card you already tested in setup</value>
+  </data>
+  <data name="MobileVersions_StorageFullNote" xml:space="preserve">
+    <value>When this is full, nothing new is made and film pages say so.</value>
+  </data>
+  <data name="MobileVersions_CheckingThisComputer" xml:space="preserve">
+    <value>Checking this computer</value>
+  </data>
+  <data name="MobileVersions_MeasureThisComputer" xml:space="preserve">
+    <value>Measure this computer</value>
+  </data>
+  <data name="MobileVersions_ConversionsAtOnce" xml:space="preserve">
+    <value>Conversions at once</value>
+  </data>
+  <data name="MobileVersions_MeasureAgain" xml:space="preserve">
+    <value>Measure again</value>
+  </data>
+  <data name="MobileVersions_HowMuchOfThisComputer" xml:space="preserve">
+    <value>How much of this computer</value>
+  </data>
+  <data name="MobileVersions_UseAtMost" xml:space="preserve">
+    <value>Use at most</value>
+  </data>
+  <data name="MobileVersions_UseAtMostHelper" xml:space="preserve">
+    <value>Conversions run quietly, so everything else on this computer stays responsive.</value>
+  </data>
+  <data name="MobileVersions_ConversionsToUseAtMost" xml:space="preserve">
+    <value>Conversions to use at most</value>
+  </data>
+  <data name="MobileVersions_Storage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="MobileVersions_UsedByMobileVersions" xml:space="preserve">
+    <value>Used by mobile versions</value>
+  </data>
+  <data name="MobileVersions_SpaceUsedByMobileVersions" xml:space="preserve">
+    <value>Space used by mobile versions</value>
+  </data>
+  <data name="MobileVersions_WhereMade" xml:space="preserve">
+    <value>Where mobile versions are made</value>
+  </data>
+  <data name="MobileVersions_WhereMadeHelper" xml:space="preserve">
+    <value>Beside each film, only in folders Library manages. Read-only folders are never written to, so they are off.</value>
+  </data>
+  <data name="MobileVersions_NoFilmsWaiting" xml:space="preserve">
+    <value>No films are waiting.</value>
+  </data>
+  <data name="MobileVersions_CouldNotBeRead" xml:space="preserve">
+    <value>Mobile versions could not be read just now.</value>
+  </data>
+  <data name="MobileVersions_RightNow" xml:space="preserve">
+    <value>Right now</value>
+  </data>
+  <data name="MobileVersions_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="MobileVersions_PauseAll" xml:space="preserve">
+    <value>Pause all</value>
+  </data>
+  <data name="MobileVersions_PauseAllConversions" xml:space="preserve">
+    <value>Pause all conversions</value>
+  </data>
+  <data name="MobileVersions_UntilIResume" xml:space="preserve">
+    <value>Until I resume</value>
+  </data>
+  <data name="MobileVersions_For1Hour" xml:space="preserve">
+    <value>For 1 hour</value>
+  </data>
+  <data name="MobileVersions_For4Hours" xml:space="preserve">
+    <value>For 4 hours</value>
+  </data>
+  <data name="MobileVersions_For8Hours" xml:space="preserve">
+    <value>For 8 hours</value>
+  </data>
+  <data name="MobileVersions_FilmsWithAMobileVersion" xml:space="preserve">
+    <value>Films with a mobile version</value>
+  </data>
+  <data name="MobileVersions_HighVersion" xml:space="preserve">
+    <value>High version</value>
+  </data>
+  <data name="MobileVersions_HighHelper" xml:space="preserve">
+    <value>Mobile is always made for every film. High is made after every Mobile version, new films first.</value>
+  </data>
+  <data name="MobileVersions_High" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="MobileVersions_HighSpec" xml:space="preserve">
+    <value>1080p, stereo, about 2.5 GB per hour</value>
+  </data>
+  <data name="MobileVersions_MakeHighByRules" xml:space="preserve">
+    <value>Make High versions by rules</value>
+  </data>
+  <data name="MobileVersions_CleanUp" xml:space="preserve">
+    <value>Clean-up</value>
+  </data>
+  <data name="MobileVersions_CleanUpHelper" xml:space="preserve">
+    <value>Only extra versions are ever removed, never Mobile and never your original files.</value>
+  </data>
+  <data name="MobileVersions_RemoveUnusedFor" xml:space="preserve">
+    <value>Remove extra versions unused for</value>
+  </data>
+  <data name="MobileVersions_DaysUnusedAria" xml:space="preserve">
+    <value>Days unused before an extra version is removed</value>
+  </data>
+  <data name="MobileVersions_OnlyWhenAbove" xml:space="preserve">
+    <value>Only when storage is above</value>
+  </data>
+  <data name="MobileVersions_RemoveAboveAria" xml:space="preserve">
+    <value>Storage percent above which extra versions are removed</value>
+  </data>
+  <data name="MobileVersions_WarnWhenAbove" xml:space="preserve">
+    <value>Warn me when storage is above</value>
+  </data>
+  <data name="MobileVersions_WarnAboveAria" xml:space="preserve">
+    <value>Storage percent above which a warning shows</value>
+  </data>
+  <data name="MobileVersions_WarnBeforeWait" xml:space="preserve">
+    <value>Warn me before removing, wait</value>
+  </data>
+  <data name="MobileVersions_WarnDaysAria" xml:space="preserve">
+    <value>Days between the warning and the removal</value>
+  </data>
+  <data name="MobileVersions_Title" xml:space="preserve">
+    <value>Mobile versions</value>
+  </data>
+  <data name="MobileVersions_CardHelper" xml:space="preserve">
+    <value>Make a phone-sized copy of every film overnight.</value>
+  </data>
+  <data name="MobileVersions_ChangeHours" xml:space="preserve">
+    <value>Change hours</value>
+  </data>
+  <data name="MobileVersions_AlsoWhenIdle" xml:space="preserve">
+    <value>Also when nobody is watching and nothing is being added</value>
+  </data>
+  <data name="MobileVersions_OpenFilm" xml:space="preserve">
+    <value>Open film</value>
+  </data>
+  <data name="MobileVersions_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="MobileVersions_KeepAll" xml:space="preserve">
+    <value>Keep all</value>
+  </data>
+  <data name="MobileVersions_PlannedRemovals" xml:space="preserve">
+    <value>Planned removals</value>
+  </data>
+  <data name="MobileVersions_Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="MobileVersions_SettingsAria" xml:space="preserve">
+    <value>Mobile versions settings</value>
+  </data>
+  <data name="MobileVersions_NotAvailable" xml:space="preserve">
+    <value>Mobile versions are not available</value>
+  </data>
+  <data name="MobileVersions_NotAvailableMessage" xml:space="preserve">
+    <value>The server did not return the mobile version settings. Only a server administrator can change them.</value>
+  </data>
+  <data name="MobileVersions_VersionsIntro" xml:space="preserve">
+    <value>A phone-sized copy of this film is made beside it, so phones play it at once and use less data away from home.</value>
+  </data>
+  <data name="MobileVersions_MobileLine" xml:space="preserve">
+    <value>Small and quick to start, made for phones.</value>
+  </data>
+  <data name="MobileVersions_KeepForGood" xml:space="preserve">
+    <value>Keep for good</value>
+  </data>
+  <data name="MobileVersions_AddAVersion" xml:space="preserve">
+    <value>Add a version</value>
+  </data>
+  <data name="MobileVersions_AddHighHelper" xml:space="preserve">
+    <value>High · 1080p, stereo, about 2.5 GB per hour. Made after the Mobile version, and removed again if it goes unused.</value>
+  </data>
+  <data name="MobileVersions_LoadingFilm" xml:space="preserve">
+    <value>Loading this film's versions</value>
+  </data>
+  <data name="MobileVersions_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="MobileVersions_MakeNow" xml:space="preserve">
+    <value>Make now</value>
+  </data>
+  <data name="MobileVersions_MakeAgain" xml:space="preserve">
+    <value>Make again</value>
+  </data>
+  <data name="MobileVersions_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="MobileVersions_KeepThisVersionAria" xml:space="preserve">
+    <value>Keep this version for good</value>
+  </data>
+  <data name="MobileVersions_AddHigh" xml:space="preserve">
+    <value>Add High</value>
+  </data>
+  <data name="MobileVersions_NightsShortcut" xml:space="preserve">
+    <value>Nights {0} to {1}</value>
+  </data>
+  <data name="MobileVersions_CouldNotBeReadFilm" xml:space="preserve">
+    <value>This film's versions could not be read. Try again.</value>
   </data>
 </root>

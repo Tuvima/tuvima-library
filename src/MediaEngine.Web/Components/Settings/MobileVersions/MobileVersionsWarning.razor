@@ -1,0 +1,75 @@
+@namespace MediaEngine.Web.Components.Settings.MobileVersions
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Formatting
+@using MediaEngine.Web.Services.Navigation
+@using MediaEngine.Web.Services.Settings
+@implements IDisposable
+@inject MobileVersionsState State
+@inject IStringLocalizer<SharedStrings> L
+
+@* The clean-up warning (spec D16, mock screen 7 part 1): at 85% of the storage limit a banner says what will go and how much space that frees, with Review
+   (the planned removals, each with Keep) and Keep all. Nothing here removes anything; it only keeps versions from being removed. *@
+@if (State.Status?.CleanupWarning is { } warning && warning.Count > 0)
+{
+    <AppAlert Tone="AppUiTone.Warning" Class="mv-warning" data-testid="mv-warning">
+        <div class="mv-warning__text">
+            <strong data-testid="mv-warning-title">@MobileVersionWords.WarningTitle(warning, DateTimeOffset.UtcNow)</strong>
+            <span data-testid="mv-warning-detail">@MobileVersionWords.WarningDetail(warning, State.Status)</span>
+        </div>
+        <div class="mv-warning__actions">
+            <AppButton Label="@L["MobileVersions_Review"].Value" Size="AppControlSize.Compact" OnClick="ToggleReview" data-testid="mv-warning-review" />
+            <AppButton Label="@L["MobileVersions_KeepAll"].Value" Size="AppControlSize.Compact" Loading="@_keepingAll" OnClick="KeepAllAsync" data-testid="mv-warning-keep-all" />
+        </div>
+    </AppAlert>
+
+    @if (_reviewing)
+    {
+        <AppSettingsGroup Heading="@L["MobileVersions_PlannedRemovals"].Value" Helper="@($"These extra versions have not been used for {State.Settings?.Cleanup.UnusedDays ?? 30} days. Keep one to protect it.")" data-testid="mv-planned">
+            @foreach (var removal in warning.PlannedRemovals.OrderBy(removal => removal.RemoveAfter))
+            {
+                <AppSettingRow Label="@($"{MobileVersionWords.LabelText(removal.Label)} version")" Helper="@RemovalLine(removal)" StackOnPhone="true" data-testid="mv-planned-row">
+                    <Control>
+                        <AppLink Href="@MediaNavigation.ForMedia("Movies", removal.WorkId)">@L["MobileVersions_OpenFilm"]</AppLink>
+                        <AppButton Label="@L["MobileVersions_Keep"].Value" Size="AppControlSize.Compact" OnClick="@(() => KeepAsync(removal))" data-testid="mv-planned-keep" />
+                    </Control>
+                </AppSettingRow>
+            }
+        </AppSettingsGroup>
+    }
+}
+
+@code {
+    private bool _reviewing;
+    private bool _keepingAll;
+
+    protected override void OnInitialized() => State.Changed += OnStateChanged;
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static string RemovalLine(MobileVersionPlannedRemovalDto removal)
+    {
+        var size = MobileVersionWords.SizeText(removal.SizeBytes);
+        var last = $"last used {DisplayFormat.FormatPlainDate(removal.LastActivityAt)}";
+        var when = $"removed after {DisplayFormat.FormatPlainDate(removal.RemoveAfter)}";
+        return string.Join(" · ", new[] { size, last, when }.Where(part => !string.IsNullOrWhiteSpace(part)));
+    }
+
+    private void ToggleReview() => _reviewing = !_reviewing;
+
+    private Task KeepAsync(MobileVersionPlannedRemovalDto removal) => State.KeepPlannedAsync(removal);
+
+    private async Task KeepAllAsync()
+    {
+        _keepingAll = true;
+        try
+        {
+            await State.KeepAllPlannedAsync();
+        }
+        finally
+        {
+            _keepingAll = false;
+        }
+    }
+}
