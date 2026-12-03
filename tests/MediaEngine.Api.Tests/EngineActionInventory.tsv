@@ -62,6 +62,7 @@ GET	/access/self-service/external-logins	dashboard
 DELETE	/access/self-service/external-logins/{loginId:guid}	dashboard
 GET	/access/self-service/notices	dashboard
 POST	/access/self-service/notices/{key}/dismiss	dashboard
+POST	/access/self-service/tuvima-id/notice-shown	dashboard
 GET	/access/sessions/	dashboard
 DELETE	/access/sessions/{sessionId:guid}	dashboard
 GET	/access/users/	dashboard,tool

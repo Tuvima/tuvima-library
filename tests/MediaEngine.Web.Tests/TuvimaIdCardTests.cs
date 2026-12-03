@@ -260,6 +260,129 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
         Assert.DoesNotContain("Nobody has joined", cut.Markup, StringComparison.Ordinal);
     }
 
+    // ---- ID-WP6: the plan line, the amber line, and the people ----------------------------------------------------------------------
+
+    private static string Day(DateTimeOffset value) => value.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.CurrentCulture);
+
+    private static readonly DateTimeOffset PaidThrough = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+
+    private TuvimaIdStatusResponse LinkedWith(TuvimaIdPlanResponse plan)
+    {
+        var status = Linked();
+        status.Plan = plan;
+        return status;
+    }
+
+    [Fact]
+    public void WhenLinkedAndThePlanIsActive_ShowsPremiumWithItsRenewalDate_AndNoAmberLine()
+    {
+        _status = LinkedWith(new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Active, PaidThrough = PaidThrough, IdSignInAvailable = true });
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Equal($"Premium, renews {Day(PaidThrough)}", cut.Find("[data-tuvima-id-plan-line]").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-tuvima-id-plan-notice]"));
+    }
+
+    [Fact]
+    public void WhenThePlanIsInGrace_ShowsTheAmberLineWithBothDates()
+    {
+        var graceUntil = PaidThrough.AddDays(7);
+        _status = LinkedWith(new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Grace, PaidThrough = PaidThrough, GraceUntil = graceUntil, IdSignInAvailable = true });
+
+        var cut = RenderLoaded("linked");
+
+        var notice = cut.Find("[data-tuvima-id-plan-notice='grace']");
+        Assert.Equal($"Premium ended on {Day(PaidThrough)}. ID sign-in pauses on {Day(graceUntil)}.", notice.TextContent.Trim());
+        Assert.Contains("tl-alert-warning", notice.ClassName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenThePlanIsPaused_SaysSignInIsPaused_AndThatNothingWasDeleted()
+    {
+        _status = LinkedWith(new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Paused, PaidThrough = PaidThrough, IdSignInPaused = true });
+
+        var cut = RenderLoaded("linked");
+
+        var notice = cut.Find("[data-tuvima-id-plan-notice='paused']").TextContent;
+        Assert.Contains("Tuvima ID sign-in is paused", notice, StringComparison.Ordinal);
+        Assert.Contains("Nothing on this server was deleted", notice, StringComparison.Ordinal);
+        Assert.Equal("Paused", cut.Find("[data-tuvima-id-plan-line]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void WhenTuvimaIdSuspendedTheServer_ShowsItsReasonInAmber()
+    {
+        _status = LinkedWith(new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Suspended, SuspendedReason = "Please contact Tuvima support.", IdSignInPaused = true });
+
+        var cut = RenderLoaded("linked");
+
+        var notice = cut.Find("[data-tuvima-id-plan-notice='suspended']").TextContent;
+        Assert.Contains("Tuvima ID has suspended this server.", notice, StringComparison.Ordinal);
+        Assert.Contains("Please contact Tuvima support.", notice, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenThePlanCannotBeChecked_SaysSo_WithoutAnAmberLine()
+    {
+        _status = LinkedWith(new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Unknown, UnknownReason = TuvimaIdPlanUnknownReasons.NotCheckedYet });
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Equal("Can't check your plan right now", cut.Find("[data-tuvima-id-plan-line]").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-tuvima-id-plan-notice]"));
+    }
+
+    [Fact]
+    public void WhenNobodyHasJoinedWithTuvimaId_ShowsTheEmptyText()
+    {
+        _status = LinkedWith(new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Active, PeopleCount = 0 });
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Equal("Nobody has joined with Tuvima ID yet. Add a person to send an invitation.", cut.Find("[data-tuvima-id-people]").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData(1, "1 person")]
+    [InlineData(4, "4 people")]
+    public void WhenPeopleHaveJoined_ShowsHowMany(int count, string expected)
+    {
+        _status = LinkedWith(new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Active, PeopleCount = count });
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Equal(expected, cut.Find("[data-tuvima-id-people]").TextContent.Trim());
+        Assert.DoesNotContain("Nobody has joined", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenThePlanIsEndingAndSomeoneHasOnlyTuvimaId_SaysTheyWillBeOfferedALocalPassword()
+    {
+        _status = LinkedWith(new TuvimaIdPlanResponse
+        {
+            State = TuvimaIdPlanStates.Grace,
+            PaidThrough = PaidThrough,
+            GraceUntil = PaidThrough.AddDays(7),
+            PeopleCount = 3,
+            PeopleNeedingLocalPassword = 2,
+        });
+
+        var cut = RenderLoaded("linked");
+
+        Assert.StartsWith("2 of them can only sign in with Tuvima ID", cut.Find("[data-tuvima-id-people-need-password]").TextContent.Trim(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenThePlanIsActive_NoLocalPasswordNoteIsShown_EvenIfSomeoneHasOnlyTuvimaId()
+    {
+        _status = LinkedWith(new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Active, PeopleCount = 3, PeopleNeedingLocalPassword = 2 });
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Empty(cut.FindAll("[data-tuvima-id-people-need-password]"));
+    }
+
     [Fact]
     public void WhenLinkedAndTheClockIsOff_ShowsTheEnginesSentenceInAmber()
     {

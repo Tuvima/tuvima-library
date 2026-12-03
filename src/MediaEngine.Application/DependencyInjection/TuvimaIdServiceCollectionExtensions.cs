@@ -23,6 +23,7 @@ public static class TuvimaIdServiceCollectionExtensions
         services.AddSingleton<ITuvimaIdSignInService, TuvimaIdSignInService>();
         services.AddSingleton<ITuvimaIdLinkService, TuvimaIdLinkService>();
         services.AddSingleton<ITuvimaIdPlan, TuvimaIdPlanService>();
+        services.AddSingleton<ITuvimaIdAvailability, TuvimaIdAvailability>();
         services.AddSingleton<TuvimaIdPlanProofKeySource>();
         services.AddSingleton(TuvimaIdSyncOptions.Default);
         services.AddSingleton<TuvimaIdSyncService>();

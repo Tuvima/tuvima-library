@@ -164,7 +164,13 @@ public sealed class PairingAndPasskeyEndpointTests : IDisposable
         string? previewBody = null;
         await using var engine = await StartAsync(app => app.Run(async context =>
         {
-            previewBody = await new StreamReader(context.Request.Body).ReadToEndAsync();
+            var body = await new StreamReader(context.Request.Body).ReadToEndAsync();
+            // The page also asks the Engine whether Tuvima ID is on (ID-WP6); only the preview carries the code.
+            if (context.Request.Path == "/auth/invitations/preview")
+            {
+                previewBody = body;
+            }
+
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync("{\"email\":\"friend@example.test\",\"expires_at\":\"2026-10-16T12:00:00+00:00\"}");
         }));

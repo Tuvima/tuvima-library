@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Settings
 @using MediaEngine.Contracts.Authentication
+@using MediaEngine.Contracts.TuvimaId
 @using MediaEngine.Web.Services.Integration
 @using Microsoft.AspNetCore.Components.Authorization
 @inject DashboardIdentityClient Identity
@@ -42,6 +43,20 @@
             {
                 <p class="security-settings__note">@L["SecuritySettingsPage_YourAccountHasNoPassword"]</p>
             }
+            @* Told once (spec A9/A11): this person signs in only with Tuvima ID and the plan is ending or has ended. Nothing is deleted; a local password keeps them signed in. *@
+            @if (LapseNotice is { } lapse)
+            {
+                <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-lapse-notice="@lapse.State">
+                    <strong>@LapseHeading(lapse)</strong>
+                    <span>@LapseBody(lapse)</span>
+                    <span class="security-settings__lapse-actions">
+                        <AppButton Label="@L["SecuritySettingsPage_TuvimaIdLapseAddPassword"].Value" Disabled="@_busy"
+                                   OnClick="AddPasswordFromLapseNoticeAsync" data-tuvima-id-lapse-add-password />
+                        <AppButton Label="@L["SecuritySettingsPage_TuvimaIdLapseGotIt"].Value" Disabled="@_busy"
+                                   OnClick="DismissLapseNoticeAsync" data-tuvima-id-lapse-got-it />
+                    </span>
+                </AppAlert>
+            }
             <SettingsSectionPanel Title="@L["SecuritySettingsPage_AccountDetails"].Value">
                 <ul class="security-settings__list" role="list">
                     @if (_thisComputerOnly && !Capabilities.HasPassword)
@@ -56,6 +71,14 @@
                     <li class="security-settings__item">
                         <SettingsNavRow Key="email" Icon="@AppMaterialIcons.Outlined.Mail" Title="@L["Common_Email"].Value" Status="@EmailStatus" OnClick="@(() => OpenSheet(SecuritySheet.Email))" />
                     </li>
+                    @* Tuvima ID (ID-WP6): offered only while Tuvima ID sign-in works on this server, or to show a link that is already made. Linking asks for a recent sign-in first. *@
+                    @if (ShowTuvimaIdRow)
+                    {
+                        <li class="security-settings__item" data-tuvima-id-row="@TuvimaIdRowState">
+                            <SettingsNavRow Key="tuvima-id" Icon="@AppMaterialIcons.Outlined.Link" Title="@L["SecuritySettingsPage_TuvimaIdTitle"].Value" Status="@TuvimaIdStatus"
+                                            Disabled="@TuvimaIdRowDisabled" ShowChevron="@TuvimaIdCanLink" OnClick="LinkTuvimaIdAsync" />
+                        </li>
+                    }
                     @if (Capabilities.HasPassword)
                     {
                         <li class="security-settings__item">
@@ -375,6 +398,27 @@
     private string _secureConfirm = string.Empty;
     private string _secureEmail = string.Empty;
     private bool _thisComputerOnly;
+    // Tuvima ID on this person's own page (spec ID-WP6). Everything is the Engine's answer in the account's security capabilities.
+    private TuvimaIdAccountResponse? TuvimaId => Capabilities.TuvimaId;
+    private bool TuvimaIdAvailable => TuvimaId?.SignIn.Available == true;
+    private bool TuvimaIdUnreachable => TuvimaIdAvailable && TuvimaId!.SignIn.Notice == TuvimaIdAvailabilityNotices.Unreachable;
+    private bool TuvimaIdLinked => TuvimaId?.Linked == true;
+    private bool ShowTuvimaIdRow => TuvimaIdAvailable || TuvimaIdLinked;
+    private bool TuvimaIdCanLink => TuvimaIdAvailable && !TuvimaIdLinked && !TuvimaIdUnreachable;
+    private bool TuvimaIdRowDisabled => !TuvimaIdCanLink || _busy;
+    private string TuvimaIdRowState => TuvimaIdLinked ? "linked" : TuvimaIdUnreachable ? "unreachable" : "not-linked";
+    private string TuvimaIdStatus =>
+        TuvimaIdLinked ? L[TuvimaIdAvailable ? "SecuritySettingsPage_TuvimaIdLinked" : "SecuritySettingsPage_TuvimaIdLinkedPaused"].Value
+        : TuvimaIdUnreachable ? L["SecuritySettingsPage_TuvimaIdUnreachable"].Value
+        : L["SecuritySettingsPage_TuvimaIdNotLinked"].Value;
+    private bool _lapseNoticeHandled;
+    private TuvimaIdLapseNoticeResponse? LapseNotice => _lapseNoticeHandled ? null : TuvimaId?.LapseNotice;
+    private string LapseHeading(TuvimaIdLapseNoticeResponse notice) => notice.State == TuvimaIdLapseStates.Grace && notice.PausesOn is { } on
+        ? L["SecuritySettingsPage_TuvimaIdLapseGraceHeading", on.ToLocalTime().ToString("MMM d, yyyy")].Value
+        : L["SecuritySettingsPage_TuvimaIdLapsePausedHeading"].Value;
+    private string LapseBody(TuvimaIdLapseNoticeResponse notice) => notice.State == TuvimaIdLapseStates.Grace
+        ? L["SecuritySettingsPage_TuvimaIdLapseGraceBody"].Value
+        : L["SecuritySettingsPage_TuvimaIdLapsePausedBody"].Value;
     private bool IsServerAdministrator => Session.Authority?.EffectiveAdministrator == true || Session.HasNavigation("settings.administration");
     // After Not now on the profile menu card the reminder is a quiet note here instead of a dot and a card.
     private bool ShowAwayFromHomeNote => _thisComputerOnly && !Capabilities.HasPassword && Notices.IsDismissed(AccountNoticeKeys.SecureAccount);
@@ -665,6 +709,36 @@
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         finally { _busy = _generatingRecoveryCodes = false; }
+    }
+
+    // Told once: the person saw it (and chose, or did not choose, to add a password), so the Engine does not show it again until the next lapse.
+    private async Task DismissLapseNoticeAsync()
+    {
+        if (_busy || _disposed) return;
+        _lapseNoticeHandled = true;
+        await Identity.MarkTuvimaIdLapseNoticeShownAsync(_lifetime.Token);
+    }
+
+    private async Task AddPasswordFromLapseNoticeAsync()
+    {
+        await DismissLapseNoticeAsync();
+        OpenSheet(SecuritySheet.Password);
+    }
+
+    // Linking leaves this page for Tuvima ID, so the recent sign-in check happens before leaving. The Dashboard's own page then explains what is sent and starts it.
+    private async Task LinkTuvimaIdAsync()
+    {
+        if (_busy || _disposed || !TuvimaIdCanLink) return;
+        _busy = true;
+        _failure = null;
+        try
+        {
+            var recent = await Confirmed.RunAsync(() => Identity.CheckRecentSignInAsync(_lifetime.Token), _lifetime.Token);
+            if (!recent.Succeeded) { Fail(NotChangedMessage(recent, L["SecuritySettingsPage_TuvimaIdLinkFailed"].Value)); return; }
+            Navigation.NavigateTo("/auth/tuvima/link?returnUrl=" + Uri.EscapeDataString("/settings/security"), forceLoad: true);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        finally { _busy = false; }
     }
 
     // Linking leaves this page for the provider's sign-in, so the recent sign-in check happens before leaving.

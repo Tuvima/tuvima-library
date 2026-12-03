@@ -461,6 +461,158 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         }
     }
 
+    // ---- Tuvima ID on a person's own page (ID-WP6) -----------------------------------------------------------------------------------
+
+    private static MediaEngine.Contracts.TuvimaId.TuvimaIdAccountResponse TuvimaIdFor(
+        bool available, bool linked, string? notice = null, MediaEngine.Contracts.TuvimaId.TuvimaIdLapseNoticeResponse? lapse = null) =>
+        new()
+        {
+            SignIn = new MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability { Available = available, Notice = notice },
+            Linked = linked,
+            LapseNotice = lapse,
+        };
+
+    [Fact]
+    public void WhenTuvimaIdIsNotOnForThisServer_ThereIsNoTuvimaIdRow_AndNoNotice()
+    {
+        _handler.HasPassword = true;
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("password", RowKeys(cut)));
+        Assert.DoesNotContain("tuvima-id", RowKeys(cut));
+        Assert.Empty(cut.FindAll("[data-tuvima-id-lapse-notice]"));
+    }
+
+    [Fact]
+    public void WhenTuvimaIdIsOnAndThePersonIsNotLinked_TheRowOffersToLinkIt()
+    {
+        _handler.HasPassword = true;
+        _handler.TuvimaId = TuvimaIdFor(available: true, linked: false);
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("tuvima-id", RowKeys(cut)));
+        var row = cut.Find("[data-tuvima-id-row]");
+        Assert.Equal("not-linked", row.GetAttribute("data-tuvima-id-row"));
+        Assert.Contains("Not linked. Link it to sign in with Tuvima ID.", row.TextContent, StringComparison.Ordinal);
+        Assert.Null(cut.Find("[data-nav-row='tuvima-id']").GetAttribute("aria-disabled"));
+    }
+
+    [Fact]
+    public void WhenThePersonIsLinked_TheRowSaysSo_AndHasNothingToPress()
+    {
+        _handler.HasPassword = true;
+        _handler.TuvimaId = TuvimaIdFor(available: true, linked: true);
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("tuvima-id", RowKeys(cut)));
+        Assert.Equal("linked", cut.Find("[data-tuvima-id-row]").GetAttribute("data-tuvima-id-row"));
+        Assert.Contains("Linked. You can sign in with Tuvima ID.", cut.Find("[data-tuvima-id-row]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("true", cut.Find("[data-nav-row='tuvima-id']").GetAttribute("aria-disabled"));
+    }
+
+    [Fact]
+    public void WhenThePersonIsLinkedButThePlanIsPaused_TheRowSaysTuvimaIdSignInIsPaused()
+    {
+        _handler.HasPassword = true;
+        _handler.TuvimaId = TuvimaIdFor(available: false, linked: true);
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("tuvima-id", RowKeys(cut)));
+        Assert.Contains("Tuvima ID sign-in is paused for this server", cut.Find("[data-tuvima-id-row]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTuvimaIdCannotBeReached_TheRowSaysSo_AndCannotBePressed()
+    {
+        _handler.HasPassword = true;
+        _handler.TuvimaId = TuvimaIdFor(available: true, linked: false, notice: MediaEngine.Contracts.TuvimaId.TuvimaIdAvailabilityNotices.Unreachable);
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("tuvima-id", RowKeys(cut)));
+        Assert.Equal("unreachable", cut.Find("[data-tuvima-id-row]").GetAttribute("data-tuvima-id-row"));
+        Assert.Contains("Tuvima ID can't be reached right now. Use your Library sign-in.", cut.Find("[data-tuvima-id-row]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("true", cut.Find("[data-nav-row='tuvima-id']").GetAttribute("aria-disabled"));
+    }
+
+    [Fact]
+    public async Task PressingTheRow_ChecksForARecentSignIn_ThenGoesToTheLinkPage_AndNotBefore()
+    {
+        _handler.HasPassword = true;
+        _handler.TuvimaId = TuvimaIdFor(available: true, linked: false);
+        var cut = Render<SecuritySettingsPage>();
+        cut.WaitForElement("[data-nav-row='tuvima-id']");
+
+        await cut.InvokeAsync(() => cut.Find("[data-nav-row='tuvima-id']").Click());
+
+        cut.WaitForAssertion(() => Assert.Contains("/auth/tuvima/link?returnUrl=%2Fsettings%2Fsecurity", Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri, StringComparison.Ordinal));
+        Assert.Contains("/auth/confirm/recent", _handler.Paths);
+    }
+
+    [Fact]
+    public void WhenThePlanIsEndingAndThePersonHasOnlyTuvimaId_TheyAreToldOnce_WithTheDay_AndOfferedAPassword()
+    {
+        _handler.HasPassword = true;
+        var pausesOn = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        _handler.TuvimaId = TuvimaIdFor(available: true, linked: true, lapse: new MediaEngine.Contracts.TuvimaId.TuvimaIdLapseNoticeResponse
+        {
+            State = MediaEngine.Contracts.TuvimaId.TuvimaIdLapseStates.Grace,
+            PausesOn = pausesOn,
+        });
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForElement("[data-tuvima-id-lapse-notice='grace']");
+        var text = cut.Find("[data-tuvima-id-lapse-notice]").TextContent;
+        Assert.Contains($"Tuvima ID sign-in ends on {pausesOn.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.CurrentCulture)}", text, StringComparison.Ordinal);
+        Assert.Contains("Add a Library password now", text, StringComparison.Ordinal);
+        Assert.NotEmpty(cut.FindAll("[data-tuvima-id-lapse-add-password]"));
+        Assert.NotEmpty(cut.FindAll("[data-tuvima-id-lapse-got-it]"));
+    }
+
+    [Fact]
+    public void WhenThePlanIsPaused_TheNoticeSaysItIsPaused_AndThatNothingIsLost()
+    {
+        _handler.HasPassword = true;
+        _handler.TuvimaId = TuvimaIdFor(available: false, linked: true, lapse: new MediaEngine.Contracts.TuvimaId.TuvimaIdLapseNoticeResponse
+        {
+            State = MediaEngine.Contracts.TuvimaId.TuvimaIdLapseStates.Paused,
+        });
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForElement("[data-tuvima-id-lapse-notice='paused']");
+        var text = cut.Find("[data-tuvima-id-lapse-notice]").TextContent;
+        Assert.Contains("Tuvima ID sign-in is paused", text, StringComparison.Ordinal);
+        Assert.Contains("Your profile and everything in it are safe", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GotIt_TellsTheEngineTheyWereTold_AndTheNoticeGoes()
+    {
+        _handler.HasPassword = true;
+        _handler.TuvimaId = TuvimaIdFor(available: true, linked: true, lapse: new MediaEngine.Contracts.TuvimaId.TuvimaIdLapseNoticeResponse());
+        var cut = Render<SecuritySettingsPage>();
+        cut.WaitForElement("[data-tuvima-id-lapse-got-it]");
+
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-lapse-got-it]").Click());
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-tuvima-id-lapse-notice]")));
+        Assert.Contains("/access/self-service/tuvima-id/notice-shown", _handler.Paths);
+    }
+
+    [Fact]
+    public async Task AddAPassword_FromTheNotice_TellsTheEngine_AndOpensThePasswordSheet()
+    {
+        _handler.HasPassword = false;
+        _handler.TuvimaId = TuvimaIdFor(available: true, linked: true, lapse: new MediaEngine.Contracts.TuvimaId.TuvimaIdLapseNoticeResponse());
+        var cut = Render<SecuritySettingsPage>();
+        cut.WaitForElement("[data-tuvima-id-lapse-add-password]");
+
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-lapse-add-password]").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[role='dialog']")));
+        Assert.Contains("/access/self-service/tuvima-id/notice-shown", _handler.Paths);
+        Assert.Empty(cut.FindAll("[data-tuvima-id-lapse-notice]"));
+    }
+
     private static string[] RowKeys(IRenderedComponent<SecuritySettingsPage> cut) =>
         cut.FindAll("[data-nav-row]").Select(row => row.GetAttribute("data-nav-row")!).ToArray();
 
@@ -491,6 +643,9 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         public int Revokes { get; private set; }
         public bool RevokeFails { get; set; }
 
+        /// <summary>What the Engine says about Tuvima ID for this person (null: nothing, as when it is not set up).</summary>
+        public MediaEngine.Contracts.TuvimaId.TuvimaIdAccountResponse? TuvimaId { get; set; }
+
         public System.Collections.Concurrent.ConcurrentQueue<string> Paths { get; } = new();
 
         public DashboardAuthorityResponse HouseholdAdminAuthority() => new(
@@ -509,6 +664,16 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         {
             var path = request.RequestUri!.AbsolutePath;
             Paths.Enqueue(path);
+            if (request.Method == HttpMethod.Post && path == "/access/self-service/tuvima-id/notice-shown")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+            }
+
+            if (request.Method == HttpMethod.Get && path == "/auth/confirm/recent")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+            }
+
             if (request.Method == HttpMethod.Delete && path == "/auth/sessions/others" && RevokeFails)
             {
                 Revokes++;
@@ -526,7 +691,7 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
             {
                 "/access/self-service" => Json(new AccountSelfServiceResponse(
                     Account, Email, Profile, Profile, [], [],
-                    new AccountSecurityCapabilitiesResponse(HasPassword, false, false, HasPassword, false, false, false, []))),
+                    new AccountSecurityCapabilitiesResponse(HasPassword, false, false, HasPassword, false, false, false, [], false, TuvimaId))),
                 "/access/self-service/notices" => Json(new AccountNoticesResponse(DismissedNotices)),
                 "/auth/sessions" => Json(Sessions()),
                 "/auth/passkeys" => Json(Array.Empty<PasskeyCredentialResponse>()),

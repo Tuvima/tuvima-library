@@ -92,3 +92,11 @@
     font-size: var(--tl-type-secondary-size);
     line-height: 1.4;
 }
+
+/* The plan-ending notice for someone who signs in only with Tuvima ID: its two standard buttons sit under the words and wrap on a phone. */
+.security-settings__lapse-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}

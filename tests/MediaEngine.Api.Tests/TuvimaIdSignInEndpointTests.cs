@@ -49,6 +49,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     private readonly SpyTuvimaIdSignIn _signIn = new();
     private readonly SpyNameSync _names = new();
     private readonly SpySync _sync = new();
+    private readonly SpyAvailability _availability = new();
     private readonly TuvimaIdPeopleRepository _people;
     private readonly AccountExternalLoginService _externalLogins;
     private readonly WebApplication _app;
@@ -83,6 +84,41 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
             try { Directory.Delete(_root, recursive: true); }
             catch (IOException) { /* a temp folder another process still holds is left for the system to clear */ }
         }
+    }
+
+    // ---- /auth/sign-in-methods (ID-WP6) ---------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task SignInMethods_SaysTuvimaIdIsAvailable_WhenTheServerHoldsAPlanThatAllowsIt()
+    {
+        _availability.SignIn = new TuvimaIdSignInAvailability { Available = true };
+
+        var body = Body(await GetAsync("/auth/sign-in-methods"));
+
+        var tuvimaId = body.GetProperty("tuvima_id");
+        Assert.True(tuvimaId.GetProperty("available").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, tuvimaId.GetProperty("notice").ValueKind);
+    }
+
+    [Fact]
+    public async Task SignInMethods_SaysTuvimaIdCannotBeReached_WhenTheServerCouldNotReachIt()
+    {
+        _availability.SignIn = new TuvimaIdSignInAvailability { Available = true, Notice = TuvimaIdAvailabilityNotices.Unreachable };
+
+        var body = Body(await GetAsync("/auth/sign-in-methods"));
+
+        Assert.Equal(TuvimaIdAvailabilityNotices.Unreachable, body.GetProperty("tuvima_id").GetProperty("notice").GetString());
+    }
+
+    [Fact]
+    public async Task SignInMethods_OffersNoTuvimaId_WhenTheServerIsNotLinkedOrThePlanIsPaused()
+    {
+        _availability.SignIn = new TuvimaIdSignInAvailability();
+
+        var body = Body(await GetAsync("/auth/sign-in-methods"));
+
+        Assert.False(body.GetProperty("tuvima_id").GetProperty("available").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("tuvima_id").GetProperty("notice").ValueKind);
     }
 
     // ---- /auth/tuvima/begin and /auth/tuvima/link/begin -----------------------------------------------------------------------------
@@ -891,6 +927,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         builder.Services.AddSingleton<IExternalInvitationAcceptance>(_identity);
         builder.Services.AddSingleton<ITuvimaIdNameSync>(_names);
         builder.Services.AddSingleton<ITuvimaIdSync>(_sync);
+        builder.Services.AddSingleton<ITuvimaIdAvailability>(_availability);
         builder.Services.AddSingleton(_transactions);
         builder.Services.AddSingleton<RecentSignInGuard>();
         builder.Services.AddSingleton(TimeProvider.System);
@@ -1001,6 +1038,24 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         return document.RootElement.Clone();
     }
 
+    private async Task<(int StatusCode, MemoryStream Body)> GetAsync(string pattern)
+    {
+        var endpoint = Assert.Single(((IEndpointRouteBuilder)_app).DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>(), candidate =>
+                candidate.RoutePattern.RawText == pattern &&
+                candidate.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("GET") == true);
+        var responseBody = new MemoryStream();
+        var context = new DefaultHttpContext
+        {
+            RequestServices = _app.Services,
+            Request = { Method = "GET", Path = pattern },
+            Response = { Body = responseBody },
+        };
+        await endpoint.RequestDelegate!(context);
+        return (context.Response.StatusCode, responseBody);
+    }
+
     private Task<(int StatusCode, MemoryStream Body)> InvokeAsync(string pattern, object request, ClaimsPrincipal? user = null) =>
         InvokeBytesAsync(pattern, JsonSerializer.SerializeToUtf8Bytes(request, request.GetType()), user);
 
@@ -1071,6 +1126,19 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
             Healed.Add((accountId, subject, nameTuvimaIdHolds));
             return Task.CompletedTask;
         }
+    }
+
+    /// <summary>Answers what the test says about Tuvima ID being on.</summary>
+    private sealed class SpyAvailability : ITuvimaIdAvailability
+    {
+        public TuvimaIdSignInAvailability SignIn { get; set; } = new();
+
+        public Task<TuvimaIdSignInAvailability> GetSignInAsync(CancellationToken ct = default) => Task.FromResult(SignIn);
+
+        public Task<TuvimaIdAccountResponse> GetForAccountAsync(Guid accountId, CancellationToken ct = default) =>
+            Task.FromResult(new TuvimaIdAccountResponse { SignIn = SignIn });
+
+        public Task MarkLapseNoticeShownAsync(Guid accountId, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class SpySync : ITuvimaIdSync

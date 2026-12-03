@@ -157,6 +157,7 @@ public sealed class TuvimaIdPlanService(
             IdSignInAvailable = facts.IdSignInAvailable,
             IdSignInPaused = facts.IdSignInPaused,
             PeopleNeedingLocalPassword = linkedPeople.Count(person => person.NeedsLocalPassword),
+            PeopleCount = linkedPeople.Count,
         };
     }
 

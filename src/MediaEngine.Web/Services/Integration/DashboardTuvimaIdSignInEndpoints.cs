@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Antiforgery;
 namespace MediaEngine.Web.Services.Integration;
 
 /// <summary>
-/// The Dashboard's two routes for signing in with Tuvima ID (spec tuvima-id-sign-in, ID-WP2). <c>POST /auth/tuvima/start</c> asks the Engine to
+/// The Dashboard's routes for signing in with Tuvima ID (spec tuvima-id-sign-in, ID-WP2). <c>POST /auth/tuvima/start</c> asks the Engine to
 /// begin and sends the browser to Tuvima ID; <c>GET /auth/tuvima/callback</c> is the fixed return address every self-hosted app uses (contract
 /// 3.2), which hands what Tuvima ID sent to the Engine and acts on the typed answer. The Engine alone holds the server's key and does all the
 /// checking; this side only keeps a per-browser secret in an HTTP-only cookie so a sign-in cannot be finished in another browser, and never
@@ -54,7 +54,7 @@ internal static class DashboardTuvimaIdSignInEndpoints
                     context.Response.Headers.RetryAfter = wait.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
-                return Failure(begun?.Message ?? "Tuvima ID can't be reached right now. Your Library sign-in still works.", begun?.Outcome == TuvimaIdSignInBeginOutcomes.Unreachable || begun is null
+                return Failure(TuvimaIdMessages.ForBegin(begun), begun?.Outcome == TuvimaIdSignInBeginOutcomes.Unreachable || begun is null
                     ? StatusCodes.Status503ServiceUnavailable
                     : StatusCodes.Status400BadRequest);
             }
@@ -70,6 +70,15 @@ internal static class DashboardTuvimaIdSignInEndpoints
             });
             return Results.Redirect(url);
         }).AllowAnonymous();
+
+        // The consent page for linking from a profile (spec ID-WP6). Only for someone who is signed in (the default rule for every page without AllowAnonymous).
+        app.MapGet("/auth/tuvima/link", (HttpContext context, IAntiforgery antiforgery, string? returnUrl) =>
+            Results.Content(
+                DashboardAuthenticationEndpoints.TuvimaIdLinkPage(
+                    antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty,
+                    DashboardAuthenticationEndpoints.SafeReturnUrl(returnUrl)),
+                "text/html",
+                Encoding.UTF8));
 
         app.MapGet(TuvimaIdSignInRoutes.CallbackPath, async Task<IResult> (HttpContext context, DashboardIdentityClient identity) =>
         {
@@ -96,7 +105,7 @@ internal static class DashboardTuvimaIdSignInEndpoints
             if (completed is not { Outcome: TuvimaIdSignInCompleteOutcomes.Verified, TransactionTicket: { } ticket })
             {
                 return Failure(
-                    completed.Message ?? "Tuvima ID sign-in did not finish.",
+                    TuvimaIdMessages.ForComplete(completed),
                     completed.Outcome == TuvimaIdSignInCompleteOutcomes.Unreachable ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status400BadRequest);
             }
 

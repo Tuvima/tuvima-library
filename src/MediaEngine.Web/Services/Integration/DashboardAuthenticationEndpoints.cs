@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Web.Services.Configuration;
 using MediaEngine.Web.Services.Settings;
@@ -349,7 +350,7 @@ public static class DashboardAuthenticationEndpoints
                 {
                     // The code is still good; only the password was refused. Say why and let them try again.
                     var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
-                    return Results.Content(Shell(InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.Email, attempt.Detail)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
+                    return Results.Content(Shell(InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.Email, attempt.Detail, await TuvimaIdAvailabilityAsync(identity, context.RequestAborted).ConfigureAwait(false))), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
                 }
 
                 return Results.Content(LoginFailurePage(InvalidInvitationMessage), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
@@ -674,11 +675,41 @@ public static class DashboardAuthenticationEndpoints
               {passwordSection}
               {(showPasskey ? "<button type=\"button\" id=\"passkey-login\">Sign in with a passkey</button><p id=\"passkey-message\" class=\"supporting\"></p>" : string.Empty)}
               {externalButtons}
+              {TuvimaIdSignInSection(methods.TuvimaId, token, returnUrl)}
               {(methods.InvitationCode ? "<p class=\"supporting\"><a href=\"/auth/invite\">Have an invitation code?</a></p>" : string.Empty)}
               {(showPasskey ? passkeyScript : string.Empty)}
               """;
 
         return Shell(form);
+    }
+
+    /// <summary>
+    /// The "Sign in with Tuvima ID" choice (spec tuvima-id-sign-in, ID-WP6). Nothing at all unless the Engine says Tuvima ID sign-in is available (linked, and the
+    /// plan allows it). When the Engine says Tuvima ID could not be reached it is drawn switched off with the plain reason, so the person is not left guessing.
+    /// Otherwise it opens the "What's your email on this server?" question; the address goes in the form body to <c>/auth/tuvima/start</c>, never in an address.
+    /// </summary>
+    internal static string TuvimaIdSignInSection(TuvimaIdSignInAvailability? availability, string token, string returnUrl)
+    {
+        if (availability is not { Available: true })
+        {
+            return string.Empty;
+        }
+
+        if (availability.Notice == TuvimaIdAvailabilityNotices.Unreachable)
+        {
+            return $"""
+              <div class="tuvima-id" data-tuvima-id="unreachable"><button type="button" disabled aria-describedby="tuvima-id-unreachable">Sign in with Tuvima ID</button>
+              <p id="tuvima-id-unreachable" class="supporting" role="status">{H(TuvimaIdMessages.Unreachable)}</p>
+              <p><a href="/auth/login?returnUrl={Uri.EscapeDataString(returnUrl)}">Try again</a></p></div>
+              """;
+        }
+
+        return $"""
+              <details class="tuvima-id" data-tuvima-id="available"><summary class="button">Sign in with Tuvima ID</summary>
+              <form method="post" action="/auth/tuvima/start"><input type="hidden" name="__RequestVerificationToken" value="{H(token)}"><input type="hidden" name="returnUrl" value="{H(returnUrl)}">
+              <label>What's your email on this server?<input type="email" name="email" autocomplete="email" maxlength="254"><small>Only needed the first time you use Tuvima ID here. Library sends this address to Tuvima ID only so it can check the address is yours; Tuvima ID never sends it back.</small></label>
+              <button>Continue to Tuvima ID</button></form></details>
+              """;
     }
 
     /// <summary>
@@ -901,7 +932,7 @@ public static class DashboardAuthenticationEndpoints
         var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
         // The page is served from the address the friend was given, so that address is the one the app is told to use.
         var handoff = InviteAppHandoff.Render($"{context.Request.Scheme}://{context.Request.Host}", code.Trim(), context.Request.Headers.UserAgent.ToString(), configuration.LoadAppStoreLinks());
-        return Results.Content(Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.Email, null)), "text/html", Encoding.UTF8);
+        return Results.Content(Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.Email, null, await TuvimaIdAvailabilityAsync(identity, context.RequestAborted).ConfigureAwait(false))), "text/html", Encoding.UTF8);
     }
 
     private const string InvalidInvitationMessage = "That invitation code is not valid, has expired, or was already used.";
@@ -911,12 +942,37 @@ public static class DashboardAuthenticationEndpoints
         + (string.IsNullOrWhiteSpace(error) ? string.Empty : $"<p class=\"notice\" role=\"alert\">{H(error)}</p>")
         + "<form method=\"get\" action=\"/auth/invite\"><label>Invitation code<input name=\"code\" autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\" placeholder=\"XXXXX-XXXXX\" required autofocus></label><button>Continue</button></form><p><a href=\"/auth/login\">Back to sign in</a></p>";
 
-    private static string InvitePasswordBody(string antiforgeryToken, string deviceId, string code, string email, string? error) =>
+    /// <summary>Whether the invitation page may offer Tuvima ID (spec ID-WP6). Null when the Engine could not say, which offers nothing.</summary>
+    private static async Task<TuvimaIdSignInAvailability?> TuvimaIdAvailabilityAsync(DashboardIdentityClient identity, CancellationToken ct) =>
+        (await identity.GetSignInMethodsAsync(ct).ConfigureAwait(false))?.TuvimaId;
+
+    /// <summary>
+    /// The Tuvima ID route on the invitation page (spec A4/A7, ID-WP6): the Engine sends the email it holds for the invited profile to Tuvima ID, which only
+    /// says whether it is the signing-in person's own verified email. Offered beside the password, never instead of it.
+    /// </summary>
+    internal static string InviteTuvimaIdSection(TuvimaIdSignInAvailability? availability, string antiforgeryToken, string code, string email)
+    {
+        if (availability is not { Available: true } || string.IsNullOrWhiteSpace(email))
+        {
+            return string.Empty;
+        }
+
+        var note = $"<p class=\"supporting\">Or use Tuvima ID. Library sends {H(email)} to Tuvima ID only so it can check that address is yours; Tuvima ID never sends it back.</p>";
+        if (availability.Notice == TuvimaIdAvailabilityNotices.Unreachable)
+        {
+            return $"<div class=\"tuvima-id\" data-tuvima-id=\"unreachable\">{note}<button type=\"button\" disabled aria-describedby=\"tuvima-id-unreachable\">Use Tuvima ID</button><p id=\"tuvima-id-unreachable\" class=\"supporting\" role=\"status\">{H(TuvimaIdMessages.Unreachable)}</p></div>";
+        }
+
+        return $"<div class=\"tuvima-id\" data-tuvima-id=\"invitation\">{note}<form method=\"post\" action=\"/auth/tuvima/start\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"purpose\" value=\"{ExternalIdentityTransactionPurposes.Invitation}\"><input type=\"hidden\" name=\"code\" value=\"{H(code)}\"><input type=\"hidden\" name=\"returnUrl\" value=\"/\"><button>Use Tuvima ID</button></form></div>";
+    }
+
+    private static string InvitePasswordBody(string antiforgeryToken, string deviceId, string code, string email, string? error, TuvimaIdSignInAvailability? tuvimaId = null) =>
         "<p class=\"eyebrow\">Library invitation</p><h1>Create your sign-in</h1><p class=\"supporting\">This invitation grants access only to the profiles chosen by the server administrator.</p>"
         + (string.IsNullOrWhiteSpace(error) ? string.Empty : $"<p class=\"notice\" role=\"alert\">{H(error)}</p>")
         + $"<form method=\"post\" action=\"/auth/invite\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"code\" value=\"{H(code)}\"><input type=\"hidden\" name=\"deviceId\" value=\"{H(deviceId)}\">"
         + $"<label>Email<input type=\"email\" value=\"{H(email)}\" readonly aria-readonly=\"true\"></label>"
-        + "<label>Choose a password<input type=\"password\" name=\"password\" minlength=\"12\" autocomplete=\"new-password\" required autofocus><small>Use at least 12 characters, and avoid common passwords or your email address.</small></label><button>Create my sign-in</button></form>";
+        + "<label>Choose a password<input type=\"password\" name=\"password\" minlength=\"12\" autocomplete=\"new-password\" required autofocus><small>Use at least 12 characters, and avoid common passwords or your email address.</small></label><button>Create my sign-in</button></form>"
+        + InviteTuvimaIdSection(tuvimaId, antiforgeryToken, code, email);
 
     private static string ChangePasswordBody(string antiforgeryToken, string? error) =>
         "<p class=\"eyebrow\">Library</p><h1>Choose a new password</h1><p class=\"supporting\">Your administrator gave you a temporary password. Choose a password of your own to continue.</p>"
@@ -926,6 +982,16 @@ public static class DashboardAuthenticationEndpoints
         + "<label>New password<input type=\"password\" name=\"newPassword\" minlength=\"12\" autocomplete=\"new-password\" required><small>Use at least 12 characters, and avoid common passwords or your email address.</small></label>"
         + "<label>Type the new password again<input type=\"password\" name=\"confirmPassword\" minlength=\"12\" autocomplete=\"new-password\" required></label><button>Save my password</button></form>"
         + $"<form method=\"post\" action=\"/auth/logout\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><button class=\"link-button\">Sign out</button></form>";
+
+    /// <summary>
+    /// The consent page before linking Tuvima ID to the signed-in profile (spec amendment A4, ID-WP6): says plainly what is sent, then posts to
+    /// <c>/auth/tuvima/start</c> as a link. The email is the one Library holds for the profile; nothing on this page can change which one.
+    /// </summary>
+    internal static string TuvimaIdLinkPage(string antiforgeryToken, string returnUrl) => Shell(
+        "<p class=\"eyebrow\">Library</p><h1>Link Tuvima ID</h1>"
+        + "<p class=\"supporting\">Library will send the email address it holds for your profile to Tuvima ID, only so Tuvima ID can check that the address is yours. Tuvima ID never sends it back, and it never learns what is in your library.</p>"
+        + $"<form method=\"post\" action=\"/auth/tuvima/start\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"purpose\" value=\"{ExternalIdentityTransactionPurposes.Link}\"><input type=\"hidden\" name=\"returnUrl\" value=\"{H(returnUrl)}\"><button>Continue to Tuvima ID</button></form>"
+        + $"<p><a href=\"{H(returnUrl)}\">Not now</a></p>");
 
     internal static string LoginFailurePage(string message) => Shell($"<h1>Unable to continue</h1><p>{H(message)}</p><p><a href=\"/auth/login\">Return to sign in</a></p>");
     private static IResult EngineUnavailableResult(string returnUrl) => Results.Content(
@@ -981,6 +1047,10 @@ public static class DashboardAuthenticationEndpoints
             button:focus-visible, .button:focus-visible, summary:focus-visible, a:focus-visible { outline: .2rem solid rgba(181, 150, 255, .75); outline-offset: .15rem; }
             a { color: #c6aaff; }
             details { margin: 1.25rem 0; }
+            summary.button { list-style: none; }
+            summary.button::-webkit-details-marker { display: none; }
+            button:disabled { opacity: .55; cursor: not-allowed; }
+            .tuvima-id { margin: 1.25rem 0; }
             summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; touch-action: manipulation; }
             table { width: 100%; border-collapse: collapse; }
             td, th { padding: .65rem; border-bottom: 1px solid #392b4c; text-align: left; }

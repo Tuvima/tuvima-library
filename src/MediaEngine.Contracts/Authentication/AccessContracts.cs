@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MediaEngine.Contracts.TuvimaId;
 
 namespace MediaEngine.Contracts.Authentication;
 
@@ -136,7 +137,8 @@ public sealed record AccountSecurityCapabilitiesResponse(
     [property: JsonPropertyName("passkey_ready")] bool PasskeyReady,
     [property: JsonPropertyName("external_sign_in_available")] bool ExternalSignInAvailable,
     [property: JsonPropertyName("available_external_providers")] IReadOnlyList<AccountExternalProviderResponse> AvailableExternalProviders,
-    [property: JsonPropertyName("has_two_step")] bool HasTwoStep = false);
+    [property: JsonPropertyName("has_two_step")] bool HasTwoStep = false,
+    [property: JsonPropertyName("tuvima_id")] TuvimaIdAccountResponse? TuvimaId = null);
 
 public sealed record AccountExternalProviderResponse(
     [property: JsonPropertyName("id")] string Id,
