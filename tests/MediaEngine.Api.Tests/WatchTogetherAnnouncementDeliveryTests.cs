@@ -6,6 +6,7 @@ using MediaEngine.Api.Services.Webhooks;
 using MediaEngine.Application.Approvals;
 using MediaEngine.Application.Events;
 using MediaEngine.Application.WatchTogether;
+using MediaEngine.Application.Webhooks;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Authorization;

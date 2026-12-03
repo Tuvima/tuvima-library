@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Contracts;
