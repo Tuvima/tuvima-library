@@ -3,13 +3,16 @@ using System.Text.RegularExpressions;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.Matching;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Matching;
 using Microsoft.Extensions.Caching.Memory;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

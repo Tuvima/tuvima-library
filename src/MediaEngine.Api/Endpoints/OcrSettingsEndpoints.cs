@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
+using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

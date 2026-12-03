@@ -7,9 +7,11 @@ using System.Text.Encodings.Web;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Filing;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Filing;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -105,7 +107,7 @@ public sealed partial class ViewTrashDeletionTests : IAsyncLifetime
         builder.Services.AddScoped<IViewResourceAuthorizationService, ViewResourceAuthorizationService>();
         builder.Services.AddScoped<IViewRequestProfileContext, HttpViewRequestProfileContext>();
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new SwitchableAuthorityResolver(_actor));
-        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IEditorConfigurationSource>(new MediaEngine.Api.Services.EditSession.EditorConfigurationProvider(() => null));
+        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IEditorConfigurationSource>(new MediaEngine.Application.EditSession.EditorConfigurationProvider(() => null));
         builder.Services.AddSingleton<IViewAssetQueryBackend, ViewAssetQueryService>();
         builder.Services.AddSingleton<IViewSmartGalleryQueryService, ViewSmartGalleryQueryService>();
         builder.Services.AddScoped<IViewQueryOrchestrator, ViewQueryOrchestrator>();
@@ -120,6 +122,7 @@ public sealed partial class ViewTrashDeletionTests : IAsyncLifetime
         builder.Services.AddSingleton<ISourceMutationPolicyGate, SourceMutationPolicyGate>();
         builder.Services.AddSingleton(_storage);
         builder.Services.AddScoped<ViewTrashDeletionPlanner>();
+        builder.Services.AddScoped<ViewItemStateService>();
         // The other View routes name more services than these tests use; building a request builds every route, so each has to
         // exist. These stand-ins throw if a request these tests make ever reaches them.
         foreach (var stub in StandIns)
@@ -152,7 +155,14 @@ public sealed partial class ViewTrashDeletionTests : IAsyncLifetime
         typeof(ViewSharedContributionService),
         typeof(ViewSharedSourceService),
         typeof(ViewSourceIndexingHostedService),
-        typeof(MediaEngine.Api.Services.Settings.ServerFolderBrowserService),
+        typeof(MediaEngine.Application.Settings.ServerFolderBrowserService),
+        typeof(ViewLibraryCapacityService),
+        typeof(ViewScopeService),
+        typeof(ViewAssetListingService),
+        typeof(ViewUploadRequestService),
+        typeof(ViewItemReadService),
+        typeof(ViewGalleryService),
+        typeof(ViewSourceAdminService),
     ];
 
     public class UnexpectedUse : DispatchProxy

@@ -22,7 +22,10 @@
   var tizen = global.tizen;
   if (!tizen || !tizen.tvinputdevice || typeof tizen.tvinputdevice.registerKey !== 'function') return;
 
-  var KEYS = ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind'];
+  // The media keys, and the number keys 0 to 9: Samsung only delivers them to the page after they are registered, and the
+  // PIN pad reads them (spec tv-speed-and-remote-navigation D5).
+  var KEYS = ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind',
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   for (var i = 0; i < KEYS.length; i++) {
     try {
       tizen.tvinputdevice.registerKey(KEYS[i]);

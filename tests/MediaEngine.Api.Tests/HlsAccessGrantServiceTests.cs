@@ -204,6 +204,124 @@ public sealed class HlsAccessGrantServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DelegatedGrantKeepsWorkingAfterItsAccessTokenExpires_WhileTheDeviceStaysSignedIn()
+    {
+        var (service, token, authority, refresh) = await DelegatedGrantWorldAsync();
+        var packageId = Guid.NewGuid();
+        var grant = service.Create(Guid.NewGuid(), packageId, authority, token.Id, [ApplicationPermissionIds.PlaybackRead.Value]);
+        Assert.NotNull(await service.ValidateAsync(grant.Value, packageId));
+
+        // The 10-minute access token is long gone; the device's refresh token (the sign-in itself) is still good.
+        _clock.Advance(TimeSpan.FromHours(2));
+
+        Assert.NotNull(await service.ValidateAsync(grant.Value, packageId));
+
+        // Once the sign-in itself ends, so does the grant.
+        await _clients.RevokeTokenFamilyAsync(refresh.TokenFamilyId, _clock.GetUtcNow(), "test");
+        Assert.Null(await service.ValidateAsync(grant.Value, packageId));
+    }
+
+    [Fact]
+    public async Task DelegatedGrantEnds_WhenTheWholeSignInHasExpired()
+    {
+        var (service, token, authority, _) = await DelegatedGrantWorldAsync(TimeSpan.FromHours(1));
+        var packageId = Guid.NewGuid();
+        var grant = service.Create(Guid.NewGuid(), packageId, authority, token.Id, [ApplicationPermissionIds.PlaybackRead.Value]);
+
+        _clock.Advance(TimeSpan.FromHours(2)); // past the sign-in (1 hour here), inside the grant (4 hours)
+
+        Assert.Null(await service.ValidateAsync(grant.Value, packageId));
+    }
+
+    private async Task<(HlsAccessGrantService Service, ClientToken Access, RequestAuthority Authority, ClientToken Refresh)> DelegatedGrantWorldAsync(TimeSpan? refreshLifetime = null)
+    {
+        var account = await CreateAccountAsync();
+        var application = await CreateApplicationAsync(ApplicationType.UserClient, "tv");
+        var accountGrant = (await _accounts.GetGrantAsync(account.Id, Profile.SeedProfileId))!;
+        var device = new ClientDevice
+        {
+            Id = Guid.NewGuid(),
+            ApplicationId = application.Id,
+            AccountId = account.Id,
+            ProfileId = Profile.SeedProfileId,
+            DeviceName = "TV",
+            DeviceClass = "television",
+            ClientId = "tv",
+            ClientName = "TV",
+            ClientVersion = "1",
+            Scopes = ApplicationPermissionIds.PlaybackRead.Value,
+            CreatedAt = _clock.GetUtcNow(),
+            LastSeenAt = _clock.GetUtcNow(),
+        };
+        var family = Guid.NewGuid();
+        ClientToken Token(string kind, TimeSpan lifetime) => new()
+        {
+            Id = Guid.NewGuid(),
+            ApplicationId = application.Id,
+            AccountId = account.Id,
+            ProfileId = Profile.SeedProfileId,
+            DeviceId = device.Id,
+            TokenFamilyId = family,
+            Kind = kind,
+            TokenHash = Guid.NewGuid().ToString("N"),
+            Scopes = ApplicationPermissionIds.PlaybackRead.Value,
+            AccountAuthorizationVersion = account.AuthorizationVersion,
+            GrantAuthorizationVersion = accountGrant.AuthorizationVersion,
+            ApplicationAuthorizationVersion = application.AuthorizationVersion,
+            CreatedAt = _clock.GetUtcNow(),
+            ExpiresAt = _clock.GetUtcNow().Add(lifetime),
+        };
+        var access = Token("access", TimeSpan.FromMinutes(10));
+        var refresh = Token("refresh", refreshLifetime ?? TimeSpan.FromDays(30));
+        await InsertClientAsync(device, access);
+        await InsertTokenAsync(refresh);
+        var authority = new RequestAuthority(
+            PrincipalKind.DelegatedUserClient, true, account.Id, Profile.SeedProfileId, application.Id,
+            DeviceId: device.Id, AccountEnabled: true, ActiveProfileInUserHousehold: true, ApplicationEnabled: true,
+            AccountAuthorizationVersion: account.AuthorizationVersion,
+            ProfileAuthorizationVersion: accountGrant.AuthorizationVersion,
+            ApplicationAuthorizationVersion: application.AuthorizationVersion);
+        return (CreateService(), access, authority, refresh);
+    }
+
+    /// <summary>The token's values with its dates written the way the Engine writes them, so "expires after now" compares as text the same way.</summary>
+    private static object TokenParameters(ClientToken token) => new
+    {
+        token.Id,
+        token.ApplicationId,
+        token.AccountId,
+        token.DeviceId,
+        token.ProfileId,
+        token.TokenFamilyId,
+        token.Kind,
+        token.TokenHash,
+        token.Scopes,
+        token.AccountAuthorizationVersion,
+        token.GrantAuthorizationVersion,
+        token.ApplicationAuthorizationVersion,
+        token.Generation,
+        CreatedAt = token.CreatedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        ExpiresAt = token.ExpiresAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+    };
+
+    private async Task InsertTokenAsync(ClientToken token)
+    {
+        using var connection = _database.CreateConnection();
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO client_tokens
+                (id,application_id,account_id,device_id,profile_id,token_family_id,token_kind,token_hash,scopes,
+                 account_authorization_version,grant_authorization_version,application_authorization_version,
+                 generation,created_at,expires_at)
+            VALUES
+                (@Id,@ApplicationId,@AccountId,@DeviceId,@ProfileId,@TokenFamilyId,@Kind,@TokenHash,@Scopes,
+                 @AccountAuthorizationVersion,@GrantAuthorizationVersion,@ApplicationAuthorizationVersion,
+                 @Generation,@CreatedAt,@ExpiresAt);
+            """,
+            TokenParameters(token));
+    }
+
+    [Fact]
     public async Task GrantRejectsTampering()
     {
         var application = await CreateApplicationAsync(ApplicationType.ServerIntegration);
@@ -296,7 +414,7 @@ public sealed class HlsAccessGrantServiceTests : IDisposable
                  @AccountAuthorizationVersion,@GrantAuthorizationVersion,@ApplicationAuthorizationVersion,
                  @Generation,@CreatedAt,@ExpiresAt);
             """,
-            token);
+            TokenParameters(token));
     }
 
     private static RequestAuthority ServiceAuthority(MediaEngine.Domain.Entities.Application application) =>

@@ -5,6 +5,7 @@ using MediaEngine.Contracts.Artwork;
 using MediaEngine.Domain.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

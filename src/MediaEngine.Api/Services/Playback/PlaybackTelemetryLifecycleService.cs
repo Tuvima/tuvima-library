@@ -1,6 +1,8 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Activity;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Activity;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;
@@ -37,6 +39,9 @@ public sealed class PlaybackTelemetryLifecycleService(
 
         return transition;
     }
+
+    /// <summary>A player said it closed this film: it stops counting as a viewer at once, so the film's conversions stop.</summary>
+    public void NotePlayerClosed(Guid profileId, Guid assetId) => playing.ClosePlayersOf(profileId, assetId);
 
     public async Task<IReadOnlyList<PlaybackTelemetryTransition>> ObserveAsync(
         Guid playerSessionId,

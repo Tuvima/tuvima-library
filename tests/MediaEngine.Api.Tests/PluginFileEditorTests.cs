@@ -1,9 +1,11 @@
 using System.Net;
 using System.Text.Json;
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Plugins.Files;
-using MediaEngine.Api.Services.Plugins.Setup;
 using MediaEngine.Api.Services.Plugins.Sources;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Files;
+using MediaEngine.Application.Plugins.Setup;
+using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

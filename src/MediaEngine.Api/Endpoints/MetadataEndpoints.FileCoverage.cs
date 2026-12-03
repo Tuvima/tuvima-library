@@ -4,6 +4,7 @@ using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
 using Microsoft.AspNetCore.Mvc;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

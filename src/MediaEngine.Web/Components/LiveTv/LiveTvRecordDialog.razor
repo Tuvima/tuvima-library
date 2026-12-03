@@ -1,0 +1,134 @@
+@namespace MediaEngine.Web.Components.LiveTv
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.LiveTv
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@* The one scheduling window (spec live-tv-and-dvr D6, mock-up 9): this showing or all new episodes, start early, end late and how many to
+   keep. A program the tuners cannot take is told in the Engine's own sentence with what is using them; it is never dropped quietly. *@
+<AppDialogShell Title="@string.Format(L["LiveTv_RecordTitle"].Value, Program.Title)" Subtitle="@Subtitle" Size="Small" OnClose="Cancel">
+    <ChildContent>
+        <div class="app-dialog-shell__pad app-dialog-shell__pad--flow live-tv-record" data-live-tv-record-dialog>
+            <div class="live-tv-record__field">
+                <span class="live-tv-record__label" id="live-tv-record-what">@L["LiveTv_RecordWhat"]</span>
+                <AppSegmentedControl Options="@ScopeOptions" Value="@_scope" ValueChanged="@(value => _scope = value)"
+                                     AriaLabel="@L["LiveTv_RecordWhat"].Value" Disabled="@_working" />
+            </div>
+
+            <div class="live-tv-record__pair">
+                <AppNumericField Label="@L["LiveTv_RecordStartEarly"].Value" Min="0" Max="180" Value="@_startEarly"
+                                 ValueChanged="@(value => _startEarly = value)" Disabled="@_working" />
+                <AppNumericField Label="@L["LiveTv_RecordEndLate"].Value" Min="0" Max="180" Value="@_endLate"
+                                 ValueChanged="@(value => _endLate = value)" Disabled="@_working" />
+            </div>
+
+            @if (_scope != LiveTvRuleScopeNames.Once)
+            {
+                <AppSelect Label="@L["LiveTv_RecordKeep"].Value" Options="@KeepOptions" Value="@_keep"
+                           ValueChanged="@(value => _keep = value ?? string.Empty)" Disabled="@_working" data-live-tv-record-keep />
+            }
+
+            @if (_tuners is { } tuners)
+            {
+                <p class="live-tv-record__note" data-live-tv-record-tuners>@string.Format(L["LiveTv_RecordTuners"].Value, tuners.SourceName, tuners.InUse.Count, tuners.Limit)</p>
+            }
+
+            @if (_busy is not null)
+            {
+                <LiveTvBusyNotice Busy="@_busy" Stopped="SaveAsync" />
+            }
+            else if (_problem is not null)
+            {
+                <AppAlert Tone="AppUiTone.Warning" Dense="true" data-live-tv-record-problem>@_problem</AppAlert>
+            }
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="Cancel">@L["LiveTv_Cancel"]</AppButton>
+        <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Loading="@_working" Disabled="@_working"
+                   OnClick="SaveAsync" data-live-tv-record-save>@L["LiveTv_Record"]</AppButton>
+    </FooterContent>
+</AppDialogShell>
+
+@code {
+    [CascadingParameter] private IAppDialogContext Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Guid ChannelId { get; set; }
+
+    [Parameter] public Guid SourceId { get; set; }
+
+    [Parameter] public string ChannelName { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public LiveTvProgramDto Program { get; set; } = new();
+
+    /// <summary>One of <see cref="LiveTvRuleScopeNames"/>: what the window opens on.</summary>
+    [Parameter] public string InitialScope { get; set; } = LiveTvRuleScopeNames.Once;
+
+    // The padding a recording starts with; the Engine keeps what the person last chose per recording, so these are only the first guess.
+    internal const int DefaultStartEarlyMinutes = 1;
+    internal const int DefaultEndLateMinutes = 5;
+
+    private string _scope = LiveTvRuleScopeNames.Once;
+    private int _startEarly = DefaultStartEarlyMinutes;
+    private int _endLate = DefaultEndLateMinutes;
+    private string _keep = string.Empty;
+    private bool _working;
+    private string? _problem;
+    private LiveTvBusyResponse? _busy;
+    private LiveTvTunerStatusDto? _tuners;
+
+    private string Subtitle => $"{ChannelName} · {LiveTvText.Range(Program.StartsAt, Program.EndsAt)}";
+
+    private IReadOnlyList<AppSelectOption> ScopeOptions =>
+    [
+        new(LiveTvRuleScopeNames.Once, L["LiveTv_RecordJustThis"].Value),
+        new(LiveTvRuleScopeNames.SeriesNew, L["LiveTv_RecordNewEpisodes"].Value),
+        new(LiveTvRuleScopeNames.SeriesAll, L["LiveTv_RecordEveryShowing"].Value),
+    ];
+
+    private IReadOnlyList<AppSelectOption> KeepOptions =>
+    [
+        new(string.Empty, L["LiveTv_RecordKeepAll"].Value),
+        new("3", string.Format(L["LiveTv_RecordKeepLatest"].Value, 3)),
+        new("5", string.Format(L["LiveTv_RecordKeepLatest"].Value, 5)),
+        new("10", string.Format(L["LiveTv_RecordKeepLatest"].Value, 10)),
+        new("20", string.Format(L["LiveTv_RecordKeepLatest"].Value, 20)),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _scope = InitialScope;
+        var status = await Api.GetLiveTvTunersAsync();
+        _tuners = status.Value?.Items.FirstOrDefault(item => item.SourceId == SourceId);
+    }
+
+    private async Task SaveAsync()
+    {
+        _working = true;
+        _problem = null;
+        _busy = null;
+        var outcome = await Api.ScheduleLiveTvRecordingAsync(new ScheduleLiveTvRecordingRequest
+        {
+            ChannelId = ChannelId,
+            ProgramStartsAt = Program.StartsAt,
+            Scope = _scope,
+            StartEarlyMinutes = _startEarly,
+            EndLateMinutes = _endLate,
+            KeepLast = _scope != LiveTvRuleScopeNames.Once && int.TryParse(_keep, out var keep) ? keep : null,
+        });
+        _working = false;
+
+        if (outcome.IsOk && outcome.Value is { } booked)
+        {
+            await Dialog.CloseAsync(AppDialogResult.Ok(booked));
+            return;
+        }
+
+        _busy = outcome.Busy;
+        _problem = outcome.Busy is null ? outcome.Message : null;
+    }
+
+    private void Cancel() => Dialog.Cancel();
+}

@@ -1,10 +1,10 @@
 using System.IO.Compression;
 using System.Text;
-using MediaEngine.Api.Services.Collections.ListImport;
-using MediaEngine.Api.Services.Collections.Packs;
-using MediaEngine.Api.Services.Import;
-using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Collections.ListImport;
+using MediaEngine.Application.Collections.Packs;
+using MediaEngine.Application.Import;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Import;

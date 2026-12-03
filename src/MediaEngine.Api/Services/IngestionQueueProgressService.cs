@@ -1,3 +1,4 @@
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;

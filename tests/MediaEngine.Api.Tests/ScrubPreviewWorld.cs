@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;

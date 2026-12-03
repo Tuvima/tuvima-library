@@ -7,10 +7,12 @@ using System.Text.Encodings.Web;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Filing;
-using MediaEngine.Api.Services.LocalAssets.Intake;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Filing;
+using MediaEngine.Application.LocalAssets.Intake;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -86,6 +88,14 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         builder.Services.AddSingleton<IDocumentBulkRepository, DocumentBulkRepository>();
         builder.Services.AddScoped<ViewDocumentBulkService>();
         builder.Services.AddScoped<ViewItemsEditService>();
+        builder.Services.AddScoped<ViewLibraryCapacityService>();
+        builder.Services.AddScoped<ViewScopeService>();
+        builder.Services.AddScoped<ViewAssetListingService>();
+        builder.Services.AddScoped<ViewUploadRequestService>();
+        builder.Services.AddScoped<ViewItemReadService>();
+        builder.Services.AddScoped<ViewItemStateService>();
+        builder.Services.AddScoped<ViewGalleryService>();
+        builder.Services.AddScoped<ViewSourceAdminService>();
         builder.Services.AddSingleton<WorkSignal>();
         builder.Services.AddSingleton<IMediaOperationRepository, MediaOperationRepository>();
         builder.Services.AddSingleton<DocumentRulesQueue>();
@@ -146,7 +156,10 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         typeof(ViewSourceIndexingHostedService),
         typeof(ViewTrashDeletionPlanner),
         typeof(ViewTrashDeletionService),
-        typeof(MediaEngine.Api.Services.Settings.ServerFolderBrowserService),
+        typeof(MediaEngine.Application.Settings.ServerFolderBrowserService),
+        typeof(IVaultLibraryRepository),
+        typeof(ViewIntakeFiler),
+        typeof(PhoneBackupProfileService),
     ];
 
     public class UnexpectedUse : DispatchProxy
@@ -737,6 +750,50 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
     }
 
     [Fact]
+    public async Task AnArchivedPhoto_LeavesThePhotosListAndAppearsInTheArchiveList_AndComesBackOnRestore()
+    {
+        var alice = await CreatePerson("StandardUser");
+        var photo = await AddItem(alice, '1', LocalAssetMediaKinds.Image, "Beach");
+        var other = await AddItem(alice, '2', LocalAssetMediaKinds.Image, "Forest");
+        _actor.Current = alice.Authority;
+
+        using var archived = await _client.PostAsync($"/view/items/{photo:D}/archive", null);
+        Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
+        Assert.NotNull(_assets.Find(photo)!.ArchivedAt);
+
+        var active = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=active"))!;
+        Assert.Equal([other], active.Items.Select(item => item.Id));
+        var archive = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=archived"))!;
+        Assert.Equal([photo], archive.Items.Select(item => item.Id));
+
+        using var restored = await _client.PostAsync($"/view/items/{photo:D}/restore", null);
+        Assert.Equal(HttpStatusCode.NoContent, restored.StatusCode);
+        var afterRestore = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=active"))!;
+        Assert.Equal(new HashSet<Guid> { photo, other }, afterRestore.Items.Select(item => item.Id).ToHashSet());
+        Assert.Empty((await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=archived"))!.Items);
+    }
+
+    [Fact]
+    public async Task ArchivedPhotosFromAnyKindOfFolder_LeaveThePhotosListAndAppearInTheArchiveList()
+    {
+        var alice = await CreatePerson("StandardUser");
+        var managed = await AddItem(alice, '1', LocalAssetMediaKinds.Image, "Managed");
+        var linked = await AddLinkedItem(alice, '2', "Linked");
+        var livePhoto = await AddLivePhotoWithOneLinkedFile(alice, '3');
+        _actor.Current = alice.Authority;
+
+        foreach (var id in new[] { managed, linked, livePhoto })
+        {
+            using var archived = await _client.PostAsync($"/view/items/{id:D}/archive", null);
+            Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
+        }
+
+        Assert.Empty((await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=active"))!.Items);
+        var archive = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=archived"))!;
+        Assert.Equal(new HashSet<Guid> { managed, linked, livePhoto }, archive.Items.Select(item => item.Id).ToHashSet());
+    }
+
+    [Fact]
     public async Task ABulkMoveToTrashSkipsDocumentsInAReadOnlyFolderAndTrashesTheOthers()
     {
         var alice = await CreatePerson("StandardUser");
@@ -998,12 +1055,14 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
     {
         // The route fixes its scopes (never taken from the request) and its kinds, so a document or another person's photo cannot reach the strip.
         // Marker for the review table: on-this-day-route-asks-for-images-and-videos
-        var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "MediaEngine.Api", "Endpoints", "ViewEndpoints.cs"));
-        var start = source.IndexOf("\"/assets/on-this-day\"", StringComparison.Ordinal);
-        var route = source[start..source.IndexOf("GetViewOnThisDay", start, StringComparison.Ordinal)];
-        Assert.Contains("new[] { ViewScopeKind.Mine, ViewScopeKind.Shared }", route, StringComparison.Ordinal);
-        Assert.Contains("MediaKinds: [LocalAssetMediaKinds.Image, LocalAssetMediaKinds.Video]", route, StringComparison.Ordinal);
+        var route = ViewSurfaceSource.Route(ViewSurfaceSource.Read("Endpoints/ViewEndpoints.cs"), "group.MapGet(\"/assets/on-this-day\"");
+        var service = ViewSurfaceSource.Member(ViewSurfaceSource.Read("Services/View/ViewAssetListingService.cs"),
+            "public async Task<ViewOutcome<ViewOnThisDayDto>> OnThisDayAsync(");
+        Assert.Contains("listing.OnThisDayAsync(", route, StringComparison.Ordinal);
+        Assert.Contains("new[] { ViewScopeKind.Mine, ViewScopeKind.Shared }", service, StringComparison.Ordinal);
+        Assert.Contains("MediaKinds: [LocalAssetMediaKinds.Image, LocalAssetMediaKinds.Video]", service, StringComparison.Ordinal);
         Assert.DoesNotContain("string? scope", route, StringComparison.Ordinal);
+        Assert.DoesNotContain("string? scope", service, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -31,6 +31,7 @@ public sealed class StorageGuardrailTests
         {
             Path.Combine(repoRoot, "src", "MediaEngine.Storage"),
             Path.Combine(repoRoot, "src", "MediaEngine.Api"),
+            Path.Combine(repoRoot, "src", "MediaEngine.Application"),
         };
         var internalIdName = "(?:entity|work|asset|edition|collection|parent|root|show|batch|profile|person|operation|event|job|segment|placement)Id";
         Regex[] forbiddenPatterns =
@@ -46,7 +47,7 @@ public sealed class StorageGuardrailTests
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
             .Where(path => !path.EndsWith(
-                Path.Combine("Services", "Display", "DisplayComposerService.cs"),
+                Path.Combine("MediaEngine.Application", "Display", "DisplayComposerService.cs"),
                 StringComparison.OrdinalIgnoreCase))
             .SelectMany(path => forbiddenPatterns
                 .SelectMany(pattern => pattern.Matches(File.ReadAllText(path)))

@@ -1,7 +1,8 @@
 using Dapper;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
@@ -57,7 +58,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
         var items = new ItemCanonicalRepository(_db, NullLogger<ItemCanonicalRepository>.Instance);
         var activity = new SystemActivityRepository(_db);
         _details = new DetailsEditSessionChangeHandler(items, activity, _subjects);
-        _artworkHandler = new ArtworkEditSessionChangeHandler(_artwork, items, activity, new MediaEngine.Api.Services.Metadata.ArtworkCanonicalSync(new CanonicalValueRepository(_db), new EntityAssetRepository(_db)), _subjects);
+        _artworkHandler = new ArtworkEditSessionChangeHandler(_artwork, items, activity, new MediaEngine.Application.Metadata.ArtworkCanonicalSync(new CanonicalValueRepository(_db), new EntityAssetRepository(_db)), _subjects);
     }
 
     public void Dispose()
@@ -373,7 +374,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
         var reader = new UniverseClientReadService(
             _collections,
             new OneRowDisplay(shelf),
-            new MediaEngine.Api.Services.Display.DisplayCardBuilder(),
+            new MediaEngine.Application.Display.DisplayCardBuilder(),
             new UniverseConnectionsReadService(
                 new FictionalEntityRepository(_db),
                 new EntityRelationshipRepository(_db),
@@ -815,7 +816,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
         public HttpClient CreateClient(string name) => new();
     }
 
-    private sealed class OneRowDisplay(Guid shelf) : Api.Services.Display.IDisplayProjectionReadService
+    private sealed class OneRowDisplay(Guid shelf) : MediaEngine.Application.Display.IDisplayProjectionReadService
     {
         private readonly IReadOnlyList<Storage.Display.DisplayWorkRow> _rows =
         [
@@ -837,6 +838,6 @@ public sealed class EditSubjectEditSessionTests : IDisposable
         public Task<IReadOnlyList<Storage.Display.DisplayJourneyRow>> LoadStatesAsync(Guid? profileId, string? lane, CancellationToken ct) => LoadJourneyAsync(profileId, lane, ct);
         public Task<IReadOnlyList<Storage.Display.DisplayJourneyRow>> LoadJourneyAsync(Guid? profileId, string? lane, CancellationToken ct) => Task.FromResult<IReadOnlyList<Storage.Display.DisplayJourneyRow>>([]);
         public Task<IReadOnlySet<Guid>> LoadFavoriteWorkIdsAsync(Guid? profileId, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
-        public Task<IReadOnlyList<Api.Services.Display.DisplayHomeCollectionRow>> LoadHomeCollectionsAsync(Guid? profileId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Api.Services.Display.DisplayHomeCollectionRow>>([]);
+        public Task<IReadOnlyList<MediaEngine.Application.Display.DisplayHomeCollectionRow>> LoadHomeCollectionsAsync(Guid? profileId, CancellationToken ct) => Task.FromResult<IReadOnlyList<MediaEngine.Application.Display.DisplayHomeCollectionRow>>([]);
     }
 }

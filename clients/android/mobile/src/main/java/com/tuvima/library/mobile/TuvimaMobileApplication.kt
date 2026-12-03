@@ -2,6 +2,7 @@ package com.tuvima.library.mobile
 
 import android.app.Application
 import android.os.Build
+import com.tuvima.library.core.DeviceAudio
 import com.tuvima.library.core.ClientCapabilities
 import com.tuvima.library.core.NetworkChangeWatcher
 import com.tuvima.library.core.PreferencesServerAddressStore
@@ -42,7 +43,7 @@ class TuvimaMobileApplication : Application() {
                 containers = listOf("mp4", "m4a", "mp3", "ogg", "webm", "mpegts", "mkv", "m4v"),
                 subtitleFormats = listOf("webvtt", "vtt", "srt"),
                 videoCodecs = listOf("h264", "hevc", "vp9", "av1"),
-                audioCodecs = listOf("aac", "mp3", "flac", "opus", "vorbis", "ac3", "eac3"),
+                audioCodecs = DeviceAudio.playable(this, listOf("aac", "mp3", "flac", "opus", "vorbis", "ac3", "eac3")),
                 maxWidth = 3840,
                 maxHeight = 2160,
                 maxAudioChannels = 8,
@@ -72,14 +73,6 @@ class TuvimaMobileApplication : Application() {
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putBoolean("photos_opt_in", value).apply()
     }
 
-    /** The quality profile key a new download asks for. */
-    fun downloadQuality(): String =
-        getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getString("download_quality", null) ?: DEFAULT_DOWNLOAD_QUALITY
-
-    fun setDownloadQuality(profileKey: String) {
-        getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putString("download_quality", profileKey).apply()
-    }
-
     /** How many bytes offline downloads may use on this phone; new downloads are blocked once it is reached. */
     fun storageCapBytes(): Long =
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getLong("storage_cap_bytes", StorageCap.DEFAULT_BYTES)
@@ -104,8 +97,4 @@ class TuvimaMobileApplication : Application() {
 
     /** The music and audiobook screens' hold on the media service: the mini player, the Now playing screen and every Play on a song or book. */
     internal val audio: AudioPlayerHost by lazy { AudioPlayerHost(this) }
-
-    companion object {
-        const val DEFAULT_DOWNLOAD_QUALITY = "mobile-standard"
-    }
 }

@@ -110,6 +110,30 @@ public sealed class BrowserPlaybackCapabilityReporterTests : BunitContext
     }
 
     [Fact]
+    public async Task AStartingFilm_ReportsWhatTheBrowserPlays_BeforeAskingForTheFilm()
+    {
+        var (reporter, _, stub) = Create(measured: Measured());
+        stub.SetHandler(nameof(IEngineApiClient.GetPlaybackManifestAsync), _ => Task.FromResult<PlaybackManifestDto?>(null));
+        var playback = new PlaybackSessionController(null!, (IEngineApiClient)(object)stub,
+            preferences: new Preferences(Guid.NewGuid()), browserAbilities: reporter);
+
+        await playback.PlayVideoAsync(new ListenQueueItem { WorkId = Guid.NewGuid(), AssetId = Guid.NewGuid(), MediaType = "Movie", Title = "Film" });
+
+        var calls = stub.Calls.ToList();
+        var report = calls.IndexOf(nameof(IEngineApiClient.ReportBrowserPlaybackCapabilitiesAsync));
+        var manifest = calls.IndexOf(nameof(IEngineApiClient.GetPlaybackManifestAsync));
+        Assert.True(report >= 0 && manifest > report, string.Join(", ", calls));
+    }
+
+    private sealed class Preferences(Guid profile) : IUserPlaybackPreferencesAccessor
+    {
+        public Guid? ActiveProfileId => profile;
+        public Task<UserPlaybackSettingsDto?> GetAsync(CancellationToken ct = default) => Task.FromResult<UserPlaybackSettingsDto?>(UserPlaybackSettingsDto.CreateDefaults(profile));
+        public void UpdateCache(UserPlaybackSettingsDto settings) { }
+        public void Invalidate() { }
+    }
+
+    [Fact]
     public async Task AnEngineThatRefusesTheReport_IsTriedAgainNextTime()
     {
         var (reporter, sent, _) = Create(accepted: false, measured: Measured());

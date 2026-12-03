@@ -1,8 +1,9 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -10,7 +11,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
-using static MediaEngine.Api.Services.ReadServices.UniverseConnectionsReadService;
+using static MediaEngine.Application.ReadServices.UniverseConnectionsReadService;
 
 namespace MediaEngine.Api.Endpoints;
 
@@ -44,7 +45,7 @@ public static class UniverseGraphEndpoints
         {
             var roots = await rootRepo.ListAllAsync(ct);
             var visibleWorkQids = await connections.LoadVisibleWorkQidsAsync(ct);
-            var viewer = await CollectionClientEndpoints.ResolveActiveProfileAsync(httpContext, profiles, ct);
+            var viewer = await ActiveProfileResolver.ResolveActiveProfileAsync(httpContext, profiles, ct);
             var results = new List<UniverseListItemDto>();
             foreach (var root in roots)
             {
@@ -114,7 +115,7 @@ public static class UniverseGraphEndpoints
             var entities = detailScope.Entities;
             // A character the profile has not reached is not counted.
             var detailVisibility = await connections.EvaluateCharactersAsync(
-                detailScope, await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct), ct);
+                detailScope, await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct), ct);
             var entityQids = entities.Select(e => e.WikidataQid).ToHashSet();
             var relationships = await relRepo.GetByUniverseAsync(entityQids, ct);
 
@@ -138,7 +139,7 @@ public static class UniverseGraphEndpoints
             UniversePageReadService pages,
             CancellationToken ct) =>
         {
-            var profile = await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var page = await pages.LoadAsync(qid, profile, ct);
             return page is null
                 ? ApiErrors.NotFound(CollectionClientEndpoints.NotFoundDetail)
@@ -161,7 +162,7 @@ public static class UniverseGraphEndpoints
             UniverseContentsReadService contents,
             CancellationToken ct) =>
         {
-            var profile = await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var visibleWorkQids = await universes.LoadVisibleWorkQidsAsync(ct);
             var thing = await contents.BuildThingAsync(qid, id, visibleWorkQids, profile, ct);
             return thing is null
@@ -220,7 +221,7 @@ public static class UniverseGraphEndpoints
             var visibleScope = await LoadVisibleUniverseScopeAsync(
                 qid, entityRepo, visibleWorkQids, ct);
             // Characters the profile has not reached are left out of the graph, the same rule as every other list of characters.
-            var profile = await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var spoilerView = await connections.LoadSpoilerViewAsync(profile, ct);
             var visibility = UniverseConnectionsReadService.EvaluateCharacters(spoilerView, visibleScope);
             var allEntities = visibleScope.Entities
@@ -423,7 +424,7 @@ public static class UniverseGraphEndpoints
         {
             var (visibleQids, _) = await LoadVisibleEntityQidsAsync(
                 qid, entityRepo, connections,
-                await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct), ct);
+                await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct), ct);
             var paths = await graphQuery.FindPathsAsync(qid, from, to, maxHops ?? 4, ct);
             paths = paths.Where(path => path.All(visibleQids.Contains)).ToList();
             return Results.Ok(new UniversePathsResponse(universe_qid: qid, from_qid: from, to_qid: to, paths: paths));
@@ -446,7 +447,7 @@ public static class UniverseGraphEndpoints
         {
             var (visibleQids, hiddenQids) = await LoadVisibleEntityQidsAsync(
                 qid, entityRepo, connections,
-                await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct), ct);
+                await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct), ct);
             // A character the profile has not reached is not found, so the tree cannot confirm they exist.
             if (hiddenQids.Contains(character))
             {
@@ -474,7 +475,7 @@ public static class UniverseGraphEndpoints
             CancellationToken ct) =>
             Results.Ok(await connections.GetCastAsync(
                 qid,
-                await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct),
+                await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct),
                 ct)))
         .Produces<UniverseCastResponse>(StatusCodes.Status200OK)
         .RequireClientScope(ApplicationPermissionIds.LibraryRead.Value)

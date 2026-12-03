@@ -172,6 +172,37 @@ internal fun parseDeviceDownloads(json: JSONObject): List<ServerDownloadEntry> =
         )
     }.orEmpty()
 
+/** A film's versions (`GET /films/{workId}/versions`): the Engine's `FilmVersionsDto`, snake_case. */
+internal fun parseFilmVersions(json: JSONObject): FilmVersions =
+    FilmVersions(
+        workId = json.optString("work_id"),
+        assetId = json.optionalString("asset_id"),
+        versions = json.optJSONArray("versions")?.objects { version ->
+            FilmVersion(
+                id = version.optString("id"),
+                label = version.optString("label", FilmVersionWords.LABEL_MOBILE),
+                state = version.optString("state", FilmVersionWords.STATE_WAITING),
+                sizeBytes = version.optLong("size_bytes"),
+                progressPct = version.optInt("progress_pct"),
+                picture = version.optionalString("picture"),
+                audio = version.optionalString("audio"),
+                subtitles = version.optionalString("subtitles"),
+                audioLanguage = version.optionalString("audio_language"),
+                lastUsedAtMs = OfflineLogic.parseIsoMillis(version.optionalString("last_used_at")),
+                keepForGood = version.optBoolean("keep_for_good"),
+                removedOnPurpose = version.optBoolean("removed_on_purpose"),
+                lastError = version.optionalString("last_error"),
+                queueState = version.optionalString("queue_state"),
+                estimateMinutes = version.optionalInt("estimate_minutes"),
+            )
+        }.orEmpty(),
+        readOnlyReason = json.optionalString("read_only_reason"),
+        highAddsNothing = json.optBoolean("high_adds_nothing"),
+        highAddsNothingReason = json.optionalString("high_adds_nothing_reason"),
+        highSizeEstimateBytes = if (json.isNull("high_size_estimate_bytes")) null else json.optLong("high_size_estimate_bytes"),
+        highTimeEstimateMinutes = json.optionalInt("high_time_estimate_minutes"),
+    )
+
 internal fun parseNextEpisodes(json: JSONObject, absolute: (String?) -> String?): NextEpisodes =
     NextEpisodes(
         showId = json.optString("show_id"),
@@ -262,12 +293,23 @@ internal fun parsePlaybackPreferences(json: JSONObject): PlaybackPreferences {
     )
 }
 
+/** The picture facts of a playback manifest (`technical.frameRate`, `width`, `height`); each is null when missing or not above zero. */
+internal fun parsePlaybackTechnical(json: JSONObject): PlaybackVideoFacts {
+    val technical = json.optJSONObject("technical") ?: return PlaybackVideoFacts()
+    return PlaybackVideoFacts(
+        frameRate = technical.optDouble("frameRate").takeIf { !it.isNaN() && it > 0.0 },
+        width = technical.optInt("width").takeIf { it > 0 },
+        height = technical.optInt("height").takeIf { it > 0 },
+    )
+}
+
 internal fun parseDisplayShelf(json: JSONObject, absolute: (String?) -> String?): DisplayShelf = DisplayShelf(
     key = json.optString("key"),
     title = json.optString("title"),
     subtitle = json.optionalString("subtitle"),
     items = json.optJSONArray("items")?.objects { parseDisplayCard(it, absolute) }.orEmpty(),
     seeAllRoute = json.optionalString("seeAllRoute"),
+    hasMore = json.optBoolean("hasMore"),
 )
 
 internal fun parseDisplayCard(json: JSONObject, absolute: (String?) -> String?): DisplayCard {

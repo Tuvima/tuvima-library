@@ -1,6 +1,8 @@
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Api.Services.Security;
+using MediaEngine.Api.Services.Settings;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -84,7 +86,7 @@ public sealed class AuthenticationPolicyTests
     {
         var policy = new AuthSettings { Mode = mode, ExternalSignInEnabled = true };
 
-        Assert.Equal(expected, AuthenticationEndpoints.IsExternalSignInEnabled(policy));
+        Assert.Equal(expected, AuthenticationReadiness.IsExternalSignInEnabled(policy));
     }
 
     [Fact]
@@ -119,7 +121,7 @@ public sealed class AuthenticationPolicyTests
             ],
         };
 
-        var dto = SettingsEndpoints.ToAuthSettingsDto(auth, Network("http://library.example"), restartRequired: true);
+        var dto = AuthSettingsMapper.ToDto(auth, Network("http://library.example"), restartRequired: true);
 
         Assert.True(dto.PasswordReset.Configured);
         Assert.False(dto.PasswordReset.Ready);
@@ -141,7 +143,7 @@ public sealed class AuthenticationPolicyTests
             PasskeySignInEnabled = true,
         };
 
-        var dto = SettingsEndpoints.ToAuthSettingsDto(auth, Network(), restartRequired: false);
+        var dto = AuthSettingsMapper.ToDto(auth, Network(), restartRequired: false);
 
         Assert.Equal("https://library.example", dto.PublicAddress);
         Assert.True(dto.CanonicalOriginReady);
@@ -239,11 +241,11 @@ public sealed class AuthenticationPolicyTests
             ],
         };
 
-        Assert.True(AuthenticationEndpoints.IsConfiguredProvider(
+        Assert.True(AuthenticationReadiness.IsConfiguredProvider(
             policy, Network(), "google", "https://accounts.google.com"));
-        Assert.False(AuthenticationEndpoints.IsConfiguredProvider(
+        Assert.False(AuthenticationReadiness.IsConfiguredProvider(
             policy, Network(), "google", "https://attacker.example"));
-        Assert.False(AuthenticationEndpoints.IsConfiguredProvider(
+        Assert.False(AuthenticationReadiness.IsConfiguredProvider(
             policy, Network(), "github", "https://github.com"));
     }
 
@@ -278,9 +280,9 @@ public sealed class AuthenticationPolicyTests
             ],
         };
 
-        Assert.True(AuthenticationEndpoints.IsConfiguredProvider(policy, Network(), "oidc", "https://idp.example/realm/"));
-        Assert.True(AuthenticationEndpoints.IsConfiguredProvider(policy, Network(), "pinned", "https://idp.example/realm"));
-        Assert.False(AuthenticationEndpoints.IsConfiguredProvider(policy, Network(), "pinned", "https://idp.example/realm/"));
+        Assert.True(AuthenticationReadiness.IsConfiguredProvider(policy, Network(), "oidc", "https://idp.example/realm/"));
+        Assert.True(AuthenticationReadiness.IsConfiguredProvider(policy, Network(), "pinned", "https://idp.example/realm"));
+        Assert.False(AuthenticationReadiness.IsConfiguredProvider(policy, Network(), "pinned", "https://idp.example/realm/"));
     }
 
     [Theory]
@@ -289,9 +291,7 @@ public sealed class AuthenticationPolicyTests
     [InlineData("consumers")]
     public void ProviderUpdateValidation_RejectsMicrosoftMultiTenantAuthority(string tenant)
     {
-        var validate = typeof(SettingsEndpoints).GetMethod(
-            "ValidateExternalProvider", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
-        string? Run(string authority) => (string?)validate.Invoke(null, ["microsoft",
+        string? Run(string authority) => ExternalAuthProviderRules.Validate("microsoft",
             new MediaEngine.Contracts.Settings.UpdateExternalAuthProviderRequest
             {
                 Kind = ExternalAuthProviderKinds.OpenIdConnect,
@@ -299,7 +299,7 @@ public sealed class AuthenticationPolicyTests
                 ClientId = "client",
                 Authority = authority,
                 Scopes = ["openid"],
-            }]);
+            });
 
         var error = Run($"https://login.microsoftonline.com/{tenant}/v2.0");
         var ok = Run("https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0");
@@ -338,7 +338,7 @@ public sealed class AuthenticationPolicyTests
 
             await service.UpdateSecretAsync("github", "private-secret", clear: false, CancellationToken.None);
             var loaded = service.LoadWithSecrets();
-            var dto = SettingsEndpoints.ToAuthSettingsDto(loaded, configuration.LoadNetwork(), restartRequired: true);
+            var dto = AuthSettingsMapper.ToDto(loaded, configuration.LoadNetwork(), restartRequired: true);
 
             Assert.Equal("private-secret", loaded.ExternalProviders.Single().ClientSecret);
             Assert.True(dto.ExternalProviders.Single().Configured);

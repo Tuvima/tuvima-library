@@ -201,6 +201,11 @@ internal sealed class CloudBackupSealer : ICloudBackupSealer
         }
 
         // The length comes from the (still unverified) header, but it is bounded above, so this allocation is bounded too.
+        if (sealedBackup.CanSeek && sealedBackup.Length - sealedBackup.Position != (long)plainLength + TagLength)
+        {
+            return CloudBackupOpenResult.Fail(CloudBackupOpenStatus.Damaged);
+        }
+
         var body = new byte[(int)plainLength + TagLength];
         if (!TryReadExactly(sealedBackup, body) || sealedBackup.ReadByte() != -1)
         {
@@ -262,9 +267,22 @@ internal sealed class CloudBackupSealer : ICloudBackupSealer
         BinaryPrimitives.WriteUInt32BigEndian(target.AsSpan(60, 4), (uint)plainLength);
     }
 
+    private static string NormalizePassphrase(string passphrase)
+    {
+        try
+        {
+            return passphrase.Normalize(NormalizationForm.FormKC);
+        }
+        catch (ArgumentException)
+        {
+            // A lone surrogate cannot be normalised; use the text as typed so Open still fails cleanly instead of throwing.
+            return passphrase;
+        }
+    }
+
     private static void DeriveKeys(string passphrase, ReadOnlySpan<byte> salt, int iterations, out byte[] encryptionKey, out byte[] checkKey)
     {
-        var passphraseBytes = Encoding.UTF8.GetBytes(passphrase.Normalize(NormalizationForm.FormKC));
+        var passphraseBytes = Encoding.UTF8.GetBytes(NormalizePassphrase(passphrase));
         var master = new byte[KeyLength];
         try
         {

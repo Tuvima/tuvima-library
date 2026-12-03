@@ -90,13 +90,18 @@ public struct DisplayShelf: Decodable, Identifiable, Sendable {
     public let subtitle: String?
     public let items: [DisplayCard]
     public let seeAllRoute: String?
+    /// True when the Engine cut this row short (Home asked for smaller rows); the rest is read from the shelf route.
+    public let hasMore: Bool?
 
-    public init(key: String, title: String, subtitle: String? = nil, items: [DisplayCard], seeAllRoute: String? = nil) {
+    public init(
+        key: String, title: String, subtitle: String? = nil, items: [DisplayCard], seeAllRoute: String? = nil, hasMore: Bool? = nil
+    ) {
         self.key = key
         self.title = title
         self.subtitle = subtitle
         self.items = items
         self.seeAllRoute = seeAllRoute
+        self.hasMore = hasMore
     }
 }
 

@@ -779,6 +779,26 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task Photos_ArchivingASelectionAsksOnceThenSendsAnArchiveForEveryPickedPhoto()
+    {
+        await UseAsync("desktop", touch: false);
+        var photos = new[] { Photo("one"), Photo("two"), Photo("three") };
+        var handler = RegisterPhotosPage(photos);
+        var cut = Render<ViewPage>();
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("article.view-tile").Count));
+        await SelectAsync(cut, 0);
+        await SelectAsync(cut, 2);
+
+        var host = Render<AppDialogHost>();
+        await ClickToolbarAsync(cut, "Archive");
+        host.WaitForAssertion(() => Assert.Contains("Archive 2 items?", host.Markup, StringComparison.Ordinal));
+        await host.InvokeAsync(() => FooterButton(host, "Archive").Click());
+
+        cut.WaitForAssertion(() => Assert.Equal(2, handler.Archived.Count));
+        Assert.Equal(new[] { photos[0].Id, photos[2].Id }.Order(), handler.Archived.Order());
+    }
+
+    [Fact]
     public async Task Photos_WhenEveryPickedItemIsReadOnlyThereIsNoTrashButtonAndNothingIsSent()
     {
         await UseAsync("desktop", touch: false);
@@ -995,9 +1015,22 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
     {
         public List<Guid> Trashed { get; } = [];
 
+        public List<Guid> Archived { get; } = [];
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.AbsolutePath;
+            if (request.Method == HttpMethod.Post && path.EndsWith("/archive", StringComparison.Ordinal) && path.StartsWith("/view/items/", StringComparison.Ordinal))
+            {
+                var archivedId = Guid.Parse(path["/view/items/".Length..^"/archive".Length]);
+                lock (Archived)
+                {
+                    Archived.Add(archivedId);
+                }
+
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+            }
+
             if (request.Method == HttpMethod.Post && path.EndsWith("/trash", StringComparison.Ordinal) && path.StartsWith("/view/items/", StringComparison.Ordinal))
             {
                 var id = Guid.Parse(path["/view/items/".Length..^"/trash".Length]);

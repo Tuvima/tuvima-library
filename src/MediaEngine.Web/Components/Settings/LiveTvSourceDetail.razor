@@ -1,0 +1,146 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.LiveTv
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient Api
+@inject IAppDialogService Dialogs
+@inject IStringLocalizer<SharedStrings> L
+
+@* One source's own settings: its name, pause, how many streams it allows at once and the refresh schedule (an IPTV source), a refresh now with
+   the plain note about the last one, then its groups and channels. Switches and choices save at once with the saved line; removing a source asks
+   once and takes its channels and guide with it (what was recorded stays). *@
+<div class="live-tv-source-detail" data-live-tv-source-detail>
+    @if (_problem is not null)
+    {
+        <AppAlert Tone="AppUiTone.Warning" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _problem = null; })" data-live-tv-source-problem>@_problem</AppAlert>
+    }
+
+    <div class="live-tv-source-detail__fields">
+        <AppTextField Label="@L["LiveTvSettings_SourceName"].Value" Value="@_name" Immediate="false" MaxLength="80"
+                      ValueChanged="RenameAsync" />
+        @if (Source.Kind == LiveTvSourceKindNames.Iptv)
+        {
+            <AppNumericField Label="@L["LiveTvSettings_StreamsAtOnce"].Value" HelpText="@L["LiveTvSettings_StreamsAtOnceHelp"].Value"
+                             Min="1" Max="16" Value="@Source.StreamsAtOnce" ValueChanged="SetStreamsAsync" />
+            <AppSelect Label="@L["LiveTvSettings_RefreshLabel"].Value" Options="@RefreshOptions"
+                       Value="@Source.RefreshIntervalMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)" ValueChanged="SetRefreshAsync" />
+        }
+    </div>
+
+    <AppSwitchRow Label="@L["LiveTvSettings_SourceActive"].Value" Description="@L["LiveTvSettings_SourceActiveHelp"].Value"
+                  Value="@(Source.Status != "paused")" ValueChanged="SetActiveAsync" />
+    <AppSavedNote @ref="_saved" Text="@L["LiveTvSettings_Saved"].Value" />
+
+    <div class="live-tv-source-detail__refresh">
+        <div class="live-tv-source-detail__refresh-text">
+            <span>@RefreshLine</span>
+            @if (!string.IsNullOrWhiteSpace(Source.LastRefreshNote))
+            {
+                <span class="@(Source.LastRefreshOk == false ? "live-tv-source-detail__warn" : "live-tv-source-detail__muted")" data-live-tv-refresh-note>@Source.LastRefreshNote</span>
+            }
+        </div>
+        <AppButton ButtonStyle="AppButtonStyle.Outlined" Loading="@(_refreshing || Source.RefreshRunning)" Disabled="@(_refreshing || Source.RefreshRunning)"
+                   OnClick="RefreshAsync" data-live-tv-refresh-now>@L["LiveTvSettings_RefreshNow"]</AppButton>
+    </div>
+
+    @if (Source.Kind == LiveTvSourceKindNames.Iptv)
+    {
+        <LiveTvSourceGroups SourceId="@Source.Id" Changed="Changed" />
+    }
+
+    <LiveTvSourceChannels Source="@Source" />
+
+    <div class="live-tv-source-detail__remove">
+        <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Error" OnClick="RemoveAsync" data-live-tv-remove-source>@L["LiveTvSettings_RemoveSource"]</AppButton>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public LiveTvSourceDto Source { get; set; } = default!;
+
+    /// <summary>Raised after a change the sources list should read again.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>Raised after the source was removed.</summary>
+    [Parameter] public EventCallback Removed { get; set; }
+
+    private AppSavedNote? _saved;
+    private string? _problem;
+    private string _name = string.Empty;
+    private bool _refreshing;
+
+    private IReadOnlyList<AppSelectOption> RefreshOptions =>
+        new[] { 0, 60, 1440, 10080 }
+            .Append(Source.RefreshIntervalMinutes)
+            .Distinct()
+            .Order()
+            .Select(minutes => new AppSelectOption(minutes.ToString(System.Globalization.CultureInfo.InvariantCulture), LiveTvText.RefreshEvery(minutes)))
+            .ToList();
+
+    private string RefreshLine => Source.LastGoodRefreshAt is { } at
+        ? string.Format(L["LiveTvSettings_LastRefreshed"].Value, LiveTvText.DayAndTime(at, DateTimeOffset.Now))
+        : L["LiveTvSettings_NeverRefreshed"].Value;
+
+    protected override void OnParametersSet() => _name = Source.Name;
+
+    private Task RenameAsync(string? value)
+    {
+        var name = (value ?? string.Empty).Trim();
+        _name = name.Length == 0 ? Source.Name : name;
+        return name.Length == 0 || name == Source.Name ? Task.CompletedTask : SaveAsync(new UpdateLiveTvSourceRequest { Name = name });
+    }
+
+    private Task SetStreamsAsync(int value) => SaveAsync(new UpdateLiveTvSourceRequest { StreamsAtOnce = Math.Clamp(value, 1, 16) });
+
+    private Task SetRefreshAsync(string? value) =>
+        int.TryParse(value, out var minutes) ? SaveAsync(new UpdateLiveTvSourceRequest { RefreshIntervalMinutes = minutes }) : Task.CompletedTask;
+
+    private Task SetActiveAsync(bool active) => SaveAsync(new UpdateLiveTvSourceRequest { Status = active ? "active" : "paused" });
+
+    private async Task SaveAsync(UpdateLiveTvSourceRequest request)
+    {
+        var outcome = await Api.UpdateLiveTvSourceAsync(Source.Id, request);
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        _problem = null;
+        _saved?.Show();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        _refreshing = true;
+        var outcome = await Api.RefreshLiveTvSourceAsync(Source.Id);
+        _refreshing = false;
+        _problem = outcome.IsOk ? null : outcome.Message;
+        await Changed.InvokeAsync();
+    }
+
+    private async Task RemoveAsync()
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            string.Format(L["LiveTvSettings_RemoveTitle"].Value, Source.Name),
+            L["LiveTvSettings_RemoveMessage"].Value,
+            yesText: L["LiveTvSettings_RemoveYes"].Value,
+            cancelText: L["LiveTvSettings_RemoveKeep"].Value,
+            options: AppDialogOptions.DestructiveConfirm);
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        var outcome = await Api.DeleteLiveTvSourceAsync(Source.Id);
+        if (!outcome.IsOk)
+        {
+            _problem = outcome.Message;
+            return;
+        }
+
+        await Removed.InvokeAsync();
+    }
+}

@@ -1,0 +1,87 @@
+<title>Tuvima Cloud backup mockups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: screen picker on top, one setup window at a time (sidebar of steps + stage). Dark-first, Tuvima tokens. */
+:root{--bg:#070A12;--shell:#0B1020;--surf:#111827;--raise:#151E2F;--hover:#1A2438;--line:rgba(148,163,184,.16);--strong:rgba(182,194,214,.46);--tx:#F5F7FB;--tx2:#B6C2D6;--mut:#94A3B8;--acc:#8852FC;--accsoft:rgba(136,82,252,.16);--ok:#4ADE80;--oksoft:rgba(74,222,128,.13);--warn:#E6B450;--warnsoft:rgba(230,180,80,.14);--err:#F87171;--errsoft:rgba(248,113,113,.13);--info:#38BDF8;--infosoft:rgba(56,189,248,.13);color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#F3F5F9;--shell:#E9EDF4;--surf:#FFFFFF;--raise:#F6F8FB;--hover:#EDF1F7;--line:rgba(30,41,59,.16);--strong:rgba(30,41,59,.5);--tx:#0F172A;--tx2:#334155;--mut:#64748B;--accsoft:rgba(136,82,252,.12);--ok:#15803D;--oksoft:rgba(21,128,61,.1);--warn:#A16207;--warnsoft:rgba(161,98,7,.1);--err:#B91C1C;--errsoft:rgba(185,28,28,.08);--info:#0369A1;--infosoft:rgba(3,105,161,.09);color-scheme:light}}
+:root[data-theme="light"]{--bg:#F3F5F9;--shell:#E9EDF4;--surf:#FFFFFF;--raise:#F6F8FB;--hover:#EDF1F7;--line:rgba(30,41,59,.16);--strong:rgba(30,41,59,.5);--tx:#0F172A;--tx2:#334155;--mut:#64748B;--accsoft:rgba(136,82,252,.12);--ok:#15803D;--oksoft:rgba(21,128,61,.1);--warn:#A16207;--warnsoft:rgba(161,98,7,.1);--err:#B91C1C;--errsoft:rgba(185,28,28,.08);--info:#0369A1;--infosoft:rgba(3,105,161,.09);color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 "Inter","Segoe UI",system-ui,sans-serif;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1180px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}.lead{color:var(--mut);margin:0 0 14px;max-width:760px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pick button{font:inherit;color:var(--tx2);background:var(--surf);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+.pick button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.pick button:focus-visible,.btn:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.note{color:var(--mut);font-size:13px;max-width:820px;margin:10px 0 0}
+.win{background:var(--shell);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:grid;grid-template-columns:230px 1fr;min-height:600px}
+.steps{background:var(--surf);border-right:1px solid var(--line);padding:18px 12px}
+.brand{font-weight:700;letter-spacing:.02em;margin:0 8px 16px;display:flex;gap:8px;align-items:center}
+.logo{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--acc),var(--info))}
+.st{display:flex;gap:10px;padding:8px 10px;border-radius:6px;color:var(--mut)}.st .n{width:20px;text-align:center}
+.st.done{color:var(--tx2)}.st.done .n{color:var(--ok)}.st.cur{background:var(--accsoft);color:var(--tx);box-shadow:inset 0 0 0 1px rgba(136,82,252,.42)}
+.st em{margin-left:auto;font-style:normal;font-size:11px;color:var(--mut)}
+.stage{padding:26px 34px;display:flex;flex-direction:column;min-width:0}
+.body{flex:1}
+.head{display:flex;gap:12px;align-items:center;margin-bottom:16px}.head h2{margin:0;font-size:20px}.head p{margin:2px 0 0;color:var(--mut)}
+.ico{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--accsoft);color:var(--acc);font-weight:700;font-size:13px}
+.ico.watch{background:var(--infosoft);color:var(--info)}.ico.listen{background:var(--oksoft);color:var(--ok)}.ico.read{background:var(--warnsoft);color:var(--warn)}.ico.view{background:var(--errsoft);color:var(--err)}.ico.vault{background:var(--raise);color:var(--tx2);border:1px solid var(--strong)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:22px;padding-top:14px}.foot .r{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:inherit;border-radius:7px;padding:7px 16px;border:1px solid var(--strong);background:transparent;color:var(--tx);cursor:pointer}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.q{border-color:transparent;color:var(--mut)}.btn.dis{opacity:.45;cursor:not-allowed}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:2px 9px;border-radius:5px;font-size:12px;border:1px solid var(--line);color:var(--mut)}
+.chip.ok{background:var(--oksoft);color:var(--ok);border-color:transparent}.chip.warn{background:var(--warnsoft);color:var(--warn);border-color:transparent}.chip.err{background:var(--errsoft);color:var(--err);border-color:transparent}.chip.info{background:var(--infosoft);color:var(--info);border-color:transparent}.chip.acc{background:var(--accsoft);color:var(--acc);border-color:transparent}
+.panel{background:var(--surf);border:1px solid var(--line);border-radius:9px;padding:14px}
+.field{margin-bottom:14px}.field label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px}.box{background:var(--raise);border:1px solid var(--line);border-radius:7px;padding:8px 11px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.alert{border-radius:8px;padding:9px 12px;font-size:13px;display:flex;gap:9px;margin-bottom:12px}.alert.warn{background:var(--warnsoft);color:var(--warn)}.alert.err{background:var(--errsoft);color:var(--err)}.alert.ok{background:var(--oksoft);color:var(--ok)}.alert.info{background:var(--infosoft);color:var(--info)}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.trow{display:grid;grid-template-columns:34px 1fr 120px 130px;gap:12px;align-items:center;padding:10px 12px;background:var(--surf);border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.trow small,.lrow small{display:block;color:var(--mut)}
+table.lib{width:100%;border-collapse:collapse;background:var(--surf);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+table.lib th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:9px 12px;border-bottom:1px solid var(--line)}
+table.lib td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}table.lib tr:last-child td{border:0}
+.cell{display:flex;gap:10px;align-items:center}
+.tablewrap{overflow-x:auto}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;justify-items:stretch}@media (max-width:860px){.tiles{grid-template-columns:1fr}}
+.tile{background:var(--surf);border:1px solid var(--line);border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:138px}
+.tile .logo2{height:30px;width:60px;border-radius:6px;background:var(--raise);border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--mut)}
+.tile .push{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.sec{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:14px 0 8px}
+.dlgback{background:rgba(0,0,0,.45);border-radius:10px;padding:28px;display:grid;place-items:center}
+.dlg{background:var(--raise);border:1px solid var(--strong);border-radius:12px;padding:20px;width:min(460px,100%)}
+.dlg.wide{width:min(560px,100%)}
+.picker{border:1px solid var(--line);border-radius:8px;background:var(--surf)}
+.crumb{padding:8px 11px;border-bottom:1px solid var(--line);color:var(--tx2);font-size:13px}
+.plist{max-height:236px;overflow:auto}.plist div{padding:7px 11px;display:flex;gap:8px;border-bottom:1px solid var(--line)}.plist div.sel{background:var(--accsoft)}
+.type{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.type div{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;gap:9px;align-items:center;background:var(--surf)}.type div.sel{border-color:var(--acc);background:var(--accsoft)}
+.intro{min-height:600px;display:grid;place-items:center;text-align:center;padding:30px;background:radial-gradient(60% 60% at 50% 38%,rgba(136,82,252,.28),transparent 70%),var(--shell)}
+.intro .anim{width:120px;height:120px;border-radius:30px;margin:0 auto 18px;background:linear-gradient(135deg,var(--acc),var(--info));opacity:.92}
+@media (prefers-reduced-motion:no-preference){.intro .anim{animation:pulse 3.2s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.06);opacity:1}}}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:left;margin:20px auto;max-width:760px}
+.mk{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--warn);color:#1F1303;font:700 11px/1 system-ui;margin-left:6px;vertical-align:middle}.notes{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px;max-width:860px}.notes li{display:flex;gap:10px;color:var(--tx2);font-size:13.5px}.notes .mk{margin:2px 0 0;flex:none}.cap{color:var(--mut);font-size:13px;margin:10px 0 0}
+@media (max-width:860px){.win{grid-template-columns:1fr}.steps{display:flex;gap:4px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.brand{display:none}.st{white-space:nowrap}.two,.three,.type{grid-template-columns:1fr}.stage{padding:20px 16px}.trow{grid-template-columns:30px 1fr}.trow .c3,.trow .c4{grid-column:2}}
+</style>
+<div class="wrap">
+<h1>Tuvima Cloud backup: setup Restore and Settings</h1>
+<p class="lead">Restore on the setup screen offers two options, From a local backup and From Tuvima Cloud. Numbers in the circles match the notes under each screen.</p>
+<div class="pick" id="pick"></div><div id="stage"></div><p class="note" id="notes"></p></div>
+<style>.mk{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;font-weight:700;margin-right:6px}
+.cardrow{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:760px;margin:0 auto}@media(max-width:700px){.cardrow{grid-template-columns:1fr}}
+.opt{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.opt.sel{border-color:var(--acc);background:var(--accsoft)}
+.center{max-width:760px;margin:0 auto}.bk{display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:center;padding:10px 12px;background:var(--surf);border:1px solid var(--line);border-radius:8px;margin-bottom:6px}.bk.sel{border-color:var(--acc);background:var(--accsoft)}
+.bk small{color:var(--mut);display:block}</style>
+<script>
+const S={
+intro:{t:'1 Welcome',n:['Get started opens the seven setup steps.','One Restore button replaces "Restore a backup instead". It opens the two-option screen next.'],h:()=>`<div class="win" style="grid-template-columns:1fr"><div class="intro"><div><div style="letter-spacing:.22em;color:var(--tx2);font-size:12px;margin-bottom:6px">TUVIMA LIBRARY</div><h2 style="font-size:34px;margin:0 0 18px">One Library. Every Story.</h2><button class="btn p">Get started</button> <button class="btn q"><span class="mk">2</span>Restore</button></div></div></div>`},
+choose:{t:'2 Restore: two options',n:['Both options are always shown.','From a local backup: the existing flow with the file picker, unchanged.','From Tuvima Cloud: sign in with Tuvima ID, pick a backup, type the passphrase. Needs a Trove plan.'],h:()=>`<div class="win" style="grid-template-columns:1fr"><div class="stage"><div class="head"><span class="ico">R</span><div><h2>Restore</h2><p>Bring back your settings, people and progress on this new Library.</p></div></div><div class="cardrow"><div class="opt"><b><span class="mk">1</span>From a local backup</b><span style="color:var(--mut)">Choose a backup file from this computer or a folder you can reach.</span><div style="margin-top:auto"><button class="btn">Choose file</button></div></div><div class="opt"><b><span class="mk">2</span>From Tuvima Cloud</b><span style="color:var(--mut)">Sign in with your Tuvima ID and pick a sealed backup. Needs a Trove plan.</span><div style="margin-top:auto"><button class="btn p">Sign in with Tuvima ID</button></div></div></div><div class="foot"><button class="btn q">Back</button><span></span></div></div></div>`},
+list:{t:'3 Cloud: pick and open',n:['Up to 5 backups, newest first, showing date and size only. Tuvima cannot see inside.','The passphrase opens the sealed backup on this computer.','Restore stays disabled until a backup is picked and a passphrase is typed. A wrong passphrase changes nothing.'],h:()=>`<div class="win" style="grid-template-columns:1fr"><div class="stage"><div class="head"><span class="ico">R</span><div><h2>Restore from Tuvima Cloud</h2><p>Signed in as your Tuvima ID.</p></div></div><div class="center"><div class="sec"><span class="mk">1</span>Choose a backup</div><div class="bk sel"><span>●</span><div>Dec 2, 2026, 3:12 PM<small>Automatic weekly</small></div><span style="color:var(--mut)">2.4 MB</span></div><div class="bk"><span>○</span><div>Nov 25, 2026<small>Automatic weekly</small></div><span style="color:var(--mut)">2.3 MB</span></div><div class="bk"><span>○</span><div>Nov 18, 2026<small>Back up now</small></div><span style="color:var(--mut)">2.3 MB</span></div><div class="field" style="margin-top:14px"><label><span class="mk">2</span>Your passphrase</label><div class="box">••••••••••••</div></div><div class="foot"><button class="btn q">Back</button><div class="r"><span class="mk">3</span><button class="btn p">Restore</button></div></div></div></div></div>`},
+wrong:{t:'4 Wrong passphrase',n:['A plain message, nothing changes, try again. Tries are slowed after several misses.','No reset link: Tuvima cannot read the backup, so it cannot reset the passphrase.'],h:()=>`<div class="win" style="grid-template-columns:1fr"><div class="stage"><div class="head"><span class="ico">R</span><div><h2>Restore from Tuvima Cloud</h2></div></div><div class="center"><div class="alert err"><span class="mk">1</span>That passphrase didn't open this backup. Try again.</div><div class="field"><label>Your passphrase</label><div class="box">••••••••</div></div><p style="color:var(--mut)"><span class="mk">2</span>Forgot it? Tuvima can't recover it, because it never could read the backup.</p><div class="foot"><button class="btn q">Back</button><button class="btn p">Restore</button></div></div></div></div>`},
+noplan:{t:'5 No plan or no backups',n:['Tuvima Cloud is still shown in the choice; picking it explains plainly.','The local option stays one click away.'],h:()=>`<div class="win" style="grid-template-columns:1fr"><div class="stage"><div class="head"><span class="ico">R</span><div><h2>Restore from Tuvima Cloud</h2></div></div><div class="center"><div class="alert warn"><span class="mk">1</span>We couldn't find a Tuvima Cloud backup for this Tuvima ID. Cloud backup is part of a Trove plan and needs a backup made from your earlier Library.</div><div class="foot"><span></span><button class="btn p"><span class="mk">2</span>Use a local backup instead</button></div></div></div></div>`},
+settings:{t:'6 Settings > Backup',n:['A destination card. Off until the owner turns it on and sets a passphrase.','One plain line says lost passphrases can not be recovered. The person confirms it once.','Automatic weekly, the last 5 kept, plus Back up now.'],h:()=>`<div class="win" style="grid-template-columns:1fr"><div class="stage"><div class="head"><span class="ico">B</span><div><h2>Backup</h2><p>Destinations for your Library's backups.</p></div></div><div class="center"><div class="panel"><div class="cell" style="justify-content:space-between"><b>Tuvima Cloud</b><span class="chip ok">On</span></div><p style="color:var(--mut);margin:8px 0">Sealed on this computer with your passphrase, then stored with Tuvima. Tuvima can't read it.</p><div class="alert warn"><span class="mk">2</span>If you forget your passphrase, this backup can't be opened. Tuvima can't reset it.</div><div class="sec"><span class="mk">3</span>Last backup</div><div class="cell" style="justify-content:space-between"><span>Dec 2, 2026, 3:12 PM &middot; 2.4 MB &middot; 5 kept</span><div class="r" style="display:flex;gap:8px"><button class="btn">Change passphrase</button><button class="btn p">Back up now</button></div></div></div><p class="note"><span class="mk">1</span>Needs a Trove plan. Weekly automatic backups.</p></div></div></div>`}};
+const pick=document.getElementById('pick'),stage=document.getElementById('stage'),notes=document.getElementById('notes');
+function show(k){stage.innerHTML=S[k].h();notes.innerHTML=S[k].n.map((x,i)=>'<span class="mk">'+(i+1)+'</span>'+x).join('<br>');[...pick.children].forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k))}
+Object.keys(S).forEach(k=>{const b=document.createElement('button');b.dataset.k=k;b.textContent=S[k].t;b.onclick=()=>show(k);pick.appendChild(b)});show('intro');
+</script>

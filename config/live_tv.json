@@ -1,0 +1,43 @@
+{
+  "_comment": "How Live TV sources are found, refreshed and kept. Sizes are bytes, times are as named. A playlist with at least big_playlist_channel_threshold channels starts with every group hidden. refresh_intervals_minutes lists the schedules a person may choose (0 = only when asked, 60 = hourly, 1440 = every night, 10080 = weekly).",
+
+  "discovery_timeout_ms": 2500,
+  "request_timeout_seconds": 60,
+  "max_playlist_bytes": 104857600,
+  "max_guide_bytes": 536870912,
+  "max_channels_per_source": 100000,
+  "big_playlist_channel_threshold": 500,
+  "refresh_intervals_minutes": [0, 60, 1440, 10080],
+  "scheduler_tick_seconds": 60,
+  "failed_refresh_retry_minutes": 30,
+  "max_streams_limit": 50,
+  "missing_channel_retention_days": 30,
+  "guide_past_hours": 3,
+  "guide_future_days": 14,
+
+  "_comment_live": "Live viewing. live_segment_seconds is the length of each piece of the stream. live_buffer_minutes is how far back a viewer can rewind (back to when they tuned in, at most this long). A stream nobody has asked about for live_idle_minutes ends and frees its tuner.",
+  "live_segment_seconds": 4,
+  "live_buffer_minutes": 120,
+  "live_idle_minutes": 30,
+  "live_start_timeout_seconds": 30,
+  "live_probe_timeout_seconds": 15,
+
+  "_comment_recording": "Recording. New recordings pause while the recordings drive has less than recording_low_space_gigabytes free, and a running one stops (keeping what it has) below recording_stop_space_gigabytes; nothing recorded is ever deleted to make room. Padding limits are minutes. A recording whose stream drops reconnects up to recording_max_reconnects times. A file under recording_min_file_bytes counts as failed.",
+  "recording_tick_seconds": 15,
+  "recording_low_space_gigabytes": 10,
+  "recording_stop_space_gigabytes": 2,
+  "recording_max_padding_minutes": 180,
+  "record_now_default_minutes": 60,
+  "recording_max_reconnects": 5,
+  "recording_reconnect_seconds": 3,
+  "recording_min_file_bytes": 1048576,
+  "recording_rule_horizon_days": 7,
+  "max_recording_rules": 200,
+
+  "_comment_usb": "The USB tuners Library supports, per operating system, by name and USB vendor and product id (four hex digits each). A USB tuner needs a driver and operating system support, so only a listed model is ever offered. The list is empty until Shy agrees which models are supported.",
+  "usb_tuners": {
+    "windows": [],
+    "linux": [],
+    "macos": []
+  }
+}

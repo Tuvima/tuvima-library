@@ -1,4 +1,5 @@
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Playback;

@@ -364,6 +364,8 @@ else
                     </section>
                 }
                 <AppPager Total="@visible.Count" PageSize="@PageSize" Page="@_page" Noun="plugins" PageChanged="@(page => _page = page)" />
+                @* Restore official plugins lives here, at the foot of the list (spec system-tools-tab D3, amends Plugins v5 D57). *@
+                <RestoreOfficialPluginsRow />
             }
         }
     </div>;
@@ -453,7 +455,7 @@ else
                         }
                         else if (missing is not null)
                         {
-                            <AppButton Label="Open Tools & requirements" Href="/settings/tools" Size="AppControlSize.Compact" />
+                            <AppButton Label="Open Tools & requirements" Href="@SettingsNav.ToolsRoute" Size="AppControlSize.Compact" />
                         }
                         <AppButton Label="Check again" StartIcon="@AppMaterialIcons.Outlined.Refresh" Size="AppControlSize.Compact" OnClick="@(() => CheckHealthAsync(plugin))" />
                     </AppActionBar>

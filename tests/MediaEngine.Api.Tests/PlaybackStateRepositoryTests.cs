@@ -55,14 +55,14 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
 
         var first = await repository.QueueEncodeJobAsync(
             assetId,
-            "mobile-standard",
+            "mobile",
             "same-source",
             null,
             firstProfile,
             firstDevice);
         var second = await repository.QueueEncodeJobAsync(
             assetId,
-            "mobile-standard",
+            "mobile",
             "same-source",
             null,
             secondProfile,
@@ -85,8 +85,8 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
         var secondProfile = Guid.NewGuid();
         var secondDevice = Guid.NewGuid();
 
-        await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "same-source", null, firstProfile, firstDevice);
-        await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "same-source", null, secondProfile, secondDevice);
+        await repository.QueueEncodeJobAsync(assetId, "mobile", "same-source", null, firstProfile, firstDevice);
+        await repository.QueueEncodeJobAsync(assetId, "mobile", "same-source", null, secondProfile, secondDevice);
 
         var firstLease = Assert.IsType<LeasedEncodeJob>(await repository.LeaseNextEncodeJobAsync());
         await repository.CompleteEncodeJobAsync(firstLease, _dbPath + ".first.media", "First", "mp4", "h264", "aac", 1280, 720, 2500);
@@ -109,7 +109,7 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
         var profile = Guid.NewGuid();
         var device = Guid.NewGuid();
         var expiresAt = DateTimeOffset.UtcNow.AddDays(30);
-        await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profile, device);
+        await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profile, device);
         var lease = Assert.IsType<LeasedEncodeJob>(await repository.LeaseNextEncodeJobAsync());
 
         await repository.CompleteEncodeJobAsync(lease, _dbPath + ".expiring.media", "Phone", "mp4", "h264", "aac", 1280, 720, 2500, expiresAt);
@@ -143,7 +143,7 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
 
     private async Task<Guid> CompleteVariantAsync(PlaybackStateRepository repository, Guid assetId, string source, DateTimeOffset? expiresAt)
     {
-        await repository.QueueEncodeJobAsync(assetId, "mobile-standard", source, null, Guid.NewGuid(), Guid.NewGuid());
+        await repository.QueueEncodeJobAsync(assetId, "mobile", source, null, Guid.NewGuid(), Guid.NewGuid());
         var lease = Assert.IsType<LeasedEncodeJob>(await repository.LeaseNextEncodeJobAsync());
         await repository.CompleteEncodeJobAsync(lease, $"{_dbPath}.{source}.media", source, "mp4", "h264", "aac", 1280, 720, 2500, expiresAt);
         using var conn = _db.CreateConnection();
@@ -155,7 +155,7 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
     {
         var assetId = await CreateAssetAsync();
         var repository = new PlaybackStateRepository(_db);
-        var job = await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null);
+        var job = await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null);
         using var conn = _db.CreateConnection();
         await conn.ExecuteAsync("UPDATE encode_jobs SET output_path = @path WHERE id = @id", new { path = @"C:\server\private\download.mp4", id = job.Id });
         var returned = Assert.Single(await repository.ListEncodeJobsAsync());
@@ -212,11 +212,11 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
         var repository = new PlaybackStateRepository(_db);
         var profile = Guid.NewGuid();
         var device = Guid.NewGuid();
-        var first = await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profile, device);
+        var first = await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profile, device);
         var lease = Assert.IsType<LeasedEncodeJob>(await repository.LeaseNextEncodeJobAsync());
         await repository.CompleteEncodeJobAsync(lease, _dbPath + ".again.media", "Phone", "mp4", "h264", "aac", 1280, 720, 2500, DateTimeOffset.UtcNow.AddDays(30));
         // While the variant is current, asking again returns the finished job.
-        Assert.Equal(first.Id, (await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profile, device)).Id);
+        Assert.Equal(first.Id, (await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profile, device)).Id);
         var expired = Assert.Single(await repository.ListOfflineVariantsAsync(assetId, "source", profile, device));
 
         // It expires, and no cleanup pass has run (or cleanup is off): asking again prepares it afresh, not the old job.
@@ -227,7 +227,7 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
                 new { id = expired.Id, past = DateTimeOffset.UtcNow.AddSeconds(-1).ToString("O") });
         }
 
-        var second = await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profile, device);
+        var second = await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profile, device);
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal(EncodeJobStatuses.Queued, second.Status);
         var newLease = Assert.IsType<LeasedEncodeJob>(await repository.LeaseNextEncodeJobAsync());
@@ -244,7 +244,7 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
         var repository = new PlaybackStateRepository(_db);
         var profile = Guid.NewGuid();
         var device = Guid.NewGuid();
-        await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profile, device);
+        await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profile, device);
         var lease = Assert.IsType<LeasedEncodeJob>(await repository.LeaseNextEncodeJobAsync());
         await repository.CompleteEncodeJobAsync(lease, _dbPath + ".live.media", "Phone", "mp4", "h264", "aac", 1280, 720, 2500, DateTimeOffset.UtcNow.AddDays(1));
         var variant = Assert.Single(await repository.ListOfflineVariantsAsync(assetId, "source", profile, device));
@@ -284,7 +284,7 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
         conn.Execute(
             """
             INSERT INTO offline_variants (id, asset_id, profile_key, source_hash, display_name, status, output_path, created_at, expires_at)
-            VALUES (@id, @assetId, 'mobile-small', 'source', 'Phone', 'ready', @outputPath, @now, @expires);
+            VALUES (@id, @assetId, 'mobile', 'source', 'Phone', 'ready', @outputPath, @now, @expires);
             """,
             new { id, assetId, outputPath, now = DateTimeOffset.UtcNow.ToString("O"), expires = expiresAt.ToString("O") });
         return id;
@@ -297,13 +297,13 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
         var repository = new PlaybackStateRepository(_db);
         var profile = Guid.NewGuid();
         var device = Guid.NewGuid();
-        var first = await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profile, device);
+        var first = await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profile, device);
         var lease = Assert.IsType<LeasedEncodeJob>(await repository.LeaseNextEncodeJobAsync());
         await repository.CompleteEncodeJobAsync(lease, _dbPath + ".removed.media", "Phone", "mp4", "h264", "aac", 1280, 720, 2500, DateTimeOffset.UtcNow.AddMinutes(-1));
 
         await repository.DeleteOfflineVariantAsync(Assert.Single(await repository.ListExpiredOfflineVariantsAsync(DateTimeOffset.UtcNow)).Id);
 
-        Assert.NotEqual(first.Id, (await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profile, device)).Id);
+        Assert.NotEqual(first.Id, (await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profile, device)).Id);
     }
 
     [Fact]
@@ -316,8 +316,8 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
         var profileB = Guid.NewGuid();
         var deviceA = Guid.NewGuid();
         var deviceB = Guid.NewGuid();
-        var jobA = await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profileA, deviceA);
-        var jobB = await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profileB, deviceB);
+        var jobA = await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profileA, deviceA);
+        var jobB = await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profileB, deviceB);
         // The old layout let two people's jobs for the same asset and profile key write one path.
         foreach (var _ in new[] { 0, 1 })
         {
@@ -331,7 +331,7 @@ public sealed class PlaybackStateRepositoryTests : IDisposable
 
         using var conn = _db.CreateConnection();
         Assert.Equal(new[] { jobB.Id }, (await conn.QueryAsync<Guid>("SELECT id FROM encode_jobs WHERE status = 'complete';")).ToArray());
-        Assert.Equal(jobB.Id, (await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profileB, deviceB)).Id);
-        Assert.NotEqual(jobA.Id, (await repository.QueueEncodeJobAsync(assetId, "mobile-standard", "source", null, profileA, deviceA)).Id);
+        Assert.Equal(jobB.Id, (await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profileB, deviceB)).Id);
+        Assert.NotEqual(jobA.Id, (await repository.QueueEncodeJobAsync(assetId, "mobile", "source", null, profileA, deviceA)).Id);
     }
 }

@@ -6,9 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Cronos: configurable cron scheduling for background services. -->
-    <PackageReference Include="Cronos" />
-    <PackageReference Include="Wasmtime" />
     <!-- Swashbuckle 7.x: intentionally pinned — see Directory.Packages.props for rationale. -->
     <PackageReference Include="Swashbuckle.AspNetCore" />
     <!-- Serilog: structured logging with rolling file sinks for headless Engine operation. -->
@@ -16,7 +13,6 @@
     <PackageReference Include="Serilog.Sinks.File" />
     <!-- Polly: standard resilience (retry, circuit-breaker, timeout) for all external HTTP calls. -->
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" />
     <!-- Windows Service: integrates with SCM when running as installed service. No-op elsewhere. -->
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
     <!-- Tuvima.Wikidata.AspNetCore: DI registration extension for WikidataReconciler.
@@ -48,19 +44,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The Library's ExifTool configuration (the XMP-tuvima tags). The config folder's copy wins; this one is used when that folder predates it. -->
-    <EmbeddedResource Include="..\..\config\exiftool\tuvima.config" LogicalName="MediaEngine.Api.exiftool.tuvima.config" />
-    <!-- The editor's numbers and per-kind rules (universal editor v5 D34). The config folder's copy wins; this one is used when that folder predates it. -->
-    <EmbeddedResource Include="..\..\config\editor.json" LogicalName="MediaEngine.Api.editor.json" />
-    <!-- The Match tab's Wikidata side: result count, year tolerance and the Wikidata classes that are an item itself or its parent (universal editor v5 D34). Same rule as above. -->
-    <EmbeddedResource Include="..\..\config\wikidata_match.json" LogicalName="MediaEngine.Api.wikidata_match.json" />
     <!-- The providers that ship with the Library, kept so a missing or unreadable provider file can be put back at start-up (Plugins screens v4 D37). -->
     <EmbeddedResource Include="..\..\config\providers\*.json" LogicalName="MediaEngine.Api.shipped-providers.%(Filename)%(Extension)" />
     <!-- The settings of the Local AI feature plugins, kept as JSON beside their code (Plugins screens v5 D51, D58). -->
     <EmbeddedResource Include="Services\Plugins\AiFeatures\*.settings.json" LogicalName="shipped-plugin-settings.%(Filename)%(Extension)" />
-    <!-- The published schema files the Plugin file check measures a plugin's JSON against (Plugins and Integrations screens v5 D55). -->
-    <EmbeddedResource Include="..\..\config\schemas\plugins\*.json" LogicalName="MediaEngine.Api.plugin-schemas.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\config\schemas\providers\provider.schema.json" LogicalName="MediaEngine.Api.plugin-schemas.provider.schema.json" />
     <!-- The notification channel types people can add from Settings > Notifications: one small JSON file per type (notifications and delivery spec WP2, WP3). -->
     <EmbeddedResource Include="Services\Notifications\ChannelTypes\*.json" LogicalName="MediaEngine.Api.notification-channel-types.%(Filename)%(Extension)" />
   </ItemGroup>

@@ -353,11 +353,11 @@ final class PlaybackCoordinator: ObservableObject {
         let address = ClientRoutes.clientPath(path)
         let url = try await api.absoluteURL(path: address)
         var options: [String: Any] = [:]
-        // A converted (HLS) stream carries its own short-lived grant in its address; a direct one needs this device's token.
-        if answer.recommendedDelivery == "direct-stream" {
-            let request = try await api.authorizedRequest(path: address)
-            options["AVURLAssetHTTPHeaderFieldsKey"] = request.allHTTPHeaderFields ?? [:]
-        }
+        // Both the file as it is and a converted (HLS) stream need this device's token: the Dashboard refuses an app's
+        // stream request without one, even for an address that carries its own grant. `authorizedRequest` adds it only
+        // for the person's own server.
+        let request = try await api.authorizedRequest(path: address)
+        options["AVURLAssetHTTPHeaderFieldsKey"] = request.allHTTPHeaderFields ?? [:]
         return AVPlayerItem(asset: AVURLAsset(url: url, options: options))
     }
 

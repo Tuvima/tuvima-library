@@ -267,11 +267,16 @@ class TuvimaClient(
     suspend fun details(entityType: String, id: String): JSONObject =
         requestJson("GET", "/api/v1/details/${encode(entityType)}/${encode(id)}")
 
+    /**
+     * `start=0` asks for a converted stream that begins at the start of the film. Without it the Engine begins the stream at the
+     * resume point (the Dashboard adds that point back; the apps do not), and the app's own jump to the resume point then lands twice
+     * as far in, or past the end (issue 1509). The app jumps to the resume point itself.
+     */
     suspend fun playbackManifest(assetId: String, connectionPath: String): PlaybackManifest =
         parseManifest(
             requestJson(
                 "GET",
-                "/api/v1/playback/${encode(assetId)}/manifest?connectionPath=${encode(connectionPath)}",
+                "/api/v1/playback/${encode(assetId)}/manifest?connectionPath=${encode(connectionPath)}&start=0",
             ),
         )
 
@@ -326,6 +331,7 @@ class TuvimaClient(
             sourceExtension = json.optionalString("sourceExtension")?.takeIf(String::isNotBlank),
             conversionReason = json.optionalString("conversionReason")?.takeIf(String::isNotBlank),
             mediaType = json.optionalString("mediaType"),
+            videoFacts = parsePlaybackTechnical(json),
         )
     }
 
@@ -413,12 +419,16 @@ class TuvimaClient(
     suspend fun replaceQueue(payload: JSONObject): JSONObject =
         requestJson("POST", "/api/v1/player/queue/replace", payload)
 
-    suspend fun requestOfflineVariant(assetId: String, profileKey: String = "mobile-standard"): JSONObject =
+    suspend fun requestOfflineVariant(assetId: String, profileKey: String = OfflineLogic.QUALITY_MOBILE): JSONObject =
         requestJson(
             "POST",
             "/api/v1/playback/${encode(assetId)}/encode",
             JSONObject().put("profileKey", profileKey),
         )
+
+    /** A film's smaller copies and where each stands, for the Download sheet. */
+    suspend fun filmVersions(workId: String): FilmVersions =
+        parseFilmVersions(requestJson("GET", ClientRoutes.filmVersions(workId)))
 
     suspend fun encodeJobs(): JSONArray = requestArray("GET", "/api/v1/playback/encode/jobs")
 
@@ -497,9 +507,13 @@ class TuvimaClient(
 
     // ---- App screens: Home, Libraries, Details, View, Collections, profiles (all under /api/v1) ----
 
-    /** The Home shelves without the full catalogue, which a phone does not need. */
-    suspend fun homeShelves(): DisplayPage =
-        parseDisplayPage(requestJson("GET", ClientRoutes.home(includeCatalog = false)))
+    /** The Home shelves without the full catalogue, which a phone does not need; [limit] asks for smaller rows (a television). */
+    suspend fun homeShelves(limit: Int? = null): DisplayPage =
+        parseDisplayPage(requestJson("GET", ClientRoutes.home(includeCatalog = false, limit = limit)))
+
+    /** The next page of one Home row that came back with `hasMore` (spec tv-speed-and-remote-navigation D7). */
+    suspend fun homeShelfPage(key: String, offset: Int, limit: Int): DisplayShelfPage =
+        parseDisplayShelfPage(requestJson("GET", ClientRoutes.homeShelfPage(key, offset, limit)), ::absolute)
 
     /** Home's shelves and its hero slides from one read. */
     suspend fun homeContent(): HomeContent {

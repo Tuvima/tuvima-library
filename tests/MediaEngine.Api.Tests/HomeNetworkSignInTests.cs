@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -153,7 +154,7 @@ public sealed class HomeNetworkSignInTests : IDisposable
         Assert.DoesNotContain("development:localhost", handler, StringComparison.Ordinal);
         Assert.DoesNotContain("RemoteIpAddress", handler, StringComparison.Ordinal);
 
-        foreach (var folder in new[] { "MediaEngine.Api", "MediaEngine.Domain", "MediaEngine.Contracts", "MediaEngine.Web" })
+        foreach (var folder in new[] { "MediaEngine.Api", "MediaEngine.Application", "MediaEngine.Domain", "MediaEngine.Contracts", "MediaEngine.Web" })
         {
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", folder), "*.*", SearchOption.AllDirectories)
                          .Where(path => path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".razor", StringComparison.Ordinal))

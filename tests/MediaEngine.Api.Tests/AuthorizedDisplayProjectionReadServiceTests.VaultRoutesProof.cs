@@ -2,6 +2,8 @@ using System.Reflection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Settings;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

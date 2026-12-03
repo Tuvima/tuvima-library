@@ -1,0 +1,722 @@
+# The plugin kit's public surface: every public type of the assembly plugin programs reference, with its public and protected members.
+# Moving the plugin host services must leave this file unchanged (health pass WP27). Accept an intended change by copying the .received file over this one.
+assembly MediaEngine.Plugins
+# 718 lines, sha256 F01DF443097497BF432A0CE8C67E195B025D613A18505C594F8D9E4DAA3B844B
+interface MediaEngine.Plugins.IPlaybackSegmentDetector implements MediaEngine.Plugins.IPluginCapability
+  abstract System.Boolean CanAnalyze(MediaEngine.Plugins.PluginMediaAssetContext asset, MediaEngine.Plugins.IPluginExecutionContext context)
+  abstract System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginPlaybackSegment>> AnalyzeAsync(MediaEngine.Plugins.PluginMediaAssetContext asset, MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginAiClient
+  abstract System.Threading.Tasks.Task<System.String> InferTextAsync(System.String role, System.String prompt, MediaEngine.Plugins.PluginAiOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+  abstract Task<T> InferJsonAsync<T>(System.String role, System.String prompt, System.String grammar, MediaEngine.Plugins.PluginAiOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginBackgroundService implements MediaEngine.Plugins.IPluginCapability
+  abstract System.Threading.Tasks.Task RunAsync(MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken stoppingToken)
+interface MediaEngine.Plugins.IPluginCapability
+  property System.String Kind { get; }
+interface MediaEngine.Plugins.IPluginDisplay
+  abstract System.Threading.Tasks.Task PublishAsync(MediaEngine.Plugins.PluginDisplayContribution contribution, System.Threading.CancellationToken cancellationToken = null)
+  abstract System.Threading.Tasks.Task WithdrawAsync(MediaEngine.Plugins.PluginDisplaySlot slot, System.String subjectId, System.String key, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginEventSubscriber implements MediaEngine.Plugins.IPluginCapability
+  abstract System.Threading.Tasks.Task HandleAsync(MediaEngine.Plugins.PluginEvent evt, MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken cancellationToken)
+  property System.Collections.Generic.IReadOnlyList<System.String> EventTypes { get; }
+interface MediaEngine.Plugins.IPluginExecutionContext implements System.IAsyncDisposable
+  property MediaEngine.Plugins.IPluginAiClient Ai { get; }
+  property MediaEngine.Plugins.IPluginDisplay Display { get; }
+  property MediaEngine.Plugins.IPluginHttpClient Http { get; }
+  property MediaEngine.Plugins.IPluginMediaAccess Media { get; }
+  property MediaEngine.Plugins.IPluginOutbox Outbox { get; }
+  property MediaEngine.Plugins.IPluginPlayDetails PlayDetails { get; }
+  property MediaEngine.Plugins.IPluginProfileLinks ProfileLinks { get; }
+  property MediaEngine.Plugins.IPluginRecordStore Records { get; }
+  property MediaEngine.Plugins.IPluginSecrets Secrets { get; }
+  property MediaEngine.Plugins.IPluginStorage Storage { get; }
+  property MediaEngine.Plugins.IPluginToolRuntime Tools { get; }
+  property System.Collections.Generic.IReadOnlyDictionary<System.String, System.Text.Json.JsonElement> Settings { get; }
+  property System.String PluginId { get; }
+interface MediaEngine.Plugins.IPluginHealthCheck implements MediaEngine.Plugins.IPluginCapability
+  abstract System.Threading.Tasks.Task<MediaEngine.Plugins.PluginHealthResult> GetHealthAsync(MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginHttpClient
+  abstract System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, System.Net.Http.HttpCompletionOption completionOption = 0, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginMediaAccess
+  abstract System.Boolean Exists(MediaEngine.Plugins.PluginMediaAssetContext asset)
+interface MediaEngine.Plugins.IPluginOutbox
+  abstract System.Threading.Tasks.Task EnqueueAsync(System.Guid profileId, System.String payloadJson, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginOutboxDelivery implements MediaEngine.Plugins.IPluginCapability
+  abstract System.Threading.Tasks.Task<MediaEngine.Plugins.PluginDeliveryResult> DeliverAsync(MediaEngine.Plugins.PluginOutboxItem item, MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken cancellationToken)
+interface MediaEngine.Plugins.IPluginPlayDetails
+  abstract System.Threading.Tasks.Task<MediaEngine.Plugins.PluginPlayedTrack> GetTrackAsync(System.Guid assetId, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginProfileLinks
+  abstract System.Threading.Tasks.Task<System.Boolean> IsLinkedAsync(System.Guid profileId, System.String credentialName, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginRecordStore
+  abstract System.Threading.Tasks.Task PutAsync(System.String collection, System.String key, System.String json, System.Threading.CancellationToken cancellationToken = null)
+  abstract System.Threading.Tasks.Task<MediaEngine.Plugins.PluginRecord> GetAsync(System.String collection, System.String key, System.Threading.CancellationToken cancellationToken = null)
+  abstract System.Threading.Tasks.Task<System.Boolean> DeleteAsync(System.String collection, System.String key, System.Threading.CancellationToken cancellationToken = null)
+  abstract System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginRecord>> ListAsync(System.String collection, System.String keyPrefix = null, System.Int32 limit = 100, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginScheduledJob implements MediaEngine.Plugins.IPluginCapability
+  abstract System.Threading.Tasks.Task RunAsync(MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken cancellationToken)
+  property MediaEngine.Plugins.PluginSchedule DefaultSchedule { get; }
+  property System.String DisplayName { get; }
+  property System.String Key { get; }
+interface MediaEngine.Plugins.IPluginSecrets
+  abstract System.Threading.Tasks.Task<System.String> GetAsync(System.String name, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.IPluginSettingsSchemaProvider implements MediaEngine.Plugins.IPluginCapability
+  abstract System.Text.Json.JsonElement GetSettingsSchema()
+interface MediaEngine.Plugins.IPluginStorage
+  abstract System.Collections.Generic.IReadOnlyList<System.String> EnumerateFiles(System.String relativePath, System.String searchPattern)
+  abstract System.Collections.Generic.IReadOnlyList<System.String> ReadLines(System.String relativePath)
+  abstract System.String GetPath(System.String relativePath)
+  abstract System.Void CreateDirectory(System.String relativePath)
+  property System.String WorkingDirectory { get; }
+interface MediaEngine.Plugins.IPluginToolRuntime
+  abstract System.Threading.Tasks.Task<MediaEngine.Plugins.PluginToolResolution> ResolveToolAsync(System.String toolId, System.Threading.CancellationToken cancellationToken = null)
+  abstract System.Threading.Tasks.Task<MediaEngine.Plugins.PluginToolRunResult> RunToolAsync(MediaEngine.Plugins.PluginToolResolution tool, System.Collections.Generic.IReadOnlyList<System.String> arguments, System.String workingDirectory, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = null)
+interface MediaEngine.Plugins.ITuvimaPlugin
+  abstract System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.IPluginCapability> CreateCapabilities()
+  property MediaEngine.Plugins.PluginManifest Manifest { get; }
+interface MediaEngine.Plugins.IUniverseLoreProvider implements MediaEngine.Plugins.IPluginCapability
+  abstract System.Threading.Tasks.Task<MediaEngine.Plugins.PluginUniverseLoreResult> EnrichUniverseAsync(MediaEngine.Plugins.PluginUniverseLoreContext universe, MediaEngine.Plugins.PluginLoreSource source, MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken cancellationToken = null)
+  abstract System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginLoreSourceCandidate>> DiscoverSourcesAsync(MediaEngine.Plugins.PluginUniverseLoreContext universe, MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken cancellationToken = null)
+sealed class MediaEngine.Plugins.PluginAiOptions implements System.IEquatable<MediaEngine.Plugins.PluginAiOptions>
+  MediaEngine.Plugins.PluginAiOptions <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginAiOptions other)
+  ctor()
+  property System.Int32? MaxTokens { get; init; }
+  property System.String ResourceClass { get; init; }
+  property System.String Schedule { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginAiPermission implements System.IEquatable<MediaEngine.Plugins.PluginAiPermission>
+  MediaEngine.Plugins.PluginAiPermission <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginAiPermission other)
+  ctor()
+  property System.Int32 MaxTokens { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String ResourceClass { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Role { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Schedule { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginCapabilityDescriptor implements System.IEquatable<MediaEngine.Plugins.PluginCapabilityDescriptor>
+  MediaEngine.Plugins.PluginCapabilityDescriptor <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginCapabilityDescriptor other)
+  ctor()
+  property System.Collections.Generic.IReadOnlyList<System.String> Fields { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Description { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Kind { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Name { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginCapabilityKinds
+  const static System.String BackgroundServiceKind = plugin-background-service
+  const static System.String EventSubscriberKind = plugin-event-subscriber
+  const static System.String HealthCheckKind = plugin-health-check
+  const static System.String ScheduledJobKind = plugin-scheduled-job
+sealed class MediaEngine.Plugins.PluginCredential implements System.IEquatable<MediaEngine.Plugins.PluginCredential>
+  MediaEngine.Plugins.PluginCredential <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginCredential other)
+  System.Void Deconstruct(ref System.String Name, ref System.String Label, ref System.String Help, ref System.Boolean Required, ref System.Int32? MinimumLength, ref System.Int32? MaximumLength, ref System.String Pattern, ref System.String Scope, ref System.String SignInMethod)
+  ctor(System.String Name, System.String Label, System.String Help, System.Boolean Required, System.Int32? MinimumLength, System.Int32? MaximumLength, System.String Pattern, System.String Scope, System.String SignInMethod)
+  property System.Boolean Required { get; init; }
+  property System.Int32? MaximumLength { get; init; }
+  property System.Int32? MinimumLength { get; init; }
+  property System.String Help { get; init; }
+  property System.String Label { get; init; }
+  property System.String Name { get; init; }
+  property System.String Pattern { get; init; }
+  property System.String Scope { get; init; }
+  property System.String SignInMethod { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginCredentialMapper
+  static MediaEngine.Plugins.PluginCredentialSet FromManifest(MediaEngine.Plugins.PluginManifest manifest)
+  static MediaEngine.Plugins.PluginCredentialSet FromSourceFile(MediaEngine.Domain.Configuration.ProviderConfiguration config)
+sealed class MediaEngine.Plugins.PluginCredentialSet implements System.IEquatable<MediaEngine.Plugins.PluginCredentialSet>
+  MediaEngine.Plugins.PluginCredentialSet <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginCredentialSet other)
+  System.Void Deconstruct(ref System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginCredential> Credentials, ref MediaEngine.Plugins.PluginLinks Links)
+  ctor(System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginCredential> Credentials, MediaEngine.Plugins.PluginLinks Links)
+  property MediaEngine.Plugins.PluginLinks Links { get; init; }
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginCredential> Credentials { get; init; }
+  static property MediaEngine.Plugins.PluginCredentialSet Empty { get; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginDeclaredAction implements System.IEquatable<MediaEngine.Plugins.PluginDeclaredAction>
+  MediaEngine.Plugins.PluginDeclaredAction <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginDeclaredAction other)
+  System.Void Deconstruct(ref System.String Kind, ref System.String Label)
+  ctor(System.String Kind, System.String Label)
+  property System.String Kind { get; init; }
+  property System.String Label { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginDeclaredActions
+  const static System.String CheckNow = check_now
+  const static System.String DryRun = dry_run
+  const static System.String TestConnection = test_connection
+  readonly field static System.Collections.Generic.IReadOnlyList<System.String> All
+enum MediaEngine.Plugins.PluginDeliveryOutcome implements System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  const static MediaEngine.Plugins.PluginDeliveryOutcome Delivered = 0
+  const static MediaEngine.Plugins.PluginDeliveryOutcome GiveUp = 2
+  const static MediaEngine.Plugins.PluginDeliveryOutcome RetryLater = 1
+  field System.Int32 value__
+sealed class MediaEngine.Plugins.PluginDeliveryResult implements System.IEquatable<MediaEngine.Plugins.PluginDeliveryResult>
+  MediaEngine.Plugins.PluginDeliveryResult <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginDeliveryResult other)
+  System.Void Deconstruct(ref MediaEngine.Plugins.PluginDeliveryOutcome Outcome, ref System.String Reason)
+  ctor(MediaEngine.Plugins.PluginDeliveryOutcome Outcome, System.String Reason = null)
+  property MediaEngine.Plugins.PluginDeliveryOutcome Outcome { get; init; }
+  property System.String Reason { get; init; }
+  static MediaEngine.Plugins.PluginDeliveryResult Delivered()
+  static MediaEngine.Plugins.PluginDeliveryResult GiveUp(System.String reason = null)
+  static MediaEngine.Plugins.PluginDeliveryResult RetryLater(System.String reason = null)
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginDeviceSignIn implements System.IEquatable<MediaEngine.Plugins.PluginDeviceSignIn>
+  MediaEngine.Plugins.PluginDeviceSignIn <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginDeviceSignIn other)
+  ctor()
+  property System.Collections.Generic.Dictionary<System.String, System.String> Headers { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String ClientIdHeader { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String ClientIdSecret { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String ClientSecretSecret { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String CodePath { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Host { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Method { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String RefreshPath { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String TokenPath { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginDeviceSignInMethods
+  const static System.String DeviceCode = device_code
+static class MediaEngine.Plugins.PluginDeviceSignInRules
+  static System.String Validate(MediaEngine.Plugins.PluginManifest manifest, MediaEngine.Plugins.PluginSecretDeclaration secret)
+sealed class MediaEngine.Plugins.PluginDisplayContribution implements System.IEquatable<MediaEngine.Plugins.PluginDisplayContribution>
+  MediaEngine.Plugins.PluginDisplayContribution <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginDisplayContribution other)
+  System.Void Deconstruct(ref MediaEngine.Plugins.PluginDisplaySlot Slot, ref System.String SubjectId, ref System.String Key, ref System.String Text, ref System.String Title, ref System.String Icon, ref System.Int32 Strength, ref System.Boolean FromLocalAi)
+  ctor(MediaEngine.Plugins.PluginDisplaySlot Slot, System.String SubjectId, System.String Key, System.String Text, System.String Title = null, System.String Icon = null, System.Int32 Strength = 0, System.Boolean FromLocalAi = False)
+  property MediaEngine.Plugins.PluginDisplaySlot Slot { get; init; }
+  property System.Boolean FromLocalAi { get; init; }
+  property System.Int32 Strength { get; init; }
+  property System.String Icon { get; init; }
+  property System.String Key { get; init; }
+  property System.String SubjectId { get; init; }
+  property System.String Text { get; init; }
+  property System.String Title { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+enum MediaEngine.Plugins.PluginDisplaySlot implements System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  const static MediaEngine.Plugins.PluginDisplaySlot HomeHero = 0
+  const static MediaEngine.Plugins.PluginDisplaySlot HomeHeroCandidate = 1
+  const static MediaEngine.Plugins.PluginDisplaySlot ItemHero = 2
+  const static MediaEngine.Plugins.PluginDisplaySlot ItemSection = 3
+  const static MediaEngine.Plugins.PluginDisplaySlot SettingsOverview = 5
+  const static MediaEngine.Plugins.PluginDisplaySlot TileBadge = 4
+  field System.Int32 value__
+sealed class MediaEngine.Plugins.PluginEvent implements System.IEquatable<MediaEngine.Plugins.PluginEvent>
+  MediaEngine.Plugins.PluginEvent <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginEvent other)
+  System.Void Deconstruct(ref System.String Type, ref System.String EventId, ref System.Int64 Sequence, ref System.DateTimeOffset OccurredAt, ref System.String PayloadJson)
+  ctor(System.String Type, System.String EventId, System.Int64 Sequence, System.DateTimeOffset OccurredAt, System.String PayloadJson)
+  property System.DateTimeOffset OccurredAt { get; init; }
+  property System.Int64 Sequence { get; init; }
+  property System.String EventId { get; init; }
+  property System.String PayloadJson { get; init; }
+  property System.String Type { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginGroupListDefinition implements System.IEquatable<MediaEngine.Plugins.PluginGroupListDefinition>
+  MediaEngine.Plugins.PluginGroupListDefinition <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginGroupListDefinition other)
+  System.Void Deconstruct(ref System.String ItemTitle, ref System.String AddLabel, ref System.Collections.Generic.IReadOnlyList<System.String> Locked, ref System.Collections.Generic.IReadOnlyList<System.String> RowActions, ref System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingDefinition> Fields)
+  ctor(System.String ItemTitle, System.String AddLabel, System.Collections.Generic.IReadOnlyList<System.String> Locked, System.Collections.Generic.IReadOnlyList<System.String> RowActions, System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingDefinition> Fields)
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingDefinition> Fields { get; init; }
+  property System.Collections.Generic.IReadOnlyList<System.String> Locked { get; init; }
+  property System.Collections.Generic.IReadOnlyList<System.String> RowActions { get; init; }
+  property System.String AddLabel { get; init; }
+  property System.String ItemTitle { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginHealthResult implements System.IEquatable<MediaEngine.Plugins.PluginHealthResult>
+  MediaEngine.Plugins.PluginHealthResult <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginHealthResult other)
+  ctor()
+  property System.Collections.Generic.IReadOnlyList<System.String> Warnings { get; init; }
+  property System.String Message { get; init; }
+  property System.String Status { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+enum MediaEngine.Plugins.PluginKind implements System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable [System.Text.Json.Serialization.JsonConverterAttribute]
+  const static MediaEngine.Plugins.PluginKind Declarative = 1 [System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute]
+  const static MediaEngine.Plugins.PluginKind Official = 0 [System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute]
+  const static MediaEngine.Plugins.PluginKind Sandboxed = 3 [System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute]
+  const static MediaEngine.Plugins.PluginKind Service = 2 [System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute]
+  field System.Int32 value__
+sealed class MediaEngine.Plugins.PluginLimitExceededException : System.Exception implements System.Runtime.Serialization.ISerializable
+  ctor(System.String message)
+sealed class MediaEngine.Plugins.PluginLinks implements System.IEquatable<MediaEngine.Plugins.PluginLinks>
+  MediaEngine.Plugins.PluginLinks <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginLinks other)
+  System.Void Deconstruct(ref System.String SignupUrl, ref System.String HelpUrl, ref System.String TermsUrl, ref System.String PrivacyUrl)
+  ctor(System.String SignupUrl, System.String HelpUrl, System.String TermsUrl, System.String PrivacyUrl)
+  property System.String HelpUrl { get; init; }
+  property System.String PrivacyUrl { get; init; }
+  property System.String SignupUrl { get; init; }
+  property System.String TermsUrl { get; init; }
+  static property MediaEngine.Plugins.PluginLinks None { get; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginLoreEntity implements System.IEquatable<MediaEngine.Plugins.PluginLoreEntity>
+  MediaEngine.Plugins.PluginLoreEntity <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginLoreEntity other)
+  System.Void Deconstruct(ref System.String ExternalKey, ref System.String Label, ref System.String EntityType, ref System.String WikidataQid, ref System.String Description, ref System.Collections.Generic.IReadOnlyList<System.String> Aliases, ref System.String SourceUrl, ref System.Double Confidence, ref System.Text.Json.JsonElement Evidence)
+  ctor(System.String ExternalKey, System.String Label, System.String EntityType, System.String WikidataQid, System.String Description, System.Collections.Generic.IReadOnlyList<System.String> Aliases, System.String SourceUrl, System.Double Confidence, System.Text.Json.JsonElement Evidence)
+  property System.Collections.Generic.IReadOnlyList<System.String> Aliases { get; init; }
+  property System.Double Confidence { get; init; }
+  property System.String Description { get; init; }
+  property System.String EntityType { get; init; }
+  property System.String ExternalKey { get; init; }
+  property System.String Label { get; init; }
+  property System.String SourceUrl { get; init; }
+  property System.String WikidataQid { get; init; }
+  property System.Text.Json.JsonElement Evidence { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginLoreRelationship implements System.IEquatable<MediaEngine.Plugins.PluginLoreRelationship>
+  MediaEngine.Plugins.PluginLoreRelationship <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginLoreRelationship other)
+  System.Void Deconstruct(ref System.String SubjectExternalKey, ref System.String SubjectQid, ref System.String ObjectExternalKey, ref System.String ObjectQid, ref System.String RelationshipType, ref System.String SourceUrl, ref System.Double Confidence, ref System.Text.Json.JsonElement Evidence)
+  ctor(System.String SubjectExternalKey, System.String SubjectQid, System.String ObjectExternalKey, System.String ObjectQid, System.String RelationshipType, System.String SourceUrl, System.Double Confidence, System.Text.Json.JsonElement Evidence)
+  property System.Double Confidence { get; init; }
+  property System.String ObjectExternalKey { get; init; }
+  property System.String ObjectQid { get; init; }
+  property System.String RelationshipType { get; init; }
+  property System.String SourceUrl { get; init; }
+  property System.String SubjectExternalKey { get; init; }
+  property System.String SubjectQid { get; init; }
+  property System.Text.Json.JsonElement Evidence { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginLoreSource implements System.IEquatable<MediaEngine.Plugins.PluginLoreSource>
+  MediaEngine.Plugins.PluginLoreSource <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginLoreSource other)
+  System.Void Deconstruct(ref System.Guid Id, ref System.String UniverseQid, ref System.String PluginId, ref System.String SourceKey, ref System.String SourceName, ref System.String BaseUrl, ref System.String ApiUrl, ref System.String License, ref System.Double Confidence, ref System.Text.Json.JsonElement Evidence)
+  ctor(System.Guid Id, System.String UniverseQid, System.String PluginId, System.String SourceKey, System.String SourceName, System.String BaseUrl, System.String ApiUrl, System.String License, System.Double Confidence, System.Text.Json.JsonElement Evidence)
+  property System.Double Confidence { get; init; }
+  property System.Guid Id { get; init; }
+  property System.String ApiUrl { get; init; }
+  property System.String BaseUrl { get; init; }
+  property System.String License { get; init; }
+  property System.String PluginId { get; init; }
+  property System.String SourceKey { get; init; }
+  property System.String SourceName { get; init; }
+  property System.String UniverseQid { get; init; }
+  property System.Text.Json.JsonElement Evidence { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginLoreSourceCandidate implements System.IEquatable<MediaEngine.Plugins.PluginLoreSourceCandidate>
+  MediaEngine.Plugins.PluginLoreSourceCandidate <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginLoreSourceCandidate other)
+  System.Void Deconstruct(ref System.String SourceKey, ref System.String SourceName, ref System.String BaseUrl, ref System.String ApiUrl, ref System.String License, ref System.Double Confidence, ref System.Text.Json.JsonElement Evidence)
+  ctor(System.String SourceKey, System.String SourceName, System.String BaseUrl, System.String ApiUrl, System.String License, System.Double Confidence, System.Text.Json.JsonElement Evidence)
+  property System.Double Confidence { get; init; }
+  property System.String ApiUrl { get; init; }
+  property System.String BaseUrl { get; init; }
+  property System.String License { get; init; }
+  property System.String SourceKey { get; init; }
+  property System.String SourceName { get; init; }
+  property System.Text.Json.JsonElement Evidence { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginManifest implements System.IEquatable<MediaEngine.Plugins.PluginManifest>
+  MediaEngine.Plugins.PluginManifest <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginManifest other)
+  ctor()
+  property MediaEngine.Domain.Configuration.PluginDeclaration Declaration { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property MediaEngine.Domain.Configuration.ResolvedPluginDeclaration ResolvedDeclaration { get; } [System.Text.Json.Serialization.JsonIgnoreAttribute]
+  property MediaEngine.Plugins.PluginKind Kind { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property MediaEngine.Plugins.PluginManifestLinks Links { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Boolean Hidden { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.Dictionary<System.String, System.Text.Json.JsonElement> DefaultSettings { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginAiPermission> AiPermissions { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginCapabilityDescriptor> Capabilities { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginNetworkDestination> Network { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSecretDeclaration> Secrets { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginToolRequirement> ToolRequirements { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<System.String> MediaTypes { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<System.String> Permissions { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<System.String> Provides { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<System.String> SupportedLanguages { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Collections.Generic.IReadOnlyList<System.String> SupportedPlatforms { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Category { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Description { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String EntryAssembly { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String EntryType { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Id { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String MaximumLibraryVersion { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String MinimumLibraryVersion { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Name { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String ShortDescription { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Version { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Text.Json.JsonElement? Declarative { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Text.Json.JsonElement? Pages { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Text.Json.JsonElement? Sandbox { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Text.Json.JsonElement? Service { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.Text.Json.JsonElement? SettingsSchema { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginManifestLinks implements System.IEquatable<MediaEngine.Plugins.PluginManifestLinks>
+  MediaEngine.Plugins.PluginManifestLinks <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginManifestLinks other)
+  ctor()
+  property System.String HelpUrl { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String PrivacyUrl { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String SignupUrl { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String TermsUrl { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginMediaAssetContext implements System.IEquatable<MediaEngine.Plugins.PluginMediaAssetContext>
+  MediaEngine.Plugins.PluginMediaAssetContext <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginMediaAssetContext other)
+  ctor()
+  property System.Collections.Generic.IReadOnlyDictionary<System.String, System.String> Metadata { get; init; }
+  property System.Double? DurationSeconds { get; init; }
+  property System.Guid AssetId { get; init; }
+  property System.String Container { get; init; }
+  property System.String FilePath { get; init; }
+  property System.String MediaType { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginMediaExtensions
+  readonly field static System.Collections.Generic.IReadOnlySet<System.String> Video
+sealed class MediaEngine.Plugins.PluginNetworkDestination implements System.IEquatable<MediaEngine.Plugins.PluginNetworkDestination>
+  MediaEngine.Plugins.PluginNetworkDestination <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginNetworkDestination other)
+  ctor()
+  property System.Int32? MaxRequestsPerMinute { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Host { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Sends { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginNetworkRules
+  const static System.Int32 MaxRequestsPerMinute = 600
+  const static System.Int32 MaxSendsLength = 200
+  const static System.Int32 MinRequestsPerMinute = 1
+  static MediaEngine.Plugins.PluginNetworkDestination FindDestination(System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginNetworkDestination> network, System.String host)
+  static System.Boolean HostMatches(System.String pattern, System.String host)
+  static System.String Validate(System.Collections.Generic.IReadOnlyList<System.String> permissions, System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginNetworkDestination> network)
+  static System.String ValidateHost(System.String host)
+sealed class MediaEngine.Plugins.PluginOutboxItem implements System.IEquatable<MediaEngine.Plugins.PluginOutboxItem>
+  MediaEngine.Plugins.PluginOutboxItem <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginOutboxItem other)
+  System.Void Deconstruct(ref System.Guid Id, ref System.Guid ProfileId, ref System.String PayloadJson, ref System.DateTimeOffset CreatedAt, ref System.Int32 Attempts, ref System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.String>> ReadCredentialAsync)
+  ctor(System.Guid Id, System.Guid ProfileId, System.String PayloadJson, System.DateTimeOffset CreatedAt, System.Int32 Attempts, System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.String>> ReadCredentialAsync)
+  property System.DateTimeOffset CreatedAt { get; init; }
+  property System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.String>> ReadCredentialAsync { get; init; }
+  property System.Guid Id { get; init; }
+  property System.Guid ProfileId { get; init; }
+  property System.Int32 Attempts { get; init; }
+  property System.String PayloadJson { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginPermissionIds
+  const static System.String AiInfer = ai.infer
+  const static System.String BackgroundWork = background-work
+  const static System.String DisplaySlots = display-slots
+  const static System.String LibraryEvents = library-events
+  const static System.String MediaRead = media.read
+  const static System.String NetworkHttp = network.http
+  const static System.String PlayDetails = play-details
+  const static System.String PluginOutbox = plugin-outbox
+  const static System.String PluginPages = plugin-pages
+  const static System.String PluginRecords = plugin-records
+  const static System.String PluginSecrets = secrets.plugin
+  const static System.String PluginStorage = storage.plugin
+  const static System.String ProcessExecute = process.execute
+  const static System.String ScheduledWork = scheduled-work
+  const static System.String ToolDownload = tool.download
+  const static System.String WatchActivity = watch-activity
+  readonly field static System.Collections.Generic.IReadOnlySet<System.String> All
+sealed class MediaEngine.Plugins.PluginPlaybackSegment implements System.IEquatable<MediaEngine.Plugins.PluginPlaybackSegment>
+  MediaEngine.Plugins.PluginPlaybackSegment <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginPlaybackSegment other)
+  ctor()
+  property System.Boolean IsSkippable { get; init; }
+  property System.Double Confidence { get; init; }
+  property System.Double StartSeconds { get; init; }
+  property System.Double? EndSeconds { get; init; }
+  property System.String Kind { get; init; }
+  property System.String ReviewStatus { get; init; }
+  property System.String Source { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginPlayedTrack implements System.IEquatable<MediaEngine.Plugins.PluginPlayedTrack>
+  MediaEngine.Plugins.PluginPlayedTrack <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginPlayedTrack other)
+  System.Void Deconstruct(ref System.String Title, ref System.String Artist, ref System.String Album, ref System.Double? DurationSeconds, ref System.String RecordingMbid, ref System.String ReleaseMbid, ref System.Collections.Generic.IReadOnlyList<System.String> ArtistMbids, ref System.Int32? TrackNumber)
+  ctor(System.String Title, System.String Artist, System.String Album, System.Double? DurationSeconds, System.String RecordingMbid, System.String ReleaseMbid, System.Collections.Generic.IReadOnlyList<System.String> ArtistMbids, System.Int32? TrackNumber)
+  property System.Collections.Generic.IReadOnlyList<System.String> ArtistMbids { get; init; }
+  property System.Double? DurationSeconds { get; init; }
+  property System.Int32? TrackNumber { get; init; }
+  property System.String Album { get; init; }
+  property System.String Artist { get; init; }
+  property System.String RecordingMbid { get; init; }
+  property System.String ReleaseMbid { get; init; }
+  property System.String Title { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginRecord implements System.IEquatable<MediaEngine.Plugins.PluginRecord>
+  MediaEngine.Plugins.PluginRecord <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginRecord other)
+  System.Void Deconstruct(ref System.String Collection, ref System.String Key, ref System.String Json, ref System.DateTimeOffset UpdatedAt)
+  ctor(System.String Collection, System.String Key, System.String Json, System.DateTimeOffset UpdatedAt)
+  property System.DateTimeOffset UpdatedAt { get; init; }
+  property System.String Collection { get; init; }
+  property System.String Json { get; init; }
+  property System.String Key { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginRowActions
+  const static System.String CheckNow = check_now
+  const static System.String OpenLink = open_link
+  const static System.String Remove = remove
+  const static System.String TestConnection = test_connection
+  readonly field static System.Collections.Generic.IReadOnlyList<System.String> All
+sealed class MediaEngine.Plugins.PluginSchedule implements System.IEquatable<MediaEngine.Plugins.PluginSchedule>
+  MediaEngine.Plugins.PluginSchedule <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginSchedule other)
+  property System.String Cron { get; }
+  property System.TimeSpan? Interval { get; }
+  readonly field static System.TimeSpan MinimumInterval
+  static MediaEngine.Plugins.PluginSchedule Every(System.TimeSpan interval)
+  static MediaEngine.Plugins.PluginSchedule OnCron(System.String cron)
+  static System.Boolean TryParse(System.String text, ref MediaEngine.Plugins.PluginSchedule schedule)
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginSecretDeclaration implements System.IEquatable<MediaEngine.Plugins.PluginSecretDeclaration>
+  MediaEngine.Plugins.PluginSecretDeclaration <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginSecretDeclaration other)
+  ctor()
+  property MediaEngine.Plugins.PluginDeviceSignIn SignIn { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Description { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Label { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Name { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginSettingChoice implements System.IEquatable<MediaEngine.Plugins.PluginSettingChoice>
+  MediaEngine.Plugins.PluginSettingChoice <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginSettingChoice other)
+  System.Void Deconstruct(ref System.String Value, ref System.String Label)
+  ctor(System.String Value, System.String Label)
+  property System.String Label { get; init; }
+  property System.String Value { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginSettingControls
+  const static System.String Choice = choice
+  const static System.String Choices = choices
+  const static System.String GroupList = group_list
+  const static System.String Number = number
+  const static System.String Path = path
+  const static System.String Secret = secret
+  const static System.String Text = text
+  const static System.String Toggle = toggle
+  const static System.String Url = url
+  readonly field static System.Collections.Generic.IReadOnlyList<System.String> All
+sealed class MediaEngine.Plugins.PluginSettingDefinition implements System.IEquatable<MediaEngine.Plugins.PluginSettingDefinition>
+  MediaEngine.Plugins.PluginSettingDefinition <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginSettingDefinition other)
+  ctor()
+  property MediaEngine.Plugins.PluginGroupListDefinition GroupList { get; init; }
+  property MediaEngine.Plugins.PluginSettingRequirement Requires { get; init; }
+  property MediaEngine.Plugins.PluginSettingShowWhen ShowWhen { get; init; }
+  property System.Boolean Advanced { get; init; }
+  property System.Boolean IsInteger { get; init; }
+  property System.Boolean ReadOnly { get; init; }
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingChoice> Choices { get; init; }
+  property System.Double? Maximum { get; init; }
+  property System.Double? Minimum { get; init; }
+  property System.Int32 Order { get; init; }
+  property System.String Control { get; init; }
+  property System.String Description { get; init; }
+  property System.String Group { get; init; }
+  property System.String Key { get; init; }
+  property System.String Placeholder { get; init; }
+  property System.String Scope { get; init; }
+  property System.String Title { get; init; }
+  property System.String Unit { get; init; }
+  property System.String ValueSource { get; init; }
+  property System.Text.Json.JsonElement? Default { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginSettingRequirement implements System.IEquatable<MediaEngine.Plugins.PluginSettingRequirement>
+  MediaEngine.Plugins.PluginSettingRequirement <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginSettingRequirement other)
+  System.Void Deconstruct(ref System.String Kind, ref System.String Name, ref System.String Reason)
+  ctor(System.String Kind, System.String Name, System.String Reason)
+  property System.String Kind { get; init; }
+  property System.String Name { get; init; }
+  property System.String Reason { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginSettingRequirementKinds
+  const static System.String Key = key
+  const static System.String LocalAi = local_ai
+  const static System.String Tool = tool
+  readonly field static System.Collections.Generic.IReadOnlyList<System.String> All
+static class MediaEngine.Plugins.PluginSettingScopes
+  const static System.String Household = household
+  const static System.String Profile = profile
+sealed class MediaEngine.Plugins.PluginSettingShowWhen implements System.IEquatable<MediaEngine.Plugins.PluginSettingShowWhen>
+  MediaEngine.Plugins.PluginSettingShowWhen <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginSettingShowWhen other)
+  System.Void Deconstruct(ref System.String Setting, ref System.Text.Json.JsonElement Value)
+  ctor(System.String Setting, System.Text.Json.JsonElement Value)
+  property System.String Setting { get; init; }
+  property System.Text.Json.JsonElement Value { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginSettingsDescription implements System.IEquatable<MediaEngine.Plugins.PluginSettingsDescription>
+  MediaEngine.Plugins.PluginSettingsDescription <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginSettingsDescription other)
+  System.Void Deconstruct(ref System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingDefinition> Settings, ref System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginDeclaredAction> Actions, ref System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingsNote> ThingsToKnow)
+  ctor(System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingDefinition> Settings, System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginDeclaredAction> Actions, System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingsNote> ThingsToKnow)
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginDeclaredAction> Actions { get; init; }
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingDefinition> Settings { get; init; }
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginSettingsNote> ThingsToKnow { get; init; }
+  static property MediaEngine.Plugins.PluginSettingsDescription Empty { get; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.PluginSettingsDescriptionReader
+  static MediaEngine.Plugins.PluginSettingsDescription Read(System.Text.Json.JsonElement? schema)
+  static System.Collections.Generic.IReadOnlyList<System.String> Keys(System.Text.Json.JsonElement? schema)
+  static System.String DefaultActionLabel(System.String kind)
+  static System.String HumanizeKey(System.String key)
+sealed class MediaEngine.Plugins.PluginSettingsNote implements System.IEquatable<MediaEngine.Plugins.PluginSettingsNote>
+  MediaEngine.Plugins.PluginSettingsNote <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginSettingsNote other)
+  System.Void Deconstruct(ref System.String Where, ref System.String Word, ref System.String Message)
+  ctor(System.String Where, System.String Word, System.String Message)
+  property System.String Message { get; init; }
+  property System.String Where { get; init; }
+  property System.String Word { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginStringTable
+  System.String Get(System.String key, System.String cultureTag)
+  System.String Get(System.String key, System.String cultureTag, System.Object[] args)
+  ctor(System.Collections.Generic.IReadOnlyDictionary<System.String, System.Collections.Generic.IReadOnlyDictionary<System.String, System.String>> byTag)
+  static MediaEngine.Plugins.PluginStringTable Load(MediaEngine.Plugins.PluginManifest manifest, System.String pluginFolder)
+sealed class MediaEngine.Plugins.PluginToolPlatform implements System.IEquatable<MediaEngine.Plugins.PluginToolPlatform>
+  MediaEngine.Plugins.PluginToolPlatform <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginToolPlatform other)
+  ctor()
+  property System.String DownloadUrl { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String RelativeExecutablePath { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Rid { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Sha256 { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginToolRequirement implements System.IEquatable<MediaEngine.Plugins.PluginToolRequirement>
+  MediaEngine.Plugins.PluginToolRequirement <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginToolRequirement other)
+  ctor()
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginToolPlatform> Platforms { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String ExecutableName { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Id { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String License { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String SourceUrl { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  property System.String Version { get; init; } [System.Text.Json.Serialization.JsonPropertyNameAttribute]
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginToolResolution implements System.IEquatable<MediaEngine.Plugins.PluginToolResolution>
+  MediaEngine.Plugins.PluginToolResolution <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginToolResolution other)
+  ctor()
+  property System.Boolean IsAvailable { get; init; }
+  property System.String ExecutablePath { get; init; }
+  property System.String Message { get; init; }
+  property System.String Status { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginToolRunResult implements System.IEquatable<MediaEngine.Plugins.PluginToolRunResult>
+  MediaEngine.Plugins.PluginToolRunResult <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginToolRunResult other)
+  ctor()
+  property System.Boolean TimedOut { get; init; }
+  property System.Int32 ExitCode { get; init; }
+  property System.String StandardError { get; init; }
+  property System.String StandardOutput { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+enum MediaEngine.Plugins.PluginTrustLevel implements System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable [System.Text.Json.Serialization.JsonConverterAttribute]
+  const static MediaEngine.Plugins.PluginTrustLevel Community = 2 [System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute]
+  const static MediaEngine.Plugins.PluginTrustLevel Official = 0 [System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute]
+  const static MediaEngine.Plugins.PluginTrustLevel Private = 3 [System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute]
+  const static MediaEngine.Plugins.PluginTrustLevel Verified = 1 [System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute]
+  field System.Int32 value__
+sealed class MediaEngine.Plugins.PluginUniverseLoreContext implements System.IEquatable<MediaEngine.Plugins.PluginUniverseLoreContext>
+  MediaEngine.Plugins.PluginUniverseLoreContext <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginUniverseLoreContext other)
+  System.Void Deconstruct(ref System.String UniverseQid, ref System.String UniverseLabel)
+  ctor(System.String UniverseQid, System.String UniverseLabel)
+  property System.String UniverseLabel { get; init; }
+  property System.String UniverseQid { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+sealed class MediaEngine.Plugins.PluginUniverseLoreResult implements System.IEquatable<MediaEngine.Plugins.PluginUniverseLoreResult>
+  MediaEngine.Plugins.PluginUniverseLoreResult <Clone>$()
+  System.Boolean Equals(MediaEngine.Plugins.PluginUniverseLoreResult other)
+  System.Void Deconstruct(ref System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginLoreEntity> Entities, ref System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginLoreRelationship> Relationships, ref System.String Summary)
+  ctor(System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginLoreEntity> Entities, System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginLoreRelationship> Relationships, System.String Summary = null)
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginLoreEntity> Entities { get; init; }
+  property System.Collections.Generic.IReadOnlyList<MediaEngine.Plugins.PluginLoreRelationship> Relationships { get; init; }
+  property System.String Summary { get; init; }
+  virtual System.Boolean Equals(System.Object obj)
+  virtual System.Int32 GetHashCode()
+  virtual System.String ToString()
+static class MediaEngine.Plugins.ShippedPluginSettings
+  const static System.String ResourcePrefix = shipped-plugin-settings.
+  static System.Collections.Generic.IReadOnlyList<System.String> FilesIn(System.Reflection.Assembly assembly)
+  static System.String ReadText(System.Reflection.Assembly assembly, System.String fileName)
+  static System.Text.Json.JsonElement Read(System.Reflection.Assembly assembly, System.String fileName)
+sealed class MediaEngine.Plugins.ToolRequirementHealthCheck implements MediaEngine.Plugins.IPluginCapability, MediaEngine.Plugins.IPluginHealthCheck
+  System.Threading.Tasks.Task<MediaEngine.Plugins.PluginHealthResult> GetHealthAsync(MediaEngine.Plugins.IPluginExecutionContext context, System.Threading.CancellationToken cancellationToken = null)
+  ctor(MediaEngine.Plugins.PluginManifest manifest, System.String healthyMessage, System.String degradedMessage)
+  property System.String Kind { get; }

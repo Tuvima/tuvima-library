@@ -4,7 +4,7 @@
   "ffmpeg_binary_path":  "",
   "ffprobe_binary_path": "",
 
-  "_comment_hardware": "auto | nvenc | quicksync | vaapi | none. 'auto' probes encoders and picks the best available.",
+  "_comment_hardware": "auto | nvenc | quicksync | vaapi | videotoolbox | none. 'auto' probes encoders and picks the best available.",
   "hardware_acceleration": "auto",
 
   "max_concurrent_transcodes": 1,
@@ -16,7 +16,7 @@
   "variant_cache_path": ".data/variants",
   "variant_retention_days": 30,
   "cleanup_lru_enabled": true,
-  "default_mobile_profile": "mobile-small",
+  "default_mobile_profile": "mobile",
 
   "adaptive_hls": {
     "profile_name": "tv-adaptive-hls",
@@ -43,8 +43,8 @@
   },
 
   "quality_profiles": [
-    { "name": "mobile-small", "resolution": "540p", "codec": "h264", "audio_codec": "aac", "container": "mp4", "bitrate": "1M", "size_guidance": "400-700 MB for a typical 2-hour movie" },
-    { "name": "mobile-standard", "resolution": "720p", "codec": "h264", "audio_codec": "aac", "container": "mp4", "bitrate": "2M", "size_guidance": "Offline-friendly quality" },
+    { "name": "mobile", "resolution": "480p", "codec": "h264", "audio_codec": "aac", "container": "mp4", "bitrate": "700k", "size_guidance": "About 0.36 GB an hour (about 0.7 GB for a 2-hour film)" },
+    { "name": "high", "resolution": "1080p", "codec": "h264", "audio_codec": "aac", "container": "mp4", "bitrate": "5400k", "size_guidance": "About 2.5 GB an hour" },
     { "name": "tv-adaptive-hls", "resolution": "adaptive", "codec": "h264", "audio_codec": "aac", "container": "hls", "bitrate": "adaptive", "size_guidance": "Source-aware HLS ladder for compatible native players" },
     { "name": "audio-mobile", "resolution": "audio", "codec": "none", "audio_codec": "aac", "container": "m4a", "bitrate": "96k", "size_guidance": "Lower bitrate audiobook/music option" }
   ]

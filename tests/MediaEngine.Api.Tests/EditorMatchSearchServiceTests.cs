@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Matching;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain;
@@ -479,7 +479,7 @@ public sealed class EditorMatchSearchServiceTests : IDisposable
 
     // The canonical search itself has no policy for the Videos library, so the video kind must never reach it. The real search is built with
     // nothing behind it: reaching it would throw, where the spy would have quietly answered.
-    private static CanonicalEditorMatchCandidateSearch RealSearchWithNothingBehindIt() => new(null!, null!, null!, null!, null!, null!);
+    private static CanonicalEditorMatchCandidateSearch RealSearchWithNothingBehindIt() => new(null!);
 
     [Fact]
     public async Task AVideoWithAKnownYouTubeId_IsLookedUpById_NotThroughTheCanonicalSearch()

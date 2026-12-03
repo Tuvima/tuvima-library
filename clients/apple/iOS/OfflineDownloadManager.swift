@@ -119,7 +119,6 @@ struct DownloadTaskInfo: Sendable {
 /// hook for them). The app never writes History: the Engine does that when it applies a replayed play.
 final class OfflineDownloadManager: NSObject, ObservableObject, URLSessionDownloadDelegate {
     static let capKey = "tuvima.downloadCapGB"
-    static let qualityKey = "tuvima.downloadQuality"
 
     /// The downloads of the person using the app now, in the order they were asked for.
     @Published private(set) var records: [DownloadRecord] = []
@@ -151,11 +150,6 @@ final class OfflineDownloadManager: NSObject, ObservableObject, URLSessionDownlo
     static var capBytes: Int64 {
         let stored = UserDefaults.standard.integer(forKey: capKey)
         return OfflineLogic.capBytes(forGB: stored > 0 ? stored : OfflineLogic.defaultCapGB)
-    }
-
-    /// The default download quality chosen in Settings; a transcoding profile key such as `mobile-standard`.
-    static var defaultProfileKey: String {
-        UserDefaults.standard.string(forKey: qualityKey) ?? OfflineLogic.qualityStandard
     }
 
     // These read what is already published, so views can call them from their bodies.

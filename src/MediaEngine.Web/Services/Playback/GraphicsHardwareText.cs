@@ -50,7 +50,9 @@ public static class GraphicsHardwareText
 
             case GraphicsHardwareOutcomes.None:
                 return new GraphicsHardwareView(
-                    L["GraphicsHardware_BadgeProcessor"].Value, AppUiTone.Neutral, L["GraphicsHardware_None"].Value, [L["GraphicsHardware_NoneHint"].Value], false, null);
+                    L["GraphicsHardware_BadgeProcessor"].Value, AppUiTone.Neutral,
+                    L[hardware.ServerIsMac ? "GraphicsHardware_NoneMac" : "GraphicsHardware_None"].Value,
+                    [L[hardware.ServerIsMac ? "GraphicsHardware_NoneHintMac" : "GraphicsHardware_NoneHint"].Value], false, null);
 
             default:
                 return new GraphicsHardwareView(
@@ -73,7 +75,8 @@ public static class GraphicsHardwareText
 
             case GraphicsHardwareOutcomes.None:
                 return new GraphicsHardwareView(
-                    L["GraphicsHardware_BadgeProcessor"].Value, AppUiTone.Neutral, L["GraphicsHardware_SetupNone"].Value, [], false, null);
+                    L["GraphicsHardware_BadgeProcessor"].Value, AppUiTone.Neutral,
+                    L[hardware is { ServerIsMac: true } ? "GraphicsHardware_SetupNoneMac" : "GraphicsHardware_SetupNone"].Value, [], false, null);
 
             default:
                 // FFmpeg is not ready (or the Engine could not be asked yet): the row is filled in on its own once it is.

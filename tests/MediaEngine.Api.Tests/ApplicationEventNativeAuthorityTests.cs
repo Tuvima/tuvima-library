@@ -1,6 +1,8 @@
 using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;

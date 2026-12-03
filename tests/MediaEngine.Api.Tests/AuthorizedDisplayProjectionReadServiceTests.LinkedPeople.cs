@@ -1,7 +1,8 @@
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Services.Details.Internals;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Details.Internals;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Authorization;

@@ -1,6 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Operations;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;

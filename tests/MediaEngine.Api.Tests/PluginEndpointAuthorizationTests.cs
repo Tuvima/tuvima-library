@@ -1,6 +1,7 @@
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using Microsoft.AspNetCore.Authorization;

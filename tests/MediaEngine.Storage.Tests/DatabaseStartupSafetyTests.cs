@@ -321,6 +321,26 @@ public sealed class DatabaseStartupSafetyTests
             ("ingestion_log", "media_asset_id"),
             ("item_extras", "id"),
             ("item_extras", "group_id"),
+            ("live_tv_sources", "id"),
+            ("live_tv_source_groups", "source_id"),
+            ("live_tv_channels", "id"),
+            ("live_tv_channels", "source_id"),
+            ("live_tv_guide_entries", "channel_id"),
+            ("live_tv_guide_entries", "source_id"),
+            ("live_tv_recording_permissions", "profile_id"),
+            ("live_tv_recording_rules", "id"),
+            ("live_tv_recording_rules", "profile_id"),
+            ("live_tv_recording_rules", "channel_id"),
+            ("live_tv_recordings", "id"),
+            ("live_tv_recordings", "rule_id"),
+            ("live_tv_recordings", "profile_id"),
+            ("live_tv_recordings", "channel_id"),
+            ("live_tv_recordings", "source_id"),
+            ("internet_radio_favourites", "profile_id"),
+            ("profile_radio_settings", "profile_id"),
+            ("song_fingerprints", "work_id"),
+            ("media_versions", "id"),
+            ("media_versions", "asset_id"),
             ("item_extra_groups", "id"),
             ("item_extra_tag_links", "extra_id"),
             ("item_extra_tag_links", "tag_id"),
@@ -643,6 +663,7 @@ public sealed class DatabaseStartupSafetyTests
             ("profile_grid_preferences", "profile_id"),
             ("profile_hero_plugin_switches", "profile_id"),
             ("profile_hero_settings", "profile_id"),
+            ("profile_watch_together_settings", "profile_id"),
             ("profile_person_preferences", "person_id"),
             ("profile_person_preferences", "profile_id"),
             ("profile_pinned_playlists", "collection_id"),
@@ -652,6 +673,12 @@ public sealed class DatabaseStartupSafetyTests
             ("profile_saved_items", "entity_id"),
             ("profile_saved_items", "profile_id"),
             ("profile_sequence_preferences", "profile_id"),
+            ("profile_show_playback_choices", "profile_id"),
+            ("profile_show_playback_choices", "show_id"),
+            ("profile_subtitle_offsets", "profile_id"),
+            ("profile_subtitle_offsets", "asset_id"),
+            ("profile_track_names", "profile_id"),
+            ("profile_track_names", "asset_id"),
             ("profile_taste_overrides", "profile_id"),
             ("profile_work_preferences", "profile_id"),
             ("profile_work_preferences", "work_id"),
@@ -780,6 +807,18 @@ public sealed class DatabaseStartupSafetyTests
             ("vault_move_items", "new_asset_id"),
             ("bookmark_definitive_sets", "work_id"),
             ("bookmark_definitive_sets", "made_by"),
+            ("household_messages", "id"),
+            ("household_messages", "sent_by_profile_id"),
+            ("household_message_recipients", "message_id"),
+            ("household_message_recipients", "profile_id"),
+            ("household_message_dismissals", "message_id"),
+            ("household_message_dismissals", "profile_id"),
+            ("profile_extras_settings", "profile_id"),
+            ("profile_extras_settings", "digest_copy_to_profile_id"),
+            ("weekly_digests", "id"),
+            ("weekly_digests", "profile_id"),
+            ("weekly_digest_dismissals", "digest_id"),
+            ("weekly_digest_dismissals", "profile_id"),
         ];
 
         foreach (var (table, column) in internalGuidColumns)
@@ -792,7 +831,7 @@ public sealed class DatabaseStartupSafetyTests
             .OrderBy(value => value, StringComparer.Ordinal)
             .ToArray();
         var actualGuidColumns = DeclaredBlobColumns(conn)
-            .Where(value => value is not "account_passkeys.credential_id" and not "view_faces.embedding")
+            .Where(value => value is not "account_passkeys.credential_id" and not "view_faces.embedding" and not "song_fingerprints.sound_vector")
             // FTS5 creates implementation-owned shadow tables with BLOB pages.
             // Those columns are not application GUID contracts.
             .Where(value => !value.StartsWith("artwork_asset_search_", StringComparison.Ordinal))

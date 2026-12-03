@@ -1,12 +1,14 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Extras;
-using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Extras;
+using MediaEngine.Application.Matching;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
 
 namespace MediaEngine.Api.Endpoints;
 

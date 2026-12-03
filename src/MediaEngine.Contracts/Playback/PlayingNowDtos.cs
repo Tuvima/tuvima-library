@@ -89,6 +89,9 @@ public sealed record PlayingNowRowDto
     /// <summary>"Processor" or "Graphics card", or null.</summary>
     public string? RanOn { get; init; }
 
+    /// <summary>"Processor" or "Graphics card" when this encode is also converting HDR colours to SDR for the screen (its cost), or null when it is not.</summary>
+    public string? ToneMapRanOn { get; init; }
+
     /// <summary>True while a player is playing, paused within the allowed time, or has just read the stream.</summary>
     public bool IsWatched { get; init; }
 

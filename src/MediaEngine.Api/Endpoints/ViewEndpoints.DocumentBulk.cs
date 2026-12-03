@@ -1,5 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;
@@ -7,6 +8,9 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using static MediaEngine.Api.Http.ViewOutcomeResults;
+using static MediaEngine.Application.View.ViewAccessChecks;
+using static MediaEngine.Application.View.ViewDocumentFilterBuilder;
 
 namespace MediaEngine.Api.Endpoints;
 

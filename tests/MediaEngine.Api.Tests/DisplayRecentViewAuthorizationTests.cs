@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.PersonalMedia;
 using Microsoft.AspNetCore.Http;

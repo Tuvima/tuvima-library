@@ -3,6 +3,8 @@ using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.DependencyInjection;
@@ -288,6 +290,7 @@ public sealed class EngineCompositionValidationTests
         services.AddSingleton(sp => new SystemResourcesService(sp.GetRequiredService<MediaEngine.AI.Infrastructure.ResourceMonitorService>(),
             sp.GetRequiredService<IOptions<MediaEngine.Ingestion.Models.IngestionOptions>>(), Path.Combine(Path.GetTempPath(), "tuvima_di_resources.db")));
         services.AddTuvimaDisplay();
+        services.AddTuvimaSmallExtras();
         services.AddTuvimaLibraryMoves();
         services.AddTuvimaIntelligence();
         services.AddTuvimaProviders(configLoader);
@@ -302,7 +305,12 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaHostedServices();
         services.AddTuvimaToolRequirements();
         services.AddTuvimaNotifications();
+        services.AddTuvimaWatchTogether();
+        services.AddTuvimaId();
         services.AddTuvimaBackupDestinations();
+        services.AddTuvimaLiveTv();
+        services.AddTuvimaMusicRadio();
+        services.AddTuvimaMobileVersions();
         services.AddHealthChecks();
         services.AddSingleton<StartupReadinessService>();
 
@@ -362,7 +370,7 @@ public sealed class EngineCompositionValidationTests
 
         Assert.IsType<MediaEngine.Providers.Services.ConfiguredExternalLookupGuard>(provider.GetRequiredService<IExternalLookupGuard>());
         // The one merged kinds list (plugins included) is what ingestion's folder list and the guard read.
-        Assert.IsType<MediaEngine.Api.Services.Settings.LibraryKindListService>(provider.GetRequiredService<ILibraryKindSource>());
+        Assert.IsType<MediaEngine.Application.Settings.LibraryKindListService>(provider.GetRequiredService<ILibraryKindSource>());
         Assert.NotNull(provider.GetRequiredService<IOptionsMonitor<MediaEngine.Ingestion.Models.IngestionOptions>>().CurrentValue);
         var guardKinds = typeof(MediaEngine.Providers.Services.ConfiguredExternalLookupGuard)
             .GetField("_kindSource", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
@@ -443,7 +451,7 @@ public sealed class EngineCompositionValidationTests
                     "MediaEngine.Api.Services.Display",
                     StringComparison.Ordinal) == true
                 || descriptor.ServiceType.Namespace?.StartsWith(
-                    "MediaEngine.Api.Services.Details",
+                    "MediaEngine.Application.Details",
                     StringComparison.Ordinal) == true).ToList();
         var requestScoped = new HashSet<Type>
         {

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Reading;
+using MediaEngine.Application.Reading;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Reading;
 using MediaEngine.Domain.Authorization;
@@ -162,7 +163,7 @@ public static class ReadEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var format = ReaderFormatOf(asset.FilePathRoot);
+            var format = ReaderFormats.ReaderFormatOf(asset.FilePathRoot);
             var title = await titles.GetAsync(assetId, format == "comic", ct);
             return Results.Ok(new ReaderFormatDto { Format = format, Title = title.Title, Subtitle = title.Subtitle, Series = title.Series });
         })
@@ -212,7 +213,7 @@ public static class ReadEndpoints
             CancellationToken ct) =>
         {
             var asset = await assetRepo.FindByIdAsync(assetId, ct);
-            if (asset is null || !IsComic(asset.FilePathRoot))
+            if (asset is null || !ReaderFormats.IsComic(asset.FilePathRoot))
             {
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
@@ -245,7 +246,7 @@ public static class ReadEndpoints
             CancellationToken ct) =>
         {
             var asset = await assetRepo.FindByIdAsync(assetId, ct);
-            if (asset is null || !IsComic(asset.FilePathRoot))
+            if (asset is null || !ReaderFormats.IsComic(asset.FilePathRoot))
             {
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
@@ -354,25 +355,6 @@ public static class ReadEndpoints
             [".cb7"] = "application/x-cb7",
             [".pdf"] = "application/pdf",
         };
-
-    internal static string ReaderFormatOf(string? filePath)
-    {
-        if (IsComic(filePath))
-        {
-            return "comic";
-        }
-
-        return Path.GetExtension(filePath ?? string.Empty).ToLowerInvariant() switch
-        {
-            ".epub" => "epub",
-            ".pdf" => "pdf",
-            _ => "unsupported",
-        };
-    }
-
-    internal static bool IsComic(string? filePath) =>
-        !string.IsNullOrEmpty(filePath) && Path.IsPathRooted(filePath)
-        && Path.GetExtension(filePath).ToLowerInvariant() is ".cbz" or ".cbr" or ".cb7";
 
     private static IResult ComicFailure(ComicPageException ex) => ex.Failure switch
     {

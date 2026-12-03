@@ -5,11 +5,13 @@
 @using MediaEngine.Web.Components.MediaHub
 @using MediaEngine.Web.Models.ViewDTOs
 @using MediaEngine.Web.Services.Editing
+@using MediaEngine.Web.Services.LiveTv
 @using MediaEngine.Web.Services.MediaTiles
 @inject MediaTileComposerService MediaTiles
 @inject BrowseLibrariesState LibraryList
 @inject DashboardSessionAccessor Session
 @inject DeviceContextService DeviceContext
+@inject LiveTvAvailabilityState LiveTvAvailability
 @inject UIOrchestratorService Orchestrator
 @inject CollectionEditorLauncherService CollectionEditorLauncher
 @implements IDisposable
@@ -58,11 +60,19 @@
     private bool _landingAttempted;
 
     // The "+" in the Collections group appears once the device is known to be one that may edit items (not a TV).
-    protected override void OnInitialized() => DeviceContext.OnChanged += DeviceChanged;
+    protected override void OnInitialized()
+    {
+        DeviceContext.OnChanged += DeviceChanged;
+        LiveTvAvailability.Changed += DeviceChanged;
+    }
 
     private void DeviceChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => DeviceContext.OnChanged -= DeviceChanged;
+    public void Dispose()
+    {
+        DeviceContext.OnChanged -= DeviceChanged;
+        LiveTvAvailability.Changed -= DeviceChanged;
+    }
 
     // Any adult profile makes its own collections on a desktop, tablet or phone (Collections and lists D19); the "+" opens the New collection flow with
     // this area's chips ticked.
@@ -105,6 +115,17 @@
         .. CanCreateCollections
             ? new MediaSectionNavigationGroup[] { MediaLaneConfigurationBuilder.BuildCollectionsGroup(CollectionEditorEntryPoints.Watch) }
             : [],
+        .. LiveTvAvailability.HasSources
+            ? new MediaSectionNavigationGroup[]
+            {
+                new(L["LiveTv_Title"].Value,
+                [
+                    new(L["LiveTv_TabGuide"].Value, "/watch/live-tv", AppMaterialIcons.Outlined.LiveTv, Exact: true),
+                    new(L["LiveTv_TabRecordings"].Value, "/watch/live-tv/recordings", AppMaterialIcons.Outlined.Videocam, Exact: true),
+                    new(L["LiveTv_TabSchedule"].Value, "/watch/live-tv/schedule", AppMaterialIcons.Outlined.Schedule, Exact: true),
+                ]),
+            }
+            : [],
         new("Watch next",
         [
             .. ShortcutTab is { } tab
@@ -132,7 +153,8 @@
     {
         var tabs = LoadTabsAsync();
         var landing = string.IsNullOrWhiteSpace(Tab) ? LoadLandingAsync() : Task.CompletedTask;
-        await Task.WhenAll(tabs, landing);
+        // Live TV shows in the Watch menu only once a tuner or an IPTV source has been added (spec live-tv-and-dvr D1).
+        await Task.WhenAll(tabs, landing, LiveTvAvailability.EnsureLoadedAsync());
     }
 
     private async Task LoadTabsAsync()

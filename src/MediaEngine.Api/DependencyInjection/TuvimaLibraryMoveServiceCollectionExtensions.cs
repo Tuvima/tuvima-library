@@ -1,5 +1,6 @@
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Libraries.Moves;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 
@@ -15,13 +16,7 @@ public static class TuvimaLibraryMoveServiceCollectionExtensions
     public static IServiceCollection AddTuvimaLibraryMoves(this IServiceCollection services)
     {
         services.AddSingleton<ILibraryMoveRepository, LibraryMoveRepository>();
-        services.AddSingleton<IMoveListProvider, AlbumTrackMoveListProvider>();
-        services.AddSingleton<IMoveListProvider, SeasonEpisodeMoveListProvider>();
-        services.AddSingleton<IMoveListProvider, SeriesAddAnywayOnlyMoveListProvider>();
-        services.AddSingleton<IMoveListProvider, AudiobookPartMoveListProvider>();
-        services.AddSingleton<MoveListRegistry>();
-        services.AddSingleton<MoveFilePlanner>();
-        services.AddSingleton<ILibraryMoveService, LibraryMoveService>();
+        services.AddTuvimaLibraryMovesArea();
 
         // The Match tool's parent change and physical-files change save through the same move service and organiser.
         services.AddSingleton<IEditSessionChangeHandler, RelationshipEditSessionChangeHandler>();
@@ -29,14 +24,14 @@ public static class TuvimaLibraryMoveServiceCollectionExtensions
         services.AddSingleton<IEditSessionChangeHandler, FileMoveEditSessionChangeHandler>();
 
         // Where a video's file goes when it changes series: the series' folder in a Managed folder, nowhere else (universal editor v6, D24).
-        services.AddSingleton<MediaEngine.Api.Services.EditSession.VideoSeriesPlacementService>();
-        services.AddSingleton<MediaEngine.Api.Services.EditSession.IVideoSeriesPlacement>(
-            sp => sp.GetRequiredService<MediaEngine.Api.Services.EditSession.VideoSeriesPlacementService>());
+        services.AddSingleton<MediaEngine.Application.EditSession.VideoSeriesPlacementService>();
+        services.AddSingleton<MediaEngine.Application.EditSession.IVideoSeriesPlacement>(
+            sp => sp.GetRequiredService<MediaEngine.Application.EditSession.VideoSeriesPlacementService>());
 
         // Where applying a match would put an item and its file: a read over the same places and previews (universal editor v5, D8).
-        services.AddScoped<MediaEngine.Api.Services.Matching.EditorMatchPlacementService>();
-        services.AddScoped<MediaEngine.Api.Services.Matching.IEditorMatchPlacement>(sp => sp.GetRequiredService<MediaEngine.Api.Services.Matching.EditorMatchPlacementService>());
-        services.AddScoped<MediaEngine.Api.Services.Matching.EditorGroupMatchService>();
+        services.AddScoped<MediaEngine.Application.Matching.EditorMatchPlacementService>();
+        services.AddScoped<MediaEngine.Application.Matching.IEditorMatchPlacement>(sp => sp.GetRequiredService<MediaEngine.Application.Matching.EditorMatchPlacementService>());
+        services.AddScoped<MediaEngine.Application.Matching.EditorGroupMatchService>();
         return services;
     }
 }

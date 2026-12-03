@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Filing;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Filing;
+using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Pipeline;
+using MediaEngine.Application.Playback;
 
 namespace MediaEngine.Api.Tests;
 
@@ -16,7 +17,7 @@ namespace MediaEngine.Api.Tests;
 public sealed class MediaOperationWorkerGuardrailTests
 {
     // The one place allowed to claim from the shared task list outside the data store itself.
-    private static readonly string BaseFile = Path.Combine("src", "MediaEngine.Api", "Services", "MediaOperationWorker.cs");
+    private static readonly string BaseFile = Path.Combine("src", "MediaEngine.Application", "Pipeline", "MediaOperationWorker.cs");
 
     private static readonly Regex ClaimByName = new(@"\b(?<name>\w+)\s*\.\s*LeaseNextAsync\s*\(", RegexOptions.CultureInvariant);
 
@@ -95,8 +96,8 @@ public sealed class MediaOperationWorkerGuardrailTests
 
     [Theory]
     [InlineData("src/MediaEngine.Api/Services/TextTrackRefreshOperationWorker.cs", 4)]
-    [InlineData("src/MediaEngine.Api/Services/LocalAssets/DocumentTextReadOperationWorker.cs", 4)]
-    [InlineData("src/MediaEngine.Api/Services/LocalAssets/Filing/DocumentApplyRulesOperationWorker.cs", 8)]
+    [InlineData("src/MediaEngine.Application/LocalAssets/DocumentTextReadOperationWorker.cs", 4)]
+    [InlineData("src/MediaEngine.Application/LocalAssets/Filing/DocumentApplyRulesOperationWorker.cs", 8)]
     [InlineData("src/MediaEngine.Api/Services/PeopleEnrichmentHostedService.cs", 3)]
     public void TheScan_SeesTheBatchSizeOfEachRealWorkerThatClaimsSeveralTasks(string path, int expected)
     {
@@ -156,7 +157,8 @@ public sealed class MediaOperationWorkerGuardrailTests
     private static IEnumerable<(string Path, string Source)> ApiSources()
     {
         var root = FindRepoRoot();
-        return Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Api"), "*.cs", SearchOption.AllDirectories)
+        return new[] { "MediaEngine.Api", "MediaEngine.Application" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, "src", project), "*.cs", SearchOption.AllDirectories))
             .Where(file => !IsBuildOutput(file))
             .Select(file => (Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file)));
     }

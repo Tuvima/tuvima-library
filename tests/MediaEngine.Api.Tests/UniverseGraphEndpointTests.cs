@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Entities;
 
@@ -39,7 +40,7 @@ public sealed class UniverseGraphEndpointTests
         Assert.Contains("LoadVisibleUniverseScopeAsync(", graphRoute, StringComparison.Ordinal);
         // The visible-scope read moved into the shared connections read service.
         var scopeSource = File.ReadAllText(GetRepoFilePath(
-            @"src/MediaEngine.Api/Services/ReadServices/UniverseConnectionsReadService.cs"));
+            @"src/MediaEngine.Application/ReadServices/UniverseConnectionsReadService.cs"));
         Assert.Contains("entityRepo.GetWorkLinksAsync(", scopeSource, StringComparison.Ordinal);
         Assert.Contains("allEntities.Select(entity => entity.Id)", scopeSource, StringComparison.Ordinal);
         Assert.Contains("visibleWorkQids.Contains(link.WorkQid)", scopeSource, StringComparison.Ordinal);

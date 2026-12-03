@@ -216,7 +216,7 @@ public sealed class LibraryWriteScheduleTests : AsyncBunitContext
         var cut = Open();
 
         Assert.Contains("Photos, videos and PDFs in View are waiting for ExifTool", Text(cut));
-        Assert.Equal("/settings/tools", cut.Find(".write-schedule a").GetAttribute("href"));
+        Assert.Equal("/settings/system/tools", cut.Find(".write-schedule a").GetAttribute("href"));
     }
 
     [Fact]

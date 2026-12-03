@@ -2,6 +2,8 @@ using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
@@ -256,7 +258,7 @@ public static class CastEndpoints
         }
 
         // The asset's effective cover, found exactly as the signed-in cover route finds it; nothing else is ever listed.
-        var owner = await StreamEndpoints.ResolveArtworkOwnerEntityIdAsync(access.AssetId, works, ct).ConfigureAwait(false);
+        var owner = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(access.AssetId, works, ct).ConfigureAwait(false);
         var preferred = await entityAssets.GetPreferredAsync(owner.ToString(), "CoverArt", ct).ConfigureAwait(false);
         var path = preferred?.LocalImagePath;
         if (!string.IsNullOrWhiteSpace(path) && File.Exists(path) && StreamEndpoints.HasRecognizedImageSignature(path))

@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Taste;
+using MediaEngine.Application.Taste;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Taste;
 using Microsoft.AspNetCore.Mvc;

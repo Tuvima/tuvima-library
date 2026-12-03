@@ -1,7 +1,8 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
@@ -12,6 +13,8 @@ using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Caching.Memory;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
+using static MediaEngine.Application.Metadata.TvdbPreviewUrls;
 
 namespace MediaEngine.Api.Endpoints;
 

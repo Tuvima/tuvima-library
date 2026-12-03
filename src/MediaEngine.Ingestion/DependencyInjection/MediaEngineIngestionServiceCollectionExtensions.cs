@@ -188,6 +188,7 @@ public static class MediaEngineIngestionServiceCollectionExtensions
         services.TryAddSingleton<IngestionLifetime>();
         services.TryAddSingleton<IngestionOperations>();
         services.TryAddSingleton<IngestionReviewItems>();
+        services.TryAddSingleton<IVideoVersionFileObserver, NoVideoVersionFileObserver>();
         services.TryAddSingleton<IngestionScanFilter>();
         services.TryAddSingleton<IngestionVaultGuard>();
         services.TryAddSingleton<LocalArrayFields>();

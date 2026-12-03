@@ -1,10 +1,10 @@
 using System.Text.Json;
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Plugins.AiFeatures;
-using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.AiFeatures;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage;

@@ -421,6 +421,10 @@ public sealed class PlaybackStateRepository
             FROM encode_jobs
             WHERE status IN ('queued', 'scheduled')
               AND (scheduled_for IS NULL OR scheduled_for <= @now)
+              -- A phone download of a film waits for the film's Mobile version instead of converting the film a second time.
+              AND NOT (profile_key = 'mobile' AND EXISTS (
+                  SELECT 1 FROM media_versions v
+                  WHERE v.asset_id = encode_jobs.asset_id AND v.label = 'mobile' AND v.state IN ('waiting', 'preparing')))
             ORDER BY COALESCE(scheduled_for, created_at), created_at
             LIMIT 1;
             """,
@@ -452,6 +456,92 @@ public sealed class PlaybackStateRepository
         return Task.FromResult(changed == 0
             ? null
             : new LeasedEncodeJob(row.Id, row.AssetId, row.OwnerProfileId, row.OwnerDeviceId, row.ProfileKey, row.SourceHash));
+    }
+
+    /// <summary>
+    /// Hands out a film's ready Mobile version to every waiting phone download of it (mobile-versions-of-films, playback while streaming and
+    /// downloading): the job is completed and an offline variant that points at the Mobile file beside the film is recorded, so the app downloads
+    /// it from the same address as any prepared copy and nothing is converted a second time. The variant never expires; its file lies outside the
+    /// variant cache, so the cleanup of expired variants never deletes it. Returns the ids of the jobs that were completed.
+    /// </summary>
+    /// <param name="onlyJobId">Look at this one job only (the request that just queued it); null looks at every waiting one.</param>
+    public Task<IReadOnlyList<Guid>> CompleteJobsFromReadyFilmVersionsAsync(Guid? onlyJobId = null, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return _db.ExecuteWriteAsync((conn, transaction, _) =>
+        {
+            var waiting = conn.Query<ReadyFilmVersionJobRow>("""
+                SELECT j.id AS JobId, j.asset_id AS AssetId, j.owner_profile_id AS OwnerProfileId, j.owner_device_id AS OwnerDeviceId,
+                       j.source_hash AS SourceHash, v.path AS Path, v.picture_summary AS PictureSummary
+                FROM encode_jobs j
+                JOIN media_versions v ON v.asset_id = j.asset_id AND v.label = 'mobile'
+                WHERE j.status IN ('queued', 'scheduled')
+                  AND j.profile_key = 'mobile'
+                  AND (@onlyJobId IS NULL OR j.id = @onlyJobId)
+                  AND v.state = 'ready' AND v.path IS NOT NULL;
+                """, new { onlyJobId }, transaction).AsList();
+
+            var done = new List<Guid>();
+            foreach (var job in waiting)
+            {
+                var info = new FileInfo(job.Path);
+                if (!info.Exists)
+                {
+                    continue;
+                }
+
+                var now = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+                var height = int.TryParse(System.Text.RegularExpressions.Regex.Match(job.PictureSummary ?? string.Empty, @"^\s*(\d+)p").Groups[1].Value, out var parsed)
+                    ? parsed
+                    : (int?)null;
+                var parameters = new
+                {
+                    id = Guid.NewGuid(),
+                    jobId = job.JobId,
+                    assetId = job.AssetId,
+                    ownerProfileId = job.OwnerProfileId,
+                    ownerDeviceId = job.OwnerDeviceId,
+                    sourceHash = job.SourceHash,
+                    outputPath = job.Path,
+                    fileSize = info.Length,
+                    height,
+                    now,
+                };
+                var completed = conn.Execute("""
+                    UPDATE encode_jobs
+                    SET status = 'complete', completed_at = @now, progress_pct = 100, output_path = @outputPath, output_bytes = @fileSize,
+                        last_error = NULL, lease_owner = NULL, lease_expires_at = NULL
+                    WHERE id = @jobId AND status IN ('queued', 'scheduled');
+                    """, parameters, transaction);
+                if (completed == 0)
+                {
+                    continue;
+                }
+
+                conn.Execute("""
+                    INSERT INTO offline_variants
+                        (id, asset_id, owner_profile_id, owner_device_id, profile_key, source_hash, display_name, status, output_path, file_size,
+                         container, video_codec, audio_codec, width, height, bitrate_kbps, created_at, expires_at)
+                    VALUES
+                        (@id, @assetId, @ownerProfileId, @ownerDeviceId, 'mobile', @sourceHash, 'Mobile version', 'ready', @outputPath, @fileSize,
+                         'mp4', 'h264', 'aac', NULL, @height, NULL, @now, NULL);
+                    """, parameters, transaction);
+                done.Add(job.JobId);
+            }
+
+            return (IReadOnlyList<Guid>)done;
+        }, ct);
+    }
+
+    private sealed class ReadyFilmVersionJobRow
+    {
+        public Guid JobId { get; init; }
+        public Guid AssetId { get; init; }
+        public Guid? OwnerProfileId { get; init; }
+        public Guid? OwnerDeviceId { get; init; }
+        public string SourceHash { get; init; } = string.Empty;
+        public string Path { get; init; } = string.Empty;
+        public string? PictureSummary { get; init; }
     }
 
     /// <summary>Extends the lease of a job this owner is still working on. False means the job is no longer this owner's (it was recovered or finished).</summary>

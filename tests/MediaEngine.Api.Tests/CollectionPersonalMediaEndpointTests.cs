@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MediaEngine.Api.Services.Collections;
+using MediaEngine.Application.Collections;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.PersonalMedia;
 
@@ -76,7 +77,7 @@ public sealed class CollectionPersonalMediaEndpointTests
         var endpoints = File.ReadAllText(GetRepoFilePath(
             @"src/MediaEngine.Api/Endpoints/CollectionPersonalMediaEndpoints.cs"));
         var service = File.ReadAllText(GetRepoFilePath(
-            @"src/MediaEngine.Api/Services/Collections/CollectionPersonalMediaService.cs"));
+            @"src/MediaEngine.Application/Collections/CollectionPersonalMediaService.cs"));
 
         Assert.Contains("IViewRequestProfileContext profileContext", endpoints, StringComparison.Ordinal);
         Assert.Contains("GetCollectionPersonalMediaSources", endpoints, StringComparison.Ordinal);

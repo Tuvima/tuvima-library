@@ -7,6 +7,8 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Contracts.Setup;

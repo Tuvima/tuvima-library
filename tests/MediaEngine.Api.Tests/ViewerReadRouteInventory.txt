@@ -5,7 +5,7 @@
 # Selected libraries and the content limit out of its answer. ViewerAccessGuardrailTests fails the build when a mapped route is in
 # none of these lists, when a rule here matches no route, and when the file named for a rule has stopped using its mechanism.
 #
-# Format: <route pattern> | <mechanism> | <file under src/MediaEngine.Api, + joins several> | <why>
+# Format: <route pattern> | <mechanism> | <file under src/MediaEngine.Api (a file that moved into the Application module is written ../MediaEngine.Application/...), + joins several> | <why>
 # A pattern is an exact route, or a prefix ending in * . The first rule that matches a route decides it.
 # Mechanisms (the evidence each one needs in the named file is in ViewerAccessGuardrailTests.Mechanisms):
 #   viewer-access-service    asks IViewerAccessService, so people and counts start from the viewer's catalogue
@@ -22,29 +22,48 @@
 # return anything the viewer may not see.
 
 /access/* | own-data | Endpoints/AccountEndpoints.cs | sign-in methods, devices, self-service notices of the signed-in person
-/api/v1/activity* | personal-scope | Services/Activity/PersonalActivityReadService.cs | a person's own activity; others only through the scope authorizer
-/api/v1/taste | personal-scope | Services/Taste/PersonalTasteService.cs | a person's own taste
+/api/v1/activity* | personal-scope | ../MediaEngine.Application/Activity/PersonalActivityReadService.cs | a person's own activity; others only through the scope authorizer
+/api/v1/taste | personal-scope | ../MediaEngine.Application/Taste/PersonalTasteService.cs | a person's own taste
 /api/v1/collections* | display-projection | Endpoints/CollectionClientEndpoints.cs | native app collection reads over the authorized projection
 /api/v1/universe/* | display-projection | Endpoints/CollectionClientEndpoints.cs | universe reads limited to works the viewer may see
-/api/v1/companion/context | display-projection | Services/ReadServices/CompanionContextReadService.cs | the companion's context card over the authorized projection
+/api/v1/companion/context | display-projection | ../MediaEngine.Application/ReadServices/CompanionContextReadService.cs | the companion's context card over the authorized projection
 /api/v1/companion/* | own-data | Endpoints/CompanionEndpoints.cs | the paired devices and session of the signed-in person
 /api/v1/extras/* | catalogue-authorization | Endpoints/ExtrasEndpoints.cs | an Extra opens only when the caller may open a file of its title (CatalogueResourceAuthorizationService); a Vault library has no Extras
+/api/v1/household-messages* | own-data | Endpoints/SmallExtrasEndpoints.cs | the messages addressed to the signed-in profile (the profile comes from the caller's own claim); no catalogue content
+/api/v1/theme-music/* | catalogue-authorization | Endpoints/SmallExtrasEndpoints.cs | a theme file opens only when the caller may open a file of its title (CatalogueResourceAuthorizationService); a Vault library has no title folders here
+/api/v1/weekly-digests* | own-data | Endpoints/SmallExtrasEndpoints.cs | the signed-in profile's own weekly counts (their own activity, and the additions Home's Recently added would list for them); a Kids digest only reaches the parent chosen for it; no titles, names or pictures
 /api/v1/devices* | own-data | Endpoints/ClientAuthorizationEndpoints.cs | the caller's own paired devices and downloads
 /api/v1/display/* | display-projection | Endpoints/DisplayEndpoints.cs | Home, browse, search, shelves and grids composed from the authorized projection
+/api/v1/internet-radio/favourites | own-data | Endpoints/MusicRadioEndpoints.cs | the caller's own favourite stations, read by the active profile's claim; no catalogue content
+/api/v1/internet-radio* | system | Endpoints/MusicRadioEndpoints.cs | whether the optional internet radio is on, and station search results from the public Radio Browser directory: no catalogue title, person or count of the Library
+/api/v1/music/analysis | display-projection | Endpoints/MusicRadioEndpoints.cs | how many of the songs the caller may see are analysed; counted over the authorized projection's work ids, so a hidden library or the Vault never shows in the numbers
+/api/v1/music/radio/settings | own-data | Endpoints/MusicRadioEndpoints.cs | the active profile's own Familiar, Mixed or Adventurous choice; no catalogue content
+/api/v1/music/songs/* | display-projection | Endpoints/MusicRadioEndpoints.cs | similar songs start from, and only return, the works the caller may see (the authorized projection's work ids); a song outside them answers not found
 /api/v1/nsfw/status | own-data | Endpoints/VaultEndpoints.cs | whether the caller's own session has Vault mode on
 /api/v1/pairing/review/* | own-data | Endpoints/ClientAuthorizationEndpoints.cs | a pairing code the caller is approving
+/api/v1/playback/conveniences/options | own-data | Endpoints/PlayerConvenienceEndpoints.cs | the Skipping and skip lengths list: the caller's own playback choices, no catalogue content
 /api/v1/playback/diagnostics | system | Endpoints/PlaybackEndpoints.cs | tool readiness only
 /api/v1/playback/encode/jobs | own-data | Endpoints/PlaybackEndpoints.cs | the caller's own device's offline encode jobs
 /api/v1/playback/video-options | own-data | Endpoints/PlaybackEndpoints.cs | the Video quality and devices list: the caller's own playback choices and own device, no catalogue content
 /api/v1/player/* | catalogue-authorization | Endpoints/PlayerEndpoints.cs | player state and capabilities; every queued item passes the player catalogue scope
 /api/v1/profile-state/* | display-projection | Endpoints/ProfileStateEndpoints.cs | the profile's own reactions and saved items, narrowed to visible works
+/api/v1/watch-together/invitees | catalogue-authorization | Services/WatchTogether/CatalogueWatchTogetherTitleAccess.cs | names only people whose own profile passes the catalogue's asset rule for the title (area, hidden libraries, content limit, never the Vault); the caller must pass it first
+/api/v1/watch-together/estimate | system | Endpoints/WatchTogetherEndpoints.cs | a bandwidth figure by picture size; no media, people or counts
+/api/v1/watch-together/* | own-data | Endpoints/WatchTogetherEndpoints.cs | a room only to its own members (their access to its title was judged when they joined and again when the title changes), the caller's own invitations and settings
 /api/v1/progress/* | catalogue-authorization | Endpoints/ProgressEndpoints.cs | the profile's own progress, narrowed by the player catalogue scope
 /api/v1/vault/* | vault-area | Endpoints/VaultBrowseEndpoints.cs + Endpoints/VaultImageEndpoints.cs | the Vault area, behind the Vault gate
 /api/v1/view/* | view-scope | Endpoints/ViewClientEndpoints.cs | View for native apps, through View scopes
 /auth/* | own-data | Endpoints/AuthenticationEndpoints.cs | sign-in state of the caller
-/collections* | display-projection | Endpoints/CollectionEndpoints.cs | collections, series and system views over the authorized projection and the viewer's work ids
+/collections* | display-projection | ../MediaEngine.Application/Collections/CollectionBrowseService.cs + ../MediaEngine.Application/Collections/CollectionGroupDetailService.cs + ../MediaEngine.Application/Collections/CollectionSystemViewService.cs + ../MediaEngine.Application/Collections/CollectionContentGroupService.cs + Services/Collections/CollectionCatalogService.cs | collections, series and system views over the authorized projection and the viewer's work ids
 /entity-editor/universes/* | display-projection | Endpoints/SharedEntityEditorEndpoints.cs | universe pages over the authorized projection and per-entity checks
 /library/works | display-projection | Endpoints/LibraryEndpoints.cs | the works the viewer may see
+/livetv/status | system | Endpoints/LiveTvEndpoints.cs | whether any Live TV source exists; no listing, title or count
+/livetv/channels | system | Endpoints/LiveTvChannelEndpoints.cs | the Live TV channel list: broadcast and provider listings, not catalogue titles, never part of the Vault, a hidden library or the Work graph; per-profile access (spec live-tv-and-dvr D8, D10) arrives with WP8
+/livetv/guide/* | system | Endpoints/LiveTvChannelEndpoints.cs | the Live TV guide (now and next): broadcast listings, not catalogue titles; per-profile access and content limits (spec live-tv-and-dvr D8, D10) arrive with WP8
+/livetv/streams/* | own-data | Endpoints/LiveTvStreamEndpoints.cs | a live stream is the caller's own (an administrator may see any): the channel's name, what is on now and next, and a grant for its pieces; a profile with a content limit is refused a channel whose program is rated above it when the stream starts
+/livetv/tuners | system | Endpoints/LiveTvStreamEndpoints.cs | how many streams each Live TV source allows and who is watching or recording on it (the same sentence a refused start shows); channel and show names from the broadcast guide, never a catalogue title
+/livetv/recordings* | system | Endpoints/LiveTvRecordingEndpoints.cs | recordings of broadcast programs the Engine made, not catalogue titles: they never touch the Vault, a hidden library or the Work graph until the library files them as TV; a profile with a content limit never sees a program rated above it
+/livetv/recording-rules | own-data | Endpoints/LiveTvRecordingEndpoints.cs | a person's own series rules (an administrator sees everyone's); show names from the broadcast guide only
 /network/* | system | Endpoints/NetworkEndpoints.cs | network facts of this machine
 /persons | viewer-access-service | Endpoints/PersonEndpoints.cs | the people list starts from the viewer's catalogue (leak 2)
 /persons/presence | viewer-access-service | Endpoints/PersonEndpoints.cs | presence counts start from the viewer's catalogue (leak 2)

@@ -4,6 +4,8 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
@@ -32,7 +34,7 @@ public static class PlaybackEndpoints
         user.FindFirstValue(TuvimaClaimTypes.ClientId) ?? client;
 
     /// <summary>What the calling device reported: the paired device's record, or this browser's report for the signed-in person.</summary>
-    private static async Task<ClientCapabilitiesDto?> CallerCapabilitiesAsync(
+    internal static async Task<ClientCapabilitiesDto?> CallerCapabilitiesAsync(
         ClaimsPrincipal user,
         string? browser,
         ClientAuthorizationService authorization,
@@ -76,6 +78,7 @@ public static class PlaybackEndpoints
             PlaybackCapabilitiesService playback,
             BrowserPlaybackAbilityRegistryService browserAbilities,
             VideoOptionsService videoOptions,
+            PlayerConvenienceService conveniences,
             PlaybackTelemetryLifecycleService lifecycle,
             ILoggerFactory loggerFactory,
             CancellationToken ct) =>
@@ -111,6 +114,12 @@ public static class PlaybackEndpoints
             if (manifest?.DirectStreamUrl is { } streamUrl)
             {
                 manifest = manifest with { DirectStreamUrl = "/api/v1" + streamUrl };
+            }
+
+            if (manifest is not null)
+            {
+                // Plain words for every track, the person's own track names and the separate audio files beside the video (spec player-conveniences D6, D7).
+                manifest = await conveniences.DecorateAsync(manifest, profileId, ct);
             }
 
             if (manifest is not null)
@@ -437,6 +446,8 @@ public static class PlaybackEndpoints
                 return ApiErrors.NotFound("Offline variant is not ready.");
             }
 
+            // A film's Mobile version handed out as a download counts as used (clean-up leaves recently used copies alone).
+            await playback.NoteOfflineDownloadAsync(variant.OutputPath, ct);
             var stream = File.OpenRead(variant.OutputPath);
             var mime = MimeMap.GetValueOrDefault(Path.GetExtension(variant.OutputPath), "application/octet-stream");
             return Results.File(stream, mime, Path.GetFileName(variant.OutputPath), enableRangeProcessing: true);
@@ -462,7 +473,7 @@ public static class PlaybackEndpoints
             ? ClaimGuid(user, TuvimaClaimTypes.DeviceId)
             : null;
 
-    private static Guid? ClaimGuid(ClaimsPrincipal user, string type) =>
+    internal static Guid? ClaimGuid(ClaimsPrincipal user, string type) =>
         Guid.TryParse(user.FindFirstValue(type), out var value) ? value : null;
 
     private static bool TryGetNativeOwner(ClaimsPrincipal user, out Guid profileId, out Guid deviceId)

@@ -1,7 +1,7 @@
 using System.Globalization;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Contracts;

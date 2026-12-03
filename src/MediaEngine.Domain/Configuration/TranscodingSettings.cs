@@ -6,7 +6,7 @@ namespace MediaEngine.Domain.Configuration;
 /// FFmpeg and transcoding configuration loaded from <c>config/transcoding.json</c>.
 /// All paths default to empty string, which triggers auto-detection.
 /// Hardware acceleration defaults to "auto" — the service probes for NVENC,
-/// QuickSync, and VAAPI and selects the best available option.
+/// QuickSync, VAAPI, and VideoToolbox and selects the best available option.
 /// </summary>
 public sealed class TranscodingSettings
 {
@@ -25,7 +25,7 @@ public sealed class TranscodingSettings
     public string FfprobeBinaryPath { get; set; } = string.Empty;
 
     /// <summary>
-    /// Hardware acceleration mode: "auto" | "nvenc" | "quicksync" | "vaapi" | "none".
+    /// Hardware acceleration mode: "auto" | "nvenc" | "quicksync" | "vaapi" | "videotoolbox" | "none".
     /// "auto" probes available encoders and selects the best option with software fallback.
     /// </summary>
     [JsonPropertyName("hardware_acceleration")]
@@ -51,8 +51,8 @@ public sealed class TranscodingSettings
     [JsonPropertyName("quality_profiles")]
     public List<TranscodingQualityProfile> QualityProfiles { get; set; } =
     [
-        new() { Name = "mobile-small", Resolution = "540p", Codec = "h264", AudioCodec = "aac", Container = "mp4", Bitrate = "1M", SizeGuidance = "400-700 MB for a typical 2-hour movie" },
-        new() { Name = "mobile-standard", Resolution = "720p", Codec = "h264", AudioCodec = "aac", Container = "mp4", Bitrate = "2M", SizeGuidance = "Offline-friendly quality" },
+        new() { Name = "mobile", Resolution = "480p", Codec = "h264", AudioCodec = "aac", Container = "mp4", Bitrate = "700k", SizeGuidance = "About 0.36 GB an hour (about 0.7 GB for a 2-hour film)" },
+        new() { Name = "high", Resolution = "1080p", Codec = "h264", AudioCodec = "aac", Container = "mp4", Bitrate = "5400k", SizeGuidance = "About 2.5 GB an hour" },
         new() { Name = "tv-adaptive-hls", Resolution = "adaptive", Codec = "h264", AudioCodec = "aac", Container = "hls", Bitrate = "adaptive", SizeGuidance = "Source-aware HLS ladder for compatible native players" },
         new() { Name = "audio-mobile", Resolution = "audio", Codec = "none", AudioCodec = "aac", Container = "m4a", Bitrate = "96k", SizeGuidance = "Lower bitrate audiobook/music option" },
     ];
@@ -73,7 +73,7 @@ public sealed class TranscodingSettings
     public bool CleanupLruEnabled { get; set; } = true;
 
     [JsonPropertyName("default_mobile_profile")]
-    public string DefaultMobileProfile { get; set; } = "mobile-small";
+    public string DefaultMobileProfile { get; set; } = "mobile";
 
     /// <summary>Adaptive HTTP Live Streaming package and access policy.</summary>
     [JsonPropertyName("adaptive_hls")]

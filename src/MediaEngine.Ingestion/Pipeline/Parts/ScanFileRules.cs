@@ -1,4 +1,5 @@
 using MediaEngine.Ingestion.Contracts;
+using MediaEngine.Ingestion.Videos;
 using Microsoft.Extensions.Logging;
 using static MediaEngine.Ingestion.Pipeline.IngestionConstants;
 
@@ -31,8 +32,15 @@ internal static class ScanFileRules
         }
     }
 
-    internal static bool IsIgnoredScanFile(string filePath)
+    internal static bool IsIgnoredScanFile(string filePath) => IgnoresScanFile(filePath, out _);
+
+    /// <summary>
+    /// <see cref="IsIgnoredScanFile(string)"/>, also reporting the version copy when the file is one (<c>Dune (2021) - Mobile.mp4</c> beside
+    /// <c>Dune (2021).mkv</c>): a copy is never ingested as a film of its own.
+    /// </summary>
+    internal static bool IgnoresScanFile(string filePath, out VideoVersionFile? version)
     {
+        version = null;
         if (filePath.Contains(Path.DirectorySeparatorChar + ".data" + Path.DirectorySeparatorChar,
                 StringComparison.OrdinalIgnoreCase)
             || filePath.Contains('/' + ".data" + '/', StringComparison.OrdinalIgnoreCase))
@@ -40,8 +48,19 @@ internal static class ScanFileRules
             return true;
         }
 
-        return IsTransientInputPath(filePath)
-            || NonMediaExtensions.Contains(Path.GetExtension(filePath));
+        if (IsTransientInputPath(filePath)
+            || NonMediaExtensions.Contains(Path.GetExtension(filePath)))
+        {
+            return true;
+        }
+
+        if (VideoVersionFileRecogniser.TryRecognise(filePath, out var recognised))
+        {
+            version = recognised;
+            return true;
+        }
+
+        return false;
     }
 
     internal static bool IsTransientInputPath(string filePath)

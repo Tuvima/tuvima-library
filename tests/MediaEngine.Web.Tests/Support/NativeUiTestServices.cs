@@ -32,6 +32,12 @@ internal static class NativeUiTestServices
         services.TryAddScoped<IAppDialogService>(provider => provider.GetRequiredService<AppDialogService>());
         // Components that vary by form factor read it; tests that care register their own, initialised service first.
         services.TryAddScoped(_ => new DeviceContextService(EngineApiClientStub.CreateDefault()));
+        // Mobile versions: shared by Settings, the Tools row and setup, so any page that draws the Tools features row needs it.
+        // A page that does not register its own Engine stub gets the default one, which answers nothing, so the row stays hidden.
+        services.AddLogging();
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.Settings.MobileVersionsState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Web.Services.Settings.MobileVersionsState>>()));
         services.TryAddScoped<MediaEngine.Web.Services.Settings.ApprovalFlow>();
         services.TryAddScoped<MediaEngine.Web.Services.Settings.ImportUploadState>();
         // Vault mode and the Vault. The state asks the page's own IEngineApiClient; a stub that does not know the route leaves it
@@ -55,6 +61,31 @@ internal static class NativeUiTestServices
             provider.GetRequiredService<MediaEngine.Web.Services.Integration.IEngineApiClient>(),
             provider.GetRequiredService<MediaEngine.Web.Services.Integration.UIOrchestratorService>(),
             provider.GetRequiredService<MediaEngine.Web.Services.Integration.UniverseStateContainer>()));
+        // Watch together: the layout and the video player draw its strip and invitation card; with no live channel there is never a room.
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddScoped<MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource, FakeLive>();
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.WatchTogether.WatchTogetherState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource>(),
+            provider.GetService<MediaEngine.Web.Services.Integration.IActiveProfileAccessor>()));
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.WatchTogether.WatchTogetherLauncher(
+            provider.GetRequiredService<IAppDialogService>(),
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<MediaEngine.Web.Services.WatchTogether.WatchTogetherState>(),
+            provider.GetService<MediaEngine.Web.Services.Playback.PlaybackSessionController>()
+                ?? new MediaEngine.Web.Services.Playback.PlaybackSessionController(null!, null!),
+            provider.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()));
+        // Live TV: Watch draws its menu entries from whether a source exists; by default the stub says the Engine cannot be reached, so nothing shows.
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvAvailabilityState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault()));
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvGuideState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvPlayerState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvRecordingsState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault()));
         return services;
     }
 }

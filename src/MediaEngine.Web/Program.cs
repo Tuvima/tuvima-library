@@ -296,6 +296,8 @@ builder.Services.AddScoped<MediaEngine.Web.Services.Settings.ApprovalFlow>();
 builder.Services.AddScoped<MediaEngine.Web.Services.Settings.LibraryKindsState>();
 builder.Services.AddScoped<MediaEngine.Web.Services.Settings.ImportUploadState>();
 builder.Services.AddScoped<MediaEngine.Web.Services.Settings.RemoteAccessFlowState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.Settings.TuvimaIdLinkState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.Settings.MobileVersionsState>();
 builder.Services.AddScoped<MediaEngine.Web.Services.Settings.IFriendInviteService, MediaEngine.Web.Services.Settings.FriendInviteService>();
 builder.Services.AddScoped<MediaEngine.Web.Services.MediaTiles.BrowseLibrariesState>();
 builder.Services.AddScoped<IItsYouConfirmer, DialogItsYouConfirmer>();
@@ -391,6 +393,20 @@ builder.Services.AddScoped<ActiveProfileSessionService>();
 builder.Services.AddScoped<ViewWorkspaceService>();
 builder.Services.AddScoped<ViewAssetDragService>();
 builder.Services.AddScoped<UIOrchestratorService>();
+// Watch Together: the room this circuit is in, the live pushes about it (the Dashboard's one Engine connection), and the one window that starts it.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource>(services => services.GetRequiredService<UIOrchestratorService>());
+builder.Services.AddScoped(services => new MediaEngine.Web.Services.WatchTogether.WatchTogetherState(
+    services.GetRequiredService<IEngineApiClient>(),
+    services.GetRequiredService<MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource>(),
+    services.GetRequiredService<IActiveProfileAccessor>(),
+    services.GetRequiredService<TimeProvider>()));
+builder.Services.AddScoped<MediaEngine.Web.Services.WatchTogether.WatchTogetherLauncher>();
+// Live TV and recording (spec live-tv-and-dvr WP6): whether Watch shows Live TV at all, the guide window, the player's stream and the Recordings page.
+builder.Services.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvAvailabilityState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvGuideState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvPlayerState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvRecordingsState>();
 builder.Services.AddScoped<IngestionLiveDashboardState>();
 builder.Services.AddScoped<CollectionEditorLauncherService>();
 builder.Services.AddScoped<EditorHost>();
@@ -408,6 +424,7 @@ builder.Services.AddScoped<MediaReactionService>();
 builder.Services.AddSingleton(dashboardConfig.LoadPlaybackClientSettings());
 builder.Services.AddSingleton(dashboardConfig.LoadAppStoreLinks());
 builder.Services.AddScoped<PlaybackSessionController>();
+builder.Services.AddScoped<MusicRadioSession>();
 builder.Services.AddScoped<AudiobookBookmarkActionService>(services =>
 {
     var nativeOwner = services.GetRequiredService<IAudiobookBookmarkNativeOwner>();
@@ -566,6 +583,15 @@ app.MapMethods("/engine-extra/{extraId:guid}/file", [HttpMethods.Get, HttpMethod
             ProxyEngineExtraAsync($"/api/v1/extras/{extraId:D}/file", ctx, httpFactory, ct))
     .WithName("ProxyEngineExtraFile")
     .WithSummary("Proxies one Extras file (guidebook, clip or picture) through the Dashboard origin so the browser can range-read it.")
+    .RequireAuthorization();
+
+// Theme music (small extras D3): the theme tune next to a title, through the Dashboard origin. The Engine opens it only for a profile that
+// has theme music on and may open the title, and answers 404 otherwise.
+app.MapMethods("/engine-theme-music/{titleId:guid}", [HttpMethods.Get, HttpMethods.Head],
+        (Guid titleId, HttpContext ctx, IHttpClientFactory httpFactory, CancellationToken ct) =>
+            ProxyEngineExtraAsync($"/api/v1/theme-music/{titleId:D}/file", ctx, httpFactory, ct))
+    .WithName("ProxyEngineThemeMusic")
+    .WithSummary("Proxies a title's theme tune through the Dashboard origin so the browser can read it.")
     .RequireAuthorization();
 
 app.MapGet("/engine-extra/{extraId:guid}/thumbnail",

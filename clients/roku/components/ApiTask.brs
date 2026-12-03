@@ -15,7 +15,13 @@ sub execute()
     else if m.top.operation = "token"
         response = request("POST", "/api/v1/oauth/token", payload, false)
     else if m.top.operation = "home"
-        response = request("GET", "/api/v1/display/home", invalid, true)
+        ' A TV asks for smaller rows (spec tv-speed-and-remote-navigation D7); each row the Engine cut says hasMore.
+        homePath = "/api/v1/display/home"
+        if payload.limit <> invalid then homePath = homePath + "?limit=" + payload.limit.ToStr()
+        response = request("GET", homePath, invalid, true)
+    else if m.top.operation = "homeShelf"
+        ' The next cards of one Home row, read by how many the row already holds (the Engine's shelf cursor is that count).
+        response = request("GET", "/api/v1/display/shelves/" + encode(payload.key) + "?offset=" + payload.offset.ToStr() + "&limit=" + payload.limit.ToStr(), invalid, true)
     else if m.top.operation = "browse"
         response = request("GET", "/api/v1/display/browse?lane=" + encode(payload.lane), invalid, true)
     else if m.top.operation = "search"

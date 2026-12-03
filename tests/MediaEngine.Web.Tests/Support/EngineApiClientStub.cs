@@ -65,6 +65,15 @@ internal class EngineApiClientStub : DispatchProxy
 
     private void RegisterDefaults()
     {
+        // Most tests do not care about Watch together: nobody has invited this person, and the Engine shows no switches for it.
+        _handlers[nameof(IEngineApiClient.GetWatchTogetherInvitesAsync)] =
+            _ => Task.FromResult(MediaEngine.Web.Services.WatchTogether.WatchTogetherOutcome<MediaEngine.Contracts.WatchTogether.WatchTogetherInviteListDto>.Ok(new()));
+        _handlers[nameof(IEngineApiClient.GetWatchTogetherSettingsAsync)] =
+            _ => Task.FromResult(MediaEngine.Web.Services.WatchTogether.WatchTogetherOutcome<MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsDto>.Down());
+
+        _handlers[nameof(IEngineApiClient.GetWatchTogetherAnnouncementSettingsAsync)] =
+            _ => Task.FromResult(MediaEngine.Web.Services.WatchTogether.WatchTogetherOutcome<MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementSettingsDto>.Down());
+
         // Most tests do not care about the editor's Series block: an item with no Series support shows nothing.
         _handlers[nameof(IEngineApiClient.GetSeriesPlacementAsync)] =
             _ => Task.FromResult<SeriesPlacementDto?>(new SeriesPlacementDto { SupportsSeries = false });
@@ -971,6 +980,12 @@ internal class EngineApiClientStub : DispatchProxy
                 || openGeneric == typeof(IList<>))
             {
                 return Activator.CreateInstance(typeof(List<>).MakeGenericType(resultType.GenericTypeArguments[0]));
+            }
+
+            // Live TV answers: by default the Engine "cannot be reached", which the pages read as nothing to show.
+            if (openGeneric == typeof(MediaEngine.Web.Services.LiveTv.LiveTvOutcome<>))
+            {
+                return resultType.GetMethod("Down")!.Invoke(null, null);
             }
 
             if (openGeneric == typeof(IReadOnlyDictionary<,>))

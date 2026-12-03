@@ -79,6 +79,8 @@ data class DisplayShelf(
     val subtitle: String?,
     val items: List<DisplayCard>,
     val seeAllRoute: String?,
+    /** True when the Engine cut this row short (Home asked for a smaller page); the rest is read from the shelf route. */
+    val hasMore: Boolean = false,
 )
 
 data class DisplayCard(
@@ -138,13 +140,20 @@ data class PlaybackManifest(
     val conversionReason: String? = null,
     /** The Engine's media type for the asset ("Music", "Movie", ...); the Lyrics panel is offered for music only. */
     val mediaType: String? = null,
+    /** The picture's frame rate and size as the Engine measured them (the manifest's `technical`); empty when it did not say. */
+    val videoFacts: PlaybackVideoFacts = PlaybackVideoFacts(),
 ) {
     fun playablePath(): String? = when (recommendedDelivery) {
-        "hls" -> if (hlsStatus == "ready") hlsUrl else null
+        // "streaming" is a stream the Engine is still making: it plays from its start while the rest is made, as in the Dashboard.
+        // Waiting for "ready" would mean a film that needs its picture converted never starts (issue 1511).
+        "hls" -> if (hlsStatus == "ready" || hlsStatus == "streaming") hlsUrl else null
         "direct-stream" -> directStreamUrl
         else -> null
     }
 }
+
+/** What the Engine knows of the picture: used by "Match frame rate and resolution" on the television app. */
+data class PlaybackVideoFacts(val frameRate: Double? = null, val width: Int? = null, val height: Int? = null)
 
 data class AudioTrack(
     val index: Int,

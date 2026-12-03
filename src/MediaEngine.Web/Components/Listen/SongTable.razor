@@ -385,6 +385,12 @@ else
         {
             <AppMenuItem Label="@L["Common_AddToQueue"].Value" Icon="@AppMaterialIcons.Outlined.PlaylistAdd" OnClick="@(() => QueueAsync(row))" />
         }
+        @if (RadioAvailable(row))
+        {
+            @* Radio and Similar songs (spec music-similar-songs-and-radio D5): a radio starts from this song; the list opens in a window. *@
+            <AppMenuItem Label="@L["MusicRadio_StartRadio"].Value" Icon="@AppMaterialIcons.Outlined.Podcasts" OnClick="@(() => StartRadioAsync(row))" />
+            <AppMenuItem Label="@L["MusicRadio_SimilarSongs"].Value" Icon="@AppMaterialIcons.Outlined.AutoAwesome" OnClick="@(() => OpenSimilarSongsAsync(row))" />
+        }
         @if (sheet && SelectModeAvailable && row.IsOwned && !SelectModeOn)
         {
             @* Several songs at once on a phone: this song is ticked and the list goes into select mode (Listen music spec D12). *@

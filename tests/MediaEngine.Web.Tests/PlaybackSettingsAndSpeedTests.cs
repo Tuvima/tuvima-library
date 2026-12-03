@@ -274,14 +274,28 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task PlaybackSettings_SkipBackOffersFiveTenFifteenAndThirtySecondsAndSkipForwardTenThirtySixtyAndNinety()
+    public async Task PlaybackSettings_SkipBackOffersFiveTenFifteenAndThirtySecondsAndSkipForwardTenFifteenThirtyAndSixty()
     {
         var cut = await OpenSettingsAsync(PlaybackBarMedia.Movie);
 
         Assert.Equal(["5", "10", "15", "30"], cut.FindAll("[data-psp-row='skip-back'] option").Select(option => option.GetAttribute("value")));
-        Assert.Equal(["10", "30", "60", "90"], cut.FindAll("[data-psp-row='skip-forward'] option").Select(option => option.GetAttribute("value")));
-        Assert.Equal("10 seconds", cut.Find("[data-psp-row='skip-back'] .psp__value").TextContent.Trim());
-        Assert.Equal("30 seconds", cut.Find("[data-psp-row='skip-forward'] .psp__value").TextContent.Trim());
+        Assert.Equal(["10", "15", "30", "60"], cut.FindAll("[data-psp-row='skip-forward'] option").Select(option => option.GetAttribute("value")));
+        Assert.Equal("10", cut.Find("[data-psp-row='skip-back'] select").GetAttribute("value"));
+        Assert.Equal("30", cut.Find("[data-psp-row='skip-forward'] select").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task PlaybackSettings_EachSkipLengthIsShownOnceAsTheListAtTheRightOfItsRow()
+    {
+        var cut = await OpenSettingsAsync(PlaybackBarMedia.Movie);
+
+        foreach (var row in new[] { "skip-back", "skip-forward" })
+        {
+            var skip = cut.Find($"[data-psp-row='{row}']");
+            // One control per setting: the list itself, with no second copy of the length written beside it as text.
+            Assert.Single(skip.QuerySelectorAll("select"));
+            Assert.Empty(skip.QuerySelectorAll(".psp__value"));
+        }
     }
 
     [Fact]
@@ -402,6 +416,106 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task PlaybackInformation_ForAPictureWhoseColorsAreConverted_NotesItBesideTheRange()
+    {
+        var module = JSInterop.SetupModule("./js/playback-information.js");
+        module.Setup<string?>("clientName").SetResult("Edge on Windows");
+        module.Setup<int?>("bufferAhead", PlaybackRemoteController.VideoElementId).SetResult(12);
+        var manifest = FourKHdrConvertingVideo() with
+        {
+            PlaybackPath = new PlaybackPathDto { Rung = PlaybackRungs.EncodePicture, ToneMapped = true, ToneMapRanOn = PlaybackEncodePlaces.Processor },
+        };
+
+        var cut = await OpenInformationAsync(PlaybackBarMedia.Movie, manifest);
+
+        cut.WaitForAssertion(() => Assert.Contains("Color: HDR10 · Color converted", InfoLines(cut)));
+    }
+
+    [Fact]
+    public async Task PlaybackInformation_ForAPictureWhoseColorsAreNotConverted_HasNoNote()
+    {
+        var module = JSInterop.SetupModule("./js/playback-information.js");
+        module.Setup<string?>("clientName").SetResult("Edge on Windows");
+        module.Setup<int?>("bufferAhead", PlaybackRemoteController.VideoElementId).SetResult(12);
+
+        var cut = await OpenInformationAsync(PlaybackBarMedia.Movie, FourKHdrConvertingVideo());
+
+        cut.WaitForAssertion(() => Assert.Contains("Color: HDR10", InfoLines(cut)));
+    }
+
+    private static PlaybackManifestDto Converting(string rung, string reason, PlaybackProfileDto profile, PlaybackTechnicalInfoDto technical, string ranOn = PlaybackEncodePlaces.None) => new()
+    {
+        AssetId = Guid.NewGuid(),
+        MediaType = "Movie",
+        SourceExtension = ".mkv",
+        RecommendedDelivery = PlaybackDeliveryModes.Hls,
+        ConversionReason = reason,
+        Profile = profile,
+        Technical = technical,
+        PlaybackPath = new() { Rung = rung, Reason = reason, RanOn = ranOn },
+    };
+
+    private static readonly PlaybackProfileDto Browser = new()
+    {
+        DisplayName = "library dashboard",
+        SupportedContainers = ["mp4", "webm"],
+        SupportedVideoCodecs = ["h264", "vp9"],
+        SupportedAudioCodecs = ["aac", "mp3", "opus"],
+        MaxHeight = 1080,
+    };
+
+    [Fact]
+    public async Task PlaybackInformation_WhyNamesTheSoundTheBrowserCannotPlay_InPlainCapitalisedWords()
+    {
+        var manifest = Converting(PlaybackRungs.ConvertSound, "library dashboard does not direct-play eac3 audio.", Browser,
+            new() { Container = "mp4", VideoCodec = "h264", AudioCodec = "eac3" });
+
+        var lines = InfoLines(await OpenInformationAsync(PlaybackBarMedia.Movie, manifest));
+
+        Assert.Contains("Why: This browser cannot play Dolby Digital Plus sound, so the sound is being converted", lines);
+        Assert.DoesNotContain(lines, line => line.Contains("direct-play", StringComparison.Ordinal) || line.Contains("library dashboard", StringComparison.Ordinal));
+        Assert.Contains("Delivery: Converting the sound, picture copied as it is", lines);
+    }
+
+    [Theory]
+    [InlineData("hevc", "HEVC (H.265)")]
+    [InlineData("av1", "AV1")]
+    public async Task PlaybackInformation_WhyNamesThePictureTheBrowserCannotPlay(string codec, string friendly)
+    {
+        var manifest = Converting(PlaybackRungs.EncodePicture, $"library dashboard does not play {codec.ToUpperInvariant()} video", Browser,
+            new() { Container = "mkv", VideoCodec = codec, AudioCodec = "aac" }, PlaybackEncodePlaces.GraphicsCard);
+
+        var lines = InfoLines(await OpenInformationAsync(PlaybackBarMedia.Movie, manifest));
+
+        Assert.Contains($"Why: This browser cannot play {friendly} pictures, so the picture is being re-encoded", lines);
+        Assert.Contains("Delivery: Re-encoding the picture on the graphics card", lines);
+    }
+
+    [Fact]
+    public async Task PlaybackInformation_DeliverySaysTheProcessorWhenThePictureIsReEncodedThere()
+    {
+        var manifest = Converting(PlaybackRungs.EncodePicture, "The connection needs a smaller picture", Browser,
+            new() { Container = "mp4", VideoCodec = "h264", AudioCodec = "aac" }, PlaybackEncodePlaces.Processor);
+
+        var lines = InfoLines(await OpenInformationAsync(PlaybackBarMedia.Movie, manifest));
+
+        Assert.Contains("Delivery: Re-encoding the picture on the processor", lines);
+        // A cause the facts do not show keeps the Engine's own plain sentence.
+        Assert.Contains("Why: The connection needs a smaller picture", lines);
+    }
+
+    [Fact]
+    public async Task PlaybackInformation_WhyNamesTheSizeLimitWhenThePictureIsLargerThanTheBrowserPlays()
+    {
+        var manifest = Converting(PlaybackRungs.EncodePicture, "library dashboard is limited to 1080p", Browser,
+            new() { Container = "mp4", VideoCodec = "h264", AudioCodec = "aac", Height = 2160 }, PlaybackEncodePlaces.Processor);
+
+        var lines = InfoLines(await OpenInformationAsync(PlaybackBarMedia.Movie, manifest));
+
+        Assert.Contains("Why: This browser plays pictures up to 1080p, so the picture is being re-encoded", lines);
+    }
+
+    [Fact]
     public async Task PlaybackInformation_TheAudioTrackInUseIsTheOneTheCallerNames()
     {
         var cut = await OpenInformationAsync(PlaybackBarMedia.Movie, FourKHdrConvertingVideo(), audioTrackIndex: 1);
@@ -418,8 +532,8 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
     }
 
     [Theory]
-    [InlineData(null, "in the file")]
-    [InlineData("embedded", "in the file")]
+    [InlineData(null, "the file")]
+    [InlineData("embedded", "the file")]
     [InlineData("sidecar", "a file beside it")]
     [InlineData("subdl", "SubDL")]
     [InlineData("user", "your file")]
@@ -788,14 +902,14 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
         var cut = await OpenVideoGearAsync();
 
         await cut.Find("[data-psp-row='skip-back'] select").ChangeAsync(new ChangeEventArgs { Value = "15" });
-        await cut.Find("[data-psp-row='skip-forward'] select").ChangeAsync(new ChangeEventArgs { Value = "90" });
+        await cut.Find("[data-psp-row='skip-forward'] select").ChangeAsync(new ChangeEventArgs { Value = "60" });
 
         cut.WaitForAssertion(() => Assert.Equal(2, saved.Count));
         Assert.Equal(profile, saved[^1].ProfileId);
         Assert.Equal(15, saved[^1].Watching.SkipBackSeconds);
-        Assert.Equal(90, saved[^1].Watching.SkipForwardSeconds);
+        Assert.Equal(60, saved[^1].Watching.SkipForwardSeconds);
         Assert.Equal(15, playback.SkipBackSeconds);
-        Assert.Equal(90, playback.SkipForwardSeconds);
+        Assert.Equal(60, playback.SkipForwardSeconds);
     }
 
     [Fact]
@@ -862,7 +976,7 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
 
     [Theory]
     [InlineData(true, PlaybackSkipDirection.Back, new[] { 5, 10, 15, 30 })]
-    [InlineData(true, PlaybackSkipDirection.Forward, new[] { 10, 30, 60, 90 })]
+    [InlineData(true, PlaybackSkipDirection.Forward, new[] { 10, 15, 30, 60 })]
     [InlineData(false, PlaybackSkipDirection.Back, new[] { 10, 15, 30 })]
     [InlineData(false, PlaybackSkipDirection.Forward, new[] { 15, 30, 60 })]
     public void SkipChoices_OfferExactlyTheLengthsTheEngineAcceptsForEachMedia(bool video, PlaybackSkipDirection direction, int[] expected)

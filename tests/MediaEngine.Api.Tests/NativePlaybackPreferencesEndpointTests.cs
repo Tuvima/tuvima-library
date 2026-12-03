@@ -6,7 +6,7 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
@@ -189,7 +189,7 @@ public sealed class NativePlaybackPreferencesEndpointTests : IAsyncLifetime
     {
         var tom = await _settings.GetAsync(_tom);
         tom.Subtitles.AudioLanguage = "German";
-        tom.Watching.SkipForwardSeconds = 90;
+        tom.Watching.SkipForwardSeconds = 60;
         await _settings.UpdateAsync(_tom, tom);
         var mary = await _settings.GetAsync(_mary);
         mary.Subtitles.AudioLanguage = "Spanish";
@@ -212,7 +212,7 @@ public sealed class NativePlaybackPreferencesEndpointTests : IAsyncLifetime
         _actor.ProfileId = _tom;
         var asTom = await _client.GetFromJsonAsync<NativePlaybackPreferencesDto>(Route);
         Assert.Equal("German", asTom!.AudioLanguage);
-        Assert.Equal(90, asTom.SkipForwardSeconds);
+        Assert.Equal(60, asTom.SkipForwardSeconds);
     }
 
     [Fact]

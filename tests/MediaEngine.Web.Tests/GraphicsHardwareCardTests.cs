@@ -12,13 +12,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MediaEngine.Web.Tests;
 
 /// <summary>
-/// Playback path WP5 (spec D11, section 4): the graphics hardware card on Settings &gt; Playback &gt; Quality (works, failed, none, Test hardware)
-/// and the Graphics hardware row in first-run setup, which say the same words and never block Continue.
+/// Playback path WP5 (spec D11, section 4): the Graphics hardware row in first-run setup, which says the same words as System &gt; Tools and never blocks Continue;
+/// Settings &gt; Playback &gt; Quality only points to System &gt; Tools (spec system-tools-tab D2).
 /// </summary>
 public sealed class GraphicsHardwareCardTests : AsyncBunitContext
 {
-    private GraphicsHardwareDto? _current;
-    private GraphicsHardwareDto? _afterTest;
     private int _tests;
 
     public GraphicsHardwareCardTests()
@@ -28,11 +26,10 @@ public sealed class GraphicsHardwareCardTests : AsyncBunitContext
         Services.AddLocalization();
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
         {
-            stub.SetHandler(nameof(IEngineApiClient.GetPlaybackHardwareAsync), _ => Task.FromResult(_current));
             stub.SetHandler(nameof(IEngineApiClient.TestPlaybackHardwareAsync), _ =>
             {
                 _tests++;
-                return Task.FromResult(_afterTest);
+                return Task.FromResult<GraphicsHardwareDto?>(null);
             });
         }));
     }
@@ -57,99 +54,14 @@ public sealed class GraphicsHardwareCardTests : AsyncBunitContext
     // ---- Settings > Playback > Quality ----
 
     [Fact]
-    public void ACardThatWorks_IsNamedWithEncodingWorksAndATestButton()
+    public void PlaybackQuality_ShowsOneLinePointingToSystemTools_AndNeverAsksTheEngine()
     {
-        _current = Works();
-
         var cut = Render<GraphicsHardwareCard>();
 
-        Assert.Equal("NVIDIA GeForce RTX 5080 · encoding works", cut.Find("[data-graphics-hardware-headline]").TextContent.Trim());
-        Assert.Contains("Working", cut.Markup);
-        Assert.Equal("Test hardware", cut.Find("[data-graphics-hardware-test]").TextContent.Trim());
-        Assert.Empty(cut.FindAll("[data-graphics-hardware-details]"));
-    }
-
-    [Fact]
-    public void AFailedTest_SaysWhyInPlainWordsWhatLibraryDoesInsteadAndKeepsTheEnginesTextBehindShowDetails()
-    {
-        _current = Failed();
-
-        var cut = Render<GraphicsHardwareCard>();
-
-        Assert.Equal("NVIDIA GeForce RTX 5080 found", cut.Find("[data-graphics-hardware-headline]").TextContent.Trim());
-        var lines = cut.FindAll("[data-graphics-hardware-line]").Select(line => line.TextContent.Trim()).ToArray();
-        Assert.Equal("Encoding test failed: the graphics driver is too old for this card or this FFmpeg.", lines[0]);
-        Assert.Contains("Library keeps playing on your processor", lines[1]);
-        Assert.Contains("Using processor", cut.Markup);
-        Assert.Equal("/settings/tools", cut.Find("a").GetAttribute("href"));
-        Assert.Equal("Test again", cut.Find("[data-graphics-hardware-test]").TextContent.Trim());
-        Assert.Empty(cut.FindAll("[data-graphics-hardware-detail-text]"));
-
-        cut.Find("[data-graphics-hardware-details]").Click();
-
-        Assert.Contains("Driver does not support the required nvenc API version.", cut.Find("[data-graphics-hardware-detail-text]").TextContent);
-        Assert.Contains("Hide details", cut.Find("[data-graphics-hardware-details]").TextContent);
-    }
-
-    [Fact]
-    public void NoGraphicsEncoding_IsCalmAndSaysLibraryUsesTheProcessor()
-    {
-        _current = new GraphicsHardwareDto { Outcome = GraphicsHardwareOutcomes.None };
-
-        var cut = Render<GraphicsHardwareCard>();
-
-        Assert.Equal("No graphics encoding found. Library uses the processor.", cut.Find("[data-graphics-hardware-headline]").TextContent.Trim());
-        Assert.Contains("Processor", cut.Markup);
-        Assert.Empty(cut.FindAll("a"));
-        Assert.Empty(cut.FindAll("[data-graphics-hardware-details]"));
-    }
-
-    [Fact]
-    public void ProcessorOnlyChosen_SaysSoBesideAWorkingCard()
-    {
-        _current = Works(processorOnly: true);
-
-        var cut = Render<GraphicsHardwareCard>();
-
-        Assert.Contains("set to Processor only", cut.Find("[data-graphics-hardware-line]").TextContent);
-    }
-
-    [Fact]
-    public void TestHardware_AsksTheEngineAndShowsTheNewAnswer()
-    {
-        _current = new GraphicsHardwareDto { Outcome = GraphicsHardwareOutcomes.None };
-        _afterTest = Works(testedAt: DateTimeOffset.UtcNow);
-        var cut = Render<GraphicsHardwareCard>();
-
-        cut.Find("[data-graphics-hardware-test]").Click();
-
-        cut.WaitForAssertion(() => Assert.Equal("NVIDIA GeForce RTX 5080 · encoding works", cut.Find("[data-graphics-hardware-headline]").TextContent.Trim()));
-        Assert.Equal(1, _tests);
-        Assert.Contains("Tested just now", cut.Markup);
-    }
-
-    [Fact]
-    public void WhenTheTestCannotRun_TheCardSaysSoAndKeepsTheEarlierAnswer()
-    {
-        _current = Works();
-        _afterTest = null;
-        var cut = Render<GraphicsHardwareCard>();
-
-        cut.Find("[data-graphics-hardware-test]").Click();
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-graphics-hardware-error]")));
-        Assert.Contains("encoding works", cut.Find("[data-graphics-hardware-headline]").TextContent);
-    }
-
-    [Fact]
-    public void WhenTheEngineCannotBeReached_TheCardStillOffersTheTestButton()
-    {
-        _current = null;
-
-        var cut = Render<GraphicsHardwareCard>();
-
-        Assert.Contains("could not be reached", cut.Find("[data-graphics-hardware-headline]").TextContent);
-        Assert.Single(cut.FindAll("[data-graphics-hardware-test]"));
+        Assert.Equal("/settings/system/tools", cut.Find("a").GetAttribute("href"));
+        Assert.Contains("graphics card", cut.Markup, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(cut.FindAll("[data-graphics-hardware-test]"));
+        Assert.Equal(0, _tests);
     }
 
     // ---- First-run setup: the Graphics hardware row ----

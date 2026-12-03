@@ -4,8 +4,8 @@
 @using MediaEngine.Contracts.Setup
 @using MediaEngine.Web.Services.Playback
 @using MediaEngine.Web.Components.Shared.Tools
+@using MediaEngine.Web.Components.Settings.MobileVersions
 @inject IStringLocalizer<SharedStrings> L
-@inject MediaEngine.Web.Services.Theming.DeviceContextService DeviceContext
 
 @* "Here is what Library needs": every tool is listed with the same row Settings > Tools and requirements draws, ready or not. A tool that is not installed
    offers Install, which starts its download at once and carries on in the background. Nothing here blocks: Continue is always offered once the
@@ -41,52 +41,22 @@
             <div><h2 id="setup-stage-title">@L["Common_Tools"]</h2><p>@L["SetupToolsStage_LibraryUsesAFewOutside"]</p></div>
         </div>
         <div class="setup-tools" data-testid="setup-tools">
-            <ToolsSummaryLine Tools="@Listed" />
-            @if (!DeviceContext.IsPhone)
-            {
-                @* The same Computer capacity panel as Settings > Tools: graphics card, videos at once, 4K conversions and speed. *@
-                <MediaEngine.Web.Components.Settings.ComputerCapacityPanel SetupMode="true" Capacity="@Capacity" Graphics="@Graphics" />
-            }
+            @* The same parts as System > Tools (spec system-tools-tab D6, section UI behaviour): one status line with Check again, the computer card
+               (no test button: the test runs by itself in setup), the programs, then the features. *@
+            <ToolsStatusLine Tools="@Listed" CheckedAt="@Preflight.Tools.CheckedAt" Checking="@Busy" OnCheck="Retry" />
+            <MediaEngine.Web.Components.Settings.ComputerCapacityPanel SetupMode="true" Capacity="@Capacity" Graphics="@Graphics" />
             @foreach (var tool in Listed)
             {
                 <ToolRequirementRow Tool="@tool" Busy="@Busy" OnInstall="InstallTool" OnRunInstaller="RunInstaller" />
-                @if (tool.Id == ToolRequirementIds.Ffmpeg)
-                {
-                    @* The Graphics hardware and Videos at once rows are the phone's form of the Computer capacity panel below. *@
-                    @if (DeviceContext.IsPhone)
-                    {
-                        var hardware = GraphicsHardwareText.ForSetupRow(Graphics, L);
-                        <div class="setup-tools__later" data-tool-id="graphics-hardware" data-state="@(Graphics?.Outcome ?? GraphicsHardwareOutcomes.Unavailable)">
-                            <div>
-                                <strong>@L["GraphicsHardware_Title"]</strong>
-                                <span data-graphics-hardware-line>@hardware.Headline</span>
-                            </div>
-                            <AppStatusBadge Text="@hardware.Badge" Tone="@hardware.Tone" />
-                        </div>
-                        @if (Capacity is not null)
-                        {
-                            <div class="setup-tools__later" data-tool-id="video-capacity" data-state="@(Capacity.Measured ? "measured" : "default")">
-                                <div>
-                                    <strong>@L["SetupCapacity_RowTitle"]</strong>
-                                    <span data-capacity-line>@CapacityLine</span>
-                                </div>
-                                <AppStatusBadge Text="@(Capacity.Measured ? L["SetupCapacity_BadgeMeasured"].Value : L["SetupCapacity_BadgeDefault"].Value)" Tone="@(Capacity.Measured ? AppUiTone.Success : AppUiTone.Neutral)" />
-                            </div>
-                        }
-                    }
-                }
             }
-            @* Local AI is not part of setup; it gets a quiet "Later" row so the list is complete (first-run setup rework, Tools). *@
-            <div class="setup-tools__later" data-tool-id="local-ai" data-state="later">
-                <div>
-                    <strong>@L["SetupToolsStage_LocalAIName"]</strong>
-                    <span>@L["SetupToolsStage_LocalAIDetail"]</span>
-                </div>
-                <AppStatusBadge Text="@L["SetupToolsStage_LocalAILater"].Value" Tone="AppUiTone.Neutral" />
-            </div>
+            <h3 class="setup-tools__heading">@L["Tools_FeaturesTitle"]</h3>
+            @* The Mobile versions row (spec mobile-versions-of-films, D8, WP12): switch on by default and "Change hours", shown only once a Managed film library
+               exists. It is the same value Settings shows, and it never holds Continue back. *@
+            <MobileVersionsToolsRow InSetup="true" FfmpegReady="@FfmpegReady" />
+            <ToolsFeatureRow Id="local-ai" Name="@L["Tools_LocalAiName"].Value" Description="@L["SetupToolsStage_LocalAIDetail"].Value" State="later"
+                             StatusText="@L["Tools_StatusLater"].Value" StatusTone="AppUiTone.Neutral" />
         </div>
         <SetupStageFooter Back="Back">
-            <AppButton Label="@L["Common_CheckAgain"].Value" StartIcon="@AppMaterialIcons.Outlined.Refresh" ButtonStyle="AppButtonStyle.Outlined" OnClick="Retry" />
             <AppButton Label="@L["Common_Continue"].Value" EndIcon="@AppMaterialIcons.Outlined.ArrowForward" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="Continue" />
         </SetupStageFooter>
     }
@@ -123,10 +93,8 @@
     [Parameter] public EventCallback<MediaEngine.Contracts.Settings.ToolRequirementDto> InstallTool { get; set; }
     [Parameter] public EventCallback<MediaEngine.Contracts.Settings.ToolRequirementDto> RunInstaller { get; set; }
 
-    private string CapacityLine => Capacity is null ? string.Empty
-        : !Capacity.Measured ? L["SetupCapacity_RowNotMeasured"].Value
-        : Capacity.StreamsSupported <= 1 ? L["SetupCapacity_RowLineOne"].Value
-        : L["SetupCapacity_RowLineMany", Capacity.StreamsSupported].Value;
+    private bool FfmpegReady => Preflight?.Tools.Tools.Any(tool => tool.Id == MediaEngine.Contracts.Settings.ToolRequirementIds.Ffmpeg
+        && tool.State == MediaEngine.Contracts.Settings.ToolRequirementStates.Ready) == true;
 
     private bool NeedsAttention => !string.IsNullOrWhiteSpace(Error) || Preflight is { Passed: false };
 
