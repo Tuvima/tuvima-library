@@ -393,6 +393,43 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
                 "UPDATE media_versions SET last_used_at = @now WHERE asset_id = @assetId AND label = @label;",
                 new { assetId, label, now = ToText(now) }, transaction, cancellationToken: token)), ct);
 
+    /// <summary>Notes that the version whose file lives at <paramref name="path"/> was downloaded now (compared without regard to letter case). Does nothing when no version lives there.</summary>
+    public Task MarkUsedByPathAsync(string path, DateTimeOffset now, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                "UPDATE media_versions SET last_used_at = @now WHERE path = @path COLLATE NOCASE AND state = 'ready';",
+                new { path, now = ToText(now) }, transaction, cancellationToken: token)), ct);
+
+    /// <summary>
+    /// A person asked for a version that is still waiting (a phone download of a film): it goes to the front of the queue. Does nothing for a
+    /// version that is already being made, finished, failed or removed, or that was already asked for. True when it was moved up.
+    /// </summary>
+    public Task<bool> SetMakeNowAsync(Guid assetId, string label, DateTimeOffset now, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+            connection.Execute(new CommandDefinition(
+                "UPDATE media_versions SET make_now_at = @now WHERE asset_id = @assetId AND label = @label AND state = 'waiting' AND make_now_at IS NULL;",
+                new { assetId, label, now = ToText(now) }, transaction, cancellationToken: token)) > 0, ct);
+
+    /// <summary>
+    /// The versions a connected device holds right now: a ready version whose file is the one an offline download on a device's list points at.
+    /// Clean-up counts such a version as in use (spec D16).
+    /// </summary>
+    public Task<IReadOnlyList<(Guid AssetId, string Label)>> ListOnConnectedDeviceAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        var rows = connection.Query<(Guid AssetId, string Label)>(new CommandDefinition(
+            """
+            SELECT DISTINCT v.asset_id AS AssetId, v.label AS Label
+            FROM media_versions v
+            JOIN offline_variants ov ON ov.asset_id = v.asset_id AND ov.output_path = v.path COLLATE NOCASE
+            JOIN device_downloads d ON d.variant_id = ov.id
+            WHERE v.state = 'ready' AND v.path IS NOT NULL
+            ORDER BY v.asset_id, v.label;
+            """, cancellationToken: ct));
+        return Task.FromResult<IReadOnlyList<(Guid AssetId, string Label)>>([.. rows]);
+    }
+
     /// <summary>Sets "Keep for good" on a version (clean-up never removes it). Returns false when the version does not exist.</summary>
     public Task<bool> SetKeepForGoodAsync(Guid assetId, string label, bool keep, CancellationToken ct = default) =>
         database.ExecuteWriteAsync((connection, transaction, token) =>
