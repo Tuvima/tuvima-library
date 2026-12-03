@@ -34,6 +34,10 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
     private readonly ICloudRestoredServerKey _serverKey;
 
     /// <param name="serverKey">Where the server's key goes when the restored backup carries one (a Tuvima Cloud backup, spec tuvima-cloud-backup D5).</param>
+
+    private readonly RestoreImportGate _gate;
+
+    /// <param name="gate">The gate the first scan waits on (spec D24); it is opened when this step ends, however it ends.</param>
     /// <param name="removeStagedFolder">A test seam: removes the staged folder after a committed import. Defaults to deleting it.</param>
     public PendingRestoreImportService(
         BackupRestoreRepository restore,
@@ -42,8 +46,11 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
         TimeProvider clock,
         ILogger<PendingRestoreImportService> logger,
         ICloudRestoredServerKey serverKey,
+        RestoreImportGate gate,
         Action<string>? removeStagedFolder = null)
     {
+        ArgumentNullException.ThrowIfNull(gate);
+        _gate = gate;
         _removeStagedFolder = removeStagedFolder ?? (folder => Directory.Delete(folder, recursive: true));
         _serverKey = serverKey;
         _restore = restore;
@@ -55,6 +62,20 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
 
     /// <inheritdoc/>
     public PendingRestoreImportOutcome ImportIfPending(CancellationToken ct = default)
+    {
+        try
+        {
+            return Import(ct);
+        }
+        finally
+        {
+            // Imported, failed, nothing waiting or stopped: the scan that waited for this step may now begin. A failed import carries on
+            // with the fresh data store, exactly as before, so it must never hold the Library back.
+            _gate.Open();
+        }
+    }
+
+    private PendingRestoreImportOutcome Import(CancellationToken ct)
     {
         var markerPath = Path.Combine(_configDirectory, RestoreMarkers.ImportFileName);
         if (!File.Exists(markerPath))

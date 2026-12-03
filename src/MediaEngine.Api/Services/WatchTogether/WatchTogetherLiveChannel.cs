@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using MediaEngine.Api.Realtime;
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Contracts;
 using Microsoft.AspNetCore.SignalR;

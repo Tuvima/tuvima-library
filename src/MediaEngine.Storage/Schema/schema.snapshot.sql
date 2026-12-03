@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0104 kept_fixes).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0105 kept_fix_counters).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -417,7 +417,7 @@ CREATE TABLE backup_restores (
     attached_rows     INTEGER NOT NULL DEFAULT 0,
     purged_rows       INTEGER NOT NULL DEFAULT 0,
     yielded_rows      INTEGER NOT NULL DEFAULT 0
-);
+, fixes_applied   INTEGER NOT NULL DEFAULT 0, fixes_to_review INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE backup_settings (
     setting_key  TEXT NOT NULL PRIMARY KEY,
@@ -1332,7 +1332,7 @@ CREATE TABLE kept_fixes (
     fingerprint TEXT NOT NULL CHECK (length(fingerprint) = 64),
     kind        TEXT NOT NULL CHECK (kind IN ('match', 'series_placement', 'episode_coverage', 'edition_move')),
     fix_json    TEXT NOT NULL,
-    kept_at     TEXT NOT NULL,   -- ISO 8601 UTC, when the fix was brought in
+    kept_at     TEXT NOT NULL, deferred_at   TEXT, settled_tries INTEGER NOT NULL DEFAULT 0, last_tried_at TEXT,   -- ISO 8601 UTC, when the fix was brought in
     PRIMARY KEY (fingerprint, kind)
 ) WITHOUT ROWID;
 

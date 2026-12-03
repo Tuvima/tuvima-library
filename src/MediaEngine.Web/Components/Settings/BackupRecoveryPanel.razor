@@ -27,10 +27,7 @@
         <AppSettingsGroup Heading="@L["BackupRecoveryPanel_BackupStatus"].Value" Class="backup-status">
             @if (LatestBackup is null)
             {
-                @if (RestoreSummaryLine is { } emptyRestoreSummary)
-                {
-                    <p class="backup-status__mobile-note" data-testid="restore-summary">@emptyRestoreSummary</p>
-                }
+                <RestoreSummary State="_state" />
                 <div class="backup-status__empty"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Inventory2" /><span><strong>@L["BackupRecoveryPanel_NoRecoveryPointsYet"]</strong><small>@L["BackupRecoveryPanel_CreateABackupBeforeSignificant"]</small></span></div>
             }
             else
@@ -40,10 +37,7 @@
                     <div><small>@L["BackupRecoveryPanel_BackupSize"]</small><strong>@FormatBytes(LatestBackup.SizeBytes)</strong></div>
                     <div><small>@L["BackupRecoveryPanel_RecoveryPoints"]</small><strong>@_rows.Count</strong></div>
                 </div>
-                @if (RestoreSummaryLine is { } restoreSummary)
-                {
-                    <p class="backup-status__mobile-note" data-testid="restore-summary">@restoreSummary</p>
-                }
+                <RestoreSummary State="_state" />
             }
         </AppSettingsGroup>
 
@@ -83,6 +77,10 @@
                     <p data-testid="backup-created">@L["BackupRecoveryPanel_BackupCreated"] <strong>@created.FileName</strong>, @FormatBytes(created.SizeBytes).</p>
                 }
                 <p data-testid="backup-note">@L["BackupRecoveryPanel_BackupsHoldYourSettingsAnd"]</p>
+                @if (_state is { KeptFixes: > 0 } kept)
+                {
+                    <p data-testid="backup-includes-fixes">@(kept.KeptFixes == 1 ? L["BackupRecoveryPanel_IncludesFixes_One"].Value : string.Format(L["BackupRecoveryPanel_IncludesFixes_Many"].Value, kept.KeptFixes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)))</p>
+                }
                 <p data-testid="backup-keep-safe">@L["BackupRecoveryPanel_AnyoneWithThisFileCan"]</p>
                 @if (_state is { FileOnlyTitles: > 0 } fileOnly)
                 {
@@ -155,6 +153,10 @@
                 <div><dt>@L["BackupRecoveryPanel_ArchiveSize"]</dt><dd>@FormatBytes(_selectedRestore.SizeBytes)</dd></div>
                 <div><dt>@L["Common_Destination"]</dt><dd>@_selectedRestore.DestinationName</dd></div>
             </dl>
+            @if (_missingFolders.Count > 0)
+            {
+                <RestoreFolderStep Folders="_missingFolders" Moves="_folderMoves" MovesChanged="@(moves => _folderMoves = moves)" Disabled="@_busy" />
+            }
             @if (_selectedRestore.IncludesKeys || !_selectedRestore.IsLocal)
             {
                 <AppTextField Label="@L["BackupRecoveryPanel_KeysPin"].Value" Value="@_restorePin" ValueChanged="@(value => _restorePin = value ?? string.Empty)"
@@ -184,6 +186,8 @@
     private bool _includeKeys;
     private string _keysPin = string.Empty;
     private string _restorePin = string.Empty;
+    private IReadOnlyList<RestoreFolderDto> _missingFolders = [];
+    private IReadOnlyList<RestoreFolderMoveDto> _folderMoves = [];
 
     private static bool PinIsValid(string pin) => pin.Length == 4 && pin.All(char.IsAsciiDigit);
     private bool _restartRequired;
@@ -297,10 +301,23 @@
         }
     }
 
-    private void OpenRestoreDialog(RestoreRow backup)
+    private async Task OpenRestoreDialog(RestoreRow backup)
     {
         _selectedRestore = backup;
+        _missingFolders = [];
+        _folderMoves = [];
         _restoreDialogOpen = true;
+
+        // A backup on this computer shows which of its library folders are not here, so each can be pointed at where it is now (spec D25).
+        // One held at another destination is fetched only when restoring, so its folders are not asked about; they stay offline until re-pointed in the library's folder settings.
+        if (backup.IsLocal)
+        {
+            var folders = await ApiClient.GetRestoreMissingFoldersAsync(backup.FileName);
+            if (ReferenceEquals(_selectedRestore, backup))
+            {
+                _missingFolders = folders ?? [];
+            }
+        }
     }
 
     private void CloseRestoreDialog()
@@ -308,6 +325,8 @@
         if (_busy) return;
         _restoreDialogOpen = false;
         _selectedRestore = null;
+        _missingFolders = [];
+        _folderMoves = [];
     }
 
     private async Task ConfirmRestoreAsync()
@@ -317,7 +336,7 @@
         _busy = true;
         _restoreFailure = null;
         var result = _selectedRestore.IsLocal
-            ? await ApiClient.ScheduleRestoreAsync(_selectedRestore.FileName, PinOrNull(_restorePin))
+            ? await ApiClient.ScheduleRestoreAsync(_selectedRestore.FileName, PinOrNull(_restorePin), _folderMoves.Count > 0 ? _folderMoves : null)
             : await ApiClient.RestoreFromDestinationAsync(new() { DestinationId = _selectedRestore.DestinationId, Name = _selectedRestore.FileName, KeysPin = PinOrNull(_restorePin) });
         if (result?.Scheduled == true)
         {
@@ -325,6 +344,8 @@
             _restartRequired = result.RestartRequired;
             _restoreDialogOpen = false;
             _selectedRestore = null;
+            _missingFolders = [];
+            _folderMoves = [];
             _restorePin = string.Empty;
         }
         else
@@ -339,42 +360,6 @@
     private static string FileOnlyLine(int count) => count == 1
         ? "1 item is matched by exact file only and may lose progress if the file changes."
         : $"{count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items are matched by exact file only and may lose progress if the file changes.";
-
-    // The latest restore stays in view while items still wait for their files, and for a week after a restore that has nothing waiting.
-    private string? RestoreSummaryLine
-    {
-        get
-        {
-            if (_state is not { LatestRestore: { } restore } state
-                || (state.StillWaiting <= 0 && restore.RestoredAt < DateTimeOffset.UtcNow.AddDays(-7)))
-            {
-                return null;
-            }
-
-            var days = state.WaitingPeriodDays;
-            var waiting = state.StillWaiting.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-            var waitingOnly = state.StillWaiting == 1
-                ? $"1 item is waiting for its file; it'll return if the file does, and is cleared after {days} days."
-                : $"{waiting} items are waiting for their files; they'll return if the files do, and are cleared after {days} days.";
-            if (restore.Attached <= 0)
-            {
-                // Nothing came back yet: say only what waits, and nothing at all when nothing waits either.
-                return state.StillWaiting > 0 ? waitingOnly : null;
-            }
-
-            var attached = restore.Attached == 1
-                ? "1 item got its progress and bookmarks back."
-                : $"{restore.Attached.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items got their progress and bookmarks back.";
-            if (state.StillWaiting <= 0)
-            {
-                return attached;
-            }
-
-            return state.StillWaiting == 1
-                ? $"{attached} 1 is waiting for its file; it'll return if the file does, and is cleared after {days} days."
-                : $"{attached} {waiting} are waiting for their files; they'll return if the files do, and are cleared after {days} days.";
-        }
-    }
 
     private static string FormatBytes(long bytes) => bytes switch
     {

@@ -29,6 +29,8 @@ public sealed class WaitingStateReattachHostedService : BackgroundService
     private readonly WaitingPersonalStateRepository _repository;
     private readonly IIngestionQueueProgressService _ingestion;
     private readonly Func<int> _retentionDays;
+    private readonly Func<bool> _anyFolderOffline;
+    private DateTimeOffset? _offlineSince;
     private readonly ILogger<WaitingStateReattachHostedService> _logger;
     private readonly int _batchSize;
     private readonly Action<TimeSpan, CancellationToken> _pause;
@@ -39,7 +41,12 @@ public sealed class WaitingStateReattachHostedService : BackgroundService
         IIngestionQueueProgressService ingestion,
         IConfigurationLoader configuration,
         ILogger<WaitingStateReattachHostedService> logger)
-        : this(repository, ingestion, () => configuration.LoadMaintenance().MissingFileRetentionDays, logger)
+        : this(
+            repository,
+            ingestion,
+            () => configuration.LoadMaintenance().MissingFileRetentionDays,
+            logger,
+            anyFolderOffline: () => RestoreRebuildStatus.AnyFolderOffline(configuration.LoadLibraries(), Directory.Exists))
     {
     }
 
@@ -54,7 +61,8 @@ public sealed class WaitingStateReattachHostedService : BackgroundService
         Func<int> retentionDays,
         ILogger<WaitingStateReattachHostedService> logger,
         int batchSize = BatchSize,
-        Action<TimeSpan, CancellationToken>? pause = null)
+        Action<TimeSpan, CancellationToken>? pause = null,
+        Func<bool>? anyFolderOffline = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
         ArgumentNullException.ThrowIfNull(repository);
@@ -66,6 +74,7 @@ public sealed class WaitingStateReattachHostedService : BackgroundService
         _retentionDays = retentionDays;
         _logger = logger;
         _batchSize = batchSize;
+        _anyFolderOffline = anyFolderOffline ?? (() => false);
         _pause = pause ?? ((span, token) => token.WaitHandle.WaitOne(span));
     }
 
@@ -125,6 +134,29 @@ public sealed class WaitingStateReattachHostedService : BackgroundService
     }
 
     /// <summary>
+    /// The waiting clock does not run while a library folder is offline (spec D25). On each run that finds one, nothing is cleared and the
+    /// waiting rows are moved later by the time since the run before, so the time offline never counts toward the waiting period; once every
+    /// folder is back the clock carries on from where it stood. A failure to read the folders stops the run (the caller logs it), so it never
+    /// clears anything.
+    /// </summary>
+    private bool PauseClockWhileFolderOffline(DateTimeOffset now, CancellationToken ct)
+    {
+        if (!_anyFolderOffline())
+        {
+            _offlineSince = null;
+            return false;
+        }
+
+        if (_offlineSince is { } since)
+        {
+            _repository.PostponeClock(now - since, ct);
+        }
+
+        _offlineSince = now;
+        return true;
+    }
+
+    /// <summary>
     /// Looks at every waiting row once, in batches, when anything is waiting. The write lock is not held between batches, and there is
     /// a short pause after each; if ingestion becomes busy the run stops early (<c>_unfinished</c> asks the loop for another run when
     /// the queue is idle). Logs one line when something was re-attached or cleared, and one Warning (counts and table names, never a
@@ -132,6 +164,8 @@ public sealed class WaitingStateReattachHostedService : BackgroundService
     /// </summary>
     internal ReattachResult? RunOnce(DateTimeOffset now, CancellationToken ct)
     {
+        // Checked on every run, even with nothing waiting, so the time a folder was offline is never carried over to rows that arrive later.
+        var clockPaused = PauseClockWhileFolderOffline(now, ct);
         if (_repository.CountWaiting(includeWithheld: true) == 0)
         {
             return null;
@@ -143,7 +177,7 @@ public sealed class WaitingStateReattachHostedService : BackgroundService
         var failedTables = new SortedSet<string>(StringComparer.Ordinal);
         while (true)
         {
-            var result = _repository.RunPass(now, _batchSize, retentionDays, ct);
+            var result = _repository.RunPass(now, _batchSize, retentionDays, ct, clockPaused);
             attached += result.Attached;
             yielded += result.Yielded;
             purged += result.Purged;

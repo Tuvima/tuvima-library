@@ -56,6 +56,7 @@ public sealed class BackupStateEndpointTests : IDisposable
     };
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-backup-state-{Guid.NewGuid():N}");
+    private string _ingestionState = "idle";
     private readonly List<IDisposable> _disposables = [];
 
     public BackupStateEndpointTests() => Directory.CreateDirectory(_root);
@@ -73,7 +74,56 @@ public sealed class BackupStateEndpointTests : IDisposable
         Assert.Equal(0, root.GetProperty("file_only_titles").GetInt32());
         Assert.Equal(90, root.GetProperty("waiting_period_days").GetInt32());
         Assert.Equal(0, root.GetProperty("still_waiting").GetInt32());
+        Assert.Equal(0, root.GetProperty("kept_fixes").GetInt32());
         Assert.Equal(JsonValueKind.Null, root.GetProperty("latest_restore").ValueKind);
+    }
+
+    [Fact]
+    public async Task TheNextBackupFixCount_CountsEachLockedMatchAndSeriesPlacement_AndNamesNothing()
+    {
+        var (config, dbPath) = NewLibrary("kept-fixes");
+        var database = BackupTestKit.OpenStore(dbPath);
+        var locked = AddMovie(database, "Secret Locked Title", "a1" + new string('0', 62), withIds: true);
+        AddMovie(database, "Plain Title", "b2" + new string('0', 62), withIds: true);
+        using (var connection = database.CreateConnection())
+        {
+            connection.Execute(
+                "UPDATE works SET wikidata_qid = 'Q42', wikidata_match_locked = 1 WHERE id = @work;",
+                new { work = locked.Work });
+        }
+
+        await using var app = BuildApplication(database, config);
+
+        var (_, body) = await SendAsync(app, "GET", StateRoute);
+
+        Assert.Equal(1, JsonDocument.Parse(body).RootElement.GetProperty("kept_fixes").GetInt32());
+        Assert.DoesNotContain("Secret Locked Title", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("a1" + new string('0', 62), body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AfterARestore_StateReportsHowTheKeptFixesWent_AsCountsOnTheLatestRestore()
+    {
+        var (config, dbPath) = NewLibrary("fix-counts");
+        using (var original = BackupTestKit.OpenStore(dbPath))
+        {
+            AddProfile(original, Guid.NewGuid());
+            var service = BackupTestKit.Service(original, config);
+            service.ScheduleRestore(Path.GetFileName(await service.CreateAsync(CancellationToken.None)));
+        }
+
+        DatabaseBackupService.ApplyPendingRestore(config, dbPath);
+        var fresh = BackupTestKit.OpenStore(dbPath);
+        Assert.Equal(PendingRestoreImportOutcome.Imported, BackupTestKit.Importer(fresh, config).ImportIfPending());
+        await new KeptFixRepository(fresh).AddRestoreCountsAsync(applied: 3, sentToReview: 1);
+        await using var app = BuildApplication(fresh, config);
+
+        var (_, body) = await SendAsync(app, "GET", StateRoute);
+
+        var restore = JsonDocument.Parse(body).RootElement.GetProperty("latest_restore");
+        Assert.Equal(3, restore.GetProperty("fixes_applied").GetInt32());
+        Assert.Equal(1, restore.GetProperty("fixes_to_review").GetInt32());
+        Assert.Equal(0, restore.GetProperty("fixes_waiting").GetInt32());
     }
 
     [Fact]
@@ -126,6 +176,67 @@ public sealed class BackupStateEndpointTests : IDisposable
         var after = JsonDocument.Parse((await SendAsync(app, "GET", StateRoute)).Text).RootElement;
         Assert.Equal(0, after.GetProperty("still_waiting").GetInt32());
         Assert.Equal(2, after.GetProperty("latest_restore").GetProperty("attached").GetInt32());
+    }
+
+    [Fact]
+    public async Task AfterARestore_StateSaysTheLibraryIsRebuildingFromItsFolders_OnlyWhileIngestionIsWorking()
+    {
+        var (config, dbPath) = NewLibrary("rebuilding");
+        var here = Directory.CreateDirectory(Path.Combine(_root, "folders-here")).FullName;
+        var gone = Path.Combine(_root, "folders-gone");
+        using (var configuration = new ConfigurationDirectoryLoader(config))
+        {
+            configuration.SaveLibraries(new LibrariesConfiguration
+            {
+                StorageLocations = [new ServerStorageLocationConfig { Id = "media", Label = "Library data", Path = _root, AllowWrite = true }],
+                ViewStorage = new ViewStorageConfig { StorageLocationId = "media", RelativeRoot = "View" },
+                Libraries =
+                [
+                    new LibraryFolderConfig
+                    {
+                        Id = Guid.NewGuid().ToString("D"),
+                        Name = "Movies",
+                        Category = "Movies",
+                        Kind = LibraryKinds.Catalogued,
+                        KindKey = "movies",
+                        MediaTypes = ["Movies"],
+                        Area = LibraryAreas.Watch,
+                        Presentation = LibraryPresentations.Catalogue,
+                        MetadataPolicy = LibraryMetadataPolicies.Enriched,
+                        OrganizationPolicy = new LibraryOrganizationPolicyConfig(),
+                        Sources =
+                        [
+                            new LibrarySourceConfig { Id = Guid.NewGuid().ToString("D"), Path = here, ManagementMode = LibrarySourceManagementModes.ExistingLibrary },
+                            new LibrarySourceConfig { Id = Guid.NewGuid().ToString("D"), Path = gone, ManagementMode = LibrarySourceManagementModes.ExistingLibrary },
+                            new LibrarySourceConfig { Id = Guid.NewGuid().ToString("D"), Path = Path.Combine(_root, "folders-paused"), ManagementMode = LibrarySourceManagementModes.ExistingLibrary, ScanEnabled = false },
+                        ],
+                    },
+                ],
+            });
+        }
+
+        using (var original = BackupTestKit.OpenStore(dbPath))
+        {
+            AddProfile(original, Guid.NewGuid());
+            var service = BackupTestKit.Service(original, config);
+            service.ScheduleRestore(Path.GetFileName(await service.CreateAsync(CancellationToken.None)));
+        }
+
+        DatabaseBackupService.ApplyPendingRestore(config, dbPath);
+        var fresh = BackupTestKit.OpenStore(dbPath);
+        Assert.Equal(PendingRestoreImportOutcome.Imported, BackupTestKit.Importer(fresh, config).ImportIfPending());
+        await using var app = BuildApplication(fresh, config);
+
+        _ingestionState = "working";
+        var working = JsonDocument.Parse((await SendAsync(app, "GET", StateRoute)).Text).RootElement.GetProperty("latest_restore");
+        _ingestionState = "idle";
+        var idle = JsonDocument.Parse((await SendAsync(app, "GET", StateRoute)).Text).RootElement.GetProperty("latest_restore");
+
+        // A paused folder is not scanned; the folder that is not here is counted as offline, not as being rebuilt from.
+        Assert.True(working.GetProperty("rebuilding_from_folders").GetBoolean());
+        Assert.Equal(2, working.GetProperty("folders_scanning").GetInt32());
+        Assert.Equal(1, working.GetProperty("folders_offline").GetInt32());
+        Assert.False(idle.GetProperty("rebuilding_from_folders").GetBoolean());
     }
 
     [Fact]
@@ -269,6 +380,7 @@ public sealed class BackupStateEndpointTests : IDisposable
         builder.Services.AddSingleton<IConfigurationLoader>(loader);
         builder.Services.AddSingleton(new PersonalStateBackupRepository(database, BackupTestKit.Codec()));
         builder.Services.AddSingleton(new WaitingPersonalStateRepository(database));
+        builder.Services.AddSingleton<IKeptFixRepository>(new KeptFixRepository(database));
         // The other system and backup routes are mapped too; their services only need to be known so they bind as services.
         builder.Services.AddSingleton<DataStoreVersionRepository>();
         builder.Services.AddSingleton<StartupReadinessService>(_ => null!);
@@ -280,10 +392,17 @@ public sealed class BackupStateEndpointTests : IDisposable
         builder.Services.AddSingleton<SystemResourcesService>(_ => null!);
         builder.Services.AddSingleton<BackupSettingsManager>(_ => null!);
         builder.Services.AddSingleton<BackupOrchestrator>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Services.IIngestionQueueProgressService>(new IngestionQueueSpy(() => _ingestionState));
         var app = builder.Build();
         app.MapSystemEndpoints();
         app.MapBackupDestinationEndpoints();
         return app;
+    }
+
+    /// <summary>Says whatever state the test sets: "working" while files are being taken in, "idle" otherwise.</summary>
+    private sealed class IngestionQueueSpy(Func<string> state) : MediaEngine.Application.Services.IIngestionQueueProgressService
+    {
+        public MediaEngine.Contracts.Ingestion.IngestionQueueProgressDto Current => new() { State = state() };
     }
 
     private (string Config, string DbPath) NewLibrary(string name)

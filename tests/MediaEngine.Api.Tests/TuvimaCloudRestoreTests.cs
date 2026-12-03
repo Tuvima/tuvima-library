@@ -93,7 +93,7 @@ public sealed class TuvimaCloudRestoreTests : IDisposable
         var sink = new SpyServerKey();
         var outcome = new PendingRestoreImportService(
             new BackupRestoreRepository(restored), BackupTestKit.Codec(), fresh.Config, TimeProvider.System,
-            NullLogger<PendingRestoreImportService>.Instance, sink).ImportIfPending();
+            NullLogger<PendingRestoreImportService>.Instance, sink, new RestoreImportGate()).ImportIfPending();
 
         Assert.Equal(PendingRestoreImportOutcome.Imported, outcome);
         using var connection = restored.CreateConnection();
@@ -225,7 +225,7 @@ public sealed class TuvimaCloudRestoreTests : IDisposable
         var sink = new SpyServerKey();
 
         var outcome = new PendingRestoreImportService(
-            new BackupRestoreRepository(restored), BackupTestKit.Codec(), fresh.Config, TimeProvider.System, NullLogger<PendingRestoreImportService>.Instance, sink).ImportIfPending();
+            new BackupRestoreRepository(restored), BackupTestKit.Codec(), fresh.Config, TimeProvider.System, NullLogger<PendingRestoreImportService>.Instance, sink, new RestoreImportGate()).ImportIfPending();
 
         Assert.Equal(PendingRestoreImportOutcome.Imported, outcome);
         Assert.Empty(sink.Installed);
@@ -247,7 +247,7 @@ public sealed class TuvimaCloudRestoreTests : IDisposable
 
         var outcome = new PendingRestoreImportService(
             new BackupRestoreRepository(restored), BackupTestKit.Codec(), fresh.Config, TimeProvider.System, log,
-            new SpyServerKey { Fail = new IOException("the keys folder is locked") }).ImportIfPending();
+            new SpyServerKey { Fail = new IOException("the keys folder is locked") }, new RestoreImportGate()).ImportIfPending();
 
         Assert.Equal(PendingRestoreImportOutcome.Imported, outcome);
         Assert.Contains(log.Lines, line => line.Message.Contains("could not be put in place", StringComparison.Ordinal));

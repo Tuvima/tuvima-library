@@ -1,8 +1,8 @@
 using MediaEngine.AI.Configuration;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Application.LocalAi;
 using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Contracts.Ai;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Enums;

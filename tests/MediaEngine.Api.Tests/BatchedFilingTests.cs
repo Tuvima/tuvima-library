@@ -1,8 +1,9 @@
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.FileWrites;
+using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;

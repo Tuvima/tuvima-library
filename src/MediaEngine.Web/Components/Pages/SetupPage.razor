@@ -6,6 +6,7 @@
 @using MediaEngine.Contracts.Playback
 @using MediaEngine.Contracts.Setup
 @using MediaEngine.Contracts.Settings
+@using MediaEngine.Contracts.System
 @using MediaEngine.Web.Components.Setup
 @using MediaEngine.Web.Services.Navigation
 @using Microsoft.AspNetCore.Components.Authorization
@@ -77,7 +78,8 @@
                                       HostNameDerived="@_hostDerived" HostNameDerivedChanged="@((bool value) => _hostDerived = value)"
                                       Busy="@_busy" Save="SaveWelcomeAsync"
                                       Backup="@_backup" BackupError="@_backupError" ShowRestore="@_showRestore" FromCloud="@(_restoreSource == RestoreSource.Cloud)" CancelRestore="CancelRestore"
-                                      UploadBackup="UploadBackupAsync" ConfirmRestore="ConfirmRestoreAsync" RestorePin="@_restorePin" RestorePinChanged="@((string? value) => _restorePin = value ?? string.Empty)" />
+                                      UploadBackup="UploadBackupAsync" ConfirmRestore="ConfirmRestoreAsync" RestorePin="@_restorePin" RestorePinChanged="@((string? value) => _restorePin = value ?? string.Empty)"
+                                      FolderMoves="@_folderMoves" FolderMovesChanged="@((IReadOnlyList<RestoreFolderMoveDto> value) => _folderMoves = value)" SetupSession="@_setupSession" />
                     break;
                 case "tools":
                     <SetupToolsStage Preflight="@_preflight" Graphics="@_graphics" Capacity="@_capacity" Benchmarking="@_capacityRunning" Error="@_preflightError" Busy="@_busy" Retry="RunPreflightManualAsync" Continue="ContinuePastToolsAsync"
@@ -619,17 +621,26 @@
     private void DismissIntro() => _introDismissed = true;
     private void RestoreFromIntro() { _introDismissed = true; _showRestore = true; _restoreSource = RestoreSource.None; }
     private string _restorePin = string.Empty;
-    private void CancelRestore() { _showRestore = false; _restoreSource = RestoreSource.None; _backup = null; _backupError = null; _restorePin = string.Empty; }
+    private IReadOnlyList<RestoreFolderMoveDto> _folderMoves = [];
+    private void CancelRestore() { _showRestore = false; _restoreSource = RestoreSource.None; _backup = null; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
     // Restore offers two ways (spec tuvima-cloud-backup D7): a local backup file, or Tuvima Cloud. Either ends in the same first look and confirmation.
     private enum RestoreSource { None, Local, Cloud }
     private RestoreSource _restoreSource = RestoreSource.None;
     private void ChooseLocalRestore() { _restoreSource = RestoreSource.Local; _backup = null; _backupError = null; }
     private void ChooseCloudRestore() { _restoreSource = RestoreSource.Cloud; _backup = null; _backupError = null; }
-    private void BackToRestoreChooser() { _restoreSource = RestoreSource.None; _backup = null; _backupError = null; _restorePin = string.Empty; }
+    private void BackToRestoreChooser() { _restoreSource = RestoreSource.None; _backup = null; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
     private void BackFromRestoreChooser() { _showRestore = false; _introDismissed = false; _restoreSource = RestoreSource.None; }
-    private void CloudBackupOpened(SetupBackupInspectionDto inspection) { _backup = inspection; _backupError = null; _restorePin = string.Empty; }
-    private async Task UploadBackupAsync(InputFileChangeEventArgs args) { _busy = true; try { await using var stream = args.File.OpenReadStream(2L * 1024 * 1024 * 1024); _backupError = null; _backup = await ApiClient.UploadSetupBackupAsync(stream, args.File.Name, _setupSession ?? string.Empty); if (_backup is null) { _backupError = ApiClient.LastError is { Length: > 0 } sentence ? sentence : "The backup failed validation."; } } finally { _busy = false; } }
-    private async Task ConfirmRestoreAsync() { if (_backup is null || _setupSession is null) return; _busy = true; var result = await ApiClient.ConfirmSetupRestoreAsync(_backup.OperationId, _setupSession, _restorePin.Length == 4 && _restorePin.All(char.IsAsciiDigit) ? _restorePin : null); _busy = false; if (result is null) ShowStageNotice(L["Common_TheRestoreCouldNotBe"].Value, AppUiTone.Error); else ShowStageNotice(L["SetupPage_RestoreScheduledLibraryIsRestarting"].Value, AppUiTone.Info); }
+    private void CloudBackupOpened(SetupBackupInspectionDto inspection) { _backup = inspection; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
+    private async Task UploadBackupAsync(InputFileChangeEventArgs args) { _busy = true; try { await using var stream = args.File.OpenReadStream(2L * 1024 * 1024 * 1024); _backupError = null; _folderMoves = []; _backup = await ApiClient.UploadSetupBackupAsync(stream, args.File.Name, _setupSession ?? string.Empty); if (_backup is null) { _backupError = ApiClient.LastError is { Length: > 0 } sentence ? sentence : "The backup failed validation."; } } finally { _busy = false; } }
+    private async Task ConfirmRestoreAsync() { if (_backup is null || _setupSession is null) return; _busy = true; var result = await ApiClient.ConfirmSetupRestoreAsync(_backup.OperationId, _setupSession, _restorePin.Length == 4 && _restorePin.All(char.IsAsciiDigit) ? _restorePin : null, _folderMoves.Count > 0 ? _folderMoves : null); _busy = false; if (result is null) ShowStageNotice(L["Common_TheRestoreCouldNotBe"].Value, AppUiTone.Error); else ShowStageNotice(RestoreScheduledNotice(result), AppUiTone.Info); }
+    // The restart note, plus the plain line that the Library fills itself from the folders that are there (spec D24) and which could not be found.
+    private string RestoreScheduledNotice(SetupRestoreConfirmationDto result)
+    {
+        var line = L["SetupPage_RestoreScheduledLibraryIsRestarting"].Value;
+        if (result.FoldersToScan - result.FoldersOffline > 0) line += " " + L["RestoreSummary_Rebuilding"].Value;
+        if (result.FoldersOffline > 0) line += " " + string.Format(L["RestoreSummary_FoldersOffline"].Value, result.FoldersOffline);
+        return line;
+    }
     // The no-password start is offered only on the computer that runs Library, never to a phone or laptop on the home
     // network and never to one a tunnel or proxy may be relaying. The Engine checks all of this again.
     private bool ThisComputerAvailable =>

@@ -56,6 +56,36 @@ public sealed class BaselineComparerTests : IDisposable
         Assert.Empty(comparison.Differences);
     }
 
+    private static BaselineRecord RecordWithPicture(string address)
+    {
+        var item = Item("books/Dune.epub", "Dune");
+        item.Artwork["work/Primary"].SourceUrl = address;
+        return Record(item);
+    }
+
+    [Theory]
+    [InlineData("/library/portraits/3f2a?v=0a1b2c3d4e", "/library/portraits/3f2a?v=ffeeddccbb")]
+    [InlineData("/persons/3f2a/headshot?size=m&v=0a1b2c3d4e", "/persons/3f2a/headshot?size=m&v=ffeeddccbb")]
+    [InlineData("/persons/3f2a/headshot?v=0a1b2c3d4e&size=m", "/persons/3f2a/headshot?v=ffeeddccbb&size=m")]
+    [InlineData("/persons/3f2a/headshot?v=0a1b2c3d4e", "/persons/3f2a/headshot")]
+    public void Compare_IgnoresTheVersionTagOnAPictureAddress(string before, string after)
+    {
+        var comparison = BaselineComparer.Compare(RecordWithPicture(before), RecordWithPicture(after));
+
+        Assert.True(comparison.IsIdentical);
+    }
+
+    [Theory]
+    [InlineData("/library/portraits/3f2a?v=0a1b2c3d4e", "/library/portraits/9999?v=0a1b2c3d4e")]
+    [InlineData("/persons/3f2a/headshot?size=m&v=0a1b2c3d4e", "/persons/3f2a/headshot?size=l&v=0a1b2c3d4e")]
+    [InlineData("https://www.youtube.com/watch?v=aaa", "https://www.youtube.com/watch?v=bbb")]
+    public void Compare_StillReportsAnyOtherChangeToAPictureAddress(string before, string after)
+    {
+        var comparison = BaselineComparer.Compare(RecordWithPicture(before), RecordWithPicture(after));
+
+        Assert.False(comparison.IsIdentical);
+    }
+
     [Fact]
     public void Report_ListsEveryRequestTheRecordingDidNotHold_OnEachSide()
     {
