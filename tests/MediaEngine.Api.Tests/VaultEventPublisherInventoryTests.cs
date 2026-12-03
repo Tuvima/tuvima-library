@@ -56,7 +56,6 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
         ["src/MediaEngine.Storage/Playback/PlaybackTelemetryRepository.cs"] = "Playback of a Vault asset records no session and no event (checked by NotVaultAsset first).",
         ["src/MediaEngine.Api/Endpoints/PluginEndpoints.cs"] = "Publishes plugin job events with a fixed subject (a job name), never an item.",
         ["src/MediaEngine.Application/Notifications/NotificationService.cs"] = "Publishes system notices with a fixed subject (a system component) through the producer, which drops any draft whose library is a Vault library; notices name no item.",
-        ["src/MediaEngine.Api/DependencyInjection/ApplicationEventServiceCollectionExtensions.cs"] = "Registration only.",
         ["src/MediaEngine.Application/DependencyInjection/TuvimaEventsAreaServiceCollectionExtensions.cs"] = "Registration only.",
         ["src/MediaEngine.Domain/Events/ApplicationEvents.cs"] = "The contract itself.",
     };
