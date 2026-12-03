@@ -173,7 +173,7 @@ public sealed class RouterDoorService
             opened ? $"Library opened port {dto.Port} on your router." : mapping?.Message ?? string.Empty,
             answering ? "The secure connection is ready."
                 : dto.RestartRequired ? "Restart Library to start the secure connection."
-                : "Waiting for your Tuvima address and certificate.");
+                : "Waiting for your secure address and certificate.");
 
         if (!opened)
         {
@@ -199,7 +199,7 @@ public sealed class RouterDoorService
         {
             dto.Situation = _source.IsAvailable ? RouterDoorSituations.WaitingForCertificate : RouterDoorSituations.SecureUnavailable;
             dto.Summary = _source.IsAvailable
-                ? $"Library opened port {dto.Port} on your router. Waiting for your Tuvima address and certificate."
+                ? $"Library opened port {dto.Port} on your router. Waiting for your secure address and certificate."
                 : $"Library opened port {dto.Port} on your router. The secure connection is not available yet.";
         }
 
