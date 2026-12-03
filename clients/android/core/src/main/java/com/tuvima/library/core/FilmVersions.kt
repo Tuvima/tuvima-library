@@ -126,7 +126,7 @@ object FilmVersionWords {
                 QUEUE_TRYING_AGAIN -> "Trying again"
                 QUEUE_READ_ONLY_FOLDER -> "Not available · folder is read-only"
                 else -> "Waiting for tonight"
-            },
+            }
         }
     }
 
