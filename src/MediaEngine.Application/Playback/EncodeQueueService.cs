@@ -138,6 +138,14 @@ public sealed class EncodeQueueService : BackgroundService
         // The lease check on claim: nothing a worker still holds is offered again, and anything abandoned is offered before a new claim.
         await RecoverAbandonedJobsAsync(ct);
 
+        // A phone download of a film that was waiting for the film's Mobile version is handed that version the moment it is ready: nothing is
+        // converted a second time (mobile-versions-of-films).
+        var handedOut = await _state.CompleteJobsFromReadyFilmVersionsAsync(ct: ct);
+        if (handedOut.Count > 0)
+        {
+            _logger.LogInformation("{Count} waiting download(s) were handed the film's ready Mobile version", handedOut.Count);
+        }
+
         var job = await _state.LeaseNextEncodeJobAsync(_leaseOwner, LeaseDuration, ct);
         if (job is null)
         {

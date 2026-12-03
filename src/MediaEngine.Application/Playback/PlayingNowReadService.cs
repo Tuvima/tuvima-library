@@ -51,7 +51,7 @@ public sealed class PlayingNowReadService(
                 Id = encode.Id.ToString("D"),
                 Kind = encode.Kind,
                 Title = vault ? VaultTitle : watch?.Title ?? encode.Title ?? "Preparing a video",
-                Subtitle = vault ? null : watch?.Subtitle,
+                Subtitle = vault ? null : watch?.Subtitle ?? VersionLine(watch),
                 CoverUrl = vault ? null : watch?.CoverUrl,
                 AccountId = watch?.AccountId.ToString("D"),
                 ProfileId = watch?.ProfileId.ToString("D"),
@@ -86,7 +86,7 @@ public sealed class PlayingNowReadService(
                 Id = string.Empty,
                 Kind = PlayingNowKinds.Watching,
                 Title = watch.IsVault ? VaultTitle : watch.Title,
-                Subtitle = watch.IsVault ? null : watch.Subtitle,
+                Subtitle = watch.IsVault ? null : watch.Subtitle ?? VersionLine(watch),
                 CoverUrl = watch.IsVault ? null : watch.CoverUrl,
                 AccountId = watch.AccountId.ToString("D"),
                 ProfileId = watch.ProfileId.ToString("D"),
@@ -120,6 +120,13 @@ public sealed class PlayingNowReadService(
             HeaviestRanOn = heaviest?.RanOn,
         };
     }
+
+    /// <summary>
+    /// A film's line under its title names the copy that is streaming ("Mobile version", "High version", "Original version"), because a film has no
+    /// show-and-episode line to show there (mobile-versions-of-films section 6c). Null when no copy was named.
+    /// </summary>
+    private string? VersionLine(WatchEntry? watch) =>
+        watch is not null && registry.VersionNameOf(watch.AssetId, watch.ProfileId) is { } name ? $"{name} version" : null;
 
     private async Task<(string? Name, bool Kids)> ProfileAsync(Guid profileId, Dictionary<Guid, (string? Name, bool Kids)> cache, CancellationToken ct)
     {
