@@ -419,12 +419,16 @@ class TuvimaClient(
     suspend fun replaceQueue(payload: JSONObject): JSONObject =
         requestJson("POST", "/api/v1/player/queue/replace", payload)
 
-    suspend fun requestOfflineVariant(assetId: String, profileKey: String = "mobile-standard"): JSONObject =
+    suspend fun requestOfflineVariant(assetId: String, profileKey: String = OfflineLogic.QUALITY_MOBILE): JSONObject =
         requestJson(
             "POST",
             "/api/v1/playback/${encode(assetId)}/encode",
             JSONObject().put("profileKey", profileKey),
         )
+
+    /** A film's smaller copies and where each stands, for the Download sheet. */
+    suspend fun filmVersions(workId: String): FilmVersions =
+        parseFilmVersions(requestJson("GET", ClientRoutes.filmVersions(workId)))
 
     suspend fun encodeJobs(): JSONArray = requestArray("GET", "/api/v1/playback/encode/jobs")
 

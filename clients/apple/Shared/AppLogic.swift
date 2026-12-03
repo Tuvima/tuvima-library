@@ -137,6 +137,12 @@ public enum ClientRoutes {
 
     public static let deviceDownloads = "\(api)/devices/current/downloads"
 
+    /// GET lists a film's versions (Mobile, High) with state, size and what each holds. This Engine route is the Dashboard's own and sits
+    /// outside `/api/v1`; the paired app reads it with the same token (the `library.read` scope).
+    public static func filmVersions(_ workID: UUID) -> String {
+        "/films/\(workID.uuidString.lowercased())/versions"
+    }
+
     public static func deviceDownload(_ variantID: UUID) -> String {
         "\(deviceDownloads)/\(variantID.uuidString.lowercased())"
     }

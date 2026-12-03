@@ -25,7 +25,8 @@ private struct DetailPageView: View {
     /// What the last "Download all" did, said in a line of words.
     @State private var note: String?
     @State private var choosingBatch = false
-    @State private var choosingQuality = false
+    /// A film's Download sheet (state, size and what the copy holds); other titles download at once.
+    @State private var choosingFilmDownload = false
 
     private var answer: DetailAnswer? {
         if case .loaded(let value) = state { return value }
@@ -52,24 +53,19 @@ private struct DetailPageView: View {
             }
             .sheet(isPresented: $choosingBatch) {
                 if let answer {
-                    DownloadAllSheet(groups: answer.listing.groups) { scope, quality in
+                    DownloadAllSheet(groups: answer.listing.groups) { scope in
                         note = downloads.downloadBatch(
                             scope.children,
                             parentTitle: answer.page.title,
                             showID: answer.listing.showID
-                                ?? (OfflineLogic.isShowEntity(route.entityType) ? route.id : nil),
-                            videoQuality: quality
+                                ?? (OfflineLogic.isShowEntity(route.entityType) ? route.id : nil)
                         )
                     }
                 }
             }
-            .confirmationDialog("Download quality", isPresented: $choosingQuality, titleVisibility: .visible) {
+            .sheet(isPresented: $choosingFilmDownload) {
                 if let answer, let asset = route.assetID {
-                    ForEach(OfflineLogic.qualityChoices(for: OfflineLogic.downloadKind(forEntityType: route.entityType))) { choice in
-                        Button(choice.label) {
-                            downloads.requestDownload(item(asset, answer.page).request(profileKey: choice.key))
-                        }
-                    }
+                    FilmDownloadSheetView(manager: downloads, item: item(asset, answer.page), workID: route.id)
                 }
             }
             .task {
@@ -141,8 +137,11 @@ private struct DetailPageView: View {
             if downloads.record(for: asset)?.state == .failed {
                 downloads.resume(asset)
                 note = "Trying this download again. Track it under Downloads."
-            } else {
-                choosingQuality = true
+            } else if FilmVersionWords.isFilmEntity(route.entityType) {
+                choosingFilmDownload = true
+            } else if let answer {
+                let kind = OfflineLogic.downloadKind(forEntityType: route.entityType)
+                downloads.requestDownload(item(asset, answer.page).request(profileKey: OfflineLogic.profileKey(for: kind)))
             }
         case .downloadNextEpisodes:
             downloadNextEpisodes()
@@ -216,7 +215,8 @@ private struct DetailPageView: View {
             subtitle: detail.subtitle,
             artworkPath: detail.posterPath,
             entityType: route.entityType,
-            showID: OfflineLogic.isShowEntity(route.entityType) ? route.id : nil
+            showID: OfflineLogic.isShowEntity(route.entityType) ? route.id : nil,
+            workID: FilmVersionWords.isFilmEntity(route.entityType) ? route.id : nil
         )
     }
 
@@ -253,7 +253,9 @@ private struct DetailPageView: View {
                 .buttonStyle(.bordered)
             }
             if let asset = route.assetID {
-                DownloadControl(item: item(asset, detail)).buttonStyle(.bordered)
+                // On a film's page Download is one more icon in the icon row; its sheet carries the state and the Download button.
+                DownloadControl(item: item(asset, detail), compact: FilmVersionWords.isFilmEntity(route.entityType))
+                    .buttonStyle(.bordered)
             }
         }
         if target != .nothing {
@@ -304,7 +306,7 @@ private struct DetailPageView: View {
             await downloads.downloadNextEpisodes(
                 showID: route.id,
                 afterAssetID: asset,
-                profileKey: OfflineDownloadManager.defaultProfileKey
+                profileKey: OfflineLogic.qualityMobile
             )
         }
     }
