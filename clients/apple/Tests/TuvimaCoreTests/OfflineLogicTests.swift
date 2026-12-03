@@ -24,7 +24,7 @@ final class OfflineLogicTests: XCTestCase {
             variantId: variant,
             title: "Title",
             entityType: "movie",
-            profileKey: OfflineLogic.qualityStandard,
+            profileKey: OfflineLogic.qualityMobile,
             state: state,
             bytesDone: bytes,
             totalBytes: total,
@@ -253,16 +253,14 @@ final class OfflineLogicTests: XCTestCase {
         XCTAssertEqual(OfflineLogic.downloadKind(forEntityType: "book"), .excluded)
         XCTAssertEqual(OfflineLogic.downloadKind(forEntityType: "comicIssue"), .excluded)
         XCTAssertEqual(OfflineLogic.downloadKind(forEntityType: "work"), .unknown)
-        XCTAssertEqual(OfflineLogic.qualityChoices(for: .video).map { $0.key }, ["mobile-small", "mobile-standard"])
-        XCTAssertEqual(OfflineLogic.qualityChoices(for: .audio).map { $0.key }, ["audio-mobile"])
-        XCTAssertEqual(OfflineLogic.qualityChoices(for: .unknown).count, 3)
-        XCTAssertTrue(OfflineLogic.qualityChoices(for: .excluded).isEmpty)
     }
 
-    func testDefaultQualityFitsTheKind() {
-        XCTAssertEqual(OfflineLogic.defaultQuality(for: .video, preferred: "mobile-small"), "mobile-small")
-        XCTAssertEqual(OfflineLogic.defaultQuality(for: .video, preferred: "audio-mobile"), "mobile-standard")
-        XCTAssertEqual(OfflineLogic.defaultQuality(for: .audio, preferred: "mobile-standard"), "audio-mobile")
+    func testVideoAsksForTheOneMobileSizeAndAudioForTheAudioCopyWithNoQualityChoice() {
+        XCTAssertEqual(OfflineLogic.profileKey(for: .video), "mobile")
+        XCTAssertEqual(OfflineLogic.profileKey(for: .audio), "audio-mobile")
+        XCTAssertEqual(OfflineLogic.profileKey(for: .unknown), "mobile")
+        // The retired small and standard keys are never sent, and a video is labelled by its one size.
+        XCTAssertEqual(OfflineLogic.qualityLabel(OfflineLogic.profileKey(for: .video)), "Mobile")
     }
 
     func testOnlyShowEntitiesOfferNextEpisodes() {
@@ -274,15 +272,15 @@ final class OfflineLogicTests: XCTestCase {
     func testChooseReadyVariantPrefersTheKnownOneThenTheLongestLived() throws {
         let json = """
         [
-          {"id":"55555555-5555-5555-5555-555555555555","assetId":"44444444-4444-4444-4444-444444444444","status":"ready","profileKey":"mobile-standard","expiresAt":"2030-01-10T00:00:00+00:00"},
-          {"id":"77777777-7777-7777-7777-777777777777","assetId":"44444444-4444-4444-4444-444444444444","status":"ready","profileKey":"mobile-standard","expiresAt":"2030-01-20T00:00:00+00:00"},
-          {"id":"88888888-8888-8888-8888-888888888888","assetId":"44444444-4444-4444-4444-444444444444","status":"pending","profileKey":"mobile-small"}
+          {"id":"55555555-5555-5555-5555-555555555555","assetId":"44444444-4444-4444-4444-444444444444","status":"ready","profileKey":"mobile","expiresAt":"2030-01-10T00:00:00+00:00"},
+          {"id":"77777777-7777-7777-7777-777777777777","assetId":"44444444-4444-4444-4444-444444444444","status":"ready","profileKey":"mobile","expiresAt":"2030-01-20T00:00:00+00:00"},
+          {"id":"88888888-8888-8888-8888-888888888888","assetId":"44444444-4444-4444-4444-444444444444","status":"pending","profileKey":"high"}
         ]
         """
         let variants = try JSONDecoder().decode([OfflineVariant].self, from: Data(json.utf8))
-        XCTAssertEqual(OfflineLogic.chooseReadyVariant(variants, profileKey: "mobile-standard", knownVariantId: nil)?.id, variantB)
-        XCTAssertEqual(OfflineLogic.chooseReadyVariant(variants, profileKey: "mobile-standard", knownVariantId: variantA)?.id, variantA)
-        XCTAssertNil(OfflineLogic.chooseReadyVariant(variants, profileKey: "mobile-small", knownVariantId: nil))
+        XCTAssertEqual(OfflineLogic.chooseReadyVariant(variants, profileKey: "mobile", knownVariantId: nil)?.id, variantB)
+        XCTAssertEqual(OfflineLogic.chooseReadyVariant(variants, profileKey: "mobile", knownVariantId: variantA)?.id, variantA)
+        XCTAssertNil(OfflineLogic.chooseReadyVariant(variants, profileKey: "high", knownVariantId: nil))
     }
 
     // MARK: Words and times
@@ -333,7 +331,7 @@ final class OfflineLogicTests: XCTestCase {
         var held = record(assetA, variant: variantA, bytes: 734_003_200, total: 734_003_200, expires: now.addingTimeInterval(12 * 86_400 + 60))
         XCTAssertEqual(
             OfflineLogic.statusText(held, bytesDone: held.bytesDone, now: now),
-            "Standard (720p) \u{00B7} 700 MB \u{00B7} Expires in 12 days"
+            "Mobile \u{00B7} 700 MB \u{00B7} Expires in 12 days"
         )
         held.state = .downloading
         held.bytesDone = 0

@@ -12,7 +12,6 @@ public partial class DetailPage
     // Versions tab. It is a film's alone, and only where the device may edit; the Engine answers the film's versions only to someone who may see them.
 
     private FilmVersionsDto? _filmVersions;
-    private MobileVersionStatusDto? _mobileStatus;
     private Guid? _filmVersionsFor;
 
     private bool CanShowMobileVersion =>
@@ -24,7 +23,7 @@ public partial class DetailPage
 
     /// <summary>The page's own "..." entry for the film's mobile version, or null when the film has none to show.</summary>
     private DetailAction? MobileVersionMenuAction =>
-        CanShowMobileVersion && _filmVersions is not null ? MobileVersionDetailAction.For(_filmVersions, _mobileStatus) : null;
+        CanShowMobileVersion && _filmVersions is not null ? MobileVersionDetailAction.For(_filmVersions) : null;
 
     // Reads the film's versions once per film shown; a failed read leaves the row out rather than guessing a state.
     private async Task LoadFilmVersionsAsync()
@@ -45,8 +44,6 @@ public partial class DetailPage
         try
         {
             _filmVersions = await ApiClient.GetFilmVersionsAsync(workId);
-            // Best effort: only an administrator can read the overall status; without it the row still shows the film's own state.
-            _mobileStatus = _filmVersions is null ? null : await ApiClient.GetMobileVersionStatusAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

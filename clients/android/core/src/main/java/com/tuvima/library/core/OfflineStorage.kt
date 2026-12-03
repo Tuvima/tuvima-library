@@ -46,16 +46,15 @@ object OfflineStorageLogic {
 
     /**
      * About how big one title is, only to plan how many of a batch fit under the storage limit before any of them is on disk. The
-     * downloader checks the real size once the Engine has said it. A music track is small, an audiobook part large, a video depends
-     * on the chosen quality.
+     * downloader checks the real size once the Engine has said it. A music track is small, an audiobook part large, a video is about
+     * what the one mobile size of a two hour film weighs.
      */
-    fun estimateBytes(entityType: String, profileKey: String): Long {
+    fun estimateBytes(entityType: String): Long {
         val kind = OfflineLogic.downloadKindFor(entityType)
         return when {
             kind == DownloadKind.Audio && entityType.contains("audiobook", ignoreCase = true) -> 150L * MB
             kind == DownloadKind.Audio -> 8L * MB
-            profileKey == OfflineLogic.QUALITY_SMALL -> 350L * MB
-            else -> 800L * MB
+            else -> 700L * MB
         }
     }
 

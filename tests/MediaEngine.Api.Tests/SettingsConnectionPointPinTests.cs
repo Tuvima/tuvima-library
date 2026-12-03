@@ -342,6 +342,13 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     [Fact]
     public async Task SavingTheLibraries_WithTheConfigurationAsItIs_IsOk_AndAnswersTheSameLibraries()
     {
+        // A fresh install names the shared data folder as its storage root, and a save is refused when that folder is missing (it is
+        // missing on a clean CI machine, and other tests may remove it). Give this test a root of its own that exists.
+        var storageRoot = Path.Combine(_configDirectory, "storage-root");
+        Directory.CreateDirectory(storageRoot);
+        var seeded = _configuration.LoadLibraries();
+        seeded.StorageLocations[0].Path = storageRoot;
+        _configuration.SaveLibraries(seeded);
         await using var app = await StartAsync();
         var (_, current) = await SendAsync(app, "GET", $"{Settings}/libraries");
 

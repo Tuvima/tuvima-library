@@ -257,7 +257,7 @@ internal class OfflineStore(val root: File) {
             artworkPath = json.readString("artwork_path"),
             entityType = json.optString("entity_type", "work"),
             showId = json.readString("show_id"),
-            profileKey = json.optString("profile_key", OfflineLogic.QUALITY_STANDARD),
+            profileKey = json.optString("profile_key", OfflineLogic.QUALITY_MOBILE),
             state = runCatching { DownloadState.valueOf(json.optString("state")) }.getOrDefault(DownloadState.Failed),
             bytesDone = json.optLong("bytes_done"),
             totalBytes = json.optLong("total_bytes"),

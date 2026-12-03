@@ -100,11 +100,19 @@ public sealed class MobileVersionsState(IEngineApiClient api, ILogger<MobileVers
         return Took(status, "Measuring did not start. Try again.");
     }
 
-    /// <summary>Keep for good for one planned removal, so clean-up never removes it.</summary>
+    /// <summary>"Run now": starts the waiting automatic work outside the active hours; the Engine ends it by itself when the queue is empty or a pause is set.</summary>
+    public async Task<bool> RunNowAsync()
+    {
+        Error = null;
+        var status = await api.RunMobileVersionsNowAsync();
+        return Took(status, "Starting now did not work. Try again.");
+    }
+
+    /// <summary>The warning's Keep for one planned removal: the version counts as used today, so it waits out the unused days again.</summary>
     public async Task<bool> KeepPlannedAsync(MobileVersionPlannedRemovalDto removal)
     {
         Error = null;
-        var film = await api.KeepFilmVersionAsync(removal.WorkId, removal.Label, keep: true);
+        var film = await api.KeepFilmVersionForNowAsync(removal.WorkId, removal.Label);
         if (film is null)
         {
             return Fail("That version could not be kept. Try again.");
@@ -114,22 +122,12 @@ public sealed class MobileVersionsState(IEngineApiClient api, ILogger<MobileVers
         return true;
     }
 
-    /// <summary>"Keep all": keeps every planned removal.</summary>
+    /// <summary>"Keep all": the Engine counts every planned removal as used today.</summary>
     public async Task<bool> KeepAllPlannedAsync()
     {
         Error = null;
-        var removals = Status?.CleanupWarning?.PlannedRemovals.ToList() ?? [];
-        var failed = 0;
-        foreach (var removal in removals)
-        {
-            if (await api.KeepFilmVersionAsync(removal.WorkId, removal.Label, keep: true) is null)
-            {
-                failed++;
-            }
-        }
-
-        await RefreshStatusAsync();
-        return failed == 0 || Fail("Some versions could not be kept. Try again.");
+        var status = await api.KeepAllPlannedMobileVersionsAsync();
+        return Took(status, "Some versions could not be kept. Try again.");
     }
 
     private async Task<bool> ChangeAsync(Action<MobileVersionSettingsDto> change)

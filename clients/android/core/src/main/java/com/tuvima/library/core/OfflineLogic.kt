@@ -137,7 +137,7 @@ data class PendingReport(
 /** What to do with a queued report after the Engine answered: finished, try again later, or give up on it. */
 enum class ReportOutcome { Done, Retry, Drop }
 
-/** Which kind of title a download is, which decides the quality choices. [Excluded] titles (books, comics, photos) are not offered. */
+/** Which kind of title a download is, which decides the profile key it asks for. [Excluded] titles (books, comics, photos) are not offered. */
 enum class DownloadKind { Video, Audio, Unknown, Excluded }
 
 data class QualityChoice(val key: String, val label: String)
@@ -179,8 +179,8 @@ interface LocalBookFiles {
 }
 
 object OfflineLogic {
-    const val QUALITY_SMALL = "mobile-small"
-    const val QUALITY_STANDARD = "mobile-standard"
+    /** The one video size a phone asks for (spec mobile-versions-of-films D4): the Engine's Mobile version for a film, its mobile copy for an episode. */
+    const val QUALITY_MOBILE = "mobile"
     const val QUALITY_AUDIO = "audio-mobile"
 
     /** Kept photos are the 2048 px preview (a fraction of the original's size); originals are not kept. */
@@ -204,8 +204,7 @@ object OfflineLogic {
     private const val HOUR_MS = 60L * 60L * 1000L
 
     private val allQualities = listOf(
-        QualityChoice(QUALITY_SMALL, "Small (540p)"),
-        QualityChoice(QUALITY_STANDARD, "Standard (720p)"),
+        QualityChoice(QUALITY_MOBILE, "Mobile"),
         QualityChoice(QUALITY_AUDIO, "Audio (96 kbps)"),
     )
 
@@ -459,21 +458,8 @@ object OfflineLogic {
         else -> false
     }
 
-    fun qualityChoicesFor(kind: DownloadKind): List<QualityChoice> = when (kind) {
-        DownloadKind.Video -> allQualities.filter { it.key != QUALITY_AUDIO }
-        DownloadKind.Audio -> allQualities.filter { it.key == QUALITY_AUDIO }
-        DownloadKind.Unknown -> allQualities
-        DownloadKind.Excluded -> emptyList()
-    }
-
-    /** The quality to preselect: the person's default when it fits the kind, otherwise the first choice that does. */
-    fun defaultQualityFor(kind: DownloadKind, preferred: String): String {
-        val choices = qualityChoicesFor(kind)
-        return choices.firstOrNull { it.key == preferred }?.key
-            ?: choices.firstOrNull { it.key == QUALITY_STANDARD }?.key
-            ?: choices.firstOrNull()?.key
-            ?: preferred
-    }
+    /** The profile key a download of this kind asks the Engine for: there is no quality choice, only the audio copy or the one mobile size. */
+    fun profileKeyFor(kind: DownloadKind): String = if (kind == DownloadKind.Audio) QUALITY_AUDIO else QUALITY_MOBILE
 
     fun qualityLabel(profileKey: String): String =
         if (profileKey == PHOTO_PROFILE_KEY) "Preview (2048 px)"

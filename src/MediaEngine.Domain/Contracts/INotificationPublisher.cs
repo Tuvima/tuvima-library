@@ -44,6 +44,7 @@ public static class NotificationEventIds
     public const string LibraryDriveOffline = "library.drive_offline";
     public const string LibraryUpdateAvailable = "library.update_available";
     public const string EncodeFailedRepeatedly = "encode.failed_repeatedly";
+    public const string MobileVersionsCleanupWarning = "mobile_versions.cleanup_warning";
 
     /// <summary>The "Send test" message. Never routed; it goes straight to the channel being tested.</summary>
     public const string SystemTest = "system.test";

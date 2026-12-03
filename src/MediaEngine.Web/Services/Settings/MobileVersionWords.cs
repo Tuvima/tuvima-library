@@ -14,8 +14,8 @@ public static class MobileVersionWords
     public const string MenuLabel = "Mobile version";
 
     /// <summary>The state a film's "..." menu row shows beside "Mobile version": Ready · 0.9 GB, Preparing · 35%, Queued, Paused, Not enough space, Trying again.</summary>
-    /// <param name="status">The overall status when the person may read it (administrators); null otherwise.</param>
-    public static string MenuState(FilmVersionsDto? film, MobileVersionStatusDto? status)
+    /// <remarks>The wording comes from the version's own <see cref="FilmVersionDto.QueueState"/>, which any signed-in viewer receives, never from the administrator-only overall status.</remarks>
+    public static string MenuState(FilmVersionsDto? film)
     {
         if (film is null)
         {
@@ -33,15 +33,22 @@ public static class MobileVersionWords
             return "Not made yet";
         }
 
+        // A failed or removed version has no queue state (its own state says it); every other one is worded from its queue state.
         return mobile.State switch
         {
-            MobileVersionWire.StateReady => SizeText(mobile.SizeBytes) is { } size ? $"Ready · {size}" : "Ready",
-            MobileVersionWire.StatePreparing => $"Preparing · {Math.Clamp(mobile.ProgressPct, 0, 100)}%",
             MobileVersionWire.StateFailed => "Trying again",
             MobileVersionWire.StateRemoved => "Removed",
-            _ when status is { State: "paused" } => "Paused",
-            _ when StorageFull(status) => "Not enough space",
-            _ => "Queued",
+            _ => mobile.QueueState switch
+            {
+                MobileVersionWire.QueueReady => SizeText(mobile.SizeBytes) is { } size ? $"Ready · {size}" : "Ready",
+                MobileVersionWire.QueuePreparing => $"Preparing · {Math.Clamp(mobile.ProgressPct, 0, 100)}%",
+                MobileVersionWire.QueuePaused => "Paused",
+                MobileVersionWire.QueueNotEnoughSpace => "Not enough space",
+                MobileVersionWire.QueueCheckingComputer => "Checking this computer",
+                MobileVersionWire.QueueTryingAgain => "Trying again",
+                MobileVersionWire.QueueReadOnlyFolder => "Not available · folder is read-only",
+                _ => "Queued",
+            },
         };
     }
 
@@ -51,9 +58,6 @@ public static class MobileVersionWords
 
     public static FilmVersionDto? High(FilmVersionsDto film) =>
         film.Versions.FirstOrDefault(version => string.Equals(version.Label, MobileVersionWire.LabelHigh, StringComparison.OrdinalIgnoreCase));
-
-    public static bool StorageFull(MobileVersionStatusDto? status) =>
-        status is { StorageLimitBytes: > 0 } && status.StorageUsedBytes >= status.StorageLimitBytes;
 
     public static string LabelText(string label) =>
         string.Equals(label, MobileVersionWire.LabelHigh, StringComparison.OrdinalIgnoreCase) ? "High" : "Mobile";
@@ -67,6 +71,23 @@ public static class MobileVersionWords
         MobileVersionWire.StateRemoved => "Removed",
         _ => "Queued",
     };
+
+    /// <summary>The Add High row's quiet line: "About 5.0 GB · about 30 minutes". Empty when the Engine does not know the film's length.</summary>
+    public static string HighEstimateLine(FilmVersionsDto film)
+    {
+        var parts = new List<string>();
+        if (film.HighSizeEstimateBytes is { } bytes && SizeText(bytes) is { } size)
+        {
+            parts.Add($"About {size}");
+        }
+
+        if (film.HighTimeEstimateMinutes is { } minutes && Estimate(minutes, null) is { } time)
+        {
+            parts.Add(parts.Count == 0 ? char.ToUpperInvariant(time[0]) + time[1..] : time);
+        }
+
+        return string.Join(" · ", parts);
+    }
 
     /// <summary>The quiet line under a version's name: size, what it holds and when it was last used.</summary>
     public static string VersionLine(FilmVersionDto version)

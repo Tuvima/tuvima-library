@@ -11,6 +11,8 @@ struct DownloadItem {
     let entityType: String
     /// The show's id when the item is a show, so Downloads can offer "Download next episodes".
     let showID: UUID?
+    /// The film's work id when the item is a film, which opens its Download sheet (state, size and what the copy holds).
+    var workID: UUID? = nil
 
     func request(profileKey: String) -> DownloadRequest {
         DownloadRequest(
@@ -25,8 +27,8 @@ struct DownloadItem {
     }
 }
 
-/// Starts an offline download after the person picks a quality, and shows where the download is. Books, comics and
-/// photos are not offered: the control draws nothing for them.
+/// Starts an offline download (there is no quality choice: video is the one mobile size) and shows where the download is. A film
+/// opens its Download sheet first. Books, comics and photos are not offered: the control draws nothing for them.
 struct DownloadControl: View {
     @EnvironmentObject private var environment: AppEnvironment
     let item: DownloadItem
@@ -41,25 +43,18 @@ private struct DownloadControlBody: View {
     @ObservedObject var manager: OfflineDownloadManager
     let item: DownloadItem
     let compact: Bool
+    @State private var showingFilmSheet = false
 
     var body: some View {
         let kind = OfflineLogic.downloadKind(forEntityType: item.entityType)
-        let choices = OfflineLogic.qualityChoices(for: kind)
-        let preferred = OfflineLogic.defaultQuality(for: kind, preferred: OfflineDownloadManager.defaultProfileKey)
         if let held = manager.record(for: item.assetID) {
             status(held)
-        } else if !choices.isEmpty {
-            Menu {
-                ForEach(choices) { choice in
-                    Button {
-                        manager.requestDownload(item.request(profileKey: choice.key))
-                    } label: {
-                        if choice.key == preferred {
-                            Label(choice.label, systemImage: "checkmark")
-                        } else {
-                            Text(choice.label)
-                        }
-                    }
+        } else if kind != .excluded {
+            Button {
+                if FilmVersionWords.isFilmEntity(item.entityType), item.workID != nil {
+                    showingFilmSheet = true
+                } else {
+                    manager.requestDownload(item.request(profileKey: OfflineLogic.profileKey(for: kind)))
                 }
             } label: {
                 if compact {
@@ -69,6 +64,11 @@ private struct DownloadControlBody: View {
                 }
             }
             .accessibilityLabel("Download \(item.title)")
+            .sheet(isPresented: $showingFilmSheet) {
+                if let workID = item.workID {
+                    FilmDownloadSheetView(manager: manager, item: item, workID: workID)
+                }
+            }
         }
     }
 
