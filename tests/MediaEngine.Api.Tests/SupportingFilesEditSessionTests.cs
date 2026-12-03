@@ -278,7 +278,8 @@ public sealed class SupportingFilesEditSessionTests : IDisposable
 
     private EditSessionService Service(params IEditSessionChangeHandler[] others) => new(
         [new SupportingFilesEditSessionChangeHandler(_world.Bulk), .. others],
-        NullLogger<EditSessionService>.Instance);
+        NullLogger<EditSessionService>.Instance,
+        new SilentLiveUpdates());
 
     private static EditSessionRequest Request(params EditSessionChange[] changes) => new() { Changes = [.. changes] };
 

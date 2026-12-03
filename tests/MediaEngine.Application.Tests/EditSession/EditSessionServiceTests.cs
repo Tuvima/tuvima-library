@@ -241,7 +241,8 @@ public sealed class EditSessionServiceTests : IDisposable
     private EditSessionService CreateService(params IEditSessionChangeHandler[] extra) =>
         new(
             [new DetailsEditSessionChangeHandler(_items, _activity), .. extra],
-            NullLogger<EditSessionService>.Instance);
+            NullLogger<EditSessionService>.Instance,
+            new SilentLiveUpdates());
 
     private static EditSessionRequest Request(bool previewOnly, params EditSessionChange[] changes) =>
         new() { PreviewOnly = previewOnly, Changes = [.. changes] };

@@ -121,7 +121,7 @@ public sealed class ArtworkEditSessionChangeHandlerTests : IDisposable
             new ArtworkCanonicalSync(new CanonicalValueRepository(_database), new EntityAssetRepository(_database)),
             exports: exports);
 
-        var result = await new EditSessionService([handler], NullLogger<EditSessionService>.Instance).RunAsync(
+        var result = await new EditSessionService([handler], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates()).RunAsync(
             Request(previewOnly: false, ArtworkChange("a1", work.Id, "CoverArt", work.OtherAssetId.ToString())), NoRefusals);
 
         Assert.True(result.DataSaved);
@@ -282,7 +282,7 @@ public sealed class ArtworkEditSessionChangeHandlerTests : IDisposable
     // -- Helpers ---------------------------------------------------------------
 
     private EditSessionService CreateService(params IEditSessionChangeHandler[] extra) =>
-        new([_handler, .. extra], NullLogger<EditSessionService>.Instance);
+        new([_handler, .. extra], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
 
     private static EditSessionRequest Request(bool previewOnly, params EditSessionChange[] changes) =>
         new() { PreviewOnly = previewOnly, Changes = [.. changes] };

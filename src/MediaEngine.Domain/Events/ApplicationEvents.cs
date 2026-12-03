@@ -55,6 +55,13 @@ public interface IApplicationEventProducer
 public interface IApplicationEventResourceResolver
 {
     Task<ApplicationEventResourceProvenance?> ResolveAsync(Guid assetId, CancellationToken ct = default);
+
+    /// <summary>
+    /// True when the id is a file, or a title that has files: something that should have a library. When this is true and
+    /// <see cref="ResolveAsync"/> still finds none, the item's placement failed, which is worth a warning. Any other id (a person, a Series,
+    /// a Universe, a show with no files of its own) simply has no library to report under. The default says yes, the stricter answer.
+    /// </summary>
+    Task<bool> HoldsFilesAsync(Guid id, CancellationToken ct = default) => Task.FromResult(true);
 }
 
 public sealed record ApplicationEventResourceProvenance(Guid LibraryId, AccountFeatureId FeatureId);
