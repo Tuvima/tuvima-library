@@ -10,6 +10,7 @@ Where these differ from Version 1, these win. Version 1's body is not rewritten.
 - **B2. Key never backed up (replaces D4 and "included in backup" in section 2).** The certificate and its private key are never put in any backup. After a restore Library asks Tuvima for a new certificate (about a minute). The Tuvima ID server key keeps its own rule (sign-in A13).
 - **B3. Wording.** Where the Remote access card speaks of the address, it says it is "unlisted, not secret": public certificate logs list every name.
 - **WP1 done-when adds:** a CSR is produced and the key never leaves the protected folder; a guardrail test proves the key and certificate are excluded from every backup.
+- **B4. No home HTTPS from Tuvima (Q187).** The certificate covers the outside address only; home-network HTTPS stays the owner's own route.
 
 ## 1. Goal
 
