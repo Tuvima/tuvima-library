@@ -1,5 +1,5 @@
 using System.Reflection;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;

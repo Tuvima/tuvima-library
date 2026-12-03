@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;

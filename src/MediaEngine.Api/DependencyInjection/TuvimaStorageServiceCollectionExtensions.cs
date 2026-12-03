@@ -149,7 +149,7 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IFirstPartyIdentityService, FirstPartyIdentityService>();
         services.AddSingleton<IProfilePinVerifier>(sp => (FirstPartyIdentityService)sp.GetRequiredService<IFirstPartyIdentityService>());
         services.AddSingleton<IOutsideSessionEnder>(sp => (FirstPartyIdentityService)sp.GetRequiredService<IFirstPartyIdentityService>());
-        services.AddSingleton<MediaEngine.Api.Services.Vault.VaultSiblingLibraryService>();
+        services.AddSingleton<MediaEngine.Application.Vault.VaultSiblingLibraryService>();
         services.AddTuvimaSecurity();
         services.AddSingleton<SetupSessionService>();
         services.AddSingleton<SetupPreflightService>();

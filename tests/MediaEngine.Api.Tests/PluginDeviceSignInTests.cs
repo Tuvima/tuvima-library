@@ -5,8 +5,8 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.Trakt;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Trakt;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -439,11 +439,11 @@ public sealed class PluginDeviceSignInTests : IDisposable
     {
         var settings = new PluginTraktSettings(_catalog, _secrets);
 
-        Assert.Equal(new Services.Collections.ListImport.Sources.TraktSetup(true, null), await settings.LoadAsync(default));
+        Assert.Equal(new MediaEngine.Application.Collections.ListImport.Sources.TraktSetup(true, null), await settings.LoadAsync(default));
         await SetUpAppAsync();
         Assert.Equal("client-id-1", (await settings.LoadAsync(default)).ClientId);
         _catalog.SetEnabled(TraktPlugin.PluginId, false);
-        Assert.Equal(new Services.Collections.ListImport.Sources.TraktSetup(false, null), await settings.LoadAsync(default));
+        Assert.Equal(new MediaEngine.Application.Collections.ListImport.Sources.TraktSetup(false, null), await settings.LoadAsync(default));
     }
 
     // ── The Engine actions ───────────────────────────────────────────────────────────────────────────────────────────

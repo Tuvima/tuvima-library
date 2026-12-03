@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Plugins.ApplicationServices;
+using MediaEngine.Application.Plugins.ApplicationServices;
 using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Api.DependencyInjection;

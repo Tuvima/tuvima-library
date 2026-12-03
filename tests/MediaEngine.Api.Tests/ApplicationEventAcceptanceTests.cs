@@ -1,6 +1,7 @@
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;

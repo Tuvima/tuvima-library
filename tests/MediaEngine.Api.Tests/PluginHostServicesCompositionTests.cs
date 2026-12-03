@@ -1,7 +1,7 @@
 using MediaEngine.AI.EngineRoom;
 using MediaEngine.Api.DependencyInjection;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Storage;
