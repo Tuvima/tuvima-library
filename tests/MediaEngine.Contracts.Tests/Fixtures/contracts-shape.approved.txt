@@ -8134,6 +8134,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BrowserCapabilitie
   Browser: System.String | nullability=not-null | accessors=get,init
   Capabilities: MediaEngine.Contracts.Authentication.ClientCapabilitiesDto | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CancelFilmVersionRequest
+  Label: System.String | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CastReceivers
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CastSessionDto
@@ -8433,6 +8436,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.FilmVersionDto
   State: System.String | nullability=not-null | accessors=get,set
   SizeBytes: System.Int64 | nullability=not-null | accessors=get,set
   ProgressPct: System.Int32 | nullability=not-null | accessors=get,set
+  QueueState: System.String | nullability=nullable | accessors=get,set
+  EstimateMinutes: System.Int32? | nullability=nullable | accessors=get,set
   Picture: System.String | nullability=nullable | accessors=get,set
   Audio: System.String | nullability=nullable | accessors=get,set
   Subtitles: System.String | nullability=nullable | accessors=get,set
@@ -8447,6 +8452,10 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.FilmVersionsDto
   AssetId: System.Guid? | nullability=nullable | accessors=get,set
   Versions: System.Collections.Generic.List<MediaEngine.Contracts.Playback.FilmVersionDto> | nullability=not-null | accessors=get,set
   ReadOnlyReason: System.String | nullability=nullable | accessors=get,set
+  HighAddsNothing: System.Boolean | nullability=not-null | accessors=get,set
+  HighAddsNothingReason: System.String | nullability=nullable | accessors=get,set
+  HighSizeEstimateBytes: System.Int64? | nullability=nullable | accessors=get,set
+  HighTimeEstimateMinutes: System.Int32? | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareDto
   Outcome: System.String | nullability=not-null | accessors=get,init
@@ -8459,6 +8468,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareDt
   TestedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareOutcomes
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.KeepFilmVersionForNowRequest
+  Label: System.String | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.KeepFilmVersionRequest
   Label: System.String | nullability=not-null | accessors=get,set
@@ -8552,6 +8564,16 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionClean
   StartsAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
   PlannedRemovals: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionPlannedRemovalDto> | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionEstimateDto
+  FilmCount: System.Int32 | nullability=not-null | accessors=get,set
+  ToMakeCount: System.Int32 | nullability=not-null | accessors=get,set
+  SkippedAddsNothingCount: System.Int32 | nullability=not-null | accessors=get,set
+  TotalSizeBytes: System.Int64 | nullability=not-null | accessors=get,set
+  EstimateMinutes: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionEstimateRequest
+  Filters: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionHighFilterDto> | nullability=not-null | accessors=get,set
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionHighFilterDto
   Kind: System.String | nullability=not-null | accessors=get,set
   Value: System.String | nullability=nullable | accessors=get,set
@@ -8581,6 +8603,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionPause
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionPlannedRemovalDto
   WorkId: System.Guid | nullability=not-null | accessors=get,set
   AssetId: System.Guid | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
   Label: System.String | nullability=not-null | accessors=get,set
   SizeBytes: System.Int64 | nullability=not-null | accessors=get,set
   LastActivityAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
@@ -8611,6 +8634,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionStatu
   NeedsMeasuring: System.Boolean | nullability=not-null | accessors=get,set
   Measurements: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionMeasurementDto> | nullability=not-null | accessors=get,set
   Libraries: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionLibraryDto> | nullability=not-null | accessors=get,set
+  RunNowActive: System.Boolean | nullability=not-null | accessors=get,set
   CleanupWarning: MediaEngine.Contracts.Playback.MobileVersionCleanupWarningDto | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionWire

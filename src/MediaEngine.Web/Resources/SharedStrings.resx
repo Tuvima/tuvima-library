@@ -17627,6 +17627,12 @@
   <data name="MobileVersions_RightNow" xml:space="preserve">
     <value>Right now</value>
   </data>
+  <data name="MobileVersions_RunNow" xml:space="preserve">
+    <value>Run now</value>
+  </data>
+  <data name="MobileVersions_CancelVersion" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="MobileVersions_Resume" xml:space="preserve">
     <value>Resume</value>
   </data>
