@@ -27,6 +27,29 @@ public sealed class CloudBackupSealerTests
     }
 
     [Fact]
+    public void Passphrase_IsUsedExactlyAsTyped_NotTrimmed()
+    {
+        var sealedBytes = _sealer.Seal(new MemoryStream(SampleBackup()), "hunter2hunter2 ");
+
+        var withoutSpace = _sealer.Open(new MemoryStream(sealedBytes), "hunter2hunter2");
+        var withSpace = _sealer.Open(new MemoryStream(sealedBytes), "hunter2hunter2 ");
+
+        Assert.Equal(CloudBackupOpenStatus.WrongPassphrase, withoutSpace.Status);
+        Assert.Equal(CloudBackupOpenStatus.Opened, withSpace.Status);
+        Assert.True(CloudBackupPassphraseStrength.MeetsMinimum("1234567 "));
+    }
+
+    [Fact]
+    public void Open_WithAPassphraseThatCannotBeNormalised_FailsCleanlyInsteadOfThrowing()
+    {
+        var sealedBytes = _sealer.Seal(new MemoryStream(SampleBackup()), "a good passphrase here");
+
+        var result = _sealer.Open(new MemoryStream(sealedBytes), "bad\ud800passphrase");
+
+        Assert.Equal(CloudBackupOpenStatus.WrongPassphrase, result.Status);
+    }
+
+    [Fact]
     public void SealedBackup_OpensWithTheSamePassphrase_AndGivesBackTheSameBytes()
     {
         var plain = SampleBackup();

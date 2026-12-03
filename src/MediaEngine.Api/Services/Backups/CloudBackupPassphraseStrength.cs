@@ -21,7 +21,7 @@ public sealed record CloudBackupPassphraseStrength(CloudBackupPassphraseLevel Le
     ];
 
     /// <summary>True when the passphrase is long enough to be sealed with at all.</summary>
-    public static bool MeetsMinimum(string? passphrase) => passphrase is { } p && p.Trim().Length >= CloudBackupSealer.MinPassphraseLength;
+    public static bool MeetsMinimum(string? passphrase) => passphrase is { } p && p.Length >= CloudBackupSealer.MinPassphraseLength && !string.IsNullOrWhiteSpace(p);
 
     /// <summary>
     /// A rough guess at how hard the passphrase is to guess offline. It counts length and the kinds of characters used,
@@ -29,7 +29,7 @@ public sealed record CloudBackupPassphraseStrength(CloudBackupPassphraseLevel Le
     /// </summary>
     public static CloudBackupPassphraseStrength Estimate(string? passphrase)
     {
-        var text = (passphrase ?? string.Empty).Trim();
+        var text = passphrase ?? string.Empty; // never trimmed: the sealer uses the text exactly as typed
         if (text.Length < CloudBackupSealer.MinPassphraseLength)
         {
             return new CloudBackupPassphraseStrength(CloudBackupPassphraseLevel.TooShort, 0,
@@ -91,11 +91,11 @@ public sealed record CloudBackupPassphraseStrength(CloudBackupPassphraseLevel Le
         if (bits < 70)
         {
             return new CloudBackupPassphraseStrength(CloudBackupPassphraseLevel.Fair, bits,
-                "Decent. A longer passphrase is safer, because Tuvima cannot help you recover a forgotten one.");
+                "Decent. A longer passphrase is safer, because a forgotten one cannot be recovered by anyone.");
         }
 
         return new CloudBackupPassphraseStrength(CloudBackupPassphraseLevel.Strong, bits,
-            "Strong. Keep it somewhere safe: Tuvima cannot recover it for you.");
+            "Strong. Keep it somewhere safe: no one can recover it for you.");
     }
 
     /// <summary>Length after dropping repeated characters and simple runs (aaaa, 1234, abcd).</summary>
