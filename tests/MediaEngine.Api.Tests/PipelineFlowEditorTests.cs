@@ -127,7 +127,7 @@ public sealed class PipelineFlowEditorTests : IDisposable
     [Fact]
     public void TheRefreshSchedule_NeverReadsTheIngestionFlow()
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "EnrichmentRefreshScheduleService.cs"));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "Enrichment", "EnrichmentRefreshScheduleService.cs"));
 
         Assert.DoesNotContain("LoadPipelines", source);
     }

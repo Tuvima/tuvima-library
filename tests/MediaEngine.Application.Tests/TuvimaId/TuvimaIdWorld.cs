@@ -27,6 +27,14 @@ internal sealed class InterceptingHandler(HttpMessageHandler inner) : Delegating
         Intercept?.Invoke(request) is { } answer ? Task.FromResult(answer) : base.SendAsync(request, cancellationToken);
 }
 
+/// <summary>The server's own home-network origins, set by the test.</summary>
+internal sealed class TestReturnAddressSource : ITuvimaIdReturnAddressSource
+{
+    public List<string> Origins { get; } = [];
+
+    public IReadOnlyList<string> GetOrigins() => Origins.ToArray();
+}
+
 /// <summary>
 /// Everything the Tuvima ID code needs, built the way the Engine builds it but over a real temporary data store and keys folder and a fake
 /// Tuvima ID: the services, the clock, and the config file that switches the feature on.
@@ -63,19 +71,36 @@ internal sealed class TuvimaIdWorld : IDisposable
         _factory = factory;
         Discovery = new TuvimaIdDiscovery(factory, Configuration, Clock, NullLogger<TuvimaIdDiscovery>.Instance);
         ServerClientImpl = RestartedClient();
+        AddressSource = new TestReturnAddressSource();
+        AddressSource.Origins.Add(HomeOrigin);
+        ReturnAddresses = new TuvimaIdReturnAddressService(AddressSource, ServerClientImpl, Store, NullLogger<TuvimaIdReturnAddressService>.Instance);
         SyncRepository = new TuvimaIdSyncRepository(_database);
         People = new TuvimaIdPeopleRepository(_database);
         KeySource = new TuvimaIdPlanProofKeySource(factory, Discovery, SyncRepository, Clock, NullLogger<TuvimaIdPlanProofKeySource>.Instance);
         Plan = new TuvimaIdPlanService(Configuration, Repository, SyncRepository, People, Clock);
         Sync = new TuvimaIdSyncService(Configuration, Store, ServerClientImpl, SyncRepository, Repository, People, KeySource, Clock, NullLogger<TuvimaIdSyncService>.Instance);
         Links = new TuvimaIdLinkService(
-            factory, Configuration, Discovery, Store, Keys, Repository, ServerClientImpl, new TuvimaIdLinkOptions("1.0.0"), Clock, NullLogger<TuvimaIdLinkService>.Instance);
+            factory, Configuration, Discovery, Store, Keys, Repository, ServerClientImpl, ReturnAddresses, new TuvimaIdLinkOptions("1.0.0"), Clock, NullLogger<TuvimaIdLinkService>.Instance);
+        SignIn = new TuvimaIdSignInService(
+            factory, Configuration, Discovery, Store, ServerClientImpl, ReturnAddresses, Clock, NullLogger<TuvimaIdSignInService>.Instance);
 
         if (enabled)
         {
             Enable();
         }
     }
+
+    /// <summary>The origin the test browser uses to reach this server.</summary>
+    public const string HomeOrigin = "http://library.local:5016";
+
+    public TestReturnAddressSource AddressSource { get; }
+
+    public TuvimaIdReturnAddressService ReturnAddresses { get; }
+
+    public TuvimaIdSignInService SignIn { get; }
+
+    /// <summary>The temporary folder holding the data store, the keys and the config of this world.</summary>
+    public string Root => _root;
 
     public string ConfigDirectory { get; }
 

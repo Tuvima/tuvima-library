@@ -2,10 +2,13 @@ using System.Net.Mail;
 using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Notifications;
 using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Notifications;
 using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.TuvimaId;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -209,6 +212,8 @@ public static class AuthenticationEndpoints
             AuthenticationProviderConfigurationService providerConfiguration,
             IConfigurationLoader configuration,
             ExternalIdentityTransactionService transactions,
+            [FromServices] ITuvimaIdSignInService? tuvimaSignIn,
+            IAccountRepository accounts,
             DashboardAuthorityProjector projector,
             CancellationToken ct) =>
         {
@@ -216,7 +221,10 @@ public static class AuthenticationEndpoints
             var verified = transactions.Consume(
                 request.TransactionTicket,
                 ExternalIdentityTransactionPurposes.SignIn);
-            if (verified is null || !AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
+            // A Tuvima ID identity is vouched for by the Engine's own check of Tuvima ID's token (ID-WP2), not by a configured provider.
+            if (verified is null
+                || !(AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer)
+                    || (tuvimaSignIn is not null && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, verified.EngineVerified, ct).ConfigureAwait(false))))
             {
                 return Results.Unauthorized();
             }
@@ -228,6 +236,14 @@ public static class AuthenticationEndpoints
                 if (linked is null)
                 {
                     return Results.Unauthorized();
+                }
+
+                // Admin powers from a Tuvima ID sign-in need Tuvima ID's two-step (amendment A2, contract 4.5 rule 5). The check is
+                // keyed on the Engine-verified Tuvima ID identity only, so every other provider keeps its existing behaviour.
+                if (verified.Provider == TuvimaIdSignInRoutes.Provider && !verified.TuvimaMfa
+                    && await TuvimaIdAdministratorGate.CanActAsAdministratorAsync(accounts, linked.AccountId, ct).ConfigureAwait(false))
+                {
+                    return ApiErrors.Forbidden(TuvimaIdAdministratorGate.Code, TuvimaIdAdministratorGate.Message);
                 }
 
                 await externalLogins.RecordLoginAsync(linked.Id, ct).ConfigureAwait(false);
@@ -242,7 +258,8 @@ public static class AuthenticationEndpoints
               (services, request) => AllowsClient(
                   services.GetRequiredService<IConfigurationLoader>().LoadNetwork(),
                   request.OriginalClientIngress, request.OriginalClientIsHttps,
-                  AuthenticationReadiness.IsExternalSignInEnabled(services.GetRequiredService<AuthenticationProviderConfigurationService>().LoadWithSecrets())),
+                  AuthenticationReadiness.IsExternalSignInEnabled(services.GetRequiredService<AuthenticationProviderConfigurationService>().LoadWithSecrets())
+                  || services.GetService<ITuvimaIdSignInService>()?.IsAvailable == true),
               () => Results.Unauthorized())
           .RequireAuthorization(AuthPolicies.DashboardService);
 
@@ -255,6 +272,7 @@ public static class AuthenticationEndpoints
             AuthenticationProviderConfigurationService providerConfiguration,
             IConfigurationLoader configuration,
             ExternalIdentityTransactionService transactions,
+            [FromServices] ITuvimaIdSignInService? tuvimaSignIn,
             [FromServices] RecentSignInGuard recentSignIn,
             CancellationToken ct) =>
         {
@@ -272,7 +290,7 @@ public static class AuthenticationEndpoints
             }
 
             var policy = providerConfiguration.LoadWithSecrets();
-            if (!AuthenticationReadiness.IsExternalSignInEnabled(policy))
+            if (!AuthenticationReadiness.IsExternalSignInEnabled(policy) && tuvimaSignIn?.IsAvailable != true)
             {
                 return Results.Forbid();
             }
@@ -282,13 +300,18 @@ public static class AuthenticationEndpoints
                 ExternalIdentityTransactionPurposes.Link,
                 accountId,
                 sessionId);
-            if (verified is null || !AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
+            if (verified is null
+                || !(AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer)
+                    || (tuvimaSignIn is not null && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, verified.EngineVerified, ct).ConfigureAwait(false))))
             {
                 return Results.Unauthorized();
             }
 
             try
             {
+                // TODO(ID-WP4): a Tuvima ID link does not yet read the ticket's tuvima_email_match (spec A4, contract 4.5 rule 2): the signed-in
+                // person's recent sign-in is the proof for now. WP4 adds the "match links, otherwise a one-time local confirmation" rule here.
+                // Linking never creates an administrator in either case (A2).
                 var linked = await externalLogins.LinkAsync(
                     accountId,
                     verified.Provider,

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;

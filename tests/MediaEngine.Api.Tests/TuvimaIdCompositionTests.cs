@@ -48,6 +48,8 @@ public sealed class TuvimaIdCompositionTests
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdServerClient>());
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdPlan>());
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdSync>());
+        Assert.NotNull(provider.GetRequiredService<ITuvimaIdSignInService>());
+        Assert.NotNull(provider.GetRequiredService<ITuvimaIdReturnAddressService>());
 
         // ID-WP5: one loop for the changes feed and the plan proof. It does nothing while the server is unlinked (TuvimaIdUnlinkedGuardrailTests).
         var background = provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>()

@@ -1,6 +1,7 @@
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Tools;
 using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Setup;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
