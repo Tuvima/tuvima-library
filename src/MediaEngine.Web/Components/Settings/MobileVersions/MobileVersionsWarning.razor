@@ -27,7 +27,7 @@
         <AppSettingsGroup Heading="@L["MobileVersions_PlannedRemovals"].Value" Helper="@($"These extra versions have not been used for {State.Settings?.Cleanup.UnusedDays ?? 30} days. Keep one to protect it.")" data-testid="mv-planned">
             @foreach (var removal in warning.PlannedRemovals.OrderBy(removal => removal.RemoveAfter))
             {
-                <AppSettingRow Label="@($"{MobileVersionWords.LabelText(removal.Label)} version")" Helper="@RemovalLine(removal)" StackOnPhone="true" data-testid="mv-planned-row">
+                <AppSettingRow Label="@RemovalName(removal)" Helper="@RemovalLine(removal)" StackOnPhone="true" data-testid="mv-planned-row">
                     <Control>
                         <AppLink Href="@MediaNavigation.ForMedia("Movies", removal.WorkId)">@L["MobileVersions_OpenFilm"]</AppLink>
                         <AppButton Label="@L["MobileVersions_Keep"].Value" Size="AppControlSize.Compact" OnClick="@(() => KeepAsync(removal))" data-testid="mv-planned-keep" />
@@ -47,6 +47,9 @@
     public void Dispose() => State.Changed -= OnStateChanged;
 
     private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static string RemovalName(MobileVersionPlannedRemovalDto removal) =>
+        string.IsNullOrWhiteSpace(removal.Title) ? $"{MobileVersionWords.LabelText(removal.Label)} version" : $"{removal.Title} · {MobileVersionWords.LabelText(removal.Label)} version";
 
     private static string RemovalLine(MobileVersionPlannedRemovalDto removal)
     {

@@ -97,6 +97,8 @@ internal static class LibraryEvents
             Notification: new("A Library update is available", "A newer version of Library is ready to install.", true, InboxOnly, Quiet: true), PublishedByNotifications: true),
         new(NotificationEventIds.EncodeFailedRepeatedly, ApplicationPermissionIds.SystemStatusRead, false,
             Notification: new("Video preparing keeps failing", "Several videos in a row could not be prepared for playback.", true, InboxOnly), PublishedByNotifications: true),
+        new(NotificationEventIds.MobileVersionsCleanupWarning, ApplicationPermissionIds.SystemStatusRead, false,
+            Notification: new("Extra versions will be removed soon", "Storage for mobile versions is nearly full, so unused extra versions are listed for removal.", true, InboxOnly), PublishedByNotifications: true),
         new(NotificationEventIds.AccountInvited, ApplicationPermissionIds.SystemStatusRead, false,
             Notification: new("Someone was invited", "An invitation to join this Library was created.", true, Nowhere), PublishedByNotifications: true),
     ];

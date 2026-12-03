@@ -40,7 +40,7 @@ final class PhotoOfflineLogicTests: XCTestCase {
             variantId: variantID,
             title: "Film",
             entityType: "movie",
-            profileKey: OfflineLogic.qualityStandard,
+            profileKey: OfflineLogic.qualityMobile,
             state: .complete,
             bytesDone: bytes,
             totalBytes: bytes,
@@ -83,7 +83,7 @@ final class PhotoOfflineLogicTests: XCTestCase {
         // State written by an earlier version has no "kind" and no "itemKind"; it must still load.
         let json = """
         {"records":[{"assetId":"44444444-4444-4444-4444-444444444444","title":"Film","entityType":"movie",
-        "profileKey":"mobile-standard","state":"complete","bytesDone":100,"totalBytes":100,"hasLocalArtwork":false,
+        "profileKey":"mobile","state":"complete","bytesDone":100,"totalBytes":100,"hasLocalArtwork":false,
         "reportedToServer":true,"variantRequested":true,"queuedAt":0}],
         "reports":[{"kind":"store","assetId":"44444444-4444-4444-4444-444444444444",
         "variantId":"55555555-5555-5555-5555-555555555555","storedBytes":100,"storedAt":0}],"progress":[]}
@@ -297,15 +297,15 @@ final class PhotoOfflineLogicTests: XCTestCase {
 
     func testAKeptPhotoReadsAsAPreviewAndHasItsOwnRoute() {
         XCTAssertEqual(OfflineLogic.qualityLabel(OfflineLogic.photoProfileKey), "Preview (2048 px)")
-        XCTAssertEqual(OfflineLogic.qualityLabel(OfflineLogic.qualityStandard), "Standard (720p)")
+        XCTAssertEqual(OfflineLogic.qualityLabel(OfflineLogic.qualityMobile), "Mobile")
         XCTAssertEqual(OfflineLogic.photoPreviewEdge, 2048)
         XCTAssertEqual(
             ClientRoutes.devicePhotoDownload(photoA),
             "/api/v1/devices/current/downloads/photos/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
         )
         XCTAssertTrue(ClientRoutes.viewPreview(photoA, size: OfflineLogic.photoPreviewEdge).hasSuffix("/preview?size=2048"))
-        // Photos still never get a video or audio quality choice.
-        XCTAssertTrue(OfflineLogic.qualityChoices(for: OfflineLogic.downloadKind(forEntityType: "photo")).isEmpty)
+        // A photo is never offered as a video or audio download.
+        XCTAssertEqual(OfflineLogic.downloadKind(forEntityType: "photo"), .excluded)
     }
 
     // MARK: The device's limit and the Engine's list

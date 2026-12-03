@@ -5,8 +5,8 @@ import Foundation
 // decides what the records mean. It mirrors the Android app's OfflineLogic so both phones behave the same.
 
 public enum OfflineLogic {
-    public static let qualitySmall = "mobile-small"
-    public static let qualityStandard = "mobile-standard"
+    /// The one video size a phone asks for (spec mobile-versions-of-films D4): the Engine's Mobile version for a film, its mobile copy for an episode.
+    public static let qualityMobile = "mobile"
     public static let qualityAudio = "audio-mobile"
 
     /// Kept photos are the 2048 px preview (a fraction of the original's size); originals are not kept.
@@ -34,8 +34,7 @@ public enum OfflineLogic {
     private static let percentTolerance = 0.5
 
     private static let allQualities: [QualityChoice] = [
-        QualityChoice(key: qualitySmall, label: "Small (540p)"),
-        QualityChoice(key: qualityStandard, label: "Standard (720p)"),
+        QualityChoice(key: qualityMobile, label: "Mobile"),
         QualityChoice(key: qualityAudio, label: "Audio (96 kbps)"),
     ]
 
@@ -361,21 +360,9 @@ public enum OfflineLogic {
         ["tvshow", "show", "tv_show", "tv-show"].contains(entityType.lowercased())
     }
 
-    public static func qualityChoices(for kind: DownloadKind) -> [QualityChoice] {
-        switch kind {
-        case .video: return allQualities.filter { $0.key != qualityAudio }
-        case .audio: return allQualities.filter { $0.key == qualityAudio }
-        case .unknown: return allQualities
-        case .excluded: return []
-        }
-    }
-
-    /// The quality to preselect: the person's default when it fits the kind, otherwise the first choice that does.
-    public static func defaultQuality(for kind: DownloadKind, preferred: String) -> String {
-        let choices = qualityChoices(for: kind)
-        if choices.contains(where: { $0.key == preferred }) { return preferred }
-        if choices.contains(where: { $0.key == qualityStandard }) { return qualityStandard }
-        return choices.first?.key ?? preferred
+    /// The profile key a download of this kind asks the Engine for: there is no quality choice, only the audio copy or the one mobile size.
+    public static func profileKey(for kind: DownloadKind) -> String {
+        kind == .audio ? qualityAudio : qualityMobile
     }
 
     public static func qualityLabel(_ profileKey: String) -> String {

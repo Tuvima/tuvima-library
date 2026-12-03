@@ -61,6 +61,27 @@ public static class MobileVersionSettingsMapper
         };
     }
 
+    /// <summary>Reads the wire filters of a High rule. Returns the filters and no problems when every one is understood and has what it needs.</summary>
+    public static IReadOnlyList<HighRuleFilter> ToFilters(IEnumerable<MobileVersionHighFilterDto>? dtos, out IReadOnlyList<string> problems)
+    {
+        var found = new List<string>();
+        var filters = new List<HighRuleFilter>();
+        foreach (var filter in dtos ?? [])
+        {
+            var match = FilterWords.Where(entry => string.Equals(entry.Word, filter.Kind?.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (match.Count == 0)
+            {
+                found.Add($"'{filter.Kind}' is not a rule for High versions.");
+                continue;
+            }
+            filters.Add(new HighRuleFilter(match[0].Kind, filter.Value, filter.Days));
+        }
+
+        found.AddRange(new MobileVersionSettings { High = new HighVersionRules { Enabled = true, Filters = filters } }.Validate());
+        problems = found;
+        return filters;
+    }
+
     /// <summary>
     /// Reads the wire shape. Returns the settings and no problems when it is understood and valid; otherwise <paramref name="problems"/> says in
     /// plain words what is wrong and the returned settings are the defaults.

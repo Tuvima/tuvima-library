@@ -18,6 +18,11 @@ public static class SystemActionType
     /// </summary>
     public const string PluginPeopleAction = "PluginPeopleAction";
 
+    /// <summary>
+    /// Clean-up removed an unused extra version (High) of a film to make room. <c>EntityId</c> is the film's file; the detail is the sentence Library activity shows.
+    /// </summary>
+    public const string MobileVersionRemoved = "MobileVersionRemoved";
+
     /// <summary>A file was ingested into the library.</summary>
     public const string FileIngested = "FileIngested";
 

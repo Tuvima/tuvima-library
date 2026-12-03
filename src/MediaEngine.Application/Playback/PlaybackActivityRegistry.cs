@@ -22,8 +22,29 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
     private readonly ConcurrentDictionary<Guid, long> _lastReadByAsset = new();
     private readonly ConcurrentDictionary<Guid, byte> _engineRecorded = new();
 
+    private readonly ConcurrentDictionary<(Guid AssetId, Guid ProfileId), (string Name, long Ticks)> _versionNames = new();
+
     /// <summary>Raised after any change, so a listener can refresh. Never throws into the caller.</summary>
     public event Action? Changed;
+
+    /// <summary>
+    /// Which copy of a film this person's player was last sent ("Mobile", "High" or "Original"), so Playing now can name it (mobile-versions-of-films
+    /// section 6c). Kept in memory only, like the rest of the list; a name nobody has asked for in a day is dropped.
+    /// </summary>
+    public void NoteVersion(Guid assetId, Guid profileId, string name)
+    {
+        var now = clock.GetUtcNow();
+        _versionNames[(assetId, profileId)] = (name, now.UtcTicks);
+        var stale = now.UtcTicks - TimeSpan.FromDays(1).Ticks;
+        foreach (var pair in _versionNames.Where(pair => pair.Value.Ticks < stale))
+        {
+            _versionNames.TryRemove(pair.Key, out _);
+        }
+    }
+
+    /// <summary>The version last named for this person's player on this film, or null when none was.</summary>
+    public string? VersionNameOf(Guid assetId, Guid profileId) =>
+        _versionNames.TryGetValue((assetId, profileId), out var noted) ? noted.Name : null;
 
     /// <summary>Starts tracking an encode (waiting for a slot until <see cref="EncodeEntry.WaitingForSlot"/> is cleared).</summary>
     public EncodeEntry BeginEncode(Guid id, string kind, Guid assetId, Func<Task> stop, string? quality = null, string? requestedBy = null, string? title = null)
