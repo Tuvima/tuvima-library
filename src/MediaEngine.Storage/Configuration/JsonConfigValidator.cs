@@ -199,7 +199,9 @@ public static class JsonConfigValidator
             errors.Add("remote.tls_termination_port must be between 1 and 65535 when provided.");
         }
 
-        if (settings.Remote.ConnectionMode is NetworkConnectionModes.Custom or NetworkConnectionModes.DirectOnly
+        // The built-in secure connection gets its address from Tuvima ID later, so the router door can open before one is known.
+        if ((settings.Remote.ConnectionMode == NetworkConnectionModes.Custom
+                || settings.Remote.ConnectionMode == NetworkConnectionModes.DirectOnly && !settings.Remote.BuiltInHttps)
             && (!Uri.TryCreate(settings.Remote.PublicHostname, UriKind.Absolute, out var publicUri)
                 || publicUri.Scheme != Uri.UriSchemeHttps))
         {
@@ -212,7 +214,8 @@ public static class JsonConfigValidator
             errors.Add("remote.automatic_router_configuration is available only in direct-only mode.");
         }
 
-        if (settings.Remote.AutomaticRouterConfiguration && settings.Remote.TlsTerminationPort is null)
+        // With the built-in secure connection the mapped port is its own HTTPS port, never the Dashboard's plain one.
+        if (settings.Remote.AutomaticRouterConfiguration && !settings.Remote.BuiltInHttps && settings.Remote.TlsTerminationPort is null)
         {
             errors.Add("remote.tls_termination_port is required for automatic router configuration so the Dashboard is never mapped directly.");
         }

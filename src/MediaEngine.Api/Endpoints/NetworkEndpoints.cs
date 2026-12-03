@@ -185,6 +185,8 @@ public static class NetworkEndpoints
             {
                 current.Remote.ConnectionMode = NetworkConnectionModes.LocalOnly;
                 current.Remote.AutomaticRouterConfiguration = false;
+                // The built-in secure connection is part of away-from-home access, so it goes off too (it stops listening at the next restart).
+                current.Remote.BuiltInHttps = false;
                 try
                 {
                     configuration.SaveNetwork(current);
@@ -211,6 +213,35 @@ public static class NetworkEndpoints
         .Produces<RemoteOffResultDto>()
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        // The router door and the built-in secure connection (spec built-in-https-and-router-door). Opening is always the owner's
+        // act: nothing here runs at install or on its own.
+        network.MapGet("/door", async ([FromServices] RouterDoorService door, CancellationToken ct) => Results.Ok(await door.GetStatusAsync(ct)))
+            .WithName("GetRouterDoor")
+            .WithSummary("Where the router door and secure connection stand, in plain terms.")
+            .Produces<RouterDoorStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        network.MapPost("/door/open", async ([FromServices] RouterDoorService door, CancellationToken ct) => Results.Ok(await door.OpenAsync(ct)))
+            .RequireSecuredAccount()
+            .WithName("OpenRouterDoor")
+            .WithSummary("Turn on the secure connection and ask the router to open its port.")
+            .Produces<RouterDoorStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        network.MapPost("/door/check", async ([FromServices] RouterDoorService door, CancellationToken ct) => Results.Ok(await door.CheckAgainAsync(ct)))
+            .WithName("CheckRouterDoorAgain")
+            .WithSummary("Ask the router again and read the result.")
+            .Produces<RouterDoorStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        network.MapPost("/door/port", async (RouterDoorPortRequest request, [FromServices] RouterDoorService door, CancellationToken ct) =>
+            Results.Ok(await door.UsePortAsync(request.Port, ct)))
+            .RequireSecuredAccount()
+            .WithName("MoveRouterDoorPort")
+            .WithSummary("Open the door on another port that is free on this computer.")
+            .Produces<RouterDoorStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
 
         // The Apps page shows these two addresses to every signed-in person; the address is not a secret, and nothing else
         // from the network settings or status is returned.

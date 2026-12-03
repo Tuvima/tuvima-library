@@ -85,6 +85,8 @@ public sealed class ServerCertificateServiceTests : IDisposable
     {
         public int Orders { get; private set; }
 
+        public bool IsAvailable => inner.IsAvailable;
+
         public Task<CertificateOrderResult> OrderAsync(string hostname, string signingRequestPem, CancellationToken ct)
         {
             Orders++;
@@ -96,6 +98,8 @@ public sealed class ServerCertificateServiceTests : IDisposable
 
     private sealed class WrongNameSource(ICertificateSource inner) : ICertificateSource
     {
+        public bool IsAvailable => inner.IsAvailable;
+
         public Task<CertificateOrderResult> OrderAsync(string hostname, string signingRequestPem, CancellationToken ct) =>
             inner.OrderAsync("someone-else.library.tuvima.app", signingRequestPem, ct);
 

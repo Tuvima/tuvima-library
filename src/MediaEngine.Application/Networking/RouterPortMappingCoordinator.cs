@@ -73,8 +73,9 @@ public sealed class RouterPortMappingCoordinator : BackgroundService
             var request = new RouterMappingRequest(
                 "Library Remote Access",
                 internalAddress,
-                settings.Remote.TlsTerminationPort ?? settings.Local.Port,
-                settings.Remote.ExternalPort ?? 443,
+                // The built-in secure connection is what the door leads to: same number inside and out unless the owner chose otherwise.
+                settings.Remote.BuiltInHttps ? settings.Remote.EffectiveHttpsPort : settings.Remote.TlsTerminationPort ?? settings.Local.Port,
+                settings.Remote.ExternalPort ?? (settings.Remote.BuiltInHttps ? settings.Remote.EffectiveHttpsPort : 443),
                 TimeSpan.FromHours(1));
             _lastRequest = request;
 
