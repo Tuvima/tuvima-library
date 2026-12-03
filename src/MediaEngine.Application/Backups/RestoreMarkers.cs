@@ -21,7 +21,8 @@ internal static class RestoreMarkers
 /// <param name="ScheduledAt">When the restore was scheduled.</param>
 /// <param name="RestoreId">The id the restore is recorded under once imported, so an import that committed before a crash is recognised.</param>
 /// <param name="PreRestoreCopy">Where the current data store will be put aside; written before anything is moved. Null while it is not yet decided or when there is no data store.</param>
-internal sealed record PendingRestore(string StagingDirectory, string BackupFileName, DateTimeOffset ScheduledAt, Guid RestoreId = default, string? PreRestoreCopy = null);
+/// <param name="FromCloud">True only when the backup was opened from Tuvima Cloud on this computer, so the server key it carries may be put in place (spec tuvima-cloud-backup D5). A file someone uploaded never counts, whatever it holds.</param>
+internal sealed record PendingRestore(string StagingDirectory, string BackupFileName, DateTimeOffset ScheduledAt, Guid RestoreId = default, string? PreRestoreCopy = null, bool FromCloud = false);
 
 /// <summary>A restore whose settings are in place and whose data still has to be imported into the fresh data store.</summary>
 /// <param name="StagedArchive">The checked backup file.</param>
@@ -29,4 +30,5 @@ internal sealed record PendingRestore(string StagingDirectory, string BackupFile
 /// <param name="ScheduledAt">When the restore was scheduled.</param>
 /// <param name="PreRestoreCopy">The previous data store, put aside as a copy; null when there was none.</param>
 /// <param name="RestoreId">The id the restore is recorded under; when it already exists in the data store the import committed earlier.</param>
-internal sealed record PendingRestoreImport(string StagedArchive, string BackupFileName, DateTimeOffset ScheduledAt, string? PreRestoreCopy, Guid RestoreId = default);
+/// <param name="FromCloud">Carried over from <see cref="PendingRestore.FromCloud"/>.</param>
+internal sealed record PendingRestoreImport(string StagedArchive, string BackupFileName, DateTimeOffset ScheduledAt, string? PreRestoreCopy, Guid RestoreId = default, bool FromCloud = false);

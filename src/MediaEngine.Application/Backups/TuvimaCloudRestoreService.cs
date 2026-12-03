@@ -37,6 +37,9 @@ public sealed class TuvimaCloudRestoreService(
 
     private readonly ConcurrentDictionary<string, Session> _sessions = new(StringComparer.Ordinal);
 
+    // One try at a time per client, from the check of the wait to the record of the result: parallel tries cannot all pass the wait before the first one fails.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
+
     private sealed record Session(ITuvimaCloudBackupStore Store, DateTimeOffset ExpiresAt);
 
     public async Task<SetupCloudSignInDto> BeginSignInAsync(CancellationToken ct)
@@ -130,6 +133,26 @@ public sealed class TuvimaCloudRestoreService(
             return Failed(SetupCloudOpenOutcomes.SignInNeeded, SignInNeededMessage);
         }
 
+        var gate = _gates.GetOrAdd(client, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await OpenOneAtATimeAsync(session, name, passphrase, client, onboarding, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<SetupCloudOpenResultDto> OpenOneAtATimeAsync(
+        Session session,
+        string name,
+        string passphrase,
+        string client,
+        OnboardingRepository onboarding,
+        CancellationToken ct)
+    {
         // Too soon after a wrong passphrase: nothing is downloaded or tried, and this does not count as another wrong try.
         if (throttle.WaitFor(client) is { } wait)
         {
@@ -157,10 +180,10 @@ public sealed class TuvimaCloudRestoreService(
         switch (opened.Status)
         {
             case CloudBackupOpenStatus.WrongPassphrase:
-            {
-                var waitNow = throttle.RecordFailure(client);
-                return Failed(SetupCloudOpenOutcomes.WrongPassphrase, WrongPassphraseMessage, Seconds(waitNow));
-            }
+                {
+                    var waitNow = throttle.RecordFailure(client);
+                    return Failed(SetupCloudOpenOutcomes.WrongPassphrase, WrongPassphraseMessage, Seconds(waitNow));
+                }
 
             case CloudBackupOpenStatus.UnsupportedVersion:
                 return Failed(SetupCloudOpenOutcomes.Refused, UnsupportedMessage);
@@ -185,9 +208,9 @@ public sealed class TuvimaCloudRestoreService(
                 // The Engine's own one sentence: an older layout, a different version, a damaged file.
                 return Failed(SetupCloudOpenOutcomes.Refused, ex.Message);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                return Failed(SetupCloudOpenOutcomes.Refused, "The backup could not be staged on this computer. Check that there is room and try again.");
+                return Failed(SetupCloudOpenOutcomes.Refused, "The backup could not be staged on this computer. Check that there is room and that Library may write to its backup folder, then try again.");
             }
         }
         finally
@@ -213,6 +236,9 @@ public sealed class TuvimaCloudRestoreService(
         if (session.ExpiresAt <= clock.GetUtcNow())
         {
             _sessions.TryRemove(signInId, out _);
+
+            // The sign-in is over, so a backup it opened (plain, and possibly holding the server's key) is not kept for it.
+            backups.DiscardCloudCopies();
             return null;
         }
 
@@ -225,6 +251,7 @@ public sealed class TuvimaCloudRestoreService(
         foreach (var stale in _sessions.Where(pair => pair.Value.ExpiresAt <= now).Select(pair => pair.Key).ToList())
         {
             _sessions.TryRemove(stale, out _);
+            backups.DiscardCloudCopies();
         }
 
         if (_sessions.Count >= MaxSessions)

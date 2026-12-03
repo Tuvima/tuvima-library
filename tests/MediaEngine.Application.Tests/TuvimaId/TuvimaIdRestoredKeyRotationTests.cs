@@ -109,7 +109,40 @@ public sealed class TuvimaIdRestoredKeyRotationTests : IDisposable
 
         Assert.Equal(RestoredKeyRotationResult.GaveUp, await _rotation.RotatePendingAsync());
 
+        // The restored key (still the old computer's key too) is removed, so the server reads "needs to be linked again" in Settings instead of trusting it.
         Assert.False(_rotation.IsPending);
+        Assert.Equal(TuvimaIdKeyState.Missing, await _world.Keys.GetStateAsync());
+        using var snapshot = await _world.Store.ReadAsync();
+        Assert.True(snapshot.NeedsLinkAgain);
+    }
+
+    [Fact]
+    public async Task TheMarkerIsLeftBeforeTheKeyIsSaved_SoAStopBetweenTheTwoNeverLeavesAKeyNothingWillReplace()
+    {
+        await _world.LinkAsync();
+        var backupKey = await TheKeyTheBackupCarriesAsync();
+        var markerSeenWhenSaving = false;
+        var keys = new SpyKeys(_world.Keys) { OnSave = () => markerSeenWhenSaving = File.Exists(MarkerPath) };
+        var rotation = new TuvimaIdRestoredKeyRotation(keys, _world.Links, () => _world.ConfigDirectory, NullLogger<TuvimaIdRestoredKeyRotation>.Instance);
+
+        await rotation.InstallAsync(backupKey);
+
+        Assert.True(markerSeenWhenSaving);
+        Assert.True(rotation.IsPending);
+    }
+
+    [Fact]
+    public async Task AKeyThatCannotBeSaved_LeavesNoMarkerBehind()
+    {
+        await _world.LinkAsync();
+        var keys = new SpyKeys(_world.Keys) { SaveFails = new IOException("the keys folder is locked") };
+        var rotation = new TuvimaIdRestoredKeyRotation(keys, _world.Links, () => _world.ConfigDirectory, NullLogger<TuvimaIdRestoredKeyRotation>.Instance);
+
+        var backupKey = await TheKeyTheBackupCarriesAsync();
+
+        await Assert.ThrowsAsync<IOException>(() => rotation.InstallAsync(backupKey));
+
+        Assert.False(File.Exists(MarkerPath));
     }
 
     [Fact]
@@ -132,6 +165,59 @@ public sealed class TuvimaIdRestoredKeyRotationTests : IDisposable
         Assert.Null(await worker.TickAsync(CancellationToken.None));
         keySpy.Fail = new IOException("locked");
         Assert.Equal(TimeSpan.FromMinutes(5), await worker.TickAsync(CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(typeof(CryptographicException))]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(HttpRequestException))]
+    [InlineData(typeof(TaskCanceledException))]
+    public async Task TheWorker_NeverLetsAnyOtherFailureStopTheEngine_ItTriesAgainLater(Type failure)
+    {
+        var keySpy = new SpyRestoredKey { Fail = (Exception)Activator.CreateInstance(failure)! };
+        var worker = new CloudRestoredServerKeyRotationWorker(keySpy, TimeProvider.System, NullLogger<CloudRestoredServerKeyRotationWorker>.Instance);
+
+        Assert.Equal(TimeSpan.FromMinutes(5), await worker.TickAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TheWorker_LetsAStopRequestThrough_SoTheEngineCanStop()
+    {
+        using var stopping = new CancellationTokenSource();
+        await stopping.CancelAsync();
+        var keySpy = new SpyRestoredKey { Fail = new OperationCanceledException(stopping.Token) };
+        var worker = new CloudRestoredServerKeyRotationWorker(keySpy, TimeProvider.System, NullLogger<CloudRestoredServerKeyRotationWorker>.Instance);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker.TickAsync(stopping.Token));
+    }
+
+    private sealed class SpyKeys(ITuvimaIdServerKeys inner) : ITuvimaIdServerKeys
+    {
+        public Action? OnSave { get; init; }
+
+        public Exception? SaveFails { get; init; }
+
+        public Task<TuvimaIdKeyState> GetStateAsync(CancellationToken ct = default) => inner.GetStateAsync(ct);
+
+        public Task<ECDsa?> LoadAsync(CancellationToken ct = default) => inner.LoadAsync(ct);
+
+        public Task<ECDsa> GetOrCreateAsync(CancellationToken ct = default) => inner.GetOrCreateAsync(ct);
+
+        public Task SaveAsync(ECDsa key, CancellationToken ct = default)
+        {
+            OnSave?.Invoke();
+            return SaveFails is null ? inner.SaveAsync(key, ct) : Task.FromException(SaveFails);
+        }
+
+        public Task<ECDsa?> LoadPendingAsync(CancellationToken ct = default) => inner.LoadPendingAsync(ct);
+
+        public Task SavePendingAsync(ECDsa key, CancellationToken ct = default) => inner.SavePendingAsync(key, ct);
+
+        public Task PromotePendingAsync(CancellationToken ct = default) => inner.PromotePendingAsync(ct);
+
+        public Task DiscardPendingAsync(CancellationToken ct = default) => inner.DiscardPendingAsync(ct);
+
+        public Task DeleteAsync(CancellationToken ct = default) => inner.DeleteAsync(ct);
     }
 
     private sealed class SpyRestoredKey : ICloudRestoredServerKey

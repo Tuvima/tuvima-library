@@ -608,16 +608,21 @@ public static class SetupEndpoints
 
         group.MapPost("/complete", async (
             HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
-            OnboardingRepository onboarding, CancellationToken ct) =>
+            OnboardingRepository onboarding, DatabaseBackupService backups, CancellationToken ct) =>
         {
             if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
             {
                 return Results.Unauthorized();
             }
 
-            return await onboarding.CompleteAsync(ct).ConfigureAwait(false)
-                ? Results.Ok(await sessions.GetStatusAsync(ct).ConfigureAwait(false))
-                : ApiErrors.Conflict("Required setup capabilities are still blocked.");
+            if (!await onboarding.CompleteAsync(ct).ConfigureAwait(false))
+            {
+                return ApiErrors.Conflict("Required setup capabilities are still blocked.");
+            }
+
+            // Setup is over: a backup opened from Tuvima Cloud and never confirmed (plain, and possibly holding the server's key) is not kept.
+            backups.DiscardCloudCopies();
+            return Results.Ok(await sessions.GetStatusAsync(ct).ConfigureAwait(false));
         }).Produces<SetupStatusDto>();
 
         return app;
