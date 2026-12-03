@@ -19,6 +19,9 @@ public static class TuvimaBackupServiceCollectionExtensions
         services.AddSingleton<WaitingPersonalStateRepository>();
         services.AddHostedService<WaitingStateReattachHostedService>();
 
+        // Tuvima Cloud backups are sealed with the owner's passphrase on this computer before they leave (the one exception to D15).
+        services.AddSingleton<ICloudBackupSealer, CloudBackupSealer>();
+
         services.AddSingleton<BackupSettingsAccessor>();
         services.AddSingleton<IBackupDestination, LocalFolderBackupDestination>();
         services.AddSingleton<IBackupHttp, BackupHttp>();
