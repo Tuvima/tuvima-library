@@ -1,8 +1,7 @@
 using System.Net;
-using MediaEngine.Api.Services.Networking;
 using MediaEngine.Application.Networking;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class NetworkTopologyServiceTests
 {

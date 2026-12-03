@@ -1,8 +1,7 @@
-using MediaEngine.Api.Services.Networking;
 using MediaEngine.Application.Networking;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class TailscaleRemoteConnectivityProviderTests
 {

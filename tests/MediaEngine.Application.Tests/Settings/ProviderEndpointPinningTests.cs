@@ -1,7 +1,6 @@
-using MediaEngine.Api.Services.Settings;
 using MediaEngine.Application.Settings;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class ProviderEndpointPinningTests
 {

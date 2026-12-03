@@ -1,8 +1,7 @@
-using MediaEngine.Api.Services.Settings;
 using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Configuration;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class ImportFolderTests
 {

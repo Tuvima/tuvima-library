@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Every write into a media file goes through the durable file write list (batched write-back D1): callers put the file on the list with
