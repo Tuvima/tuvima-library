@@ -11,7 +11,7 @@ namespace MediaEngine.Ingestion.Pipeline;
 
 /// <summary>What the kept fixes decided for one file.</summary>
 /// <param name="Applied">Fixes put back.</param>
-/// <param name="Deferred">Fixes put off: the Series, episode or title they name is not in the Library yet, and is tried again once the file's hydration has settled.</param>
+/// <param name="Deferred">Fixes put off: what they name is not in the Library yet (or they must wait for the file's move), and they are tried again later.</param>
 /// <param name="SentToReview">Fixes that could not be put back; the file went to Needs Review instead.</param>
 public sealed record KeptFixOutcome(int Applied, int Deferred, int SentToReview)
 {
@@ -28,22 +28,28 @@ public sealed record KeptFixOutcome(int Applied, int Deferred, int SentToReview)
 /// bridge keeps it and looks nothing up), rejected ids are never aligned to again, a locked placement is never moved by the Library, and coverage
 /// is stored as set by hand.
 ///
-/// Decisions (coordinator, PR 1585 review):
+/// Decisions (coordinator, PR 1585 reviews):
 /// 1. A Series, episode or title a fix names that is not in the Library yet is NOT gone. On a restore into an empty Library those works are
-///    built by the file's own Wikidata hydration, after identification. Such a fix is deferred (left in <c>kept_fixes</c>, marked) and
-///    <see cref="RetryDeferredAsync"/> tries it again until the file's identity work has settled; only a target that is still absent after
-///    that, over a few tries, goes to Needs Review. A match is applied at once, because it names nothing that has to exist first.
+///    built by Wikidata hydration, after identification, and by the hydration of ANY file (a show's episodes come from the first file of that
+///    show). Such a fix is deferred (left in <c>kept_fixes</c>, marked) and <see cref="RetryDeferredAsync"/> tries it again. It is given up on
+///    (Needs Review) only when no identity job is waiting or running anywhere in the Library and a few tries since then still found the target
+///    absent. A match is applied at once, because it names nothing that has to exist first.
 /// 2. A fix that cannot be put back is reported with its own Needs Review reason (<see cref="ReviewTrigger.KeptFixTargetGone"/>), which no
 ///    automatic clean-up closes.
 /// 3. The Needs Review item is saved first and the fix is consumed only after that: a failure leaves the fix to be tried again, never lost.
 /// 4. The retail stage is never skipped. A locked match only fixes the Wikidata link; the retail match still supplies cover art and display text,
 ///    which Quick Hydration reads from the retail provider's claims, so skipping it would leave the title without them.
+/// 5. A moved edition is applied only after the file's own identity work has settled (moving an edition under a running pipeline would race its
+///    workers), so it is always deferred at identification. The file's match and Series placement were made for the title it was moved to, so
+///    they wait for the move and are applied after it; if the move is given up on, so are they.
+/// 6. A fix that errors or cannot be read back is put off like an absent target (so it is retried, counted, given up on by the same rule, and
+///    kept in the next backup): a failure never silently drops a fix.
 /// Every fix that was dealt with is consumed (removed from <c>kept_fixes</c>): from then on the catalogue itself holds it, so a later rescan of
 /// the same file cannot put it back a second time, and a backup taken meanwhile reads it from the catalogue.
 /// </summary>
 public sealed class KeptFixApplier
 {
-    /// <summary>How many times a deferred fix is tried after the file's identity work has settled before it is given up on (Needs Review).</summary>
+    /// <summary>How many times a deferred fix is tried after all identity work has settled before it is given up on (Needs Review).</summary>
     public const int MaxSettledTries = 3;
 
     private const string PlainLineSeries = "The Series you had put this file in is not in your Library, so it needs another look.";
@@ -51,6 +57,7 @@ public sealed class KeptFixApplier
     private const string PlainLineEpisodes = "An episode you had set for this file is not in your Library, so it needs another look.";
     private const string PlainLineMove = "The title you had moved this file to is not in your Library, so it needs another look.";
     private const string PlainLineMoveShared = "This file shares its edition with other files, so it could not be moved to the title you had chosen.";
+    private const string PlainLineGeneric = "A change you had made to this file could not be put back, so it needs another look.";
 
     private readonly IKeptFixRepository _fixes;
     private readonly ICollectionRepository _collections;
@@ -79,8 +86,8 @@ public sealed class KeptFixApplier
     }
 
     /// <summary>
-    /// Applies every kept fix for the file with this fingerprint. Never throws for a fix that cannot be applied: it is logged and the file is
-    /// identified as usual, so a broken fix cannot stop a file from being identified.
+    /// Applies every kept fix for the file with this fingerprint that can be applied now. Never throws for a fix that cannot be applied: it is
+    /// logged and the file is identified as usual, so a broken fix cannot stop a file from being identified.
     /// </summary>
     public async Task<KeptFixOutcome> ApplyAsync(Guid assetId, string fingerprint, CancellationToken ct)
     {
@@ -100,6 +107,7 @@ public sealed class KeptFixApplier
             return KeptFixOutcome.None;
         }
 
+        var hasMove = found.Any(fix => fix.Kind == KeptFixKind.EditionMove);
         var applied = new List<KeptFix>();
         var cannot = new List<(KeptFix Fix, string Line)>();
         var deferred = 0;
@@ -107,33 +115,38 @@ public sealed class KeptFixApplier
         {
             try
             {
+                if (fix.Kind == KeptFixKind.EditionMove || (hasMove && IsDependentOnMove(fix)))
+                {
+                    // The move waits for the file's identity work to settle; the match and placement made for the moved-to title wait for the move.
+                    await _fixes.MarkDeferredAsync(fingerprint, fix.Kind, ct).ConfigureAwait(false);
+                    deferred++;
+                    continue;
+                }
+
                 var result = await TryApplyAsync(assetId, fingerprint, fix, ct).ConfigureAwait(false);
                 switch (result.Status)
                 {
                     case Status.Applied:
                         applied.Add(fix);
                         break;
-                    case Status.TargetAbsent:
-                        // Not gone: the Library builds Series, shows and episodes during this file's hydration, which has not run yet.
-                        await _fixes.MarkDeferredAsync(fingerprint, fix.Kind, ct).ConfigureAwait(false);
-                        deferred++;
-                        _logger.LogInformation(
-                            "Kept {Kind} fix for file {AssetId12} put off: what it names is not in the Library yet, so it is tried again after hydration.",
-                            fix.Kind, assetId.ToString("N")[..12]);
-                        break;
                     case Status.CannotApply:
                         cannot.Add((fix, result.Line!));
                         break;
                     default:
-                        // The file's own work could not be read: keep the fix and identify as usual.
-                        _logger.LogWarning("Kept fix {Kind} for file {AssetId12} was not applied: its work could not be found.", fix.Kind, assetId.ToString("N")[..12]);
+                        // Not gone: the Library builds Series, shows and episodes during hydration, which has not run yet; or the fix failed
+                        // this time. Either way it is kept, marked and tried again by the retry service.
+                        await _fixes.MarkDeferredAsync(fingerprint, fix.Kind, ct).ConfigureAwait(false);
+                        deferred++;
+                        _logger.LogInformation(
+                            "Kept {Kind} fix for file {AssetId12} put off; it is tried again after hydration.",
+                            fix.Kind, assetId.ToString("N")[..12]);
                         break;
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // One broken fix must not stop the file's identification; the fix stays kept and the reason is logged.
-                _logger.LogWarning(ex, "Kept fix {Kind} for file {AssetId12} could not be applied; it is identified without it.", fix.Kind, assetId.ToString("N")[..12]);
+                // Even recording the put-off failed: the fix is still in kept_fixes and the file is identified as usual.
+                _logger.LogWarning(ex, "Kept fix {Kind} for file {AssetId12} could not be handled; it stays kept.", fix.Kind, assetId.ToString("N")[..12]);
             }
         }
 
@@ -142,9 +155,11 @@ public sealed class KeptFixApplier
     }
 
     /// <summary>
-    /// Tries again the deferred fixes of one file (all of <paramref name="deferred"/> belong to the same file). A fix whose target has appeared is
-    /// applied. One whose target is still absent waits while the file's identity work is still running; once that has settled it is tried a few
-    /// more times (<see cref="MaxSettledTries"/>) and then given up on: the file goes to Needs Review with one plain line.
+    /// Tries again the deferred fixes of one file (all of <paramref name="deferred"/> belong to the same file). A fix whose target has appeared
+    /// is applied. One that cannot be applied yet waits; it is given up on (the file goes to Needs Review with one plain line) only when the
+    /// file's identity work and every other identity job in the Library have finished and <see cref="MaxSettledTries"/> tries since then still
+    /// failed. The moved edition is applied only once the file's own identity work has settled, and the match and placement made for the moved-to
+    /// title only after it.
     /// </summary>
     public async Task<KeptFixOutcome> RetryDeferredAsync(IReadOnlyList<DeferredKeptFix> deferred, CancellationToken ct)
     {
@@ -158,38 +173,71 @@ public sealed class KeptFixApplier
         var applied = new List<KeptFix>();
         var cannot = new List<(KeptFix Fix, string Line)>();
         var waiting = 0;
-        var settled = await _fixes.IsIdentitySettledAsync(assetId, ct).ConfigureAwait(false);
+
+        // Whether a move is kept for this file, even when this pass does not list it (a page of fixes may end between the two).
+        var hasMove = (await _fixes.FindByFingerprintAsync(fingerprint, ct).ConfigureAwait(false)).Any(fix => fix.Kind == KeptFixKind.EditionMove);
+        var fileSettled = await _fixes.IsFileIdentitySettledAsync(assetId, deferred.Min(d => d.DeferredAt), ct).ConfigureAwait(false);
+        var settled = fileSettled && await _fixes.IsLibraryIdentitySettledAsync(ct).ConfigureAwait(false);
+        var moveDone = !hasMove;
+        string? moveGivenUpLine = null;
+
         foreach (var pending in deferred.OrderBy(d => d.Fix.Kind == KeptFixKind.EditionMove ? 0 : 1).ThenBy(d => d.Fix.Kind))
         {
             var fix = pending.Fix;
             try
             {
+                if (fix.Kind == KeptFixKind.EditionMove && !fileSettled)
+                {
+                    waiting++;
+                    await _fixes.NoteTryAsync(fingerprint, fix.Kind, false, ct).ConfigureAwait(false);
+                    continue;
+                }
+
+                if (!moveDone && IsDependentOnMove(fix))
+                {
+                    if (moveGivenUpLine is not null)
+                    {
+                        cannot.Add((fix, moveGivenUpLine)); // the title it was made for is out of reach, so applying it to this one would be wrong
+                    }
+                    else
+                    {
+                        waiting++;
+                        await _fixes.NoteTryAsync(fingerprint, fix.Kind, false, ct).ConfigureAwait(false);
+                    }
+
+                    continue;
+                }
+
                 var result = await TryApplyAsync(assetId, fingerprint, fix, ct).ConfigureAwait(false);
                 switch (result.Status)
                 {
                     case Status.Applied:
                         applied.Add(fix);
+                        moveDone |= fix.Kind == KeptFixKind.EditionMove;
                         break;
                     case Status.CannotApply:
                         cannot.Add((fix, result.Line!));
+                        if (fix.Kind == KeptFixKind.EditionMove)
+                        {
+                            moveGivenUpLine = result.Line;
+                        }
+
                         break;
-                    case Status.TargetAbsent when !settled:
-                        waiting++; // hydration may still build it
-                        break;
-                    case Status.TargetAbsent:
-                        var tries = await _fixes.NoteSettledTryAsync(fingerprint, fix.Kind, ct).ConfigureAwait(false);
-                        if (tries >= MaxSettledTries)
+                    default:
+                        var tries = await _fixes.NoteTryAsync(fingerprint, fix.Kind, settled, ct).ConfigureAwait(false);
+                        if (settled && tries >= MaxSettledTries)
                         {
                             cannot.Add((fix, result.Line!));
+                            if (fix.Kind == KeptFixKind.EditionMove)
+                            {
+                                moveGivenUpLine = result.Line;
+                            }
                         }
                         else
                         {
                             waiting++;
                         }
 
-                        break;
-                    default:
-                        waiting++;
                         break;
                 }
             }
@@ -203,6 +251,9 @@ public sealed class KeptFixApplier
         var sentToReview = await FinishAsync(assetId, fingerprint, applied, cannot, ct).ConfigureAwait(false);
         return new KeptFixOutcome(applied.Count, waiting, sentToReview);
     }
+
+    /// <summary>The match and Series placement a person kept after moving the edition were made for the title it was moved to.</summary>
+    private static bool IsDependentOnMove(KeptFix fix) => fix.Kind is KeptFixKind.Match or KeptFixKind.SeriesPlacement;
 
     /// <summary>
     /// The moved edition goes first: the match, placement and coverage a person kept were made on the title the file sat under after the move.
@@ -224,6 +275,8 @@ public sealed class KeptFixApplier
             {
                 try
                 {
+                    // One item per file and reason (the store keeps one pending item for an item and reason), so an identification and the
+                    // retry service reaching this together cannot list the file twice.
                     await SendToReviewAsync(assetId, cannot.Select(c => c.Line).ToList(), ct).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -243,7 +296,7 @@ public sealed class KeptFixApplier
                     await _fixes.ConsumeAsync(fingerprint, fix.Kind, ct).ConfigureAwait(false);
                     sentToReview++;
                     _logger.LogInformation(
-                        "Kept {Kind} fix not applied: what it names is not in the Library; file {AssetId12} sent to Needs Review.",
+                        "Kept {Kind} fix not applied; file {AssetId12} sent to Needs Review.",
                         fix.Kind, assetId.ToString("N")[..12]);
                 }
             }
@@ -278,7 +331,9 @@ public sealed class KeptFixApplier
 
         /// <summary>The target is there but the fix cannot be put back (for example the file shares its edition); no waiting helps.</summary>
         CannotApply,
-        NotApplied,
+
+        /// <summary>The fix errored or could not be read back this time; it is put off like an absent target.</summary>
+        Failed,
     }
 
     private readonly record struct Result(Status Status, string? Line = null)
@@ -289,10 +344,24 @@ public sealed class KeptFixApplier
 
         public static Result Cannot(string line) => new(Status.CannotApply, line);
 
-        public static Result Nothing => new(Status.NotApplied);
+        public static Result Failed => new(Status.Failed, PlainLineGeneric);
     }
 
+    /// <summary>Applies one fix. An error is logged and returned as <see cref="Status.Failed"/>, never thrown, so it can be put off and retried.</summary>
     private async Task<Result> TryApplyAsync(Guid assetId, string fingerprint, KeptFix fix, CancellationToken ct)
+    {
+        try
+        {
+            return await ApplyCoreAsync(assetId, fingerprint, fix, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Kept fix {Kind} for file {AssetId12} could not be applied this time.", fix.Kind, assetId.ToString("N")[..12]);
+            return Result.Failed;
+        }
+    }
+
+    private async Task<Result> ApplyCoreAsync(Guid assetId, string fingerprint, KeptFix fix, CancellationToken ct)
     {
         if (fix.Kind == KeptFixKind.EditionMove)
         {
@@ -310,7 +379,8 @@ public sealed class KeptFixApplier
         var lineage = await _works.GetLineageByAssetAsync(assetId, ct).ConfigureAwait(false);
         if (lineage is null)
         {
-            return Result.Nothing;
+            _logger.LogWarning("Kept fix {Kind} for file {AssetId12} was not applied: its work could not be found.", fix.Kind, assetId.ToString("N")[..12]);
+            return Result.Failed;
         }
 
         switch (fix.Kind)
@@ -353,7 +423,7 @@ public sealed class KeptFixApplier
                 }
 
             default:
-                return Result.Nothing;
+                return Result.Failed;
         }
     }
 
