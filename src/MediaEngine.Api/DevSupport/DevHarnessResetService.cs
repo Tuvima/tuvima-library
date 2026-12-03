@@ -1,5 +1,6 @@
 using System.IO.Enumeration;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;

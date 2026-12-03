@@ -2,7 +2,6 @@ using System.Text.Json;
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Llama;
-using MediaEngine.Api.Services.LocalAi;
 using MediaEngine.Application.LocalAi;
 using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Domain.Configuration;

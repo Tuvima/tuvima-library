@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Configuration;
 using AuthSettingsDto = MediaEngine.Contracts.Settings.AuthSettingsDto;
 

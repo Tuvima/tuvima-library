@@ -1,20 +1,28 @@
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.FileWrites;
-using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.Artwork;
 using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.FileWrites;
+using MediaEngine.Application.Import;
 using MediaEngine.Application.Libraries;
+using MediaEngine.Application.LibraryActivity;
+using MediaEngine.Application.LocalAi;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.Plugins;
+using MediaEngine.Application.ProviderStatus;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Application.Services;
+using MediaEngine.Application.Setup;
+using MediaEngine.Application.Upkeep;
 using MediaEngine.Application.Vault;
 using MediaEngine.Application.View;
 using MediaEngine.Providers.Services;
@@ -27,7 +35,7 @@ public static class TuvimaHostedServiceCollectionExtensions
 {
     public static IServiceCollection AddTuvimaHostedServices(this IServiceCollection services)
     {
-        services.AddSingleton<EnrichmentPipelineExecutionGate>();
+        services.AddTuvimaPipelineArea();
 
         // The Vault's folder list for the logging and activity writers (Videos spec D17). Started first so no line is written before it is known.
         services.AddSingleton<VaultLocationGuardRefreshService>();
@@ -38,7 +46,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddSingleton(EngineLogLocation.FromEnvironment());
         services.AddSingleton<ITechnicalLogService, TechnicalLogService>();
         services.AddSingleton<ILogExportService, LogExportService>();
-        services.AddSingleton<ActivityRetentionPruner>();
+        services.AddTuvimaLibraryActivityArea();
         services.AddHostedService<LogFileRetentionService>();
         // Write queue measurements (health pass D18): a summary of waits and holds per caller, only when writes happened.
         services.AddHostedService<WriteQueueSummaryService>();
@@ -77,8 +85,6 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddSingleton<LibraryMoveRunner>();
         services.AddSingleton<FileWriteScheduler>();
         services.AddHostedService(sp => sp.GetRequiredService<FileWriteScheduler>());
-        services.AddSingleton<IngestionQueueProgressService>();
-        services.AddSingleton<IIngestionQueueProgressService>(sp => sp.GetRequiredService<IngestionQueueProgressService>());
         services.AddHostedService(sp => sp.GetRequiredService<IngestionQueueProgressService>());
         services.AddHostedService<TextTrackRefreshOperationWorker>();
         services.AddSingleton<DocumentTextReadService>();
@@ -141,8 +147,6 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService<RetailMatchHostedService>();
         services.AddHostedService<WikidataBridgeHostedService>();
         services.AddHostedService<QuickHydrationHostedService>();
-        services.AddSingleton<IIdentityBypassLibraries, ConfiguredIdentityBypassLibraries>();
-        services.AddSingleton<MediaEngine.Domain.Contracts.IActivityRunRecorder, ActivityRunRecorder>();
         services.AddHostedService<ActivityRunSweeper>();
         services.AddHostedService<WorkReadinessService>();
         services.AddHostedService<MusicBrainzEnrichmentHostedService>();

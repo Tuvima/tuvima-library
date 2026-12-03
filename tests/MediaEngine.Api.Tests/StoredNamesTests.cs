@@ -3,6 +3,8 @@ using System.Text.RegularExpressions;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.HealthChecks;
+using MediaEngine.Application.Enrichment;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.Plugins.Trakt;
 using MediaEngine.Plugins;
 using Microsoft.Extensions.DependencyInjection;
