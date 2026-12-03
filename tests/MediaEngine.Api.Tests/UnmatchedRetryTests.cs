@@ -1,6 +1,5 @@
 using Dapper;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Application.FileWrites;
 using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Application.Unmatched;

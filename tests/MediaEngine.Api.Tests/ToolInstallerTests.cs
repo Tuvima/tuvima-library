@@ -8,7 +8,6 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Settings;
-using MediaEngine.Api.Services.Tools;
 using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Application.Settings;
 using MediaEngine.Application.Setup;

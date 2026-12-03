@@ -187,7 +187,7 @@ public sealed class IntegrationTestEndpointsTests : IDisposable
     [Fact]
     public void SetupPreflight_UsesCanonicalStorageResolversForEmptyDataRoot()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/SetupPreflightService.cs"));
+        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Setup/SetupPreflightService.cs"));
 
         Assert.Contains("new AssetPathService(", source, StringComparison.Ordinal);
         Assert.Contains("core.DataRoot).DataRoot", source, StringComparison.Ordinal);

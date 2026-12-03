@@ -9,6 +9,7 @@ public static class TuvimaSetupAreaServiceCollectionExtensions
     {
         services.AddSingleton<IFirstRunSetupState, MediaEngine.Application.Setup.FirstRunSetupState>();
         services.AddSingleton<SetupSessionService>();
+        services.AddSingleton<SetupPreflightService>();
         return services;
     }
 }
