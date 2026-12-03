@@ -562,6 +562,81 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
         return Task.FromResult(reclaimed);
     }
 
+    public Task<int> ReclaimOrphanedByEarlierEngineAsync(DateTimeOffset engineStartedAt, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var conn = _db.CreateConnection();
+        // Only one Engine runs at a time, so a job still claimed or running whose last heartbeat and last update are both older
+        // than this process belongs to the Engine that stopped. Work claimed or updated since belongs to a live worker.
+        var reclaimed = conn.Execute("""
+            UPDATE media_operations
+            SET status = 'interrupted',
+                lease_owner = NULL,
+                lease_expires_at = NULL,
+                last_error = COALESCE(last_error, 'Interrupted operation reclaimed after startup.'),
+                updated_at = @now
+            WHERE status IN ('leased','running')
+              AND COALESCE(heartbeat_at, '') < @engineStartedAt
+              AND COALESCE(updated_at, '') < @engineStartedAt;
+            """,
+            new { now = DateTimeOffset.UtcNow.ToString("O"), engineStartedAt = engineStartedAt.ToUniversalTime().ToString("O") });
+        if (reclaimed > 0)
+        {
+            _signals.RaiseAll();
+        }
+
+        return Task.FromResult(reclaimed);
+    }
+
+    public Task<int> CloseBridgeOperationsOfFinishedJobsAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var conn = _db.CreateConnection();
+        // The bridge task mirrors one stage of the identity job; nothing leases it. The job's newest state says how that stage
+        // ended: a job past the bridge with an identity went on to hydrate (the task's own closing step was cut off by the stop),
+        // and one that ended at QidNoMatch had no result. A job that still has the bridge ahead reuses the task when it runs.
+        const string newestJobState = """
+            (SELECT j.state FROM identity_jobs j
+              WHERE j.entity_id = media_operations.entity_id
+              ORDER BY j.updated_at DESC, j.created_at DESC
+              LIMIT 1)
+            """;
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        var parameters = new { now, operationType = MediaOperationType.IdentityWikidataBridge };
+        var succeeded = conn.Execute($"""
+            UPDATE media_operations
+            SET status = 'succeeded',
+                stage = 'completed',
+                progress_percent = 100,
+                result_summary = 'Resolved before the Engine restarted.',
+                last_error = NULL,
+                missing_reason = NULL,
+                heartbeat_at = @now,
+                updated_at = @now,
+                completed_at = @now
+            WHERE operation_type = @operationType
+              AND status = 'interrupted'
+              AND entity_id IS NOT NULL
+              AND {newestJobState} IN ('QidResolved','Hydrating','UniverseEnriching','Ready','ReadyWithoutUniverse');
+            """, parameters);
+        var noResult = conn.Execute($"""
+            UPDATE media_operations
+            SET status = 'no_result',
+                stage = 'no_result',
+                result_summary = 'No Wikidata candidate matched before the Engine restarted.',
+                last_error = NULL,
+                missing_reason = 'No Wikidata candidate matched the retail bridge IDs or title hints.',
+                heartbeat_at = @now,
+                updated_at = @now,
+                completed_at = @now
+            WHERE operation_type = @operationType
+              AND status = 'interrupted'
+              AND entity_id IS NOT NULL
+              AND {newestJobState} = 'QidNoMatch';
+            """, parameters);
+        return Task.FromResult(succeeded + noResult);
+    }
+
     public Task<int> ReclaimLapsedLeasesAsync(TimeSpan heartbeatGrace, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
