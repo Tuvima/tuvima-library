@@ -18,6 +18,18 @@ public static class TuvimaIdSignInRoutes
     /// </summary>
     public const string BeginLink = "/auth/tuvima/link/begin";
 
+    /// <summary>
+    /// Engine action (ID-WP4): starts a Tuvima ID sign-in from an invitation. The Engine sends the email Library holds for the invited profile
+    /// (never one the caller typed); a match is what lets the invitation be used. Nothing is used up here.
+    /// </summary>
+    public const string BeginInvitation = "/auth/tuvima/invitation/begin";
+
+    /// <summary>
+    /// Engine action (ID-WP4): uses up the invitation, links the person's Tuvima ID to the invited profile and opens their session, from the
+    /// one-time ticket a matching invitation sign-in produced. The request is an <c>ExternalSessionRequest</c>.
+    /// </summary>
+    public const string AcceptInvitation = "/auth/tuvima/invitation/accept";
+
     /// <summary>Engine action: finishes a sign-in from what Tuvima ID sent to the callback.</summary>
     public const string Complete = "/auth/tuvima/complete";
 
@@ -59,6 +71,9 @@ public static class TuvimaIdSignInBeginOutcomes
 
     /// <summary>Tuvima ID refused the pushed request (for example the plan is paused or the app is not live).</summary>
     public const string Rejected = "rejected";
+
+    /// <summary>The invitation code is wrong, used or expired (the same plain answer for all three, so a guess learns nothing).</summary>
+    public const string InvitationInvalid = "invitation_invalid";
 }
 
 /// <summary>
@@ -79,13 +94,34 @@ public sealed class BeginTuvimaIdSignInRequest
     [JsonPropertyName("return_path")]
     public string? ReturnPath { get; init; }
 
-    /// <summary>The email this server holds for the profile being signed in or linked (at most 254 characters). Tuvima ID answers only match or no match. Optional.</summary>
+    /// <summary>
+    /// The email the person typed on the sign-in page ("What's your email on this server?", at most 254 characters). Tuvima ID answers only match
+    /// or no match. Only a sign-in uses it; a link or an invitation always sends the email the Engine itself holds for the profile, whatever
+    /// this says. Optional.
+    /// </summary>
     [JsonPropertyName("email_check")]
     public string? EmailCheck { get; init; }
 
-    /// <summary>The Library profile name to show on Tuvima ID for this server (1 to 40 characters). Optional.</summary>
+    /// <summary>
+    /// Not used. The Engine sends the Library profile name itself (clamped to Tuvima ID's 40 characters) for a link, an invitation or a sign-in
+    /// whose email names a profile, so a caller cannot choose the name another service shows. Kept so older callers still deserialize.
+    /// </summary>
     [JsonPropertyName("profile_name")]
     public string? ProfileName { get; init; }
+}
+
+/// <summary>Starts a Tuvima ID sign-in from an invitation (<see cref="TuvimaIdSignInRoutes.BeginInvitation"/>). The answer is a <see cref="BeginTuvimaIdSignInResponse"/>.</summary>
+public sealed class BeginTuvimaIdInvitationRequest
+{
+    /// <summary>The invitation code, as the person was given it.</summary>
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("callback_origin")]
+    public string CallbackOrigin { get; init; } = string.Empty;
+
+    [JsonPropertyName("return_path")]
+    public string? ReturnPath { get; init; }
 }
 
 public sealed class BeginTuvimaIdSignInResponse
@@ -154,6 +190,21 @@ public static class TuvimaIdSignInCompleteOutcomes
     public const string NeedsLinkAgain = "needs_link_again";
     public const string UnlinkedByTuvimaId = "unlinked_by_tuvima_id";
     public const string ComingSoon = "coming_soon";
+
+    /// <summary>
+    /// Nobody was linked or signed in: Tuvima ID could not confirm the email Library holds for this profile (it said no match, or gave no answer),
+    /// which is needed for an invitation and to trust a link again after <c>email_match_changed</c>. The invitation is not used up.
+    /// </summary>
+    public const string EmailNotConfirmed = "email_not_confirmed";
+
+    /// <summary>A person already linked here has to be checked again (Tuvima ID said their verified email changed) and this sign-in did not carry a matching email check.</summary>
+    public const string EmailCheckNeeded = "email_check_needed";
+
+    /// <summary>The profile the email names is an administrator's and the sign-in did not use two-step, so nothing was linked (spec amendment A2).</summary>
+    public const string AdministratorNeedsTwoStep = "administrator_needs_two_step";
+
+    /// <summary>The invitation was wrong, used or expired by the time the sign-in came back.</summary>
+    public const string InvitationInvalid = "invitation_invalid";
 }
 
 /// <summary>
@@ -164,6 +215,12 @@ public static class TuvimaIdSignInRefusalCodes
 {
     /// <summary>An administrator signed in to Tuvima ID without two-step (<c>tuvima_mfa</c> not true), which never opens an administrator's session (spec amendment A2).</summary>
     public const string AdministratorNeedsTwoStep = "administrator_needs_two_step";
+
+    /// <summary>
+    /// Linking a Tuvima ID whose email Tuvima ID did not confirm needs a one-time sign-in with a Library password or passkey (spec amendment A4):
+    /// the session that asked was not opened by one. Sign in that way and try again.
+    /// </summary>
+    public const string LocalSignInNeeded = "local_sign_in_needed";
 }
 
 /// <summary>Whether the signing-in person's private id is already linked to a Library profile.</summary>
@@ -211,6 +268,13 @@ public sealed class CompleteTuvimaIdSignInResponse
     [JsonPropertyName("email_match")]
     public string? EmailMatch { get; set; }
 
+    /// <summary>
+    /// True when this sign-in linked the person to the profile that holds the email they typed (Tuvima ID said it is their own verified email).
+    /// <see cref="Person"/> is then <c>known</c> and the ticket signs them in. Only a sign-in can do this; it never makes an account or an administrator.
+    /// </summary>
+    [JsonPropertyName("linked")]
+    public bool Linked { get; set; }
+
     /// <summary>True when this sign-in used two-step (a passkey or authenticator). Missing counts as false.</summary>
     [JsonPropertyName("mfa")]
     public bool Mfa { get; set; }
@@ -218,6 +282,50 @@ public sealed class CompleteTuvimaIdSignInResponse
     /// <summary>The path to land on, as given when the sign-in started.</summary>
     [JsonPropertyName("return_path")]
     public string? ReturnPath { get; set; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; set; }
+}
+
+/// <summary>What <see cref="TuvimaIdInvitationResult.Outcome"/> can be (spec tuvima-id-sign-in amendments A7 and A11, contract 7.2).</summary>
+public static class TuvimaIdInvitationOutcomes
+{
+    /// <summary>Tuvima ID accepted the address to mail the invitation to. Whether that address has a Tuvima ID is never learned.</summary>
+    public const string Sent = "sent";
+
+    public const string ComingSoon = "coming_soon";
+    public const string NotLinked = "not_linked";
+    public const string NeedsLinkAgain = "needs_link_again";
+    public const string UnlinkedByTuvimaId = "unlinked_by_tuvima_id";
+
+    /// <summary>Tuvima ID's invitation limits were reached (contract 7.2). <see cref="TuvimaIdInvitationResult.RetryAfterSeconds"/> says when to try again.</summary>
+    public const string LimitReached = "limit_reached";
+
+    public const string Unreachable = "unreachable";
+
+    /// <summary>Tuvima ID did not take the request (for example the plan is paused or the server is suspended).</summary>
+    public const string Rejected = "rejected";
+}
+
+/// <summary>
+/// What asking Tuvima ID to email an invitation did. The invitation link and code the administrator was given are the default and stay valid
+/// whatever this says. Library keeps no copy of the address; <see cref="MaskedEmail"/> is only for showing next to the invitation.
+/// </summary>
+public sealed class TuvimaIdInvitationResult
+{
+    /// <summary>One of <see cref="TuvimaIdInvitationOutcomes"/>.</summary>
+    [JsonPropertyName("outcome")]
+    public string Outcome { get; set; } = TuvimaIdInvitationOutcomes.Sent;
+
+    /// <summary>The address with most of it hidden, for example <c>s***@example.com</c>. Only with <c>sent</c>.</summary>
+    [JsonPropertyName("masked_email")]
+    public string? MaskedEmail { get; set; }
+
+    [JsonPropertyName("expires_at")]
+    public DateTimeOffset? ExpiresAt { get; set; }
+
+    [JsonPropertyName("retry_after_seconds")]
+    public int? RetryAfterSeconds { get; set; }
 
     [JsonPropertyName("message")]
     public string? Message { get; set; }

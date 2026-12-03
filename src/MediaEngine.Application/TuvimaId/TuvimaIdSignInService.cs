@@ -8,7 +8,12 @@ using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Application.TuvimaId;
 
-/// <summary>What the Engine knows when it starts a Tuvima ID sign-in. The email and the profile name go only into the pushed request and are not kept.</summary>
+/// <summary>
+/// What the Engine knows when it starts a Tuvima ID sign-in. The email and the profile name go only into the pushed request and are not kept.
+/// <see cref="EmailAccountId"/> is the profile the Engine found for the email (a sign-in: the one the person typed; an invitation: the invited one),
+/// kept only so the answer can be tied to it: a match on that email is what lets the person be linked to that profile (spec ID-WP4, A4).
+/// <see cref="InvitationCode"/> is held in memory for an invitation sign-in and goes into its one-time ticket, never anywhere else.
+/// </summary>
 public sealed record TuvimaIdSignInStart(
     string Purpose,
     string CallbackOrigin,
@@ -16,7 +21,9 @@ public sealed record TuvimaIdSignInStart(
     string? EmailCheck,
     string? ProfileName,
     Guid? AccountId,
-    Guid? SessionId);
+    Guid? SessionId,
+    Guid? EmailAccountId = null,
+    string? InvitationCode = null);
 
 /// <summary>
 /// A person Tuvima ID vouched for. <see cref="Subject"/> is the person's private id for this server (never log it or show it); the issuer is
@@ -31,7 +38,9 @@ public sealed record TuvimaIdVerifiedSignIn(
     string? DisplayName,
     bool? EmailMatch,
     bool Mfa,
-    string? ReturnPath);
+    string? ReturnPath,
+    Guid? EmailAccountId = null,
+    string? InvitationCode = null);
 
 /// <summary>The result of finishing a sign-in. <see cref="Verified"/> is set only with <see cref="TuvimaIdSignInCompleteOutcomes.Verified"/>.</summary>
 public sealed record TuvimaIdSignInCompletion(string Outcome, string? Message = null, TuvimaIdVerifiedSignIn? Verified = null);
@@ -96,7 +105,9 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
         string Nonce,
         byte[] BindingHash,
         string? ReturnPath,
-        DateTimeOffset ExpiresAt);
+        DateTimeOffset ExpiresAt,
+        Guid? EmailAccountId,
+        string? InvitationCode);
 
     public bool IsAvailable => _configuration.Current.IsEnabled;
 
@@ -218,7 +229,7 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
         var expiresAt = now + PendingLife;
         _pending[Hash(state)] = new PendingSignIn(
             start.Purpose, start.AccountId, start.SessionId, clientId, redirectUri, verifier, nonce,
-            SHA256.HashData(Encoding.UTF8.GetBytes(binding)), start.ReturnPath, expiresAt);
+            SHA256.HashData(Encoding.UTF8.GetBytes(binding)), start.ReturnPath, expiresAt, start.EmailAccountId, start.InvitationCode);
 
         return new BeginTuvimaIdSignInResponse
         {
@@ -337,7 +348,7 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
             null,
             new TuvimaIdVerifiedSignIn(
                 pending.Purpose, pending.AccountId, pending.SessionId, endpoints.Issuer.AbsoluteUri, claims.Subject,
-                claims.Name, claims.EmailMatch, claims.Mfa, pending.ReturnPath));
+                claims.Name, claims.EmailMatch, claims.Mfa, pending.ReturnPath, pending.EmailAccountId, pending.InvitationCode));
     }
 
     // ---- shared pieces ----------------------------------------------------------------------------------------------------------------
@@ -437,9 +448,14 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
 
     private static string? Validate(TuvimaIdSignInStart start)
     {
-        if (start.Purpose is not ("sign_in" or "link"))
+        if (start.Purpose is not ("sign_in" or "link" or "invitation"))
         {
             return "The sign-in kind is not valid.";
+        }
+
+        if (start.Purpose == "invitation" && (string.IsNullOrWhiteSpace(start.InvitationCode) || start.InvitationCode.Length > 64))
+        {
+            return "The invitation is not valid.";
         }
 
         if (start.Purpose == "link" && (start.AccountId is null || start.SessionId is null))

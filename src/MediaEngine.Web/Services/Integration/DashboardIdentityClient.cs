@@ -20,6 +20,9 @@ public sealed record IntercomTokenAttempt(IntercomTokenResponse? Token, HttpStat
 /// <summary>The answer to turning a verified Tuvima ID ticket into a session: the session, or (for the refusals that have words for the person) the Engine's plain sentence.</summary>
 public sealed record TuvimaIdSessionAttempt(AuthSessionResponse? Session, string? RefusalMessage);
 
+/// <summary>What linking a Tuvima ID to the signed-in profile did. <see cref="RefusalMessage"/> is the Engine's plain sentence for a refusal the person can act on (for example, sign in with a password first).</summary>
+public sealed record TuvimaIdLinkAttempt(bool Linked, string? RefusalMessage);
+
 public sealed partial class DashboardIdentityClient(
     IHttpClientFactory clients,
     IHttpContextAccessor? contextAccessor = null,
@@ -843,6 +846,63 @@ public sealed partial class DashboardIdentityClient(
         return response.IsSuccessStatusCode
             ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
             : null;
+    }
+
+    /// <summary>Starts a Tuvima ID sign-in from an invitation. The Engine sends the invited profile's own email; nothing is used up. Null means the Engine could not answer.</summary>
+    public async Task<BeginTuvimaIdSignInResponse?> BeginTuvimaIdInvitationAsync(BeginTuvimaIdInvitationRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.BeginInvitation, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>
+    /// Uses an invitation up from a Tuvima ID sign-in whose email Tuvima ID confirmed: links the person to the invited profile and opens their
+    /// session. A refusal that has plain words for the person (an administrator without two-step) comes back in <see cref="TuvimaIdSessionAttempt.RefusalMessage"/>.
+    /// </summary>
+    public async Task<TuvimaIdSessionAttempt> AcceptTuvimaIdInvitationAsync(ExternalSessionRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.AcceptInvitation, request, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return new TuvimaIdSessionAttempt(await response.Content.ReadFromJsonAsync<AuthSessionResponse>(cancellationToken: ct).ConfigureAwait(false), null);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            var (message, code) = await ReadPlainProblemAsync(response, DashboardAccessMutationFailure.Forbidden, ct, readAnyEngineSentence: true).ConfigureAwait(false);
+            if (code == TuvimaIdSignInRefusalCodes.AdministratorNeedsTwoStep && !string.IsNullOrWhiteSpace(message))
+            {
+                return new TuvimaIdSessionAttempt(null, message);
+            }
+        }
+
+        return new TuvimaIdSessionAttempt(null, null);
+    }
+
+    /// <summary>
+    /// Links a verified Tuvima ID to the signed-in profile. Like <see cref="LinkExternalLoginAsync"/>, but the refusal that asks for a Library
+    /// password or passkey first (spec amendment A4) comes back in plain words instead of as a bare failure.
+    /// </summary>
+    public async Task<TuvimaIdLinkAttempt> LinkTuvimaIdAsync(LinkAccountExternalLoginRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync("/auth/external-link", request, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return new TuvimaIdLinkAttempt(true, null);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            var (message, code) = await ReadPlainProblemAsync(response, DashboardAccessMutationFailure.Forbidden, ct, readAnyEngineSentence: true).ConfigureAwait(false);
+            if (code == TuvimaIdSignInRefusalCodes.LocalSignInNeeded && !string.IsNullOrWhiteSpace(message))
+            {
+                return new TuvimaIdLinkAttempt(false, message);
+            }
+        }
+
+        return new TuvimaIdLinkAttempt(false, null);
     }
 
     /// <summary>Finishes a Tuvima ID sign-in from what the callback received. Null means the Engine could not answer.</summary>

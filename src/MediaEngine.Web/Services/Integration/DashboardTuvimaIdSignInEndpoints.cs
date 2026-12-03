@@ -36,9 +36,17 @@ internal static class DashboardTuvimaIdSignInEndpoints
                 EmailCheck = form["email"].ToString(),
                 ProfileName = form["profileName"].ToString(),
             };
-            var begun = form["purpose"].ToString() == ExternalIdentityTransactionPurposes.Link
+            var purpose = form["purpose"].ToString();
+            var begun = purpose == ExternalIdentityTransactionPurposes.Link
                 ? await identity.BeginTuvimaIdLinkAsync(begin, context.RequestAborted).ConfigureAwait(false)
-                : await identity.BeginTuvimaIdSignInAsync(begin, context.RequestAborted).ConfigureAwait(false);
+                : purpose == ExternalIdentityTransactionPurposes.Invitation
+                    ? await identity.BeginTuvimaIdInvitationAsync(new BeginTuvimaIdInvitationRequest
+                    {
+                        Code = form["code"].ToString(),
+                        CallbackOrigin = begin.CallbackOrigin,
+                        ReturnPath = begin.ReturnPath,
+                    }, context.RequestAborted).ConfigureAwait(false)
+                    : await identity.BeginTuvimaIdSignInAsync(begin, context.RequestAborted).ConfigureAwait(false);
 
             if (begun is not { Outcome: TuvimaIdSignInBeginOutcomes.Started, AuthorizationUrl: { } url, BrowserBinding: { } binding })
             {
@@ -96,16 +104,36 @@ internal static class DashboardTuvimaIdSignInEndpoints
             var returnUrl = DashboardAuthenticationEndpoints.SafeReturnUrl(completed.ReturnPath);
             if (completed.Purpose == ExternalIdentityTransactionPurposes.Link)
             {
-                return await identity.LinkExternalLoginAsync(new LinkAccountExternalLoginRequest { TransactionTicket = ticket }, context.RequestAborted).ConfigureAwait(false) is null
-                    ? Failure("Tuvima ID could not be linked to this profile. Nothing was changed.", StatusCodes.Status400BadRequest)
-                    : Results.Redirect(returnUrl);
+                var linkAttempt = await identity.LinkTuvimaIdAsync(new LinkAccountExternalLoginRequest { TransactionTicket = ticket }, context.RequestAborted).ConfigureAwait(false);
+                return linkAttempt.Linked
+                    ? Results.Redirect(returnUrl)
+                    : Failure(linkAttempt.RefusalMessage ?? "Tuvima ID could not be linked to this profile. Nothing was changed.", StatusCodes.Status400BadRequest);
+            }
+
+            if (completed.Purpose == ExternalIdentityTransactionPurposes.Invitation)
+            {
+                // The Engine already checked that Tuvima ID confirmed the invited profile's own email; it uses the invitation up and links here.
+                var invited = await identity.AcceptTuvimaIdInvitationAsync(new ExternalSessionRequest
+                {
+                    TransactionTicket = ticket,
+                    DeviceId = DashboardAuthenticationEndpoints.EnsureDeviceCookie(context),
+                    DeviceName = DashboardAuthenticationEndpoints.SanitizeDeviceName(context.Request.Headers.UserAgent.ToString()),
+                    Client = "Library Dashboard Tuvima ID",
+                    OriginalClientIngress = context.ClientIngress(),
+                    OriginalClientIsHttps = context.Request.IsHttps,
+                }, context.RequestAborted).ConfigureAwait(false);
+                return invited.Session is not { } accepted
+                    ? Failure(invited.RefusalMessage ?? "That invitation could not be used with Tuvima ID. Use the invitation with a password instead.", StatusCodes.Status403Forbidden)
+                    : await DashboardAuthenticationEndpoints.FinishSignInAsync(context, accepted, returnUrl).ConfigureAwait(false);
             }
 
             if (completed.Person != TuvimaIdPersonStates.Known)
             {
-                // First sign-in with a private id Library has not seen: nothing is created (contract 4.5). An invitation or a local confirmation
-                // links it (spec ID-WP4); until then the person is told to ask the owner.
-                return Failure("Ask the owner for an invitation.", StatusCodes.Status403Forbidden);
+                // First sign-in with a private id Library has not seen, and no email Tuvima ID confirmed for a profile: nothing is created
+                // (contract 4.5). Invitations link from the invitation; otherwise one local sign-in with a password links from the profile.
+                return Failure(
+                    "Tuvima ID couldn't confirm which profile on this server is yours. Sign in with your Library password, then link Tuvima ID from your profile. If you were invited, open your invitation link instead.",
+                    StatusCodes.Status403Forbidden);
             }
 
             var attempt = await identity.CreateTuvimaIdSessionAsync(new ExternalSessionRequest

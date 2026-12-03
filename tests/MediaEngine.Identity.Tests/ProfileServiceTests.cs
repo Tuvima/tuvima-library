@@ -41,6 +41,62 @@ public sealed class ProfileServiceTests
         Assert.Equal(0, repository.UpdateCount);
     }
 
+    [Fact]
+    public async Task UpdateProfileAsync_WhenTheNameChanged_TellsTheNameListeners_AfterTheSave()
+    {
+        var stored = NewProfile(ProfileRole.StandardUser);
+        var repository = new FakeProfileRepository(stored);
+        var listener = new SpyNameListener(repository);
+        var service = new ProfileService(repository, [listener]);
+        var update = Clone(stored);
+        update.DisplayName = "Samantha";
+
+        Assert.True(await service.UpdateProfileAsync(update));
+
+        Assert.Equal([stored.Id], listener.Told);
+        Assert.Equal(["Samantha"], listener.NamesSeenWhenTold);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_WhenOnlyTheColorChanged_TellsNoNameListener()
+    {
+        var stored = NewProfile(ProfileRole.StandardUser);
+        var repository = new FakeProfileRepository(stored);
+        var listener = new SpyNameListener(repository);
+        var service = new ProfileService(repository, [listener]);
+        var update = Clone(stored);
+        update.AvatarColor = "#123456";
+
+        Assert.True(await service.UpdateProfileAsync(update));
+
+        Assert.Empty(listener.Told);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_ForAMissingProfile_TellsNoNameListener()
+    {
+        var repository = new FakeProfileRepository();
+        var listener = new SpyNameListener(repository);
+        var service = new ProfileService(repository, [listener]);
+
+        Assert.False(await service.UpdateProfileAsync(NewProfile(ProfileRole.StandardUser)));
+
+        Assert.Empty(listener.Told);
+    }
+
+    private sealed class SpyNameListener(IProfileRepository repository) : IProfileNameChangeListener
+    {
+        public List<Guid> Told { get; } = [];
+
+        public List<string> NamesSeenWhenTold { get; } = [];
+
+        public async Task ProfileNameChangedAsync(Guid profileId, CancellationToken ct = default)
+        {
+            Told.Add(profileId);
+            NamesSeenWhenTold.Add((await repository.GetByIdAsync(profileId, ct))!.DisplayName);
+        }
+    }
+
     private static Profile NewProfile(ProfileRole role) => new()
     {
         Id = Guid.NewGuid(),

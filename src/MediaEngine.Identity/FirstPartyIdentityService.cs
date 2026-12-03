@@ -24,7 +24,7 @@ public sealed class FirstPartyIdentityService(
     ITwoStepSecretProtector? twoStepSecrets = null,
     INsfwAccessRepository? nsfwAccess = null,
     IFirstRunSetupState? firstRunSetup = null,
-    IOutsideAccessPolicy? outsideAccess = null) : IFirstPartyIdentityService, IHostAdministratorRecoveryService, IHostTwoStepRecoveryService, IProfilePinVerifier, IOutsideSessionEnder
+    IOutsideAccessPolicy? outsideAccess = null) : IFirstPartyIdentityService, IHostAdministratorRecoveryService, IHostTwoStepRecoveryService, IProfilePinVerifier, IOutsideSessionEnder, IExternalInvitationAcceptance
 {
     /// <summary>The name an authenticator app shows for this server.</summary>
     public const string TwoStepIssuer = "Tuvima Library";
@@ -319,6 +319,67 @@ public sealed class FirstPartyIdentityService(
         var credential = NewAccountCredential(account.Id, password); await identities.UpsertAccountCredentialAsync(credential, ct).ConfigureAwait(false);
         var profile = await OwnProfileAsync(account.Id, ct).ConfigureAwait(false); var issued = await IssueSignInSessionAsync(account, profile, credential.SecurityStamp, "Password", deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
         await AuditAsync(account.Id, profile.Id, issued.Session.Id, "invitation_accepted", true, null, ct).ConfigureAwait(false); return issued;
+    }
+
+    public async Task<InvitationTarget?> FindInvitationAsync(string code, CancellationToken ct = default)
+    {
+        if (InvitationCode.Normalize(code) is not { } normalized)
+        {
+            return null;
+        }
+
+        var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalized), UtcNow, ct).ConfigureAwait(false);
+        var account = invitation is null ? null : await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false);
+        if (invitation is null || account is null || !account.IsEnabled || string.IsNullOrWhiteSpace(account.Email)
+            || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
+        {
+            return null;
+        }
+
+        return new InvitationTarget(account.Id, account.Email, invitation.ExpiresAt);
+    }
+
+    public async Task<SessionIssueResult> AcceptInvitationExternallyAsync(
+        string code,
+        string provider,
+        Func<Guid, CancellationToken, Task> linkAsync,
+        string deviceId,
+        string deviceName,
+        string client,
+        CancellationToken ct = default,
+        string ingress = ClientIngress.Remote)
+    {
+        ArgumentNullException.ThrowIfNull(linkAsync);
+        ArgumentException.ThrowIfNullOrWhiteSpace(provider);
+        if (InvitationCode.Normalize(code) is not { } normalizedCode)
+        {
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalizedCode), UtcNow, ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        var account = await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        if (!account.IsEnabled || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
+        {
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        // The same two refusals as accepting with a password, made before the code is used up.
+        RefuseOutsideWhileOff(ingress);
+        if (ClientIngress.ParseCurrent(ingress) == ClientIngress.Remote
+            && await OwnProfileAsync(account.Id, ct).ConfigureAwait(false) is { IsServerAdministrator: true })
+        {
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        if (!await accounts.ConsumeInvitationAsync(invitation.Id, UtcNow, ct).ConfigureAwait(false))
+        {
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        await linkAsync(account.Id, ct).ConfigureAwait(false);
+        var issued = await CreateExternalSessionAsync(account.Id, provider, deviceId, deviceName, client, ct, ingress).ConfigureAwait(false);
+        await AuditAsync(account.Id, issued.Profile.Id, issued.Session.Id, "invitation_accepted", true, provider, ct).ConfigureAwait(false);
+        return issued;
     }
 
     public async Task<SessionValidationResult?> ValidateSessionAsync(string plaintextToken, bool touch = true, CancellationToken ct = default, string? currentIngress = null)

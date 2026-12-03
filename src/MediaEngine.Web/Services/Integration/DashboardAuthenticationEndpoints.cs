@@ -322,34 +322,9 @@ public static class DashboardAuthenticationEndpoints
             return Results.Content(ok ? Shell("<h1>Password changed</h1><p><a class=\"button\" href=\"/auth/login\">Sign in</a></p>") : LoginFailurePage("That reset link is invalid or expired."), "text/html", Encoding.UTF8, ok ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest);
         }).AllowAnonymous();
 
-        app.MapGet("/auth/invite", async (HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration, string? code) =>
-        {
-            // The invitation code is in this address, so no link on the page may carry it to another site as a referrer.
-            context.Response.Headers["Referrer-Policy"] = "no-referrer";
-            if (string.IsNullOrWhiteSpace(code))
-            {
-                // Someone who was handed a code rather than a link: ask for it, then continue with the same page.
-                return Results.Content(Shell(InviteCodeEntryBody(null)), "text/html", Encoding.UTF8);
-            }
-
-            if (RejectIfTooManyAttempts(context) is { } limited)
-            {
-                return limited;
-            }
-
-            var preview = await identity.PreviewInvitationAsync(
-                new PreviewAccountInvitationRequest(code.Trim(), context.ClientIngress(), context.Request.IsHttps),
-                context.RequestAborted).ConfigureAwait(false);
-            if (preview is null)
-            {
-                return Results.Content(Shell(InviteCodeEntryBody(InvalidInvitationMessage)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
-            }
-
-            var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
-            // The page is served from the address the friend was given, so that address is the one the app is told to use.
-            var handoff = InviteAppHandoff.Render($"{context.Request.Scheme}://{context.Request.Host}", code.Trim(), context.Request.Headers.UserAgent.ToString(), configuration.LoadAppStoreLinks());
-            return Results.Content(Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.Email, null)), "text/html", Encoding.UTF8);
-        }).AllowAnonymous();
+        app.MapGet("/auth/invite", InvitePageAsync).AllowAnonymous();
+        // The address an invitation emailed through Tuvima ID returns to (contract 7.2): the same page, whichever way the code arrived.
+        app.MapGet("/invite/{code}", InvitePageAsync).AllowAnonymous();
         app.MapPost("/auth/invite", async (HttpContext context, DashboardConfigurationReader configuration,
             DashboardIdentityClient identity, IAntiforgery antiforgery) =>
         {
@@ -896,6 +871,39 @@ public static class DashboardAuthenticationEndpoints
             StatusCodes.Status429TooManyRequests);
     }
 
+    /// <summary>
+    /// The invitation page: the code in <c>/auth/invite?code=</c>, or in <c>/invite/{code}</c>, the address an invitation emailed through
+    /// Tuvima ID returns to (contract 7.2). Both show the same page, and its form always posts to <c>/auth/invite</c>.
+    /// </summary>
+    private static async Task<IResult> InvitePageAsync(HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration, string? code)
+    {
+        // The invitation code is in this address, so no link on the page may carry it to another site as a referrer.
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            // Someone who was handed a code rather than a link: ask for it, then continue with the same page.
+            return Results.Content(Shell(InviteCodeEntryBody(null)), "text/html", Encoding.UTF8);
+        }
+
+        if (RejectIfTooManyAttempts(context) is { } limited)
+        {
+            return limited;
+        }
+
+        var preview = await identity.PreviewInvitationAsync(
+            new PreviewAccountInvitationRequest(code.Trim(), context.ClientIngress(), context.Request.IsHttps),
+            context.RequestAborted).ConfigureAwait(false);
+        if (preview is null)
+        {
+            return Results.Content(Shell(InviteCodeEntryBody(InvalidInvitationMessage)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
+        }
+
+        var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
+        // The page is served from the address the friend was given, so that address is the one the app is told to use.
+        var handoff = InviteAppHandoff.Render($"{context.Request.Scheme}://{context.Request.Host}", code.Trim(), context.Request.Headers.UserAgent.ToString(), configuration.LoadAppStoreLinks());
+        return Results.Content(Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.Email, null)), "text/html", Encoding.UTF8);
+    }
+
     private const string InvalidInvitationMessage = "That invitation code is not valid, has expired, or was already used.";
 
     private static string InviteCodeEntryBody(string? error) =>
@@ -906,7 +914,7 @@ public static class DashboardAuthenticationEndpoints
     private static string InvitePasswordBody(string antiforgeryToken, string deviceId, string code, string email, string? error) =>
         "<p class=\"eyebrow\">Library invitation</p><h1>Create your sign-in</h1><p class=\"supporting\">This invitation grants access only to the profiles chosen by the server administrator.</p>"
         + (string.IsNullOrWhiteSpace(error) ? string.Empty : $"<p class=\"notice\" role=\"alert\">{H(error)}</p>")
-        + $"<form method=\"post\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"code\" value=\"{H(code)}\"><input type=\"hidden\" name=\"deviceId\" value=\"{H(deviceId)}\">"
+        + $"<form method=\"post\" action=\"/auth/invite\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"code\" value=\"{H(code)}\"><input type=\"hidden\" name=\"deviceId\" value=\"{H(deviceId)}\">"
         + $"<label>Email<input type=\"email\" value=\"{H(email)}\" readonly aria-readonly=\"true\"></label>"
         + "<label>Choose a password<input type=\"password\" name=\"password\" minlength=\"12\" autocomplete=\"new-password\" required autofocus><small>Use at least 12 characters, and avoid common passwords or your email address.</small></label><button>Create my sign-in</button></form>";
 

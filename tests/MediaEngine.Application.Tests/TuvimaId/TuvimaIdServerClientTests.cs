@@ -123,7 +123,7 @@ public sealed class TuvimaIdServerClientTests : IDisposable
 
         Assert.Equal(204, renamed.StatusCode);
         Assert.Equal("New name", _world.Fake.ServerName(clientId));
-        Assert.Equal(204, person.StatusCode);
+        Assert.Equal(404, person.StatusCode); // contract 3.4: a person this server has never seen sign in is not_found
         Assert.Equal("plan-proof-1", TuvimaIdJsonForTests.Read(proof.Body, "planProof"));
         Assert.All(_world.Fake.Requests.Where(request => request.Path.StartsWith("/api/servers/me", StringComparison.Ordinal)), request => Assert.True(request.HadBearer));
 
