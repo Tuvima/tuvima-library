@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1069 actions
+# 1074 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -224,6 +224,7 @@ GET	/auth/passkeys	policy human_self_service	-
 GET	/auth/sessions	policy human_self_service	-
 GET	/auth/sign-in-methods	policy dashboard_service	-
 GET	/auth/this-computer	policy dashboard_service	-
+GET	/backup/cloud/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
 GET	/backup/destinations/{destinationId}/backups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
 GET	/backup/settings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
 GET	/capabilities/summary	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
@@ -683,6 +684,8 @@ POST	/auth/two-step/disable	policy human_self_service	authentication
 POST	/auth/two-step/enable	policy human_self_service	authentication
 POST	/auth/two-step/setup	policy human_self_service	authentication
 POST	/auth/two-step/verify	policy dashboard_service	authentication
+POST	/backup/cloud/passphrase-strength	policy administrator	-
+POST	/backup/cloud/run	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.run)	-
 POST	/backup/destinations	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/backup/destinations/{destinationId}/test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.run)	-
 POST	/backup/restore-from-destination	policy administrator	-
@@ -969,6 +972,8 @@ PUT	/api/v1/vault/images/{imageId:guid}/favorite	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/tags	policy authenticated_user	-
 PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/auth/profiles/{profileId:guid}/pin	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
+PUT	/backup/cloud/enabled	policy administrator	-
+PUT	/backup/cloud/passphrase	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/backup/settings	policy administrator	-
 PUT	/collections/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 PUT	/collections/{id:guid}/display-overrides	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-

@@ -70,6 +70,15 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Api/Services/Plugins/Files/PluginFileEditor.cs", "Tuvima's version", "The company's own copy of a plugin file that ships with Library; the reset and reload messages name it (Plugins screens v5 D55)."),
         new("src/MediaEngine.Api/Services/Plugins/Files/PluginFileEditor.cs", "no Tuvima version", "The company's own copy of a plugin file, which a private plugin does not have (Plugins screens v5 D55)."),
         new("src/MediaEngine.Api/Endpoints/PluginEndpoints.cs", "Puts Tuvima's pristine copy", "The company's own copy of a plugin file that ships with Library (Plugins screens v5 D55)."),
+        new("src/MediaEngine.Api/Endpoints/BackupDestinationEndpoints.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Api/Services/Backups/CloudBackupPassphraseStrength.cs", "Tuvima cannot", "The company, which cannot read or reset a sealed cloud backup (Tuvima Cloud backup spec D2, D3): the plain no-recovery wording."),
+        new("src/MediaEngine.Api/Services/Backups/StandInTuvimaCloud.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Api/Services/Backups/TuvimaCloudBackupDestination.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Api/Services/Backups/TuvimaCloudBackupManager.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Api/Services/Backups/TuvimaCloudBackupStore.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "stored with Tuvima. Tuvima can't read it", "The company, which cannot read or reset a sealed cloud backup (Tuvima Cloud backup spec D2, D3): the plain no-recovery wording."),
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima can't reset it", "The company, which cannot read or reset a sealed cloud backup (Tuvima Cloud backup spec D2, D3): the plain no-recovery wording."),
     ];
 
     [Fact]

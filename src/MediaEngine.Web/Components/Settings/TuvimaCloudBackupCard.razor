@@ -1,0 +1,192 @@
+@namespace MediaEngine.Web.Components.Settings
+@using System.Globalization
+@using MediaEngine.Contracts.Backups
+@using MediaEngine.Web.Services.Settings
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* Tuvima Cloud backup (spec tuvima-cloud-backup D1 to D6, section 4): its own card, because it is the one destination that is sealed with a passphrase. The plain destinations list stays passphrase-free. *@
+@if (_status is not null)
+{
+    <div class="cloud-backup" data-testid="cloud-backup">
+        <AppSettingsGroup Heading="@L["TuvimaCloudBackupCard_TuvimaCloud"].Value">
+            <p class="cloud-backup__lead">@L["TuvimaCloudBackupCard_SealedOnThisComputer"]</p>
+
+            @if (_failure is not null)
+            {
+                <AppAlert Tone="AppUiTone.Error" ShowCloseIcon="true" CloseIconClicked="@(() => { _failure = null; })" data-cloud-failure>@_failure</AppAlert>
+            }
+
+            @if (!_status.PlanAvailable)
+            {
+                <AppAlert Tone="AppUiTone.Info" Dense="true" data-cloud-needs-plan>@L["TuvimaCloudBackupCard_NeedsATrovePlan"]</AppAlert>
+            }
+            else
+            {
+                <div data-cloud-switch>
+                    <AppSwitchRow Label="@L["TuvimaCloudBackupCard_On"].Value" Value="_status.Enabled" Disabled="@(_busy || (!_status.Enabled && _status.PassphraseState != TuvimaCloudPassphraseStates.Set))" ValueChanged="SetEnabledAsync" />
+                </div>
+                @if (_status.PassphraseState != TuvimaCloudPassphraseStates.Set && !_status.Enabled)
+                {
+                    <small class="cloud-backup__hint" data-cloud-needs-passphrase>@L["TuvimaCloudBackupCard_SetAPassphraseToTurnOn"]</small>
+                }
+
+                <AppAlert Tone="AppUiTone.Warning" Dense="true" data-cloud-no-recovery>@L["TuvimaCloudBackupCard_NoRecovery"]</AppAlert>
+
+                @if (_status.PassphraseState == TuvimaCloudPassphraseStates.NeedsAgain)
+                {
+                    <AppAlert Tone="AppUiTone.Warning" Dense="true" data-cloud-passphrase-again>@L["TuvimaCloudBackupCard_TypeYourPassphraseAgain"]</AppAlert>
+                }
+
+                @if (_editing)
+                {
+                    <div class="cloud-backup__passphrase" data-testid="cloud-passphrase-form">
+                        <AppTextField Label="@L["TuvimaCloudBackupCard_Passphrase"].Value" InputType="AppInputType.Password" Value="@_passphrase" Immediate="false" Disabled="@_busy" ValueChanged="PassphraseChangedAsync" />
+                        @if (_strength is not null)
+                        {
+                            <small class="@($"cloud-backup__strength cloud-backup__strength--{_strength.Level}")" data-cloud-strength>@_strength.Hint</small>
+                        }
+                        <AppCheckbox Label="@L["TuvimaCloudBackupCard_IUnderstandNoRecovery"].Value" Value="_understood" ValueChanged="@(on => _understood = on)" Disabled="@_busy" data-cloud-confirm />
+                        <div class="cloud-backup__actions">
+                            <AppButton Label="@L["TuvimaCloudBackupCard_UseThisPassphrase"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="@(_busy || !CanSavePassphrase)" OnClick="SavePassphraseAsync" data-cloud-save-passphrase />
+                            <AppButton Label="@L["Search_Cancel"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@_busy" OnClick="CancelEditing" />
+                        </div>
+                    </div>
+                }
+
+                <div class="cloud-backup__last" data-testid="cloud-last-backup">
+                    <div class="cloud-backup__facts">
+                        <small>@L["TuvimaCloudBackupCard_LastBackup"]</small>
+                        <strong data-cloud-last>@LastBackupText</strong>
+                        @if (_status.Enabled && _status.NextBackupAt is { } next)
+                        {
+                            <small data-cloud-next>@L["TuvimaCloudBackupCard_NextBackup", next.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.CurrentCulture)]</small>
+                        }
+                    </div>
+                    <div class="cloud-backup__actions">
+                        @if (!_editing)
+                        {
+                            <AppButton Label="@(_status.PassphraseState == TuvimaCloudPassphraseStates.NotSet ? L["TuvimaCloudBackupCard_SetPassphrase"].Value : L["TuvimaCloudBackupCard_ChangePassphrase"].Value)" Disabled="@_busy" OnClick="StartEditing" data-cloud-edit-passphrase />
+                        }
+                        <AppButton Label="@L["BackupDestinationsSection_BackUpNow"].Value" StartIcon="@AppMaterialIcons.Outlined.Backup" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="@(_busy || !CanBackUpNow)" Loading="@_busy" OnClick="BackUpNowAsync" data-cloud-back-up-now />
+                    </div>
+                </div>
+
+                @if (!_status.Reachable)
+                {
+                    <AppAlert Tone="AppUiTone.Warning" Dense="true" data-cloud-unreachable>@(_status.Message ?? L["TuvimaCloudBackupCard_CantBeReached"].Value)</AppAlert>
+                }
+                else if (_status.State == "needs_attention")
+                {
+                    <AppAlert Tone="AppUiTone.Warning" Dense="true" data-cloud-attention>@_status.StateLabel</AppAlert>
+                }
+
+                @if (_runMessage is not null)
+                {
+                    <AppAlert Tone="@(_runOk ? AppUiTone.Success : AppUiTone.Warning)" Dense="true" data-cloud-run-result>@_runMessage</AppAlert>
+                }
+            }
+        </AppSettingsGroup>
+    </div>
+}
+
+@code {
+    private TuvimaCloudBackupStatusResponse? _status;
+    private TuvimaCloudPassphraseStrengthResponse? _strength;
+    private string _passphrase = string.Empty;
+    private bool _editing;
+    private bool _understood;
+    private bool _busy;
+    private bool _runOk;
+    private string? _failure;
+    private string? _runMessage;
+
+    private bool CanSavePassphrase => _strength is { MeetsMinimum: true } && _understood;
+
+    private bool CanBackUpNow => _status is { PlanAvailable: true, Enabled: true, PassphraseState: TuvimaCloudPassphraseStates.Set };
+
+    private string LastBackupText => _status?.LastBackupAt is { } at
+        ? L["TuvimaCloudBackupCard_LastBackupLine", at.ToLocalTime().ToString("MMM d, yyyy · h:mm tt", CultureInfo.CurrentCulture), FormatBytes(_status.LastBackupSizeBytes ?? 0), _status.Backups.Count].Value
+        : L["TuvimaCloudBackupCard_NoBackupYet"].Value;
+
+    protected override async Task OnInitializedAsync() => _status = await ApiClient.GetTuvimaCloudBackupAsync();
+
+    private async Task SetEnabledAsync(bool on)
+    {
+        _busy = true;
+        _failure = null;
+        var saved = await ApiClient.SetTuvimaCloudBackupEnabledAsync(on);
+        if (saved is null) _failure = L["TuvimaCloudBackupCard_CouldNotBeChanged"].Value;
+        else _status = saved;
+        _busy = false;
+    }
+
+    private void StartEditing()
+    {
+        ClearPassphrase();
+        _editing = true;
+    }
+
+    private void CancelEditing()
+    {
+        ClearPassphrase();
+        _editing = false;
+    }
+
+    private async Task PassphraseChangedAsync(string? value)
+    {
+        _passphrase = value ?? string.Empty;
+        _strength = _passphrase.Length == 0 ? null : await ApiClient.CheckTuvimaCloudBackupPassphraseAsync(_passphrase);
+    }
+
+    private async Task SavePassphraseAsync()
+    {
+        _busy = true;
+        _failure = null;
+        var saved = await ApiClient.SetTuvimaCloudBackupPassphraseAsync(new SetTuvimaCloudPassphraseRequest { Passphrase = _passphrase, UnderstandsNoRecovery = _understood });
+        if (saved is null)
+        {
+            _failure = L["TuvimaCloudBackupCard_PassphraseNotSaved"].Value;
+        }
+        else
+        {
+            _status = saved;
+            // The passphrase is not kept: only the key made from it stays on this computer.
+            ClearPassphrase();
+            _editing = false;
+        }
+        _busy = false;
+    }
+
+    private void ClearPassphrase()
+    {
+        _passphrase = string.Empty;
+        _strength = null;
+        _understood = false;
+    }
+
+    private async Task BackUpNowAsync()
+    {
+        _busy = true;
+        _failure = null;
+        _runMessage = null;
+        var run = await ApiClient.RunTuvimaCloudBackupNowAsync();
+        if (run is null)
+        {
+            _failure = L["TuvimaCloudBackupCard_BackupNotStarted"].Value;
+        }
+        else
+        {
+            var outcome = run.Destinations.FirstOrDefault(item => item.Id == BackupDestinationIds.TuvimaCloud);
+            _runOk = run.AllOk && outcome is not null;
+            _runMessage = _runOk ? L["TuvimaCloudBackupCard_BackedUp"].Value : outcome?.Message ?? L["TuvimaCloudBackupCard_CantBeReached"].Value;
+            _status = await ApiClient.GetTuvimaCloudBackupAsync() ?? _status;
+        }
+        _busy = false;
+    }
+
+    private static string FormatBytes(long bytes) =>
+        bytes >= 1024 * 1024
+            ? (bytes / (1024d * 1024d)).ToString("0.0", CultureInfo.CurrentCulture) + " MB"
+            : Math.Max(1, bytes / 1024).ToString(CultureInfo.CurrentCulture) + " KB";
+}

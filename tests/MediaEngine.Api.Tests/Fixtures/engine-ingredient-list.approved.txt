@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1169 registrations
+# 1177 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -65,10 +65,18 @@ Singleton MediaEngine.Api.Services.Backups.BackupOrchestrator -> MediaEngine.Api
 Singleton MediaEngine.Api.Services.Backups.BackupScheduleWorker -> MediaEngine.Api.Services.Backups.BackupScheduleWorker
 Singleton MediaEngine.Api.Services.Backups.BackupSettingsAccessor -> MediaEngine.Api.Services.Backups.BackupSettingsAccessor
 Singleton MediaEngine.Api.Services.Backups.BackupSettingsManager -> MediaEngine.Api.Services.Backups.BackupSettingsManager
+Singleton MediaEngine.Api.Services.Backups.CloudBackupKeyStore -> MediaEngine.Api.Services.Backups.CloudBackupKeyStore
 Singleton MediaEngine.Api.Services.Backups.ConfiguredBackupDestinations -> MediaEngine.Api.Services.Backups.ConfiguredBackupDestinations
 Singleton MediaEngine.Api.Services.Backups.IBackupDestination -> MediaEngine.Api.Services.Backups.LocalFolderBackupDestination
+Singleton MediaEngine.Api.Services.Backups.IBackupDestination -> MediaEngine.Api.Services.Backups.TuvimaCloudBackupDestination
 Singleton MediaEngine.Api.Services.Backups.IBackupHttp -> MediaEngine.Api.Services.Backups.BackupHttp
+Singleton MediaEngine.Api.Services.Backups.ICloudBackupSealer -> MediaEngine.Api.Services.Backups.CloudBackupSealer
+Singleton MediaEngine.Api.Services.Backups.ICloudBackupServerKeySource -> MediaEngine.Api.Services.Backups.NoServerKeyYet
 Singleton MediaEngine.Api.Services.Backups.IPendingRestoreImportService -> factory in the composition root
+Singleton MediaEngine.Api.Services.Backups.ITuvimaCloudBackupStore -> MediaEngine.Api.Services.Backups.ConfiguredTuvimaCloudBackupStore
+Singleton MediaEngine.Api.Services.Backups.ITuvimaPlanFeatures -> MediaEngine.Api.Services.Backups.StandInTuvimaPlanFeatures
+Singleton MediaEngine.Api.Services.Backups.TuvimaCloudBackupConfigurationProvider -> MediaEngine.Api.Services.Backups.TuvimaCloudBackupConfigurationProvider
+Singleton MediaEngine.Api.Services.Backups.TuvimaCloudBackupManager -> MediaEngine.Api.Services.Backups.TuvimaCloudBackupManager
 Singleton MediaEngine.Api.Services.BatchEdit.ILibraryBatchEditService -> MediaEngine.Api.Services.BatchEdit.LibraryBatchEditService
 Scoped    MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService -> MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService
 Singleton MediaEngine.Api.Services.Canonical.CanonicalCandidateBuilder -> MediaEngine.Api.Services.Canonical.CanonicalCandidateBuilder

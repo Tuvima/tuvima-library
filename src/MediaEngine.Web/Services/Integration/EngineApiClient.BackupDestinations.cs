@@ -28,4 +28,19 @@ public sealed partial class EngineApiClient
 
     public Task<ScheduleRestoreResultDto?> RestoreFromDestinationAsync(RestoreFromDestinationRequest request, CancellationToken ct = default) =>
         PostAsync<RestoreFromDestinationRequest, ScheduleRestoreResultDto>("POST /backup/restore-from-destination", "/backup/restore-from-destination", request, ct: ct);
+
+    public Task<TuvimaCloudBackupStatusResponse?> GetTuvimaCloudBackupAsync(CancellationToken ct = default) =>
+        GetAsync<TuvimaCloudBackupStatusResponse>("GET /backup/cloud", "/backup/cloud", ct: ct);
+
+    public Task<TuvimaCloudBackupStatusResponse?> SetTuvimaCloudBackupEnabledAsync(bool enabled, CancellationToken ct = default) =>
+        PutAsync<SetTuvimaCloudBackupEnabledRequest, TuvimaCloudBackupStatusResponse>("PUT /backup/cloud/enabled", "/backup/cloud/enabled", new SetTuvimaCloudBackupEnabledRequest { Enabled = enabled }, ct: ct);
+
+    public Task<TuvimaCloudBackupStatusResponse?> SetTuvimaCloudBackupPassphraseAsync(SetTuvimaCloudPassphraseRequest request, CancellationToken ct = default) =>
+        PutAsync<SetTuvimaCloudPassphraseRequest, TuvimaCloudBackupStatusResponse>("PUT /backup/cloud/passphrase", "/backup/cloud/passphrase", request, ct: ct);
+
+    public Task<TuvimaCloudPassphraseStrengthResponse?> CheckTuvimaCloudBackupPassphraseAsync(string passphrase, CancellationToken ct = default) =>
+        PostAsync<TuvimaCloudPassphraseStrengthRequest, TuvimaCloudPassphraseStrengthResponse>("POST /backup/cloud/passphrase-strength", "/backup/cloud/passphrase-strength", new TuvimaCloudPassphraseStrengthRequest { Passphrase = passphrase }, ct: ct);
+
+    public Task<BackupRunResponse?> RunTuvimaCloudBackupNowAsync(CancellationToken ct = default) =>
+        PostAsync<object, BackupRunResponse>("POST /backup/cloud/run", "/backup/cloud/run", new { }, ct: ct);
 }
