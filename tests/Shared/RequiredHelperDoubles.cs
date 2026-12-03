@@ -36,6 +36,13 @@ internal static class EmptyDataStore
     }
 }
 
+/// <summary>Live updates go nowhere: a save or a sweep under test announces itself to nobody.</summary>
+internal sealed class SilentLiveUpdates : IEventPublisher
+{
+    public Task PublishAsync<TPayload>(string eventName, TPayload payload, CancellationToken ct = default) where TPayload : notnull =>
+        Task.CompletedTask;
+}
+
 /// <summary>FFmpeg is not installed: nothing can be probed or run.</summary>
 internal sealed class NotInstalledFfmpeg : IFFmpegService
 {

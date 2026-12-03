@@ -42,7 +42,7 @@ public sealed class TvShowArtworkChoiceTests : IDisposable
             new ItemCanonicalRepository(_database, NullLogger<ItemCanonicalRepository>.Instance),
             new SystemActivityRepository(_database),
             new ArtworkCanonicalSync(_canonicals, _entityAssets));
-        _service = new EditSessionService([handler], NullLogger<EditSessionService>.Instance);
+        _service = new EditSessionService([handler], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
     }
 
     public void Dispose()

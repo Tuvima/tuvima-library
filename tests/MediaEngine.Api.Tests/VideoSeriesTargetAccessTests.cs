@@ -95,7 +95,7 @@ public sealed class VideoSeriesTargetAccessTests : IDisposable
         var theirs = AddSeries(_theirs);
         var video = Guid.NewGuid();
         var handler = new RecordingSeriesHandler();
-        var service = new EditSessionService([handler], NullLogger<EditSessionService>.Instance);
+        var service = new EditSessionService([handler], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
         using var scope = _services.CreateScope();
         var (http, resources) = Caller(scope);
         List<EditSessionChange> refusedChanges = [new() { Id = "c1", Kind = EditSessionChangeKinds.VideoSeries, EntityId = video, TargetId = theirs.ToString() }];
