@@ -36,6 +36,8 @@
         "automatic_router_configuration": { "type": "boolean" },
         "external_port": { "type": ["integer", "null"], "minimum": 1, "maximum": 65535 },
         "tls_termination_port": { "type": ["integer", "null"], "minimum": 1, "maximum": 65535 },
+        "built_in_https": { "type": "boolean" },
+        "https_port": { "type": ["integer", "null"], "minimum": 1, "maximum": 65535 },
         "public_hostname": { "type": ["string", "null"] },
         "proxy_port": { "type": ["integer", "null"], "minimum": 1, "maximum": 65535 },
         "trusted_proxies": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },

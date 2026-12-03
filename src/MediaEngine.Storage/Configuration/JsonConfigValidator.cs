@@ -156,6 +156,16 @@ public static class JsonConfigValidator
             errors.Add("remote.proxy_port must differ from local.port.");
         }
 
+        if (settings.Remote.HttpsPort is < 1 or > 65535)
+        {
+            errors.Add("remote.https_port must be between 1 and 65535 when provided.");
+        }
+        else if (settings.Remote.HttpsPort is { } httpsPort
+            && (httpsPort == settings.Local.Port || httpsPort == settings.Remote.ProxyPort))
+        {
+            errors.Add("remote.https_port must differ from local.port and remote.proxy_port.");
+        }
+
         var allowedHostnames = settings.Local.AllowedHostnames ?? [];
         if (allowedHostnames.Count > 32)
         {

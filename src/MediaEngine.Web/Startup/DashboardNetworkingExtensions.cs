@@ -3,6 +3,7 @@ using MediaEngine.Web.Services.Configuration;
 using MediaEngine.Web.Services.Integration;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using MediaEngine.Domain.Services.ServerCertificates;
 
 namespace MediaEngine.Web.Startup;
 
@@ -49,7 +50,26 @@ public static class DashboardNetworkingExtensions
         var proxyUrl = proxyPort is int proxyPortValue ? ProxyPortConfiguration.BindUrl(networkSettings.Remote, proxyPortValue) : null;
         // The Dashboard listens on the home network by default; Settings > Network "Reach from other devices" off keeps it on
         // this computer (takes effect on restart). The Engine itself always stays local.
-        if (DashboardBinding.Resolve(networkSettings, explicitUrls, proxyUrl, proxyPort, ContainerGateway.IsContainer()) is { } dashboardUrls)
+        // Built-in HTTPS (router door): only when the owner turned it on. The certificate is read from the protected key folder
+        // the Engine writes to, and a replaced certificate is picked up without a restart.
+        int? securePort = null;
+        string? secureUrl = null;
+        if (networkSettings.Remote.BuiltInHttps)
+        {
+            securePort = networkSettings.Remote.EffectiveHttpsPort;
+            if (securePort == networkSettings.Local.Port || securePort == proxyPort)
+            {
+                throw new InvalidOperationException("remote.https_port must differ from local.port and remote.proxy_port.");
+            }
+
+            secureUrl = $"https://{DashboardBinding.AllInterfaces}:{securePort}";
+            var certificates = new ServerCertificateProvider(new ServerCertificateStore(Path.Combine(dataProtectionDir, "server-certificate")));
+            collection.AddSingleton(certificates);
+            builder.WebHost.ConfigureKestrel(kestrel => kestrel.ConfigureHttpsDefaults(https =>
+                SecureConnectionConfiguration.Apply(https, certificates)));
+        }
+
+        if (DashboardBinding.Resolve(networkSettings, explicitUrls, proxyUrl, proxyPort, ContainerGateway.IsContainer(), secureUrl) is { } dashboardUrls)
         {
             builder.WebHost.UseUrls(dashboardUrls);
         }
@@ -60,7 +80,8 @@ public static class DashboardNetworkingExtensions
             dashboardConfig.LoadCore().Auth.TrustedLocalNetworks,
             networkSettings.Remote.TrustedProxies,
             networkSettings.Remote.TrustedProxyNetworks,
-            ContainerGateway.Detect()));
+            ContainerGateway.Detect(),
+            securePort));
         // Windows only: the one question that opens the Dashboard port to home (Private) networks. A no-op on every other system.
         if (OperatingSystem.IsWindows())
         {
