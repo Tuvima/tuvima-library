@@ -2,6 +2,7 @@ package com.tuvima.library.tv
 
 import android.app.Application
 import android.os.Build
+import com.tuvima.library.core.DeviceAudio
 import com.tuvima.library.core.ClientCapabilities
 import com.tuvima.library.core.NetworkChangeWatcher
 import com.tuvima.library.core.PreferencesServerAddressStore
@@ -14,6 +15,9 @@ import kotlinx.coroutines.SupervisorJob
 class TuvimaTvApplication : Application() {
     var client: TuvimaClient? = null
         private set
+
+    /** Row density and Reduce animation, kept on this television only. */
+    val displayStore: TvDisplayStore by lazy { TvDisplayStore(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -35,7 +39,7 @@ class TuvimaTvApplication : Application() {
             capabilities = ClientCapabilities(
                 containers = listOf("mp4", "mpegts"),
                 videoCodecs = listOf("h264", "hevc", "vp9", "av1"),
-                audioCodecs = listOf("aac", "ac3", "eac3", "opus"),
+                audioCodecs = DeviceAudio.playable(this, listOf("aac", "ac3", "eac3", "opus")),
                 maxWidth = 3840,
                 maxHeight = 2160,
                 maxAudioChannels = 8,

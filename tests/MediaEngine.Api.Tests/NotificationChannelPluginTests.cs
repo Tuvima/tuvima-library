@@ -1,6 +1,6 @@
 using System.Text.Json;
 using MediaEngine.Api.Services.Notifications;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage;

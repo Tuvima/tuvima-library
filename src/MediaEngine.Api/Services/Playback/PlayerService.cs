@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using Dapper;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -31,7 +31,7 @@ public sealed class PlayerService
     private readonly PlayerCatalogueScope _scope;
     private readonly PlaybackTelemetryLifecycleService _telemetry;
     private readonly PlayerDeviceStateRepository _deviceStates;
-    private readonly ConcurrentDictionary<Guid, PlaybackConnectionContextDto> _connectionContexts = new();
+    private readonly ConcurrentDictionary<(Guid ProfileId, string DeviceId), PlaybackConnectionContextDto> _connectionContexts = new();
 
     public PlayerService(
         PlayerSessionRepository sessions,
@@ -187,9 +187,29 @@ public sealed class PlayerService
             ?? EmptyState(profileId, NormalizeDeviceId(request.DeviceId), NormalizeClient(request.Client));
         state = await _scope.FilterStateAsync(state, ct);
 
+        // A player that is closing names the film it showed: it stops counting as a viewer of that film, even when its place in the
+        // queue is gone. The one exception is that same film being on the shared player while the stop is for something gone: another
+        // device (or a newer start) is on the film then, perhaps paused, and its conversion must stay (issue 1477).
+        if (command == PlayerCommands.Stop && request.AssetId is { } closedAsset)
+        {
+            await _scope.RequireAssetAsync(closedAsset, ct);
+            if (ClosingPlayerLeavesItsFilm(state, request))
+            {
+                _telemetry.NotePlayerClosed(profileId, closedAsset);
+            }
+        }
+
         if (request.QueueItemId.HasValue && !state.Queue.Any(item => item.QueueItemId == request.QueueItemId))
         {
             throw new PlayerResourceDeniedException();
+        }
+
+        // A player that closes says which item it was showing. If that is no longer the item playing, or another device holds the shared
+        // player by now, the stop is for something already gone and must not end what the other device is watching (issue 1477).
+
+        if (command == PlayerCommands.Stop && StopIsForSomethingGone(state, request))
+        {
+            return await GetStateAsync(profileId, request.DeviceId, request.Client, ct);
         }
 
         switch (command)
@@ -339,7 +359,7 @@ public sealed class PlayerService
 
         if (heartbeat.Connection is not null)
         {
-            _connectionContexts[profileId] = NormalizeConnection(heartbeat.Connection);
+            _connectionContexts[(profileId, deviceId)] = NormalizeConnection(heartbeat.Connection);
         }
         var trustedPlayerSessionId = activeSession?.SessionId ?? Guid.NewGuid();
         await _sessions.EnsureSessionAsync(profileId, trustedPlayerSessionId, deviceId, client, ct);
@@ -705,95 +725,7 @@ public sealed class PlayerService
 
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        var row = conn.QueryFirstOrDefault<PlayableWorkRow>("""
-            SELECT w.id AS WorkId,
-                   ma.id AS AssetId,
-                   w.collection_id AS CollectionId,
-                   w.media_type AS MediaType,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key = 'title' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'title' THEN acv.value END),
-                       'Untitled media'
-                   ) AS Title,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key = 'subtitle' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'subtitle' THEN acv.value END)
-                   ) AS Subtitle,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key = 'album' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'album' THEN acv.value END),
-                       MAX(CASE WHEN wcv.key = 'series' THEN wcv.value END)
-                   ) AS Album,
-                   COALESCE(
-                       (SELECT value FROM canonical_value_arrays WHERE entity_id = w.id AND key IN ('author', 'creator') ORDER BY ordinal LIMIT 1),
-                       (SELECT value FROM canonical_value_arrays WHERE entity_id = ma.id AND key IN ('author', 'creator') ORDER BY ordinal LIMIT 1)
-                   ) AS Author,
-                   COALESCE(
-                       (SELECT value FROM canonical_value_arrays WHERE entity_id = w.id AND key IN ('album_artist', 'artist', 'performer') ORDER BY ordinal LIMIT 1),
-                       (SELECT value FROM canonical_value_arrays WHERE entity_id = ma.id AND key IN ('album_artist', 'artist', 'performer') ORDER BY ordinal LIMIT 1)
-                   ) AS Artist,
-                   COALESCE(
-                       (SELECT value FROM canonical_value_arrays WHERE entity_id = w.id AND key = 'narrator' ORDER BY ordinal LIMIT 1),
-                       (SELECT value FROM canonical_value_arrays WHERE entity_id = ma.id AND key = 'narrator' ORDER BY ordinal LIMIT 1)
-                   ) AS Narrator,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key = 'series' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'series' THEN acv.value END)
-                   ) AS Series,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key IN ('year', 'release_year', 'premiere_year') THEN wcv.value END),
-                       MAX(CASE WHEN acv.key IN ('year', 'release_year', 'premiere_year') THEN acv.value END)
-                   ) AS Year,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key IN ('content_rating', 'certification', 'rating_classification') THEN wcv.value END),
-                       MAX(CASE WHEN acv.key IN ('content_rating', 'certification', 'rating_classification') THEN acv.value END)
-                   ) AS ContentRating,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key = 'season_number' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'season_number' THEN acv.value END)
-                   ) AS SeasonNumber,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key = 'episode_number' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'episode_number' THEN acv.value END)
-                   ) AS EpisodeNumber,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key = 'episode_title' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'episode_title' THEN acv.value END),
-                       MAX(CASE WHEN wcv.key = 'title' THEN wcv.value END)
-                   ) AS EpisodeTitle,
-                   COALESCE(
-                       MAX(CASE WHEN acv.key IN ('quality', 'video_quality', 'resolution', 'video_resolution_label') THEN acv.value END),
-                       MAX(CASE WHEN wcv.key IN ('quality', 'video_quality', 'resolution', 'video_resolution_label') THEN wcv.value END)
-                   ) AS Quality,
-                   COALESCE(
-                       MAX(CASE WHEN wcv.key = 'duration' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'duration' THEN acv.value END),
-                       MAX(CASE WHEN wcv.key = 'runtime' THEN wcv.value END),
-                       MAX(CASE WHEN acv.key = 'runtime' THEN acv.value END)
-                   ) AS Duration,
-                   (SELECT c.start_seconds FROM media_asset_coverage c
-                    WHERE c.asset_id = ma.id AND c.work_id = w.id) AS CoverageStartSeconds,
-                   (SELECT us.progress_pct FROM user_states us
-                    WHERE us.asset_id = ma.id AND us.user_id = @profileId) AS FileProgressPct,
-                   (SELECT CAST(json_extract(us.extended_properties, '$.position_seconds') AS REAL) FROM user_states us
-                    WHERE us.asset_id = ma.id AND us.user_id = @profileId) AS FilePositionSeconds
-            FROM works w
-            INNER JOIN work_owned_assets woa ON woa.work_id = w.id
-            INNER JOIN media_assets ma ON ma.id = woa.asset_id
-            LEFT JOIN canonical_values wcv ON wcv.entity_id = w.id
-            -- A covered episode shares the host file; its identity comes from its own work, never the file's.
-            LEFT JOIN canonical_values acv ON acv.entity_id = ma.id
-                AND (woa.is_covered = 0
-                     OR acv.key NOT IN ('title', 'subtitle', 'episode_title', 'episode_number', 'season_number'))
-            WHERE w.id = @workId
-              AND ma.id = @allowedAsset
-              AND LOWER(REPLACE(w.media_type, ' ', '')) IN
-                  ('music', 'audiobooks', 'audiobook', 'audio', 'movie', 'movies', 'film', 'films',
-                   'tv', 'television', 'tvepisode', 'episode')
-            GROUP BY w.id, ma.id
-            ORDER BY ma.presented_at IS NULL, ma.presented_at DESC, ma.file_path_root
-            LIMIT 1;
-            """, new { workId, allowedAsset, profileId });
+        var row = PlayerPlayableWorkReadRepository.QueryPlayableWork(conn, workId, allowedAsset.Value, profileId);
 
         if (row is null)
         {
@@ -848,7 +780,7 @@ public sealed class PlayerService
     private async Task<PlayerStateDto> EnrichStateAsync(PlayerStateDto state, CancellationToken ct)
     {
         state = await _scope.FilterStateAsync(state, ct);
-        var connection = _connectionContexts.GetValueOrDefault(state.ProfileId) ?? new PlaybackConnectionContextDto();
+        var connection = _connectionContexts.GetValueOrDefault((state.ProfileId, NormalizeDeviceId(state.DeviceId))) ?? new PlaybackConnectionContextDto();
         var current = state.CurrentItem;
         if (current?.AssetId is null)
         {
@@ -860,7 +792,7 @@ public sealed class PlayerService
             };
         }
 
-        var manifest = await _playback.BuildManifestAsync(current.AssetId.Value, state.Client, state.ProfileId, ct, connection);
+        var manifest = await _playback.BuildManifestAsync(current.AssetId.Value, state.Client, state.ProfileId, ct, connection, describeOnly: true);
         if (manifest is null)
         {
             return state with { Capabilities = GetCapabilities(), Connection = connection };
@@ -982,17 +914,25 @@ public sealed class PlayerService
             }
         }
 
-        await _userStates.SaveAsync(new UserState
+        try
         {
-            Revision = prior?.Revision ?? 0,
-            UserId = profileId,
-            AssetId = assetId,
-            ContentHash = asset.ContentHash,
-            ProgressPct = Math.Clamp(progressPct, 0, 100),
-            LastAccessed = savedAt,
-            ExtendedProperties = extended,
-            HistorySessionKey = historySessionKey,
-        }, ct);
+            await _userStates.SaveAsync(new UserState
+            {
+                Revision = prior?.Revision ?? 0,
+                UserId = profileId,
+                AssetId = assetId,
+                ContentHash = asset.ContentHash,
+                ProgressPct = Math.Clamp(progressPct, 0, 100),
+                LastAccessed = savedAt,
+                ExtendedProperties = extended,
+                HistorySessionKey = historySessionKey,
+            }, ct);
+        }
+        catch (StateRevisionConflictException)
+        {
+            // The same profile is playing this title somewhere else (another tab or device) and saved its place in the same moment. That
+            // save stands; this player's next report, a few seconds on, saves again. It is not an error for the person watching (issue 1477).
+        }
     }
 
     private static bool ShouldPreservePriorResume(
@@ -1316,6 +1256,24 @@ public sealed class PlayerService
         return deleted;
     }
 
+    /// <summary>
+    /// A stop that names the item its player was showing is ignored when that item is no longer the one playing, or when another device
+    /// holds the shared player. A stop that names no item (a remote control) always applies.
+    /// </summary>
+    internal static bool StopIsForSomethingGone(PlayerStateDto state, PlayerCommandRequestDto request) =>
+        (request.QueueItemId is not null || request.AssetId is not null) &&
+        ((request.QueueItemId is { } closing && state.CurrentItem?.QueueItemId != closing) ||
+         (request.AssetId is { } closingAsset && state.CurrentItem?.AssetId != closingAsset) ||
+         !string.Equals(state.DeviceId, NormalizeDeviceId(request.DeviceId), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// A closing player that names its film stops counting as that film's viewer, unless another device holds the shared player on that
+    /// very film: that device is the viewer then (it may be paused and silent), so the film's conversions stay.
+    /// </summary>
+    internal static bool ClosingPlayerLeavesItsFilm(PlayerStateDto state, PlayerCommandRequestDto request) =>
+        !(request.AssetId is { } closing && state.CurrentItem?.AssetId == closing &&
+          !string.Equals(state.DeviceId, NormalizeDeviceId(request.DeviceId), StringComparison.OrdinalIgnoreCase));
+
     private static string NormalizeDeviceId(string? deviceId) =>
         string.IsNullOrWhiteSpace(deviceId) ? "web" : deviceId.Trim();
 
@@ -1405,7 +1363,7 @@ public sealed class PlayerService
 
         try
         {
-            var manifest = await _playback.BuildManifestAsync(assetId, "web", profileId, ct);
+            var manifest = await _playback.BuildManifestAsync(assetId, "web", profileId, ct, describeOnly: true);
             if (manifest is null)
             {
                 return item;
@@ -1523,30 +1481,5 @@ public sealed class PlayerService
         }
 
         return null;
-    }
-
-    private sealed record PlayableWorkRow
-    {
-        public Guid WorkId { get; init; }
-        public Guid? AssetId { get; init; }
-        public Guid? CollectionId { get; init; }
-        public string MediaType { get; init; } = string.Empty;
-        public string Title { get; init; } = string.Empty;
-        public string? Subtitle { get; init; }
-        public string? Album { get; init; }
-        public string? Author { get; init; }
-        public string? Artist { get; init; }
-        public string? Narrator { get; init; }
-        public string? Series { get; init; }
-        public string? Year { get; init; }
-        public string? ContentRating { get; init; }
-        public string? SeasonNumber { get; init; }
-        public string? EpisodeNumber { get; init; }
-        public string? EpisodeTitle { get; init; }
-        public string? Quality { get; init; }
-        public string? Duration { get; init; }
-        public double? CoverageStartSeconds { get; init; }
-        public double? FileProgressPct { get; init; }
-        public double? FilePositionSeconds { get; init; }
     }
 }

@@ -1,5 +1,5 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Plugins;
 
 namespace MediaEngine.Api.Tests;
@@ -327,11 +327,11 @@ public sealed class PluginEventDispatcherTests : IDisposable
     public void AnEventTypeAddedToTheLibrarysOneList_IsKnownToPluginSubscriptions()
     {
         // Webhooks and plugin subscriptions read the same registry, so there is only one list to extend.
-        var registry = new MediaEngine.Api.Services.Events.ApplicationEventRegistry(new MediaEngine.Domain.Authorization.PermissionRegistry());
+        var registry = new MediaEngine.Application.Events.ApplicationEventRegistry(new MediaEngine.Domain.Authorization.PermissionRegistry());
         Assert.All(registry.GetAll(), definition =>
-            Assert.True(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsKnownType(definition.EventType)));
-        Assert.True(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsWatchActivity("playback.completed"));
-        Assert.False(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsWatchActivity("library.item_added"));
+            Assert.True(MediaEngine.Application.Events.ApplicationEventRegistry.IsKnownType(definition.EventType)));
+        Assert.True(MediaEngine.Application.Events.ApplicationEventRegistry.IsWatchActivity("playback.completed"));
+        Assert.False(MediaEngine.Application.Events.ApplicationEventRegistry.IsWatchActivity("library.item_added"));
     }
 
     [Fact]

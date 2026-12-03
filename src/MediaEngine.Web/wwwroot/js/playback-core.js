@@ -169,6 +169,45 @@ window.listenPlayback = (function () {
             });
         });
 
+        function isOwnCaptionKey(key) {
+            return typeof key === 'string' && (key.indexOf('manifest:') === 0 || key.indexOf('managed:') === 0);
+        }
+
+        // The own row a stream track duplicates: the one with the same name and language, else the next one of the same language not yet taken.
+        function ownCaptionTwin(own, claimed, label, language) {
+            // A subtitle the viewer saved or found is never in the stream, so a stream copy is never folded into one.
+            var free = own.filter(function (choice) { return !claimed.has(choice) && choice.key.indexOf('managed:') !== 0; });
+            var unknown = function (code) { return code.length === 0 || code === 'und'; };
+            var languagesOf = function (choice) { return [String(choice.language || '').toLocaleLowerCase(), String(language || '').toLocaleLowerCase()]; };
+            var sameLanguage = function (choice) {
+                var pair = languagesOf(choice);
+                return !unknown(pair[0]) && !unknown(pair[1]) && (pair[0] === pair[1] || pair[0].indexOf(pair[1]) === 0 || pair[1].indexOf(pair[0]) === 0);
+            };
+            var sameName = function (choice) {
+                var pair = languagesOf(choice);
+                return choice.label.toLocaleLowerCase() === String(label).toLocaleLowerCase() && (unknown(pair[0]) || unknown(pair[1]) || sameLanguage(choice));
+            };
+            return free.find(sameName) || free.find(sameLanguage) || null;
+        }
+
+        // The file's own subtitles (manifest: and managed: rows, drawn as <track> elements) are the one list. The converted stream carries a
+        // second copy of each of them (its own text tracks, and the hls.js renditions), named differently ("English" for "English · SDH"), so they
+        // never matched by name and every subtitle was listed twice. A stream copy is folded into the own row it duplicates (by name, then by
+        // language and order) and hands over its "showing" state; a stream track with no own counterpart is still listed.
+        var own = choices.filter(function (choice) { return isOwnCaptionKey(choice.key); });
+        var nativeClaimed = new Set();
+        var hlsClaimed = new Set();
+        if (own.length > 0) {
+            choices = choices.filter(function (choice) {
+                if (choice.key.indexOf('browser:') !== 0) return true;
+                var twin = ownCaptionTwin(own, nativeClaimed, choice.label, choice.language);
+                if (!twin) return true;
+                nativeClaimed.add(twin);
+                twin.selected = twin.selected || choice.selected;
+                return false;
+            });
+        }
+
         var hls = element._tuvimaHls;
         Array.from(hls?.subtitleTracks || []).forEach(function (track, index) {
             var label = track.name || track.label || track.lang || track.language || ('Subtitle ' + (index + 1));
@@ -183,7 +222,18 @@ window.listenPlayback = (function () {
             if (existing) {
                 existing.selected = existing.selected || selected;
                 existing.hlsIndex = index;
-            } else choices.push({ key: 'hls:' + index, label: String(label), language: String(language), selected: selected, hlsIndex: index });
+                if (isOwnCaptionKey(existing.key)) hlsClaimed.add(existing);
+                return;
+            }
+            var twin = ownCaptionTwin(own, hlsClaimed, String(label), String(language));
+            if (twin) {
+                hlsClaimed.add(twin);
+                twin.selected = twin.selected || selected;
+                // A saved or found subtitle stays selected through its own <track>; only the file's own streams are shown through the stream.
+                if (!twin.key.startsWith('managed:') && !Number.isInteger(twin.hlsIndex)) twin.hlsIndex = index;
+                return;
+            }
+            choices.push({ key: 'hls:' + index, label: String(label), language: String(language), selected: selected, hlsIndex: index });
         });
         return choices;
     }

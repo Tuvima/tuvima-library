@@ -1,7 +1,7 @@
 using Dapper;
 using MediaEngine.AI.Configuration;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Taste;
+using MediaEngine.Application.Taste;
 using MediaEngine.Contracts.Taste;
 using MediaEngine.Domain.Activity;
 using MediaEngine.Domain.Authorization;

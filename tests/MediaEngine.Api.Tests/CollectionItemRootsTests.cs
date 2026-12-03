@@ -4,11 +4,11 @@ using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
 using Dapper;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -809,6 +809,7 @@ public sealed class CollectionItemRootsTests : IDisposable
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         RegisterUnusedRouteServices(builder.Services);
+        CollectionSurfaceSource.RegisterServices(builder.Services);
         builder.Services.AddAuthentication("test")
             .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>("test", _ => { });
         builder.Services.AddAuthorization(options =>
@@ -834,7 +835,7 @@ public sealed class CollectionItemRootsTests : IDisposable
         builder.Services.AddSingleton<IRawDisplayProjectionReadService, LiveProjection>();
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IVaultLibraryRepository>(new FixedVaultLibraries());
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IHouseholdLibraryAccessRepository, TestLibraryVisibility.NoHouseholdLibraries>();
-        builder.Services.AddSingleton<MediaEngine.Api.Security.LibraryVisibilityRule>();
+        builder.Services.AddSingleton<MediaEngine.Application.Security.LibraryVisibilityRule>();
         builder.Services.AddScoped<AuthorizedDisplayProjectionReadService>();
         builder.Services.AddScoped<IDisplayProjectionReadService>(provider =>
             provider.GetRequiredService<AuthorizedDisplayProjectionReadService>());

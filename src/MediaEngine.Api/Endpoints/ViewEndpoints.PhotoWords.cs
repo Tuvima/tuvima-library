@@ -1,8 +1,10 @@
-using MediaEngine.Api.Services.LocalAssets.Ocr;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using static MediaEngine.Api.Http.ViewOutcomeResults;
 
 namespace MediaEngine.Api.Endpoints;
 

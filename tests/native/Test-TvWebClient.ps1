@@ -9,7 +9,7 @@ $client = Join-Path $repoRoot 'clients/tv-web'
 $fixtures = Join-Path $repoRoot 'tests/fixtures/native-client-v1'
 
 $required = @(
-    'index.html', 'app.js', 'api.js', 'universe.js', 'nav.js', 'find-another.js', 'player-logic.js', 'player.js', 'styles.css', 'README.md',
+    'index.html', 'app.js', 'api.js', 'tv-rules.js', 'perf.js', 'universe.js', 'nav.js', 'find-another.js', 'player-logic.js', 'player.js', 'styles.css', 'README.md',
     'vendor/hls.min.js', 'vendor/LICENSE-hls.js.txt', 'assets/tuvima-icon.svg', 'assets/tuvima-logo-dark.svg'
 )
 foreach ($relative in $required) {
@@ -50,7 +50,7 @@ foreach ($forbidden in @('sessionStorage', 'document.cookie', 'indexedDB', 'inne
 # 4. index.html loads the scripts in order, as classic scripts (so it also runs from file:// in a packaged app).
 $html = Get-Content -LiteralPath (Join-Path $client 'index.html') -Raw
 $last = -1
-foreach ($name in @('api.js', 'universe.js', 'nav.js', 'find-another.js', 'player-logic.js', 'player.js', 'app.js')) {
+foreach ($name in @('api.js', 'tv-rules.js', 'perf.js', 'universe.js', 'nav.js', 'find-another.js', 'player-logic.js', 'player.js', 'app.js')) {
     $at = $html.IndexOf("src=`"$name`"", [StringComparison]::Ordinal)
     if ($at -lt 0) { throw "index.html does not load $name." }
     if ($at -lt $last) { throw "index.html must load $name after the previous script." }
@@ -144,7 +144,7 @@ foreach ($behavior in @('function keyEffect(', 'function transportFor(', 'functi
 if ($ownText -notmatch 'width:\s*calc\(700 \* var\(--px\)\)') { throw 'styles.css must keep the 700 px side panel of the approved TV player layout.' }
 
 # 8. Behaviour checks for the API layer, remote input, the Universe page and the player logic.
-foreach ($test in @('tv-web-api.test.js', 'tv-web-input.test.js', 'tv-web-universe.test.js', 'tv-web-player.test.js')) {
+foreach ($test in @('tv-web-api.test.js', 'tv-web-input.test.js', 'tv-web-universe.test.js', 'tv-web-player.test.js', 'tv-web-rules.test.js', 'tv-web-remote.test.js', 'tv-web-app.test.js', 'tv-web-perf.test.js')) {
     $path = Join-Path $PSScriptRoot $test
     if (-not (Test-Path -LiteralPath $path)) { throw "Missing $test." }
     & node $path
@@ -185,7 +185,7 @@ foreach ($key in @('MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'Me
 }
 # The staged package must carry every script index.html loads.
 $tizenPackage = Get-Content -LiteralPath (Join-Path $tizen 'package.ps1') -Raw
-foreach ($name in @('api.js', 'universe.js', 'nav.js', 'find-another.js', 'player-logic.js', 'player.js', 'app.js', 'styles.css')) {
+foreach ($name in @('api.js', 'tv-rules.js', 'perf.js', 'universe.js', 'nav.js', 'find-another.js', 'player-logic.js', 'player.js', 'app.js', 'styles.css')) {
     if (-not $tizenPackage.Contains("'$name'", [StringComparison]::Ordinal)) { throw "Tizen package.ps1 does not stage $name." }
 }
 $tizenText = $configText + "`n" + $keyText + "`n" + (Get-Content -LiteralPath (Join-Path $tizen 'package.ps1') -Raw)

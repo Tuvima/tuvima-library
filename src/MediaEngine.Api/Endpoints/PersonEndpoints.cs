@@ -1,11 +1,9 @@
 using System.Text.Json;
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Artwork;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.Metadata;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.Collections;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Metadata;

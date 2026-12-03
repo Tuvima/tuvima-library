@@ -1,0 +1,52 @@
+/* One column of plain cards in the same look as the Home "Now playing" card; each card has the message or digest and a bare close button. */
+.home-extras {
+    display: grid;
+    gap: var(--tl-space-3);
+    margin: 0 var(--tl-space-4) var(--tl-space-4);
+}
+
+.home-extras__card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--tl-space-3);
+    padding: var(--tl-space-3);
+    border-radius: var(--tl-radius-lg, var(--tl-radius-md));
+    background: var(--tl-bg-surface-raised);
+}
+
+.home-extras__copy {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.home-extras__copy p,
+.home-extras__lines {
+    margin: 0;
+}
+
+.home-extras__eyebrow {
+    font-size: var(--tl-type-overline-size);
+    font-weight: var(--tl-type-overline-weight);
+    color: var(--tl-text-muted);
+}
+
+.home-extras__range,
+.home-extras__added {
+    font-size: var(--tl-type-secondary-size);
+    color: var(--tl-text-secondary);
+}
+
+.home-extras__body {
+    color: var(--tl-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.home-extras__lines {
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 2px;
+    color: var(--tl-text-primary);
+}

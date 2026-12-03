@@ -82,7 +82,8 @@ internal static class IngestionEngineFactory
         IFileMoveInProgress? moveInProgress = null,
         UnmatchedFileMarker? unmatchedMarker = null,
         IItemExtrasScanner? extrasScanner = null,
-        IIdentificationSourceGate? identificationGate = null)
+        IIdentificationSourceGate? identificationGate = null,
+        IVideoVersionFileObserver? videoVersionObserver = null)
     {
         var emptyStore = EmptyDataStore.Connection;
         var monitor = optionsMonitor ?? new OptionsMonitorStub<IngestionOptions>(options.Value);
@@ -107,7 +108,7 @@ internal static class IngestionEngineFactory
             hasher, assetRepo, hashStageDependencies, writeBackStageDependencies, moveInProgress ?? new NoFileMovesInProgress(), ops, logger);
         var importRouting = new ImportFolderRouting(resolver, importFolderService, filer, mutationGate, vaultHook, fileMaintenance, ops, logger);
         var folders = new WatchedFolderSet(watcher, importFolderService, monitor, options, state, lifetime, logger);
-        var scanFilter = new IngestionScanFilter(excludedFileFilter ?? new NothingExcluded(), identificationGate ?? new NothingHeldBack(), importFolderService, logger);
+        var scanFilter = new IngestionScanFilter(excludedFileFilter ?? new NothingExcluded(), identificationGate ?? new NothingHeldBack(), importFolderService, logger, videoVersionObserver ?? new NoVideoVersionFileObserver());
         var eventIntake = new IngestionEventIntake(extras, options, logger, debounce, scanFilter, ops, fileMaintenance, state, lifetime, resolver);
         var scanner = new FolderScanner(
             debounce, scanFilter, importFolderService, filer, options, logger, assetRepo, guard, ops, fileMaintenance, folders, state, eventIntake, lifetime);

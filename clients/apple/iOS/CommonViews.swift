@@ -154,7 +154,8 @@ struct PosterTile: View {
                             subtitle: card.subtitle,
                             artworkPath: card.artworkPath,
                             entityType: detailEntityType(forMediaType: card.mediaType),
-                            showID: nil
+                            showID: nil,
+                            workID: card.workId
                         ),
                         compact: true
                     )

@@ -1,6 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -51,7 +52,7 @@ public static class UniverseAppearanceEndpoints
 
         if (entityQid is not null)
         {
-            var profile = await CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var byEntity = await appearances.GetForEntityAsync(qid, entityQid, profile, ct, reachedWorkId);
             return byEntity is null
                 ? ApiErrors.NotFound($"Entity '{entityQid}' not found.")

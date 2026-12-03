@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Services.Libraries;
+using MediaEngine.Application.Libraries;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
@@ -566,7 +566,7 @@ public sealed class LibraryItemDeletionTests : IDisposable
         var other = _world.WriteFile(_world.Managed, "Arrival.mkv");
         var (duneId, duneAssets) = _world.AddWork("Dune", [media]);
         var (_, arrivalAssets) = _world.AddWork("Arrival", [other]);
-        var store = new MediaEngine.Api.Services.Playback.ScrubPreviewCache(_world.AssetPaths);
+        var store = new MediaEngine.Application.Playback.ScrubPreviewCache(_world.AssetPaths);
         foreach (var assetId in new[] { duneAssets[0], arrivalAssets[0] })
         {
             var staging = store.NewStagingFolder(assetId);
@@ -589,7 +589,7 @@ public sealed class LibraryItemDeletionTests : IDisposable
         var other = _world.WriteFile(_world.Managed, "Arrival.mkv");
         var (duneId, duneAssets) = _world.AddWork("Dune", [media]);
         var (_, arrivalAssets) = _world.AddWork("Arrival", [other]);
-        var cache = new MediaEngine.Api.Services.Playback.BookmarkFrameCache(_world.AssetPaths);
+        var cache = new MediaEngine.Application.Playback.BookmarkFrameCache(_world.AssetPaths);
         var duneFrame = Guid.NewGuid();
         var arrivalFrame = Guid.NewGuid();
         cache.Write(duneAssets[0], duneFrame, [0xFF, 0xD8, 0xFF, 0xD9]);

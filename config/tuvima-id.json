@@ -1,0 +1,6 @@
+{
+  "_comment": "Where this Library finds Tuvima ID (spec tuvima-id-sign-in). issuer_url: the Tuvima ID address exactly as Tuvima ID publishes it (https, ending with a slash). Leave it empty until Tuvima ID is ready: the feature then shows 'Coming soon' to administrators and the Engine sends nothing to Tuvima. client_id: the id Library is registered under on Tuvima Developers. show_owner_name: whether Tuvima ID's sign-in screens may name this server's owner. Edit and save: no rebuild or restart needed.",
+  "issuer_url": "",
+  "client_id": "tuvima-library",
+  "show_owner_name": true
+}

@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Libraries;
+using MediaEngine.Application.Libraries;
 using MediaEngine.Domain.Models;
 
 namespace MediaEngine.Api.Tests;

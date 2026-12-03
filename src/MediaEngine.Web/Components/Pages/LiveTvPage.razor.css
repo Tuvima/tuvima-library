@@ -1,0 +1,26 @@
+.live-tv-page {
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--tl-space-4, 16px);
+    align-content: start;
+    min-width: 0;
+    padding: var(--tl-space-4, 16px) var(--tl-space-4, 16px) 56px;
+    color: var(--tl-text-primary);
+}
+
+@media (min-width: 600px) {
+    .live-tv-page {
+        padding: var(--tl-space-6, 32px) clamp(24px, 2.2vw, 32px) 56px;
+    }
+}
+
+.live-tv-page__title {
+    margin: 0;
+    font-size: var(--tl-type-page-title-size);
+    font-weight: 700;
+}
+
+.live-tv-page__subtitle {
+    margin: var(--tl-space-1, 4px) 0 0;
+    color: var(--tl-text-muted);
+}

@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
@@ -8,6 +7,8 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
+using static MediaEngine.Application.Metadata.TvdbShowOrderRules;
 
 namespace MediaEngine.Api.Endpoints;
 

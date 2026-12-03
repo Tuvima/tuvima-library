@@ -1,7 +1,8 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.LocalAssets.Intake;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.LocalAssets.Intake;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using Microsoft.AspNetCore.Mvc;
 

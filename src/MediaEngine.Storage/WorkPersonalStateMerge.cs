@@ -31,6 +31,7 @@ internal static class WorkPersonalStateMerge
         "music_play_stats",
         "player_device_states",
         "player_queue_items",
+        "profile_show_playback_choices",
         "profile_work_preferences",
         // Handled by the move itself.
         "editions",
@@ -38,6 +39,8 @@ internal static class WorkPersonalStateMerge
         "works",
         // Provider data about the title that is removed with it (the surviving title keeps its own).
         "tv_episode_credits",
+        // Derived from the title's own tags, so it is removed with it; the surviving title keeps its own and the background job makes it again if it is missing.
+        "song_fingerprints",
     };
 
     /// <summary>
@@ -129,6 +132,11 @@ internal static class WorkPersonalStateMerge
         // Personal tags: the target's own row wins.
         connection.Execute(
             "UPDATE OR IGNORE profile_work_preferences SET work_id = @target WHERE work_id = @source;",
+            args, transaction);
+
+        // The language and subtitle look chosen for a show (player conveniences): the target's own choice wins, otherwise the source's moves over.
+        connection.Execute(
+            "UPDATE OR IGNORE profile_show_playback_choices SET show_id = @target WHERE show_id = @source;",
             args, transaction);
 
         // Hand-picked collections that held the title now hold the target, once.

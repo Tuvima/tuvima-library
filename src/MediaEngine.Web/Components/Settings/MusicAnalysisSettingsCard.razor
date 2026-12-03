@@ -1,0 +1,91 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Music
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* Settings > Playback > Advanced. How far the background song analysis has got, and a way to make it start over (spec
+   music-similar-songs-and-radio D3, section 5). The analysis runs on this computer, a few songs at a time and never during playback. *@
+<SettingsSectionPanel Title="@L["MusicAnalysis_Title"].Value" Description="@L["MusicAnalysis_Description"].Value">
+    @if (_loading)
+    {
+        <AppSkeleton Size="AppControlSize.Large" />
+    }
+    else if (_progress is null)
+    {
+        <AppErrorState Title="@L["MusicAnalysis_Title"].Value" Message="@L["MusicAnalysis_Failed"].Value" />
+    }
+    else
+    {
+        @if (_failure is not null)
+        {
+            <AppAlert Tone="AppUiTone.Error" ShowCloseIcon="true" CloseIconClicked="@(() => { _failure = null; })" data-music-analysis-failure>@_failure</AppAlert>
+        }
+        <p class="music-analysis__line" data-music-analysis-progress>@ProgressText</p>
+        @if (!_progress.SoundAnalysisAvailable)
+        {
+            <p class="music-analysis__note" data-music-analysis-tags-only>@L["MusicAnalysis_SoundOff"]</p>
+        }
+        <div class="music-analysis__actions">
+            <AppButton ButtonStyle="AppButtonStyle.Outlined"
+                       Label="@L["MusicAnalysis_Rebuild"].Value"
+                       Loading="@_busy"
+                       Disabled="@_busy"
+                       OnClick="RebuildAsync"
+                       data-music-analysis-rebuild="true" />
+            <span class="music-analysis__note">@L["MusicAnalysis_RebuildHelp"]</span>
+        </div>
+        @if (_rebuilt)
+        {
+            <p class="music-analysis__note" data-music-analysis-rebuilt>@L["MusicAnalysis_Rebuilt"]</p>
+        }
+    }
+</SettingsSectionPanel>
+
+@code {
+    private MusicAnalysisProgressDto? _progress;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _rebuilt;
+    private string? _failure;
+
+    private string ProgressText => _progress is null
+        ? string.Empty
+        : _progress.IsComplete || _progress.TotalSongs == 0
+            ? L["MusicAnalysis_Complete", _progress.TotalSongs.ToString("N0")].Value
+            : L["MusicRadio_Analysing", _progress.Analysed.ToString("N0"), _progress.TotalSongs.ToString("N0")].Value;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _progress = await ApiClient.GetMusicAnalysisProgressAsync();
+        _loading = false;
+    }
+
+    private async Task RebuildAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _failure = null;
+        _rebuilt = false;
+        try
+        {
+            if (await ApiClient.RebuildMusicAnalysisAsync())
+            {
+                _rebuilt = true;
+                _progress = await ApiClient.GetMusicAnalysisProgressAsync() ?? _progress;
+            }
+            else
+            {
+                _failure = L["MusicAnalysis_Failed"].Value;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

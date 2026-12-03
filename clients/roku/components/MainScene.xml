@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component name="MainScene" extends="Scene">
-    <interface><field id="launchContentId" type="string" onChange="onLaunchContent" /></interface>
+    <interface>
+        <field id="launchContentId" type="string" onChange="onLaunchContent" />
+        <field id="exitRequested" type="boolean" value="false" />
+    </interface>
     <children>
         <Rectangle width="1920" height="1080" color="#09080D" />
         <Label id="brand" translation="[80,48]" text="TUVIMA LIBRARY" color="#F6F2FF" height="56" width="800" />
@@ -26,15 +29,24 @@
                 <Button id="listenButton" text="Listen" />
                 <Button id="searchButton" text="Search" />
                 <Button id="profilesButton" text="Profiles" />
+                <Button id="settingsButton" text="Settings" />
             </ButtonGroup>
             <RowList id="libraryRows" translation="[80,220]" itemSize="[1760,330]" rowItemSize="[[260,300]]" rowItemSpacing="[[24,0]]" numRows="2" showRowLabel="true" />
-            <Label id="detailTitle" translation="[80,900]" color="#FFFFFF" width="1760" height="50" />
+            <Group id="skeleton" translation="[80,220]" visible="false" />
+            <Label id="detailTitle" translation="[80,900]" color="#FFFFFF" width="1000" height="50" />
             <Label id="detailText" translation="[80,958]" color="#CFC3F8" width="1760" height="70" numLines="2" wrap="true" />
+            <Label id="rowHint" translation="[1100,900]" color="#CFC3F8" width="740" height="50" horizAlign="right" />
         </Group>
 
         <Group id="profileGroup" visible="false">
             <Label translation="[160,190]" text="Who is watching?" color="#F6F2FF" width="1200" height="60" />
             <LabelList id="profileList" translation="[160,280]" itemSize="[900,64]" numRows="8" />
+        </Group>
+
+        <Group id="settingsGroup" visible="false">
+            <Label translation="[160,190]" text="Settings for this Roku" color="#F6F2FF" width="1200" height="60" />
+            <LabelList id="settingsList" translation="[160,280]" itemSize="[900,64]" numRows="4" />
+            <Label translation="[160,560]" text="Select a line to change it. Back returns to your Library." color="#CFC3F8" width="1500" height="50" />
         </Group>
 
         <Group id="searchGroup" visible="false">
@@ -54,12 +66,16 @@
         <Timer id="heartbeatTimer" duration="15" repeat="true" />
         <Timer id="overlayTimer" duration="5" repeat="false" />
         <ApiTask id="api" />
+        <Animation id="skeletonPulse" duration="1.2" repeat="true" easeFunction="inOutQuad">
+            <FloatFieldInterpolator id="skeletonInterp" key="[0.0, 0.5, 1.0]" keyValue="[0.5, 1.0, 0.5]" fieldToInterp="skeleton.opacity" />
+        </Animation>
         <SidePanel id="sidePanel" visible="false" />
         <AudioSubtitlesPanel id="panel" visible="false" />
         <LyricsPanel id="lyricsPanel" visible="false" />
         <FindAnotherWindow id="findWindow" visible="false" />
     </children>
     <script type="text/brightscript" uri="pkg:/components/FindAnotherLogic.brs" />
+    <script type="text/brightscript" uri="pkg:/components/NavLogic.brs" />
     <script type="text/brightscript" uri="pkg:/components/PlayerLogic.brs" />
     <script type="text/brightscript" uri="pkg:/components/PlayerControls.brs" />
     <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />

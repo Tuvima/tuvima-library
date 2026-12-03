@@ -53,7 +53,7 @@ public enum EngineConnectionState
 /// and logged at Warning level.  The UI degrades gracefully to HTTP-only mode.
 /// </para>
 /// </summary>
-public sealed class UIOrchestratorService : IAsyncDisposable
+public sealed partial class UIOrchestratorService : IAsyncDisposable, MediaEngine.Web.Services.WatchTogether.IWatchTogetherLiveSource
 {
     private readonly IEngineApiClient _api;
     private readonly UniverseStateContainer _state;
@@ -1556,6 +1556,10 @@ public sealed class UIOrchestratorService : IAsyncDisposable
             OnFolderHealthChanged?.Invoke(ev.Path, healthy);
         });
 
+        // -- Watch Together ----------------------------------------------------
+        // A room changed or ended, or this person was invited; see UIOrchestratorService.WatchTogether.cs.
+        RegisterWatchTogetherHandlers(_hubConnection);
+
         // -- Connection lifecycle logging --------------------------------------
         _hubConnection.Reconnecting += ex =>
         {
@@ -1568,6 +1572,7 @@ public sealed class UIOrchestratorService : IAsyncDisposable
             _logger.LogInformation("Intercom reconnected (connectionId={Id})", connectionId);
             OnLiveUpdatesConnected();
             SetEngineConnectionState(EngineConnectionState.Online);
+            RaiseWatchTogetherConnected();
             return RefreshIngestionQueueProgressAsync(CancellationToken.None);
         };
         _hubConnection.Closed += ex =>
@@ -1638,6 +1643,7 @@ public sealed class UIOrchestratorService : IAsyncDisposable
             }
 
             SetEngineConnectionState(EngineConnectionState.Online);
+            RaiseWatchTogetherConnected();
             _state.PushServerStarted();
             await RefreshIngestionQueueProgressAsync(ct);
         }

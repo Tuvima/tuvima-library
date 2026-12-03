@@ -1,0 +1,104 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.LiveTv
+@using MediaEngine.Contracts.Settings
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient Api
+@inject IAppDialogService Dialogs
+@inject IStringLocalizer<SharedStrings> L
+
+@* Where recordings are saved (spec live-tv-and-dvr D5). The folder must sit inside a Managed folder of a TV library, so a finished recording is
+   filed and matched like any other episode; the Engine checks that and says in a sentence when it is not. *@
+<SettingsSectionPanel Title="@L["LiveTvSettings_RecordingTitle"].Value" Description="@L["LiveTvSettings_RecordingDescription"].Value">
+    <ChildContent>
+        @if (_problem is not null)
+        {
+            <AppAlert Tone="AppUiTone.Warning" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _problem = null; })" data-live-tv-folder-problem>@_problem</AppAlert>
+        }
+
+        @if (_loading)
+        {
+            <AppSkeleton Height="56px" />
+        }
+        else
+        {
+            @if (!string.IsNullOrWhiteSpace(_current?.DestinationLibraryName))
+            {
+                <p class="live-tv-recording-settings__note" data-live-tv-destination>@string.Format(L["LiveTvSettings_RecordingLibrary"].Value, _current!.DestinationLibraryName)</p>
+            }
+
+            <div class="live-tv-recording-settings__folder">
+                <AppTextField Label="@L["LiveTvSettings_RecordingsFolder"].Value" HelpText="@L["LiveTvSettings_RecordingsFolderHelp"].Value"
+                              Value="@_folder" ValueChanged="@(value => _folder = value ?? string.Empty)" Disabled="@_saving" />
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@_saving" OnClick="ChooseAsync" data-live-tv-choose-folder>@L["LiveTvSettings_ChooseFolder"]</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Loading="@_saving"
+                           Disabled="@(_saving || string.IsNullOrWhiteSpace(_folder) || _folder == _current?.RecordingsFolder)"
+                           OnClick="SaveAsync" data-live-tv-save-folder>@L["LiveTvSettings_SaveFolder"]</AppButton>
+            </div>
+            <AppSavedNote @ref="_saved" Text="@L["LiveTvSettings_Saved"].Value" />
+        }
+    </ChildContent>
+</SettingsSectionPanel>
+
+@code {
+    private LiveTvRecordingSettingsDto? _current;
+    private AppSavedNote? _saved;
+    private string _folder = string.Empty;
+    private bool _loading = true;
+    private bool _saving;
+    private string? _problem;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var outcome = await Api.GetLiveTvRecordingSettingsAsync();
+        if (outcome.IsOk)
+        {
+            Apply(outcome.Value);
+        }
+        else
+        {
+            _problem = outcome.Message;
+        }
+
+        _loading = false;
+    }
+
+    private void Apply(LiveTvRecordingSettingsDto? settings)
+    {
+        _current = settings;
+        _folder = settings?.RecordingsFolder ?? string.Empty;
+    }
+
+    private async Task ChooseAsync()
+    {
+        var parameters = new AppDialogParameters<ServerFolderPicker>
+        {
+            { component => component.MediaType, "TV" },
+            { component => component.InitialPath, string.IsNullOrWhiteSpace(_folder) ? null : _folder },
+            { component => component.HelpText, L["LiveTvSettings_RecordingsFolderPickerHelp"].Value },
+            { component => component.ConfirmLabel, L["LiveTvSettings_UseThisFolder"].Value },
+        };
+        var dialog = await Dialogs.ShowAsync<ServerFolderPicker>(string.Empty, parameters, ServerFolderPicker.DialogOptions);
+        if (await dialog.Result is { Canceled: false, Data: ServerFolderValidationResultDto selected })
+        {
+            _folder = selected.Path;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        var outcome = await Api.SetLiveTvRecordingSettingsAsync(new SetLiveTvRecordingSettingsRequest { RecordingsFolder = _folder.Trim() });
+        _saving = false;
+        if (outcome.IsOk)
+        {
+            _problem = null;
+            Apply(outcome.Value);
+            _saved?.Show();
+            return;
+        }
+
+        _problem = outcome.Message;
+    }
+}

@@ -39,14 +39,9 @@ import com.tuvima.library.core.TuvimaClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val qualityChoices = listOf(
-    "mobile-standard" to "Standard (720p)",
-    "mobile-small" to "Small (540p)",
-)
-
 /**
  * Settings: the server this phone is paired with, which person it is using (with a PIN prompt when that person
- * has one), the default download quality, the photo-access state, and sign out.
+ * has one), the photo-access state, the offline storage limit, and sign out. Downloads have no quality choice: there is one mobile size.
  */
 @Composable
 internal fun SettingsScreen(
@@ -64,7 +59,6 @@ internal fun SettingsScreen(
 ) {
     val scope = rememberCoroutineScope()
     var activeName by remember { mutableStateOf<String?>(null) }
-    var quality by remember { mutableStateOf(application.downloadQuality()) }
     var capBytes by remember { mutableStateOf(application.storageCapBytes()) }
     val downloads by application.offline.store().records.collectAsState()
     var showProfiles by remember { mutableStateOf(false) }
@@ -196,21 +190,6 @@ internal fun SettingsScreen(
                     "Not allowed on this phone. To enable it, sign out, connect again and tick the photos and videos option."
                 },
             )
-
-            Spacer(Modifier.height(8.dp))
-            Text("Default download quality", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                qualityChoices.forEach { (key, label) ->
-                    FilterChip(
-                        selected = quality == key,
-                        onClick = {
-                            quality = key
-                            application.setDownloadQuality(key)
-                        },
-                        label = { Text(label) },
-                    )
-                }
-            }
 
             Spacer(Modifier.height(8.dp))
             Text("Offline storage limit", style = MaterialTheme.typography.titleMedium)

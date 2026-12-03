@@ -9,6 +9,7 @@ $required = @(
     'components/MainScene.brs',
     'components/ApiTask.xml',
     'components/ApiTask.brs',
+    'components/NavLogic.brs',
     'components/PlayerLogic.brs',
     'components/PlayerControls.brs',
     'components/PlayerOverlay.xml',
@@ -145,7 +146,23 @@ foreach ($requiredText in @(
     'transfer.SetRequest("DELETE")',
     'KeyboardDialog',
     'm.video.enableUI = false',
-    'return playerKey(key)'
+    # Remote navigation and per-device settings (spec tv-speed-and-remote-navigation, WP2 and WP4).
+    'navBackAction',
+    'showExitDialog',
+    'exitRequested',
+    'navPinApply',
+    'playFocusedTile',
+    'jumpAlongRow',
+    'row_density',
+    'reduce_animation',
+    'id="skeleton"',
+    'return playerKey(key)',
+    # Smaller Home rows (spec tv-speed-and-remote-navigation D7).
+    'navShouldLoadMore',
+    'maybeLoadMoreRow',
+    'appendHomeRow',
+    '"homeShelf"',
+    '/api/v1/display/shelves/'
 )) {
     if (-not $combined.Contains($requiredText, [StringComparison]::Ordinal)) {
         throw "Roku client is missing required contract behavior '$requiredText'."

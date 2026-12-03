@@ -83,6 +83,7 @@
    * info: { season, episode, number, title, year, description } for the line under the title and the paused details.
    */
   function open(options) {
+    if (TV.perf) { TV.perf.playbackBegin(); }
     var assetId = options.assetId;
     var workId = options.workId || '';
     var root = el('div', 'player');
@@ -1456,6 +1457,7 @@
     video.addEventListener('loadedmetadata', function () { paintDetails(); updateProgress(); });
     video.addEventListener('durationchange', function () { paintDetails(); updateProgress(); });
     video.addEventListener('playing', function () {
+      if (!state.started && TV.perf) { TV.perf.playbackStarted(); }
       state.started = true;
       showStatus('');
       if (Math.abs(video.playbackRate - state.speed) > 0.001) { video.playbackRate = state.speed; }

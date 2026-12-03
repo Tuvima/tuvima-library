@@ -1,0 +1,90 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.WatchTogether
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@* One person's Watch together choices (watch-together spec D6, D7), at the end of their Watching preferences: "Allow invitations" (anyone with a
+   profile on this Library may ask them to watch together) and, on a Kid's profile, "Can join Watch together" (a parent's yes; a Kid's profile
+   never joins without it). Both save the moment they change. The Engine decides who may change which: the person changes their own invitations
+   setting, and only a parent or administrator changes the Kid's. Nothing is drawn when the Engine does not show these to the viewer. *@
+@if (_settings is { } settings)
+{
+    <div data-profile-section="watch-together">
+        <SettingsSectionPanel Title="@L["WatchTogetherSettings_Title"].Value" Description="@L["WatchTogetherSettings_Description"].Value">
+            @if (_problem is not null)
+            {
+                <AppAlert Severity="AppSeverity.Warning" Variant="AppVariant.Outlined" Dense="true" data-watch-together-settings-problem>@_problem</AppAlert>
+            }
+            <AppSwitchRow Label="@L["WatchTogetherSettings_AllowInvites"].Value"
+                          Description="@(IsSelf ? "People with a profile on this Library can invite you to watch together." : "People with a profile on this Library can invite this person to watch together.")"
+                          Value="@settings.AllowInvites" ValueChanged="AllowInvitesChangedAsync" Disabled="@_busy" />
+            @if (settings.IsKidsProfile && !IsSelf)
+            {
+                <AppSwitchRow Label="@L["WatchTogetherSettings_KidsMayJoin"].Value"
+                              Description="@L["WatchTogetherSettings_KidsMayJoinHelp"].Value"
+                              Value="@settings.KidsMayJoin" ValueChanged="KidsMayJoinChangedAsync" Disabled="@_busy" />
+                @* A parent's choice (watch-together spec v2 D18): whether this Kids profile's sessions are announced to the administrator's chat channels and webhooks. *@
+                <AppSwitchRow Label="@L["WatchTogetherSettings_AnnounceSessions"].Value"
+                              Description="@L["WatchTogetherSettings_AnnounceSessionsHelp"].Value"
+                              Value="@settings.AnnounceSessions" ValueChanged="AnnounceSessionsChangedAsync" Disabled="@_busy" />
+            }
+            <AppSavedNote @ref="_saved" />
+        </SettingsSectionPanel>
+    </div>
+}
+
+@code {
+    private WatchTogetherSettingsDto? _settings;
+    private AppSavedNote? _saved;
+    private string? _problem;
+    private bool _busy;
+    private Guid _loadedFor;
+
+    /// <summary>The person whose choices these are.</summary>
+    [Parameter, EditorRequired] public Guid ProfileId { get; set; }
+
+    /// <summary>True on your own profile.</summary>
+    [Parameter] public bool IsSelf { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ProfileId == Guid.Empty || _loadedFor == ProfileId)
+        {
+            return;
+        }
+
+        _loadedFor = ProfileId;
+        var outcome = await Api.GetWatchTogetherSettingsAsync(ProfileId);
+        _settings = outcome.IsOk ? outcome.Value : null;
+    }
+
+    private Task AllowInvitesChangedAsync(bool on) => SaveAsync(new WatchTogetherSettingsUpdateDto { AllowInvites = on });
+
+    private Task KidsMayJoinChangedAsync(bool on) => SaveAsync(new WatchTogetherSettingsUpdateDto { KidsMayJoin = on });
+
+    private Task AnnounceSessionsChangedAsync(bool on) => SaveAsync(new WatchTogetherSettingsUpdateDto { AnnounceSessions = on });
+
+    private async Task SaveAsync(WatchTogetherSettingsUpdateDto update)
+    {
+        _busy = true;
+        _problem = null;
+        try
+        {
+            var outcome = await Api.UpdateWatchTogetherSettingsAsync(ProfileId, update);
+            if (outcome.IsOk && outcome.Value is { } saved)
+            {
+                _settings = saved;
+                _saved?.Show();
+            }
+            else
+            {
+                _problem = outcome.Message;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

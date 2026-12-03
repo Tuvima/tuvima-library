@@ -33,7 +33,7 @@ public sealed class ServerFolderPickerUiTests
     public void Picker_ShowsPathsExactlyAsTheEngineReportsThemWithNoHostTranslation()
     {
         var picker = Read("src/MediaEngine.Web/Components/Shared/ServerFolderPicker.razor");
-        var engine = Read("src/MediaEngine.Api/Services/Settings/ServerFolderBrowserService.cs");
+        var engine = Read("src/MediaEngine.Application/Settings/ServerFolderBrowserService.cs");
 
         // The line above the list and the footer take the Engine's own text (display path / validated path), never a host-mapped one.
         Assert.Contains("_selectedPathText = browse.DisplayPath", picker, StringComparison.Ordinal);

@@ -1,7 +1,9 @@
-using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.LocalAssets;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.Vault;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.Vault;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

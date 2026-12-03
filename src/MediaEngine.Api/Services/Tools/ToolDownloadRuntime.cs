@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using MediaEngine.Application.Tools;
 using MediaEngine.Domain.Configuration;
 
 namespace MediaEngine.Api.Services.Tools;

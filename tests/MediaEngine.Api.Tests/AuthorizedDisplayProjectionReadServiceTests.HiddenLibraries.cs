@@ -139,7 +139,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 
         Assert.False(scope.Allows(shape.VaultLibrary));
         Assert.True(scope.Allows(shape.NormalLibrary));
-        var seen = MediaEngine.Api.Services.Display.DisplayFormatReader.ForViewer(formats, new HashSet<Guid> { work }, scope);
+        var seen = MediaEngine.Application.Display.DisplayFormatReader.ForViewer(formats, new HashSet<Guid> { work }, scope);
         Assert.Equal(["hd"], seen[work].Order());
     }
 

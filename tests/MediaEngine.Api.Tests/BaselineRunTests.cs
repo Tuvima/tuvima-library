@@ -123,7 +123,7 @@ public sealed class BaselineRunTests : IDisposable
         Assert.False(held.RootElement.GetProperty("storage_maintenance").GetProperty("enabled").GetBoolean());
         // Fires once, 30 days on: never inside a run, and short enough for a scheduled task to wait for (Task.Delay
         // refuses anything past about 49.7 days, which stops the Engine).
-        var next = MediaEngine.Api.Services.CronScheduler.NextOccurrence(BaselinePrepare.HeldScheduleFrom(start), start);
+        var next = MediaEngine.Application.ScheduledTasks.CronScheduler.NextOccurrence(BaselinePrepare.HeldScheduleFrom(start), start);
         Assert.NotNull(next);
         Assert.InRange(next.Value - start, TimeSpan.FromDays(29), TimeSpan.FromDays(31));
         Assert.True(next.Value - start < TimeSpan.FromMilliseconds(uint.MaxValue - 1));

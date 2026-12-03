@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Plugins.AiFeatures;
+using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugin.CommercialSkip;
 using MediaEngine.Plugin.FandomLore;
@@ -96,7 +97,7 @@ public sealed class PluginDeclarationGuardrailTests : IDisposable
     private static List<ITuvimaPlugin> BuiltInPlugins()
     {
         var services = new ServiceCollection().BuildServiceProvider();
-        Type[] assemblyMarkers = [typeof(AiFeaturePluginIds), typeof(SkipMarkersPlugin), typeof(CommercialSkipPlugin), typeof(FandomLorePlugin), typeof(ListenBrainzPlugin)];
+        Type[] assemblyMarkers = [typeof(AiFeaturePluginIds), typeof(SmartFilingPlugin), typeof(SkipMarkersPlugin), typeof(CommercialSkipPlugin), typeof(FandomLorePlugin), typeof(ListenBrainzPlugin)];
         return assemblyMarkers
             .Select(marker => marker.Assembly)
             .Distinct()

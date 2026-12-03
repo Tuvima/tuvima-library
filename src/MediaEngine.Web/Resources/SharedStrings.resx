@@ -6533,9 +6533,6 @@
   <data name="TemporaryPasswordShare_CopyPassword" xml:space="preserve">
     <value>Copy password</value>
   </data>
-  <data name="ToolsRequirementsTab_SomethingTheLibraryNeedsIsn" xml:space="preserve">
-    <value>Something the Library needs isn't ready. Files that need it wait until it is.</value>
-  </data>
   <data name="ToolsRequirementsTab_CheckingTools" xml:space="preserve">
     <value>Checking tools</value>
   </data>
@@ -6545,23 +6542,11 @@
   <data name="ToolsRequirementsTab_CouldNotCheckTheTools" xml:space="preserve">
     <value>Could not check the tools</value>
   </data>
-  <data name="ToolsRequirementsTab_TheLibraryCouldNotGet" xml:space="preserve">
-    <value>The Library could not get the tools list from the server. Check that the server is online, then try again.</value>
-  </data>
   <data name="Common_Tools" xml:space="preserve">
     <value>Tools</value>
   </data>
-  <data name="ToolsRequirementsTab_OutsideProgramsTheLibraryUses" xml:space="preserve">
-    <value>Outside programs the Library uses to read and prepare your media.</value>
-  </data>
   <data name="Common_RunInstaller" xml:space="preserve">
     <value>Run installer</value>
-  </data>
-  <data name="ToolsRequirementsTab_LocalAIModels" xml:space="preserve">
-    <value>Local AI models</value>
-  </data>
-  <data name="ToolsRequirementsTab_ModelFilesForTheOptional" xml:space="preserve">
-    <value>Model files for the optional local AI features are looked after on the Local AI page. They are downloaded only when you ask.</value>
   </data>
   <data name="ViewKindAccessSettings_LoadingWhoCanSee" xml:space="preserve">
     <value>Loading who can see {0}…</value>
@@ -7008,7 +6993,7 @@
     <value>Downloading</value>
   </data>
   <data name="ToolRequirementRow_StatusBroken" xml:space="preserve">
-    <value>Broken</value>
+    <value>Needs a fix</value>
   </data>
   <data name="ToolRequirementRow_NoAction" xml:space="preserve">
     <value>Nothing to do</value>
@@ -7030,21 +7015,6 @@
   </data>
   <data name="ToolRequirementRow_Describes_ai_runtime" xml:space="preserve">
     <value>Runs the optional local AI features</value>
-  </data>
-  <data name="ToolsSummaryLine_DetectedOne" xml:space="preserve">
-    <value>1 tool detected</value>
-  </data>
-  <data name="ToolsSummaryLine_DetectedMany" xml:space="preserve">
-    <value>{0} tools detected</value>
-  </data>
-  <data name="ToolsSummaryLine_Ready" xml:space="preserve">
-    <value>{0} ready</value>
-  </data>
-  <data name="ToolsSummaryLine_NeedsSetupOne" xml:space="preserve">
-    <value>1 needs setup</value>
-  </data>
-  <data name="ToolsSummaryLine_NeedsSetupMany" xml:space="preserve">
-    <value>{0} need setup</value>
   </data>
   <data name="AdaptationTree_AdaptationTree" xml:space="preserve">
     <value>Adaptation Tree</value>
@@ -8039,9 +8009,6 @@
   <data name="VaultProfileSettings_ThisProfileHasNoPIN" xml:space="preserve">
     <value>This profile has no PIN, so Vault mode would open without one. Set a PIN in Profile details to ask for it.</value>
   </data>
-  <data name="VideoPlaybackHost_PlaybackPausedRestoreToContinue" xml:space="preserve">
-    <value>Playback paused. Restore to continue.</value>
-  </data>
   <data name="VideoPlaybackHost_AudioCanTBeSwitched" xml:space="preserve">
     <value>Audio can’t be switched right now.</value>
   </data>
@@ -8053,9 +8020,6 @@
   </data>
   <data name="ViewAccessTab_SharingAndAccess" xml:space="preserve">
     <value>Sharing &amp; Access</value>
-  </data>
-  <data name="ToolsRequirementsTab_OpenModelsAndHardware" xml:space="preserve">
-    <value>Open Models &amp; Hardware</value>
   </data>
   <data name="ExtraViewerPage_Extra" xml:space="preserve">
     <value>Extra</value>
@@ -8638,9 +8602,6 @@
   </data>
   <data name="EditorPopover_EditingItem" xml:space="preserve">
     <value>Editing: {0}</value>
-  </data>
-  <data name="ToolsSummaryLine_Downloading" xml:space="preserve">
-    <value>{0} downloading</value>
   </data>
   <data name="SetupIntro_Tagline" xml:space="preserve">
     <value>One library. Every story.</value>
@@ -10718,6 +10679,9 @@
   <data name="VideoPlaybackHost_PreparingSubtitle" xml:space="preserve">
     <value>Preparing the subtitle…</value>
   </data>
+  <data name="AudioSubtitles_PreparingSubtitles" xml:space="preserve">
+    <value>Preparing subtitles…</value>
+  </data>
   <data name="VideoPlaybackHost_SubtitleCanTBePrepared" xml:space="preserve">
     <value>This subtitle can't be shown right now. The video is playing as it was.</value>
   </data>
@@ -11012,6 +10976,36 @@
   <data name="PlaybackInformation_DeliveryConverted" xml:space="preserve">
     <value>Converting for this browser</value>
   </data>
+  <data name="PlaybackInformation_DeliveryConvertedSound" xml:space="preserve">
+    <value>Converting the sound, picture copied as it is</value>
+  </data>
+  <data name="PlaybackInformation_DeliveryRepackaged" xml:space="preserve">
+    <value>Repackaging the file, picture and sound copied as they are</value>
+  </data>
+  <data name="PlaybackInformation_DeliveryEncodedGraphicsCard" xml:space="preserve">
+    <value>Re-encoding the picture on the graphics card</value>
+  </data>
+  <data name="PlaybackInformation_DeliveryEncodedProcessor" xml:space="preserve">
+    <value>Re-encoding the picture on the processor</value>
+  </data>
+  <data name="PlaybackInformation_DeliveryEncoded" xml:space="preserve">
+    <value>Re-encoding the picture</value>
+  </data>
+  <data name="PlaybackInformation_ThisBrowser" xml:space="preserve">
+    <value>this browser</value>
+  </data>
+  <data name="PlaybackInformation_WhySound" xml:space="preserve">
+    <value>This browser cannot play {0} sound, so the sound is being converted</value>
+  </data>
+  <data name="PlaybackInformation_WhyPicture" xml:space="preserve">
+    <value>This browser cannot play {0} pictures, so the picture is being re-encoded</value>
+  </data>
+  <data name="PlaybackInformation_WhyTooLarge" xml:space="preserve">
+    <value>This browser plays pictures up to {0}p, so the picture is being re-encoded</value>
+  </data>
+  <data name="PlaybackInformation_WhyContainer" xml:space="preserve">
+    <value>This browser cannot open {0} files as they are, so the file is being repackaged</value>
+  </data>
   <data name="PlaybackInformation_DeliveryDirect" xml:space="preserve">
     <value>Playing the file as it is</value>
   </data>
@@ -11048,6 +11042,9 @@
   <data name="PlaybackInformation_Color" xml:space="preserve">
     <value>Color</value>
   </data>
+  <data name="PlaybackInformation_ColorConverted" xml:space="preserve">
+    <value>Color converted</value>
+  </data>
   <data name="PlaybackInformation_AudioTrack" xml:space="preserve">
     <value>Track</value>
   </data>
@@ -11061,7 +11058,7 @@
     <value>{0} · from {1}</value>
   </data>
   <data name="PlaybackInformation_SubtitleSourceFile" xml:space="preserve">
-    <value>in the file</value>
+    <value>the file</value>
   </data>
   <data name="PlaybackInformation_SubtitleSourceBeside" xml:space="preserve">
     <value>a file beside it</value>
@@ -12974,14 +12971,8 @@
   <data name="SetupVaultOffer_TurnOffInSettings" xml:space="preserve">
     <value>You can turn the Vault off later in Settings.</value>
   </data>
-  <data name="SetupToolsStage_LocalAIName" xml:space="preserve">
-    <value>Local AI</value>
-  </data>
   <data name="SetupToolsStage_LocalAIDetail" xml:space="preserve">
     <value>Set up later in Settings, Local AI</value>
-  </data>
-  <data name="SetupToolsStage_LocalAILater" xml:space="preserve">
-    <value>Later</value>
   </data>
   <data name="SetupMetadataStage_CouldNotLoadTitle" xml:space="preserve">
     <value>Could not load the sources</value>
@@ -14525,29 +14516,8 @@
   <data name="SetupCapacity_Running" xml:space="preserve">
     <value>Benchmarking this computer…</value>
   </data>
-  <data name="SetupCapacity_RowTitle" xml:space="preserve">
-    <value>Videos at once</value>
-  </data>
-  <data name="SetupCapacity_RowLineOne" xml:space="preserve">
-    <value>This computer can prepare 1 video at a time. You can change this in Settings.</value>
-  </data>
-  <data name="SetupCapacity_RowLineMany" xml:space="preserve">
-    <value>This computer can prepare {0} videos at the same time without falling behind. You can change this in Settings.</value>
-  </data>
-  <data name="SetupCapacity_RowNotMeasured" xml:space="preserve">
-    <value>Not measured, so Library prepares 1 video at a time. Check again from Settings later.</value>
-  </data>
-  <data name="SetupCapacity_BadgeMeasured" xml:space="preserve">
-    <value>Measured</value>
-  </data>
-  <data name="SetupCapacity_BadgeDefault" xml:space="preserve">
-    <value>Default</value>
-  </data>
   <data name="GraphicsHardware_Title" xml:space="preserve">
     <value>Graphics hardware</value>
-  </data>
-  <data name="GraphicsHardware_Helper" xml:space="preserve">
-    <value>What the Engine found and whether it works.</value>
   </data>
   <data name="GraphicsHardware_BadgeWorking" xml:space="preserve">
     <value>Working</value>
@@ -14588,32 +14558,14 @@
   <data name="GraphicsHardware_NoneHint" xml:space="preserve">
     <value>Nothing to fix unless you expect a graphics card here.</value>
   </data>
+  <data name="GraphicsHardware_NoneMac" xml:space="preserve">
+    <value>No Apple video encoder found. Library uses the processor.</value>
+  </data>
+  <data name="GraphicsHardware_NoneHintMac" xml:space="preserve">
+    <value>Nothing to fix unless you expect Apple's video encoder here.</value>
+  </data>
   <data name="GraphicsHardware_Unavailable" xml:space="preserve">
     <value>FFmpeg is not ready yet, so the graphics hardware could not be tested.</value>
-  </data>
-  <data name="GraphicsHardware_TestButton" xml:space="preserve">
-    <value>Test hardware</value>
-  </data>
-  <data name="GraphicsHardware_TestAgain" xml:space="preserve">
-    <value>Test again</value>
-  </data>
-  <data name="GraphicsHardware_Testing" xml:space="preserve">
-    <value>Testing…</value>
-  </data>
-  <data name="GraphicsHardware_OpenTools" xml:space="preserve">
-    <value>Open Tools</value>
-  </data>
-  <data name="GraphicsHardware_ShowDetails" xml:space="preserve">
-    <value>Show details</value>
-  </data>
-  <data name="GraphicsHardware_HideDetails" xml:space="preserve">
-    <value>Hide details</value>
-  </data>
-  <data name="GraphicsHardware_TestCouldNotRun" xml:space="preserve">
-    <value>The test could not run. Check that the Engine is running, then try again.</value>
-  </data>
-  <data name="GraphicsHardware_Unreachable" xml:space="preserve">
-    <value>The Engine could not be reached, so the graphics hardware answer is unavailable.</value>
   </data>
   <data name="GraphicsHardware_SetupNone" xml:space="preserve">
     <value>No graphics encoding found · Library will use the processor</value>
@@ -14621,11 +14573,65 @@
   <data name="GraphicsHardware_SetupFailed" xml:space="preserve">
     <value>Found, but the test failed: {0} Library will use the processor.</value>
   </data>
+  <data name="GraphicsHardware_SetupNoneMac" xml:space="preserve">
+    <value>No Apple video encoder found · Library will use the processor</value>
+  </data>
   <data name="GraphicsHardware_SetupWaiting" xml:space="preserve">
     <value>Checked automatically once FFmpeg is ready</value>
   </data>
+  <data name="AudioSubtitles_UseForThisShow" xml:space="preserve">
+    <value>Use for this show</value>
+  </data>
+  <data name="AudioSubtitles_UseForThisShowHelp" xml:space="preserve">
+    <value>Keeps this audio and subtitle language for every episode of the show, on every device.</value>
+  </data>
+  <data name="AudioSubtitles_Timing" xml:space="preserve">
+    <value>Subtitle timing</value>
+  </data>
+  <data name="AudioSubtitles_TimingEarlier" xml:space="preserve">
+    <value>Show subtitles 0.1 seconds earlier</value>
+  </data>
+  <data name="AudioSubtitles_TimingLater" xml:space="preserve">
+    <value>Show subtitles 0.1 seconds later</value>
+  </data>
+  <data name="AudioSubtitles_TimingReset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="AudioSubtitles_SyncAutomatically" xml:space="preserve">
+    <value>Sync automatically</value>
+  </data>
+  <data name="AudioSubtitles_RenameATrack" xml:space="preserve">
+    <value>Rename a track</value>
+  </data>
+  <data name="AudioSubtitles_TrackName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="AudioSubtitles_UseOriginalName" xml:space="preserve">
+    <value>Use original name</value>
+  </data>
+  <data name="AudioSubtitles_ChooseATrack" xml:space="preserve">
+    <value>Choose a track</value>
+  </data>
+  <data name="AudioSubtitles_SyncNeedsTwo" xml:space="preserve">
+    <value>Can't sync automatically, use the nudge.</value>
+  </data>
+  <data name="SubtitleAppearance_ThisShowOnly" xml:space="preserve">
+    <value>This show only</value>
+  </data>
+  <data name="SubtitleAppearance_ThisShowOnlyHelp" xml:space="preserve">
+    <value>Keep this look for this show. Other titles use your own look.</value>
+  </data>
+  <data name="VideoPlaybackHost_SkippingSegment" xml:space="preserve">
+    <value>Skipping {0}</value>
+  </data>
   <data name="VideoOptions_Title" xml:space="preserve">
     <value>Video quality and devices</value>
+  </data>
+  <data name="PlayerConveniences_Title" xml:space="preserve">
+    <value>Skipping and skip lengths</value>
+  </data>
+  <data name="PlayerConveniences_Description" xml:space="preserve">
+    <value>What happens when an intro, credits, a recap or commercials start, and how far the skip buttons jump. Follows you to every device.</value>
   </data>
   <data name="VideoOptions_PerProfile" xml:space="preserve">
     <value>Per profile. Follows you to every device.</value>
@@ -14672,6 +14678,9 @@
   <data name="PlayingNow_StopTitle" xml:space="preserve">
     <value>Stop {0}?</value>
   </data>
+  <data name="PlayingNow_StopTitleNoName" xml:space="preserve">
+    <value>Stop this conversion?</value>
+  </data>
   <data name="PlayingNow_StopWatched" xml:space="preserve">
     <value>{0} is watching this{1}. Their video will pause. If they press Play again it will start preparing from the beginning.</value>
   </data>
@@ -14710,6 +14719,12 @@
   </data>
   <data name="PlayingNow_NoExtraLoad" xml:space="preserve">
     <value>No extra load</value>
+  </data>
+  <data name="PlayingNow_ColorConversion" xml:space="preserve">
+    <value>Converting colors · {0}</value>
+  </data>
+  <data name="PlayingNow_ColorConversionSlow" xml:space="preserve">
+    <value>Slow without a graphics card</value>
   </data>
   <data name="PlayingNow_Light" xml:space="preserve">
     <value>Light</value>
@@ -14781,7 +14796,7 @@
     <value>Use this</value>
   </data>
   <data name="CapacityPanel_Title" xml:space="preserve">
-    <value>Computer capacity</value>
+    <value>Graphics and speed</value>
   </data>
   <data name="CapacityPanel_Tested" xml:space="preserve">
     <value>Last tested {0}</value>
@@ -14802,10 +14817,10 @@
     <value>Faster than real time</value>
   </data>
   <data name="CapacityPanel_RunAgain" xml:space="preserve">
-    <value>Run again</value>
+    <value>Test this computer again</value>
   </data>
   <data name="CapacityPanel_RunTest" xml:space="preserve">
-    <value>Run test</value>
+    <value>Test this computer</value>
   </data>
   <data name="CapacityPanel_Testing" xml:space="preserve">
     <value>Testing…</value>
@@ -16498,5 +16513,1421 @@
   </data>
   <data name="AreaEmpty_NeedSourceHome" xml:space="preserve">
     <value>your titles</value>
+  </data>
+  <data name="HomeHouseholdCards_MessageFromYourHousehold" xml:space="preserve">
+    <value>Message from your household</value>
+  </data>
+  <data name="HomeHouseholdCards_AQuietWeek" xml:space="preserve">
+    <value>A quiet week: nothing watched, listened to or read.</value>
+  </data>
+  <data name="HomeHouseholdCards_Watched" xml:space="preserve">
+    <value>Watched {0} ({1})</value>
+  </data>
+  <data name="HomeHouseholdCards_Listened" xml:space="preserve">
+    <value>Listened to {0} ({1})</value>
+  </data>
+  <data name="HomeHouseholdCards_Read" xml:space="preserve">
+    <value>Read {0} ({1})</value>
+  </data>
+  <data name="HomeHouseholdCards_Finished" xml:space="preserve">
+    <value>Finished {0}</value>
+  </data>
+  <data name="HomeHouseholdCards_AddedToTheLibrary" xml:space="preserve">
+    <value>{0} new titles added to your Library</value>
+  </data>
+  <data name="HomeHouseholdCards_YourWeek" xml:space="preserve">
+    <value>Your week</value>
+  </data>
+  <data name="HomeHouseholdCards_PersonsWeek" xml:space="preserve">
+    <value>{0}'s week</value>
+  </data>
+  <data name="HomeHouseholdCards_OneTitle" xml:space="preserve">
+    <value>1 title</value>
+  </data>
+  <data name="HomeHouseholdCards_ManyTitles" xml:space="preserve">
+    <value>{0} titles</value>
+  </data>
+  <data name="HomeHouseholdCards_OneItem" xml:space="preserve">
+    <value>1 item</value>
+  </data>
+  <data name="HomeHouseholdCards_ManyItems" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="HouseholdMessageComposer_SendAMessage" xml:space="preserve">
+    <value>Send a message</value>
+  </data>
+  <data name="HouseholdMessageComposer_ShowsOnHomeUntilClosed" xml:space="preserve">
+    <value>Shows on each person's Home until they close it, and is kept for 30 days. Kids profiles see it too.</value>
+  </data>
+  <data name="HouseholdMessageComposer_Message" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="HouseholdMessageComposer_MessagePlaceholder" xml:space="preserve">
+    <value>Server restarts at 9</value>
+  </data>
+  <data name="HouseholdMessageComposer_To" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="HouseholdMessageComposer_WhoGetsIt" xml:space="preserve">
+    <value>Who gets it</value>
+  </data>
+  <data name="HouseholdMessageComposer_Everyone" xml:space="preserve">
+    <value>Everyone</value>
+  </data>
+  <data name="HouseholdMessageComposer_Choose" xml:space="preserve">
+    <value>Choose</value>
+  </data>
+  <data name="HouseholdMessageComposer_Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="HouseholdMessageComposer_Sent" xml:space="preserve">
+    <value>Sent.</value>
+  </data>
+  <data name="HouseholdMessageComposer_CouldNotBeSent" xml:space="preserve">
+    <value>The message could not be sent. Try again.</value>
+  </data>
+  <data name="ProfileExtrasSettings_ThemeMusic" xml:space="preserve">
+    <value>Theme music</value>
+  </data>
+  <data name="ProfileExtrasSettings_ThemeMusicHelp" xml:space="preserve">
+    <value>Play a theme tune softly on a film, show or collection page when one sits next to the title, such as theme.mp3. It stops when playback starts.</value>
+  </data>
+  <data name="ProfileExtrasSettings_WeeklyDigest" xml:space="preserve">
+    <value>Weekly digest</value>
+  </data>
+  <data name="ProfileExtrasSettings_WeeklyDigestHelp" xml:space="preserve">
+    <value>A short summary of your last week on Home, once a week: what you watched, listened to and read, and what was added.</value>
+  </data>
+  <data name="ProfileExtrasSettings_AlsoShowTheDigestTo" xml:space="preserve">
+    <value>Also show this digest to</value>
+  </data>
+  <data name="ProfileExtrasSettings_NoOne" xml:space="preserve">
+    <value>No one</value>
+  </data>
+  <data name="ProfileExtrasSettings_ThatChangeCouldNotBeSaved" xml:space="preserve">
+    <value>That change could not be saved. Try again.</value>
+  </data>
+  <data name="ProfilePreferencesPanel_More" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="ThemeMusicSpeaker_TurnOnTheTheme" xml:space="preserve">
+    <value>Turn on theme music</value>
+  </data>
+  <data name="ThemeMusicSpeaker_MuteTheTheme" xml:space="preserve">
+    <value>Mute theme music</value>
+  </data>
+  <data name="WatchTogetherInvite_InvitedYou" xml:space="preserve">
+    <value>{0} invited you to watch together</value>
+  </data>
+  <data name="WatchTogetherInvite_Join" xml:space="preserve">
+    <value>Join</value>
+  </data>
+  <data name="WatchTogetherInvite_NotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="WatchTogetherInvite_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="WatchTogetherDialog_SetUpRemoteToInvite" xml:space="preserve">
+    <value>Set up Remote access to invite them</value>
+  </data>
+  <data name="WatchTogetherDialog_NobodyYet" xml:space="preserve">
+    <value>No one else can watch this with you yet. People need a profile on this Library with access to this title, and invitations turned on.</value>
+  </data>
+  <data name="WatchTogetherDialog_SetUpRemote" xml:space="preserve">
+    <value>Set up Remote access</value>
+  </data>
+  <data name="WatchTogetherDialog_EstimateLine" xml:space="preserve">
+    <value>Friends who join from away stream from your server. {0}. {1}.</value>
+  </data>
+  <data name="WatchTogetherStrip_Together" xml:space="preserve">
+    <value>Together</value>
+  </data>
+  <data name="WatchTogetherStrip_Invite" xml:space="preserve">
+    <value>Invite</value>
+  </data>
+  <data name="WatchTogetherStrip_Leave" xml:space="preserve">
+    <value>Leave</value>
+  </data>
+  <data name="WatchTogetherStrip_CatchingUp" xml:space="preserve">
+    <value>Catching up</value>
+  </data>
+  <data name="WatchTogetherStrip_CloseNote" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="WatchTogetherSettings_Title" xml:space="preserve">
+    <value>Watch together</value>
+  </data>
+  <data name="WatchTogetherSettings_Description" xml:space="preserve">
+    <value>Watch the same film or episode in step with people on this Library.</value>
+  </data>
+  <data name="WatchTogetherSettings_AllowInvites" xml:space="preserve">
+    <value>Allow invitations</value>
+  </data>
+  <data name="WatchTogetherSettings_KidsMayJoin" xml:space="preserve">
+    <value>Can join Watch together</value>
+  </data>
+  <data name="WatchTogetherDialog_Title" xml:space="preserve">
+    <value>Watch together</value>
+  </data>
+  <data name="WatchTogetherDialog_PeopleToInvite" xml:space="preserve">
+    <value>People to invite</value>
+  </data>
+  <data name="WatchTogetherDialog_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="WatchTogetherDialog_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="WatchTogetherStrip_Label" xml:space="preserve">
+    <value>Watch together</value>
+  </data>
+  <data name="WatchTogetherStrip_WhoIsHere" xml:space="preserve">
+    <value>Who is here</value>
+  </data>
+  <data name="WatchTogetherStrip_SlowConnection" xml:space="preserve">
+    <value>Your connection is slower than everyone else's, so the room is no longer waiting for you. A lower quality in Settings will help you keep up.</value>
+  </data>
+  <data name="WatchTogetherSettings_KidsMayJoinHelp" xml:space="preserve">
+    <value>Off until a parent turns it on. A Kids profile never joins a shared room without it.</value>
+  </data>
+  <data name="WatchTogetherDialog_HostOnly" xml:space="preserve">
+    <value>Only I can pause and skip</value>
+  </data>
+  <data name="WatchTogetherDialog_HostOnlyHelp" xml:space="preserve">
+    <value>Everyone else just watches. Off by default: anyone in the room may pause or skip.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Loading" xml:space="preserve">
+    <value>Loading Watch together settings</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_LoadingMessage" xml:space="preserve">
+    <value>Getting your announcement choices.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_CouldNotLoad" xml:space="preserve">
+    <value>Could not load Watch together settings</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_CouldNotLoadMessage" xml:space="preserve">
+    <value>The Library could not get these settings from the Engine. Try again.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_CouldNotSave" xml:space="preserve">
+    <value>That change could not be saved. Try again.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffNote" xml:space="preserve">
+    <value>Everything outside is off for Watch together. Sessions still work between the people in them.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Title" xml:space="preserve">
+    <value>Announcements</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Description" xml:space="preserve">
+    <value>Tell other places when people watch together, such as a chat channel or an app. They name people only, never what anyone typed.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_NoDestinations" xml:space="preserve">
+    <value>No destinations are set up yet. Add one first:</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_OpenNotifications" xml:space="preserve">
+    <value>Open Notifications</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_SendTo" xml:space="preserve">
+    <value>Send to</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Applications" xml:space="preserve">
+    <value>Applications and webhooks</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ApplicationsNone" xml:space="preserve">
+    <value>No application receives these yet. An application or webhook picks the Watch together events in Integrations.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ApplicationsOne" xml:space="preserve">
+    <value>1 webhook receives these as signed messages.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ApplicationsMany" xml:space="preserve">
+    <value>{0} webhooks receive these as signed messages.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ManageIntegrations" xml:space="preserve">
+    <value>Open Integrations</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_Titles" xml:space="preserve">
+    <value>Include what is being watched</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_TitlesHelp" xml:space="preserve">
+    <value>Off by default. When on, announcements also name the film or episode, so anyone who can read them sees what your household watches. You are asked to approve it first.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ChatTitle" xml:space="preserve">
+    <value>Chat</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_ChatLine" xml:space="preserve">
+    <value>Chat is part of Tuvima.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffTitle" xml:space="preserve">
+    <value>Turn all off</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffDescription" xml:space="preserve">
+    <value>One switch for every connection Watch together makes outside this Library.</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffLabel" xml:space="preserve">
+    <value>Turn all off</value>
+  </data>
+  <data name="WatchTogetherAnnouncements_AllOffHelp" xml:space="preserve">
+    <value>Nothing about Watch together goes to Notifications or webhooks while this is on. Sessions between people on this Library keep working.</value>
+  </data>
+  <data name="WatchTogetherSettings_AnnounceSessions" xml:space="preserve">
+    <value>Announce this profile's sessions</value>
+  </data>
+  <data name="WatchTogetherSettings_AnnounceSessionsHelp" xml:space="preserve">
+    <value>On by default. Turn off to keep this Kids profile's Watch together sessions out of the announcements your administrator sends to chat channels and webhooks.</value>
+  </data>
+  <data name="LiveTv_BusyTitle" xml:space="preserve">
+    <value>Tuners busy</value>
+  </data>
+  <data name="LiveTv_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="LiveTv_BusyRecording" xml:space="preserve">
+    <value>Recording {0}</value>
+  </data>
+  <data name="LiveTv_BusyWatching" xml:space="preserve">
+    <value>Watching {0}</value>
+  </data>
+  <data name="LiveTv_BusySince" xml:space="preserve">
+    <value>Since {0}</value>
+  </data>
+  <data name="LiveTv_BusyByPerson" xml:space="preserve">
+    <value>{0} · since {1}</value>
+  </data>
+  <data name="LiveTv_RecordTitle" xml:space="preserve">
+    <value>Record {0}</value>
+  </data>
+  <data name="LiveTv_RecordWhat" xml:space="preserve">
+    <value>What to record</value>
+  </data>
+  <data name="LiveTv_RecordStartEarly" xml:space="preserve">
+    <value>Start early (minutes)</value>
+  </data>
+  <data name="LiveTv_RecordEndLate" xml:space="preserve">
+    <value>End late (minutes)</value>
+  </data>
+  <data name="LiveTv_RecordKeep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="LiveTv_RecordTuners" xml:space="preserve">
+    <value>{0} allows {2} at once and {1} in use right now.</value>
+  </data>
+  <data name="LiveTv_Record" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="LiveTv_RecordJustThis" xml:space="preserve">
+    <value>Just this one</value>
+  </data>
+  <data name="LiveTv_RecordNewEpisodes" xml:space="preserve">
+    <value>All new episodes</value>
+  </data>
+  <data name="LiveTv_RecordEveryShowing" xml:space="preserve">
+    <value>Every showing</value>
+  </data>
+  <data name="LiveTv_RecordKeepAll" xml:space="preserve">
+    <value>All recordings</value>
+  </data>
+  <data name="LiveTv_RecordKeepLatest" xml:space="preserve">
+    <value>Latest {0}</value>
+  </data>
+  <data name="LiveTv_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LiveTv_ProgramSection" xml:space="preserve">
+    <value>Chosen program</value>
+  </data>
+  <data name="LiveTv_WatchNow" xml:space="preserve">
+    <value>Watch now</value>
+  </data>
+  <data name="LiveTv_CloseProgram" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="LiveTv_SearchChannels" xml:space="preserve">
+    <value>Search channels</value>
+  </data>
+  <data name="LiveTv_Earlier" xml:space="preserve">
+    <value>Earlier</value>
+  </data>
+  <data name="LiveTv_Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="LiveTv_JumpTo" xml:space="preserve">
+    <value>Jump to a time</value>
+  </data>
+  <data name="LiveTv_Now" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="LiveTv_GuideCouldNotLoad" xml:space="preserve">
+    <value>The guide could not load</value>
+  </data>
+  <data name="LiveTv_GuideCouldNotLoadMessage" xml:space="preserve">
+    <value>Library could not read the guide from the Engine. Try again in a moment.</value>
+  </data>
+  <data name="LiveTv_NoChannels" xml:space="preserve">
+    <value>No channels yet</value>
+  </data>
+  <data name="LiveTv_NoChannelsMessage" xml:space="preserve">
+    <value>Channels appear here once a tuner or IPTV source is set up in Settings and its channels are read.</value>
+  </data>
+  <data name="LiveTv_NoChannelsFound" xml:space="preserve">
+    <value>No channel matches that search.</value>
+  </data>
+  <data name="LiveTv_NoGuideData" xml:space="preserve">
+    <value>No guide data</value>
+  </data>
+  <data name="LiveTv_NothingOn" xml:space="preserve">
+    <value>Nothing listed</value>
+  </data>
+  <data name="LiveTv_GuideGrid" xml:space="preserve">
+    <value>Guide, channels by time</value>
+  </data>
+  <data name="LiveTv_Channel" xml:space="preserve">
+    <value>Channel</value>
+  </data>
+  <data name="LiveTv_AddGuideSource" xml:space="preserve">
+    <value>Add a guide source</value>
+  </data>
+  <data name="LiveTv_Booked" xml:space="preserve">
+    <value>Booked to record</value>
+  </data>
+  <data name="LiveTv_ShowMore" xml:space="preserve">
+    <value>Show more channels</value>
+  </data>
+  <data name="LiveTv_NowThen" xml:space="preserve">
+    <value>{0} · then {1} {2}</value>
+  </data>
+  <data name="LiveTv_NowEnds" xml:space="preserve">
+    <value>Now · ends {0}</value>
+  </data>
+  <data name="LiveTv_BookedRule" xml:space="preserve">
+    <value>Booked {1} showing(s) of {0}. {2} could not be booked because the tuners are busy.</value>
+  </data>
+  <data name="LiveTv_BookedOnce" xml:space="preserve">
+    <value>Booked. It will appear under Upcoming in Recordings.</value>
+  </data>
+  <data name="LiveTv_WatchChannel" xml:space="preserve">
+    <value>Watch channel</value>
+  </data>
+  <data name="LiveTv_RecordingsCouldNotLoad" xml:space="preserve">
+    <value>Recordings could not load</value>
+  </data>
+  <data name="LiveTv_RecordingsCouldNotLoadMessage" xml:space="preserve">
+    <value>Library could not read the recordings from the Engine. Try again in a moment.</value>
+  </data>
+  <data name="LiveTv_NotSetUpAdmin" xml:space="preserve">
+    <value>Recording is not set up yet. Choose the folder recordings are saved into.</value>
+  </data>
+  <data name="LiveTv_ChooseFolder" xml:space="preserve">
+    <value>Choose a folder</value>
+  </data>
+  <data name="LiveTv_NotSetUp" xml:space="preserve">
+    <value>Recording is not set up yet. Ask an administrator to choose where recordings are saved.</value>
+  </data>
+  <data name="LiveTv_CannotRecord" xml:space="preserve">
+    <value>This profile cannot record. An administrator can allow it in Settings.</value>
+  </data>
+  <data name="LiveTv_RecordingNow" xml:space="preserve">
+    <value>Recording now</value>
+  </data>
+  <data name="LiveTv_UntilLine" xml:space="preserve">
+    <value>{0} · until {1}</value>
+  </data>
+  <data name="LiveTv_Upcoming" xml:space="preserve">
+    <value>Upcoming</value>
+  </data>
+  <data name="LiveTv_NoUpcoming" xml:space="preserve">
+    <value>Nothing is booked. Choose a program in the guide and press Record.</value>
+  </data>
+  <data name="LiveTv_WhenLine" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="LiveTv_ConflictNote" xml:space="preserve">
+    <value>The tuners are booked at that time, so this will not record unless one is freed.</value>
+  </data>
+  <data name="LiveTv_NeedsALook" xml:space="preserve">
+    <value>Needs a look</value>
+  </data>
+  <data name="LiveTv_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="LiveTv_Recorded" xml:space="preserve">
+    <value>Recorded</value>
+  </data>
+  <data name="LiveTv_RecordedHelp" xml:space="preserve">
+    <value>Recorded shows are ordinary TV in your Library, with artwork, resume and My List.</value>
+  </data>
+  <data name="LiveTv_NoRecorded" xml:space="preserve">
+    <value>Nothing has been recorded yet.</value>
+  </data>
+  <data name="LiveTv_ShowLine" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="LiveTv_Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="LiveTv_Episodes" xml:space="preserve">
+    <value>Episodes</value>
+  </data>
+  <data name="LiveTv_InLibrary" xml:space="preserve">
+    <value>In your Library</value>
+  </data>
+  <data name="LiveTv_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="LiveTv_RemoveTitle" xml:space="preserve">
+    <value>Remove this recording?</value>
+  </data>
+  <data name="LiveTv_RemoveInLibrary" xml:space="preserve">
+    <value>It is already filed in your Library, so it is removed there too. This cannot be undone.</value>
+  </data>
+  <data name="LiveTv_RemoveMessage" xml:space="preserve">
+    <value>The recorded file is deleted. This cannot be undone.</value>
+  </data>
+  <data name="LiveTv_Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="LiveTv_SpaceLine" xml:space="preserve">
+    <value>{0} used by recordings.</value>
+  </data>
+  <data name="LiveTv_SpaceLineFree" xml:space="preserve">
+    <value>{0} used by recordings · {1} free on the recordings drive.</value>
+  </data>
+  <data name="LiveTv_OneEpisode" xml:space="preserve">
+    <value>1 episode</value>
+  </data>
+  <data name="LiveTv_ManyEpisodes" xml:space="preserve">
+    <value>{0} episodes</value>
+  </data>
+  <data name="LiveTv_SpaceNone" xml:space="preserve">
+    <value>No space used by recordings yet.</value>
+  </data>
+  <data name="LiveTv_NoRules" xml:space="preserve">
+    <value>No series rules yet</value>
+  </data>
+  <data name="LiveTv_NoRulesMessage" xml:space="preserve">
+    <value>Choose a program in the guide and press Record all new episodes. The rule appears here.</value>
+  </data>
+  <data name="LiveTv_RuleActive" xml:space="preserve">
+    <value>Recording</value>
+  </data>
+  <data name="LiveTv_RulePaused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="LiveTv_DeleteRule" xml:space="preserve">
+    <value>Delete rule</value>
+  </data>
+  <data name="LiveTv_DeleteRuleTitle" xml:space="preserve">
+    <value>Delete the rule for {0}?</value>
+  </data>
+  <data name="LiveTv_DeleteRuleMessage" xml:space="preserve">
+    <value>Showings it booked that have not started are cancelled. What was already recorded stays.</value>
+  </data>
+  <data name="LiveTv_TuningIn" xml:space="preserve">
+    <value>Tuning in</value>
+  </data>
+  <data name="LiveTv_TuningInMessage" xml:space="preserve">
+    <value>Library is opening the channel. This takes a few seconds.</value>
+  </data>
+  <data name="LiveTv_BackToGuide" xml:space="preserve">
+    <value>Back to the guide</value>
+  </data>
+  <data name="LiveTv_StreamEnded" xml:space="preserve">
+    <value>This stream has ended</value>
+  </data>
+  <data name="LiveTv_StreamFailed" xml:space="preserve">
+    <value>This channel did not start</value>
+  </data>
+  <data name="LiveTv_StreamFailedMessage" xml:space="preserve">
+    <value>Library could not open the channel. Try again in a moment.</value>
+  </data>
+  <data name="LiveTv_Live" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveTv_Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="LiveTv_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="LiveTv_Back30" xml:space="preserve">
+    <value>-30 s</value>
+  </data>
+  <data name="LiveTv_Forward30" xml:space="preserve">
+    <value>+30 s</value>
+  </data>
+  <data name="LiveTv_Rewind" xml:space="preserve">
+    <value>Rewind to when you tuned in</value>
+  </data>
+  <data name="LiveTv_Recording" xml:space="preserve">
+    <value>Recording</value>
+  </data>
+  <data name="LiveTv_RecordThis" xml:space="preserve">
+    <value>Record this</value>
+  </data>
+  <data name="LiveTv_PlayerNext" xml:space="preserve">
+    <value>Next: {0} at {1}</value>
+  </data>
+  <data name="LiveTv_BehindLive" xml:space="preserve">
+    <value>{0} behind live</value>
+  </data>
+  <data name="LiveTv_CannotPlay" xml:space="preserve">
+    <value>This browser could not play the stream. Try again, or watch it in the Library app.</value>
+  </data>
+  <data name="LiveTv_PictureStopped" xml:space="preserve">
+    <value>The picture stopped. Try the channel again.</value>
+  </data>
+  <data name="LiveTv_RecordingStarted" xml:space="preserve">
+    <value>Recording started. It will appear under Recording now.</value>
+  </data>
+  <data name="LiveTv_Title" xml:space="preserve">
+    <value>Live TV</value>
+  </data>
+  <data name="LiveTv_Subtitle" xml:space="preserve">
+    <value>Watch and record what your antenna box or IPTV provider brings in.</value>
+  </data>
+  <data name="LiveTv_NotSetUpTitle" xml:space="preserve">
+    <value>Live TV is not set up</value>
+  </data>
+  <data name="LiveTv_NotSetUpAdminMessage" xml:space="preserve">
+    <value>Add an antenna box on your network, a USB tuner or an IPTV source, and the channels appear here.</value>
+  </data>
+  <data name="LiveTv_NotSetUpMessage" xml:space="preserve">
+    <value>An administrator needs to add a tuner or an IPTV source first.</value>
+  </data>
+  <data name="LiveTv_AddATuner" xml:space="preserve">
+    <value>Add a tuner</value>
+  </data>
+  <data name="LiveTv_Sections" xml:space="preserve">
+    <value>Live TV sections</value>
+  </data>
+  <data name="LiveTv_TabGuide" xml:space="preserve">
+    <value>Guide</value>
+  </data>
+  <data name="LiveTv_TabRecordings" xml:space="preserve">
+    <value>Recordings</value>
+  </data>
+  <data name="LiveTv_TabSchedule" xml:space="preserve">
+    <value>Schedule</value>
+  </data>
+  <data name="LiveTvSettings_SourcesTitle" xml:space="preserve">
+    <value>Sources</value>
+  </data>
+  <data name="LiveTvSettings_SourcesDescription" xml:space="preserve">
+    <value>Antenna boxes on your network and IPTV sources. Each one brings its own channels and guide.</value>
+  </data>
+  <data name="LiveTvSettings_AddTuner" xml:space="preserve">
+    <value>Add a tuner</value>
+  </data>
+  <data name="LiveTvSettings_AddIptv" xml:space="preserve">
+    <value>Add an IPTV source</value>
+  </data>
+  <data name="LiveTvSettings_NoSources" xml:space="preserve">
+    <value>No sources yet</value>
+  </data>
+  <data name="LiveTvSettings_NoSourcesMessage" xml:space="preserve">
+    <value>Add an antenna box on your home network or an IPTV source, and the channels appear under Watch.</value>
+  </data>
+  <data name="LiveTvSettings_Paused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="LiveTvSettings_ChannelCount" xml:space="preserve">
+    <value>{0} channels</value>
+  </data>
+  <data name="LiveTvSettings_AddTitle" xml:space="preserve">
+    <value>Add a source</value>
+  </data>
+  <data name="LiveTvSettings_AddKind" xml:space="preserve">
+    <value>What kind of source</value>
+  </data>
+  <data name="LiveTvSettings_KindTuner" xml:space="preserve">
+    <value>Antenna box</value>
+  </data>
+  <data name="LiveTvSettings_KindIptv" xml:space="preserve">
+    <value>IPTV source</value>
+  </data>
+  <data name="LiveTvSettings_TunerCount" xml:space="preserve">
+    <value>{0} tuners</value>
+  </data>
+  <data name="LiveTvSettings_AlreadyAdded" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="LiveTvSettings_UseThisBox" xml:space="preserve">
+    <value>Use this box</value>
+  </data>
+  <data name="LiveTvSettings_TunerAddress" xml:space="preserve">
+    <value>Address of a box</value>
+  </data>
+  <data name="LiveTvSettings_TunerAddressHelp" xml:space="preserve">
+    <value>Only needed when your box is not found by itself, for example 192.168.1.40.</value>
+  </data>
+  <data name="LiveTvSettings_LookHere" xml:space="preserve">
+    <value>Look here</value>
+  </data>
+  <data name="LiveTvSettings_UsbTitle" xml:space="preserve">
+    <value>USB tuners</value>
+  </data>
+  <data name="LiveTvSettings_UsbNoneSupported" xml:space="preserve">
+    <value>USB tuners are not supported on this computer.</value>
+  </data>
+  <data name="LiveTvSettings_UsbSupported" xml:space="preserve">
+    <value>Supported here: {0}. A USB tuner needs its driver installed, and cannot be added from this page yet.</value>
+  </data>
+  <data name="LiveTvSettings_IptvName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="LiveTvSettings_Playlist" xml:space="preserve">
+    <value>Playlist address or file</value>
+  </data>
+  <data name="LiveTvSettings_PlaylistHelp" xml:space="preserve">
+    <value>From your provider. It may contain a password, so Library keeps it encrypted and never shows it again.</value>
+  </data>
+  <data name="LiveTvSettings_PlaylistIsFile" xml:space="preserve">
+    <value>The playlist is a file on the Library computer</value>
+  </data>
+  <data name="LiveTvSettings_Guide" xml:space="preserve">
+    <value>Guide address or file (optional)</value>
+  </data>
+  <data name="LiveTvSettings_GuideHelp" xml:space="preserve">
+    <value>An XMLTV guide. Without one, channels still play and the guide says no guide data.</value>
+  </data>
+  <data name="LiveTvSettings_GuideIsFile" xml:space="preserve">
+    <value>The guide is a file on the Library computer</value>
+  </data>
+  <data name="LiveTvSettings_StreamsAtOnce" xml:space="preserve">
+    <value>Streams at once</value>
+  </data>
+  <data name="LiveTvSettings_StreamsAtOnceHelp" xml:space="preserve">
+    <value>How many your provider allows together. Recording counts too.</value>
+  </data>
+  <data name="LiveTvSettings_RefreshLabel" xml:space="preserve">
+    <value>Refresh the channels and guide</value>
+  </data>
+  <data name="LiveTvSettings_AddIptvSave" xml:space="preserve">
+    <value>Add source</value>
+  </data>
+  <data name="LiveTvSettings_SourceName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="LiveTvSettings_SourceActive" xml:space="preserve">
+    <value>Use this source</value>
+  </data>
+  <data name="LiveTvSettings_SourceActiveHelp" xml:space="preserve">
+    <value>Turn off to pause it. Its channels and recordings are kept.</value>
+  </data>
+  <data name="LiveTvSettings_Saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="LiveTvSettings_LastRefreshed" xml:space="preserve">
+    <value>Last refreshed {0}</value>
+  </data>
+  <data name="LiveTvSettings_NeverRefreshed" xml:space="preserve">
+    <value>Not refreshed yet</value>
+  </data>
+  <data name="LiveTvSettings_RefreshNow" xml:space="preserve">
+    <value>Refresh now</value>
+  </data>
+  <data name="LiveTvSettings_RemoveSource" xml:space="preserve">
+    <value>Remove this source</value>
+  </data>
+  <data name="LiveTvSettings_RemoveTitle" xml:space="preserve">
+    <value>Remove {0}?</value>
+  </data>
+  <data name="LiveTvSettings_RemoveMessage" xml:space="preserve">
+    <value>Its channels and guide are removed. Recordings you already made stay in your Library.</value>
+  </data>
+  <data name="LiveTvSettings_RemoveYes" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="LiveTvSettings_RemoveKeep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="LiveTvSettings_GroupsTitle" xml:space="preserve">
+    <value>Groups</value>
+  </data>
+  <data name="LiveTvSettings_GroupsHelp" xml:space="preserve">
+    <value>A big playlist opens with every group off. Tick the groups you want to watch.</value>
+  </data>
+  <data name="LiveTvSettings_GroupsSearch" xml:space="preserve">
+    <value>Search groups</value>
+  </data>
+  <data name="LiveTvSettings_GroupsNone" xml:space="preserve">
+    <value>No groups found.</value>
+  </data>
+  <data name="LiveTvSettings_ShowMoreGroups" xml:space="preserve">
+    <value>Show more groups</value>
+  </data>
+  <data name="LiveTvSettings_ChannelsTitle" xml:space="preserve">
+    <value>Channels</value>
+  </data>
+  <data name="LiveTvSettings_ChannelsShown" xml:space="preserve">
+    <value>{0} of {1} channels shown</value>
+  </data>
+  <data name="LiveTvSettings_ChannelsSearch" xml:space="preserve">
+    <value>Search channels</value>
+  </data>
+  <data name="LiveTvSettings_ChannelsNone" xml:space="preserve">
+    <value>No channels found.</value>
+  </data>
+  <data name="LiveTvSettings_ChannelName" xml:space="preserve">
+    <value>Channel name</value>
+  </data>
+  <data name="LiveTvSettings_ChannelShown" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="LiveTvSettings_NoGuideMatch" xml:space="preserve">
+    <value>No guide data for this channel</value>
+  </data>
+  <data name="LiveTvSettings_MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="LiveTvSettings_MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="LiveTvSettings_ShowMoreChannels" xml:space="preserve">
+    <value>Show more channels</value>
+  </data>
+  <data name="LiveTvSettings_UnmatchedToggle" xml:space="preserve">
+    <value>Channels without guide data ({0})</value>
+  </data>
+  <data name="LiveTvSettings_UnmatchedHelp" xml:space="preserve">
+    <value>The guide file had nothing for these channels. They still play.</value>
+  </data>
+  <data name="LiveTvSettings_RecordingTitle" xml:space="preserve">
+    <value>Where recordings are saved</value>
+  </data>
+  <data name="LiveTvSettings_RecordingDescription" xml:space="preserve">
+    <value>Choose a folder inside a Managed folder of a TV library. Finished recordings are filed and matched like any other episode.</value>
+  </data>
+  <data name="LiveTvSettings_RecordingLibrary" xml:space="preserve">
+    <value>Recordings go to {0}.</value>
+  </data>
+  <data name="LiveTvSettings_RecordingsFolder" xml:space="preserve">
+    <value>Recordings folder</value>
+  </data>
+  <data name="LiveTvSettings_RecordingsFolderHelp" xml:space="preserve">
+    <value>A folder on the Library computer.</value>
+  </data>
+  <data name="LiveTvSettings_RecordingsFolderPickerHelp" xml:space="preserve">
+    <value>Choose a folder inside a Managed folder of a TV library.</value>
+  </data>
+  <data name="LiveTvSettings_UseThisFolder" xml:space="preserve">
+    <value>Use this folder</value>
+  </data>
+  <data name="LiveTvSettings_ChooseFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="LiveTvSettings_SaveFolder" xml:space="preserve">
+    <value>Save folder</value>
+  </data>
+  <data name="LiveTvSettings_PermissionsTitle" xml:space="preserve">
+    <value>Who can record</value>
+  </data>
+  <data name="LiveTvSettings_PermissionsDescription" xml:space="preserve">
+    <value>Everyone with access can watch live TV. Recording needs a permission: on for most people, off for Kids profiles unless you turn it on.</value>
+  </data>
+  <data name="LiveTvSettings_PermissionAdministrator" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="LiveTvSettings_PermissionKids" xml:space="preserve">
+    <value>Kids profile</value>
+  </data>
+  <data name="LiveTvSettings_PermissionMember" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="LiveTvSettings_PermissionDefault" xml:space="preserve">
+    <value>default</value>
+  </data>
+  <data name="LiveTvSettings_UseDefault" xml:space="preserve">
+    <value>Use the default</value>
+  </data>
+  <data name="MusicRadio_StartRadio" xml:space="preserve">
+    <value>Start radio</value>
+  </data>
+  <data name="MusicRadio_SimilarSongs" xml:space="preserve">
+    <value>Similar songs</value>
+  </data>
+  <data name="MusicRadio_SimilarTitle" xml:space="preserve">
+    <value>Similar to {0}</value>
+  </data>
+  <data name="MusicRadio_SimilarHint" xml:space="preserve">
+    <value>Songs from your own music that fit this one. Worked out on this computer.</value>
+  </data>
+  <data name="MusicRadio_SimilarNone" xml:space="preserve">
+    <value>No similar songs found yet.</value>
+  </data>
+  <data name="MusicRadio_SimilarFailed" xml:space="preserve">
+    <value>Similar songs could not be loaded. Try again in a moment.</value>
+  </data>
+  <data name="MusicRadio_TagsOnly" xml:space="preserve">
+    <value>Matched on tags only (genre, mood, year and artist). Sound analysis is not set up on this computer.</value>
+  </data>
+  <data name="MusicRadio_Analysing" xml:space="preserve">
+    <value>Analysing your music: {0} of {1}</value>
+  </data>
+  <data name="MusicRadio_Reason_same-mood" xml:space="preserve">
+    <value>Same mood</value>
+  </data>
+  <data name="MusicRadio_Reason_similar-sound" xml:space="preserve">
+    <value>Similar sound</value>
+  </data>
+  <data name="MusicRadio_Reason_same-artist" xml:space="preserve">
+    <value>Same artist</value>
+  </data>
+  <data name="MusicRadio_Reason_same-genre" xml:space="preserve">
+    <value>Same genre</value>
+  </data>
+  <data name="MusicRadio_Reason_same-era" xml:space="preserve">
+    <value>Same era</value>
+  </data>
+  <data name="MusicRadio_Reason_same-album" xml:space="preserve">
+    <value>Same album</value>
+  </data>
+  <data name="MusicRadio_NothingToStart" xml:space="preserve">
+    <value>There are no songs to start a radio from there.</value>
+  </data>
+  <data name="MusicRadio_RadioFrom" xml:space="preserve">
+    <value>Radio: from {0}</value>
+  </data>
+  <data name="MusicRadio_Choice" xml:space="preserve">
+    <value>How adventurous the radio is</value>
+  </data>
+  <data name="MusicRadio_Familiar" xml:space="preserve">
+    <value>Familiar</value>
+  </data>
+  <data name="MusicRadio_Mixed" xml:space="preserve">
+    <value>Mixed</value>
+  </data>
+  <data name="MusicRadio_Adventurous" xml:space="preserve">
+    <value>Adventurous</value>
+  </data>
+  <data name="MusicRadio_SaveAsPlaylist" xml:space="preserve">
+    <value>Save as playlist</value>
+  </data>
+  <data name="MusicRadio_Saved" xml:space="preserve">
+    <value>Saved as the playlist "{0}".</value>
+  </data>
+  <data name="MusicRadio_SaveFailed" xml:space="preserve">
+    <value>The radio could not be saved as a playlist.</value>
+  </data>
+  <data name="MusicRadio_Stop" xml:space="preserve">
+    <value>Stop radio</value>
+  </data>
+  <data name="InternetRadio_Title" xml:space="preserve">
+    <value>Internet radio</value>
+  </data>
+  <data name="InternetRadio_Switch" xml:space="preserve">
+    <value>Turn on internet radio</value>
+  </data>
+  <data name="InternetRadio_Warning" xml:space="preserve">
+    <value>Internet radio finds free public stations in the open Radio Browser directory. While it is on, this Library contacts that directory when someone searches for a station, and the player contacts the station itself to play it. Nothing about your music or your listening is sent. It stays off until you turn it on.</value>
+  </data>
+  <data name="InternetRadio_On" xml:space="preserve">
+    <value>Internet radio is on.</value>
+  </data>
+  <data name="InternetRadio_Off" xml:space="preserve">
+    <value>Internet radio is off.</value>
+  </data>
+  <data name="InternetRadio_Failed" xml:space="preserve">
+    <value>Internet radio could not be changed. Try again in a moment.</value>
+  </data>
+  <data name="MusicAnalysis_Title" xml:space="preserve">
+    <value>Music analysis</value>
+  </data>
+  <data name="MusicAnalysis_Description" xml:space="preserve">
+    <value>Similar songs and radio use a small fingerprint of each song, made on this computer in the background and never while something is playing. Nothing leaves this computer.</value>
+  </data>
+  <data name="MusicAnalysis_Complete" xml:space="preserve">
+    <value>All {0} songs are analysed.</value>
+  </data>
+  <data name="MusicAnalysis_SoundOff" xml:space="preserve">
+    <value>Sound analysis is not set up on this computer, so only tags (genre, mood, year and artist) are used.</value>
+  </data>
+  <data name="MusicAnalysis_Rebuild" xml:space="preserve">
+    <value>Rebuild</value>
+  </data>
+  <data name="MusicAnalysis_RebuildHelp" xml:space="preserve">
+    <value>Forgets every fingerprint so they are all made again.</value>
+  </data>
+  <data name="MusicAnalysis_Rebuilt" xml:space="preserve">
+    <value>Started again. The analysis will begin shortly.</value>
+  </data>
+  <data name="MusicAnalysis_Failed" xml:space="preserve">
+    <value>The music analysis could not be read or restarted. Try again in a moment.</value>
+  </data>
+  <data name="InternetRadio_SearchLabel" xml:space="preserve">
+    <value>Search stations by name</value>
+  </data>
+  <data name="InternetRadio_SearchButton" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="InternetRadio_NoStations" xml:space="preserve">
+    <value>No stations found.</value>
+  </data>
+  <data name="InternetRadio_SearchFailed" xml:space="preserve">
+    <value>The radio directory could not be reached. Try again in a moment.</value>
+  </data>
+  <data name="InternetRadio_Favourites" xml:space="preserve">
+    <value>Your favourite stations</value>
+  </data>
+  <data name="InternetRadio_NoFavourites" xml:space="preserve">
+    <value>No favourite stations yet.</value>
+  </data>
+  <data name="InternetRadio_Favourite" xml:space="preserve">
+    <value>Add {0} to your favourites</value>
+  </data>
+  <data name="InternetRadio_Unfavourite" xml:space="preserve">
+    <value>Remove {0} from your favourites</value>
+  </data>
+  <data name="InternetRadio_Open" xml:space="preserve">
+    <value>Open the stream</value>
+  </data>
+  <data name="InternetRadio_OpenTitle" xml:space="preserve">
+    <value>Open the stream of {0} in a new tab</value>
+  </data>
+  <data name="InternetRadio_PlayerNote" xml:space="preserve">
+    <value>Stations open in their own tab for now. Playing them in the Library player comes later.</value>
+  </data>
+  <data name="ToolsStatus_NeedsFixOne" xml:space="preserve">
+    <value>1 needs a fix</value>
+  </data>
+  <data name="ToolsStatus_NeedsFixMany" xml:space="preserve">
+    <value>{0} need a fix</value>
+  </data>
+  <data name="ToolsStatus_Downloading" xml:space="preserve">
+    <value>Downloading {0}</value>
+  </data>
+  <data name="ToolsStatus_AllReady" xml:space="preserve">
+    <value>All ready</value>
+  </data>
+  <data name="ToolsStatus_CheckedJustNow" xml:space="preserve">
+    <value>Checked just now</value>
+  </data>
+  <data name="ToolsStatus_Checked" xml:space="preserve">
+    <value>Checked {0}</value>
+  </data>
+  <data name="ToolsFeature_Manage" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="Tools_ThisComputerTitle" xml:space="preserve">
+    <value>This computer</value>
+  </data>
+  <data name="Tools_ProgramsTitle" xml:space="preserve">
+    <value>Programs</value>
+  </data>
+  <data name="Tools_ProgramsHelper" xml:space="preserve">
+    <value>Outside programs Library uses. Library can fetch the ones it needs.</value>
+  </data>
+  <data name="Tools_FeaturesTitle" xml:space="preserve">
+    <value>Features</value>
+  </data>
+  <data name="Tools_FeaturesHelper" xml:space="preserve">
+    <value>Things Library does for you that depend on the programs above.</value>
+  </data>
+  <data name="Tools_LocalAiName" xml:space="preserve">
+    <value>Local AI</value>
+  </data>
+  <data name="Tools_LocalAiLine" xml:space="preserve">
+    <value>Optional. Face matching and smarter search, on this computer</value>
+  </data>
+  <data name="Tools_StatusOn" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Tools_StatusOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Tools_StatusLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="Tools_SeeHealth" xml:space="preserve">
+    <value>Processor, memory and storage: see</value>
+  </data>
+  <data name="Tools_SeeHealthLink" xml:space="preserve">
+    <value>Health</value>
+  </data>
+  <data name="Tools_PlaybackPointer" xml:space="preserve">
+    <value>Your graphics card and how fast this computer converts video are on</value>
+  </data>
+  <data name="Tools_PlaybackPointerLink" xml:space="preserve">
+    <value>System > Tools</value>
+  </data>
+  <data name="Tools_CheckFailed" xml:space="preserve">
+    <value>Library could not check the tools. Check that the server is online, then try again.</value>
+  </data>
+  <data name="MobileVersions_ActiveHours" xml:space="preserve">
+    <value>Active hours</value>
+  </data>
+  <data name="MobileVersions_Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="MobileVersions_Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="MobileVersions_EveryHour" xml:space="preserve">
+    <value>Every hour</value>
+  </data>
+  <data name="MobileVersions_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="MobileVersions_Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="MobileVersions_HoursOfTheWeek" xml:space="preserve">
+    <value>Hours of the week</value>
+  </data>
+  <data name="MobileVersions_TimingTheCard" xml:space="preserve">
+    <value>Timing the graphics card you already tested in setup</value>
+  </data>
+  <data name="MobileVersions_StorageFullNote" xml:space="preserve">
+    <value>When this is full, nothing new is made and film pages say so.</value>
+  </data>
+  <data name="MobileVersions_CheckingThisComputer" xml:space="preserve">
+    <value>Checking this computer</value>
+  </data>
+  <data name="MobileVersions_MeasureThisComputer" xml:space="preserve">
+    <value>Measure this computer</value>
+  </data>
+  <data name="MobileVersions_ConversionsAtOnce" xml:space="preserve">
+    <value>Conversions at once</value>
+  </data>
+  <data name="MobileVersions_MeasureAgain" xml:space="preserve">
+    <value>Measure again</value>
+  </data>
+  <data name="MobileVersions_HowMuchOfThisComputer" xml:space="preserve">
+    <value>How much of this computer</value>
+  </data>
+  <data name="MobileVersions_UseAtMost" xml:space="preserve">
+    <value>Use at most</value>
+  </data>
+  <data name="MobileVersions_UseAtMostHelper" xml:space="preserve">
+    <value>Conversions run quietly, so everything else on this computer stays responsive.</value>
+  </data>
+  <data name="MobileVersions_ConversionsToUseAtMost" xml:space="preserve">
+    <value>Conversions to use at most</value>
+  </data>
+  <data name="MobileVersions_Storage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="MobileVersions_UsedByMobileVersions" xml:space="preserve">
+    <value>Used by mobile versions</value>
+  </data>
+  <data name="MobileVersions_SpaceUsedByMobileVersions" xml:space="preserve">
+    <value>Space used by mobile versions</value>
+  </data>
+  <data name="MobileVersions_WhereMade" xml:space="preserve">
+    <value>Where mobile versions are made</value>
+  </data>
+  <data name="MobileVersions_WhereMadeHelper" xml:space="preserve">
+    <value>Beside each film, only in folders Library manages. Read-only folders are never written to, so they are off.</value>
+  </data>
+  <data name="MobileVersions_NoFilmsWaiting" xml:space="preserve">
+    <value>No films are waiting.</value>
+  </data>
+  <data name="MobileVersions_CouldNotBeRead" xml:space="preserve">
+    <value>Mobile versions could not be read just now.</value>
+  </data>
+  <data name="MobileVersions_RightNow" xml:space="preserve">
+    <value>Right now</value>
+  </data>
+  <data name="MobileVersions_RunNow" xml:space="preserve">
+    <value>Run now</value>
+  </data>
+  <data name="MobileVersions_CancelVersion" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="MobileVersions_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="MobileVersions_PauseAll" xml:space="preserve">
+    <value>Pause all</value>
+  </data>
+  <data name="MobileVersions_PauseAllConversions" xml:space="preserve">
+    <value>Pause all conversions</value>
+  </data>
+  <data name="MobileVersions_UntilIResume" xml:space="preserve">
+    <value>Until I resume</value>
+  </data>
+  <data name="MobileVersions_For1Hour" xml:space="preserve">
+    <value>For 1 hour</value>
+  </data>
+  <data name="MobileVersions_For4Hours" xml:space="preserve">
+    <value>For 4 hours</value>
+  </data>
+  <data name="MobileVersions_For8Hours" xml:space="preserve">
+    <value>For 8 hours</value>
+  </data>
+  <data name="MobileVersions_FilmsWithAMobileVersion" xml:space="preserve">
+    <value>Films with a mobile version</value>
+  </data>
+  <data name="MobileVersions_HighVersion" xml:space="preserve">
+    <value>High version</value>
+  </data>
+  <data name="MobileVersions_HighHelper" xml:space="preserve">
+    <value>Mobile is always made for every film. High is made after every Mobile version, new films first.</value>
+  </data>
+  <data name="MobileVersions_High" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="MobileVersions_HighSpec" xml:space="preserve">
+    <value>1080p, stereo, about 2.5 GB per hour</value>
+  </data>
+  <data name="MobileVersions_MakeHighByRules" xml:space="preserve">
+    <value>Make High versions by rules</value>
+  </data>
+  <data name="MobileVersions_CleanUp" xml:space="preserve">
+    <value>Clean-up</value>
+  </data>
+  <data name="MobileVersions_CleanUpHelper" xml:space="preserve">
+    <value>Only extra versions are ever removed, never Mobile and never your original files.</value>
+  </data>
+  <data name="MobileVersions_RemoveUnusedFor" xml:space="preserve">
+    <value>Remove extra versions unused for</value>
+  </data>
+  <data name="MobileVersions_DaysUnusedAria" xml:space="preserve">
+    <value>Days unused before an extra version is removed</value>
+  </data>
+  <data name="MobileVersions_OnlyWhenAbove" xml:space="preserve">
+    <value>Only when storage is above</value>
+  </data>
+  <data name="MobileVersions_RemoveAboveAria" xml:space="preserve">
+    <value>Storage percent above which extra versions are removed</value>
+  </data>
+  <data name="MobileVersions_WarnWhenAbove" xml:space="preserve">
+    <value>Warn me when storage is above</value>
+  </data>
+  <data name="MobileVersions_WarnAboveAria" xml:space="preserve">
+    <value>Storage percent above which a warning shows</value>
+  </data>
+  <data name="MobileVersions_WarnBeforeWait" xml:space="preserve">
+    <value>Warn me before removing, wait</value>
+  </data>
+  <data name="MobileVersions_WarnDaysAria" xml:space="preserve">
+    <value>Days between the warning and the removal</value>
+  </data>
+  <data name="MobileVersions_Title" xml:space="preserve">
+    <value>Mobile versions</value>
+  </data>
+  <data name="MobileVersions_CardHelper" xml:space="preserve">
+    <value>Make a phone-sized copy of every film overnight.</value>
+  </data>
+  <data name="MobileVersions_ChangeHours" xml:space="preserve">
+    <value>Change hours</value>
+  </data>
+  <data name="MobileVersions_AlsoWhenIdle" xml:space="preserve">
+    <value>Also when nobody is watching and nothing is being added</value>
+  </data>
+  <data name="MobileVersions_OpenFilm" xml:space="preserve">
+    <value>Open film</value>
+  </data>
+  <data name="MobileVersions_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="MobileVersions_KeepAll" xml:space="preserve">
+    <value>Keep all</value>
+  </data>
+  <data name="MobileVersions_PlannedRemovals" xml:space="preserve">
+    <value>Planned removals</value>
+  </data>
+  <data name="MobileVersions_Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="MobileVersions_SettingsAria" xml:space="preserve">
+    <value>Mobile versions settings</value>
+  </data>
+  <data name="MobileVersions_NotAvailable" xml:space="preserve">
+    <value>Mobile versions are not available</value>
+  </data>
+  <data name="MobileVersions_NotAvailableMessage" xml:space="preserve">
+    <value>The server did not return the mobile version settings. Only a server administrator can change them.</value>
+  </data>
+  <data name="MobileVersions_VersionsIntro" xml:space="preserve">
+    <value>A phone-sized copy of this film is made beside it, so phones play it at once and use less data away from home.</value>
+  </data>
+  <data name="MobileVersions_MobileLine" xml:space="preserve">
+    <value>Small and quick to start, made for phones.</value>
+  </data>
+  <data name="MobileVersions_KeepForGood" xml:space="preserve">
+    <value>Keep for good</value>
+  </data>
+  <data name="MobileVersions_AddAVersion" xml:space="preserve">
+    <value>Add a version</value>
+  </data>
+  <data name="MobileVersions_AddHighHelper" xml:space="preserve">
+    <value>High · 1080p, stereo, about 2.5 GB per hour. Made after the Mobile version, and removed again if it goes unused.</value>
+  </data>
+  <data name="MobileVersions_LoadingFilm" xml:space="preserve">
+    <value>Loading this film's versions</value>
+  </data>
+  <data name="MobileVersions_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="MobileVersions_MakeNow" xml:space="preserve">
+    <value>Make now</value>
+  </data>
+  <data name="MobileVersions_MakeAgain" xml:space="preserve">
+    <value>Make again</value>
+  </data>
+  <data name="MobileVersions_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="MobileVersions_KeepThisVersionAria" xml:space="preserve">
+    <value>Keep this version for good</value>
+  </data>
+  <data name="MobileVersions_AddHigh" xml:space="preserve">
+    <value>Add High</value>
+  </data>
+  <data name="MobileVersions_NightsShortcut" xml:space="preserve">
+    <value>Nights {0} to {1}</value>
+  </data>
+  <data name="MobileVersions_CouldNotBeReadFilm" xml:space="preserve">
+    <value>This film's versions could not be read. Try again.</value>
+  </data>
+  <data name="TuvimaIdCard_Title" xml:space="preserve">
+    <value>Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_Loading" xml:space="preserve">
+    <value>Loading Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_ComingSoon" xml:space="preserve">
+    <value>Coming soon</value>
+  </data>
+  <data name="TuvimaIdCard_ComingSoonNote" xml:space="preserve">
+    <value>Signing in to your Library with Tuvima ID is not available yet. Your Library sign-in works as it always has.</value>
+  </data>
+  <data name="TuvimaIdCard_Unreachable" xml:space="preserve">
+    <value>Tuvima ID can't be reached right now. Your Library sign-in still works.</value>
+  </data>
+  <data name="TuvimaIdCard_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="TuvimaIdCard_NotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="TuvimaIdCard_NotLinked" xml:space="preserve">
+    <value>Not linked</value>
+  </data>
+  <data name="TuvimaIdCard_NotLinkedNote" xml:space="preserve">
+    <value>Link this server to your Tuvima ID so the people you invite can sign in with theirs. Your Library sign-in keeps working either way.</value>
+  </data>
+  <data name="TuvimaIdCard_Consent" xml:space="preserve">
+    <value>This will tell Tuvima ID this server's name and a random installation code. It will not share your library, titles, files or photos.</value>
+  </data>
+  <data name="TuvimaIdCard_LearnMore" xml:space="preserve">
+    <value>Learn more</value>
+  </data>
+  <data name="TuvimaIdCard_LinkButton" xml:space="preserve">
+    <value>Link with Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_LinkAgainButton" xml:space="preserve">
+    <value>Link again</value>
+  </data>
+  <data name="TuvimaIdCard_ApproveHeading" xml:space="preserve">
+    <value>Approve this server on Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_ApproveSteps" xml:space="preserve">
+    <value>Open Tuvima ID and check that the code below matches, then approve. On a phone, scan the QR code instead.</value>
+  </data>
+  <data name="TuvimaIdCard_CodeLabel" xml:space="preserve">
+    <value>Your code</value>
+  </data>
+  <data name="TuvimaIdCard_OpenButton" xml:space="preserve">
+    <value>Open Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_QrCaption" xml:space="preserve">
+    <value>Scan with your phone</value>
+  </data>
+  <data name="TuvimaIdCard_Waiting" xml:space="preserve">
+    <value>Waiting for you to approve it on Tuvima ID.</value>
+  </data>
+  <data name="TuvimaIdCard_CodeUntil" xml:space="preserve">
+    <value>The code works until {0}.</value>
+  </data>
+  <data name="TuvimaIdCard_CheckUnreachable" xml:space="preserve">
+    <value>Tuvima ID can't be reached right now. Library keeps trying while the code lasts.</value>
+  </data>
+  <data name="TuvimaIdCard_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="TuvimaIdCard_LinkingLost" xml:space="preserve">
+    <value>Linking was started, but its code is not shown here any more. Start again to get a new code.</value>
+  </data>
+  <data name="TuvimaIdCard_StartAgain" xml:space="preserve">
+    <value>Start again</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemDenied" xml:space="preserve">
+    <value>The link request was declined on Tuvima ID. Nothing was linked.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemExpired" xml:space="preserve">
+    <value>That code ran out. Start again to get a new one.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemUnauthorized" xml:space="preserve">
+    <value>The approval ran out or was already used. Start again to get a new code.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemRejected" xml:space="preserve">
+    <value>Tuvima ID did not accept this server's details. Start again.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemAppUnavailable" xml:space="preserve">
+    <value>Sign in with Tuvima ID isn't available for Library yet.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemBadName" xml:space="preserve">
+    <value>Tuvima ID could not use this server's name. Change it in Settings &gt; General, then try again.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemServerLimit" xml:space="preserve">
+    <value>Your Tuvima ID already has the most servers its plan allows. Unlink one on Tuvima ID, then try again.</value>
+  </data>
+  <data name="TuvimaIdCard_ProblemServerLimitCount" xml:space="preserve">
+    <value>Your Tuvima ID already has {0} servers, the most its plan allows. Unlink one on Tuvima ID, then try again.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanHeading" xml:space="preserve">
+    <value>Linking needs a plan</value>
+  </data>
+  <data name="TuvimaIdCard_PlanNote" xml:space="preserve">
+    <value>Tuvima ID linking is part of a Tuvima Trove plan. Subscribe on Tuvima ID, then come back and link this server. Your Library keeps working as it does now.</value>
+  </data>
+  <data name="TuvimaIdCard_SubscribeButton" xml:space="preserve">
+    <value>Subscribe on Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_Linked" xml:space="preserve">
+    <value>Linked to Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_ServerName" xml:space="preserve">
+    <value>Server name</value>
+  </data>
+  <data name="TuvimaIdCard_LinkedOn" xml:space="preserve">
+    <value>Linked on</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkButton" xml:space="preserve">
+    <value>Unlink</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkTitle" xml:space="preserve">
+    <value>Unlink from Tuvima ID?</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkMessage" xml:space="preserve">
+    <value>This removes only the link to Tuvima ID. Local accounts keep working and nothing in your Library is deleted.</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkFailed" xml:space="preserve">
+    <value>Tuvima ID can't be reached right now, so nothing was changed. Try again in a moment.</value>
+  </data>
+  <data name="TuvimaIdCard_MenuLabel" xml:space="preserve">
+    <value>More actions for Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_NeedsLinkHeading" xml:space="preserve">
+    <value>This server needs to be linked again</value>
+  </data>
+  <data name="TuvimaIdCard_NeedsLinkNote" xml:space="preserve">
+    <value>This computer no longer has the key this server uses with Tuvima ID, for example after restoring a backup. Link it again to keep using Tuvima ID. The old entry can be removed on Tuvima ID's Your servers page.</value>
+  </data>
+  <data name="TuvimaIdCard_EngineFailed" xml:space="preserve">
+    <value>Library couldn't check this right now. Try again.</value>
+  </data>
+  <data name="TuvimaIdCard_CheckEngineFailed" xml:space="preserve">
+    <value>Library couldn't check this right now. It keeps trying while the code lasts.</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkEngineFailed" xml:space="preserve">
+    <value>Library couldn't do that right now, so nothing was changed. Try again in a moment.</value>
+  </data>
+  <data name="TuvimaIdCard_LockedNote" xml:space="preserve">
+    <value>Unlock settings to manage Tuvima ID.</value>
+  </data>
+  <data name="TuvimaIdCard_LockedLinkingNote" xml:space="preserve">
+    <value>Linking is paused while settings are locked. Unlock settings to carry on; your code is kept.</value>
   </data>
 </root>

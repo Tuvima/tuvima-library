@@ -7,7 +7,9 @@ public sealed class Phase5EditorEndpointRouteTests
     {
         var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs");
         var navigator = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.MediaEditorNavigator.cs");
-        var canonical = ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs");
+        // The item connection point is three files; the item services hold what the actions do (health pass WP19 file 3).
+        var canonical = ReadFolder("src/MediaEngine.Api/Endpoints", "ItemCanonicalEndpoints*.cs")
+            + ReadFolder("src/MediaEngine.Application/ItemCanonical", "*.cs");
         var review = ReadSource("src/MediaEngine.Api/Endpoints/ReviewEndpoints.cs");
 
         Assert.Contains("group.MapGet(\"/{entityId:guid}/editor-context\"", metadata, StringComparison.Ordinal);
@@ -36,10 +38,10 @@ public sealed class Phase5EditorEndpointRouteTests
     public void MediaEditorNavigator_ReturnsCompactOrdinalsTechnicalBadgesAndClickableState()
     {
         var navigator = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.MediaEditorNavigator.cs");
-        var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs");
+        var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs") + ReadSource("src/MediaEngine.Application/Metadata/EditorScopeRules.cs") + ReadSource("src/MediaEngine.Application/Metadata/EditorScopeRules.Scopes.cs") + ReadSource("src/MediaEngine.Application/Metadata/EditorScopeModels.cs") + ReadSource("src/MediaEngine.Application/Metadata/EditorContextService.cs");
 
         var navigatorService =
-            ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs")
+            ReadSource("src/MediaEngine.Application/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs")
             + ReadSource("src/MediaEngine.Application/ReadModels/MediaEditorReadModels.cs");
         Assert.Contains("IMediaEditorNavigationReadService navigationReadService", navigator, StringComparison.Ordinal);
         Assert.DoesNotContain("IMediaEditorMembershipReadService membershipReadService", navigator, StringComparison.Ordinal);
@@ -67,7 +69,7 @@ public sealed class Phase5EditorEndpointRouteTests
     [Fact]
     public void MediaEditorCapabilities_KeepChaptersOnlyForAudiobooks()
     {
-        var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs");
+        var metadata = ReadSource("src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs") + ReadSource("src/MediaEngine.Application/Metadata/EditorScopeRules.cs") + ReadSource("src/MediaEngine.Application/Metadata/EditorScopeRules.Scopes.cs");
 
         Assert.DoesNotContain("tabs.Add(\"episodes\")", metadata, StringComparison.Ordinal);
         Assert.DoesNotContain("tabs.Add(\"tracks\")", metadata, StringComparison.Ordinal);
@@ -80,7 +82,7 @@ public sealed class Phase5EditorEndpointRouteTests
     public void EditorLaunchContext_ResolvesCollectionShelvesToCanonicalContainerWork()
     {
         var metadataData = ReadSource("src/MediaEngine.Storage/MetadataEditorRepository.cs");
-        var navigatorService = ReadSource("src/MediaEngine.Api/Services/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs");
+        var navigatorService = ReadSource("src/MediaEngine.Application/ReadServices/MediaEditorNavigationReadService.cs") + ReadSource("src/MediaEngine.Storage/ReadServices/MediaEditorNavigationReadRepository.cs");
 
         Assert.Contains("private sealed record EditorLaunchCollectionRow", metadataData, StringComparison.Ordinal);
         Assert.Contains("public sealed record EditorLaunchCollectionRow", navigatorService, StringComparison.Ordinal);
@@ -98,8 +100,10 @@ public sealed class Phase5EditorEndpointRouteTests
     public void RetailReplacement_UsesExplicitScopeProviderProvenanceAndPipelineJob()
     {
         // The retail-match write lives in its own file so the editor's action and the edit session's identity change share it.
-        var canonical = ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs")
-            + ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.RetailMatch.cs");
+        var canonical = ReadFolder("src/MediaEngine.Api/Endpoints", "ItemCanonicalEndpoints*.cs")
+            + ReadFolder("src/MediaEngine.Application/ItemCanonical", "*.cs")
+            + ReadFolder("src/MediaEngine.Api/Services/Matching", "RetailMatchWriter*.cs")
+            + ReadSource("src/MediaEngine.Application/Canonical/CanonicalTargetPolicies.cs");
         var models = ReadSource("src/MediaEngine.Contracts/Matching/MatchingDtos.cs");
 
         Assert.Contains("ResolveTargetPolicy(context.MediaType, request.TargetKind, request.TargetFieldGroup)", canonical, StringComparison.Ordinal);
@@ -132,13 +136,16 @@ public sealed class Phase5EditorEndpointRouteTests
     [Fact]
     public void ExplicitCanonicalSearch_DoesNotReuseCurrentParentAsARequiredSearchField()
     {
-        var canonical = ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs");
-        var builder = ReadSource("src/MediaEngine.Api/Services/Canonical/CanonicalCandidateBuilder.cs");
+        var canonical = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemCanonicalSearchService.cs");
+        var builder = ReadSource("src/MediaEngine.Application/Canonical/CanonicalCandidateBuilder.cs");
 
         Assert.Contains("BuildRetailSearchContext(", canonical, StringComparison.Ordinal);
         Assert.Contains("SearchFields: MergeLookupFields(retailSearch.SearchFields", canonical, StringComparison.Ordinal);
         Assert.DoesNotContain("Episode matching must stay inside the selected series/season context.", builder, StringComparison.Ordinal);
     }
+
+    private static string ReadFolder(string relativeFolder, string pattern) =>
+        string.Join("\n", Directory.GetFiles(Path.Combine(FindRepoRoot(), relativeFolder), pattern).Select(File.ReadAllText));
 
     private static string ReadSource(string relativePath) =>
         File.ReadAllText(Path.Combine(FindRepoRoot(), relativePath));

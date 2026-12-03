@@ -1,9 +1,10 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Profiles;
@@ -236,7 +237,7 @@ public static class AccountEndpoints
             var linkedLogins = await externalLogins.GetByAccountAsync(account.Id, ct).ConfigureAwait(false);
 
             var passkeyReady = policy.PasskeySignInEnabled
-                && AuthenticationEndpoints.IsCanonicalOriginReady(network);
+                && AuthenticationReadiness.IsCanonicalOriginReady(network);
             var availableProviders = AuthenticationEndpoints.AvailableExternalProviders(
                 policy, network, originalClientIngress, originalClientIsHttps);
 

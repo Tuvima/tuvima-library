@@ -1,0 +1,18 @@
+.live-tv-recording-settings__folder {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: var(--tl-space-3, 12px);
+}
+
+.live-tv-recording-settings__note {
+    margin: 0 0 var(--tl-space-3, 12px);
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-body-size);
+}
+
+@media (min-width: 600px) {
+    .live-tv-recording-settings__folder {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+}

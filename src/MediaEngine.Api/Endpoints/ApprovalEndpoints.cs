@@ -1,8 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Approvals;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Approvals;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -45,7 +44,7 @@ internal static class ApprovalEndpoints
             return ApiErrors.BadRequest("Give both kind and item_id.");
         }
 
-        if (kind is not (ApprovalKinds.Plugin or ApprovalKinds.ApplicationCredential or ApprovalKinds.Application or ApprovalKinds.Webhook))
+        if (kind is not (ApprovalKinds.Plugin or ApprovalKinds.ApplicationCredential or ApprovalKinds.Application or ApprovalKinds.Webhook or ApprovalKinds.WatchTogetherTitles))
         {
             return ApiErrors.BadRequest($"Unknown kind '{kind}'.");
         }

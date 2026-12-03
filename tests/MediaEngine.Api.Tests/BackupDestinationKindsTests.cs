@@ -1,7 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Backups;
 using MediaEngine.Contracts.Backups;
 using MediaEngine.Domain.Contracts;

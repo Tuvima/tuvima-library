@@ -41,13 +41,43 @@ public sealed record MediaProbeResult
     public int? Channels { get; init; }
     public int? BitDepth { get; init; }   // bits per sample of the first audio stream (16, 24, ...); null when the file does not say
 
+    /// <summary>The first audio stream's profile as ffprobe names it (for example "Dolby TrueHD + Dolby Atmos" or "DTS-HD MA + DTS:X"); null when it has none.</summary>
+    public string? AudioProfile { get; init; }
+
+    /// <summary>
+    /// The first audio stream's format as the Library names it ("Dolby Atmos", "DTS:X", "DTS-HD Master Audio", "Dolby TrueHD", "Dolby Digital Plus", ...),
+    /// from its codec and profile; null for a codec with no special name (hdr-and-surround spec WP1). Absent in facts stored before this field existed until the file is scanned again.
+    /// </summary>
+    public string? AudioFormat { get; init; }
+
+    /// <summary>The first audio stream's channel layout as a plain number group ("2.0", "5.1", "7.1", "7.1.4"); null when the file does not say.</summary>
+    public string? AudioChannelLayout { get; init; }
+
     // ── Video stream (if present) ────────────────────────────────────────────
 
     public string? VideoCodec { get; init; }
     public string? VideoProfile { get; init; }
+
+    /// <summary>The four-letter label the container gives the picture ("hvc1" or "hev1" for HEVC in an MP4); null when the file has none (an MKV) or it was not read.</summary>
+    public string? VideoCodecTag { get; init; }
     public string? PixelFormat { get; init; }
     public string? ColorTransfer { get; init; }
     public string? ColorPrimaries { get; init; }
+
+    /// <summary>
+    /// The picture's dynamic range: one of <see cref="HdrFormats"/> ("SDR", "HDR10", "HDR10+", "HLG", "Dolby Vision"); null when the file does not say.
+    /// Absent in facts stored before this field existed until the file is scanned again; read it through <see cref="MediaFormatDetection.HdrFormatOf"/>.
+    /// </summary>
+    public string? HdrFormat { get; init; }
+
+    /// <summary>The Dolby Vision profile number (5, 7, 8, ...) when the picture carries Dolby Vision; null otherwise.</summary>
+    public int? DolbyVisionProfile { get; init; }
+
+    /// <summary>
+    /// The Dolby Vision base-layer compatibility id: 0 none (the picture needs Dolby Vision to look right), 1 an HDR10 layer, 2 SDR, 4 HLG. Null when the picture has no Dolby Vision
+    /// or the file does not say. An id of 1 or 4 means a screen without Dolby Vision can use the plain layer.
+    /// </summary>
+    public int? DolbyVisionBaseCompatibility { get; init; }
     public int? Width { get; init; }
     public int? Height { get; init; }
     public double? FrameRate { get; init; }
@@ -69,4 +99,5 @@ public sealed record MediaProbeChapter(
     double StartSeconds,
     double? EndSeconds);
 
-public sealed record MediaProbeAudioStream(int Index, string? Codec, string? Language, bool IsDefault);
+/// <param name="Channels">How many channels this stream has; null when the file does not say (and in facts stored before this field existed).</param>
+public sealed record MediaProbeAudioStream(int Index, string? Codec, string? Language, bool IsDefault, int? Channels = null, string? Title = null, bool IsCommentary = false, bool IsDescriptive = false);

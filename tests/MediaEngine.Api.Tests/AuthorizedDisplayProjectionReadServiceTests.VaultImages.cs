@@ -1,9 +1,11 @@
 using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.Vault;
+using MediaEngine.Application.View;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;

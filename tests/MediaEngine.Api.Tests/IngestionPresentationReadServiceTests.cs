@@ -1,5 +1,6 @@
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Storage;
 
@@ -31,7 +32,7 @@ public sealed class IngestionPresentationReadServiceTests : IDisposable
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => IngestionAvailability.IsUpdatingAsync(null!, Guid.NewGuid(), cancellation.Token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new MediaEngine.Api.Services.Details.ContributorReadiness(null!).ApplyAsync(new MediaEngine.Contracts.Details.DetailPageViewModel(), cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new MediaEngine.Application.Details.ContributorReadiness(null!).ApplyAsync(new MediaEngine.Contracts.Details.DetailPageViewModel(), cancellation.Token));
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public sealed class IngestionPresentationReadServiceTests : IDisposable
             FullContributorGroups = [new() { Credits = [duplicate] }],
             PreviewContributors = [unrelated],
         };
-        var readiness = new MediaEngine.Api.Services.Details.ContributorReadiness(_db);
+        var readiness = new MediaEngine.Application.Details.ContributorReadiness(_db);
         await readiness.ApplyAsync(detail, CancellationToken.None);
         Assert.True(first.IsUpdatingDetails);
         Assert.True(duplicate.IsUpdatingDetails);
@@ -1283,7 +1284,7 @@ public sealed class IngestionPresentationReadServiceTests : IDisposable
 
     private async Task<IngestionMediaGroupDto> CurrentItemAsync(
         Guid groupId,
-        MediaEngine.Api.Services.IIdentityBypassLibraries? bypass = null)
+        MediaEngine.Application.Services.IIdentityBypassLibraries? bypass = null)
     {
         var page = await new IngestionPresentationReadService(_db, bypassLibraries: bypass).GetCurrentMediaAsync(0, 50);
         return Assert.Single(page.Items, item => item.GroupId == groupId);
@@ -1329,12 +1330,12 @@ public sealed class IngestionPresentationReadServiceTests : IDisposable
             new { workId, now = DateTimeOffset.UtcNow.ToString("O") });
     }
 
-    private sealed class FixedBypassLibraries(params string[] ids) : MediaEngine.Api.Services.IIdentityBypassLibraries
+    private sealed class FixedBypassLibraries(params string[] ids) : MediaEngine.Application.Services.IIdentityBypassLibraries
     {
         public IReadOnlyCollection<string> GetLibraryIds() => ids;
     }
 
-    private sealed class FixedQueueProgress(IngestionQueueProgressDto current) : MediaEngine.Api.Services.IIngestionQueueProgressService
+    private sealed class FixedQueueProgress(IngestionQueueProgressDto current) : MediaEngine.Application.Services.IIngestionQueueProgressService
     {
         public IngestionQueueProgressDto Current { get; } = current;
     }

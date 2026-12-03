@@ -1,0 +1,67 @@
+@namespace MediaEngine.Web.Components.Shared.Tools
+@inject IStringLocalizer<SharedStrings> L
+
+@* The one status line of the Tools tab and the setup Tools step (spec system-tools-tab D6): "All ready", "1 needs a fix" or
+   "Downloading 1" as a coloured chip, when it was checked, and the one Check again button. Counted from the same rows the list draws so the
+   line and the rows never disagree. *@
+<div class="tools-status" data-testid="tools-status">
+    <p class="tools-status__chips">
+        @foreach (var part in Parts)
+        {
+            <span class="tools-status__chip" data-tone="@part.Tone">@part.Text</span>
+        }
+        @if (CheckedAt is { } at)
+        {
+            <span class="tools-status__checked" data-testid="tools-checked">@CheckedText(at)</span>
+        }
+    </p>
+    <AppButton Label="@L["Common_CheckAgain"].Value" StartIcon="@AppMaterialIcons.Outlined.Refresh" ButtonStyle="AppButtonStyle.Outlined"
+               Loading="Checking" Disabled="@(Checking || Disabled)" OnClick="OnCheck" data-testid="tools-check-again" />
+</div>
+
+@code {
+    /// <summary>The programs the page lists.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ToolRequirementDto> Tools { get; set; } = [];
+
+    /// <summary>When the Engine last looked, or null before the first answer.</summary>
+    [Parameter] public DateTimeOffset? CheckedAt { get; set; }
+
+    [Parameter] public bool Checking { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public EventCallback OnCheck { get; set; }
+
+    private sealed record Part(string Text, string Tone);
+
+    /// <summary>A program that is missing, broken or waiting for its installer needs a fix; a download in progress does not.</summary>
+    public static (int NeedsFix, int Downloading) Count(IReadOnlyList<ToolRequirementDto> tools) =>
+        (tools.Count(tool => tool.State is ToolRequirementStates.Missing or ToolRequirementStates.Problem or ToolRequirementStates.InstallerReady),
+         tools.Count(tool => tool.State == ToolRequirementStates.Downloading));
+
+    private IEnumerable<Part> Parts
+    {
+        get
+        {
+            var (needsFix, downloading) = Count(Tools);
+            if (needsFix > 0)
+            {
+                yield return new Part(needsFix == 1 ? L["ToolsStatus_NeedsFixOne"].Value : L["ToolsStatus_NeedsFixMany", needsFix].Value, "attention");
+            }
+
+            if (downloading > 0)
+            {
+                yield return new Part(L["ToolsStatus_Downloading", downloading].Value, "busy");
+            }
+
+            if (needsFix == 0 && downloading == 0)
+            {
+                yield return new Part(L["ToolsStatus_AllReady"].Value, "ready");
+            }
+        }
+    }
+
+    private string CheckedText(DateTimeOffset at) => DateTimeOffset.UtcNow - at < TimeSpan.FromMinutes(1)
+        ? L["ToolsStatus_CheckedJustNow"].Value
+        : L["ToolsStatus_Checked", at.ToLocalTime().ToString("MMM d, h:mm tt", System.Globalization.CultureInfo.CurrentCulture)].Value;
+}

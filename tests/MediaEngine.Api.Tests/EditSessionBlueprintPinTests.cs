@@ -67,9 +67,14 @@ public sealed class EditSessionBlueprintPinTests : IDisposable
     [InlineData("EditorHeaderReadService.cs", "EditorHeaderReadRepository.QueryDurations(connection, assetIds)", "EditorHeaderReadRepository.QueryProgress(connection, profile, assetIds)")]
     [InlineData("EditorHeaderReadService.cs", "EditorHeaderReadRepository.QueryTreePaths(connection, rootId)", "EditorHeaderReadRepository.QueryTitle(connection, workId)")]
     [InlineData("EditorHeaderReadService.cs", "EditorHeaderReadRepository.QuerySharedCover(connection, picked.AssetId)", "EditorHeaderReadRepository.QueryLinkedCover(connection, rootId)")]
+    [InlineData("EditorHeaderReadService.cs", "EditorHeaderReadRepository.QueryStoredCover(connection, workId)", "FindStoredCover(connection, rootId) ?? (currentId == rootId ? null : FindStoredCover(connection, currentId")]
+    [InlineData("EditorHeaderReadService.cs", "ReadKeyValues(connection, ids, WorkValueKeys)", "ReadKeyValues(connection, assetIds, AssetValueKeys)")]
+    [InlineData("EditorProviderMatchReader.cs", ".Append(rootWorkId.ToString(\"N\"))", "ReadKeyValues(connection, hexes, keys)")]
+    [InlineData("EditorHeaderReadService.cs", "EditorHeaderReadRepository.QueryKeyValues(connection, entityIds, keys)", null)]
+    [InlineData("EditorProviderMatchReader.cs", "ReadKeyValues(connection, firstFile.Values.Select(id => id.ToString(\"N\")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), keys)", null)]
     public void TheEditorShells_HandTheMovedReadsTheSameArguments_AsTheQueriesTheyReplaced(string file, string call, string? alsoPinned)
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "EditSession", file));
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Application", "EditSession", file));
 
         Assert.Contains(call, source, StringComparison.Ordinal);
         if (alsoPinned is not null)

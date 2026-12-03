@@ -29,6 +29,13 @@
             </AppRowButton>
         }
     </div>
+    @if (CanThisShowOnly)
+    {
+        <div data-sav-this-show-only="true">
+            <AppSwitchRow Label="@L["SubtitleAppearance_ThisShowOnly"].Value" Description="@L["SubtitleAppearance_ThisShowOnlyHelp"].Value"
+                          Value="@ThisShowOnly" ValueChanged="ThisShowOnlyChanged" />
+        </div>
+    }
     <div class="sav__row sav__row--first">
         <span>@L["SubtitleAppearance_Background"]</span>
         <AppSegmentedControl Class="sav__segmented" Options="@BackdropOptions" Value="@SubtitleAppearance.BackdropChoice(Look).ToString()" AriaLabel="@L["SubtitleAppearance_Background"].Value"
@@ -48,6 +55,11 @@
 
     /// <summary>Asks the host to change the look: it applies the change to the playing video and saves it on the profile.</summary>
     [Parameter] public Func<Action<SubtitleLanguageSettingsDto>, Task>? StyleChanged { get; set; }
+
+    /// <summary>"This show only" (player conveniences D2): drawn only when the title has a show to keep a look for.</summary>
+    [Parameter] public bool CanThisShowOnly { get; set; }
+    [Parameter] public bool ThisShowOnly { get; set; }
+    [Parameter] public EventCallback<bool> ThisShowOnlyChanged { get; set; }
 
     /// <summary>Opens Custom appearance (font, colors and opacity), one level deeper.</summary>
     [Parameter] public EventCallback OnCustom { get; set; }

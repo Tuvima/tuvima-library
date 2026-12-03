@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage;

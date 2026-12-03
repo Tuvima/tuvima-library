@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Display;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Display;
 

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;

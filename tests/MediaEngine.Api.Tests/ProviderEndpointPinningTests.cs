@@ -34,8 +34,8 @@ public sealed class ProviderEndpointPinningTests
     [Fact]
     public void TheProviderConfigRoute_ChecksThePinBeforeItChangesAnything()
     {
-        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Endpoints", "SettingsEndpoints.cs"));
-        var routeStart = source.IndexOf("grp.MapPut(\"/providers/{name}/config\"", StringComparison.Ordinal);
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Services", "Settings", "ProviderSettingsService.cs"));
+        var routeStart = source.IndexOf("SaveConfig(string name, ProviderConfigUpdateRequest request)", StringComparison.Ordinal);
         var check = source.IndexOf("ProviderEndpointPinning.ChangesPinnedEndpoint(", routeStart, StringComparison.Ordinal);
         var firstChange = source.IndexOf("existing.Enabled = request.Enabled.Value;", routeStart, StringComparison.Ordinal);
 

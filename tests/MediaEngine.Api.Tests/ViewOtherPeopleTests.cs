@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;

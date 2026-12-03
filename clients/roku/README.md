@@ -85,6 +85,48 @@ The Profiles button lists the people this paired app may switch to
 `view.personal.read` scope at pairing; the person must still tick the photos
 and videos option.
 
+## Remote rules and settings (spec tv-speed-and-remote-navigation, WP2 and WP4)
+
+The rules live in `components/NavLogic.brs` (pure: no nodes, no `m`, no network) and are drawn by `MainScene.brs`;
+`tests/build/roku-navigation.test.mjs` checks them in CI.
+
+- **Back goes up one level.** Collection or Series items go back to the Universe's Series list or Home; a lane (Watch, Read, Listen)
+  and Universe Series list go Home; search results go to the keyboard, and the keyboard goes back to the list it came from (Home
+  once results replaced it); Profiles and Settings return to the list; the pairing code goes back to the address screen. Only Back on
+  Home (or on the address screen) leaves the app, and only after a "Leave Library?" dialog (Stay, Exit; Stay is focused first).
+  `main.brs` ends the app when the scene sets `exitRequested` after Exit.
+- **Focus never jumps when content finishes loading.** If focus is already on the list screen (the rows or the top buttons) it
+  stays there; it moves to the rows only when it was somewhere else. Each list remembers its focused item per view
+  (`m.focusMemory`), so Back to Home returns to the tile that was open and a reload puts focus back on the same item (clamped to
+  the new content).
+- **Long rows.** Rewind and Fast-forward jump 10 tiles along the focused row and wrap at the ends; a line at the right of the
+  detail text shows "3 of 48 · Rewind or Fast-forward jumps 10" for any row longer than 10.
+- **Play on a tile.** The Play key on a focused tile starts it (the same path as Select on a title). Select is unchanged:
+  Roku has no title page, so Select on a title also plays; a collection, a Universe, a Series or a photo is opened with Select
+  and ignored by Play.
+- **PIN.** The profile PIN screen is Roku's own `PinDialog`. Number keys from a USB keyboard or the Roku mobile app keyboard
+  (`lit_0` to `lit_9`) fill it, and Backspace removes the last digit. The dialog is four digits wide.
+- **Previous and Next** in the player already exist (see Player controls).
+- **Settings** (top button, per device, kept in the registry): **Row density** (`row_density`: normal, compact, large; compact
+  is smaller tiles and three rows, large is bigger tiles in one row) and **Reduce animation** (`reduce_animation`: on or off).
+  With no saved choice, Reduce animation starts on for a low-end device: one that draws with the older `directfb` graphics
+  platform or runs its UI at 720p (`roDeviceInfo`). Reduce animation switches the row list to fixed focus and stops the
+  placeholder pulse.
+- **Smaller Home rows** (spec `tv-speed-and-remote-navigation`, D7). Home asks for `?limit=12` (`navRowPageSize`); a row the Engine cut
+  has `hasMore`. When the focus is within four tiles of the last loaded one (`navShouldLoadMore`), `maybeLoadMoreRow` reads the next 12 from
+  `/api/v1/display/shelves/{key}?offset={tiles held}&limit=12` and `appendHomeRow` adds them to the row in place (and to the page kept for
+  when Home is drawn again). A page that fails says so in the status line and is asked for again when the focus next nears the end.
+- **Frame-rate matching is not offered** (spec `hdr-and-surround`, D5): a Roku channel has no way to ask for a display mode or refresh
+  rate. The Roku system does it itself through its own "Auto-adjust display refresh rate" setting (Settings, System, Advanced display
+  settings), which a person turns on once for every channel.
+- **Placeholders.** While a list loads, quiet grey tile shapes in the list's density stand where the rows will be; a failed load
+  puts the previous list back.
+
+Not checked on a device (no Roku is available to the build): that the Scene receives `lit_*`, Back, Play, Rewind and
+Fast-forward while the RowList or a dialog has focus, that writing `PinDialog.pin` refreshes the dots, the RowList
+`jumpToRowItem` and `focusAnimationStyle` / `rowFocusAnimationStyle` values, a hidden RowList keeping focus under the
+placeholders, the density layouts, and that appending tiles to a RowList row keeps the focus where it is (smaller Home rows).
+
 ## Player
 
 The player follows the shared contract in
@@ -140,7 +182,7 @@ words, the order, the keys and the package.
     two empty states. The Options key on a row of Mine opens **Edit** (rename with
     Roku's keyboard dialog) and **Delete** (asks once: Delete or Keep). There is no
     note field and no search box: a remote cannot type.
-  - **Playback settings**: Skip back (5, 10, 15, 30), Skip forward (10, 30, 60, 90),
+  - **Playback settings**: Skip back (5, 10, 15, 30), Skip forward (10, 15, 30, 60),
     Playback information, and the footer Reset playback preferences.
 - **End card** (an episode with a next episode, in its last 10 seconds): "Up next",
   "Starts in {0} seconds" (autoplay on; with autoplay off the card stays and has no

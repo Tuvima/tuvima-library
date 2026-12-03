@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

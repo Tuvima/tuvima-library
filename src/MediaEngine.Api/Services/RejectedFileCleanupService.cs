@@ -1,11 +1,11 @@
-using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
-using Microsoft.Data.Sqlite;
+using MediaEngine.Storage.Pipeline;
 
 namespace MediaEngine.Api.Services;
 
@@ -175,39 +175,11 @@ public sealed class RejectedFileCleanupService : BackgroundService
         // is older than retentionDays.
         var cutoff = DateTimeOffset.UtcNow.AddDays(-retentionDays).ToString("o");
 
-        var expiredAssets = new List<(Guid AssetId, string FilePath, Guid? WorkId, Guid? CollectionId, string? WorkTitle)>();
+        List<(Guid AssetId, string FilePath, Guid? WorkId, Guid? CollectionId, string? WorkTitle)> expiredAssets;
 
         using (var conn = _db.CreateConnection())
         {
-            using (var cmd = conn.CreateCommand())
-            {
-                cmd.CommandText = """
-                    SELECT ma.id         AS AssetId,
-                           ma.file_path_root AS FilePath,
-                           e.work_id     AS WorkId,
-                           w.collection_id      AS CollectionId,
-                           cv.value      AS WorkTitle
-                    FROM works w
-                    INNER JOIN editions e ON e.work_id = w.id
-                    INNER JOIN media_assets ma ON ma.edition_id = e.id
-                    LEFT JOIN canonical_values cv ON cv.entity_id = ma.id AND cv.key = 'title'
-                    WHERE w.curator_state = 'rejected'
-                      AND w.rejected_at IS NOT NULL
-                      AND w.rejected_at <= @cutoff
-                    """;
-                cmd.Parameters.AddWithValue("@cutoff", cutoff);
-
-                using var reader = cmd.ExecuteReader();
-                while (reader.Read())
-                {
-                    expiredAssets.Add((
-                        AssetId: GuidSql.FromDb(reader.GetValue(0)),
-                        FilePath: reader.GetString(1),
-                        WorkId: reader.IsDBNull(2) ? null : GuidSql.FromDb(reader.GetValue(2)),
-                        CollectionId: reader.IsDBNull(3) ? null : GuidSql.FromDb(reader.GetValue(3)),
-                        WorkTitle: reader.IsDBNull(4) ? null : reader.GetString(4)));
-                }
-            }
+            expiredAssets = RejectedFileCleanupRepository.QueryExpiredRejectedAssets(conn, cutoff);
         }
 
         if (expiredAssets.Count == 0)
@@ -257,73 +229,41 @@ public sealed class RejectedFileCleanupService : BackgroundService
                 // 2. Clear curator_state and remove any remaining review_queue entries.
                 using (var conn = _db.CreateConnection())
                 {
-                    using (var cmd = conn.CreateCommand())
-                    {
-                        cmd.CommandText = "DELETE FROM review_queue WHERE entity_id = @assetId";
-                        cmd.Parameters.Add("@assetId", SqliteType.Blob).Value = GuidSql.ToBlob(assetId);
-                        cmd.ExecuteNonQuery();
-                    }
+                    RejectedFileCleanupRepository.DeleteReviewQueueEntries(conn, assetId);
                 }
 
                 // 3. Remove the media_asset (CASCADE handles metadata_claims, canonical_values).
                 using (var conn = _db.CreateConnection())
                 {
-                    using (var cmd = conn.CreateCommand())
-                    {
-                        cmd.CommandText = "DELETE FROM media_assets WHERE id = @assetId";
-                        cmd.Parameters.Add("@assetId", SqliteType.Blob).Value = GuidSql.ToBlob(assetId);
-                        cmd.ExecuteNonQuery();
-                    }
+                    RejectedFileCleanupRepository.DeleteAsset(conn, assetId);
                 }
 
                 // 4. Remove the edition if it has no remaining assets.
                 if (workId is not null)
                 {
                     using var conn = _db.CreateConnection();
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = """
-                        DELETE FROM editions
-                        WHERE work_id = @workId
-                          AND NOT EXISTS (SELECT 1 FROM media_assets ma WHERE ma.edition_id = editions.id)
-                        """;
-                    cmd.Parameters.Add("@workId", SqliteType.Blob).Value = GuidSql.ToBlob(workId.Value);
-                    cmd.ExecuteNonQuery();
+                    RejectedFileCleanupRepository.DeleteEmptyEditions(conn, workId.Value);
                 }
 
                 // 5a. Clear curator_state on the work.
                 if (workId is not null)
                 {
                     using var conn = _db.CreateConnection();
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = "UPDATE works SET curator_state = NULL, rejected_at = NULL WHERE id = @workId";
-                    cmd.Parameters.Add("@workId", SqliteType.Blob).Value = GuidSql.ToBlob(workId.Value);
-                    cmd.ExecuteNonQuery();
+                    RejectedFileCleanupRepository.ClearRejection(conn, workId.Value);
                 }
 
                 // 5. Remove the work if it has no remaining editions.
                 if (workId is not null)
                 {
                     using var conn = _db.CreateConnection();
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = """
-                        DELETE FROM works WHERE id = @workId
-                          AND NOT EXISTS (SELECT 1 FROM editions WHERE work_id = @workId)
-                        """;
-                    cmd.Parameters.Add("@workId", SqliteType.Blob).Value = GuidSql.ToBlob(workId.Value);
-                    cmd.ExecuteNonQuery();
+                    RejectedFileCleanupRepository.DeleteWorkWithoutEditions(conn, workId.Value);
                 }
 
                 // 6. Remove the collection if it has no remaining works.
                 if (collectionId is not null)
                 {
                     using var conn = _db.CreateConnection();
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = """
-                        DELETE FROM collections WHERE id = @collectionId
-                          AND NOT EXISTS (SELECT 1 FROM works WHERE collection_id = @collectionId)
-                        """;
-                    cmd.Parameters.Add("@collectionId", SqliteType.Blob).Value = GuidSql.ToBlob(collectionId.Value);
-                    cmd.ExecuteNonQuery();
+                    RejectedFileCleanupRepository.DeleteCollectionWithoutWorks(conn, collectionId.Value);
                 }
 
                 // 7. Log the expiry.

@@ -1,8 +1,7 @@
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Details.Internals;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
@@ -72,7 +71,7 @@ public sealed class YourCopyTests : IDisposable
     }
 
     [Fact]
-    public void AnHdrFile_GetsAnHdrChip_AndDolbyVisionOrAtmosNeverAppearBecauseNothingStoresThem()
+    public void AnHdrFile_GetsAnHdrChip_AndDolbyVisionOrAtmosAreNotClaimedWhenTheFileStoresNeither()
     {
         var hdr = Film(3840, 2160, "hevc", "smpte2084", "eac3", 8);
 
@@ -82,6 +81,28 @@ public sealed class YourCopyTests : IDisposable
         var everything = string.Join('|', block.Chips.Concat(block.Groups.SelectMany(group => group.Lines)));
         Assert.DoesNotContain("Dolby Vision", everything);
         Assert.DoesNotContain("Atmos", everything);
+    }
+
+    [Fact]
+    public void ADolbyVisionAtmosFile_GetsTheRealLabelsInItsChipsAndLines()
+    {
+        var film = Film(3840, 2160, "hevc", "smpte2084", "truehd", 8) with { HdrFormat = "Dolby Vision", AudioFormat = "Dolby Atmos", AudioChannelLayout = "7.1.4" };
+
+        var block = OnlyBlock(YourCopyBuilder.Build(Page(DetailEntityType.Movie), [File("/m/A.mkv", film)], includeLocation: false));
+
+        Assert.Equal(["4K", "Dolby Vision", "HEVC", "Dolby Atmos 7.1.4", "MKV"], block.Chips);
+        Assert.Contains("Dolby Vision", Lines(block, DetailYourCopyGroupKeys.Video));
+        Assert.Contains("English · Dolby Atmos 7.1.4", Lines(block, DetailYourCopyGroupKeys.AudioSubtitles));
+    }
+
+    [Fact]
+    public void AnHdr10PlusAndDtsXFile_GetsTheRealLabels()
+    {
+        var film = Film(3840, 2160, "hevc", "smpte2084", "dts", 8) with { HdrFormat = "HDR10+", AudioFormat = "DTS:X", AudioChannelLayout = "7.1" };
+
+        var block = OnlyBlock(YourCopyBuilder.Build(Page(DetailEntityType.Movie), [File("/m/A.mkv", film)], includeLocation: false));
+
+        Assert.Equal(["4K", "HDR10+", "HEVC", "DTS:X 7.1", "MKV"], block.Chips);
     }
 
     [Fact]

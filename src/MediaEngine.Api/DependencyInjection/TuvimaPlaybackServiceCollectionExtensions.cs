@@ -1,6 +1,7 @@
-using MediaEngine.Api.Services.Activity;
 using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.Taste;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.Taste;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Processors;
 using MediaEngine.Processors.Contracts;
@@ -18,32 +19,12 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddSingleton<IFFmpegService, FFmpegService>();
         services.AddSingleton<PlaybackStateRepository>();
         services.AddSingleton<DeviceDownloadRepository>();
-        services.AddScoped<IPhotoDownloadAccess, ViewPhotoDownloadAccess>();
-        services.AddScoped<DeviceDownloadService>();
+        services.AddTuvimaPlaybackArea();
         services.AddSingleton<AdaptiveHlsPackageRepository>();
         services.AddSingleton<PlaybackCapabilitiesService>();
-        // What the Dashboard's browsers measured about themselves this session, and what failed for them (playback-path D12, D13).
-        services.AddSingleton<BrowserPlaybackAbilityRegistryService>();
-        // The one "Video quality and devices" list and its saved values (playback-path D15).
-        services.AddSingleton<VideoOptionsService>();
-        services.AddSingleton<PlaybackCapacityBenchmark>();
-        services.AddSingleton<PlaybackActivityRegistry>();
-        services.AddSingleton<IEncodeLoadSampler, FfmpegProcessLoadSampler>();
-        services.AddSingleton<EncodeSlotGate>(sp => new EncodeSlotGate(() => Math.Clamp(sp.GetRequiredService<IConfigurationLoader>().LoadTranscoding().MaxConcurrentTranscodes, 1, 8)));
-        services.AddSingleton<IPlayingNowNames, PlayingNowNames>();
-        services.AddSingleton<PlayingNowReadService>();
-        services.AddSingleton<AdaptiveHlsService>();
-        // Scrub previews (Unified player v2 D9a): frames made ahead of time, in the Library's own cache.
-        services.AddSingleton<MediaEngine.Processors.VideoFrameExtractor>();
-        services.AddSingleton<ScrubPreviewCache>();
-        services.AddSingleton<ScrubPreviewQueue>();
-        services.AddSingleton<ScrubPreviewGenerator>();
-        services.AddSingleton<ScrubPreviewSettingsService>();
-        services.AddSingleton<MediaEngine.Storage.ScrubPreviewCandidateRepository>();
-        services.AddSingleton<ITranscodeActivitySignal, TranscodeActivitySignal>();
-        // Bookmark frames (Unified player v2 D21a): one still per video bookmark, made right after the save, in the same cache family.
-        services.AddSingleton<BookmarkFrameCache>();
-        services.AddSingleton<BookmarkFrameService>();
+        // The player conveniences (spec player-conveniences): the services live in the Application project; this adds the reader of subtitle lines.
+        services.AddTuvimaPlayerConveniencesServices();
+        services.AddScoped<MediaEngine.Application.PlayerConveniences.ISubtitleCueSource, MediaEngine.Api.Http.SubtitleCueSource>();
         services.AddSingleton<HlsAccessGrantService>();
         // Casting: a separate grant kind (its own Data Protection purpose) so HLS and cast grants can never be swapped.
         // Built by hand so the identity store (which a signed-in Dashboard session's grant is checked against on every request) can
@@ -58,7 +39,6 @@ public static class TuvimaPlaybackServiceCollectionExtensions
             provider.GetRequiredService<IIdentityRepository>()));
         services.AddSingleton<CastSessionService>();
         services.AddScoped<ICastAssetAuthorizer, CatalogueCastAssetAuthorizer>();
-        services.AddSingleton<AdaptiveHlsCleanupService>();
         services.AddSingleton<PlayerSessionRepository>();
         services.AddSingleton<PlayerDeviceStateRepository>();
         services.AddSingleton<CompanionSessionRepository>();
@@ -66,34 +46,24 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddSingleton<MusicPlayStatsRepository>();
         services.AddSingleton<AudiobookBookmarkRepository>();
         services.AddSingleton<BookmarkRecognitionRepository>();
-        services.AddSingleton<BookmarkClosenessProvider>();
-        // Page reader (PDF and comic reader spec WP1): comic page lists and page pictures, limits from config/reader.json.
-        services.AddSingleton<MediaEngine.Api.Services.Reading.ReaderConfigurationProvider>();
-        services.AddSingleton<MediaEngine.Api.Services.Reading.IReaderTitleService, MediaEngine.Api.Services.Reading.ReaderTitleService>();
+        services.AddTuvimaReadingArea();
         services.AddScoped<MediaEngine.Api.Services.Reading.IReaderNextIssueService, MediaEngine.Api.Services.Reading.ReaderNextIssueService>();
-        services.AddSingleton<MediaEngine.Api.Services.Reading.IComicPageService, MediaEngine.Api.Services.Reading.ComicPageService>();
         services.AddSingleton<BookmarkSetService>();
         services.AddSingleton<EditorBookmarkRepository>();
-        services.AddSingleton<PlayerBookmarkVisibility>();
         services.AddSingleton<EditorBookmarksService>();
         services.AddScoped<EditorBookmarkOverviewService>();
         services.AddSingleton<ReaderBookmarkSetService>();
         services.AddSingleton<PageBookmarkSetService>();
         services.AddSingleton<AudiobookChapterTitleOverrideRepository>();
-        services.AddSingleton<AudiobookChapterNamingService>();
         services.AddSingleton<IPlaybackTelemetryRepository, PlaybackTelemetryRepository>();
         services.AddSingleton<IPlaybackActivityProbe, PlaybackActivityProbe>();
-        // Each person's own activity record (Settings > Personal > Activity) follows playback and My list.
-        services.AddSingleton<PersonalActivityArtworkService>();
-        services.AddSingleton<PersonalActivityRecorder>();
-        services.AddScoped<PersonalActivityReadService>();
-        services.AddScoped<PersonalTasteService>();
+        services.AddTuvimaActivity();
+        services.AddTuvimaTasteArea();
         services.AddSingleton<PlaybackTelemetryLifecycleService>();
         services.AddHostedService<PlaybackTelemetryMaintenanceService>();
         services.AddSingleton<PlayerService>();
         services.AddSingleton<ICompanionSessionService, CompanionSessionService>();
         services.AddSingleton<MediaEngine.Api.Security.PlayerCatalogueScope>();
-        services.AddSingleton<IUserPlaybackSettingsService, UserPlaybackSettingsService>();
         services.AddSingleton<IVideoMetadataExtractor, FFmpegVideoMetadataExtractor>();
         services.AddSingleton<IEpubContentService, EpubContentService>();
         return services;

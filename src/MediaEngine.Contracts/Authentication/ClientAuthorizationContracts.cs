@@ -200,6 +200,12 @@ public sealed class ClientCapabilitiesDto
     [JsonPropertyName("ten_bit_video_codecs")] public IReadOnlyList<string> TenBitVideoCodecs { get; init; } = [];
 
     /// <summary>
+    /// Version 2. The picture ranges the screen can show: "hdr10", "hdr10+", "hlg" and "dolby-vision" (hdr-and-surround spec WP2). Only read when <see cref="SchemaVersion"/> is 2 or more.
+    /// Empty with <see cref="SupportsHdr"/> set means an HDR screen that did not say which (read as HDR10 and HLG); empty without it means no HDR.
+    /// </summary>
+    [JsonPropertyName("hdr_formats")] public IReadOnlyList<string> HdrFormats { get; init; } = [];
+
+    /// <summary>
     /// Limits the Engine learned from a failed start on this device (playback-path spec D13). The Engine owns this list: an app's own
     /// value is ignored when it reports, and an administrator clears it on the Devices page.
     /// </summary>

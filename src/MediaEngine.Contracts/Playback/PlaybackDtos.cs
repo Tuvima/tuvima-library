@@ -106,6 +106,15 @@ public sealed record PlaybackPathDto
 
     /// <summary>The Engine's own error text for "Show details" when <see cref="Phase"/> is failed.</summary>
     public string? FailureDetail { get; init; }
+
+    /// <summary>True when the picture is HDR and this start converts its colours to SDR because the screen cannot show it (hdr-and-surround spec D2).</summary>
+    public bool ToneMapped { get; init; }
+
+    /// <summary>Where the colour conversion runs: one of <see cref="PlaybackEncodePlaces"/>; <see cref="PlaybackEncodePlaces.None"/> when the colours are not converted.</summary>
+    public string ToneMapRanOn { get; init; } = PlaybackEncodePlaces.None;
+
+    /// <summary>The warning shown when the colour conversion runs on the processor (slower, heavier), or null.</summary>
+    public string? ToneMapWarning { get; init; }
 }
 
 public sealed record PlaybackTechnicalInfoDto
@@ -126,8 +135,14 @@ public sealed record PlaybackTechnicalInfoDto
 
     public long? FileSizeBytes { get; init; }
 
-    /// <summary>"SDR", "HDR10" or "HLG"; null when the file's transfer characteristic is not known.</summary>
+    /// <summary>"SDR", "HDR10", "HDR10+", "HLG" or "Dolby Vision"; null when the file's picture range is not known.</summary>
     public string? ColorFormat { get; init; }
+
+    /// <summary>The sound format's own name when it has one ("Dolby Atmos", "DTS:X", "DTS-HD Master Audio", "Dolby TrueHD", "Dolby Digital Plus"); null otherwise.</summary>
+    public string? AudioFormat { get; init; }
+
+    /// <summary>The sound's channel layout as a number group ("2.0", "5.1", "7.1", "7.1.4"); null when the file does not say.</summary>
+    public string? ChannelLayout { get; init; }
 
     /// <summary>The video stream's profile as ffprobe names it (for example "Main 10" or "High"); null when not known.</summary>
     public string? VideoProfile { get; init; }
@@ -171,6 +186,21 @@ public sealed record PlaybackTrackDto
     public bool IsDefault { get; init; }
     public int? Channels { get; init; }
     public int? BitrateKbps { get; init; }
+
+    /// <summary>What this track is for: <c>commentary</c>, <c>description</c> (audio description) or null for an ordinary track (spec player-conveniences D6).</summary>
+    public string? Role { get; init; }
+
+    /// <summary>True for an audio file found beside the video (<c>Movie.en.ac3</c>), played in place of the film's own sound (spec player-conveniences D7).</summary>
+    public bool IsExternal { get; init; }
+
+    /// <summary>The key a rename of this track is kept under: <c>a:</c> and the track's number, or <c>x:</c> and the file's name for a separate audio file.</summary>
+    public string? Key { get; init; }
+
+    /// <summary>The Engine's plain words for the track, from the file: language, channel layout and role ("English, 5.1, Commentary"). Every client shows the same words.</summary>
+    public string? PlainName { get; init; }
+
+    /// <summary>The person's own name for this track on this title, or null. It is a local choice and is never written into the file.</summary>
+    public string? CustomName { get; init; }
 }
 
 public sealed record PlaybackSubtitleTrackDto
@@ -197,6 +227,15 @@ public sealed record PlaybackSubtitleTrackDto
 
     /// <summary>The stream number inside the file, used to burn a picture track into the video.</summary>
     public int? StreamIndex { get; init; }
+
+    /// <summary>The key a rename of this track is kept under: <c>s:</c> and the stream's number, or <c>t:</c> and the language for a track the Engine keeps.</summary>
+    public string? Key { get; init; }
+
+    /// <summary>The Engine's plain words for the track ("English, Hearing impaired"), from the file. Every client shows the same words.</summary>
+    public string? PlainName { get; init; }
+
+    /// <summary>The person's own name for this track on this title, or null. It is a local choice and is never written into the file.</summary>
+    public string? CustomName { get; init; }
 }
 
 public sealed record PlaybackChapterDto
@@ -415,6 +454,8 @@ public sealed record PlayerCommandRequestDto
     public bool Force { get; init; }
     public string Command { get; init; } = PlayerCommands.Pause;
     public Guid? QueueItemId { get; init; }
+    /// <summary>On a stop sent by a player that is closing: the film it was showing. The Engine stops counting that player as a viewer of it.</summary>
+    public Guid? AssetId { get; init; }
     public double? PositionSeconds { get; init; }
     public double? DeltaSeconds { get; init; }
     public double? DurationSeconds { get; init; }
@@ -613,7 +654,7 @@ public sealed record OfflineVariantDto
 
 public sealed record QueueEncodeRequestDto
 {
-    public string ProfileKey { get; init; } = "mobile-standard";
+    public string ProfileKey { get; init; } = "mobile";
     public DateTimeOffset? ScheduledFor { get; init; }
 }
 
@@ -715,6 +756,18 @@ public sealed class WatchingSettingsDto
 
     /// <summary>"Allow HDR" (D15), on by default; off treats HDR as needing a picture conversion.</summary>
     public bool AllowHdr { get; set; } = true;
+
+    /// <summary>"Skip intro" (player conveniences D4): <c>off</c>, <c>ask</c> (the Skip button, the default) or <c>auto</c>.</summary>
+    public string AutoSkipIntro { get; set; } = AutoSkipModes.Ask;
+
+    /// <summary>The same three choices for credits.</summary>
+    public string AutoSkipCredits { get; set; } = AutoSkipModes.Ask;
+
+    /// <summary>The same three choices for a recap.</summary>
+    public string AutoSkipRecap { get; set; } = AutoSkipModes.Ask;
+
+    /// <summary>The same three choices for commercials.</summary>
+    public string AutoSkipCommercials { get; set; } = AutoSkipModes.Ask;
 }
 
 public sealed class ListeningSettingsDto

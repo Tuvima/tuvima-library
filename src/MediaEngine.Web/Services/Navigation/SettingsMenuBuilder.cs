@@ -167,7 +167,7 @@ public static class SettingsMenuBuilder
         var localAiOff = node.Section == SettingsSection.LocalAi && context.LocalAiBlocked && context.AiFeaturesOn && !context.IsMobile;
         var pluginsBroken = node.Section == SettingsSection.Plugins && context.PluginsBroken && !context.IsMobile;
         var integrationsBroken = node.Section == SettingsSection.Integrations && context.IntegrationsBroken && !context.IsMobile;
-        var toolsMissing = sections.Contains(SettingsSection.Tools) && context.ToolsMissingReason is not null && !context.IsMobile;
+        var toolsMissing = sections.Contains(SettingsSection.AdminOverview) && context.ToolsMissingReason is not null && !context.IsMobile;
 
         return new MediaSectionNavigationItem(
             node.Label,
