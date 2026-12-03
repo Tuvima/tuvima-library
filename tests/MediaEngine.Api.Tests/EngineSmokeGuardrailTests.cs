@@ -66,7 +66,7 @@ public sealed class EngineSmokeGuardrailTests
             "MediaEngine.Api",
             "DependencyInjection",
             "TuvimaHostedServiceCollectionExtensions.cs"));
-        var recoverySource = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Api", "Services", "HydrationStartupSweepService.cs"));
+        var recoverySource = File.ReadAllText(Path.Combine(repoRoot, "src", "MediaEngine.Application", "Pipeline", "HydrationStartupSweepService.cs"));
 
         var recoveryRegistration = hostedRegistrations.IndexOf("AddHostedService<HydrationStartupSweepService>", StringComparison.Ordinal);
         var retailRegistration = hostedRegistrations.IndexOf("AddHostedService<RetailMatchHostedService>", StringComparison.Ordinal);

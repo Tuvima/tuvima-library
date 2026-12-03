@@ -2,6 +2,7 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.FileWrites;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.WriteBack;
 using MediaEngine.Domain.Authorization;

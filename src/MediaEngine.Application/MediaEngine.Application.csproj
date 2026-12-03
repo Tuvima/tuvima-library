@@ -57,6 +57,8 @@
     <!-- The published schema files the Plugin file check measures a plugin's JSON against (Plugins and Integrations screens v5 D55). The embed entries moved here with the schema validator (they were in the shell's project file); the resource names are unchanged. -->
     <EmbeddedResource Include="..\..\config\schemas\plugins\*.json" LogicalName="MediaEngine.Api.plugin-schemas.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\config\schemas\providers\provider.schema.json" LogicalName="MediaEngine.Api.plugin-schemas.provider.schema.json" />
+    <!-- The notification channel types people can add from Settings > Notifications: one small JSON file per type (notifications and delivery spec WP2, WP3). The embed entry moved here with the catalogue (it was in the shell's project file); the resource name is unchanged. -->
+    <EmbeddedResource Include="Notifications\ChannelTypes\*.json" LogicalName="MediaEngine.Api.notification-channel-types.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

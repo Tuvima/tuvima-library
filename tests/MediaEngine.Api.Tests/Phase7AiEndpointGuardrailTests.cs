@@ -26,7 +26,7 @@ public sealed class Phase7AiEndpointGuardrailTests
     public void AiConfigSave_ValidatesBeforePersisting()
     {
         var endpoint = ReadRepoFile(@"src/MediaEngine.Api/Endpoints/AiEndpoints.cs");
-        var store = ReadRepoFile(@"src/MediaEngine.Api/Services/AiConfigurationService.cs");
+        var store = ReadRepoFile(@"src/MediaEngine.Application/LocalAi/AiConfigurationService.cs");
 
         Assert.Contains("configurationStore.Save", endpoint, StringComparison.Ordinal);
         Assert.Contains("ValidationProblem", endpoint, StringComparison.Ordinal);

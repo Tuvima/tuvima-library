@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Notifications;
+using MediaEngine.Application.Notifications;
 using MediaEngine.Contracts.Notifications;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Storage.Contracts;

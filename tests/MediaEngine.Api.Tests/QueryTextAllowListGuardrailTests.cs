@@ -330,15 +330,15 @@ public sealed class QueryTextAllowListGuardrailTests
     private static readonly string[] MovedTopLevelServices =
     [
         "src/MediaEngine.Api/Services/ArtworkAssetService.cs",
-        "src/MediaEngine.Api/Services/ArtworkWritebackService.cs",
-        "src/MediaEngine.Api/Services/AssetExportService.cs",
-        "src/MediaEngine.Api/Services/EnrichmentRefreshScheduleService.cs",
-        "src/MediaEngine.Api/Services/RejectedFileCleanupService.cs",
-        "src/MediaEngine.Api/Services/StorageMaintenanceService.cs",
-        "src/MediaEngine.Api/Services/LibraryReconciliationService.cs",
-        "src/MediaEngine.Api/Services/MissingUniverseSweepService.cs",
-        "src/MediaEngine.Api/Services/MusicAlbumManifestHostedService.cs",
-        "src/MediaEngine.Api/Services/MusicBrainzEnrichmentHostedService.cs",
+        "src/MediaEngine.Application/Artwork/ArtworkWritebackService.cs",
+        "src/MediaEngine.Application/Upkeep/AssetExportService.cs",
+        "src/MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs",
+        "src/MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs",
+        "src/MediaEngine.Application/Upkeep/StorageMaintenanceService.cs",
+        "src/MediaEngine.Application/Pipeline/LibraryReconciliationService.cs",
+        "src/MediaEngine.Application/Enrichment/MissingUniverseSweepService.cs",
+        "src/MediaEngine.Application/Enrichment/MusicAlbumManifestHostedService.cs",
+        "src/MediaEngine.Application/Enrichment/MusicBrainzEnrichmentHostedService.cs",
     ];
 
     [Fact]

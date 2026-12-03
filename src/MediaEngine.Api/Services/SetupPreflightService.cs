@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Dapper;
 using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Setup;
 using MediaEngine.Contracts.Setup;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;

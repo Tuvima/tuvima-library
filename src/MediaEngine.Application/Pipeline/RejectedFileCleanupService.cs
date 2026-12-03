@@ -1,0 +1,309 @@
+using MediaEngine.Application.ScheduledTasks;
+using MediaEngine.Domain.Constants;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
+using MediaEngine.Storage;
+using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Pipeline;
+
+namespace MediaEngine.Application.Pipeline;
+
+/// <summary>
+/// Background service that runs once daily and permanently deletes rejected files
+/// from <c>.staging/rejected/</c> that exceed the configured retention period.
+///
+/// Retention period is read from <c>config/maintenance.json → rejected_retention_days</c>.
+/// Default: 30 days.  Set to 0 to disable automatic cleanup.
+///
+/// For each expired file the service:
+/// <list type="number">
+///   <item>Deletes the physical file from <c>.staging/rejected/</c>.</item>
+///   <item>Removes the media_asset record (CASCADE handles editions → metadata_claims → canonical_values).</item>
+///   <item>Removes the work and collection when no other editions remain.</item>
+///   <item>Logs a <c>FileExpired</c> activity entry.</item>
+/// </list>
+/// </summary>
+public sealed class RejectedFileCleanupService : BackgroundService
+{
+    public static bool IsRejectedStagingPath(string filePath, string rejectedDirectory)
+    {
+        try
+        {
+            if (!IsSameOrChild(rejectedDirectory, filePath)
+                || string.Equals(Path.GetFullPath(filePath), Path.GetFullPath(rejectedDirectory), StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            if (File.Exists(filePath) && (File.GetAttributes(filePath) & FileAttributes.ReparsePoint) != 0)
+            {
+                return false;
+            }
+            for (var directory = new DirectoryInfo(Path.GetDirectoryName(Path.GetFullPath(filePath))!); directory is not null; directory = directory.Parent)
+            {
+                if (directory.Exists && (directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        { return false; }
+    }
+
+    private static bool IsSameOrChild(string root, string path) =>
+        string.Equals(Path.GetFullPath(root), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)
+        || Path.GetFullPath(path).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
+
+    private readonly IDatabaseConnection _db;
+    private readonly ISystemActivityRepository _activityRepo;
+    private readonly ICollectionRepository _collections;
+    private readonly IConfigurationLoader _configLoader;
+    private readonly ScheduledTaskRunner _runner;
+    private readonly ILogger<RejectedFileCleanupService> _logger;
+
+    /// <summary>Cron expression for the cleanup schedule. Default: 4 AM daily.</summary>
+    private const string DefaultSchedule = "0 4 * * *";
+
+    public RejectedFileCleanupService(
+        IDatabaseConnection db,
+        ISystemActivityRepository activityRepo,
+        ICollectionRepository collections,
+        IConfigurationLoader configLoader,
+        ScheduledTaskRunner runner,
+        ILogger<RejectedFileCleanupService> logger)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(activityRepo);
+        ArgumentNullException.ThrowIfNull(collections);
+        ArgumentNullException.ThrowIfNull(configLoader);
+        ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        _db = db;
+        _activityRepo = activityRepo;
+        _collections = collections;
+        _configLoader = configLoader;
+        _runner = runner;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        _logger.LogInformation("RejectedFileCleanupService started — schedule: {Schedule}", DefaultSchedule);
+
+        // Initial delay to let the rest of the app start.
+        await Task.Delay(TimeSpan.FromSeconds(45), stoppingToken);
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await _runner.RunAsync(ScheduledTaskKeys.RejectedFileCleanup, RunCleanupPassAsync, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Rejected file cleanup pass failed; will retry next cycle");
+            }
+
+            string cleanupSchedule;
+            try
+            {
+                var maintenanceConfig = _configLoader.LoadMaintenance();
+                cleanupSchedule = maintenanceConfig.Schedules.GetValueOrDefault("rejected_file_cleanup", DefaultSchedule);
+                if (string.IsNullOrWhiteSpace(cleanupSchedule))
+                {
+                    cleanupSchedule = DefaultSchedule;
+                }
+            }
+            catch
+            {
+                cleanupSchedule = DefaultSchedule;
+            }
+            var nextRun = CronScheduler.NextRunAt(cleanupSchedule, TimeSpan.FromHours(24));
+            _logger.LogInformation("Next rejected-file cleanup at {NextRun}", nextRun.ToLocalTime());
+            await CronScheduler.WaitUntilAsync(nextRun, stoppingToken);
+        }
+    }
+
+    // ── Internal ──────────────────────────────────────────────────────────────
+
+    private async Task<TaskRunResult> RunCleanupPassAsync(CancellationToken ct)
+    {
+        var maintenance = _configLoader.LoadMaintenance();
+        int retentionDays = maintenance.RejectedRetentionDays;
+
+        if (retentionDays <= 0)
+        {
+            _logger.LogDebug("RejectedFileCleanupService: cleanup disabled (rejected_retention_days=0)");
+            return TaskRunResult.Skipped("Rejected file cleanup is off");
+        }
+
+        // Determine the library root so we can build the rejected folder path.
+        string libraryRoot;
+        try
+        {
+            var core = _configLoader.LoadCore();
+            libraryRoot = core.LibraryRoot ?? string.Empty;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "RejectedFileCleanupService: could not load LibraryRoot — skipping cleanup pass");
+            return TaskRunResult.Failed("The library folder setting could not be read.");
+        }
+
+        if (string.IsNullOrWhiteSpace(libraryRoot))
+        {
+            _logger.LogDebug("RejectedFileCleanupService: LibraryRoot not configured — skipping cleanup pass");
+            return TaskRunResult.Skipped("No library folder is set up yet");
+        }
+
+        var rejectedDir = Path.Combine(libraryRoot, ".data", "staging", "rejected");
+        if (!Directory.Exists(rejectedDir))
+        {
+            _logger.LogDebug("RejectedFileCleanupService: rejected folder does not exist — nothing to clean");
+            return TaskRunResult.Succeeded(0, "There is no rejected folder to clean.");
+        }
+
+        // Find all works with curator_state = 'rejected' whose rejected_at timestamp
+        // is older than retentionDays.
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-retentionDays).ToString("o");
+
+        List<(Guid AssetId, string FilePath, Guid? WorkId, Guid? CollectionId, string? WorkTitle)> expiredAssets;
+
+        using (var conn = _db.CreateConnection())
+        {
+            expiredAssets = RejectedFileCleanupRepository.QueryExpiredRejectedAssets(conn, cutoff);
+        }
+
+        if (expiredAssets.Count == 0)
+        {
+            _logger.LogDebug(
+                "RejectedFileCleanupService: no rejected files exceed {Days}d retention — nothing to clean",
+                retentionDays);
+            return TaskRunResult.Succeeded(0, "No rejected files were due for deletion.");
+        }
+
+        _logger.LogInformation(
+            "RejectedFileCleanupService: {Count} rejected file(s) exceed {Days}d retention — cleaning up",
+            expiredAssets.Count, retentionDays);
+
+        int cleaned = 0;
+
+        foreach (var (assetId, filePath, workId, collectionId, workTitle) in expiredAssets)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // Rejection is a catalogue decision, never permission to delete an
+            // existing-library original whose path is still attached to the asset.
+            if (!IsRejectedStagingPath(filePath, rejectedDir)
+                || _configLoader.LoadLibraries().Libraries.SelectMany(l => l.Sources).Any(source =>
+                    !source.AllowsFileMutation && IsSameOrChild(source.Path, filePath)))
+            {
+                _logger.LogWarning("Rejected-file cleanup preserved protected or non-staging original {Path}", filePath);
+                continue;
+            }
+
+            try
+            {
+                // 1. Delete only the verified staging file.
+                try
+                {
+                    if (File.Exists(filePath))
+                    {
+                        File.Delete(filePath);
+                    }
+                }
+                catch (IOException ex)
+                {
+                    _logger.LogWarning(ex, "RejectedFileCleanupService: could not delete file {Path} — skipping", filePath);
+                    continue;
+                }
+
+                // 2. Clear curator_state and remove any remaining review_queue entries.
+                using (var conn = _db.CreateConnection())
+                {
+                    RejectedFileCleanupRepository.DeleteReviewQueueEntries(conn, assetId);
+                }
+
+                // 3. Remove the media_asset (CASCADE handles metadata_claims, canonical_values).
+                using (var conn = _db.CreateConnection())
+                {
+                    RejectedFileCleanupRepository.DeleteAsset(conn, assetId);
+                }
+
+                // 4. Remove the edition if it has no remaining assets.
+                if (workId is not null)
+                {
+                    using var conn = _db.CreateConnection();
+                    RejectedFileCleanupRepository.DeleteEmptyEditions(conn, workId.Value);
+                }
+
+                // 5a. Clear curator_state on the work.
+                if (workId is not null)
+                {
+                    using var conn = _db.CreateConnection();
+                    RejectedFileCleanupRepository.ClearRejection(conn, workId.Value);
+                }
+
+                // 5. Remove the work if it has no remaining editions.
+                if (workId is not null)
+                {
+                    using var conn = _db.CreateConnection();
+                    RejectedFileCleanupRepository.DeleteWorkWithoutEditions(conn, workId.Value);
+                }
+
+                // 6. Remove the collection if it has no remaining works.
+                if (collectionId is not null)
+                {
+                    using var conn = _db.CreateConnection();
+                    RejectedFileCleanupRepository.DeleteCollectionWithoutWorks(conn, collectionId.Value);
+                }
+
+                // 7. Log the expiry.
+                await _activityRepo.LogAsync(new SystemActivityEntry
+                {
+                    OccurredAt = DateTimeOffset.UtcNow,
+                    ActionType = SystemActionType.AutoPurge,
+                    CollectionName = workTitle,
+                    EntityId = workId ?? Guid.Empty,
+                    EntityType = "Work",
+                    Detail = $"Rejected file '{workTitle ?? Path.GetFileName(filePath)}' expired after {retentionDays} days and was permanently deleted.",
+                    ChangesJson = $"{{\"asset_id\":\"{assetId}\",\"retention_days\":{retentionDays}}}",
+                }, ct);
+
+                // 8. Deleting the work removed its collection_items rows; a curated collection it was the last
+                // item of is removed too (and logged by the repository). This runs after the expiry log so a
+                // failure here cannot skip it; the asset is already gone, so a failure is logged and the sweep
+                // retries it the next time any code path runs the curated cleanup.
+                try
+                {
+                    await _collections.DeleteEmptyCuratedCollectionsAsync(ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex,
+                        "RejectedFileCleanupService: removed asset {AssetId} but could not remove emptied curated collections",
+                        assetId);
+                }
+
+                cleaned++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "RejectedFileCleanupService: error cleaning asset {AssetId} — skipping", assetId);
+            }
+        }
+
+        _logger.LogInformation(
+            "RejectedFileCleanupService: cleaned {Cleaned} of {Total} expired rejected file(s)",
+            cleaned, expiredAssets.Count);
+        return TaskRunResult.Succeeded(cleaned, $"Cleaned {cleaned} of {expiredAssets.Count} expired rejected file(s).");
+    }
+}
