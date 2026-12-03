@@ -1145,6 +1145,7 @@ Singleton MediaEngine.Storage.Contracts.IDatabaseConnection -> instance of Media
 Singleton MediaEngine.Storage.Contracts.IDocumentBulkRepository -> MediaEngine.Storage.DocumentBulkRepository
 Singleton MediaEngine.Storage.Contracts.IDocumentFilingRepository -> MediaEngine.Storage.DocumentFilingRepository
 Singleton MediaEngine.Storage.Contracts.IDocumentRuleRepository -> MediaEngine.Storage.DocumentRuleRepository
+Singleton MediaEngine.Storage.Contracts.IKeptFixRepository -> MediaEngine.Storage.Backup.KeptFixRepository
 Singleton MediaEngine.Storage.Contracts.ILocalAssetRepository -> MediaEngine.Storage.LocalAssetRepository
 Singleton MediaEngine.Storage.Contracts.INotificationRepository -> MediaEngine.Storage.NotificationRepository
 Singleton MediaEngine.Storage.Contracts.IPluginActivityRepository -> MediaEngine.Storage.PluginActivityRepository
