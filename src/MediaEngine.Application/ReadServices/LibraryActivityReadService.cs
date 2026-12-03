@@ -69,6 +69,14 @@ public sealed class LibraryActivityReadService(ILibraryActivityReadRepository ac
                 : new LibraryActivityEntryDto(id, row.OccurredAt, LibraryActivityKinds.Move, Sentence(row.Detail), false, null);
         }
 
+        // Clean-up of an unused extra version (mobile versions D16): the line is already worded by the clean-up work that wrote it.
+        if (row.ActionType == SystemActionType.MobileVersionRemoved)
+        {
+            return string.IsNullOrWhiteSpace(row.Detail)
+                ? null
+                : new LibraryActivityEntryDto(id, row.OccurredAt, LibraryActivityKinds.Conversion, Sentence(row.Detail), false, null);
+        }
+
         if (ActivityLogPresenter.Present(row) is not { } shown)
         {
             return null;

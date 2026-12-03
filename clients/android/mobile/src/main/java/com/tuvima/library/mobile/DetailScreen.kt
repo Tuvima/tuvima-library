@@ -16,15 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +47,8 @@ import com.tuvima.library.core.BatchScope
 import com.tuvima.library.core.DownloadBadgeLogic
 import com.tuvima.library.core.DownloadKind
 import com.tuvima.library.core.DownloadState
+import com.tuvima.library.core.FilmVersionWords
+import com.tuvima.library.core.FilmVersions
 import com.tuvima.library.core.EditInBrowser
 import com.tuvima.library.core.OfflineBatchLogic
 import com.tuvima.library.core.OfflineLogic
@@ -66,8 +65,9 @@ import kotlinx.coroutines.withContext
 /**
  * A title's details: poster, title, year, length, synopsis, cast, editions, and Play or Resume with Download.
  * [assetId] is the file to play when the person arrived from a card that knows it; without one the buttons are
- * hidden because API v1's details answer does not name a file. Download asks for a quality first (books, comics and
- * photos are not offered), and a show also offers the next episodes. A title already on the phone shows its state.
+ * hidden because API v1's details answer does not name a file. There is no quality choice: a film's Download opens its sheet (state,
+ * size and what the copy holds), every other title downloads at once (books, comics and photos are not offered), and a show also
+ * offers the next episodes. A title already on the phone shows its state.
  */
 @Composable
 internal fun DetailScreen(
@@ -87,13 +87,14 @@ internal fun DetailScreen(
     val downloads by offline.store().records.collectAsState()
     val kind = remember(entityType) { OfflineLogic.downloadKindFor(entityType) }
     val isShow = remember(entityType) { OfflineLogic.isShowEntity(entityType) }
-    var showQualityPicker by remember { mutableStateOf(false) }
+    val isFilm = remember(entityType) { FilmVersionWords.isFilmEntity(entityType) }
+    var showFilmSheet by remember { mutableStateOf(false) }
+    // The film's copies as the Engine lists them, read when the sheet opens; a failed read says why in the sheet and leaves Download usable.
+    var filmVersions by remember(id) { mutableStateOf<FilmVersions?>(null) }
+    var filmVersionsNote by remember(id) { mutableStateOf<String?>(null) }
     var showAllPicker by remember { mutableStateOf(false) }
     // What the last Download press did, shown in words under the top line (no toast).
     var downloadNote by remember { mutableStateOf<String?>(null) }
-    var selectedQuality by remember(kind) {
-        mutableStateOf(OfflineLogic.defaultQualityFor(kind, application.downloadQuality()))
-    }
     var attempt by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<Load<DetailModel>>(Load.Loading) }
 
@@ -118,14 +119,14 @@ internal fun DetailScreen(
     }
 
     // A whole show, season, album, playlist or audiobook: the files this page lists, from the page itself (no new Engine route).
-    fun startBatch(choice: BatchScope, quality: String) {
+    fun startBatch(choice: BatchScope) {
         val current = state
         val detail = if (current is Load.Ready) current.value else null
         downloadNote = "Starting the downloads…"
         // Queuing writes one record per file to disk, so it is done off the main thread.
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                offline.enqueueBatch(detail?.title, detail?.showId ?: if (isShow) id else null, choice.children, quality)
+                offline.enqueueBatch(detail?.title, detail?.showId ?: if (isShow) id else null, choice.children)
             }
             downloadNote = if (outcome.notPaired) {
                 enqueueMessage(EnqueueResult.NotPaired)
@@ -141,8 +142,13 @@ internal fun DetailScreen(
         downloadNote = "Trying this download again. Track it under Downloads."
     }
 
+    // A film asks first (its sheet); everything else downloads at its one profile at once.
+    fun requestDownload(target: String) {
+        if (isFilm) showFilmSheet = true else startDownload(target, OfflineLogic.profileKeyFor(kind))
+    }
+
     fun downloadNextEpisodes(after: String) {
-        val quality = OfflineLogic.defaultQualityFor(DownloadKind.Video, application.downloadQuality())
+        val quality = OfflineLogic.profileKeyFor(DownloadKind.Video)
         scope.launch {
             val message = try {
                 nextEpisodesMessage(offline.downloadNextEpisodes(client, id, after, quality))
@@ -155,6 +161,18 @@ internal fun DetailScreen(
         }
     }
 
+    LaunchedEffect(client, id, isFilm, showFilmSheet) {
+        if (isFilm && showFilmSheet) {
+            filmVersionsNote = null
+            try {
+                filmVersions = client.filmVersions(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                filmVersionsNote = userMessage(failure)
+            }
+        }
+    }
     LaunchedEffect(client, entityType, id, attempt) {
         state = Load.Loading
         state = try {
@@ -201,6 +219,12 @@ internal fun DetailScreen(
             TextButton(onClick = onBack) { Text("Back") }
             Spacer(Modifier.weight(1f))
             SavedToggle(savedKey)
+            // On a film's page Download is one more icon in the icon row; its sheet carries the state and the Download button.
+            if (isFilm && assetId != null) {
+                BareIconButton("Download", { requestDownload(assetId) }) {
+                    Text("⤓", color = TuvimaTokens.textPrimary, style = MaterialTheme.typography.titleLarge)
+                }
+            }
             if (DetailMenuLogic.showsButton(menuItems)) {
                 Box {
                     BareIconButton("More actions", { menuOpen = true }) {
@@ -220,8 +244,8 @@ internal fun DetailScreen(
                                         DetailMenuAction.Download -> {
                                             if (assetId != null && heldCopy?.state == DownloadState.Failed) {
                                                 retryDownload(assetId)
-                                            } else {
-                                                showQualityPicker = true
+                                            } else if (assetId != null) {
+                                                requestDownload(assetId)
                                             }
                                         }
                                         DetailMenuAction.DownloadNextEpisodes -> {
@@ -317,7 +341,7 @@ internal fun DetailScreen(
                                         if (held?.state == DownloadState.Failed) {
                                             retryDownload(assetId)
                                         } else {
-                                            showQualityPicker = true
+                                            requestDownload(assetId)
                                         }
                                     },
                                     enabled = held == null || held.state == DownloadState.Failed,
@@ -387,43 +411,26 @@ internal fun DetailScreen(
     if (showAllPicker && loaded != null) {
         DownloadAllDialog(
             groups = loaded.children,
-            preferredQuality = application.downloadQuality(),
-            onStart = { choice, quality ->
+            onStart = { choice ->
                 showAllPicker = false
-                startBatch(choice, quality)
+                startBatch(choice)
             },
             onDismiss = { showAllPicker = false },
         )
     }
 
-    if (showQualityPicker && assetId != null) {
-        AlertDialog(
-            onDismissRequest = { showQualityPicker = false },
-            title = { Text("Download quality") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OfflineLogic.qualityChoicesFor(kind).forEach { choice ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { selectedQuality = choice.key },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = selectedQuality == choice.key, onClick = { selectedQuality = choice.key })
-                            Text(choice.label)
-                        }
-                    }
-                    Text(
-                        "Larger files use more of your storage limit. Copies expire after a while and can be downloaded again.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+    if (showFilmSheet && assetId != null) {
+        val heldFilm = downloads.firstOrNull { it.assetId == assetId }
+        FilmDownloadSheetDialog(
+            sheet = FilmVersionWords.sheet(filmVersions),
+            loading = filmVersions == null && filmVersionsNote == null,
+            note = filmVersionsNote,
+            canDownload = heldFilm == null || heldFilm.state == DownloadState.Failed,
+            onDownload = {
+                showFilmSheet = false
+                startDownload(assetId, FilmVersionWords.DOWNLOAD_PROFILE_KEY)
             },
-            confirmButton = {
-                Button(onClick = {
-                    showQualityPicker = false
-                    startDownload(assetId, selectedQuality)
-                }) { Text("Download") }
-            },
-            dismissButton = { TextButton(onClick = { showQualityPicker = false }) { Text("Cancel") } },
+            onDismiss = { showFilmSheet = false },
         )
     }
 }

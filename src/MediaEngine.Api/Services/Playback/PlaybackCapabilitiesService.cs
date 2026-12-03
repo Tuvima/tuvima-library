@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Playback;
+using MediaEngine.Application.Playback.MobileVersions;
 using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
@@ -43,6 +44,7 @@ public sealed class PlaybackCapabilitiesService
     private readonly HlsAccessGrantService _hlsGrants;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<PlaybackCapabilitiesService> _logger;
+    private readonly FilmVersionPlayback _filmVersions;
     private readonly ScrubPreviewCache? _scrubPreviews;
 
     public PlaybackCapabilitiesService(
@@ -59,8 +61,10 @@ public sealed class PlaybackCapabilitiesService
         HlsAccessGrantService hlsGrants,
         IHttpContextAccessor httpContextAccessor,
         ILogger<PlaybackCapabilitiesService> logger,
+        FilmVersionPlayback filmVersions,
         ScrubPreviewCache? scrubPreviews = null)
     {
+        _filmVersions = filmVersions;
         _scrubPreviews = scrubPreviews;
         _assets = assets;
         _ffmpeg = ffmpeg;
@@ -133,6 +137,7 @@ public sealed class PlaybackCapabilitiesService
         var durationSeconds = ResolveManifestDurationSeconds(chapters, probe);
         var sourceBitrateKbps = (durationSeconds is > 0 && probe?.FileSizeBytes > 0 ? (int?)Math.Min(int.MaxValue, probe.FileSizeBytes * 8d / durationSeconds.Value / 1000d) : null);
         var technical = BuildTechnicalInfo(extension, probe, asset.FilePathRoot);
+        var warningsBeforeChoices = warnings.Count;
         if (ShouldUseAdaptiveRemoteDelivery(
             mediaType,
             connection,
@@ -226,6 +231,30 @@ public sealed class PlaybackCapabilitiesService
         var burn = burnSubtitleStream is { } wantedStream && probe?.SubtitleStreams.FirstOrDefault(stream => stream.StreamIndex == wantedStream && stream.IsPicture) is not null
             ? burnSubtitleStream
             : null;
+
+        // A film with a ready version the device and connection can use streams that before any live conversion (mobile-versions-of-films D17,
+        // D18). A picture subtitle to burn in or an audio track the version does not hold needs the original, so those keep the ladder's answer.
+        FilmVersionPlan? versionPlan = null;
+        if (isVideoFile && burn is null && !forceAdaptive && mediaType.Equals("Movies", StringComparison.OrdinalIgnoreCase))
+        {
+            versionPlan = await _filmVersions.PlanAsync(new FilmVersionRequest(
+                assetId, profileId, profile, probe, asset.FilePathRoot, choices, connection, negotiatedCapabilities,
+                OriginalPlaysWithoutPictureEncode: decision is { } ladderAnswer && ladderAnswer.Rung != PlaybackRungs.EncodePicture,
+                MaxHeight: networkCap?.MaxHeight, MaxBitrateKbps: networkCap?.MaxBitrateKbps,
+                PreferStream: !choices.ConvertOnlyWhenNeeded, Record: !describeOnly), ct);
+        }
+
+        if (versionPlan is not null)
+        {
+            // The reasons the live conversion would have had (a remote cap, HDR off, a screen without HDR) no longer apply to this start.
+            warnings.RemoveRange(warningsBeforeChoices, warnings.Count - warningsBeforeChoices);
+            conversionReason = versionPlan.Reason;
+            decision = versionPlan.Delivery == FilmVersionDelivery.DirectFile
+                ? new PlaybackDecision(PlaybackRungs.Direct, versionPlan.Reason, CopyVideo: false, [], "film-version")
+                : new PlaybackDecision(PlaybackRungs.Repackage, versionPlan.Reason, CopyVideo: true, FilmVersionRules.CopyAudioFor(profile), "film-version");
+            recommendedDelivery = versionPlan.Delivery == FilmVersionDelivery.DirectFile ? PlaybackDeliveryModes.DirectStream : PlaybackDeliveryModes.Hls;
+        }
+
         if (burn is not null && isVideoFile)
         {
             decision = new PlaybackDecision(PlaybackRungs.EncodePicture, "A picture subtitle was chosen, so it is burned into the video", false,
@@ -282,6 +311,11 @@ public sealed class PlaybackCapabilitiesService
                 var plan = new HlsStartPlan(streamDecision, maxHeight, networkCap?.MaxBitrateKbps, networkCap?.OfferLowerQuality ?? false, burn is null ? null : probe!.SubtitleStreams.OrderBy(stream => stream.StreamIndex).ToList().FindIndex(stream => stream.StreamIndex == burn), burn,
                     StreamStartFor(startSeconds ?? resume?.PositionSeconds, durationSeconds, _configuration.LoadTranscoding().AdaptiveHls.SegmentSeconds),
                     profileId is null && deviceId is null ? null : $"{profileId:D}:{deviceId:D}");
+                if (versionPlan is not null)
+                {
+                    // The pictures are cut as they are, so the limits of a live conversion mean nothing to this stream and it can be shared by every device.
+                    plan = plan with { MaxHeight = null, MaxBitrateKbps = null, OfferLowerQuality = false, Versions = versionPlan.Streams };
+                }
                 streamStartSeconds = plan.StartSeconds > 0 ? plan.StartSeconds : null;
                 var preparation = await _adaptiveHls.EnsurePackageAsync(assetId, sourceHash, audioTracks, ct, plan);
                 hlsStatus = preparation.Status;
@@ -333,8 +367,10 @@ public sealed class PlaybackCapabilitiesService
             MediaType = mediaType,
             SourceExtension = extension,
             RecommendedDelivery = recommendedDelivery,
-            DirectPlaySupported = directPlay,
-            DirectStreamUrl = $"/stream/{assetId}",
+            DirectPlaySupported = directPlay || versionPlan is { Delivery: FilmVersionDelivery.DirectFile },
+            DirectStreamUrl = versionPlan is { Delivery: FilmVersionDelivery.DirectFile } direct
+                ? $"/stream/{assetId}/version/{direct.ChosenLabel}"
+                : $"/stream/{assetId}",
             HlsUrl = hlsUrl,
             HlsStatus = hlsStatus,
             HlsExpiresAt = hlsExpiresAt,
@@ -578,7 +614,7 @@ public sealed class PlaybackCapabilitiesService
             ? EncodeProfiles.Mobile
             : EncodeProfiles.Normalize(request.ProfileKey);
 
-        return await _playbackState.QueueEncodeJobAsync(
+        var job = await _playbackState.QueueEncodeJobAsync(
             assetId,
             profileKey,
             BuildSourceHash(asset),
@@ -586,7 +622,27 @@ public sealed class PlaybackCapabilitiesService
             ownerProfileId,
             ownerDeviceId,
             ct);
+        if (profileKey != EncodeProfiles.Mobile || job.Status is not (EncodeJobStatuses.Queued or EncodeJobStatuses.Scheduled))
+        {
+            return job;
+        }
+
+        // A film that has its own Mobile version hands that out instead of converting it a second time: ready now, the download is complete at once;
+        // still being made, it stays queued (the app shows it as preparing) and the queue hands it out the moment the version is ready.
+        var handedOut = await _playbackState.CompleteJobsFromReadyFilmVersionsAsync(job.Id, ct);
+        if (handedOut.Count == 0)
+        {
+            await _filmVersions.AskForMobileNowAsync(assetId, ct);
+            return job;
+        }
+
+        // The version counts as used when the phone really downloads it (NoteOfflineDownloadAsync), not when it is handed out.
+        return (await _playbackState.ListEncodeJobsAsync(ownerProfileId, ownerDeviceId, ct)).FirstOrDefault(listed => listed.Id == job.Id) ?? job;
     }
+
+    /// <summary>A prepared copy was downloaded: when it is a film's version, that version counts as used (clean-up leaves recently used copies alone).</summary>
+    public Task NoteOfflineDownloadAsync(string outputPath, CancellationToken ct = default) =>
+        _filmVersions.NoteDownloadedAsync(outputPath, ct);
 
     public Task<IReadOnlyList<EncodeJobDto>> ListEncodeJobsAsync(
         Guid? ownerProfileId = null,

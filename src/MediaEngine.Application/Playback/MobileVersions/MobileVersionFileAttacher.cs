@@ -76,6 +76,14 @@ public sealed class MobileVersionFileAttacher(
             return false;
         }
 
+        // Only the exact copy Library makes (<film name> - Mobile.mp4 or - High.mp4, beside the film) is ever attached, so a person's own file with a
+        // similar name (a .mkv, another folder) is never taken over and later deleted by Remove or clean-up.
+        if (!MobileVersionFileRemover.IsLibraryCopy(film.FilePath, version.Path, label))
+        {
+            logger.LogInformation("The file {Path} is not named like a copy Library makes for its film; it is left alone", version.Path);
+            return false;
+        }
+
         var existing = await versions.GetAsync(film.AssetId, wire, ct).ConfigureAwait(false);
         if (existing is { State: MediaVersionStates.Removed or MediaVersionStates.Preparing })
         {

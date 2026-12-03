@@ -71,6 +71,29 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
                 _filmCalls.Add($"keep:{args![1]}:{args[2]}");
                 return Task.FromResult<FilmVersionsDto?>(_film);
             });
+            stub.SetHandler(nameof(IEngineApiClient.CancelFilmVersionAsync), args =>
+            {
+                _filmCalls.Add($"cancel:{args![1]}");
+                return Task.FromResult<FilmVersionsDto?>(_film);
+            });
+            stub.SetHandler(nameof(IEngineApiClient.KeepFilmVersionForNowAsync), args =>
+            {
+                _filmCalls.Add($"keep-for-now:{args![1]}");
+                return Task.FromResult<FilmVersionsDto?>(_film);
+            });
+            stub.SetHandler(nameof(IEngineApiClient.KeepAllPlannedMobileVersionsAsync), _ =>
+            {
+                _filmCalls.Add("keep-all");
+                _status.CleanupWarning = null;
+                return Task.FromResult<MobileVersionStatusDto?>(_status);
+            });
+            stub.SetHandler(nameof(IEngineApiClient.RunMobileVersionsNowAsync), _ =>
+            {
+                _filmCalls.Add("run-now");
+                _status.RunNowActive = true;
+                _status.State = "running";
+                return Task.FromResult<MobileVersionStatusDto?>(_status);
+            });
         }));
         Services.AddScoped<MobileVersionsState>();
     }
@@ -231,19 +254,22 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
     // ---- The film's "..." menu row ----
 
     [Theory]
-    [InlineData(MobileVersionWire.StateReady, 966_367_641L, 0, "Ready · 0.9 GB")]
-    [InlineData(MobileVersionWire.StatePreparing, 0L, 35, "Preparing · 35%")]
-    [InlineData(MobileVersionWire.StateWaiting, 0L, 0, "Queued")]
-    [InlineData(MobileVersionWire.StateFailed, 0L, 0, "Trying again")]
-    public void TheMenuRow_SaysOnlyTheStateInWords(string state, long bytes, int percent, string expected)
+    [InlineData(MobileVersionWire.StateReady, MobileVersionWire.QueueReady, 966_367_641L, 0, "Ready · 0.9 GB")]
+    [InlineData(MobileVersionWire.StatePreparing, MobileVersionWire.QueuePreparing, 0L, 35, "Preparing · 35%")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueQueuedForTonight, 0L, 0, "Queued")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueNotEnoughSpace, 0L, 0, "Not enough space")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueCheckingComputer, 0L, 0, "Checking this computer")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueTryingAgain, 0L, 0, "Trying again")]
+    [InlineData(MobileVersionWire.StateFailed, null, 0L, 0, "Trying again")]
+    public void TheMenuRow_SaysOnlyTheStateInWords(string state, string? queueState, long bytes, int percent, string expected)
     {
         var film = new FilmVersionsDto
         {
             WorkId = FilmId,
-            Versions = [new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = state, SizeBytes = bytes, ProgressPct = percent }],
+            Versions = [new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = state, QueueState = queueState, SizeBytes = bytes, ProgressPct = percent }],
         };
 
-        Assert.Equal(expected, MobileVersionWords.MenuState(film, new MobileVersionStatusDto()));
+        Assert.Equal(expected, MobileVersionWords.MenuState(film));
     }
 
     [Fact]
@@ -251,15 +277,19 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
     {
         var film = new FilmVersionsDto { WorkId = FilmId, ReadOnlyReason = "folder is read-only" };
 
-        Assert.Equal("Not available · folder is read-only", MobileVersionWords.MenuState(film, null));
+        Assert.Equal("Not available · folder is read-only", MobileVersionWords.MenuState(film));
     }
 
     [Fact]
-    public void TheMenuRow_WhileEverythingIsPaused_SaysPaused()
+    public void TheMenuRow_WhileEverythingIsPaused_SaysPausedFromTheQueueStateWithoutTheAdministratorStatus()
     {
-        var film = new FilmVersionsDto { WorkId = FilmId, Versions = [new FilmVersionDto { State = MobileVersionWire.StateWaiting }] };
+        var film = new FilmVersionsDto
+        {
+            WorkId = FilmId,
+            Versions = [new FilmVersionDto { State = MobileVersionWire.StateWaiting, QueueState = MobileVersionWire.QueuePaused }],
+        };
 
-        Assert.Equal("Paused", MobileVersionWords.MenuState(film, new MobileVersionStatusDto { State = "paused" }));
+        Assert.Equal("Paused", MobileVersionWords.MenuState(film));
     }
 
     [Fact]
@@ -268,9 +298,9 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
         var film = new FilmVersionsDto
         {
             WorkId = FilmId,
-            Versions = [new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = MobileVersionWire.StateReady, SizeBytes = 966_367_641L }],
+            Versions = [new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = MobileVersionWire.StateReady, QueueState = MobileVersionWire.QueueReady, SizeBytes = 966_367_641L }],
         };
-        var action = MobileVersionDetailAction.For(film, null);
+        var action = MobileVersionDetailAction.For(film);
 
         var cut = Render<ManageActionsMenu>(parameters => parameters.Add(menu => menu.Actions, [action]));
 
@@ -286,7 +316,7 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
         var actions = new List<DetailAction>
         {
             new() { Key = DetailActionKeys.Edit, Label = "Edit" },
-            MobileVersionDetailAction.For(new FilmVersionsDto { WorkId = FilmId }, null),
+            MobileVersionDetailAction.For(new FilmVersionsDto { WorkId = FilmId }),
             new() { Key = DetailActionKeys.StatusComplete, Label = "Mark as watched" },
         };
 
@@ -389,6 +419,101 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
         Assert.Contains("Not available · folder is read-only", cut.Find("[data-testid=editor-versions-readonly]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll(".ev__actions"));
         Assert.Empty(cut.FindAll("[data-testid=editor-version-add]"));
+    }
+
+    [Fact]
+    public void TheVersionsTab_AddHigh_IsHiddenWhenHighWouldAddNothing()
+    {
+        _film.HighAddsNothing = true;
+        _film.HighAddsNothingReason = "This film is already 1080p or lower and plays on every device Library knows about.";
+        _film.Versions = [new FilmVersionDto { Id = Guid.NewGuid(), Label = MobileVersionWire.LabelMobile, State = MobileVersionWire.StateReady }];
+
+        var cut = Render<EditorVersionsTool>(parameters => parameters.Add(tool => tool.EntityId, FilmId));
+        cut.WaitForElement("[data-testid=editor-version-row]");
+
+        Assert.Empty(cut.FindAll("[data-testid=editor-version-add]"));
+        Assert.Empty(cut.FindAll("[data-testid=editor-version-add-high]"));
+    }
+
+    [Fact]
+    public void TheVersionsTab_AddHigh_ShowsTheSizeAndTheTimeItWouldTake()
+    {
+        _film.HighSizeEstimateBytes = 5L * 1024 * 1024 * 1024;
+        _film.HighTimeEstimateMinutes = 30;
+        _film.Versions = [new FilmVersionDto { Id = Guid.NewGuid(), Label = MobileVersionWire.LabelMobile, State = MobileVersionWire.StateReady }];
+
+        var cut = Render<EditorVersionsTool>(parameters => parameters.Add(tool => tool.EntityId, FilmId));
+        cut.WaitForElement("[data-testid=editor-version-add-high-estimate]");
+
+        Assert.Equal("About 5.0 GB · about 30 minutes", cut.Find("[data-testid=editor-version-add-high-estimate]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void TheVersionsTab_Cancel_IsOfferedWhileAVersionIsWaitingOrBeingMade_AndStopsItAtOnce()
+    {
+        _film.Versions =
+        [
+            new FilmVersionDto { Id = Guid.NewGuid(), Label = MobileVersionWire.LabelMobile, State = MobileVersionWire.StateReady, SizeBytes = 900_000_000L },
+            new FilmVersionDto { Id = Guid.NewGuid(), Label = MobileVersionWire.LabelHigh, State = MobileVersionWire.StatePreparing, ProgressPct = 20 },
+        ];
+        var cut = Render<EditorVersionsTool>(parameters => parameters.Add(tool => tool.EntityId, FilmId));
+        cut.WaitForElement("[data-testid=editor-version-cancel]");
+
+        Assert.Single(cut.FindAll("[data-testid=editor-version-cancel]"));
+        cut.Find("[data-testid=editor-version-cancel]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(["cancel:high"], _filmCalls));
+    }
+
+    [Fact]
+    public async Task TheCleanUpWarning_NamesEachFilm_AndKeepAndKeepAllAskTheEngine()
+    {
+        _status = new MobileVersionStatusDto
+        {
+            State = "running",
+            CleanupWarning = new MobileVersionCleanupWarningDto
+            {
+                Count = 1,
+                BytesToFree = 4_000_000_000L,
+                StartsAt = DateTimeOffset.UtcNow.AddDays(3),
+                PlannedRemovals = [new MobileVersionPlannedRemovalDto { WorkId = FilmId, Title = "Heat", Label = MobileVersionWire.LabelHigh, SizeBytes = 4_000_000_000L, RemoveAfter = DateTimeOffset.UtcNow.AddDays(3) }],
+            },
+        };
+        await LoadedStateAsync();
+        var cut = Render<MobileVersionsWarning>();
+        cut.Find("[data-testid=mv-warning-review]").Click();
+
+        Assert.Contains("Heat", cut.Find("[data-testid=mv-planned-row]").TextContent, StringComparison.Ordinal);
+        cut.Find("[data-testid=mv-planned-keep]").Click();
+        cut.WaitForAssertion(() => Assert.Equal(["keep-for-now:high"], _filmCalls));
+
+        cut.Find("[data-testid=mv-warning-keep-all]").Click();
+        cut.WaitForAssertion(() => Assert.Equal(["keep-for-now:high", "keep-all"], _filmCalls));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=mv-warning]")));
+    }
+
+    [Fact]
+    public async Task RunNow_IsOfferedWhileFilmsWaitForTheActiveHours_AndStartsThemAtOnce()
+    {
+        _status = new MobileVersionStatusDto { State = "waiting", WaitingCount = 4, DoneCount = 1 };
+        await LoadedStateAsync();
+        var cut = Render<MobileVersionsStatusGroup>();
+
+        cut.Find("[data-testid=mv-run-now]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(["run-now"], _filmCalls));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=mv-run-now]")));
+    }
+
+    [Fact]
+    public async Task RunNow_IsNotOfferedWhenNothingWaits()
+    {
+        _status = new MobileVersionStatusDto { State = "up_to_date", WaitingCount = 0, DoneCount = 5 };
+        await LoadedStateAsync();
+
+        var cut = Render<MobileVersionsStatusGroup>();
+
+        Assert.Empty(cut.FindAll("[data-testid=mv-run-now]"));
     }
 
     // ---- The Tools row and the setup row ----

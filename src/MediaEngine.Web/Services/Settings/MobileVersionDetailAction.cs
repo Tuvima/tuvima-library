@@ -12,11 +12,11 @@ public static class MobileVersionDetailAction
 {
     public const string Key = "mobile-version";
 
-    public static DetailAction For(FilmVersionsDto film, MobileVersionStatusDto? status) => new()
+    public static DetailAction For(FilmVersionsDto film) => new()
     {
         Key = Key,
         Label = MobileVersionWords.MenuLabel,
-        Subtitle = MobileVersionWords.MenuState(film, status),
+        Subtitle = MobileVersionWords.MenuState(film),
         Icon = "smartphone",
     };
 }

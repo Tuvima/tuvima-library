@@ -68,6 +68,11 @@
                                 <AppButton Label="@L["MobileVersions_MakeNow"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" Loading="@IsBusy(version, "make")"
                                            OnClick="@(() => MakeAsync(version, "make"))" data-testid="editor-version-make-now" />
                             }
+                            @if (version.State is MobileVersionWire.StateWaiting or MobileVersionWire.StatePreparing)
+                            {
+                                <AppButton Label="@L["MobileVersions_CancelVersion"].Value" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" Loading="@IsBusy(version, "cancel")"
+                                           OnClick="@(() => CancelAsync(version))" data-testid="editor-version-cancel" />
+                            }
                             @if (version.State is MobileVersionWire.StateWaiting or MobileVersionWire.StatePreparing && !Paused)
                             {
                                 <AppButton Label="@L["MobileVersions_PauseAll"].Value" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" Loading="@IsBusy(version, "pause")"
@@ -107,6 +112,10 @@
                 <div>
                     <h3 class="ev__name">@L["MobileVersions_AddAVersion"]</h3>
                     <p class="ev__line">@L["MobileVersions_AddHighHelper"]</p>
+                    @if (MobileVersionWords.HighEstimateLine(_film!) is { Length: > 0 } estimate)
+                    {
+                        <p class="ev__line" data-testid="editor-version-add-high-estimate">@estimate</p>
+                    }
                 </div>
                 <AppButton Label="@L["MobileVersions_AddHigh"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Outlined" Loading="@(_busy == "add:high")"
                            OnClick="AddHighAsync" data-testid="editor-version-add-high" />
@@ -156,7 +165,8 @@
     }
 
     // High can be added when the film has no High row at all; a removed or failed High is made again from its own row.
-    private bool ShowAddHigh => _film is not null && _film.Versions.All(version => version.Label != MobileVersionWire.LabelHigh);
+    // It is hidden when High would add nothing (the film is already 1080p or lower and plays everywhere).
+    private bool ShowAddHigh => _film is { HighAddsNothing: false } && _film.Versions.All(version => version.Label != MobileVersionWire.LabelHigh);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -274,6 +284,9 @@
 
     private Task AddHighAsync() =>
         RunAsync("add:high", () => Api.AddFilmVersionAsync(EntityId, MobileVersionWire.LabelHigh, _lifetime.Token), "The High version could not be added. Try again.");
+
+    private Task CancelAsync(FilmVersionDto version) =>
+        RunAsync($"cancel:{version.Label}", () => Api.CancelFilmVersionAsync(EntityId, version.Label, _lifetime.Token), "That version could not be cancelled. Try again.");
 
     private Task RemoveAsync(FilmVersionDto version) =>
         RunAsync($"remove:{version.Label}", () => Api.RemoveFilmVersionAsync(EntityId, version.Label, _lifetime.Token), "That version could not be removed. Try again.");
