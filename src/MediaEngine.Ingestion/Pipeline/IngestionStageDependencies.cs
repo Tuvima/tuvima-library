@@ -23,4 +23,5 @@ public sealed record WriteBackStageDependencies(
     IFileWriteQueue? FileWriteQueue = null);
 
 public sealed record IdentityJobStageDependencies(
-    IIdentityPipelineSignal? Signal);
+    IIdentityPipelineSignal? Signal,
+    KeptFixApplier? KeptFixes = null);

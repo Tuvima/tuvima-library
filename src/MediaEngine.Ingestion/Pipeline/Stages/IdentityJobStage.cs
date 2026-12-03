@@ -66,12 +66,19 @@ public sealed class IdentityJobStage
             var identityJobCt = context.DeferredWriteBackFailure is OperationCanceledException
                 ? CancellationToken.None
                 : ct;
+
+            // A fix a restored backup kept for this exact file (its fingerprint) goes in before any guess is made (backup spec D23). A locked
+            // match is already the person's link, so the job starts past the retail match and the bridge keeps the link; with no fix, nothing differs.
+            var keptFixes = _identityStageDependencies.KeptFixes is { } applier
+                ? await applier.ApplyAsync(assetId, hash.Hex, identityJobCt).ConfigureAwait(false)
+                : KeptFixOutcome.None;
             await _identityJobRepo.CreateAsync(new Domain.Entities.IdentityJob
             {
                 EntityId = assetId,
                 EntityType = EntityType.MediaAsset.ToString(),
                 MediaType = resolvedMediaType.ToString(),
                 Pass = "Quick",
+                State = keptFixes.SkipRetailStage ? nameof(IdentityJobState.RetailMatched) : nameof(IdentityJobState.Queued),
             }, identityJobCt).ConfigureAwait(false);
             await _assetRepo.MarkPresentedAsync(assetId, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
             _identityStageDependencies.Signal?.Signal(IdentityPipelineSignalKind.Retail);
