@@ -12,12 +12,13 @@ public sealed class ShellServicesShrinkGuardrailTests
     // Moving files out appends the new, lower number; the chain must never rise (TheRecordedCountChain_OnlyGoesDown).
     // 880 = the folder at the start of WP22; 876 after the Activity pilot moved four files out; 874 after the two files
     // the pilot leans on (the display rules and the artwork owner rule) moved with it; 825 after WP23's read services moved (39 files)
-    // with the ten leaf helpers they lean on.
-    private static readonly int[] RecordedFileCountChain = [880, 876, 874, 825, 775, 724, 622, 527, 408, 354, 353, 242, 138];
+    // with the ten leaf helpers they lean on. 68 after WP28 part B: what is left is the final allow-list of web-bound files, each with its reason
+    // (the two Watch Together files that were covered by a folder exception now have their own lines).
+    private static readonly int[] RecordedFileCountChain = [880, 876, 874, 825, 775, 724, 622, 527, 408, 354, 353, 242, 138, 68];
 
-    // Files other threads merged into the shell's services folder after the baseline was recorded (Services/LiveTv, 21 files). They are
-    // allowed only until they move into the Application module; this second list may only get shorter and never takes a new line.
-    private static readonly int[] AddedByOtherThreadsCountChain = [21];
+    // Files other threads merged into the shell's services folder after the baseline was recorded (Services/LiveTv, 21 files). They moved into the
+    // Application module with WP28 part B, so the list is now empty; it may only get shorter and never takes a new line.
+    private static readonly int[] AddedByOtherThreadsCountChain = [21, 0];
 
     [Fact]
     public void NoNewFile_IsAddedToTheShellsServicesFolder()
@@ -96,6 +97,49 @@ public sealed class ShellServicesShrinkGuardrailTests
         var rising = RecordedFileCountChain.Zip(RecordedFileCountChain.Skip(1), (older, newer) => newer > older).Any(rose => rose);
 
         Assert.False(rising, "The list of service files still in the shell may only get shorter: " + string.Join(" -> ", RecordedFileCountChain));
+    }
+
+    [Fact]
+    public void EveryFileInAnExceptionFolder_IsAlsoOnTheBaseline_SoTheFolderExceptionCoversNothingNew()
+    {
+        var folders = ExceptionFolders();
+        var listed = Listed().ToHashSet(StringComparer.Ordinal);
+
+        var unlisted = Present()
+            .Where(file => folders.Any(folder => file.StartsWith(folder, StringComparison.Ordinal)) && !listed.Contains(file))
+            .ToList();
+
+        Assert.True(
+            unlisted.Count == 0,
+            "A folder exception no longer lets a new file in: every file under it must be on shell-services-baseline.txt with its reason. Put new Engine services in the Application module: "
+            + string.Join(", ", unlisted));
+    }
+
+    [Fact]
+    public void EveryListedFile_CarriesItsReasonOnTheLineAboveIt_SoTheListStaysAnAllowListOfWebBoundFiles()
+    {
+        var lines = ShellServiceLists.BaselineRaw();
+
+        var without = new List<string>();
+        for (var index = 0; index < lines.Count; index++)
+        {
+            var line = lines[index].Trim();
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var above = index == 0 ? string.Empty : lines[index - 1].Trim();
+            if (!above.StartsWith("# Reason: ", StringComparison.Ordinal) || above.Length < "# Reason: ".Length + 8)
+            {
+                without.Add(line);
+            }
+        }
+
+        Assert.True(
+            without.Count == 0,
+            "Each file in shell-services-baseline.txt needs a line directly above it that starts with '# Reason: ' and says why it cannot live in the Application module: "
+            + string.Join(", ", without));
     }
 
     [Fact]

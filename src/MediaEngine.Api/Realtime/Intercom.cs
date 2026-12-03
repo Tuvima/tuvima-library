@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.WatchTogether;
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Contracts;
 using Microsoft.AspNetCore.SignalR;

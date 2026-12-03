@@ -1,0 +1,114 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.System
+@inject IStringLocalizer<SharedStrings> L
+
+@* The summary of the latest restore on the Backup screen (backup and restore spec D24 to D26): what came back, how the fixes the person made
+   went, that the Library is rebuilding from its folders, folders still offline, and what a rescan cannot give back. Counts only, never a title.
+   Plain sentences, one per fact, one column on every width; nothing is shown when there is nothing to say. *@
+@if (Lines.Count > 0)
+{
+    <div class="restore-summary" data-testid="restore-summary-lines">
+        @foreach (var line in Lines)
+        {
+            <p class="restore-summary__line" data-testid="@line.TestId">@line.Text</p>
+        }
+    </div>
+}
+
+@code {
+    private sealed record SummaryLine(string TestId, string Text);
+
+    [Parameter, EditorRequired] public BackupStateDto? State { get; set; }
+
+    private static string Format(int count) => count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+    // The restore stays in view while anything still waits for its file or the rescan has not finished, and for a week after a restore that has nothing waiting.
+    private static bool InView(BackupStateDto state, LatestRestoreDto restore) =>
+        state.StillWaiting > 0
+        || restore.FixesWaiting > 0
+        || restore.RebuildingFromFolders
+        || restore.FoldersOffline > 0
+        || restore.RestoredAt >= DateTimeOffset.UtcNow.AddDays(-7);
+
+    private List<SummaryLine> Lines
+    {
+        get
+        {
+            var lines = new List<SummaryLine>();
+            if (State is not { LatestRestore: { } restore } state || !InView(state, restore))
+            {
+                return lines;
+            }
+
+            if (ProgressLine(state, restore) is { } progress)
+            {
+                lines.Add(new SummaryLine("restore-summary", progress));
+            }
+
+            if (restore.FixesApplied > 0)
+            {
+                lines.Add(new SummaryLine("restore-fixes-applied", restore.FixesApplied == 1
+                    ? L["RestoreSummary_FixesApplied_One"].Value
+                    : string.Format(L["RestoreSummary_FixesApplied_Many"].Value, Format(restore.FixesApplied))));
+            }
+
+            if (restore.FixesSentToReview > 0)
+            {
+                lines.Add(new SummaryLine("restore-fixes-review", restore.FixesSentToReview == 1
+                    ? L["RestoreSummary_FixesToReview_One"].Value
+                    : string.Format(L["RestoreSummary_FixesToReview_Many"].Value, Format(restore.FixesSentToReview))));
+            }
+
+            if (restore.FixesWaiting > 0)
+            {
+                lines.Add(new SummaryLine("restore-fixes-waiting", restore.FixesWaiting == 1
+                    ? L["RestoreSummary_FixesWaiting_One"].Value
+                    : string.Format(L["RestoreSummary_FixesWaiting_Many"].Value, Format(restore.FixesWaiting))));
+            }
+
+            if (restore.RebuildingFromFolders)
+            {
+                lines.Add(new SummaryLine("restore-rebuilding", L["RestoreSummary_Rebuilding"].Value));
+            }
+
+            if (restore.FoldersOffline > 0)
+            {
+                lines.Add(new SummaryLine("restore-folders-offline", string.Format(L["RestoreSummary_FoldersOffline"].Value, Format(restore.FoldersOffline))));
+            }
+
+            // What a rescan cannot give back is named while the rescan is still to finish (spec D26).
+            if (restore.RebuildingFromFolders || restore.FoldersOffline > 0)
+            {
+                lines.Add(new SummaryLine("restore-differences", L["RestoreSummary_KnownDifferences"].Value));
+            }
+
+            return lines;
+        }
+    }
+
+    private static string? ProgressLine(BackupStateDto state, LatestRestoreDto restore)
+    {
+        var days = state.WaitingPeriodDays;
+        var waiting = Format(state.StillWaiting);
+        var waitingOnly = state.StillWaiting == 1
+            ? $"1 item is waiting for its file; it'll return if the file does, and is cleared after {days} days."
+            : $"{waiting} items are waiting for their files; they'll return if the files do, and are cleared after {days} days.";
+        if (restore.Attached <= 0)
+        {
+            // Nothing came back yet: say only what waits, and nothing at all when nothing waits either.
+            return state.StillWaiting > 0 ? waitingOnly : null;
+        }
+
+        var attached = restore.Attached == 1
+            ? "1 item got its progress and bookmarks back."
+            : $"{Format(restore.Attached)} items got their progress and bookmarks back.";
+        if (state.StillWaiting <= 0)
+        {
+            return attached;
+        }
+
+        return state.StillWaiting == 1
+            ? $"{attached} 1 is waiting for its file; it'll return if the file does, and is cleared after {days} days."
+            : $"{attached} {waiting} are waiting for their files; they'll return if the files do, and are cleared after {days} days.";
+    }
+}

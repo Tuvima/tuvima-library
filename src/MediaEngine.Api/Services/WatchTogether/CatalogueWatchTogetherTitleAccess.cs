@@ -1,5 +1,6 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Security;

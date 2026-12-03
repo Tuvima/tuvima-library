@@ -33,7 +33,7 @@ internal static class BackupTestKit
 
     public static PendingRestoreImportService Importer(
         DatabaseConnection database, string config, IBackupPortableValueCodec? codec = null, ILogger<PendingRestoreImportService>? logger = null, Action<string>? removeStagedFolder = null) =>
-        new(new BackupRestoreRepository(database), codec ?? Codec(), config, TimeProvider.System, logger ?? NullLogger<PendingRestoreImportService>.Instance, new NoRestoredServerKey(), removeStagedFolder);
+        new(new BackupRestoreRepository(database), codec ?? Codec(), config, TimeProvider.System, logger ?? NullLogger<PendingRestoreImportService>.Instance, new NoRestoredServerKey(), new RestoreImportGate(), removeStagedFolder);
 
     /// <summary>The server key a restored cloud backup brings back goes nowhere (a plain backup carries none).</summary>
     public sealed class NoRestoredServerKey : ICloudRestoredServerKey

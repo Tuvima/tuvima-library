@@ -1,28 +1,8 @@
-# Service files that landed in the shell's services folder from other threads concurrently with WP22 (Services/LiveTv, merged after the baseline was recorded).
-# They are allowed here only until they move: each must be moved into the Application module (area LiveTv, with WP28). The list may only get shorter:
-# when a file moves out, delete its line. A file listed here that is gone fails, and any other new shell file still fails. Never add a line.
-# A line ending in "/" is a folder exception: every file under it is allowed, whether or not it exists yet, and it never goes stale.
-# WatchTogether/ : the Watch Together feature (Services/WatchTogether, about 20 files) was built concurrently by another thread and merges as it is;
-# the health pass moves it into the Application module (area WatchTogether, WP28), and the line is then deleted.
+# Service files that landed in the shell's services folder from other threads concurrently with WP22 (Services/LiveTv and Services/WatchTogether).
+# The 21 LiveTv files and the Watch Together files that could move went into the Application module with WP28 part B, so no file is listed one by one any more.
+# A line ending in "/" is a folder exception: it is allowed whether or not files exist under it, it never goes stale, and the seam ratchets do not count its files.
+# Never add a line.
+# WatchTogether/ : two web-bound files stay here for good (WatchTogetherLiveChannel, the SignalR hub context; CatalogueWatchTogetherTitleAccess, the shell's
+# catalogue authorization). They are on shell-services-baseline.txt with their reasons, and EveryFileInAnExceptionFolder_IsAlsoOnTheBaseline fails for any
+# other file under the folder, so the exception covers nothing new.
 WatchTogether/
-LiveTv/GuideChannelMatcher.cs
-LiveTv/HdHomeRunClient.cs
-LiveTv/HdHomeRunProtocol.cs
-LiveTv/IOnAirGuideReader.cs
-LiveTv/IUsbDeviceLister.cs
-LiveTv/LiveTvChannelService.cs
-LiveTv/LiveTvContentReader.cs
-LiveTv/LiveTvContractMapper.cs
-LiveTv/LiveTvGuideReadService.cs
-LiveTv/LiveTvHttp.cs
-LiveTv/LiveTvRefreshOperationWorker.cs
-LiveTv/LiveTvRefreshQueue.cs
-LiveTv/LiveTvRefreshScheduler.cs
-LiveTv/LiveTvRefreshService.cs
-LiveTv/LiveTvSourceSecrets.cs
-LiveTv/LiveTvSourceService.cs
-LiveTv/LocalNetworkAddress.cs
-LiveTv/M3uPlaylistParser.cs
-LiveTv/TunerDiscoveryService.cs
-LiveTv/UsbTunerService.cs
-LiveTv/XmltvReader.cs
