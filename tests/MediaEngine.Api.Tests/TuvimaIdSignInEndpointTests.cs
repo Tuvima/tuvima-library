@@ -95,7 +95,6 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
             CallbackOrigin = "http://192.168.1.20:5016",
             ReturnPath = "/read",
             EmailCheck = "sam@example.com",
-            ProfileName = "Sam",
         });
 
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
@@ -386,7 +385,6 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         {
             CallbackOrigin = "http://192.168.1.20:5016",
             EmailCheck = " Mom@Example.com ",
-            ProfileName = "Somebody else",
         });
 
         var start = _signIn.LastStart!;
@@ -414,7 +412,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
 
         await InvokeAsync(
             TuvimaIdSignInRoutes.BeginLink,
-            new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016", EmailCheck = "evil@example.com", ProfileName = "Evil" },
+            new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016", EmailCheck = "evil@example.com" },
             UserFor(mom.Session));
 
         var start = _signIn.LastStart!;
@@ -455,6 +453,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     public async Task Complete_WhenTuvimaIdConfirmsTheTypedEmailOfAProfile_LinksThatPerson_AndCreatesNothing()
     {
         var world = await WorldAsync();
+        await SecureAsync(world.Mom.Id);
         var accountsBefore = (await _accounts.GetAllAsync()).Count;
         _signIn.Completion = Verified("new-person", mfa: false, emailMatch: true, emailAccountId: world.Mom.Id);
 
@@ -474,6 +473,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     public async Task Complete_WhenTuvimaIdDoesNotConfirmTheEmail_LinksNobody_AndCreatesNothing(bool? emailMatch)
     {
         var world = await WorldAsync();
+        await SecureAsync(world.Mom.Id);
         var accountsBefore = (await _accounts.GetAllAsync()).Count;
         _signIn.Completion = Verified("new-person", mfa: true, emailMatch: emailMatch, emailAccountId: world.Mom.Id);
 
@@ -483,6 +483,34 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         Assert.False(body.TryGetProperty("linked", out var linked) && linked.ValueKind == JsonValueKind.True);
         Assert.Null(await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "new-person"));
         Assert.Equal(accountsBefore, (await _accounts.GetAllAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Complete_ForAProfileStillWaitingOnAnInvitation_NeverLinksFromTheSignInPage()
+    {
+        var world = await WorldAsync();
+        var code = await InviteAsync(world.Mom.Id);
+        _signIn.Completion = Verified("someone-who-knows-the-email", mfa: false, emailMatch: true, emailAccountId: world.Mom.Id);
+
+        var body = Body(await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest()));
+
+        Assert.Equal(TuvimaIdPersonStates.Unknown, body.GetProperty("person").GetString());
+        Assert.Null(await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "someone-who-knows-the-email"));
+        Assert.NotNull(await ((IExternalInvitationAcceptance)_identity).FindInvitationAsync(code));
+    }
+
+    [Theory]
+    [InlineData("x <mom@example.com>")]
+    [InlineData("\"Mom\" <mom@example.com>")]
+    [InlineData("mom@example.com, other@example.com")]
+    public async Task Begin_ForASignIn_WithMoreThanOnePlainAddress_SendsNoEmailAtAll(string typed)
+    {
+        await WorldAsync();
+
+        await InvokeAsync(TuvimaIdSignInRoutes.Begin, new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016", EmailCheck = typed });
+
+        Assert.Null(_signIn.LastStart!.EmailCheck);
+        Assert.Null(_signIn.LastStart.EmailAccountId);
     }
 
     [Fact]
@@ -699,6 +727,74 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task AcceptInvitation_FromOutsideTheHomeNetwork_ForAProfileWithoutAPassword_IsRefusedBeforeAnythingChanges()
+    {
+        var world = await WorldAsync();
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
+        var code = await InviteAsync(world.Mom.Id);
+        var ticket = InvitationTicket(world.Mom.Id, code, "mom-private-id", emailMatch: true);
+        var request = new ExternalSessionRequest
+        {
+            TransactionTicket = ticket,
+            DeviceId = "laptop",
+            DeviceName = "Laptop",
+            Client = "Library Dashboard Tuvima ID",
+            OriginalClientIngress = ClientIngressValues.Remote,
+        };
+        var sessionsBefore = (await _identity.GetSessionsAsync(world.Mom.Id)).Count;
+
+        var response = await InvokeAsync("/auth/tuvima/invitation/accept", request);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
+        Assert.Equal(OutsideSignInRefusedException.Code, Body(response).GetProperty("code").GetString());
+        Assert.Null(await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id"));
+        Assert.NotNull(await ((IExternalInvitationAcceptance)_identity).FindInvitationAsync(code));
+        Assert.Equal(sessionsBefore, (await _identity.GetSessionsAsync(world.Mom.Id)).Count);
+    }
+
+    [Fact]
+    public async Task AcceptInvitation_WhenTheLinkFails_UsesNothingUp()
+    {
+        var world = await WorldAsync();
+        var code = await InviteAsync(world.Mom.Id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ((IExternalInvitationAcceptance)_identity).AcceptInvitationExternallyAsync(
+            code, TuvimaIdSignInRoutes.Provider,
+            (_, _) => throw new InvalidOperationException("linked a moment ago"),
+            (_, _) => Task.CompletedTask,
+            "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork));
+
+        Assert.NotNull(await ((IExternalInvitationAcceptance)_identity).FindInvitationAsync(code));
+    }
+
+    [Fact]
+    public async Task AcceptInvitation_WhenAnotherRequestUsedTheCodeUpMeanwhile_TakesItsLinkBack()
+    {
+        var world = await WorldAsync();
+        var code = await InviteAsync(world.Mom.Id);
+        var madeLink = Guid.NewGuid();
+        Guid? takenBack = null;
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ((IExternalInvitationAcceptance)_identity).AcceptInvitationExternallyAsync(
+            code, TuvimaIdSignInRoutes.Provider,
+            async (_, token) =>
+            {
+                // The other request wins the race between the check and the use-up.
+                var invitation = (await _accounts.GetActiveInvitationAsync(InvitationCode.Hash(code), DateTimeOffset.UtcNow, token))!;
+                Assert.True(await _accounts.ConsumeInvitationAsync(invitation.Id, DateTimeOffset.UtcNow, token));
+                return madeLink;
+            },
+            (id, _) =>
+            {
+                takenBack = id;
+                return Task.CompletedTask;
+            },
+            "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork));
+
+        Assert.Equal(madeLink, takenBack);
+    }
+
+    [Fact]
     public async Task AcceptInvitation_ATicketThatIsNotForAnInvitation_IsRefused()
     {
         var world = await WorldAsync();
@@ -714,6 +810,10 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     }
 
     // ---- helpers for the above ---------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Gives an account a password, so it counts as secured (the only kind of profile the sign-in page may link).</summary>
+    private Task SecureAsync(Guid accountId) =>
+        _identity.SetTemporaryPasswordAsync(accountId, "temporary password 123", DateTimeOffset.UtcNow.AddDays(7), mustChange: false);
 
     private string LinkTicket(Guid accountId, Guid sessionId, string subject, bool? emailMatch) =>
         _transactions.BeginVerified(

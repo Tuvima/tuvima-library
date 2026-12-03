@@ -101,13 +101,6 @@ public sealed class BeginTuvimaIdSignInRequest
     /// </summary>
     [JsonPropertyName("email_check")]
     public string? EmailCheck { get; init; }
-
-    /// <summary>
-    /// Not used. The Engine sends the Library profile name itself (clamped to Tuvima ID's 40 characters) for a link, an invitation or a sign-in
-    /// whose email names a profile, so a caller cannot choose the name another service shows. Kept so older callers still deserialize.
-    /// </summary>
-    [JsonPropertyName("profile_name")]
-    public string? ProfileName { get; init; }
 }
 
 /// <summary>Starts a Tuvima ID sign-in from an invitation (<see cref="TuvimaIdSignInRoutes.BeginInvitation"/>). The answer is a <see cref="BeginTuvimaIdSignInResponse"/>.</summary>

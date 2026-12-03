@@ -342,7 +342,8 @@ public sealed class FirstPartyIdentityService(
     public async Task<SessionIssueResult> AcceptInvitationExternallyAsync(
         string code,
         string provider,
-        Func<Guid, CancellationToken, Task> linkAsync,
+        Func<Guid, CancellationToken, Task<Guid>> linkAsync,
+        Func<Guid, CancellationToken, Task> unlinkAsync,
         string deviceId,
         string deviceName,
         string client,
@@ -350,6 +351,7 @@ public sealed class FirstPartyIdentityService(
         string ingress = ClientIngress.Remote)
     {
         ArgumentNullException.ThrowIfNull(linkAsync);
+        ArgumentNullException.ThrowIfNull(unlinkAsync);
         ArgumentException.ThrowIfNullOrWhiteSpace(provider);
         if (InvitationCode.Normalize(code) is not { } normalizedCode)
         {
@@ -363,20 +365,30 @@ public sealed class FirstPartyIdentityService(
             throw new UnauthorizedAccessException("The invitation is invalid or expired.");
         }
 
-        // The same two refusals as accepting with a password, made before the code is used up.
+        // The same refusals as accepting with a password, and the one the session door would make, all before anything changes: a refused
+        // person must not leave a used-up invitation or a link behind.
         RefuseOutsideWhileOff(ingress);
+        var outside = !ClientIngress.IsOnLocalNetwork(ingress);
         if (ClientIngress.ParseCurrent(ingress) == ClientIngress.Remote
             && await OwnProfileAsync(account.Id, ct).ConfigureAwait(false) is { IsServerAdministrator: true })
         {
             throw new UnauthorizedAccessException("The invitation is invalid or expired.");
         }
 
+        if (outside && (account.IsThisComputerOnly || !await accounts.IsUserSecuredAsync(account.Id, ct).ConfigureAwait(false)))
+        {
+            throw new OutsideSignInRefusedException();
+        }
+
+        // Link first, use the code up second: a link that fails (for example another request linked the same Tuvima ID a moment ago) burns nothing.
+        var linkId = await linkAsync(account.Id, ct).ConfigureAwait(false);
         if (!await accounts.ConsumeInvitationAsync(invitation.Id, UtcNow, ct).ConfigureAwait(false))
         {
+            // Another request used this code up between the check and now: take the link back, so the code never gives two people the account.
+            await unlinkAsync(linkId, ct).ConfigureAwait(false);
             throw new UnauthorizedAccessException("The invitation is invalid or expired.");
         }
 
-        await linkAsync(account.Id, ct).ConfigureAwait(false);
         var issued = await CreateExternalSessionAsync(account.Id, provider, deviceId, deviceName, client, ct, ingress).ConfigureAwait(false);
         await AuditAsync(account.Id, issued.Profile.Id, issued.Session.Id, "invitation_accepted", true, provider, ct).ConfigureAwait(false);
         return issued;

@@ -18,15 +18,19 @@ public interface IExternalInvitationAcceptance
     Task<InvitationTarget?> FindInvitationAsync(string code, CancellationToken ct = default);
 
     /// <summary>
-    /// Uses the invitation up, then runs <paramref name="linkAsync"/> with the invited account (the caller links the verified outside sign-in
-    /// there) and opens a session for it. The same checks as accepting with a password apply (an invitation never hands out server
-    /// administration from outside the home network; away-from-home access off turns an outside request away). Nothing is created: the account
-    /// and profile already exist, made by the administrator.
+    /// Opens the invited account's session from an outside sign-in the Engine verified, and uses the invitation up. The same checks as accepting
+    /// with a password apply and all of them are made before anything changes: an invitation never hands out server administration from outside
+    /// the home network, away-from-home access off turns an outside request away, and from outside the home network an account with no
+    /// password or passkey is refused with <c>outside_needs_password</c> (a Tuvima ID link does not count as one: that is the owner's decision
+    /// and is still open). Then <paramref name="linkAsync"/> runs with the invited account and returns the id of the link it made; the
+    /// invitation is used up only after that succeeded (a link that fails burns nothing), and when another request used the code up in the
+    /// meantime the link just made is taken back with <paramref name="unlinkAsync"/>. Nothing is created: the account and profile already exist.
     /// </summary>
     Task<SessionIssueResult> AcceptInvitationExternallyAsync(
         string code,
         string provider,
-        Func<Guid, CancellationToken, Task> linkAsync,
+        Func<Guid, CancellationToken, Task<Guid>> linkAsync,
+        Func<Guid, CancellationToken, Task> unlinkAsync,
         string deviceId,
         string deviceName,
         string client,

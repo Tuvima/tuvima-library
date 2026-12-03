@@ -14782,8 +14782,7 @@
   CallbackOrigin: System.String | json=callback_origin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ReturnPath: System.String | json=return_path | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EmailCheck: System.String | json=email_check | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  ProfileName: System.String | json=profile_name | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"callback_origin":"sample","return_path":"sample","email_check":"sample","profile_name":"sample"}
+  sample={"callback_origin":"sample","return_path":"sample","email_check":"sample"}
 
 [contracts] MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInResponse
   kind=class | converter=default | number-handling=default | unmapped=default

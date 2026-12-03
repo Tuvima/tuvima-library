@@ -55,7 +55,6 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         {
             ["returnUrl"] = "/read",
             ["email"] = "sam@example.com",
-            ["profileName"] = "Sam",
         });
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);

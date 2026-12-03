@@ -33,7 +33,26 @@ public sealed class TuvimaIdNameSync(
     /// <summary>The longest a rename waits for Tuvima ID: a name change must not hang because Tuvima ID is slow. The next sign-in puts it right.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(8);
 
-    public Task ProfileNameChangedAsync(Guid profileId, CancellationToken ct = default) => SyncProfileAsync(profileId, ct);
+    /// <summary>
+    /// A rename returns at once: the name goes to Tuvima ID in the background, so a slow or unreachable Tuvima ID never holds up saving a profile.
+    /// Whatever goes wrong is logged, and the next Tuvima ID sign-in sends the name again.
+    /// </summary>
+    public Task ProfileNameChangedAsync(Guid profileId, CancellationToken ct = default)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await SyncProfileAsync(profileId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // Best-effort and off the request path: nobody is waiting to hear about it, so it is logged and the next sign-in heals it.
+                logger.LogWarning(ex, "Telling Tuvima ID a profile's new name failed; the next Tuvima ID sign-in will send it.");
+            }
+        });
+        return Task.CompletedTask;
+    }
 
     public Task SyncProfileAsync(Guid profileId, CancellationToken ct = default) =>
         WithinPatienceAsync(ct, async limited =>

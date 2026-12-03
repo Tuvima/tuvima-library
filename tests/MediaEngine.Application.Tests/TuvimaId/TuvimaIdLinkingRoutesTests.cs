@@ -102,6 +102,26 @@ public sealed class TuvimaIdLinkingRoutesTests : IDisposable
         Assert.Null(await Hints.ForEmailAsync("gone@example.com"));
     }
 
+    [Theory]
+    [InlineData("x <victim@home.lan>")]
+    [InlineData("\"Victim\" <victim@home.lan>")]
+    [InlineData("victim@home.lan, other@home.lan")]
+    public async Task AnAddressWrittenWithADisplayNameOrAList_IsNeverMatched_AndNeverPassedOn(string typed)
+    {
+        SeedAccount("victim@home.lan", "Victim");
+
+        Assert.Null(TuvimaIdProfileHints.PlainAddress(typed));
+        Assert.Null(await Hints.ForEmailAsync(typed));
+    }
+
+    [Fact]
+    public void APlainAddress_IsPassedOnExactlyAsTyped_ApartFromSurroundingSpaces()
+    {
+        Assert.Equal("Sam@Example.com", TuvimaIdProfileHints.PlainAddress("  Sam@Example.com "));
+        Assert.Null(TuvimaIdProfileHints.PlainAddress(null));
+        Assert.Null(TuvimaIdProfileHints.PlainAddress("   "));
+    }
+
     [Fact]
     public void AProfileName_IsCutToTuvimaIdsFortyCharacters_WithoutSplittingACharacter()
     {
@@ -189,6 +209,23 @@ public sealed class TuvimaIdLinkingRoutesTests : IDisposable
         var call = Assert.Single(Fake.Requests, request => request.Method == "PUT" && request.Path.Contains("/people/", StringComparison.Ordinal));
         Assert.True(call.HadBearer);
         Assert.DoesNotContain("sam@example.com", call.Body ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ARenameHandedToTheListener_ReturnsAtOnce_AndReachesTuvimaIdInTheBackground()
+    {
+        var subject = await SignedInSubjectAsync();
+        var sam = SeedAccount("sam@example.com", "Sam", subject);
+        Rename(sam.ProfileId, "Samantha");
+
+        await NameSync().ProfileNameChangedAsync(sam.ProfileId);
+
+        for (var attempt = 0; attempt < 100 && Fake.PersonNameOf(subject) != "Samantha"; attempt++)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.Equal("Samantha", Fake.PersonNameOf(subject));
     }
 
     [Fact]
