@@ -25,6 +25,16 @@ public static class TuvimaBackupServiceCollectionExtensions
         services.AddSingleton<BackupSettingsAccessor>();
         services.AddSingleton<IBackupDestination, LocalFolderBackupDestination>();
         services.AddSingleton<IBackupHttp, BackupHttp>();
+
+        // Tuvima Cloud destination (CB-WP2): opt-in, sealed on this computer, weekly. Tuvima ID's storage service and the plan proof are not built yet, so
+        // the store and plan features below are STAND-INS chosen by config/tuvima_cloud_backup.json (store "none" means "can't be reached right now").
+        services.AddSingleton<TuvimaCloudBackupConfigurationProvider>();
+        services.AddSingleton<CloudBackupKeyStore>();
+        services.AddSingleton<ITuvimaPlanFeatures, StandInTuvimaPlanFeatures>();
+        services.AddSingleton<ITuvimaCloudBackupStore, ConfiguredTuvimaCloudBackupStore>();
+        services.AddSingleton<ICloudBackupServerKeySource, NoServerKeyYet>();
+        services.AddSingleton<IBackupDestination, TuvimaCloudBackupDestination>();
+        services.AddSingleton<TuvimaCloudBackupManager>();
         services.AddSingleton<ConfiguredBackupDestinations>();
         services.AddSingleton<BackupOrchestrator>();
         services.AddSingleton<BackupSettingsManager>();

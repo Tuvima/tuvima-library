@@ -13,7 +13,8 @@
             {
                 <AppAlert Tone="AppUiTone.Error" ShowCloseIcon="true" CloseIconClicked="@(() => { _failure = null; })" data-backup-failure>@_failure</AppAlert>
             }
-            @foreach (var destination in _settings.Destinations)
+            @* Tuvima Cloud has its own card (it is the one sealed destination), so the plain list leaves it out. *@
+            @foreach (var destination in _settings.Destinations.Where(item => item.Id != BackupDestinationIds.TuvimaCloud))
             {
                 <div class="backup-destinations__destination @_glow.Class(destination.Id)" data-testid="@($"destination-{destination.Id}")">
                     <div class="backup-destinations__identity">

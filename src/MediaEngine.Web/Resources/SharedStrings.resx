@@ -16499,4 +16499,67 @@
   <data name="AreaEmpty_NeedSourceHome" xml:space="preserve">
     <value>your titles</value>
   </data>
+  <data name="TuvimaCloudBackupCard_TuvimaCloud" xml:space="preserve">
+    <value>Tuvima Cloud</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_SealedOnThisComputer" xml:space="preserve">
+    <value>Sealed on this computer with your passphrase, then stored with Tuvima. Tuvima can't read it.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_NeedsATrovePlan" xml:space="preserve">
+    <value>Needs a Trove plan.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_SetAPassphraseToTurnOn" xml:space="preserve">
+    <value>Set a passphrase to turn this on.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_NoRecovery" xml:space="preserve">
+    <value>If you forget your passphrase, this backup can't be opened. Tuvima can't reset it.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_TypeYourPassphraseAgain" xml:space="preserve">
+    <value>Type your passphrase again to keep backing up. This computer can't open the saved key.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_Passphrase" xml:space="preserve">
+    <value>Passphrase</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_IUnderstandNoRecovery" xml:space="preserve">
+    <value>I understand that a forgotten passphrase can't be recovered.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_UseThisPassphrase" xml:space="preserve">
+    <value>Use this passphrase</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_SetPassphrase" xml:space="preserve">
+    <value>Set passphrase</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_ChangePassphrase" xml:space="preserve">
+    <value>Change passphrase</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_LastBackup" xml:space="preserve">
+    <value>Last backup</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_NextBackup" xml:space="preserve">
+    <value>Next backup around {0}</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_LastBackupLine" xml:space="preserve">
+    <value>{0} · {1} · {2} kept</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_NoBackupYet" xml:space="preserve">
+    <value>No backup yet</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_CantBeReached" xml:space="preserve">
+    <value>Tuvima Cloud can't be reached right now.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_CouldNotBeChanged" xml:space="preserve">
+    <value>Tuvima Cloud could not be switched. Try again.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_PassphraseNotSaved" xml:space="preserve">
+    <value>The passphrase was not saved. Check it and try again.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_BackupNotStarted" xml:space="preserve">
+    <value>The backup could not be started.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_BackedUp" xml:space="preserve">
+    <value>Backed up to Tuvima Cloud.</value>
+  </data>
 </root>

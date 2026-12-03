@@ -9,6 +9,10 @@ namespace MediaEngine.Api.Services.Backups;
 // Purpose: a backup archive is sealed on the owner's computer, with a key made from a passphrase, before it is sent to
 // Tuvima Cloud. Tuvima stores unreadable bytes and cannot open them. This is the one named exception to backup D15
 // (no passphrase anywhere); local backups and every other destination stay plain. The passphrase is never stored.
+// CB-WP2 addition: DeriveKey makes the key material once (fresh salt, one slow derivation) so the weekly run can seal
+// without the passphrase; Seal(plain, key) writes the same envelope with the key's salt and a fresh nonce each time, so
+// Open with the passphrase works unchanged. The format is not changed. The key (CloudBackupKey) is as sensitive as the
+// passphrase and is only kept in the locked keys store on this computer.
 //
 // Primitives (all built into .NET, no new library):
 //   - Passphrase: Unicode-normalised (NFKC), UTF-8 encoded, never logged.
@@ -55,6 +59,18 @@ internal interface ICloudBackupSealer
 {
     /// <summary>Seals everything in <paramref name="plain"/>. Throws <see cref="ArgumentException"/> for a missing or too-short passphrase and <see cref="InvalidDataException"/> if the data is larger than <see cref="CloudBackupSealer.MaxPlainBytes"/>.</summary>
     byte[] Seal(Stream plain, string passphrase);
+
+    /// <summary>
+    /// Makes the key for a passphrase once (fresh salt, the slow derivation), so later backups can be sealed without the passphrase.
+    /// Throws <see cref="ArgumentException"/> for a missing or too-short passphrase. The caller disposes the key.
+    /// </summary>
+    CloudBackupKey DeriveKey(string passphrase);
+
+    /// <summary>
+    /// Seals with a key made earlier by <see cref="DeriveKey"/>. The result is the same format as <see cref="Seal(Stream, string)"/> and opens with the
+    /// passphrase the key was made from (the key's salt is the one in the header). Every call uses a fresh random nonce.
+    /// </summary>
+    byte[] Seal(Stream plain, CloudBackupKey key);
 
     /// <summary>Opens a sealed backup. Bad input and a wrong passphrase come back as a status, never as an exception.</summary>
     CloudBackupOpenResult Open(Stream sealedBackup, string passphrase);
@@ -107,24 +123,36 @@ internal sealed class CloudBackupSealer : ICloudBackupSealer
     public byte[] Seal(Stream plain, string passphrase)
     {
         ArgumentNullException.ThrowIfNull(plain);
+        using var key = DeriveKey(passphrase);
+        return Seal(plain, key);
+    }
+
+    public CloudBackupKey DeriveKey(string passphrase)
+    {
         if (!CloudBackupPassphraseStrength.MeetsMinimum(passphrase))
         {
             throw new ArgumentException($"The passphrase must be at least {MinPassphraseLength} characters.", nameof(passphrase));
         }
 
-        var data = ReadBounded(plain);
         var salt = RandomNumberGenerator.GetBytes(SaltLength);
+        DeriveKeys(passphrase, salt, SealIterations, out var encryptionKey, out var checkKey);
+        return new CloudBackupKey(salt, SealIterations, encryptionKey, checkKey);
+    }
+
+    public byte[] Seal(Stream plain, CloudBackupKey key)
+    {
+        ArgumentNullException.ThrowIfNull(plain);
+        ArgumentNullException.ThrowIfNull(key);
+
+        var data = ReadBounded(plain);
         var nonce = RandomNumberGenerator.GetBytes(NonceLength);
-        byte[]? encryptionKey = null;
-        byte[]? checkKey = null;
         try
         {
             var sealedBytes = new byte[HeaderLength + data.Length + TagLength];
-            WriteHeader(sealedBytes, SealIterations, salt, nonce, data.Length);
-            DeriveKeys(passphrase, salt, SealIterations, out encryptionKey, out checkKey);
-            HMACSHA256.HashData(checkKey, sealedBytes.AsSpan(0, AuthenticatedHeaderLength), sealedBytes.AsSpan(AuthenticatedHeaderLength, 32));
+            WriteHeader(sealedBytes, key.Iterations, key.Salt, nonce, data.Length);
+            HMACSHA256.HashData(key.CheckKey, sealedBytes.AsSpan(0, AuthenticatedHeaderLength), sealedBytes.AsSpan(AuthenticatedHeaderLength, 32));
 
-            using var aes = new AesGcm(encryptionKey, TagLength);
+            using var aes = new AesGcm(key.EncryptionKey, TagLength);
             aes.Encrypt(
                 nonce,
                 data,
@@ -136,8 +164,6 @@ internal sealed class CloudBackupSealer : ICloudBackupSealer
         finally
         {
             CryptographicOperations.ZeroMemory(data);
-            Zero(encryptionKey);
-            Zero(checkKey);
         }
     }
 

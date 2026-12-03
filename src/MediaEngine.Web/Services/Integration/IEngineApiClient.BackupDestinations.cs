@@ -28,4 +28,19 @@ public partial interface IEngineApiClient
 
     /// <summary>POST /backup/restore-from-destination: fetches a plain backup and stages a restore.</summary>
     Task<ScheduleRestoreResultDto?> RestoreFromDestinationAsync(RestoreFromDestinationRequest request, CancellationToken ct = default);
+
+    /// <summary>GET /backup/cloud: the Tuvima Cloud backup card (on or off, plan, passphrase state, last backup). Null when the Engine could not be asked.</summary>
+    Task<TuvimaCloudBackupStatusResponse?> GetTuvimaCloudBackupAsync(CancellationToken ct = default);
+
+    /// <summary>PUT /backup/cloud/enabled: switches Tuvima Cloud backup on or off. Null when it was refused.</summary>
+    Task<TuvimaCloudBackupStatusResponse?> SetTuvimaCloudBackupEnabledAsync(bool enabled, CancellationToken ct = default);
+
+    /// <summary>PUT /backup/cloud/passphrase: sets the passphrase that seals Tuvima Cloud backups. Null when it was refused.</summary>
+    Task<TuvimaCloudBackupStatusResponse?> SetTuvimaCloudBackupPassphraseAsync(SetTuvimaCloudPassphraseRequest request, CancellationToken ct = default);
+
+    /// <summary>POST /backup/cloud/passphrase-strength: a plain-words hint for a passphrase. Null when the Engine could not be asked.</summary>
+    Task<TuvimaCloudPassphraseStrengthResponse?> CheckTuvimaCloudBackupPassphraseAsync(string passphrase, CancellationToken ct = default);
+
+    /// <summary>POST /backup/cloud/run: backs up to Tuvima Cloud only, now.</summary>
+    Task<BackupRunResponse?> RunTuvimaCloudBackupNowAsync(CancellationToken ct = default);
 }
