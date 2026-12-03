@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using MediaEngine.AI.Configuration;
 using MediaEngine.Application.Faces;
 using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Setup;
 using MediaEngine.Application.Tools;
 using MediaEngine.Application.Tools.ExifTool;
 using MediaEngine.Contracts.Settings;

@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Enrichment;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Entities;
