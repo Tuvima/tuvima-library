@@ -78,6 +78,12 @@
                     </li>
                 </ul>
             </SettingsSectionPanel>
+
+            @* Tuvima ID (ID-WP3): for a server administrator only. Anyone else gets no card, no request and no mention. *@
+            @if (Session.Authority?.EffectiveAdministrator == true)
+            {
+                <TuvimaIdCard />
+            }
         </div>
 
         @if (_sheet != SecuritySheet.None)
