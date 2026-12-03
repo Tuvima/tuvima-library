@@ -17909,4 +17909,19 @@
   <data name="TuvimaIdCard_NeedsLinkNote" xml:space="preserve">
     <value>This computer no longer has the key this server uses with Tuvima ID, for example after restoring a backup. Link it again to keep using Tuvima ID. The old entry can be removed on Tuvima ID's Your servers page.</value>
   </data>
+  <data name="TuvimaIdCard_EngineFailed" xml:space="preserve">
+    <value>Library couldn't check this right now. Try again.</value>
+  </data>
+  <data name="TuvimaIdCard_CheckEngineFailed" xml:space="preserve">
+    <value>Library couldn't check this right now. It keeps trying while the code lasts.</value>
+  </data>
+  <data name="TuvimaIdCard_UnlinkEngineFailed" xml:space="preserve">
+    <value>Library couldn't do that right now, so nothing was changed. Try again in a moment.</value>
+  </data>
+  <data name="TuvimaIdCard_LockedNote" xml:space="preserve">
+    <value>Unlock settings to manage Tuvima ID.</value>
+  </data>
+  <data name="TuvimaIdCard_LockedLinkingNote" xml:space="preserve">
+    <value>Linking is paused while settings are locked. Unlock settings to carry on; your code is kept.</value>
+  </data>
 </root>

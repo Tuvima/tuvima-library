@@ -19,6 +19,10 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
 
     private readonly DashboardSessionAccessor _session = new();
     private readonly SpyDialogs _dialogs = new();
+    private readonly SpyAccess _access;
+    private Guid _account = Guid.NewGuid();
+    private Guid _profile = Guid.NewGuid();
+    private int _checks;
     private TuvimaIdStatusResponse? _status = new() { State = TuvimaIdLinkStates.NotLinked };
     private TuvimaIdStartLinkResponse? _start;
     private readonly Queue<TuvimaIdLinkPollResponse?> _polls = new();
@@ -32,10 +36,12 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
 
     public TuvimaIdCardTests()
     {
+        _access = new SpyAccess(this);
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLogging();
         Services.AddNativeUiServices();
         Services.AddSingleton<IAppDialogService>(_dialogs);
+        Services.AddSingleton<IAdministratorSurfaceAccessService>(_access);
         Services.AddSingleton(_session);
         Services.AddSingleton<IEngineApiClient>(EngineApiClientStub.Create(stub =>
         {
@@ -47,6 +53,7 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.StartTuvimaIdLinkAsync), _ => Task.FromResult(_start));
             stub.SetHandler(nameof(IEngineApiClient.CheckTuvimaIdLinkAsync), _ =>
             {
+                Interlocked.Increment(ref _checks);
                 if (_polls.Count == 0 && _holdPollsWhenQueueIsEmpty)
                 {
                     return new TaskCompletionSource<TuvimaIdLinkPollResponse?>().Task;
@@ -63,7 +70,7 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
             });
         }));
         Services.AddSingleton(sp => new DeviceContextService(sp.GetRequiredService<IEngineApiClient>()));
-        Services.AddSingleton(sp => new TuvimaIdLinkState(sp.GetRequiredService<IEngineApiClient>()) { PollIntervalOverride = TimeSpan.FromMilliseconds(1) });
+        Services.AddSingleton(sp => new TuvimaIdLinkState(sp.GetRequiredService<IEngineApiClient>(), _session) { PollIntervalOverride = TimeSpan.FromMilliseconds(1) });
         SetAdministrator(true);
     }
 
@@ -143,13 +150,14 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
     }
 
     [Fact]
-    public void WhenTheEngineCannotBeAsked_SaysLibrarySignInStillWorks_AndCanTryAgain()
+    public void WhenTheEngineCannotBeAsked_SaysLibraryCouldNotCheck_AndCanTryAgain()
     {
         _status = null;
 
         var cut = RenderLoaded("unreachable");
 
-        Assert.Equal("Tuvima ID can't be reached right now. Your Library sign-in still works.", cut.Find("[data-tuvima-id-unreachable]").TextContent.Trim());
+        Assert.Equal("Library couldn't check this right now. Try again.", cut.Find("[data-tuvima-id-unreachable]").TextContent.Trim());
+        Assert.DoesNotContain("Tuvima ID can't be reached", cut.Markup, StringComparison.Ordinal);
         _status = new TuvimaIdStatusResponse { State = TuvimaIdLinkStates.NotLinked };
         cut.FindAll("button").Single(button => button.TextContent.Contains("Try again", StringComparison.Ordinal)).Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='not-linked']")));
@@ -352,6 +360,170 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
         Assert.Empty(cut.FindAll("[aria-label='More actions for Tuvima ID']"));
     }
 
+    [Fact]
+    public void WhenSettingsAreLocked_ShowsAnUnlockPrompt_AsksTheEngineNothing_AndNeverSaysTuvimaIdCannotBeReached()
+    {
+        SetAdministrator(true, unlocked: false);
+
+        var cut = Render<TuvimaIdCard>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='locked']")));
+        Assert.Equal("Unlock settings to manage Tuvima ID.", cut.Find("[data-tuvima-id-locked]").TextContent.Trim());
+        Assert.NotEmpty(cut.FindAll("[data-tuvima-id-unlock]"));
+        Assert.Empty(cut.FindAll("[data-tuvima-id-start]"));
+        Assert.DoesNotContain("can't be reached", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(0, _statusReads);
+    }
+
+    [Fact]
+    public async Task WhenSettingsAreLocked_UnlockingReadsTheLinkAndShowsTheCard()
+    {
+        SetAdministrator(true, unlocked: false);
+        _access.PinIsRight = true;
+        var cut = Render<TuvimaIdCard>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='locked']")));
+
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-unlock]").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='not-linked']")));
+        Assert.Equal(1, _access.Asked);
+        Assert.Equal(1, _statusReads);
+    }
+
+    [Fact]
+    public async Task LinkWithTuvimaId_WhenTheUnlockIsNotGiven_AsksNothingOfTheEngine()
+    {
+        _start = Started();
+        var cut = RenderLoaded("not-linked");
+        _session.ClearAdministratorActions();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='locked']")));
+        _access.PinIsRight = false;
+
+        // The card is locked, so the button is gone; the Engine is not asked either way.
+        Assert.Empty(cut.FindAll("[data-tuvima-id-start]"));
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-unlock]").Click());
+
+        Assert.Equal(1, _access.Asked);
+        Assert.Equal(0, _checks);
+        Assert.Empty(cut.FindAll("[data-tuvima-id-code]"));
+    }
+
+    [Fact]
+    public async Task WhenSettingsLockMidLink_TheCardPausesAndKeepsTheCode_ThenFinishesTheLinkAfterUnlock()
+    {
+        _start = Started();
+        _statusAfterLinked = new TuvimaIdStatusResponse { State = TuvimaIdLinkStates.Linked, ServerName = "Home", HasKey = true, LinkedAt = DateTimeOffset.UtcNow };
+        var cut = RenderLoaded("not-linked");
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-start]").Click());
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='linking']")));
+
+        SetAdministrator(true, unlocked: false);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='locked']")));
+        Assert.Contains("your code is kept", cut.Find("[data-tuvima-id-locked]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-tuvima-id-problem]"));
+        await Task.Delay(30);
+        var checksWhileLocked = _checks;
+        await Task.Delay(30);
+        Assert.Equal(checksWhileLocked, _checks);
+
+        _polls.Enqueue(new TuvimaIdLinkPollResponse { Outcome = TuvimaIdPollOutcomes.Linked });
+        SetAdministrator(true);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='linked']")));
+        Assert.Equal("Home", cut.Find("[data-tuvima-id-server-name]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task WhenSettingsLockMidLink_AndTheyAreUnlockedBeforeTheCodeRunsOut_TheSameCodeIsShownAgain()
+    {
+        _start = Started();
+        _holdPollsWhenQueueIsEmpty = true;
+        var cut = RenderLoaded("not-linked");
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-start]").Click());
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='linking']")));
+
+        SetAdministrator(true, unlocked: false);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='locked']")));
+        SetAdministrator(true);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='linking']")));
+        Assert.Equal("KQ7M-4TXD", cut.Find("[data-tuvima-id-code]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task WhenAnotherAdministratorSignsIn_TheirCardDoesNotShowThePreviousCode_AndTheCheckStops()
+    {
+        _start = Started();
+        _holdPollsWhenQueueIsEmpty = true;
+        var cut = RenderLoaded("not-linked");
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-start]").Click());
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='linking']")));
+        Assert.Equal(1, _statusReads);
+
+        SetAdministrator(true, newPerson: true);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='not-linked']")));
+        Assert.Empty(cut.FindAll("[data-tuvima-id-code]"));
+        Assert.DoesNotContain("KQ7M-4TXD", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(2, _statusReads);
+        var checksAtChange = _checks;
+        await Task.Delay(30);
+        Assert.Equal(checksAtChange, _checks);
+    }
+
+    [Fact]
+    public async Task LinkWithTuvimaId_WhenTheEngineDoesNotAnswer_SaysLibraryCouldNotCheck_NotThatTuvimaIdIsUnreachable()
+    {
+        _start = null;
+        var cut = RenderLoaded("not-linked");
+
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-start]").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='problem']")));
+        Assert.Equal("Library couldn't check this right now. Try again.", cut.Find("[data-tuvima-id-problem]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task LinkWithTuvimaId_WhenTheEngineSaysTuvimaIdIsUnreachable_SaysTuvimaIdCannotBeReached()
+    {
+        _start = new TuvimaIdStartLinkResponse { Outcome = TuvimaIdStartOutcomes.Unreachable };
+        var cut = RenderLoaded("not-linked");
+
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-start]").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='problem']")));
+        Assert.Equal("Tuvima ID can't be reached right now. Your Library sign-in still works.", cut.Find("[data-tuvima-id-problem]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Unlink_WhenTheReloadAfterwardsFails_SaysSoInsteadOfShowingLinked()
+    {
+        _status = Linked();
+        _dialogs.Answer = true;
+        _statusAfterUnlink = null;
+        var cut = RenderLoaded("linked");
+
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-unlink]").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view='unreachable']")));
+        Assert.Empty(cut.FindAll("[data-tuvima-id-view='linked']"));
+    }
+
+    [Fact]
+    public async Task Unlink_WhenTheEngineDoesNotAnswer_SaysLibraryCouldNotDoThat_NotThatTuvimaIdIsUnreachable()
+    {
+        _status = Linked();
+        _dialogs.Answer = true;
+        _unlink = null;
+        var cut = RenderLoaded("linked");
+
+        await cut.InvokeAsync(() => cut.Find("[data-tuvima-id-unlink]").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-unlink-failed]")));
+        Assert.StartsWith("Library couldn't do that right now", cut.Find("[data-tuvima-id-unlink-failed]").TextContent.Trim(), StringComparison.Ordinal);
+    }
+
     private IRenderedComponent<TuvimaIdCard> RenderLoaded(string view)
     {
         var cut = Render<TuvimaIdCard>();
@@ -359,14 +531,20 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
         return cut;
     }
 
-    private void SetAdministrator(bool administrator)
+    private void SetAdministrator(bool administrator, bool unlocked = true, bool newPerson = false)
     {
-        var account = Guid.NewGuid();
-        var profile = Guid.NewGuid();
-        _session.Set("session", account, profile, Guid.NewGuid(),
-            new DashboardAuthorityResponse(account, profile, true, true, 1, 1, administrator, administrator, null, 1, [],
+        if (newPerson)
+        {
+            _account = Guid.NewGuid();
+            _profile = Guid.NewGuid();
+        }
+
+        _session.Set("session", _account, _profile, _sessionId,
+            new DashboardAuthorityResponse(_account, _profile, true, true, 1, 1, administrator, administrator && unlocked, null, 1, [],
                 administrator ? ["settings.administration"] : [], []));
     }
+
+    private readonly Guid _sessionId = Guid.NewGuid();
 
     private static TuvimaIdStatusResponse Linked(string? message = null) => new()
     {
@@ -386,6 +564,29 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
         ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10),
         IntervalSeconds = 5,
     };
+
+    /// <summary>Stands in for the settings PIN prompt: counts how often it was asked, and unlocks when the test says the PIN was right.</summary>
+    private sealed class SpyAccess(TuvimaIdCardTests test) : IAdministratorSurfaceAccessService
+    {
+        public int Asked { get; private set; }
+        public bool PinIsRight { get; set; }
+
+        public Task<bool> EnsureUnlockedAsync(CancellationToken ct = default)
+        {
+            Asked++;
+            if (test._session.Authority?.AdministratorSurfaceUnlocked == true)
+            {
+                return Task.FromResult(true);
+            }
+
+            if (PinIsRight)
+            {
+                test.SetAdministrator(true);
+            }
+
+            return Task.FromResult(PinIsRight);
+        }
+    }
 
     private sealed class SpyDialogs : IAppDialogService
     {
