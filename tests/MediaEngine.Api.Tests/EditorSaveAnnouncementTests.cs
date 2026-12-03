@@ -139,8 +139,25 @@ public sealed class EditorSaveAnnouncementTests : IDisposable
     }
 
     [Fact]
-    public async Task Save_OfAnItemTheLibraryCannotPlace_RecordsNothingAndLogsAWarning()
+    public async Task Save_OfATitleWhoseFileHasNoLibrary_RecordsNothingAndLogsAWarning()
     {
+        var log = new RecordingLogger<ApplicationEventProjectionPublisher>();
+        var service = Service(new SpyHandler(EditSessionChangeKinds.Details));
+        _published.Projection = ProjectionOverTheRealStore(log);
+        var (workId, assetId) = AddTitle("Movies", library: null);
+
+        await service.RunAsync(Request(Details(workId, "title")), new Dictionary<Guid, string>());
+
+        using var connection = _database.CreateConnection();
+        Assert.Equal(0, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM application_events"));
+        var warning = Assert.Single(log.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Contains(workId.ToString("D"), warning.Message);
+    }
+
+    [Fact]
+    public async Task Save_OfSomethingThatIsNotAFileOrATitleWithFiles_RecordsNothingAndLogsNoWarning()
+    {
+        // A person, a Series, a Universe or a show with no files of its own has no library to report under; saving one is routine.
         var log = new RecordingLogger<ApplicationEventProjectionPublisher>();
         var service = Service(new SpyHandler(EditSessionChangeKinds.Details));
         _published.Projection = ProjectionOverTheRealStore(log);
@@ -150,8 +167,25 @@ public sealed class EditorSaveAnnouncementTests : IDisposable
 
         using var connection = _database.CreateConnection();
         Assert.Equal(0, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM application_events"));
-        var warning = Assert.Single(log.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Contains(unknown.ToString("D"), warning.Message);
+        Assert.DoesNotContain(log.Entries, entry => entry.Level >= LogLevel.Warning);
+        // Not silent: the id is named at Debug.
+        Assert.Contains(log.Entries, entry => entry.Level == LogLevel.Debug && entry.Message.Contains(unknown.ToString("D"), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Save_OfTheSameItemInSeveralChanges_AnnouncesAndLooksItUpOnce()
+    {
+        var itemId = Guid.NewGuid();
+        var service = Service(new SpyHandler(EditSessionChangeKinds.Details), new SpyHandler(EditSessionChangeKinds.Artwork), new SpyHandler(EditSessionChangeKinds.Identity));
+
+        await service.RunAsync(
+            Request(
+                Details(itemId, "title"),
+                new EditSessionChange { Id = "art", Kind = EditSessionChangeKinds.Artwork, EntityId = itemId, Slot = "CoverArt" },
+                new EditSessionChange { Id = "id", Kind = EditSessionChangeKinds.Identity, EntityId = itemId, TargetId = "x" }),
+            new Dictionary<Guid, string>());
+
+        Assert.Single(_published.Messages);
     }
 
     private ApplicationEventProjectionPublisher ProjectionOverTheRealStore(ILogger<ApplicationEventProjectionPublisher>? log = null)
@@ -187,7 +221,7 @@ public sealed class EditorSaveAnnouncementTests : IDisposable
         Fields = keys.Select(key => new EditSessionFieldChange { Key = key, Value = "x" }).ToList(),
     };
 
-    private (Guid WorkId, Guid AssetId) AddTitle(string mediaType, Guid library)
+    private (Guid WorkId, Guid AssetId) AddTitle(string mediaType, Guid? library)
     {
         var workId = Guid.NewGuid();
         var editionId = Guid.NewGuid();
@@ -208,7 +242,7 @@ public sealed class EditorSaveAnnouncementTests : IDisposable
                 mediaType,
                 hash = Guid.NewGuid().ToString("N"),
                 path = Path.Combine(Path.GetTempPath(), "editor-announce", assetId.ToString("N")),
-                library = library.ToString("D"),
+                library = library?.ToString("D"),
             });
         return (workId, assetId);
     }

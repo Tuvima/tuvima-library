@@ -127,7 +127,39 @@ public sealed class ManualSaveLiveRefreshTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task APageWhoseEditorIsOpen_WhenAManualSaveArrives_DoesNotChangeBehindTheWindow()
+    public async Task APageWhoseEditorIsOpen_WhenAManualSaveArrives_DoesNotChangeBehindTheWindow_AndReloadsWhenItCloses()
+    {
+        var cut = await OpenTheEditorAsync();
+        var loadsBefore = _pageLoads;
+        _titleOnTheEngine = "Changed elsewhere";
+
+        await Arrive(MovieId, "user_manual", "title");
+        await NothingHappens();
+
+        Assert.Equal(loadsBefore, _pageLoads);
+        Assert.DoesNotContain("Changed elsewhere", cut.Markup, StringComparison.Ordinal);
+
+        await CloseTheEditorAsync();
+
+        cut.WaitForAssertion(() => Assert.Contains("Changed elsewhere", cut.Markup, StringComparison.Ordinal));
+        Assert.True(_pageLoads > loadsBefore);
+    }
+
+    [Fact]
+    public async Task APageWhoseEditorWasOpenedAndClosed_WhenAManualSaveArrives_ReloadsAsBefore()
+    {
+        var cut = await OpenTheEditorAsync();
+        await CloseTheEditorAsync();
+        var loadsBefore = _pageLoads;
+        _titleOnTheEngine = "Saved in the other window";
+
+        await Arrive(MovieId, "user_manual", "title");
+
+        cut.WaitForAssertion(() => Assert.Contains("Saved in the other window", cut.Markup, StringComparison.Ordinal));
+        Assert.True(_pageLoads > loadsBefore);
+    }
+
+    private async Task<IRenderedComponent<DetailPage>> OpenTheEditorAsync()
     {
         await _device.InitialiseAsync(new DeviceContextSnapshot("web", "desktop", false, FinePointer: true, Hover: true));
         var id = Guid.NewGuid();
@@ -137,14 +169,15 @@ public sealed class ManualSaveLiveRefreshTests : AsyncBunitContext
         cut.Find(".tl-detail-secondary-actions button[aria-label='More actions']").Click();
         cut.FindAll("[role='menuitem']").Single(item => item.TextContent.Trim() == "Edit").Click();
         _editor.WaitForAssertion(() => Assert.Single(_editor.FindAll(".tl-editor-window")));
-        var loadsBefore = _pageLoads;
-        _titleOnTheEngine = "Changed elsewhere";
+        return cut;
+    }
 
-        await Arrive(MovieId, "user_manual", "title");
-        await NothingHappens();
-
-        Assert.Equal(loadsBefore, _pageLoads);
-        Assert.DoesNotContain("Changed elsewhere", cut.Markup, StringComparison.Ordinal);
+    // The window closes the way a discard or Done ends it: the editor's mode goes off. The editor stays bound to the page afterwards.
+    private async Task CloseTheEditorAsync()
+    {
+        var host = Services.GetRequiredService<EditorHost>();
+        await _editor.InvokeAsync(() => host.Mode.Leave());
+        Assert.False(host.IsOpen);
     }
 
     [Fact]
@@ -175,6 +208,8 @@ public sealed class ManualSaveBrowseListRefreshTests : AsyncBunitContext
         Tabs = [new BrowseTabPreset { Id = "movies", Label = "Movies", MediaType = "Movies" }],
     };
 
+    private static readonly Guid Movie = Guid.Parse("6b0b8b0a-8c8e-4a5e-9c79-0c2d6d4b4f11");
+
     private int _listLoads;
     private readonly DetailsOverlayState _overlay;
 
@@ -187,6 +222,13 @@ public sealed class ManualSaveBrowseListRefreshTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.GetProfilesAsync), _ => Task.FromResult(new List<ProfileViewModel>
             {
                 new(TestSessions.Profile, "Test User", "#C9922E", "Standard", DateTimeOffset.UtcNow),
+            }));
+            stub.SetHandler(nameof(IEngineApiClient.GetDetailPageAsync), _ => Task.FromResult<DetailPageViewModel?>(new DetailPageViewModel
+            {
+                Id = Movie.ToString("D"),
+                EntityType = DetailEntityType.Movie,
+                Title = "Dune",
+                OverflowActions = [new DetailAction { Key = "edit", Label = "Edit", Icon = "edit" }],
             }));
             stub.SetHandler(nameof(IEngineApiClient.GetDisplayBrowseAsync), _ =>
             {
@@ -261,6 +303,37 @@ public sealed class ManualSaveBrowseListRefreshTests : AsyncBunitContext
         await Task.Delay(1500);
 
         Assert.Equal(loadsBefore, _listLoads);
+    }
+
+    [Fact]
+    public async Task ABrowseListWhoseEditorIsOpen_WhenAManualSaveArrives_WaitsAndReloadsOnceWhenTheEditorCloses()
+    {
+        await Services.GetRequiredService<DeviceContextService>().InitialiseAsync(
+            new DeviceContextSnapshot("web", "desktop", false, FinePointer: true, Hover: true));
+        var list = RenderList();
+        await list.InvokeAsync(() => (Task)typeof(MediaBrowseShell)
+            .GetMethod("OpenItemEditorAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(list.Instance, [Movie])!);
+        var host = Services.GetRequiredService<EditorHost>();
+        Assert.True(host.IsOpen);
+        await Task.Delay(300);
+        var loadsBefore = _listLoads;
+
+        await Arrive("user_manual");
+        await Task.Delay(1500);
+
+        Assert.Equal(loadsBefore, _listLoads);
+
+        await list.InvokeAsync(() => host.Mode.Leave());
+
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (_listLoads == loadsBefore && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(50);
+        }
+
+        await Task.Delay(1500);
+        Assert.Equal(loadsBefore + 1, _listLoads);
     }
 
     private sealed class Blank : ComponentBase

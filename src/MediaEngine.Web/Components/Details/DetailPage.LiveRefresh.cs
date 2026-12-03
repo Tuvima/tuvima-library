@@ -21,7 +21,8 @@ public partial class DetailPage
             return;
         }
 
-        if (ReferenceEquals(Editor.Binding, _binding))
+        // The editor stays bound to the page after its window closes, so the window being open is what counts.
+        if (ReferenceEquals(Editor.Binding, _binding) && Editor.IsOpen)
         {
             _liveRefreshWaitsForEditor = true;
             return;
