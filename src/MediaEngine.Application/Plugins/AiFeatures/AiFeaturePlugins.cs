@@ -7,7 +7,7 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage.Contracts;
 
-namespace MediaEngine.Api.Services.Plugins.AiFeatures;
+namespace MediaEngine.Application.Plugins.AiFeatures;
 
 /// <summary>
 /// Shared shape of the Local AI feature plugins: Official built-ins that are off until an administrator approves and

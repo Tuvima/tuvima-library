@@ -1,5 +1,4 @@
 using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Api.Services.Plugins.Files;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.DependencyInjection;
