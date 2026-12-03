@@ -297,6 +297,7 @@ builder.Services.AddScoped<MediaEngine.Web.Services.Settings.LibraryKindsState>(
 builder.Services.AddScoped<MediaEngine.Web.Services.Settings.ImportUploadState>();
 builder.Services.AddScoped<MediaEngine.Web.Services.Settings.RemoteAccessFlowState>();
 builder.Services.AddScoped<MediaEngine.Web.Services.Settings.TuvimaIdLinkState>();
+builder.Services.AddScoped<MediaEngine.Web.Services.Settings.MobileVersionsState>();
 builder.Services.AddScoped<MediaEngine.Web.Services.Settings.IFriendInviteService, MediaEngine.Web.Services.Settings.FriendInviteService>();
 builder.Services.AddScoped<MediaEngine.Web.Services.MediaTiles.BrowseLibrariesState>();
 builder.Services.AddScoped<IItsYouConfirmer, DialogItsYouConfirmer>();

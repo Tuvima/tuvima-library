@@ -1,0 +1,39 @@
+@namespace MediaEngine.Web.Components.Settings.MobileVersions
+@using MediaEngine.Web.Services.Settings
+@implements IDisposable
+@inject MobileVersionsState State
+@inject IStringLocalizer<SharedStrings> L
+
+@* "Where mobile versions are made" (spec D15, mock screen 7 part 4): each library that holds films with On or Off. A Read-only folder, or file write-back off,
+   is Off with its reason, and no work is queued for it. There is no separate place for copies. *@
+@if (State.Status is { Libraries.Count: > 0 } status)
+{
+    <AppSettingsGroup Heading="@L["MobileVersions_WhereMade"].Value"
+                      Helper="@L["MobileVersions_WhereMadeHelper"].Value" data-testid="mv-libraries">
+        @foreach (var library in status.Libraries)
+        {
+            <AppSettingRow Label="@library.Name" Helper="@(library.Enabled ? null : LibraryReason(library.Reason))" data-testid="mv-library-row">
+                <Control>
+                    <AppStatusBadge Text="@(library.Enabled ? "On" : "Off")" Tone="@(library.Enabled ? AppUiTone.Success : AppUiTone.Warning)" />
+                </Control>
+            </AppSettingRow>
+        }
+
+        @if (status.StorageUsedBytes > 0)
+        {
+            <p class="mv-libraries__note">@($"{MobileVersionWords.SizeText(status.StorageUsedBytes)} used in film folders") @(status.StorageLimitBytes > 0 ? $"· limit {MobileVersionWords.SizeText(status.StorageLimitBytes)}" : null)</p>
+        }
+    </AppSettingsGroup>
+}
+
+@code {
+    protected override void OnInitialized() => State.Changed += OnStateChanged;
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // The Engine's reason is a lower-case phrase ("folder is read-only"); the list shows it as a sentence.
+    private static string? LibraryReason(string? reason) =>
+        string.IsNullOrWhiteSpace(reason) ? null : char.ToUpperInvariant(reason[0]) + reason[1..];
+}

@@ -812,7 +812,20 @@
         else ShowStageNotice(L["SetupPage_InstallerCouldNotStart", tool.Name].Value, AppUiTone.Warning);
         _preflight = await ApiClient.RunSetupPreflightAsync(_setupSession) ?? _preflight;
     }
-    private async Task CompleteAsync() { _stageNotice = null; _busy = true; var result = await ApiClient.CompleteSetupAsync(_setupSession); _busy = false; if (result?.State == "complete") { await Nsfw.LockAsync(); try { await Storage.DeleteAsync(SetupSessionKey); } catch { _setupSession = null; } Navigation.NavigateTo(_authenticated ? "/" : "/auth/login", forceLoad: true); } else ShowStageNotice(L["SetupPage_RequiredSetupChecksAreStill"].Value, AppUiTone.Error); }
+    private async Task CompleteAsync() { _stageNotice = null; _busy = true; var result = await ApiClient.CompleteSetupAsync(_setupSession); _busy = false; if (result?.State == "complete") { await MeasureMobileVersionsAsync(); await Nsfw.LockAsync(); try { await Storage.DeleteAsync(SetupSessionKey); } catch { _setupSession = null; } Navigation.NavigateTo(_authenticated ? "/" : "/auth/login", forceLoad: true); } else ShowStageNotice(L["SetupPage_RequiredSetupChecksAreStill"].Value, AppUiTone.Error); }
+    // At the end of setup the Engine times this computer for mobile versions (spec mobile-versions-of-films D4, WP12). It runs in the background and is
+    // best effort: setup finishes whatever the answer, and Settings > Playback > Mobile versions offers Measure this computer if it did not run.
+    private async Task MeasureMobileVersionsAsync()
+    {
+        try
+        {
+            await ApiClient.MeasureMobileVersionSpeedAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Setup could not start measuring this computer for mobile versions");
+        }
+    }
     private string StepState(string key) => _status?.Steps.FirstOrDefault(step => step.Key == key)?.Status ?? "not_started";
     private bool CanNavigateTo(string key) => (key != "vault" || VaultOffered)
         && (Array.IndexOf(SetupWorkflow.StepKeys, key) <= Array.IndexOf(SetupWorkflow.StepKeys, WorkflowStep) || StepState(key) is "passed" or "deferred");

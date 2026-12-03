@@ -380,9 +380,9 @@ public sealed class EditorHeaderRulesTests
     }
 
     [Fact]
-    public void TheTabsFixedOrder_IsDetailsArtworkMatchPreviewBookmarksHistory_WhateverTheConfigListingOrder()
+    public void TheTabsFixedOrder_IsDetailsArtworkMatchPreviewBookmarksHistoryVersions_WhateverTheConfigListingOrder()
     {
-        Assert.Equal(["details", "artwork", "pictures", "match", "preview", "bookmarks", "history"], EditorTabRules.Order);
+        Assert.Equal(["details", "artwork", "pictures", "match", "preview", "bookmarks", "history", "versions"], EditorTabRules.Order);
     }
 
     // -- Tabs: the kind says which, in the fixed order ----------------------------------------------------------------------------------
