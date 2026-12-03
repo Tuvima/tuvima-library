@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1359 registrations
+# 1366 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -102,6 +102,8 @@ Singleton MediaEngine.Application.Backups.BackupScheduleWorker -> MediaEngine.Ap
 Singleton MediaEngine.Application.Backups.BackupSettingsAccessor -> MediaEngine.Application.Backups.BackupSettingsAccessor
 Singleton MediaEngine.Application.Backups.BackupSettingsManager -> MediaEngine.Application.Backups.BackupSettingsManager
 Singleton MediaEngine.Application.Backups.CloudBackupKeyService -> MediaEngine.Application.Backups.CloudBackupKeyService
+Singleton MediaEngine.Application.Backups.CloudRestoreAttemptThrottle -> factory in MediaEngine.Application.DependencyInjection.TuvimaBackupsAreaServiceCollectionExtensions
+Singleton MediaEngine.Application.Backups.CloudRestoredServerKeyRotationWorker -> MediaEngine.Application.Backups.CloudRestoredServerKeyRotationWorker
 Singleton MediaEngine.Application.Backups.ConfiguredBackupDestinations -> MediaEngine.Application.Backups.ConfiguredBackupDestinations
 Singleton MediaEngine.Application.Backups.DatabaseBackupService -> factory in the composition root
 Singleton MediaEngine.Application.Backups.IBackupDestination -> MediaEngine.Application.Backups.LocalFolderBackupDestination
@@ -109,13 +111,16 @@ Singleton MediaEngine.Application.Backups.IBackupDestination -> MediaEngine.Appl
 Singleton MediaEngine.Application.Backups.IBackupHttp -> MediaEngine.Application.Backups.BackupHttp
 Singleton MediaEngine.Application.Backups.ICloudBackupSealer -> MediaEngine.Application.Backups.CloudBackupSealer
 Singleton MediaEngine.Application.Backups.ICloudBackupServerKeySource -> MediaEngine.Api.DependencyInjection.TuvimaIdCloudBackupServerKeySource
+Singleton MediaEngine.Application.Backups.ICloudRestoredServerKey -> MediaEngine.Api.DependencyInjection.TuvimaIdRestoredServerKey
 Singleton MediaEngine.Application.Backups.IPendingRestoreImportService -> factory in the composition root
 Singleton MediaEngine.Application.Backups.ITuvimaCloudBackupStore -> factory in MediaEngine.Application.DependencyInjection.TuvimaBackupsAreaServiceCollectionExtensions
+Singleton MediaEngine.Application.Backups.ITuvimaCloudRestoreSignIn -> MediaEngine.Application.Backups.StandInTuvimaCloudRestoreSignIn
 Singleton MediaEngine.Application.Backups.ITuvimaPlanFeatures -> MediaEngine.Application.Backups.StandInTuvimaPlanFeatures
 Singleton MediaEngine.Application.Backups.RestoreImportGate -> MediaEngine.Application.Backups.RestoreImportGate
 Singleton MediaEngine.Application.Backups.TuvimaCloudBackupConfigurationProvider -> MediaEngine.Application.Backups.TuvimaCloudBackupConfigurationProvider
 Singleton MediaEngine.Application.Backups.TuvimaCloudBackupManager -> MediaEngine.Application.Backups.TuvimaCloudBackupManager
 Singleton MediaEngine.Application.Backups.TuvimaCloudBackupService -> MediaEngine.Application.Backups.TuvimaCloudBackupService
+Singleton MediaEngine.Application.Backups.TuvimaCloudRestoreService -> MediaEngine.Application.Backups.TuvimaCloudRestoreService
 Singleton MediaEngine.Application.BatchEdit.ILibraryBatchEditService -> MediaEngine.Application.BatchEdit.LibraryBatchEditService
 Singleton MediaEngine.Application.Canonical.CanonicalCandidateBuilder -> MediaEngine.Application.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Application.Collections.AlbumTrackManifestService -> MediaEngine.Application.Collections.AlbumTrackManifestService
@@ -639,6 +644,7 @@ Singleton MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider -> Medi
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions -> instance of MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLocalLink -> MediaEngine.Application.TuvimaId.TuvimaIdLocalLink
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdPlanProofKeySource -> MediaEngine.Application.TuvimaId.TuvimaIdPlanProofKeySource
+Singleton MediaEngine.Application.TuvimaId.TuvimaIdRestoredKeyRotation -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdServerClient -> MediaEngine.Application.TuvimaId.TuvimaIdServerClient
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdSyncOptions -> instance of MediaEngine.Application.TuvimaId.TuvimaIdSyncOptions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdSyncService -> MediaEngine.Application.TuvimaId.TuvimaIdSyncService
@@ -1333,6 +1339,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Ingestion.Pipeline.KeptFixRetryService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Backups.WaitingStateReattachHostedService
+Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.LiveTv.LiveStreamReaper
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.LiveTv.LiveTvRecordingScheduler

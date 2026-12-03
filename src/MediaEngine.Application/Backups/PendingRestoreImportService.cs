@@ -31,6 +31,10 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
     private readonly TimeProvider _clock;
     private readonly ILogger<PendingRestoreImportService> _logger;
     private readonly Action<string> _removeStagedFolder;
+    private readonly ICloudRestoredServerKey _serverKey;
+
+    /// <param name="serverKey">Where the server's key goes when the restored backup carries one (a Tuvima Cloud backup, spec tuvima-cloud-backup D5).</param>
+
     private readonly RestoreImportGate _gate;
 
     /// <param name="gate">The gate the first scan waits on (spec D24); it is opened when this step ends, however it ends.</param>
@@ -41,12 +45,14 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
         string configDirectory,
         TimeProvider clock,
         ILogger<PendingRestoreImportService> logger,
+        ICloudRestoredServerKey serverKey,
         RestoreImportGate gate,
         Action<string>? removeStagedFolder = null)
     {
         ArgumentNullException.ThrowIfNull(gate);
         _gate = gate;
         _removeStagedFolder = removeStagedFolder ?? (folder => Directory.Delete(folder, recursive: true));
+        _serverKey = serverKey;
         _restore = restore;
         _codec = codec;
         _configDirectory = Path.GetFullPath(configDirectory);
@@ -95,14 +101,28 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
         {
             // The kind of error only: the reason can name a title or a profile, which a log never does.
             _logger.LogError(
-                "Restore import failed ({Type}). Your previous Library data was put aside at {PreRestoreCopy}; the Engine started on a fresh Library. The staged backup was kept.",
+                "Restore import failed ({Type}). Your previous Library data was put aside at {PreRestoreCopy}; the Engine started on a fresh Library. {StagedCopy}",
                 ex.GetType().Name,
-                marker is null ? "(unknown: the restore marker could not be read)" : marker.PreRestoreCopy ?? "(there was none)");
+                marker is null ? "(unknown: the restore marker could not be read)" : marker.PreRestoreCopy ?? "(there was none)",
+                marker is { FromCloud: true } ? "The staged copy of the backup was removed; open it again from Tuvima Cloud." : "The staged backup was kept.");
             KeepMarkerAsFailed(markerPath);
+            if (marker is { FromCloud: true })
+            {
+                RemoveStagedCopy(marker);
+            }
+
             return PendingRestoreImportOutcome.Failed;
         }
 
-        // The import is committed. Clearing up is its own step: failing to remove the staged copy does not undo the restore.
+        // The import is committed. A backup opened from Tuvima Cloud also carries the server's key: it is put in place now, and only when this start did the
+        // import (an import that committed before an earlier stop must not bring the old key back after it was rotated). A file that merely holds such an
+        // entry, without having been opened from Tuvima Cloud here, is never trusted for a key.
+        if (result is not null && marker.FromCloud)
+        {
+            InstallServerKey(marker.StagedArchive);
+        }
+
+        // Clearing up is its own step: failing to remove the staged copy does not undo the restore.
         CleanUp(marker, markerPath);
         if (result is null)
         {
@@ -134,21 +154,89 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
         return _restore.Import(export, marker.BackupFileName, createdAt, _codec, _clock.GetUtcNow(), ct, marker.RestoreId == Guid.Empty ? null : marker.RestoreId);
     }
 
+    /// <summary>
+    /// Puts the server key a Tuvima Cloud backup carries (<see cref="TuvimaCloudBackupService.ServerKeyEntryName"/>) in place, which also queues its rotation
+    /// (CB-WP4). A key that cannot be kept never undoes the restore: the server then has to be linked again, as after any restore without keys.
+    /// </summary>
+    private void InstallServerKey(string stagedArchive)
+    {
+        byte[]? key = null;
+        try
+        {
+            using var archive = ZipFile.OpenRead(stagedArchive);
+            var entry = archive.GetEntry(TuvimaCloudBackupService.ServerKeyEntryName);
+            if (entry is null)
+            {
+                return;
+            }
+
+            if (entry.Length is 0 or > MaxServerKeyBytes)
+            {
+                _logger.LogWarning("The restored backup's server key is not a usable size; the server has to be linked again.");
+                return;
+            }
+
+            key = new byte[(int)entry.Length];
+            using (var stream = entry.Open())
+            {
+                stream.ReadExactly(key);
+            }
+
+            _serverKey.InstallRestoredKey(key);
+            _logger.LogInformation("The server's Tuvima ID key from the backup was put in place; it is replaced by a new one as soon as Tuvima ID can be asked.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            // The restore stands; only the key is missing. The kind of error only, never anything from the key.
+            _logger.LogError("The server's Tuvima ID key from the backup could not be put in place ({Type}); the server has to be linked again.", ex.GetType().Name);
+        }
+        finally
+        {
+            if (key is not null)
+            {
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
+            }
+        }
+    }
+
+    private const int MaxServerKeyBytes = 4096;
+
+    /// <summary>Removes the staged copy of a cloud restore whose import failed: it holds the server's key in plain, and the backup is still in Tuvima Cloud.</summary>
+    private void RemoveStagedCopy(PendingRestoreImport marker)
+    {
+        var stagingDirectory = Path.GetDirectoryName(Path.GetFullPath(marker.StagedArchive));
+        try
+        {
+            RemoveStagingFolder(marker, stagingDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(
+                "The staged copy of the cloud backup could not be removed at {StagedPath} ({Type}). It holds the server's key: delete it by hand.",
+                stagingDirectory ?? marker.StagedArchive,
+                ex.GetType().Name);
+        }
+    }
+
+    private void RemoveStagingFolder(PendingRestoreImport marker, string? stagingDirectory)
+    {
+        // Only a staging folder this feature made is removed.
+        if (stagingDirectory is not null
+            && string.Equals(Path.GetFileName(marker.StagedArchive), RestoreMarkers.StagedArchiveFileName, StringComparison.Ordinal)
+            && Path.GetFileName(stagingDirectory).StartsWith("pending-", StringComparison.Ordinal)
+            && Directory.Exists(stagingDirectory))
+        {
+            _removeStagedFolder(stagingDirectory);
+        }
+    }
+
     private void CleanUp(PendingRestoreImport marker, string markerPath)
     {
         var stagingDirectory = Path.GetDirectoryName(Path.GetFullPath(marker.StagedArchive));
         try
         {
             File.Delete(markerPath);
-
-            // Only a staging folder this feature made is removed.
-            if (stagingDirectory is not null
-                && string.Equals(Path.GetFileName(marker.StagedArchive), RestoreMarkers.StagedArchiveFileName, StringComparison.Ordinal)
-                && Path.GetFileName(stagingDirectory).StartsWith("pending-", StringComparison.Ordinal)
-                && Directory.Exists(stagingDirectory))
-            {
-                _removeStagedFolder(stagingDirectory);
-            }
+            RemoveStagingFolder(marker, stagingDirectory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

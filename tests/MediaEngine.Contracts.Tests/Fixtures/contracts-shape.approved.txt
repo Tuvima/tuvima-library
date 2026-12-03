@@ -12240,6 +12240,42 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCapabilityDto
   Detail: System.String | nullability=not-null | accessors=get,init
   RepairTarget: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudBackupDto
+  Name: System.String | nullability=not-null | accessors=get,init
+  CreatedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  SizeBytes: System.Int64 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudBackupListDto
+  State: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=nullable | accessors=get,init
+  Backups: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Setup.SetupCloudBackupDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudBackupListStates
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudOpenOutcomes
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudOpenRequest
+  Name: System.String | nullability=not-null | accessors=get,init
+  Passphrase: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudOpenResultDto
+  Outcome: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=nullable | accessors=get,init
+  RetryAfterSeconds: System.Int32 | nullability=not-null | accessors=get,init
+  Inspection: MediaEngine.Contracts.Setup.SetupBackupInspectionDto | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudSignInDto
+  SignInId: System.String | nullability=not-null | accessors=get,init
+  Address: System.String | nullability=nullable | accessors=get,init
+  Code: System.String | nullability=nullable | accessors=get,init
+  ExpiresAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudSignInStatusDto
+  Status: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudSignInStatuses
+
 MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupLocaleDto
   DisplayLanguage: System.String | nullability=not-null | accessors=get,init
   MetadataLanguage: System.String | nullability=not-null | accessors=get,init

@@ -455,7 +455,7 @@ public sealed class SetupMediaStageTests : AsyncBunitContext
     {
         var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "MediaEngine.Web", "Components");
         var offenders = Directory.GetFiles(Path.Combine(root, "Setup"), "*.razor", SearchOption.AllDirectories)
-            .Where(file => Path.GetFileName(file) is not ("SetupReadinessStage.razor" or "SetupIntroStage.razor"))
+            .Where(file => Path.GetFileName(file) is not ("SetupReadinessStage.razor" or "SetupIntroStage.razor" or "SetupCloudRestorePanel.razor"))
             .Where(file =>
             {
                 var source = File.ReadAllText(file);

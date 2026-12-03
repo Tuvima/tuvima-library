@@ -1,0 +1,26 @@
+@namespace MediaEngine.Web.Components.Setup
+@inject IStringLocalizer<SharedStrings> L
+
+@* Restore at setup (spec tuvima-cloud-backup D7): the first screen offers one Restore; choosing it asks where the backup is. Tuvima Cloud is always offered:
+   a person without a plan, or without a backup, is told so on the next screen and sent back here (5A). *@
+<div class="setup-stage-content setup-restore-chooser" data-testid="setup-restore-chooser">
+    <div class="setup-stage__heading">
+        <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Restore" />
+        <div><h2 id="setup-stage-title">@L["SetupRestoreChooser_Title"]</h2><p>@L["SetupRestoreChooser_Lead"]</p></div>
+    </div>
+
+    <div class="setup-restore-chooser__cards">
+        <div data-testid="setup-restore-local"><AppChoiceCard Icon="@AppMaterialIcons.Outlined.Folder" Title="@L["SetupRestoreChooser_LocalTitle"].Value" Description="@L["SetupRestoreChooser_LocalText"].Value" OnClick="Local" /></div>
+        <div data-testid="setup-restore-cloud"><AppChoiceCard Icon="@AppMaterialIcons.Outlined.CloudQueue" Title="@L["SetupRestoreChooser_CloudTitle"].Value" Description="@L["SetupRestoreChooser_CloudText"].Value" OnClick="Cloud" /></div>
+    </div>
+
+    <p class="setup-restore-chooser__note" data-testid="setup-restore-rebuilt-note">@L["SetupRestore_RebuiltNote"]</p>
+
+    <SetupStageFooter Back="Back" />
+</div>
+
+@code {
+    [Parameter] public EventCallback Local { get; set; }
+    [Parameter] public EventCallback Cloud { get; set; }
+    [Parameter] public EventCallback Back { get; set; }
+}
