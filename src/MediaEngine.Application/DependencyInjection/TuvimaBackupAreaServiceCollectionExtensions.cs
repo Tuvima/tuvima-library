@@ -10,6 +10,13 @@ public static class TuvimaBackupAreaServiceCollectionExtensions
     {
         // Tuvima Cloud backups are sealed with the owner's passphrase on this computer before they leave (the one exception to D15).
         services.AddSingleton<ICloudBackupSealer, CloudBackupSealer>();
+
+        // Tuvima Cloud backup (CB-WP2): opt-in and sealed on this computer. Tuvima ID's storage service and the plan proof are not built yet, so the plan
+        // features below are a STAND-IN chosen by config/tuvima_cloud_backup.json; the shell registers the store (it needs the backup folder) and the server key.
+        services.AddSingleton<TuvimaCloudBackupConfigurationProvider>();
+        services.AddSingleton<CloudBackupKeyStore>();
+        services.AddSingleton<ITuvimaPlanFeatures, StandInTuvimaPlanFeatures>();
+        services.AddSingleton<TuvimaCloudBackupService>();
         return services;
     }
 }

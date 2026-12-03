@@ -1,5 +1,7 @@
 using MediaEngine.Api.Security;
+using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Backups;
+using MediaEngine.Application.Backups;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Storage.Backup;
@@ -29,13 +31,13 @@ public static class TuvimaBackupServiceCollectionExtensions
         services.AddSingleton<IBackupDestination, LocalFolderBackupDestination>();
         services.AddSingleton<IBackupHttp, BackupHttp>();
 
-        // Tuvima Cloud destination (CB-WP2): opt-in, sealed on this computer, weekly. Tuvima ID's storage service and the plan proof are not built yet, so
-        // the store and plan features below are STAND-INS chosen by config/tuvima_cloud_backup.json (store "none" means "can't be reached right now").
-        services.AddSingleton<TuvimaCloudBackupConfigurationProvider>();
-        services.AddSingleton<CloudBackupKeyStore>();
-        services.AddSingleton<ITuvimaPlanFeatures, StandInTuvimaPlanFeatures>();
-        services.AddSingleton<ITuvimaCloudBackupStore, ConfiguredTuvimaCloudBackupStore>();
-        services.AddSingleton<ICloudBackupServerKeySource, NoServerKeyYet>();
+        // Tuvima Cloud destination (CB-WP2): the logic and the plan proof are registered with the backup area services above. The store below is a
+        // STAND-IN chosen by config/tuvima_cloud_backup.json (store "none" means "can't be reached right now"); the server key is read from the Tuvima ID key store.
+        services.AddSingleton<ITuvimaCloudBackupStore>(sp => new ConfiguredTuvimaCloudBackupStore(
+            sp.GetRequiredService<TuvimaCloudBackupConfigurationProvider>(),
+            sp.GetRequiredService<ITuvimaPlanFeatures>(),
+            () => sp.GetRequiredService<DatabaseBackupService>().BackupDirectory));
+        services.AddSingleton<ICloudBackupServerKeySource, TuvimaIdCloudBackupServerKeySource>();
         services.AddSingleton<IBackupDestination, TuvimaCloudBackupDestination>();
         services.AddSingleton<TuvimaCloudBackupManager>();
         services.AddSingleton<ConfiguredBackupDestinations>();

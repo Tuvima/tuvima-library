@@ -243,6 +243,10 @@
 [method] CheckToolRequirementsAsync
   response | shape=9017118702f28d005cf5ce6e1c44c9cdc900541358881b65b3ab1d3bc1959082
 
+[method] CheckTuvimaCloudBackupPassphraseAsync
+  input passphrase | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+  response | shape=581e41c7b362f5cda4313ef8850cd8cbb2a7d0d12870a0e026603b93b77b6a71
+
 [method] CheckTuvimaIdLinkAsync
   response | shape=d27870f185124e4b97fd8bbea33f7833539ce5913bafdc5f7f686904b7752965
 
@@ -2135,6 +2139,9 @@
 [method] GetTranscodingSettingsAsync
   response | shape=a97cbbb0e9ec561881b64db4f1061515a354a2c156892dad00435dfa393ac59a
 
+[method] GetTuvimaCloudBackupAsync
+  response | shape=a1990b91f67e869f6c6c602bbfb74061802e9546018665b7bd27bea64897a249
+
 [method] GetTuvimaIdStatusAsync
   response | shape=ec4076abba9904682c7cf3dd3ef6407f01a5690343914244ceeee19ff57085ac
 
@@ -3251,6 +3258,9 @@
   input toolId | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
   response | shape=e129b6d3a2743fead67affadc5c49d126e009f02c316fbe0e3655beff3ba6727
 
+[method] RunTuvimaCloudBackupNowAsync
+  response | shape=5c530948b7f48103058e13a2de07ae6fdad7e522801fa96b80ebf21de1de34c4
+
 [method] RunViewTidyAsync
   input sourceId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
   response | shape=f13498c400e387b910d4861a93059473c401c6344ea9d0b79012e0908c1c716a
@@ -3744,6 +3754,14 @@
   input toolId | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
   input request | default=required | shape=3f060626137463e5a8e3fc5cf3172cd2401b673bee0c4536cc436a65d0e6bc2a
   response | shape=e129b6d3a2743fead67affadc5c49d126e009f02c316fbe0e3655beff3ba6727
+
+[method] SetTuvimaCloudBackupEnabledAsync
+  input enabled | default=required | shape=6a8a0c49ed90d72a562a3fff9de3ce004a7916f9a97c95b3beb3f537a6f06102
+  response | shape=a1990b91f67e869f6c6c602bbfb74061802e9546018665b7bd27bea64897a249
+
+[method] SetTuvimaCloudBackupPassphraseAsync
+  input request | default=required | shape=151d5e8cbe3f33db6251ed3e65345c8db474d5fd733566bc5918a652db08726e
+  response | shape=a1990b91f67e869f6c6c602bbfb74061802e9546018665b7bd27bea64897a249
 
 [method] SetVaultImageFavoriteAsync
   input imageId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
@@ -5450,6 +5468,12 @@ property=position | nullability=not-null | accessors=get,init | required=no | or
 
 [shape] 150c24a5447cc921fabd20dbb6b780971a4903d18edc3e16a9544701af96aaee
 direction=read | kind=array | item=41e81abbf2a5302fce67f8c153ac65c3919a470ebd0242a632b060678f54902c
+
+[shape] 151d5e8cbe3f33db6251ed3e65345c8db474d5fd733566bc5918a652db08726e
+direction=write | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=passphrase | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+property=understands_no_recovery | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=6a8a0c49ed90d72a562a3fff9de3ce004a7916f9a97c95b3beb3f537a6f06102
+sample={"passphrase":"sample","understands_no_recovery":true}
 
 [shape] 153b3b04cc7dc8b1ec7a8d960e239d73de24fb05d5b0f5e8e9e450c20536e15f
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
@@ -9803,6 +9827,12 @@ property=allow_documents | nullability=not-null | accessors=get,init | required=
 property=allow_photos | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
 property=allow_personal_videos | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
 property=updated_at | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=dd3bcf555a09c6f69c6724f3b4a4bc9c2115cc9b4bdfcffbb26f19147ebdc045
+
+[shape] 581e41c7b362f5cda4313ef8850cd8cbb2a7d0d12870a0e026603b93b77b6a71
+direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=level | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=hint | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=meets_minimum | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
 
 [shape] 58555c064ea1029fa96dc9bf59f98cdd6c3e6c1f558c940a03ee5303995d98a8
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
@@ -14221,6 +14251,11 @@ property=queued_operations | nullability=not-null | accessors=get,set | required
 [shape] a06dc91493824e202068343a188615e56ce112759fcb96feedcaefadb9bab6b2
 direction=read | kind=array | item=a5ee5b817b2feb378655775dd7731cc2acd7ff3fec1c23b6942bb2d06bc71190
 
+[shape] a06ebf51ab294e5a36fe4beb70275fd0bf859c06d25bf5276468014b030f6086
+direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=created_at | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=bfb02014cab267629422d48bd801077d2af62b9feba6fe8f4036f8c39b38d63f
+property=size_bytes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+
 [shape] a0705da1ddf9d962d6368c909b1b6d995ad6380829474bfc3c47b13d74f26733
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
 property=id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
@@ -14292,6 +14327,23 @@ property=preparation_wait_seconds | nullability=not-null | accessors=get,set | r
 property=cleanup_interval_minutes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=a55c372cd3166c75252ed2c89a97613bcbf070662810c6de8de63bebabf716c4
 property=renditions | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=97b03ff8d79b2098060f81eab0430ff9b06fba180b0751897c7fd21ab2ccc8f3
 sample={"profile_name":"sample","segment_seconds":7,"access_lifetime_minutes":7,"preparation_wait_seconds":7,"cleanup_interval_minutes":7,"renditions":[]}
+
+[shape] a1990b91f67e869f6c6c602bbfb74061802e9546018665b7bd27bea64897a249
+direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=enabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
+property=plan_available | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
+property=passphrase_state | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=state | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=state_label | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=last_backup_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=dd3bcf555a09c6f69c6724f3b4a4bc9c2115cc9b4bdfcffbb26f19147ebdc045
+property=last_backup_size_bytes | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b28ab3a0a6b029545a251283d742d4d55a1da8f0fab2bf889100c89ca82e6f33
+property=next_backup_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=dd3bcf555a09c6f69c6724f3b4a4bc9c2115cc9b4bdfcffbb26f19147ebdc045
+property=reachable | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
+property=message | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+property=keep_last | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=max_backup_bytes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=max_account_bytes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=backups | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=e90dbeecc549211824af8e44c3ea945f835a5c0c43542d03d0530f39ef1182da
 
 [shape] a1a8962d4d7a55fda255c80954bd728f66889673fcee0d10a6a2e917415955ea
 direction=read | kind=array | item=4f10b4276902441ccace6276b8f88a7617c4e3c037683e667f3f95336c5b8911
@@ -18812,6 +18864,9 @@ property=plugin_id | nullability=not-null | accessors=get,set | required=no | or
 property=text | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
 property=state | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=6af1767ce15cba50665eccff951e37e1944b60871981583266cf27f39cd5e657
 property=problems | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=c407000308561ad7a194771e96acd908a336121b77a5a544f6e25c6f431a42cf
+
+[shape] e90dbeecc549211824af8e44c3ea945f835a5c0c43542d03d0530f39ef1182da
+direction=read | kind=array | item=a06ebf51ab294e5a36fe4beb70275fd0bf859c06d25bf5276468014b030f6086
 
 [shape] e96972a71b3201b26f3eeecdfc3f0e2205b50d4e94a061410e695534122b4445
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none

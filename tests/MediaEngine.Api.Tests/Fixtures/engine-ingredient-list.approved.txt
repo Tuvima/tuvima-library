@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1336 registrations
+# 1344 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -59,8 +59,10 @@ Singleton MediaEngine.Api.Services.Backups.BackupSettingsAccessor -> MediaEngine
 Singleton MediaEngine.Api.Services.Backups.BackupSettingsManager -> MediaEngine.Api.Services.Backups.BackupSettingsManager
 Singleton MediaEngine.Api.Services.Backups.ConfiguredBackupDestinations -> MediaEngine.Api.Services.Backups.ConfiguredBackupDestinations
 Singleton MediaEngine.Api.Services.Backups.IBackupDestination -> MediaEngine.Api.Services.Backups.LocalFolderBackupDestination
+Singleton MediaEngine.Api.Services.Backups.IBackupDestination -> MediaEngine.Api.Services.Backups.TuvimaCloudBackupDestination
 Singleton MediaEngine.Api.Services.Backups.IBackupHttp -> MediaEngine.Api.Services.Backups.BackupHttp
 Singleton MediaEngine.Api.Services.Backups.IPendingRestoreImportService -> factory in the composition root
+Singleton MediaEngine.Api.Services.Backups.TuvimaCloudBackupManager -> MediaEngine.Api.Services.Backups.TuvimaCloudBackupManager
 Scoped    MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService -> MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService
 Singleton MediaEngine.Api.Services.CollectionBackfillService -> MediaEngine.Api.Services.CollectionBackfillService
 Scoped    MediaEngine.Api.Services.Collections.CollectionArtworkService -> MediaEngine.Api.Services.Collections.CollectionArtworkService
@@ -215,7 +217,13 @@ Singleton MediaEngine.Application.Approvals.ApprovalService -> MediaEngine.Appli
 Singleton MediaEngine.Application.Artwork.ArtworkAssetService -> MediaEngine.Application.Artwork.ArtworkAssetService
 Singleton MediaEngine.Application.Artwork.ArtworkRenditionQueue -> MediaEngine.Application.Artwork.ArtworkRenditionQueue
 Singleton MediaEngine.Application.Artwork.IArtworkRenditionService -> MediaEngine.Application.Artwork.ArtworkRenditionService
+Singleton MediaEngine.Application.Backups.CloudBackupKeyStore -> MediaEngine.Application.Backups.CloudBackupKeyStore
 Singleton MediaEngine.Application.Backups.ICloudBackupSealer -> MediaEngine.Application.Backups.CloudBackupSealer
+Singleton MediaEngine.Application.Backups.ICloudBackupServerKeySource -> MediaEngine.Api.Services.Backups.TuvimaIdCloudBackupServerKeySource
+Singleton MediaEngine.Application.Backups.ITuvimaCloudBackupStore -> factory in MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions
+Singleton MediaEngine.Application.Backups.ITuvimaPlanFeatures -> MediaEngine.Application.Backups.StandInTuvimaPlanFeatures
+Singleton MediaEngine.Application.Backups.TuvimaCloudBackupConfigurationProvider -> MediaEngine.Application.Backups.TuvimaCloudBackupConfigurationProvider
+Singleton MediaEngine.Application.Backups.TuvimaCloudBackupService -> MediaEngine.Application.Backups.TuvimaCloudBackupService
 Singleton MediaEngine.Application.BatchEdit.ILibraryBatchEditService -> MediaEngine.Application.BatchEdit.LibraryBatchEditService
 Singleton MediaEngine.Application.Canonical.CanonicalCandidateBuilder -> MediaEngine.Application.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Application.Collections.AlbumTrackManifestService -> MediaEngine.Application.Collections.AlbumTrackManifestService

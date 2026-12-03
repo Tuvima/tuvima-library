@@ -1,9 +1,9 @@
 using MediaEngine.Domain.Contracts;
 
-namespace MediaEngine.Api.Services.Backups;
+namespace MediaEngine.Application.Backups;
 
 /// <summary>Whether this computer holds the key made from the owner's passphrase and can open it.</summary>
-internal enum CloudBackupKeyState
+public enum CloudBackupKeyState
 {
     /// <summary>No passphrase has been set (or it was removed).</summary>
     NotSet = 0,
@@ -21,7 +21,7 @@ internal enum CloudBackupKeyState
 /// readable text, survives a data store wipe, and does not travel to another computer (a restored Library must be given the passphrase again). It is also
 /// left out of the sealed "Include keys" bundle, because that bundle is locked by a 4-digit PIN and would make the key far weaker than the passphrase.
 /// </summary>
-internal sealed class CloudBackupKeyStore(IConfigSecretsStore secrets)
+public sealed class CloudBackupKeyStore(IConfigSecretsStore secrets)
 {
     /// <summary>The keys-store owner that holds the key. <see cref="SealedKeysBundle"/> leaves it out.</summary>
     public const string OwnerName = "tuvima-cloud-backup";

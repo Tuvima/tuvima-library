@@ -1,7 +1,7 @@
 using System.Text;
-using MediaEngine.Api.Services.Backups;
+using MediaEngine.Application.Backups;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests.Backups;
 
 /// <summary>
 /// The key a passphrase makes (CB-WP2): sealing with it gives the same envelope as sealing with the passphrase, so the weekly backup can run without the
