@@ -1,6 +1,6 @@
 # Spec: Away connection by open port and Tuvima address
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · remote-access.md · tuvima-id-sign-in.md (Version 3) · away-connection-spike.md · contracts/self-hosted-apps-contract.md (sections 8, 9.4) · spike findings (`away-connection-spike/findings.md`)
+> **Status:** Built, awaiting Local checks · **Version:** 2 · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · remote-access.md · tuvima-id-sign-in.md (Version 3) · away-connection-spike.md · contracts/self-hosted-apps-contract.md (sections 8, 9.4) · spike findings (`away-connection-spike/findings.md`)
 
 Locked by Shy 2026-12-03 ("lock it and build it"; answers 177A to 182A). Questions used range 177 to 182 (Remote access range 170 to 179 and Tuvima ID 190 to 199 are the neighbours). **Build order (Q179A):** WP1 and WP3 are built first as their own spec, `built-in-https-and-router-door.md`; this spec's WP1 and WP3 are done when that spec is Built. Tuvima's address service is wave 4 of their build and does not exist yet, so the Tuvima-dependent packets are built against a fake and switch on when it ships.
 

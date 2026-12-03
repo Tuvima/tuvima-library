@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1372 registrations
+# 1376 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -379,6 +379,7 @@ Singleton MediaEngine.Application.Music.RunningRadios -> MediaEngine.Application
 Singleton MediaEngine.Application.Music.SimilarSongsService -> MediaEngine.Application.Music.SimilarSongsService
 Singleton MediaEngine.Application.Music.SongAnalysisService -> MediaEngine.Application.Music.SongAnalysisService
 Singleton MediaEngine.Application.Music.SongFingerprintIndex -> MediaEngine.Application.Music.SongFingerprintIndex
+Singleton MediaEngine.Application.Networking.AwayConnectionService -> MediaEngine.Application.Networking.AwayConnectionService
 Singleton MediaEngine.Application.Networking.ICertificateSource -> factory in MediaEngine.Api.DependencyInjection.TuvimaNetworkServiceCollectionExtensions
 Singleton MediaEngine.Application.Networking.ICommandRunner -> MediaEngine.Application.Networking.SystemCommandRunner
 Singleton MediaEngine.Application.Networking.IGatewayDiscoveryService -> MediaEngine.Application.Networking.GatewayDiscoveryService
@@ -398,11 +399,13 @@ Singleton MediaEngine.Application.Networking.IRouterPortMapper -> MediaEngine.Ap
 Singleton MediaEngine.Application.Networking.IRouterPortMapper -> MediaEngine.Application.Networking.NatPmpRouterPortMapper
 Singleton MediaEngine.Application.Networking.IRouterPortMapper -> factory in MediaEngine.Application.DependencyInjection.TuvimaNetworkingAreaServiceCollectionExtensions
 Singleton MediaEngine.Application.Networking.ISecureConnectionProbe -> MediaEngine.Application.Networking.LoopbackSecureConnectionProbe
+Singleton MediaEngine.Application.Networking.ITuvimaAddressService -> MediaEngine.Application.Networking.TuvimaAddressService
 Singleton MediaEngine.Application.Networking.IUdpGatewayTransport -> MediaEngine.Application.Networking.UdpGatewayTransport
 Singleton MediaEngine.Application.Networking.IUpnpDiscoveryTransport -> MediaEngine.Application.Networking.UpnpDiscoveryTransport
 Singleton MediaEngine.Application.Networking.NetworkRuntimeState -> MediaEngine.Application.Networking.NetworkRuntimeState
 Singleton MediaEngine.Application.Networking.NetworkStatusService -> MediaEngine.Application.Networking.NetworkStatusService
 Singleton MediaEngine.Application.Networking.NetworkTopologyProbe -> instance of MediaEngine.Application.Networking.NetworkTopologyProbe
+Singleton MediaEngine.Application.Networking.ProbeTokenRegister -> MediaEngine.Application.Networking.ProbeTokenRegister
 Singleton MediaEngine.Application.Networking.RouterDoorService -> MediaEngine.Application.Networking.RouterDoorService
 Singleton MediaEngine.Application.Networking.RouterPortMappingCoordinator -> MediaEngine.Application.Networking.RouterPortMappingCoordinator
 Singleton MediaEngine.Application.Networking.ServerCertificateService -> MediaEngine.Application.Networking.ServerCertificateService
@@ -1256,6 +1259,7 @@ Scoped    Microsoft.AspNetCore.Identity.UserManager<MediaEngine.Domain.Entities.
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.View.ViewSharedContributionHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.PlaybackTelemetryMaintenanceService
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Networking.CertificateRenewalHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaNetworkServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Networking.LocalDiscoveryHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Networking.RemoteConnectivityMonitor

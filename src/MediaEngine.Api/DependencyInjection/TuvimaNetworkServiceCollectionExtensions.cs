@@ -17,12 +17,22 @@ public static class TuvimaNetworkServiceCollectionExtensions
             Environment.GetEnvironmentVariable("TUVIMA_DATA_PROTECTION_DIR")
                 ?? Path.Combine(provider.GetRequiredService<IConfigurationLoader>().ConfigDirectoryPath, ".keys"),
             "server-certificate")));
-        // Tuvima's certificate service does not exist yet (away connection spec): shipped builds say so plainly, and a development
-        // build gets a stand-in so the secure connection and the router door can be tried end to end with a test certificate.
+        // Tuvima ID orders the certificate (away connection spec C1). Tuvima's address and certificate service ships in its wave 4: until
+        // Tuvima ID is configured in this build the source says so plainly, and a development build with no Tuvima ID gets a stand-in so
+        // the secure connection and the router door can be tried end to end with a test certificate.
         services.AddSingleton<ICertificateSource>(provider =>
-            provider.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>()?.IsDevelopment() == true
+        {
+            var configured = provider.GetRequiredService<MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider>().Current.IsEnabled;
+            if (configured)
+            {
+                return ActivatorUtilities.CreateInstance<TuvimaCertificateSource>(provider);
+            }
+
+            return provider.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>()?.IsDevelopment() == true
                 ? new StandInCertificateSource(provider.GetRequiredService<TimeProvider>())
-                : new UnavailableCertificateSource());
+                : new UnavailableCertificateSource();
+        });
+        services.AddHostedService<CertificateRenewalHostedService>();
         services.AddSingleton<ServerCertificateService>();
         services.AddSingleton<NetworkConnectionClassifier>();
         services.AddHttpClient<UpnpRouterPortMapper>(client => client.Timeout = TimeSpan.FromSeconds(8));

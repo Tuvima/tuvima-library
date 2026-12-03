@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1191 actions
+# 1194 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -401,6 +401,8 @@ GET	/metadata/{entityId:guid}/video-frames/{scopeId}/{index:int}	DenyAnonymousAu
 GET	/metadata/{entityId:guid}/work-versions	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
 GET	/metadata/{qid}/aliases	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
 GET	/network/app-addresses	policy human_self_service	-
+GET	/network/away	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
+GET	/network/away/probe/{token}	policy dashboard_service	-
 GET	/network/door	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
 GET	/network/outside-address	policy dashboard_service	-
 GET	/network/outside-sign-ins	policy administrator	-
@@ -865,6 +867,7 @@ POST	/metadata/{entityId:guid}/tvdb-match/{scopeId}	DenyAnonymousAuthorization +
 POST	/metadata/{entityId:guid}/video-series-placement	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/metadata/{entityId:guid}/wikidata-conflict	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
 POST	/metadata/{entityId:guid}/wikidata-search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
+POST	/network/away/check	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
 POST	/network/bandwidth-test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
 POST	/network/door/check	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
 POST	/network/door/open	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-

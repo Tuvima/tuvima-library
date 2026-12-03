@@ -29,6 +29,9 @@ public static class TuvimaNetworkingAreaServiceCollectionExtensions
         services.AddSingleton<ISecureConnectionProbe, LoopbackSecureConnectionProbe>();
         services.AddSingleton<ILocalPortChecker, SocketLocalPortChecker>();
         services.AddSingleton<RouterDoorService>();
+        services.AddSingleton<ITuvimaAddressService, TuvimaAddressService>();
+        services.AddSingleton<ProbeTokenRegister>();
+        services.AddSingleton<AwayConnectionService>();
         services.AddSingleton<IRemoteConnectivityProvider>(provider => provider.GetRequiredService<TailscaleRemoteConnectivityProvider>());
         return services;
     }
