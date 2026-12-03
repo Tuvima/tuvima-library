@@ -4,6 +4,7 @@ using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.Services;
 using MediaEngine.Application.Unmatched;
 using MediaEngine.Application.Vault;

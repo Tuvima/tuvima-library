@@ -1,5 +1,6 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Backups;
+using MediaEngine.Application.Backups;
+using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Storage.Backup;
 
@@ -18,14 +19,7 @@ public static class TuvimaBackupServiceCollectionExtensions
         services.AddSingleton<WaitingPersonalStateRepository>();
         services.AddHostedService<WaitingStateReattachHostedService>();
 
-        services.AddSingleton<BackupSettingsAccessor>();
-        services.AddSingleton<IBackupDestination, LocalFolderBackupDestination>();
-        services.AddSingleton<IBackupHttp, BackupHttp>();
-        services.AddSingleton<ConfiguredBackupDestinations>();
-        services.AddSingleton<BackupOrchestrator>();
-        services.AddSingleton<BackupSettingsManager>();
-        services.AddSingleton<BackupScheduleWorker>();
-        services.AddSingleton<IScheduledTaskDescriptorSource>(sp => sp.GetRequiredService<BackupScheduleWorker>());
+        services.AddTuvimaBackupsArea();
         services.AddHostedService(sp => sp.GetRequiredService<BackupScheduleWorker>());
         return services;
     }

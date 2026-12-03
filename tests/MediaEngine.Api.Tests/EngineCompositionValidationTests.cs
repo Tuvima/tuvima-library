@@ -3,8 +3,13 @@ using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Backups;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.Enrichment;
+using MediaEngine.Application.ProviderStatus;
 using MediaEngine.Application.Security;
+using MediaEngine.Application.Setup;
+using MediaEngine.Application.Upkeep;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.DependencyInjection;
@@ -216,12 +221,12 @@ public sealed class EngineCompositionValidationTests
         // A restore puts settings back and parks a person's state; the worker puts it back on its title as the title arrives.
         Assert.NotNull(provider.GetRequiredService<MediaEngine.Storage.Backup.BackupRestoreRepository>());
         Assert.NotNull(provider.GetRequiredService<MediaEngine.Storage.Backup.WaitingPersonalStateRepository>());
-        Assert.NotNull(provider.GetRequiredService<MediaEngine.Api.Services.Backups.IPendingRestoreImportService>());
+        Assert.NotNull(provider.GetRequiredService<MediaEngine.Application.Backups.IPendingRestoreImportService>());
         Assert.NotNull(provider.GetRequiredService<DatabaseBackupService>());
         Assert.Contains(
             services,
             descriptor => descriptor.ServiceType == typeof(IHostedService)
-                && descriptor.ImplementationType == typeof(MediaEngine.Api.Services.Backups.WaitingStateReattachHostedService));
+                && descriptor.ImplementationType == typeof(MediaEngine.Application.Backups.WaitingStateReattachHostedService));
     }
 
     internal static ServiceCollection BuildFullComposition()
@@ -281,12 +286,12 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaNetworking();
         services.AddMediaEngineIngestion(configuration, configLoader);
         services.AddSingleton(sp => new DatabaseBackupService(sp.GetRequiredService<MediaEngine.Storage.Backup.PersonalStateBackupRepository>(), Path.GetTempPath()));
-        services.AddSingleton<MediaEngine.Api.Services.Backups.IPendingRestoreImportService>(sp => new MediaEngine.Api.Services.Backups.PendingRestoreImportService(
+        services.AddSingleton<MediaEngine.Application.Backups.IPendingRestoreImportService>(sp => new MediaEngine.Application.Backups.PendingRestoreImportService(
             sp.GetRequiredService<MediaEngine.Storage.Backup.BackupRestoreRepository>(),
             sp.GetRequiredService<MediaEngine.Storage.Backup.IBackupPortableValueCodec>(),
             Path.GetTempPath(),
             sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Api.Services.Backups.PendingRestoreImportService>>()));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Application.Backups.PendingRestoreImportService>>()));
         services.AddSingleton(sp => new SystemResourcesService(sp.GetRequiredService<MediaEngine.AI.Infrastructure.ResourceMonitorService>(),
             sp.GetRequiredService<IOptions<MediaEngine.Ingestion.Models.IngestionOptions>>(), Path.Combine(Path.GetTempPath(), "tuvima_di_resources.db")));
         services.AddTuvimaDisplay();

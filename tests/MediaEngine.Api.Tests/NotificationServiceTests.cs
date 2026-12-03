@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.Notifications;
 using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Notifications;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Notifications;
 using MediaEngine.Contracts.Settings;
