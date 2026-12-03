@@ -78,7 +78,7 @@ public sealed class VaultLogLineFilterTests : IDisposable
     public void TheEnginesLogSetup_InstallsTheVaultFilter_AndTheIngestionPipelineOpensTheVaultScope()
     {
         var root = RepositoryRoot();
-        var program = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Program.cs"));
+        var program = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "DependencyInjection", "EngineHostExtensions.cs"));
         var pipeline = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Ingestion", "Pipeline", "Parts", "IngestionCandidatePipeline.cs"));
 
         Assert.Contains("Filter.ByExcluding(VaultLogLineFilter.NamesVaultLocation)", program, StringComparison.Ordinal);

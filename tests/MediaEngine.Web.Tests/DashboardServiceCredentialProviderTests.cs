@@ -101,15 +101,15 @@ public sealed class DashboardServiceCredentialProviderTests : IDisposable
     [Fact]
     public void DashboardRegistration_DoesNotLoadCredentialWhileConstructingClients()
     {
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Web", "Program.cs"));
+        var program = DashboardStartupSource.All;
 
         Assert.DoesNotContain("ConfigureEngineClient(IServiceProvider", program, StringComparison.Ordinal);
         Assert.DoesNotContain(".GetToken()", program, StringComparison.Ordinal);
         Assert.Contains("AddTransient<DashboardEngineAuthenticationHandler>()", program, StringComparison.Ordinal);
         Assert.Contains("services.GetRequiredService<IActiveProfileAccessor>()));", program, StringComparison.Ordinal);
         Assert.Contains(
-            ".AddHttpMessageHandler<DashboardEngineAuthenticationHandler>()\n    .AddHttpMessageHandler<ViewProfileAssertionHandler>()",
-            program.ReplaceLineEndings("\n"),
+            ".AddHttpMessageHandler<DashboardEngineAuthenticationHandler>()\n.AddHttpMessageHandler<ViewProfileAssertionHandler>()",
+            DashboardStartupSource.WithoutIndentation(program),
             StringComparison.Ordinal);
     }
 

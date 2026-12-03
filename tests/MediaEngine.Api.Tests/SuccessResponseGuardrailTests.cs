@@ -228,7 +228,8 @@ public sealed partial class SuccessResponseGuardrailTests
             RepoRoot,
             "src",
             "MediaEngine.Api",
-            "Program.cs"));
+            "DependencyInjection",
+            "EngineHostExtensions.cs"));
 
         Assert.Contains("options.CustomSchemaIds(", program, StringComparison.Ordinal);
         Assert.Contains("type.FullName", program, StringComparison.Ordinal);

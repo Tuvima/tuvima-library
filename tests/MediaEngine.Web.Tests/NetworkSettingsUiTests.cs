@@ -114,7 +114,7 @@ public sealed class NetworkSettingsUiTests
     [Fact]
     public void DashboardHonorsForwardedHeadersOnlyFromConfiguredProxyAddresses()
     {
-        var source = Read(@"src/MediaEngine.Web/Program.cs");
+        var source = DashboardStartupSource.All;
 
         Assert.Contains("ForwardedHeaderConfiguration.Configure", source, StringComparison.Ordinal);
         Assert.DoesNotContain("app.UseForwardedHeaders()", source, StringComparison.Ordinal);

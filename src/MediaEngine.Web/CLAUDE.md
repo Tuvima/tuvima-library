@@ -13,6 +13,10 @@
 
 All Dashboard code follows the **Feature-Sliced** pattern. Every new piece of UI code must go into the correct slice.
 
+### Start-up (`src/MediaEngine.Web/Startup/`)
+
+The Dashboard's registrations (networking, UI, sign-in, Engine client, state, request pipeline, health check) live here, and the proxy routes in `Endpoints/EngineProxyEndpoints.cs`. `Program.cs` only calls them in order and a ratchet holds it under 70 lines.
+
 ### Services (`src/MediaEngine.Web/Services/`)
 
 | Subfolder | Key files | Purpose |

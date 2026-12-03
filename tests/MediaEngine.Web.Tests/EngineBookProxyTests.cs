@@ -94,7 +94,7 @@ public sealed class EngineBookProxyTests
     [Fact]
     public void Program_MapsTheBookProxyAndNothingBroaderForBooks()
     {
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Web", "Program.cs"));
+        var program = DashboardStartupSource.All;
 
         Assert.Contains("app.MapEngineBookProxy();", program, StringComparison.Ordinal);
         Assert.DoesNotContain("/read/", program, StringComparison.Ordinal);
