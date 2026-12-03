@@ -21,7 +21,23 @@ internal static class TuvimaIdSignInEndpoints
     {
         var group = routes.MapGroup("/auth/tuvima").WithTags("Authentication");
 
+        // Sign-in only. Nothing in the request chooses the purpose or the account: this action can never produce a link transaction.
         group.MapPost("/begin", async (
+                BeginTuvimaIdSignInRequest request,
+                [FromServices] ITuvimaIdSignInService signIn,
+                CancellationToken ct) =>
+                Results.Ok(await signIn.BeginAsync(
+                    new TuvimaIdSignInStart(
+                        ExternalIdentityTransactionPurposes.SignIn, request.CallbackOrigin, request.ReturnPath, request.EmailCheck, request.ProfileName, null, null),
+                    ct).ConfigureAwait(false)))
+            .WithName("BeginTuvimaIdSignIn")
+            .WithSummary("Starts a Tuvima ID sign-in: pushes the signed request and returns the address to send the browser to.")
+            .Produces<BeginTuvimaIdSignInResponse>()
+            .RequireRateLimiting("authentication")
+            .RequireAuthorization(AuthPolicies.DashboardService);
+
+        // Link only. The authority is always resolved and the recent sign-in always checked, before anything else, whatever the request holds.
+        group.MapPost("/link/begin", async (
                 BeginTuvimaIdSignInRequest request,
                 HttpContext http,
                 IRequestAuthorityResolver authorities,
@@ -29,32 +45,26 @@ internal static class TuvimaIdSignInEndpoints
                 [FromServices] ITuvimaIdSignInService signIn,
                 CancellationToken ct) =>
             {
-                Guid? accountId = null;
-                Guid? sessionId = null;
-                if (request.Purpose == ExternalIdentityTransactionPurposes.Link)
+                // Linking is a sensitive change: it needs a live account session and a recent sign-in, as every other external link does.
+                var authority = await authorities.ResolveAsync(http, ct).ConfigureAwait(false);
+                if (!authority.HasHumanContext)
                 {
-                    // Linking is a sensitive change: it needs a live account session and a recent sign-in, as every other external link does.
-                    var authority = await authorities.ResolveAsync(http, ct).ConfigureAwait(false);
-                    if (!authority.HasHumanContext)
-                    {
-                        return Results.Unauthorized();
-                    }
+                    return Results.Unauthorized();
+                }
 
-                    if (await recentSignIn.RefuseIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
-                    {
-                        return stale;
-                    }
-
-                    accountId = authority.AccountId;
-                    sessionId = authority.SessionId;
+                if (await recentSignIn.RefuseIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
+                {
+                    return stale;
                 }
 
                 return Results.Ok(await signIn.BeginAsync(
-                    new TuvimaIdSignInStart(request.Purpose, request.CallbackOrigin, request.ReturnPath, request.EmailCheck, request.ProfileName, accountId, sessionId),
+                    new TuvimaIdSignInStart(
+                        ExternalIdentityTransactionPurposes.Link, request.CallbackOrigin, request.ReturnPath, request.EmailCheck, request.ProfileName,
+                        authority.AccountId, authority.SessionId),
                     ct).ConfigureAwait(false));
             })
-            .WithName("BeginTuvimaIdSignIn")
-            .WithSummary("Starts a Tuvima ID sign-in: pushes the signed request and returns the address to send the browser to.")
+            .WithName("BeginTuvimaIdLink")
+            .WithSummary("Starts linking Tuvima ID to the signed-in profile: needs a live account session and a recent sign-in.")
             .Produces<BeginTuvimaIdSignInResponse>()
             .RequireRateLimiting("authentication")
             .RequireAuthorization(AuthPolicies.DashboardService);

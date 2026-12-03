@@ -9,8 +9,14 @@ namespace MediaEngine.Contracts.TuvimaId;
 /// </summary>
 public static class TuvimaIdSignInRoutes
 {
-    /// <summary>Engine action: starts a sign-in and returns the address to send the browser to.</summary>
+    /// <summary>Engine action: starts a sign-in (never a link) and returns the address to send the browser to.</summary>
     public const string Begin = "/auth/tuvima/begin";
+
+    /// <summary>
+    /// Engine action: starts linking Tuvima ID to the signed-in person's profile. It always needs the person's live account session and a recent
+    /// sign-in, whatever the request says, and returns the address to send the browser to.
+    /// </summary>
+    public const string BeginLink = "/auth/tuvima/link/begin";
 
     /// <summary>Engine action: finishes a sign-in from what Tuvima ID sent to the callback.</summary>
     public const string Complete = "/auth/tuvima/complete";
@@ -55,13 +61,13 @@ public static class TuvimaIdSignInBeginOutcomes
     public const string Rejected = "rejected";
 }
 
-/// <summary>Starts a Tuvima ID sign-in. Both the email and the profile name travel to Tuvima ID inside the server's own pushed request, never in a browser address.</summary>
+/// <summary>
+/// Starts a Tuvima ID sign-in (<see cref="TuvimaIdSignInRoutes.Begin"/>) or a link (<see cref="TuvimaIdSignInRoutes.BeginLink"/>). The request
+/// carries no purpose: which action it is sent to alone decides, so nothing a caller types can turn a sign-in into a link or skip the link's
+/// session checks. Both the email and the profile name travel to Tuvima ID inside the server's own pushed request, never in a browser address.
+/// </summary>
 public sealed class BeginTuvimaIdSignInRequest
 {
-    /// <summary><c>sign_in</c> or <c>link</c> (<c>ExternalIdentityTransactionPurposes</c>). A link needs the person's live session, as for any external link.</summary>
-    [JsonPropertyName("purpose")]
-    public string Purpose { get; init; } = "sign_in";
-
     /// <summary>
     /// The origin the browser is using to reach this server, for example <c>http://library.local:5016</c>. The Engine adds the fixed callback path and
     /// requires the result to be one of the return addresses it registered.

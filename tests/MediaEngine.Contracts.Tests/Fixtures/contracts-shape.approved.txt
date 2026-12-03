@@ -12532,7 +12532,6 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TasteViewDto
   Suggestions: MediaEngine.Contracts.Taste.TasteSuggestionsDto | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
-  Purpose: System.String | nullability=not-null | accessors=get,init
   CallbackOrigin: System.String | nullability=not-null | accessors=get,init
   ReturnPath: System.String | nullability=nullable | accessors=get,init
   EmailCheck: System.String | nullability=nullable | accessors=get,init

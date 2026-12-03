@@ -29,17 +29,16 @@ internal static class DashboardTuvimaIdSignInEndpoints
 
             await antiforgery.ValidateRequestAsync(context).ConfigureAwait(false);
             var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
-            var purpose = form["purpose"].ToString() == ExternalIdentityTransactionPurposes.Link
-                ? ExternalIdentityTransactionPurposes.Link
-                : ExternalIdentityTransactionPurposes.SignIn;
-            var begun = await identity.BeginTuvimaIdSignInAsync(new BeginTuvimaIdSignInRequest
+            var begin = new BeginTuvimaIdSignInRequest
             {
-                Purpose = purpose,
                 CallbackOrigin = $"{context.Request.Scheme}://{context.Request.Host}",
                 ReturnPath = DashboardAuthenticationEndpoints.SafeReturnUrl(form["returnUrl"].ToString()),
                 EmailCheck = form["email"].ToString(),
                 ProfileName = form["profileName"].ToString(),
-            }, context.RequestAborted).ConfigureAwait(false);
+            };
+            var begun = form["purpose"].ToString() == ExternalIdentityTransactionPurposes.Link
+                ? await identity.BeginTuvimaIdLinkAsync(begin, context.RequestAborted).ConfigureAwait(false)
+                : await identity.BeginTuvimaIdSignInAsync(begin, context.RequestAborted).ConfigureAwait(false);
 
             if (begun is not { Outcome: TuvimaIdSignInBeginOutcomes.Started, AuthorizationUrl: { } url, BrowserBinding: { } binding })
             {

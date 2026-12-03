@@ -39,6 +39,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-id-endpoints-{Guid.NewGuid():N}");
     private readonly string _databasePath;
+    private readonly ManualTimeProvider _clock = new(DateTimeOffset.UtcNow);
     private readonly DatabaseConnection _database;
     private readonly AccountRepository _accounts;
     private readonly ProfileAccessRepository _access;
@@ -62,7 +63,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         _identity = new FirstPartyIdentityService(
             new IdentityRepository(_database), _accounts, new ProfileRepository(_database),
             new PasswordHasher<AccountCredential>(), new PasswordHasher<ProfileCredential>(),
-            TimeProvider.System, new FixedPolicy());
+            _clock, new FixedPolicy());
         _externalLogins = new AccountExternalLoginService(new AccountExternalLoginRepository(_database), _accounts);
         _configuration = new ConfigurationDirectoryLoader(Path.Combine(_root, "config"));
         _app = BuildApplication();
@@ -80,14 +81,13 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         }
     }
 
-    // ---- /auth/tuvima/begin ---------------------------------------------------------------------------------------------------------
+    // ---- /auth/tuvima/begin and /auth/tuvima/link/begin -----------------------------------------------------------------------------
 
     [Fact]
     public async Task Begin_ForASignIn_PassesTheRequestOn_WithNoSessionAndNoAccount()
     {
         var response = await InvokeAsync(TuvimaIdSignInRoutes.Begin, new BeginTuvimaIdSignInRequest
         {
-            Purpose = ExternalIdentityTransactionPurposes.SignIn,
             CallbackOrigin = "http://192.168.1.20:5016",
             ReturnPath = "/read",
             EmailCheck = "sam@example.com",
@@ -100,16 +100,35 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         var start = Assert.IsType<TuvimaIdSignInStart>(_signIn.LastStart);
         Assert.Equal("http://192.168.1.20:5016", start.CallbackOrigin);
         Assert.Equal("/read", start.ReturnPath);
+        Assert.Equal(ExternalIdentityTransactionPurposes.SignIn, start.Purpose);
         Assert.Null(start.AccountId);
         Assert.Null(start.SessionId);
     }
 
     [Fact]
-    public async Task Begin_ForALink_WithoutALiveAccountSession_IsRefused_AndNothingIsPushed()
+    public async Task Begin_ForASignIn_NeverMakesALinkTransaction_EvenWhenTheCallerSendsPurposeLink()
     {
-        var response = await InvokeAsync(TuvimaIdSignInRoutes.Begin, new BeginTuvimaIdSignInRequest
+        var world = await WorldAsync();
+        var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+
+        // A hand-written body, as a caller who is not the Dashboard might send it: the old purpose field, and a live session on top.
+        var response = await InvokeJsonAsync(
+            TuvimaIdSignInRoutes.Begin,
+            """{"purpose":"link","callback_origin":"http://192.168.1.20:5016"}""",
+            UserFor(mom.Session));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var start = Assert.IsType<TuvimaIdSignInStart>(_signIn.LastStart);
+        Assert.Equal(ExternalIdentityTransactionPurposes.SignIn, start.Purpose);
+        Assert.Null(start.AccountId);
+        Assert.Null(start.SessionId);
+    }
+
+    [Fact]
+    public async Task BeginLink_WithoutALiveAccountSession_IsRefused_AndNothingIsPushed()
+    {
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.BeginLink, new BeginTuvimaIdSignInRequest
         {
-            Purpose = ExternalIdentityTransactionPurposes.Link,
             CallbackOrigin = "http://192.168.1.20:5016",
         });
 
@@ -118,18 +137,35 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Begin_ForALink_CarriesTheSignedInAccountAndSession()
+    public async Task BeginLink_WithAStaleSignIn_IsRefusedAsConfirmItsYou_AndNothingIsPushed()
+    {
+        var world = await WorldAsync();
+        var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        _clock.Advance(RecentSignIn.Window + TimeSpan.FromMinutes(1));
+
+        var response = await InvokeAsync(
+            TuvimaIdSignInRoutes.BeginLink,
+            new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016" },
+            UserFor(mom.Session));
+
+        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
+        Assert.Null(_signIn.LastStart);
+    }
+
+    [Fact]
+    public async Task BeginLink_CarriesTheSignedInAccountAndSession_AsALink()
     {
         var world = await WorldAsync();
         var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
 
         var response = await InvokeAsync(
-            TuvimaIdSignInRoutes.Begin,
-            new BeginTuvimaIdSignInRequest { Purpose = ExternalIdentityTransactionPurposes.Link, CallbackOrigin = "http://192.168.1.20:5016" },
+            TuvimaIdSignInRoutes.BeginLink,
+            new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016" },
             UserFor(mom.Session));
 
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        Assert.Equal(world.Mom.Id, _signIn.LastStart!.AccountId);
+        Assert.Equal(ExternalIdentityTransactionPurposes.Link, _signIn.LastStart!.Purpose);
+        Assert.Equal(world.Mom.Id, _signIn.LastStart.AccountId);
         Assert.Equal(mom.Session.Id, _signIn.LastStart.SessionId);
     }
 
@@ -469,14 +505,20 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         return document.RootElement.Clone();
     }
 
-    private async Task<(int StatusCode, MemoryStream Body)> InvokeAsync(string pattern, object request, ClaimsPrincipal? user = null)
+    private Task<(int StatusCode, MemoryStream Body)> InvokeAsync(string pattern, object request, ClaimsPrincipal? user = null) =>
+        InvokeBytesAsync(pattern, JsonSerializer.SerializeToUtf8Bytes(request, request.GetType()), user);
+
+    private Task<(int StatusCode, MemoryStream Body)> InvokeJsonAsync(string pattern, string json, ClaimsPrincipal? user = null) =>
+        InvokeBytesAsync(pattern, System.Text.Encoding.UTF8.GetBytes(json), user);
+
+    private async Task<(int StatusCode, MemoryStream Body)> InvokeBytesAsync(string pattern, byte[] json, ClaimsPrincipal? user)
     {
         var endpoint = Assert.Single(((IEndpointRouteBuilder)_app).DataSources
             .SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>(), candidate =>
                 candidate.RoutePattern.RawText == pattern &&
                 candidate.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
-        var requestBody = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(request, request.GetType()));
+        var requestBody = new MemoryStream(json);
         var responseBody = new MemoryStream();
         var context = new DefaultHttpContext
         {
@@ -506,6 +548,15 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     private sealed class RequestBodyDetectionFeature : IHttpRequestBodyDetectionFeature
     {
         public bool CanHaveBody => true;
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset _current = now;
+
+        public override DateTimeOffset GetUtcNow() => _current;
+
+        public void Advance(TimeSpan duration) => _current += duration;
     }
 
     private sealed class FixedPolicy : IAuthenticationPolicyProvider

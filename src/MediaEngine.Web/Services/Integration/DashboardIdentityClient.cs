@@ -836,6 +836,15 @@ public sealed partial class DashboardIdentityClient(
             : null;
     }
 
+    /// <summary>Starts linking Tuvima ID to the signed-in profile, through its own Engine action that always checks the live session and recent sign-in.</summary>
+    public async Task<BeginTuvimaIdSignInResponse?> BeginTuvimaIdLinkAsync(BeginTuvimaIdSignInRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.BeginLink, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
     /// <summary>Finishes a Tuvima ID sign-in from what the callback received. Null means the Engine could not answer.</summary>
     public async Task<CompleteTuvimaIdSignInResponse?> CompleteTuvimaIdSignInAsync(CompleteTuvimaIdSignInRequest request, CancellationToken ct = default)
     {
