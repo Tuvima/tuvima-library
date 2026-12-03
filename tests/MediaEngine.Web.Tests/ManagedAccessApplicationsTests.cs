@@ -932,6 +932,36 @@ public sealed class ManagedAccessApplicationsTests : AsyncBunitContext
         });
     }
 
+    [Fact]
+    public void Wizard_Webhook_AsksForExactlyTheAccessTheChosenEventsNeed_AndShowsItOnReview()
+    {
+        var cut = RenderApplications();
+        ButtonNamed(cut, "New integration").Click();
+        cut.WaitForElement("#wizard-kind").Change("webhook");
+        cut.FindAll(".integration-wizard__section input[type='text']")[0].Input("Chat alerts");
+        cut.FindAll(".integration-wizard__section input[type='text']").Last().Input("https://receiver.example/events");
+        ButtonNamed(cut, "Continue").Click();
+
+        // Only the first event is chosen, so only its read access is asked for.
+        cut.WaitForElement(".integration-wizard__section input[type='checkbox']").Change(true);
+        ButtonNamed(cut, "Continue").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Can subscribe to events", cut.Markup);
+            Assert.Contains("Can read playback sessions", cut.Markup);
+            Assert.DoesNotContain("Can read library changes", cut.Markup);
+        });
+        ButtonNamed(cut, "Create").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Chat alerts was created.", cut.Markup));
+        var created = _handler.Requests.Single(request => request.Method == HttpMethod.Post && request.Path == "/access/applications");
+        var payload = JsonSerializer.Deserialize<CreateApplicationRequest>(created.Body, JsonOptions)!;
+        Assert.Equal(ApplicationTypeDto.Automation, payload.ApplicationType);
+        Assert.False(payload.IsAdministrator);
+        Assert.Equal(["events.subscribe", "library.read", "playback.sessions.read"], payload.PermissionIds);
+    }
+
     private async Task UsePhoneAsync()
     {
         var device = new DeviceContextService(EngineApiClientStub.CreateDefault());
@@ -1124,6 +1154,15 @@ public sealed class ManagedAccessApplicationsTests : AsyncBunitContext
             if (request.Method == HttpMethod.Get && path == "/access/applications/presets")
             {
                 return Json(Presets());
+            }
+
+            if (request.Method == HttpMethod.Get && path.EndsWith("/webhooks/events", StringComparison.Ordinal))
+            {
+                return Json(new[]
+                {
+                    new ApplicationWebhookEventResponse(EventType, ["events.subscribe", "library.read", "playback.sessions.read"]),
+                    new ApplicationWebhookEventResponse("library.item.changed.v1", ["events.subscribe", "library.changes.read", "library.read"]),
+                });
             }
 
             if (request.Method == HttpMethod.Get && path.EndsWith("/webhooks/event-types", StringComparison.Ordinal))
@@ -1360,6 +1399,9 @@ public sealed class ManagedAccessApplicationsTests : AsyncBunitContext
         [
             new("library.read", "Library", "Read library", "Browse catalogued media.", "Low", [ApplicationTypeDto.UserClient, ApplicationTypeDto.Automation], false, "BuiltIn", null, 1, true, null),
             new("progress.write", "Playback", "Write playback progress", "Update playback state.", "Sensitive", [ApplicationTypeDto.UserClient], true, "BuiltIn", null, 2, true, null),
+            new("events.subscribe", "Events", "Can subscribe to events", "Receive events as they happen.", "Low", [ApplicationTypeDto.Automation], false, "BuiltIn", null, 4, true, null),
+            new("playback.sessions.read", "Playback", "Can read playback sessions", "See what is playing.", "Low", [ApplicationTypeDto.Automation], false, "BuiltIn", null, 5, true, null),
+            new("library.changes.read", "Library", "Can read library changes", "See what was added or removed.", "Low", [ApplicationTypeDto.Automation], false, "BuiltIn", null, 6, true, null),
             new("camera.read", "Device", "Unavailable camera access", "Read a device camera.", "High", [ApplicationTypeDto.UserClient], true, "Plugin", "camera", 3, false, "Camera plugin is not installed."),
         ];
 
