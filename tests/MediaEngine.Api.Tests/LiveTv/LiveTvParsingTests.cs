@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Net;
 using System.Text;
-using MediaEngine.Api.Services.LiveTv;
+using MediaEngine.Application.LiveTv;
 using MediaEngine.Storage.LiveTv;
 
 namespace MediaEngine.Api.Tests.LiveTv;

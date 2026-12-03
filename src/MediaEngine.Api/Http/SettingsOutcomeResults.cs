@@ -1,5 +1,6 @@
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.WriteBack;
 
 namespace MediaEngine.Api.Http;

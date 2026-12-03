@@ -1,5 +1,6 @@
 using System.Reflection;
 using MediaEngine.Api.Services.WatchTogether;
+using MediaEngine.Application.WatchTogether;
 using MediaEngine.Contracts.WatchTogether;
 
 namespace MediaEngine.Api.Tests;

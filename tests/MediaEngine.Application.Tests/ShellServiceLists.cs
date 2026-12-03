@@ -15,6 +15,9 @@ internal static class ShellServiceLists
 
     public static List<string> Baseline() => ReadList(BaselinePath);
 
+    /// <summary>Every line of the baseline file as written, comments included (the reason check reads the line above each file).</summary>
+    public static List<string> BaselineRaw() => File.ReadAllLines(BaselinePath).ToList();
+
     // Lines of the second list that end in "/" name a whole folder that is allowed whether or not its files exist yet (built concurrently
     // by another thread, to be moved by the health pass); they never go stale and are not counted. Every other line is one file.
     public static List<string> ExceptionFolders() => ReadList(AddedByOtherThreadsPath).Where(line => line.EndsWith('/')).ToList();
