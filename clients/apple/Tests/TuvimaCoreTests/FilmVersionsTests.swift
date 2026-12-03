@@ -10,7 +10,9 @@ final class FilmVersionsTests: XCTestCase {
         progressPct: Int = 100,
         picture: String? = nil,
         audio: String? = nil,
-        subtitles: String? = nil
+        subtitles: String? = nil,
+        queueState: String? = nil,
+        estimateMinutes: Int? = nil
     ) -> FilmVersion {
         FilmVersion(
             id: "v-\(label)",
@@ -25,7 +27,9 @@ final class FilmVersionsTests: XCTestCase {
             lastUsedAt: nil,
             keepForGood: false,
             removedOnPurpose: false,
-            lastError: nil
+            lastError: nil,
+            queueState: queueState,
+            estimateMinutes: estimateMinutes
         )
     }
 
@@ -60,31 +64,44 @@ final class FilmVersionsTests: XCTestCase {
         XCTAssertNil(parsed.versions[1].picture)
     }
 
+    func testTheFixtureCarriesTheQueueStatesTheEstimatesAndTheHighNumbers() throws {
+        let parsed = try decode(FilmVersions.self, fixture: "film-versions")
+
+        XCTAssertEqual(parsed.versions[0].queueState, "ready")
+        XCTAssertNil(parsed.versions[0].estimateMinutes)
+        XCTAssertEqual(parsed.versions[1].queueState, "preparing")
+        XCTAssertEqual(parsed.versions[1].estimateMinutes, 40)
+        XCTAssertFalse(parsed.highAddsNothing)
+        XCTAssertNil(parsed.highAddsNothingReason)
+        XCTAssertEqual(parsed.highSizeEstimateBytes, 5_368_709_120)
+        XCTAssertEqual(parsed.highTimeEstimateMinutes, 30)
+    }
+
     func testAReadyMobileVersionReadsAsReadyToDownloadWithItsSize() {
-        XCTAssertEqual(FilmVersionWords.stateText(film(version())), "Ready to download \u{00B7} 0.7 GB")
+        XCTAssertEqual(FilmVersionWords.stateText(film(version(queueState: "ready"))), "Ready to download \u{00B7} 0.7 GB")
     }
 
     func testAVersionBeingMadeShowsTheEstimateWhenKnownAndOtherwiseItsPercent() {
-        let preparing = film(version(state: "preparing", sizeBytes: 0, progressPct: 35))
+        func preparing(_ estimate: Int?) -> FilmVersions {
+            film(version(state: "preparing", sizeBytes: 0, progressPct: 35, queueState: "preparing", estimateMinutes: estimate))
+        }
 
-        XCTAssertEqual(
-            FilmVersionWords.stateText(preparing, notes: FilmQueueNotes(estimateMinutes: 40)),
-            "Preparing \u{00B7} about 40 minutes"
-        )
-        XCTAssertEqual(FilmVersionWords.stateText(preparing), "Preparing \u{00B7} 35%")
-        XCTAssertEqual(
-            FilmVersionWords.stateText(preparing, notes: FilmQueueNotes(estimateMinutes: 170)),
-            "Preparing \u{00B7} about 3 hours"
-        )
+        XCTAssertEqual(FilmVersionWords.stateText(preparing(40)), "Preparing \u{00B7} about 40 minutes")
+        XCTAssertEqual(FilmVersionWords.stateText(preparing(nil)), "Preparing \u{00B7} 35%")
+        XCTAssertEqual(FilmVersionWords.stateText(preparing(170)), "Preparing \u{00B7} about 3 hours")
     }
 
-    func testAWaitingVersionIsQueuedForTonightUnlessThePausedFullOrMeasuringNotesSaySo() {
-        let waiting = film(version(state: "waiting", sizeBytes: 0, progressPct: 0))
+    func testAnUnfinishedVersionIsWordedFromItsOwnQueueStateWithNoQueueWideNotes() {
+        func waiting(_ queueState: String?) -> FilmVersions {
+            film(version(state: "waiting", sizeBytes: 0, progressPct: 0, queueState: queueState))
+        }
 
-        XCTAssertEqual(FilmVersionWords.stateText(waiting), "Queued for tonight")
-        XCTAssertEqual(FilmVersionWords.stateText(waiting, notes: FilmQueueNotes(paused: true, storageFull: true)), "Paused")
-        XCTAssertEqual(FilmVersionWords.stateText(waiting, notes: FilmQueueNotes(storageFull: true, measuring: true)), "Not enough space")
-        XCTAssertEqual(FilmVersionWords.stateText(waiting, notes: FilmQueueNotes(measuring: true)), "Checking this computer")
+        XCTAssertEqual(FilmVersionWords.stateText(waiting("queued_for_tonight")), "Waiting for tonight")
+        XCTAssertEqual(FilmVersionWords.stateText(waiting("paused")), "Paused")
+        XCTAssertEqual(FilmVersionWords.stateText(waiting("not_enough_space")), "Not enough space")
+        XCTAssertEqual(FilmVersionWords.stateText(waiting("checking_computer")), "Checking this computer")
+        XCTAssertEqual(FilmVersionWords.stateText(waiting("trying_again")), "Trying again")
+        XCTAssertEqual(FilmVersionWords.stateText(waiting("read_only_folder")), "Not available \u{00B7} folder is read-only")
     }
 
     func testAFailedVersionTriesAgainAndARemovedOneSaysSo() {
@@ -122,19 +139,22 @@ final class FilmVersionsTests: XCTestCase {
             FilmVersionWords.sheet(film(version(), version("high", state: "removed", sizeBytes: 0))).versions.isEmpty
         )
 
+        // High is listed as information only: where it lives and where it plays, never as something to download.
         let both = FilmVersionWords.sheet(film(version(), version("high", sizeBytes: 2_684_354_560)))
         XCTAssertEqual(both.versions.map { $0.name }, ["Mobile", "High"])
-        XCTAssertEqual(both.versions.map { $0.detail }, ["0.7 GB", "2.5 GB"])
+        XCTAssertEqual(
+            both.versions.map { $0.detail },
+            ["0.7 GB", "2.5 GB \u{00B7} also on your computer, only plays on your home network"]
+        )
 
+        // A High version still being made does not exist yet, so the sheet does not list it.
         let highPreparing = FilmVersionWords.sheet(film(version(), version("high", state: "preparing", sizeBytes: 0, progressPct: 35)))
-        XCTAssertEqual(highPreparing.versions[1].detail, "Preparing \u{00B7} 35%")
+        XCTAssertTrue(highPreparing.versions.isEmpty)
     }
 
-    func testADownloadAsksForTheMobileKeyAndNeverTheRetiredQualityKeys() {
-        XCTAssertEqual(FilmVersionWords.profileKey(for: nil), "mobile")
-        XCTAssertEqual(FilmVersionWords.profileKey(for: "mobile"), "mobile")
-        XCTAssertEqual(FilmVersionWords.profileKey(for: "high"), "high")
-        XCTAssertFalse(FilmVersionWords.profileKey(for: "small").hasPrefix("mobile-"))
+    func testADeviceDownloadOfAFilmAlwaysAsksForTheMobileKeyEvenWhenHighExists() {
+        XCTAssertEqual(FilmVersionWords.downloadProfileKey, "mobile")
+        XCTAssertFalse(FilmVersionWords.downloadProfileKey.hasPrefix("mobile-"))
     }
 
     func testSizesReadInGigabytesFromAboutOneHundredMegabytesAndInMegabytesBelow() {

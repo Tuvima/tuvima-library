@@ -8,6 +8,8 @@
       "state": "ready",
       "size_bytes": 734003200,
       "progress_pct": 100,
+      "queue_state": "ready",
+      "estimate_minutes": null,
       "picture": "480p",
       "audio": "One English stereo track",
       "subtitles": "subtitles",
@@ -23,6 +25,8 @@
       "state": "preparing",
       "size_bytes": 0,
       "progress_pct": 35,
+      "queue_state": "preparing",
+      "estimate_minutes": 40,
       "picture": null,
       "audio": null,
       "subtitles": null,
@@ -33,5 +37,9 @@
       "last_error": null
     }
   ],
-  "read_only_reason": null
+  "read_only_reason": null,
+  "high_adds_nothing": false,
+  "high_adds_nothing_reason": null,
+  "high_size_estimate_bytes": 5368709120,
+  "high_time_estimate_minutes": 30
 }
