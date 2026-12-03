@@ -62,6 +62,29 @@ public static class MobileVersionEndpoints
         .Produces<MobileVersionStatusDto>(StatusCodes.Status200OK)
         .RequireEffectiveAdministrator();
 
+        group.MapPost("/run-now", async ([FromServices] MobileVersionStatusService service, CancellationToken ct) =>
+            (await service.RunNowAsync(ct).ConfigureAwait(false)).ToResult())
+        .WithName("RunMobileVersionsNow")
+        .WithSummary("Starts the waiting automatic work now, outside the active hours, until a pause is set or the work is done.")
+        .Produces<MobileVersionStatusDto>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .RequireEffectiveAdministrator();
+
+        group.MapPost("/estimate", async (MobileVersionEstimateRequest request, [FromServices] MobileVersionStatusService service, CancellationToken ct) =>
+            (await service.EstimateAsync(request, ct).ConfigureAwait(false)).ToResult())
+        .WithName("EstimateMobileVersionRule")
+        .WithSummary("Says what a High rule would make before it is saved: matching films, room needed and time at the measured speed.")
+        .Produces<MobileVersionEstimateDto>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .RequireEffectiveAdministrator();
+
+        group.MapPost("/keep-all", async ([FromServices] MobileVersionStatusService service, CancellationToken ct) =>
+            Results.Ok(await service.KeepAllAsync(ct).ConfigureAwait(false)))
+        .WithName("KeepAllPlannedMobileVersions")
+        .WithSummary("Keeps every extra version that clean-up has planned to remove, as if each had been used today.")
+        .Produces<MobileVersionStatusDto>(StatusCodes.Status200OK)
+        .RequireEffectiveAdministrator();
+
         group.MapPost("/measure", async ([FromServices] MobileVersionStatusService service, CancellationToken ct) =>
             Results.Accepted(uri: null, value: await service.RequestMeasurementAsync(ct).ConfigureAwait(false)))
         .WithName("MeasureMobileVersionSpeed")
@@ -103,6 +126,23 @@ public static class MobileVersionEndpoints
             (await service.RemoveAsync(workId, request, ct).ConfigureAwait(false)).ToResult())
         .WithName("RemoveFilmVersion")
         .WithSummary("Removes one version of a film; rules do not make it again.")
+        .Produces<FilmVersionsDto>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .RequireEditAccess();
+
+        group.MapPost("/cancel", async (Guid workId, CancelFilmVersionRequest request, [FromServices] MobileVersionStatusService service, CancellationToken ct) =>
+            (await service.CancelAsync(workId, request, ct).ConfigureAwait(false)).ToResult())
+        .WithName("CancelFilmVersion")
+        .WithSummary("Stops the copy being made for one film (or takes it off the queue); it is not made again until a person asks.")
+        .Produces<FilmVersionsDto>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .RequireEditAccess();
+
+        group.MapPost("/keep-for-now", async (Guid workId, KeepFilmVersionForNowRequest request, [FromServices] MobileVersionStatusService service, CancellationToken ct) =>
+            (await service.KeepForNowAsync(workId, request, ct).ConfigureAwait(false)).ToResult())
+        .WithName("KeepFilmVersionForNow")
+        .WithSummary("The clean-up warning's Keep: the version counts as used today, so it is left for the whole unused period again.")
         .Produces<FilmVersionsDto>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireEditAccess();

@@ -495,7 +495,8 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────
 
     private MobileVersionStatusService Service() =>
-        new(_store, _versions, _runner, _runner, _configuration, _folders, _clock, new NobodyBusy());
+        new(_store, _versions, _runner, _runner, _configuration, _folders, _clock, new NobodyBusy(), new StubKnownDevices(),
+            new HighVersionRuleMatcher(_database, new EmptyProfiles(), _clock), new SpyJobControl(), new MobileVersionCleanupReader(_versions, _configuration));
 
     private static MediaVersionRow Row(Guid assetId, string label, string state) => new(
         Guid.NewGuid(), assetId, label, state, null, 0, 0, null, null, null, null, Now, null, null, false, false, null, null, 0);
@@ -570,6 +571,12 @@ public sealed class MobileVersionStatusServiceTests : IDisposable
         public bool IsIngesting => false;
 
         public int RunningCount => 0;
+
+        public bool RunNowActive => false;
+
+        public void SetRunNow(bool active)
+        {
+        }
     }
 
     private sealed class TestClock(DateTimeOffset start) : TimeProvider

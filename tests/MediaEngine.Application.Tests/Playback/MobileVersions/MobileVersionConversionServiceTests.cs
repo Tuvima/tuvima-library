@@ -589,6 +589,100 @@ public sealed class MobileVersionConversionServiceTests : IDisposable
         Assert.Equal(("paused", "Paused: someone is watching"), (status.State, status.StateText));
     }
 
+    // ── The High version, Run now and Cancel (WP9) ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task AWaitingHighVersion_IsConvertedAtHighQuality_AndWrittenBesideTheFilmAsTitleYearHigh()
+    {
+        var film = SeedFilm(name: "Heat (1995)", seconds: 100);
+        MeasuredHigh();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.High, MediaVersionStates.Waiting));
+
+        var service = Service();
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        var expected = Path.Combine(_root, "films", "Heat (1995) - High.mp4");
+        Assert.True(File.Exists(expected));
+        var row = (await _versions.GetAsync(film.AssetId, MediaVersionLabels.High))!;
+        Assert.Equal((MediaVersionStates.Ready, expected), (row.State, row.Path));
+        Assert.Contains("1080", row.PictureSummary, StringComparison.Ordinal);
+        Assert.Null(await _versions.GetAsync(film.AssetId, MediaVersionLabels.Mobile));
+    }
+
+    [Fact]
+    public async Task RunNow_ConvertsWaitingFilmsOutsideTheActiveHours_AndEndsByItselfWhenTheQueueIsEmpty()
+    {
+        var film = SeedFilm(seconds: 100);
+        Measured();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting));
+        _clock.Set(Daytime);
+        var service = Service();
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+        Assert.Equal(0, _ffmpeg.RunCount);
+
+        _activity.SetRunNow(true);
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+        Assert.Equal(MediaVersionStates.Ready, (await _versions.GetAsync(film.AssetId, "mobile"))!.State);
+        Assert.True(_activity.RunNowActive);
+
+        await service.TickAsync(CancellationToken.None);
+        Assert.False(_activity.RunNowActive);
+    }
+
+    [Fact]
+    public async Task RunNow_DoesNotOverridePause()
+    {
+        var film = SeedFilm(seconds: 100);
+        Measured();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting));
+        await _store.SaveAsync(new MobileVersionSettings { PausedUntil = MobileVersionSettings.PausedUntilResumed }, CancellationToken.None);
+        _activity.SetRunNow(true);
+
+        var service = Service();
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        Assert.Equal(0, _ffmpeg.RunCount);
+        Assert.False(_activity.RunNowActive);
+    }
+
+    [Fact]
+    public async Task CancellingACopyThatIsBeingMade_StopsItAtOnce_RemovesItsPieces_AndItIsNotMadeAgainByTheQueue()
+    {
+        var film = SeedFilm(seconds: 100);
+        Measured();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting));
+        var service = Service();
+        _ffmpeg.OnPiece = start =>
+        {
+            if (start == 20)
+            {
+                Assert.True(service.CancelRunning(film.AssetId, MediaVersionLabels.Mobile));
+            }
+        };
+
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+        _ffmpeg.OnPiece = null;
+        var runs = _ffmpeg.RunCount;
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        var row = (await _versions.GetAsync(film.AssetId, MediaVersionLabels.Mobile))!;
+        Assert.Equal((MediaVersionStates.Removed, true), (row.State, row.RemovedOnPurpose));
+        Assert.True(_ffmpeg.PieceStarts.Count < 5);
+        Assert.Equal(runs, _ffmpeg.RunCount);
+        Assert.False(File.Exists(Path.Combine(_root, "films", Path.GetFileNameWithoutExtension(film.Path) + " - Mobile.mp4")));
+        Assert.False(Directory.Exists(Path.Combine(_root, ".data", "mobile-version-pieces", film.AssetId.ToString("N"))));
+    }
+
+    [Fact]
+    public void CancellingACopyThatIsNotRunning_ChangesNothing() =>
+        Assert.False(Service().CancelRunning(Guid.NewGuid(), MediaVersionLabels.High));
+
     // ── A real video tool ───────────────────────────────────────────────────────────────────────
 
     [RealFfmpegFact]
@@ -632,6 +726,46 @@ public sealed class MobileVersionConversionServiceTests : IDisposable
         Assert.Empty(Directory.GetFiles(Path.Combine(_root, "films"), "*.partial"));
     }
 
+    [RealFfmpegFact]
+    public async Task AThirtySecondFilmConvertedAtHighQuality_IsOnePlayableFile_OfTheHighSizeRange()
+    {
+        var real = RealFfmpeg.Find()!;
+        var source = Path.Combine(_root, "films", "High Film (2020).mkv");
+        var (madeExit, _, madeError) = await real.RunAsync(
+            "-v error -y -f lavfi -i testsrc2=s=1920x1080:d=30:r=24 -f lavfi -i sine=frequency=440:duration=30 " +
+            $"-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac \"{source}\"");
+        Assert.True(madeExit == 0 && File.Exists(source), "Could not make the sample film: " + madeError);
+        var film = SeedFilmFile(source, presentedAt: Daytime);
+        MeasuredHigh();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.High, MediaVersionStates.Waiting));
+
+        var service = new MobileVersionConversionService(
+            _versions, _store, _readiness, _readiness, _assets, real, _configuration, Policy(), new FixedLanguages(), _activity, _clock,
+            NullLogger<MobileVersionConversionService>.Instance, new NoProfiles(), _registry, _slots)
+        {
+            PieceLength = TimeSpan.FromSeconds(20),
+        };
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        var copy = Path.Combine(_root, "films", "High Film (2020) - High.mp4");
+        var row = (await _versions.GetAsync(film.AssetId, MediaVersionLabels.High))!;
+        Assert.True(row.State == MediaVersionStates.Ready, "The copy was not made: " + row.State + " " + row.LastError);
+        Assert.True(File.Exists(copy));
+        Assert.Equal(new FileInfo(copy).Length, row.SizeBytes);
+        // 30 seconds of 1080p at the High bitrates is a few megabytes; far from empty and far from the size of the source.
+        Assert.InRange(row.SizeBytes, 100_000, 90_000_000);
+
+        var facts = await real.ProbeAsync(copy);
+        Assert.NotNull(facts);
+        Assert.InRange(facts.Duration.TotalSeconds, 28, 32);
+        var (_, _, streams) = await real.RunAsync($"-hide_banner -i \"{copy}\""); // ffmpeg without an output exits non-zero but still lists the streams
+        Assert.Matches(@"Video:.*\b\d{3,4}x1080\b", streams);
+        var (playExit, _, playError) = await real.RunAsync($"-v error -i \"{copy}\" -f null -");
+        Assert.True(playExit == 0 && string.IsNullOrWhiteSpace(playError), "The copy does not play cleanly: " + playError);
+        Assert.Empty(Directory.GetFiles(Path.Combine(_root, "films"), "*.partial"));
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────
 
     private MobileVersionConversionService Service() => new(
@@ -642,16 +776,26 @@ public sealed class MobileVersionConversionServiceTests : IDisposable
         RetryAfter = TimeSpan.Zero,
     };
 
-    private MobileVersionQueueingService Queueing() => new(_versions, _store, Policy(), _clock, NullLogger<MobileVersionQueueingService>.Instance);
+    private MobileVersionQueueingService Queueing() => new(
+        _versions, _store, Policy(), new HighVersionRuleMatcher(_database, new EmptyProfiles(), _clock), new StubKnownDevices(), _clock,
+        NullLogger<MobileVersionQueueingService>.Instance);
 
     private MobileVersionFileAttacher Attacher() => new(_versions, _ffmpeg, Policy(), _clock, NullLogger<MobileVersionFileAttacher>.Instance);
 
     private MobileVersionFolderPolicy Policy() => new(_folders, _configuration);
 
     private MobileVersionStatusService StatusService() =>
-        new(_store, _versions, _readiness, _readiness, _configuration, _folders, _clock, _activity);
+        new(_store, _versions, _readiness, _readiness, _configuration, _folders, _clock, _activity, new StubKnownDevices(),
+            new HighVersionRuleMatcher(_database, new EmptyProfiles(), _clock), new SpyJobControl(), new MobileVersionCleanupReader(_versions, _configuration));
 
     private void Measured() => _measurements.SaveAsync(new ConversionSpeedMeasurementRow("box", "libx264", MediaVersionLabels.Mobile, 1.5, InWindow)).GetAwaiter().GetResult();
+
+    // Both qualities are measured together (Mobile is what lets automatic work start at all).
+    private void MeasuredHigh()
+    {
+        Measured();
+        _measurements.SaveAsync(new ConversionSpeedMeasurementRow("box", "libx264", MediaVersionLabels.High, 1.5, InWindow)).GetAwaiter().GetResult();
+    }
 
     private static MediaVersionRow Row(Guid assetId, string label, string state) => new(
         Guid.NewGuid(), assetId, label, state, null, 0, 0, null, null, null, null, InWindow, null, null, false, false, null, null, 0);
