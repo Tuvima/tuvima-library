@@ -101,6 +101,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapNotificationEndpoints();
         app.MapSmallExtrasEndpoints();
         app.MapTuvimaIdEndpoints();
+        app.MapTuvimaIdSignInEndpoints();
         app.MapPlayerConvenienceEndpoints();
         app.MapMusicRadioEndpoints();
         app.MapMobileVersionEndpoints();
