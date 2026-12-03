@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Events;
 using MediaEngine.Domain.Models;

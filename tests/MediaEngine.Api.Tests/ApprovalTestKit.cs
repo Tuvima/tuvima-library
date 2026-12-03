@@ -1,5 +1,5 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Approvals;
+using MediaEngine.Application.Approvals;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;

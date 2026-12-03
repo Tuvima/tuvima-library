@@ -1,6 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Progress;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Storage;

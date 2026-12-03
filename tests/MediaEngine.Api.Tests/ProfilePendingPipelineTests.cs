@@ -6,6 +6,7 @@ using System.Text.Json;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Profiles;
 using MediaEngine.Domain.Authorization;

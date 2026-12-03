@@ -1,0 +1,317 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Settings
+@implements IDisposable
+@inject IEngineApiClient Api
+@inject ILogger<EditorVersionsTool> Logger
+@inject IStringLocalizer<SharedStrings> L
+
+@* The Versions tab of the universal editor for a film (mobile versions spec section 6c, mock screen 8): the Mobile version first, then the extra versions,
+   each with its size, state and when it was last used, and the buttons that act at once (Make now, Pause all, Make again, Remove, Keep for good, Add a
+   version). Nothing here is staged: the buttons are not part of Save changes or Review changes, and the footer's Save changes does not wait for them.
+   It reads again while a version is being made, so the percentage moves. *@
+<div class="@(Phone ? "ev ev--phone tl-editor-touch" : "ev")" data-phone="@(Phone ? "true" : null)" data-testid="editor-versions">
+    @if (_loading)
+    {
+        <EditorPanelBusy Label="@L["MobileVersions_LoadingFilm"].Value" />
+    }
+    else if (_film is null)
+    {
+        <div class="ev__empty" role="alert" data-testid="editor-versions-unavailable">
+            <span>@(_error ?? "Mobile versions are not available for this film just now.")</span>
+            <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" OnClick="RetryAsync" Label="@L["MobileVersions_TryAgain"].Value" />
+        </div>
+    }
+    else
+    {
+        <p class="ev__intro">@L["MobileVersions_VersionsIntro"]</p>
+
+        @if (!string.IsNullOrWhiteSpace(_film.ReadOnlyReason))
+        {
+            <AppAlert Tone="AppUiTone.Warning" Dense="true" data-testid="editor-versions-readonly">@($"Not available · {_film.ReadOnlyReason}")</AppAlert>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <AppAlert Tone="AppUiTone.Error" Dense="true" data-testid="editor-versions-error">@_error</AppAlert>
+        }
+
+        <div class="ev__list" role="list">
+            @foreach (var version in Rows)
+            {
+                var isMobile = version.Label == MobileVersionWire.LabelMobile;
+                <section class="ev__row" role="listitem" data-testid="editor-version-row" data-version="@version.Label" data-state="@version.State">
+                    <div class="ev__head">
+                        <h3 class="ev__name">@MobileVersionWords.LabelText(version.Label)</h3>
+                        <span class="ev__chip" data-state="@version.State" data-testid="editor-version-state">@(version.Id == Guid.Empty ? "Not made yet" : MobileVersionWords.StateChip(version))</span>
+                    </div>
+                    @if (MobileVersionWords.VersionLine(version) is { Length: > 0 } line)
+                    {
+                        <p class="ev__line" data-testid="editor-version-line">@line</p>
+                    }
+                    else if (isMobile)
+                    {
+                        <p class="ev__line">@L["MobileVersions_MobileLine"]</p>
+                    }
+
+                    @if (version.State == MobileVersionWire.StatePreparing)
+                    {
+                        <AppProgressBar Value="@Math.Clamp(version.ProgressPct, 0, 100)" Label="@($"{MobileVersionWords.LabelText(version.Label)} version progress")" />
+                    }
+
+                    @if (Editable)
+                    {
+                        <div class="ev__actions">
+                            @if (version.State is MobileVersionWire.StateWaiting)
+                            {
+                                <AppButton Label="@L["MobileVersions_MakeNow"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" Loading="@IsBusy(version, "make")"
+                                           OnClick="@(() => MakeAsync(version, "make"))" data-testid="editor-version-make-now" />
+                            }
+                            @if (version.State is MobileVersionWire.StateWaiting or MobileVersionWire.StatePreparing)
+                            {
+                                <AppButton Label="@L["MobileVersions_CancelVersion"].Value" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" Loading="@IsBusy(version, "cancel")"
+                                           OnClick="@(() => CancelAsync(version))" data-testid="editor-version-cancel" />
+                            }
+                            @if (version.State is MobileVersionWire.StateWaiting or MobileVersionWire.StatePreparing && !Paused)
+                            {
+                                <AppButton Label="@L["MobileVersions_PauseAll"].Value" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" Loading="@IsBusy(version, "pause")"
+                                           OnClick="@(() => PauseAsync(version))" data-testid="editor-version-pause" />
+                            }
+                            @if (version.State is MobileVersionWire.StateWaiting or MobileVersionWire.StatePreparing && Paused)
+                            {
+                                <AppButton Label="@L["MobileVersions_Resume"].Value" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" Loading="@IsBusy(version, "resume")"
+                                           OnClick="@(() => ResumeAsync(version))" data-testid="editor-version-resume" />
+                            }
+                            @if (version.State is MobileVersionWire.StateReady or MobileVersionWire.StateFailed or MobileVersionWire.StateRemoved)
+                            {
+                                <AppButton Label="@L["MobileVersions_MakeAgain"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Outlined" Loading="@IsBusy(version, "make")"
+                                           OnClick="@(() => MakeAsync(version, "make"))" data-testid="editor-version-make-again" />
+                            }
+                            @if (version.State is MobileVersionWire.StateReady or MobileVersionWire.StateFailed)
+                            {
+                                <AppButton Label="@L["MobileVersions_Remove"].Value" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Error" Loading="@IsBusy(version, "remove")"
+                                           OnClick="@(() => RemoveAsync(version))" data-testid="editor-version-remove" />
+                            }
+                            @if (!isMobile && version.State == MobileVersionWire.StateReady)
+                            {
+                                <span class="ev__keep" data-testid="editor-version-keep">
+                                    <AppSwitchRow Value="@version.KeepForGood" ValueChanged="@(keep => KeepAsync(version, keep))" AriaLabel="@L["MobileVersions_KeepThisVersionAria"].Value" />
+                                    <span>@L["MobileVersions_KeepForGood"]</span>
+                                </span>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+
+        @if (Editable && ShowAddHigh)
+        {
+            <section class="ev__add" data-testid="editor-version-add">
+                <div>
+                    <h3 class="ev__name">@L["MobileVersions_AddAVersion"]</h3>
+                    <p class="ev__line">@L["MobileVersions_AddHighHelper"]</p>
+                    @if (MobileVersionWords.HighEstimateLine(_film!) is { Length: > 0 } estimate)
+                    {
+                        <p class="ev__line" data-testid="editor-version-add-high-estimate">@estimate</p>
+                    }
+                </div>
+                <AppButton Label="@L["MobileVersions_AddHigh"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Outlined" Loading="@(_busy == "add:high")"
+                           OnClick="AddHighAsync" data-testid="editor-version-add-high" />
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(4);
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private FilmVersionsDto? _film;
+    private MobileVersionStatusDto? _status;
+    private Guid _loadedFor;
+    private bool _loading = true;
+    private string? _error;
+    private string? _busy;
+    private PeriodicTimer? _timer;
+
+    /// <summary>The film being edited.</summary>
+    [Parameter, EditorRequired] public Guid EntityId { get; set; }
+
+    /// <summary>True in the phone's full-screen sheet: the same tab with 44 px buttons stacked in one column.</summary>
+    [Parameter] public bool Phone { get; set; }
+
+    /// <summary>False when the person may look but not change (the buttons are then left out).</summary>
+    [Parameter] public bool CanEdit { get; set; } = true;
+
+    private bool Editable => CanEdit && string.IsNullOrWhiteSpace(_film?.ReadOnlyReason);
+
+    private bool Paused => _status is { State: "paused" } || _status is { PausedUntilResumed: true } || _status?.PausedUntil is { } until && until > DateTimeOffset.UtcNow;
+
+    // Mobile first, then the extras; a film with no Mobile row yet still shows its (empty) Mobile row so the person sees what will be made.
+    private IReadOnlyList<FilmVersionDto> Rows
+    {
+        get
+        {
+            var rows = (_film?.Versions ?? []).OrderBy(version => version.Label == MobileVersionWire.LabelMobile ? 0 : 1).ThenBy(version => version.Label, StringComparer.Ordinal).ToList();
+            if (rows.All(version => version.Label != MobileVersionWire.LabelMobile))
+            {
+                rows.Insert(0, new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = MobileVersionWire.StateWaiting });
+            }
+
+            return rows;
+        }
+    }
+
+    // High can be added when the film has no High row at all; a removed or failed High is made again from its own row.
+    // It is hidden when High would add nothing (the film is already 1080p or lower and plays everywhere).
+    private bool ShowAddHigh => _film is { HighAddsNothing: false } && _film.Versions.All(version => version.Label != MobileVersionWire.LabelHigh);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == EntityId)
+        {
+            return;
+        }
+
+        _loadedFor = EntityId;
+        await LoadAsync(showBusy: true);
+        if (_timer is null)
+        {
+            _timer = new PeriodicTimer(RefreshEvery);
+            _ = TickAsync(_timer);
+        }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _timer?.Dispose();
+        _lifetime.Dispose();
+    }
+
+    private bool IsBusy(FilmVersionDto version, string action) => _busy == $"{action}:{version.Label}";
+
+    private async Task LoadAsync(bool showBusy)
+    {
+        if (EntityId == Guid.Empty)
+        {
+            _loading = false;
+            return;
+        }
+
+        _loading = showBusy;
+        _error = null;
+        try
+        {
+            _film = await Api.GetFilmVersionsAsync(EntityId, _lifetime.Token);
+            // Best effort: only an administrator can read the overall status; without it "Pause all" is simply offered.
+            _status = await Api.GetMobileVersionStatusAsync(_lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Left the tab mid-read.
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "A film's mobile versions could not be read");
+            _error = L["MobileVersions_CouldNotBeReadFilm"].Value;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RetryAsync() => await LoadAsync(showBusy: true);
+
+    private async Task TickAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_lifetime.Token))
+            {
+                if (_film is { Versions.Count: > 0 } film && film.Versions.Any(version => version.State is MobileVersionWire.StatePreparing or MobileVersionWire.StateWaiting) && _busy is null)
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await LoadAsync(showBusy: false);
+                        StateHasChanged();
+                    });
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The tab was closed; nothing more to refresh.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The circuit ended while a refresh was waiting.
+        }
+    }
+
+    private async Task RunAsync(string busy, Func<Task<FilmVersionsDto?>> action, string failure)
+    {
+        _busy = busy;
+        _error = null;
+        try
+        {
+            var film = await action();
+            if (film is null)
+            {
+                _error = failure;
+            }
+            else
+            {
+                _film = film;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "A mobile version action failed");
+            _error = failure;
+        }
+        finally
+        {
+            _busy = null;
+        }
+    }
+
+    private Task MakeAsync(FilmVersionDto version, string action) =>
+        RunAsync($"{action}:{version.Label}", () => Api.MakeFilmVersionNowAsync(EntityId, version.Label, _lifetime.Token), "That version could not be started. Try again.");
+
+    private Task AddHighAsync() =>
+        RunAsync("add:high", () => Api.AddFilmVersionAsync(EntityId, MobileVersionWire.LabelHigh, _lifetime.Token), "The High version could not be added. Try again.");
+
+    private Task CancelAsync(FilmVersionDto version) =>
+        RunAsync($"cancel:{version.Label}", () => Api.CancelFilmVersionAsync(EntityId, version.Label, _lifetime.Token), "That version could not be cancelled. Try again.");
+
+    private Task RemoveAsync(FilmVersionDto version) =>
+        RunAsync($"remove:{version.Label}", () => Api.RemoveFilmVersionAsync(EntityId, version.Label, _lifetime.Token), "That version could not be removed. Try again.");
+
+    private Task KeepAsync(FilmVersionDto version, bool keep) =>
+        RunAsync($"keep:{version.Label}", () => Api.KeepFilmVersionAsync(EntityId, version.Label, keep, _lifetime.Token), "That change could not be saved. Try again.");
+
+    // The Engine pauses every conversion at once (there is no pause for one film): the button says so.
+    private async Task PauseAsync(FilmVersionDto version)
+    {
+        await RunAsync($"pause:{version.Label}", async () =>
+        {
+            var status = await Api.PauseMobileVersionsAsync(new MobileVersionPauseRequest { UntilResumed = true }, _lifetime.Token);
+            _status = status ?? _status;
+            return status is null ? null : _film;
+        }, "Mobile versions could not be paused. Try again.");
+    }
+
+    private async Task ResumeAsync(FilmVersionDto version)
+    {
+        await RunAsync($"resume:{version.Label}", async () =>
+        {
+            var status = await Api.ResumeMobileVersionsAsync(_lifetime.Token);
+            _status = status ?? _status;
+            return status is null ? null : _film;
+        }, "Mobile versions could not be resumed. Try again.");
+    }
+}

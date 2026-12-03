@@ -33,7 +33,8 @@ public sealed class CompanionEndpointRouteTests
     public void TheContextAction_IsAReadOnQueueRead_AndTakesTheProfileFromTheCallersClaims()
     {
         var endpointSource = File.ReadAllText(GetRepoFilePath("src/MediaEngine.Api/Endpoints/CompanionEndpoints.cs"));
-        var readServices = File.ReadAllText(GetRepoFilePath("src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs"));
+        var readServices = File.ReadAllText(GetRepoFilePath("src/MediaEngine.Api/DependencyInjection/ApiReadServiceCollectionExtensions.cs"))
+            + File.ReadAllText(GetRepoFilePath("src/MediaEngine.Application/DependencyInjection/TuvimaReadServiceCollectionExtensions.cs"));
 
         AssertRoute(endpointSource, "group.MapGet(\"/context\"", "ClientApiScopes.QueueRead");
         var start = endpointSource.IndexOf("group.MapGet(\"/context\"", StringComparison.Ordinal);

@@ -22,7 +22,7 @@ public sealed class QueryTextAllowListGuardrailTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline);
 
     // The number of files that waited to move when the list was recorded (the ratchet: it is only ever lowered).
-    private const int WaitingToMoveCeiling = 26;
+    private const int WaitingToMoveCeiling = 0;
 
     // The ceiling recorded when group 1 (ReadServices) moved. The ceiling may be lowered as groups move, never raised above this.
     private const int CeilingAfterGroup1 = 55;
@@ -32,6 +32,27 @@ public sealed class QueryTextAllowListGuardrailTests
 
     // The ceiling recorded when group 3 (Display) moved.
     private const int CeilingAfterGroup3 = 31;
+
+    // The ceiling recorded when group 4 (EditSession) moved.
+    private const int CeilingAfterGroup4 = 26;
+
+    // The ceiling recorded when group 5 (Playback) moved.
+    private const int CeilingAfterGroup5 = 22;
+
+    // The ceiling recorded when group 6 (View) moved.
+    private const int CeilingAfterGroup6 = 18;
+
+    // The ceiling recorded when group 7 (Security) moved.
+    private const int CeilingAfterGroup7 = 15;
+
+    // The ceiling recorded when group 8 (Matching) moved.
+    private const int CeilingAfterGroup8 = 12;
+
+    // The ceiling recorded when group 9 (Reading) moved.
+    private const int CeilingAfterGroup9 = 10;
+
+    // The ceiling recorded when group 10 (the first five loose Services files) moved.
+    private const int CeilingAfterGroup10 = 5;
 
     // Permanent exceptions: developer support only (Development-only tools and the ingestion baseline tool). Each says why it may hold query text.
     private static readonly Dictionary<string, string> DeveloperSupport = new(StringComparer.Ordinal)
@@ -50,42 +71,10 @@ public sealed class QueryTextAllowListGuardrailTests
     };
 
     // Files that still hold query text and are waiting to move into read blueprints in the data store module (WP18). The list only gets
-    // shorter: a file leaves it when its query text has moved. The value names the group the file belongs to; groups move one at a time,
-    // largest first.
+    // shorter: a file leaves it when its query text has moved. It is empty now (group 11 moved the last five); the ceiling is 0, so no
+    // file can be added again. The value would name the group the file belongs to.
     private static readonly Dictionary<string, string> WaitingToMove = new(StringComparer.Ordinal)
     {
-        // Services (top level) (10)
-        ["src/MediaEngine.Api/Services/ArtworkAssetService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/ArtworkWritebackService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/AssetExportService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/EnrichmentRefreshScheduleService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/LibraryReconciliationService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/MissingUniverseSweepService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/MusicAlbumManifestHostedService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/MusicBrainzEnrichmentHostedService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/RejectedFileCleanupService.cs"] = "Services (top level)",
-        ["src/MediaEngine.Api/Services/StorageMaintenanceService.cs"] = "Services (top level)",
-        // Security (3)
-        ["src/MediaEngine.Api/Security/AccountPasskeyStore.cs"] = "Security",
-        ["src/MediaEngine.Api/Security/AuthorizedDisplayProjectionReadService.cs"] = "Security",
-        ["src/MediaEngine.Api/Security/CatalogueResourceAuthorization.cs"] = "Security",
-        // Playback (4)
-        ["src/MediaEngine.Api/Services/Playback/AudiobookChapterNamingService.cs"] = "Playback",
-        ["src/MediaEngine.Api/Services/Playback/PlaybackCapabilitiesService.cs"] = "Playback",
-        ["src/MediaEngine.Api/Services/Playback/PlayerService.cs"] = "Playback",
-        ["src/MediaEngine.Api/Services/Playback/UserPlaybackSettingsService.cs"] = "Playback",
-        // View (4)
-        ["src/MediaEngine.Api/Services/View/ViewOtherPeopleService.cs"] = "View",
-        ["src/MediaEngine.Api/Services/View/ViewPersistenceAdapters.cs"] = "View",
-        ["src/MediaEngine.Api/Services/View/ViewSharedContributionService.cs"] = "View",
-        ["src/MediaEngine.Api/Services/View/ViewSharedTransferService.cs"] = "View",
-        // Matching (3)
-        ["src/MediaEngine.Api/Services/Matching/EpisodeStillReviewReadService.cs"] = "Matching",
-        ["src/MediaEngine.Api/Services/Matching/PairingAssetReadService.cs"] = "Matching",
-        ["src/MediaEngine.Api/Services/Matching/TvPairingLocalTargetReadService.cs"] = "Matching",
-        // Reading (2)
-        ["src/MediaEngine.Api/Services/Reading/ReaderNextIssueService.cs"] = "Reading",
-        ["src/MediaEngine.Api/Services/Reading/ReaderTitleService.cs"] = "Reading",
     };
 
     [Fact]
@@ -128,8 +117,12 @@ public sealed class QueryTextAllowListGuardrailTests
     public void TheCeilingOnlyGoesDown()
     {
         Assert.True(
-            WaitingToMoveCeiling <= CeilingAfterGroup3 && CeilingAfterGroup3 <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
-            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2 and {CeilingAfterGroup3} after group 3 and may only be lowered.");
+            WaitingToMoveCeiling <= CeilingAfterGroup10 && CeilingAfterGroup10 <= CeilingAfterGroup9 && CeilingAfterGroup9 <= CeilingAfterGroup8 && CeilingAfterGroup8 <= CeilingAfterGroup7 && CeilingAfterGroup7 <= CeilingAfterGroup6
+                && CeilingAfterGroup6 <= CeilingAfterGroup5
+                && CeilingAfterGroup5 <= CeilingAfterGroup4
+                && CeilingAfterGroup4 <= CeilingAfterGroup3
+                && CeilingAfterGroup3 <= CeilingAfterGroup2 && CeilingAfterGroup2 <= CeilingAfterGroup1,
+            $"The ceiling is {WaitingToMoveCeiling}; it was {CeilingAfterGroup1} after group 1, {CeilingAfterGroup2} after group 2, {CeilingAfterGroup3} after group 3 and {CeilingAfterGroup4} after group 4, {CeilingAfterGroup5} after group 5, {CeilingAfterGroup6} after group 6, {CeilingAfterGroup7} after group 7 and {CeilingAfterGroup8} after group 8, {CeilingAfterGroup9} after group 9, {CeilingAfterGroup10} after group 10 and may only be lowered.");
     }
 
     [Theory]
@@ -169,7 +162,8 @@ public sealed class QueryTextAllowListGuardrailTests
     public void ReadServicesHoldNoQueryText()
     {
         var holding = FilesHoldingQueryText()
-            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/ReadServices/", StringComparison.Ordinal))
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/ReadServices/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/ReadServices/", StringComparison.Ordinal))
             .ToList();
 
         Assert.True(holding.Count == 0, "Read services call read blueprints in src/MediaEngine.Storage:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
@@ -179,10 +173,205 @@ public sealed class QueryTextAllowListGuardrailTests
     public void DetailsHoldNoQueryText()
     {
         var holding = FilesHoldingQueryText()
-            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Details/", StringComparison.Ordinal))
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Details/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/Details/", StringComparison.Ordinal))
             .ToList();
 
         Assert.True(holding.Count == 0, "Detail pages call read blueprints in src/MediaEngine.Storage:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void PlaybackHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Playback/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/Playback/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Playback reads call read blueprints in src/MediaEngine.Storage/Playback:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void ThePlaybackBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        // The Playback folder also holds older repositories that open their own connections, so the blueprints are named.
+        string[] blueprints =
+        [
+            "AudiobookChapterOwnershipReadRepository.cs",
+            "PlaybackManifestReadRepository.cs",
+            "PlayerPlayableWorkReadRepository.cs",
+            "UserPlaybackSettingsStoreRepository.cs",
+        ];
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "Playback");
+
+        var opening = blueprints
+            .Where(name => File.ReadAllText(Path.Combine(folder, name)) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A playback blueprint runs on the connection of the request that calls it, so a playback read opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
+    }
+
+    [Fact]
+    public void ViewHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/View/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/View/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "View services call blueprints in src/MediaEngine.Storage/View:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void TheViewBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "View");
+
+        var opening = Directory.EnumerateFiles(folder, "*.cs")
+            .Where(path => File.ReadAllText(path) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A View blueprint runs on the connection (and transaction) of the unit of work that calls it, so a View request opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
+    }
+
+    [Fact]
+    public void SecurityHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Security/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Security checks call blueprints in src/MediaEngine.Storage/Security:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void TheSecurityBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "Security");
+
+        var opening = Directory.EnumerateFiles(folder, "*.cs")
+            .Where(path => File.ReadAllText(path) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A Security blueprint runs on the connection of the check that calls it, so an access check opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
+    }
+
+    [Fact]
+    public void MatchingHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Matching/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Matching reads call blueprints in src/MediaEngine.Storage/Matching:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void TheMatchingBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "Matching");
+
+        var opening = Directory.EnumerateFiles(folder, "*.cs")
+            .Where(path => File.ReadAllText(path) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A Matching blueprint runs on the connection of the review that calls it, so a pairing review opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
+    }
+
+    [Fact]
+    public void ReadingHoldsNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Reading/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/Reading/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(holding.Count == 0, "Reading reads call blueprints in src/MediaEngine.Storage/Reading:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Fact]
+    public void TheReadingBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn()
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", "Reading");
+
+        var opening = Directory.EnumerateFiles(folder, "*.cs")
+            .Where(path => File.ReadAllText(path) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            "A Reading blueprint runs on the connection of the reader request that calls it, so opening a title or its next issue opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
+    }
+
+    // Groups 10 and 11 moved the ten loose files from the top of the shell's services folder; each blueprint is filed under the area the
+    // spec's homes table gives its file (Artwork, Enrichment, Pipeline, Upkeep), not under a pile of its own.
+    private static readonly string[] MovedTopLevelServices =
+    [
+        "src/MediaEngine.Api/Services/ArtworkAssetService.cs",
+        "src/MediaEngine.Api/Services/ArtworkWritebackService.cs",
+        "src/MediaEngine.Api/Services/AssetExportService.cs",
+        "src/MediaEngine.Api/Services/EnrichmentRefreshScheduleService.cs",
+        "src/MediaEngine.Api/Services/RejectedFileCleanupService.cs",
+        "src/MediaEngine.Api/Services/StorageMaintenanceService.cs",
+        "src/MediaEngine.Api/Services/LibraryReconciliationService.cs",
+        "src/MediaEngine.Api/Services/MissingUniverseSweepService.cs",
+        "src/MediaEngine.Api/Services/MusicAlbumManifestHostedService.cs",
+        "src/MediaEngine.Api/Services/MusicBrainzEnrichmentHostedService.cs",
+    ];
+
+    [Fact]
+    public void TheMovedTopLevelServicesHoldNoQueryText()
+    {
+        var holding = FilesHoldingQueryText()
+            .Where(file => MovedTopLevelServices.Contains(file, StringComparer.Ordinal))
+            .ToList();
+
+        Assert.True(
+            holding.Count == 0,
+            "These reads call blueprints in src/MediaEngine.Storage/Artwork, Enrichment, Pipeline and Upkeep:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
+    }
+
+    [Theory]
+    [InlineData("Artwork")]
+    [InlineData("Enrichment")]
+    [InlineData("Pipeline")]
+    [InlineData("Upkeep")]
+    public void TheServicesBlueprintsTakeTheCallersConnection_AndNeverOpenOneOfTheirOwn(string area)
+    {
+        var folder = Path.Combine(FindRepoRoot(), "src", "MediaEngine.Storage", area);
+
+        var opening = Directory.EnumerateFiles(folder, "*.cs")
+            .Where(path => File.ReadAllText(path) is var text
+                && (text.Contains("CreateConnection", StringComparison.Ordinal) || text.Contains(".Open(", StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.True(
+            opening.Count == 0,
+            $"A {area} blueprint runs on the connection of the service that calls it, so each service opens the same number of connections as before the query text moved: "
+            + string.Join(", ", opening));
     }
 
     [Fact]
@@ -218,7 +407,8 @@ public sealed class QueryTextAllowListGuardrailTests
     public void DisplayHoldsNoQueryText()
     {
         var holding = FilesHoldingQueryText()
-            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Display/", StringComparison.Ordinal))
+            .Where(file => file.StartsWith("src/MediaEngine.Api/Services/Display/", StringComparison.Ordinal)
+                || file.StartsWith("src/MediaEngine.Application/Display/", StringComparison.Ordinal))
             .ToList();
 
         Assert.True(holding.Count == 0, "Display reads call read blueprints in src/MediaEngine.Storage/Display:" + Environment.NewLine + string.Join(Environment.NewLine, holding));
@@ -268,9 +458,11 @@ public sealed class QueryTextAllowListGuardrailTests
     private static IReadOnlyList<string> FilesHoldingQueryText()
     {
         var root = FindRepoRoot();
-        var shell = Path.Combine(root, "src", "MediaEngine.Api");
         var found = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(shell, "*.cs", SearchOption.AllDirectories))
+
+        // The shell and the Application module (where the shell's services are moving): neither holds query text.
+        foreach (var path in new[] { "MediaEngine.Api", "MediaEngine.Application" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, "src", project), "*.cs", SearchOption.AllDirectories)))
         {
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
             if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal))

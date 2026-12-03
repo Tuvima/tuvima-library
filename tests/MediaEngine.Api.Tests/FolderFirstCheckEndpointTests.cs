@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Libraries;
+using MediaEngine.Application.Libraries;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;

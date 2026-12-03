@@ -1,6 +1,7 @@
 using System.Reflection;
 using Dapper;
 using MediaEngine.Api.Realtime;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Aggregates;

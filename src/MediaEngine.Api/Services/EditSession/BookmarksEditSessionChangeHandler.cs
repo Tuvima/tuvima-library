@@ -1,4 +1,5 @@
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 
 namespace MediaEngine.Api.Services.EditSession;

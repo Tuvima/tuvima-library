@@ -1,5 +1,6 @@
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage.Contracts;
@@ -467,7 +468,7 @@ public sealed class PluginJobSchedulerTests : IDisposable
         Assert.Equal(1, job.Runs);
     }
 
-    private sealed class FixedIngestion(string state) : MediaEngine.Api.Services.IIngestionQueueProgressService
+    private sealed class FixedIngestion(string state) : MediaEngine.Application.Services.IIngestionQueueProgressService
     {
         public string State { get; set; } = state;
 

@@ -507,7 +507,8 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `RecycleBinEntry` - the small "Recycle bin" line at the foot of a library page.
 - `RecoveryCodesDisplay` - shows a person's one-time recovery codes with copy and download.
 - `ToolRequirementRow` - one tool or download and its state, shared by setup and Settings.
-- `ToolsSummaryLine` - the "5 tools detected, 4 ready" summary chips.
+- `ToolsStatusLine` - the one status line of the Tools tab and the setup Tools step: "All ready", "1 needs a fix" or "Downloading 1", when it was checked, and the one Check again.
+- `ToolsFeatureRow` - one feature on the Tools tab and the setup step (name, one line, status, optional switch, Manage).
 - `ProviderCredentialForm` - the key and secret fields of a provider, shown masked.
 
 ### Icons and pictures

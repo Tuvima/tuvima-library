@@ -460,6 +460,107 @@ public sealed class VideoSubtitleDefaultsHostTests : AsyncBunitContext
         Assert.False(cut.Find("video").HasAttribute("data-playback-caption-default"));
     }
 
+    private static PlaybackManifestDto Preparing(bool preparing, params PlaybackSubtitleTrackDto[] subtitles) => new()
+    {
+        AudioTracks = [new() { Index = 0, Language = "jpn", IsDefault = true }],
+        SubtitleTracks = subtitles,
+        SubtitlesPreparing = preparing,
+    };
+
+    private async Task<IRenderedComponent<VideoPlaybackHost>> OpenAudioAndSubtitlesAsync()
+    {
+        var cut = Render<VideoPlaybackHost>();
+        // The profile's defaults load a moment after the host draws; the saved size proves they are in.
+        cut.WaitForAssertion(() => Assert.Equal("Medium", cut.Find("section.video-playback-host").GetAttribute("data-subtitle-size")));
+        var panel = cut.FindComponent<AudioSubtitlesPanel>().FindComponent<PlaybackPanel>();
+        await cut.InvokeAsync(() => panel.Instance.OpenAsync(true));
+        cut.WaitForElement("[data-audio-subtitles]");
+        return cut;
+    }
+
+    private static void RememberEnglish(SubtitleLanguageSettingsDto subtitles)
+    {
+        subtitles.AudioLanguage = "English";
+        subtitles.DefaultSubtitleLanguage = "English";
+        subtitles.ForcedSubtitlesMode = PlaybackPreferenceValues.Always;
+    }
+
+    [Fact]
+    public async Task WhileTheEngineIsStillReadingSubtitles_TheSubtitlesColumnSaysSoInsteadOfNoSubtitles()
+    {
+        Arrange(RememberEnglish, preferredManagedTrack: false, Preparing(preparing: true));
+
+        var cut = await OpenAudioAndSubtitlesAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("Preparing subtitles…", cut.Find("[data-asv-column='subtitles'] [data-asv-subtitles-preparing]").TextContent.Trim()));
+        Assert.Empty(cut.FindAll("[data-asv-subtitles-none]"));
+        Assert.DoesNotContain("No subtitles in", cut.Markup);
+    }
+
+    [Fact]
+    public async Task WhileARememberedSubtitleIsBeingPrepared_ThatEntryIsTheChosenOne_AndOffIsNot()
+    {
+        Arrange(RememberEnglish, preferredManagedTrack: false, Preparing(preparing: true));
+
+        var cut = await OpenAudioAndSubtitlesAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-asv-subtitle='pending']").GetAttribute("aria-checked")));
+        Assert.Equal("English", cut.Find("[data-asv-subtitle='pending'] .asv__label").TextContent);
+        Assert.Equal("false", cut.Find("[data-asv-subtitle='off']").GetAttribute("aria-checked"));
+        Assert.Single(cut.FindAll("[data-asv-column='subtitles'] [aria-checked='true']"));
+    }
+
+    [Fact]
+    public async Task ADefaultOffProfile_ShowsOffAsChosenWhilePreparing_AndNoStandInEntry()
+    {
+        Arrange(subtitles => subtitles.ForcedSubtitlesMode = PlaybackPreferenceValues.Never, preferredManagedTrack: false, Preparing(preparing: true));
+
+        var cut = await OpenAudioAndSubtitlesAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-asv-subtitle='off']").GetAttribute("aria-checked")));
+        Assert.Empty(cut.FindAll("[data-asv-subtitle='pending']"));
+    }
+
+    [Fact]
+    public async Task ChoosingOffWhilePreparing_TellsThePlayerSoNothingTurnsItselfOnLater()
+    {
+        Arrange(RememberEnglish, preferredManagedTrack: false, Preparing(preparing: true));
+        var cut = await OpenAudioAndSubtitlesAsync();
+        cut.WaitForElement("[data-asv-subtitle='pending']");
+
+        await cut.Find("[data-asv-subtitle='off']").ClickAsync();
+
+        cut.WaitForAssertion(() => Assert.Contains(JSInterop.Invocations, call => call.Identifier == "listenPlayback.selectCaptionTrack" && call.Arguments[1] is null));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-asv-subtitle='pending']")));
+        Assert.Equal("true", cut.Find("[data-asv-subtitle='off']").GetAttribute("aria-checked"));
+    }
+
+    [Fact]
+    public async Task WhenTheFileHasNoSubtitleInTheLanguage_TheLineSitsUnderSubtitlesAndNotUnderAudio()
+    {
+        Arrange(RememberEnglish, preferredManagedTrack: false, Preparing(preparing: false));
+
+        var cut = await OpenAudioAndSubtitlesAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("No subtitles in English for this video.", cut.Find("[data-asv-column='subtitles'] [data-asv-subtitles-none]").TextContent.Trim()));
+        Assert.DoesNotContain("No subtitles in", cut.Find("[data-asv-column='audio']").TextContent);
+        Assert.Empty(cut.FindAll(".asv__notice"));
+        Assert.Empty(cut.FindAll("[data-asv-subtitles-preparing]"));
+    }
+
+    [Fact]
+    public async Task OnceTheSubtitleInTheLanguageIsReady_TheNoSubtitlesLineIsGone_AndItsEntryShowsAsChosen()
+    {
+        var english = new PlaybackSubtitleTrackDto { Index = 0, Language = "eng", DisplayName = "English", DeliveryUrl = "/subs/en.vtt" };
+        Arrange(RememberEnglish, preferredManagedTrack: false, Preparing(preparing: false, english));
+
+        var cut = await OpenAudioAndSubtitlesAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-asv-subtitle='manifest:0']").GetAttribute("aria-checked")));
+        Assert.Equal("false", cut.Find("[data-asv-subtitle='off']").GetAttribute("aria-checked"));
+        Assert.Empty(cut.FindAll("[data-asv-subtitles-none]"));
+    }
+
     [Fact]
     public void TheCueRulesLiveInAppCssAndReadTheVariablesTheHostAttributesSet()
     {

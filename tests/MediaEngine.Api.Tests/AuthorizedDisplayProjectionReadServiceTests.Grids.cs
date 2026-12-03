@@ -1,6 +1,6 @@
 using Dapper;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Enums;

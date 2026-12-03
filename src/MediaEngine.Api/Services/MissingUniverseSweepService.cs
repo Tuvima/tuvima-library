@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
@@ -8,6 +8,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Enrichment;
 
 namespace MediaEngine.Api.Services;
 
@@ -308,39 +309,8 @@ public sealed class MissingUniverseSweepService : BackgroundService
     /// </summary>
     private List<(Guid WorkId, string? Title, string MediaType)> LoadMissingWorks()
     {
-        var results = new List<(Guid, string?, string)>();
-
         using var conn = _db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT
-                w.id                                          AS work_id,
-                MAX(CASE WHEN cv.key = 'title'      THEN cv.value END) AS title,
-                MAX(CASE WHEN cv.key = 'media_type' THEN cv.value END) AS media_type
-            FROM works w
-            LEFT JOIN canonical_values cv ON cv.entity_id = (
-                SELECT ma.id
-                FROM editions e
-                INNER JOIN media_assets ma ON ma.edition_id = e.id
-                WHERE e.work_id = w.id
-                LIMIT 1
-            )
-            WHERE w.wikidata_status = 'missing'
-            GROUP BY w.id
-            LIMIT @limit
-            """;
-        cmd.Parameters.AddWithValue("@limit", MaxItemsPerSweep);
-
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read())
-        {
-            var workId = GuidSql.FromDb(reader.GetValue(0));
-            string? title = reader.IsDBNull(1) ? null : reader.GetString(1);
-            string mediaType = reader.IsDBNull(2) ? "Unknown" : reader.GetString(2);
-            results.Add((workId, title, mediaType));
-        }
-
-        return results;
+        return MissingUniverseSweepReadRepository.QueryMissingWorks(conn, MaxItemsPerSweep);
     }
 
     /// <summary>
@@ -350,16 +320,6 @@ public sealed class MissingUniverseSweepService : BackgroundService
     private Guid? LoadAssetIdForWork(Guid workId)
     {
         using var conn = _db.CreateConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT ma.id
-            FROM editions e
-            INNER JOIN media_assets ma ON ma.edition_id = e.id
-            WHERE e.work_id = @workId
-            LIMIT 1
-            """;
-        cmd.Parameters.Add("@workId", Microsoft.Data.Sqlite.SqliteType.Blob).Value = GuidSql.ToBlob(workId);
-        var result = cmd.ExecuteScalar();
-        return result is null or DBNull ? null : GuidSql.FromDb(result);
+        return MissingUniverseSweepReadRepository.QueryAssetIdForWork(conn, workId);
     }
 }

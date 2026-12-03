@@ -1,5 +1,6 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Realtime;
+using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Vault;
 using MediaEngine.Ingestion.Models;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -12,7 +13,7 @@ public sealed class WatchFolderHealthCheck(IOptions<IngestionOptions> options, I
         HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         // A Vault library's folder is never named in a health answer (Videos spec D17).
-        var watchDirs = await IngestionEndpoints
+        var watchDirs = await VaultDirectoryFilter
             .NonVaultDirectoriesAsync(options.Value.EffectiveWatchDirectories, vaultPaths, cancellationToken)
             .ConfigureAwait(false);
         if (watchDirs.Count == 0)

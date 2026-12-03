@@ -1,9 +1,9 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.FileWrites;
-using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.Libraries.Moves;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Authorization;
@@ -26,7 +26,7 @@ public static class LibraryItemEndpoints
         group.MapGet("/{entityId}/detail", async (
             Guid entityId,
             ILibraryItemRepository repo,
-            [Microsoft.AspNetCore.Mvc.FromServices] MediaEngine.Api.Services.Unmatched.ItemLookupStateService lookupStates,
+            [Microsoft.AspNetCore.Mvc.FromServices] MediaEngine.Application.Unmatched.ItemLookupStateService lookupStates,
             CancellationToken ct) =>
         {
             var detail = await repo.GetDetailAsync(entityId, ct);

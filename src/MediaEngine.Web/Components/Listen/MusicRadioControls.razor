@@ -1,0 +1,135 @@
+@namespace MediaEngine.Web.Components.Listen
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Playback
+@using Microsoft.Extensions.DependencyInjection
+@implements IDisposable
+@inject IServiceProvider Services
+@inject IStringLocalizer<SharedStrings> L
+
+@* What a running radio adds to the player's Queue (spec music-similar-songs-and-radio D4, D5): a "Radio: from ..." line, a Familiar to
+   Adventurous slider, Save as playlist and Stop radio, and a quiet note while the Library is still being analysed. The thumbs are the
+   Like and Dislike buttons the player already has. Nothing is drawn unless a radio is playing. The session is looked up, not required,
+   so a host without radio draws nothing. *@
+@if (_radio is { IsActive: true })
+{
+    <div class="music-radio" data-music-radio>
+        <div class="music-radio__head">
+            <span class="music-radio__label" data-music-radio-label>@L["MusicRadio_RadioFrom", _radio.SeedLabel ?? string.Empty]</span>
+        </div>
+        <div class="music-radio__choice" data-music-radio-choice>
+            <AppRangeSlider Min="0"
+                            Max="2"
+                            Step="1"
+                            TickValues="@_ticks"
+                            CommitOnChange="true"
+                            Value="@ChoiceIndex"
+                            ValueChanged="ChooseAsync"
+                            ValueFormatter="@ChoiceText"
+                            TickFormatter="@ChoiceText"
+                            AriaLabel="@L["MusicRadio_Choice"].Value" />
+        </div>
+        <div class="music-radio__actions">
+            <AppButton ButtonStyle="AppButtonStyle.Outlined"
+                       Size="AppControlSize.Compact"
+                       Label="@L["MusicRadio_SaveAsPlaylist"].Value"
+                       Disabled="@_saving"
+                       OnClick="SaveAsync"
+                       data-music-radio-save="true" />
+            <AppButton ButtonStyle="AppButtonStyle.Text"
+                       Size="AppControlSize.Compact"
+                       Label="@L["MusicRadio_Stop"].Value"
+                       OnClick="StopAsync"
+                       data-music-radio-stop="true" />
+        </div>
+        @if (_radio.Analysis is { IsComplete: false, TotalSongs: > 0 } analysis)
+        {
+            <p class="music-radio__note" data-music-radio-analysing>@L["MusicRadio_Analysing", analysis.Analysed.ToString("N0"), analysis.TotalSongs.ToString("N0")]</p>
+        }
+        @if (_notice is not null)
+        {
+            <AppAlert Tone="@_noticeTone" Dense="true" data-music-radio-notice>@_notice</AppAlert>
+        }
+    </div>
+}
+
+@code {
+    private static readonly IReadOnlyList<double> _ticks = [0d, 1d, 2d];
+
+    private MusicRadioSession? _radio;
+    private bool _saving;
+    private string? _notice;
+    private AppUiTone _noticeTone = AppUiTone.Neutral;
+
+    private double ChoiceIndex => Math.Max(0, RadioVarieties.All.ToList().IndexOf(_radio?.Variety ?? RadioVarieties.Mixed));
+
+    protected override void OnInitialized()
+    {
+        _radio = Services.GetService<MusicRadioSession>();
+        if (_radio is not null)
+        {
+            _radio.Changed += OnRadioChanged;
+        }
+    }
+
+    private string ChoiceText(double index) => RadioVarieties.All[Math.Clamp((int)Math.Round(index), 0, RadioVarieties.All.Count - 1)] switch
+    {
+        RadioVarieties.Familiar => L["MusicRadio_Familiar"].Value,
+        RadioVarieties.Adventurous => L["MusicRadio_Adventurous"].Value,
+        _ => L["MusicRadio_Mixed"].Value,
+    };
+
+    private async Task ChooseAsync(double index)
+    {
+        if (_radio is not null)
+        {
+            await _radio.SetVarietyAsync(RadioVarieties.All[Math.Clamp((int)Math.Round(index), 0, RadioVarieties.All.Count - 1)]);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_radio is null)
+        {
+            return;
+        }
+
+        _saving = true;
+        _notice = null;
+        try
+        {
+            var result = await _radio.SaveAsPlaylistAsync(Services.GetService<PlaybackSessionController>()?.ActiveProfileId);
+            if (result is { Created: true })
+            {
+                _notice = L["MusicRadio_Saved", result.PlaylistName].Value;
+                _noticeTone = AppUiTone.Success;
+            }
+            else
+            {
+                _notice = L["MusicRadio_SaveFailed"].Value;
+                _noticeTone = AppUiTone.Warning;
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task StopAsync()
+    {
+        if (_radio is not null)
+        {
+            await _radio.EndAsync();
+        }
+    }
+
+    private void OnRadioChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (_radio is not null)
+        {
+            _radio.Changed -= OnRadioChanged;
+        }
+    }
+}

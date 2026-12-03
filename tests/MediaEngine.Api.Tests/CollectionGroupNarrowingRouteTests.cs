@@ -5,8 +5,9 @@ using System.Text.Json.Nodes;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -190,6 +191,7 @@ public sealed class CollectionGroupNarrowingRouteTests : IDisposable
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         RegisterUnusedRouteServices(builder.Services);
+        CollectionSurfaceSource.RegisterServices(builder.Services);
         builder.Services.AddAuthentication("test")
             .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>("test", _ => { });
         builder.Services.AddAuthorization(options =>
@@ -208,12 +210,12 @@ public sealed class CollectionGroupNarrowingRouteTests : IDisposable
         builder.Services.AddSingleton<IUnmatchedAssetRepository, UnmatchedAssetRepository>();
         builder.Services.AddSingleton<ICollectionBrowseReadService>(provider => new CollectionBrowseReadService(
             provider.GetRequiredService<ICollectionRepository>(), _database, NullLogger<CollectionBrowseReadService>.Instance));
-        builder.Services.AddSingleton(new MediaEngine.Api.Services.Display.BrowseFolderScope(null!, null!));
+        builder.Services.AddSingleton(new MediaEngine.Application.Display.BrowseFolderScope(null!, null!));
         builder.Services.AddSingleton<DisplayWorkProjectionReader>();
         builder.Services.AddSingleton<IRawDisplayProjectionReadService, LiveProjection>();
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IVaultLibraryRepository>(new FixedVaultLibraries());
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IHouseholdLibraryAccessRepository, HouseholdLibraryAccessRepository>();
-        builder.Services.AddSingleton<MediaEngine.Api.Security.LibraryVisibilityRule>();
+        builder.Services.AddSingleton<MediaEngine.Application.Security.LibraryVisibilityRule>();
         builder.Services.AddScoped<AuthorizedDisplayProjectionReadService>();
         builder.Services.AddScoped<IDisplayProjectionReadService>(provider =>
             provider.GetRequiredService<AuthorizedDisplayProjectionReadService>());

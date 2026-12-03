@@ -12,7 +12,7 @@ public sealed class VaultLoggingGuardrailTests
     [Fact]
     public void TheEngine_NeverTurnsOnRequestOrResponseBodyLogging()
     {
-        var offenders = SourceFiles("src/MediaEngine.Api")
+        var offenders = SourceFiles("src/MediaEngine.Api").Concat(SourceFiles("src/MediaEngine.Application"))
             .Where(file => Regex.IsMatch(File.ReadAllText(file), @"UseHttpLogging|AddHttpLogging|HttpLoggingFields\.(Request|Response)Body|EnableBuffering\s*\("))
             .Select(Relative)
             .ToList();

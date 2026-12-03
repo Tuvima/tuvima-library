@@ -213,7 +213,7 @@ class TvPlayerPanelsTest {
     @Test
     fun theSkipChoicesAreTheContractVideoChoicesWithTheCurrentOneTicked() {
         assertEquals(listOf("5 s", "10 s", "15 s", "30 s"), rows(TvPanels.skipChoices(false, 10)).map { it.title })
-        assertEquals(listOf("10 s", "30 s", "60 s", "90 s"), rows(TvPanels.skipChoices(true, 30)).map { it.title })
+        assertEquals(listOf("10 s", "15 s", "30 s", "60 s"), rows(TvPanels.skipChoices(true, 30)).map { it.title })
         assertEquals(listOf("seconds:30"), rows(TvPanels.skipChoices(true, 30)).filter { it.checked }.map { it.key })
     }
 

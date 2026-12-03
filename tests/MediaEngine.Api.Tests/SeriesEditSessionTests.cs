@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Extras;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Extras;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Details;

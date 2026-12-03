@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Watch Together chat and reactions: mock-ups</title><style>
+:root{--page:#101115;--nav:#14151A;--card:#1A1B21;--hover:#272830;--menu:#2F3039;--line:rgba(255,255,255,.10);--line2:rgba(255,255,255,.18);--tx:#F2F2F5;--tx2:#B4B6C2;--tx3:#8A8D9B;--pu:#8852FC;--put:#A46FFF;--pus:rgba(136,82,252,.16);--amber:#E0A23A;--green:#3FB27F;--red:#E5484D}
+*{box-sizing:border-box}html{color-scheme:dark}
+body{margin:0;background:var(--page);color:var(--tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px 80px}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:56px 0 4px}
+.sub{color:var(--tx2);margin:0 0 16px;max-width:780px}
+.stage{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.notes{margin:14px 0 0;padding:0;list-style:none;counter-reset:n;max-width:860px}
+.notes li{counter-increment:n;position:relative;padding:0 0 8px 30px;color:var(--tx2)}
+.notes li:before{content:counter(n);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;background:var(--amber);color:#111;font-weight:700;font-size:11px;display:grid;place-items:center}
+.mk{position:absolute;right:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:var(--amber);color:#111;font-weight:700;font-size:11px;display:grid;place-items:center;z-index:9;box-shadow:0 0 0 2px #0008}
+.rel{position:relative}
+.page{width:1000px;max-width:100%;background:var(--page);border:1px solid var(--line2);border-radius:14px;padding:22px 26px 26px}
+.phone{width:360px;background:var(--page);border:1px solid var(--line2);border-radius:26px;padding:14px 14px 18px}
+.ph-top{display:flex;align-items:center;gap:8px;height:44px;color:var(--tx2)}
+.ph-top b{color:var(--tx);font-size:15px}
+.crumb{color:var(--tx3);font-size:12px}
+.pt{font-size:20px;font-weight:600;margin:0}.pl{color:var(--tx2);margin:2px 0 12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tab{padding:10px 14px;color:var(--tx2);border-bottom:2px solid transparent}.tab.on{color:var(--tx);border-color:var(--pu)}.tab.adv{margin-left:auto;color:var(--amber)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.card h4{margin:0 0 2px;font-size:15px}.card p{margin:0 0 10px;color:var(--tx2)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--tx);font:inherit}
+.btn.p{background:var(--pu);border-color:var(--pu);font-weight:600}.btn.r{border-color:var(--red);color:var(--red)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.row .g{flex:1;min-width:0}.row small{display:block;color:var(--tx3)}
+.ok{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}
+.dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;border:1px solid var(--line2);color:var(--tx3)}
+.dot.ok{background:rgba(63,178,127,.18);border-color:var(--green)}.dot.warn{background:rgba(224,162,58,.16);border-color:var(--amber)}.dot.bad{background:rgba(229,72,77,.16);border-color:var(--red)}
+.stepper{display:flex;gap:6px;margin:0 0 16px;flex-wrap:wrap}.stepper span{padding:6px 12px;border-radius:3px;border:1px solid var(--line);color:var(--tx3);font-size:12px}.stepper .on{background:var(--pus);border-color:var(--pu);color:var(--tx)}.stepper .done{color:var(--green);border-color:var(--green)}
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.opt.rec{border-color:var(--pu);box-shadow:inset 0 0 0 1px var(--pu)}
+.badge{align-self:flex-start;font-size:11px;padding:2px 8px;border-radius:3px;background:var(--pus);color:var(--put)}
+.opt h4{margin:0;font-size:16px}.opt .tag{color:var(--tx2)}
+.facts{margin:4px 0;padding:0;list-style:none;color:var(--tx2);font-size:13px}.facts li{padding:3px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}.facts b{color:var(--tx);font-weight:500;text-align:right}
+.note{background:rgba(224,162,58,.10);border:1px solid rgba(224,162,58,.45);border-radius:10px;padding:10px 12px;color:var(--tx2);margin:0 0 12px}
+.info{background:var(--pus);border:1px solid rgba(136,82,252,.5);border-radius:10px;padding:10px 12px;color:var(--tx2);margin:0 0 12px}
+code,.mono{font-family:ui-monospace,Consolas,monospace;background:var(--nav);border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:12.5px}
+.qr{width:96px;height:96px;background:repeating-conic-gradient(#F2F2F5 0 25%,#101115 0 50%) 0 0/16px 16px;border-radius:8px;border:6px solid #F2F2F5;flex:none}
+.sw{width:40px;height:22px;border-radius:999px;background:var(--pu);position:relative;flex:none}.sw:after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}.sw.off{background:var(--hover)}.sw.off:after{right:auto;left:3px}
+.stack{display:flex;flex-direction:column;gap:10px}
+@media(max-width:900px){.cards3{grid-template-columns:1fr}}
+
+.ch{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
+.logo{width:40px;height:28px;border-radius:6px;background:var(--hover);display:grid;place-items:center;font-size:11px;color:var(--tx2);flex:none}
+.grid{display:grid;grid-template-columns:150px repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.grid>div{padding:10px 12px;border-top:1px solid var(--line);border-left:1px solid var(--line);min-height:52px;font-size:13px}
+.grid>div:nth-child(4n+1){border-left:0;background:var(--nav);display:flex;align-items:center;gap:8px}
+.grid .hd{background:var(--nav);color:var(--tx3);border-top:0;min-height:36px}
+.grid .now{background:var(--pus)}.grid .rec:after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:6px}
+.grid small{display:block;color:var(--tx3)}
+.video{background:linear-gradient(135deg,#1d1f2a,#0b0c10);border-radius:12px;aspect-ratio:16/9;position:relative;border:1px solid var(--line)}
+.video .bar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px;display:flex;align-items:center;gap:12px;background:linear-gradient(transparent,#000a)}
+.video .top{position:absolute;left:0;right:0;top:0;padding:12px 16px;display:flex;gap:10px;align-items:center}
+.live{background:var(--red);color:#fff;font-weight:700;font-size:11px;padding:2px 8px;border-radius:3px}
+.prog{flex:1;height:4px;background:#fff3;border-radius:2px;position:relative}.prog i{position:absolute;left:0;top:0;bottom:0;width:72%;background:var(--pu);border-radius:2px}
+.ib{width:44px;height:44px;display:grid;place-items:center;color:var(--tx)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--hover);font-size:12px;color:var(--tx2)}
+.field{display:flex;flex-direction:column;gap:4px;margin:0 0 12px}.field label{color:var(--tx2);font-size:12px}
+.inp{min-height:44px;border:1px solid var(--line2);border-radius:10px;background:var(--nav);padding:11px 12px;color:var(--tx)}
+.inp.mut{color:var(--tx3)}
+.seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;width:max-content}.seg span{padding:11px 16px}.seg .on{background:var(--pus);color:var(--put)}
+.modal{width:520px;max-width:100%;background:var(--menu);border:1px solid var(--line2);border-radius:14px;padding:20px}
+.pic{width:44px;height:44px;border-radius:50%;background:var(--hover);display:grid;place-items:center;font-weight:600;flex:none}
+.tvf{width:960px;max-width:100%;background:#0b0c10;border:1px solid var(--line2);border-radius:10px;padding:28px 36px;font-size:18px}
+.tvf .focus{outline:3px solid var(--put);outline-offset:2px;border-radius:8px}
+.side{display:grid;grid-template-columns:200px 1fr;gap:18px}.nav2{background:var(--nav);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px}.nav2 span{padding:10px 12px;border-radius:8px;color:var(--tx2)}.nav2 .on{background:var(--pus);color:var(--tx)}
+
+.chat{position:absolute;right:12px;top:56px;bottom:64px;width:230px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;pointer-events:none;
+-webkit-mask-image:linear-gradient(transparent,#000 35%);mask-image:linear-gradient(transparent,#000 35%)}
+.msg{background:#0009;border-radius:6px;padding:4px 8px;font-size:13px;line-height:1.35;color:#F2F2F5;width:max-content;max-width:100%}
+.msg b{font-weight:600}.c1{color:#7FD1FF}.c2{color:#FFB86B}.c3{color:#9BE58B}.c4{color:#E9A0FF}
+.src{font-size:10px;color:#8A8D9B;margin-left:4px}
+.react{position:absolute;right:22px;bottom:70px;display:flex;flex-direction:column;gap:4px;align-items:center;font-size:26px;pointer-events:none}
+.react span:nth-child(1){opacity:.9;transform:translateX(-14px)}.react span:nth-child(2){opacity:.6;transform:translateX(8px);font-size:22px}.react span:nth-child(3){opacity:.3;transform:translateX(-4px);font-size:18px}
+.rbar{display:flex;gap:2px;background:#000a;border-radius:999px;padding:2px 6px}.rbar span{width:36px;height:36px;display:grid;place-items:center;font-size:18px}
+.inbox{position:absolute;right:12px;bottom:60px;width:230px;min-height:36px;border-radius:999px;background:#000b;border:1px solid var(--line2);padding:8px 14px;color:var(--tx3);font-size:13px}
+.vp{width:620px;max-width:100%}
+.land{width:560px;max-width:100%;aspect-ratio:16/9;border-radius:22px;border:1px solid var(--line2);overflow:hidden;position:relative;background:linear-gradient(135deg,#1d1f2a,#0b0c10)}
+</style></head><body><div class="wrap"><h1>Watch Together: chat and reactions</h1><p class="sub">Dark only, real Library look. Amber numbers match the notes under each picture. Subtle on purpose: nothing covers the middle of the picture.</p><h2>1. Chat over the picture (desktop)</h2><p class="sub">Along the right edge, fading upward, like a stream. Chat and reactions are a Tuvima subscription feature powered by Tuvima Social; without it none of this appears.</p><div class="stage"><div class="page rel"><div class="video rel"><div class="top"><b>Dune: Part Two</b><span class="chip">&#128101; Together</span></div>
+<div class="chat rel"><span class="mk">1</span><div class="msg"><b class="c1">Maya</b> that score is unreal</div><div class="msg"><b class="c2">Jordan</b> wait for the worm scene</div><div class="msg"><b class="c3">Shy</b> lol ok ok</div><div class="msg"><b class="c4">Maya</b> here it comes</div></div><div class="react rel"><span class="mk">2</span><span>&#128293;</span><span>&#128514;</span><span>&#128077;</span></div>
+<div class="bar"><span class="ib">&#9654;</span><div class="prog"><i></i></div><span class="rbar rel"><span class="mk">3</span><span>&#128293;</span><span>&#128514;</span><span>&#128546;</span><span>&#128077;</span></span><span class="chip rel"><span class="mk">4</span>&#128172;</span><span class="ib">&#8942;</span></div></div></div></div><ol class="notes"><li>Messages sit on a dark pill so they read on any picture, fade out after 8 seconds and never cover the middle of the screen. Each person has their own colour.</li><li>Reactions float up from the corner and fade; nobody types anything.</li><li>Reaction buttons in the player bar: four quick ones. One tap, no keyboard.</li><li>Chat on or off, one tap. Remembered per person.</li></ol><h2>2. Typing a message</h2><p class="sub">The typing box appears when chat is opened; it is part of Tuvima Social's chat, so it only exists with a Tuvima subscription.</p><div class="stage"><div class="page rel"><div class="video rel"><div class="top"><b>Dune: Part Two</b></div><div class="chat"><div class="msg"><b class="c1">Maya</b> that score is unreal</div><div class="msg"><b class="c3">Shy</b> lol ok ok</div><div class="msg"><b class="c4">Maya</b> here it comes</div></div><div class="inbox rel"><span class="mk">1</span>Say something</div><div class="bar"><span class="ib">&#9654;</span><div class="prog"><i></i></div><span class="chip">&#128172;</span></div></div></div></div><ol class="notes"><li>A slim box along the bottom of the chat column. Enter sends. Player shortcuts pause while typing. Without a subscription this box and the chat button do not appear.</li></ol>
+<h2>3. Phone, landscape</h2><p class="sub">Same layout, narrower column, bigger tap targets.</p><div class="stage"><div class="land rel"><div class="chat rel" style="width:170px;top:30px;bottom:50px"><span class="mk">1</span><div class="msg">&#8203;<b class="c1">Maya</b> that score is unreal</div><div class="msg"><b class="c2">Jordan</b> wait for the worm scene</div><div class="msg"><b class="c4">Maya</b> here it comes</div></div>
+<div class="react" style="bottom:56px"><span>&#128293;</span><span>&#128514;</span></div>
+<div class="bar" style="position:absolute;left:0;right:0;bottom:0;padding:8px 14px;display:flex;gap:10px;align-items:center"><span class="ib">&#9654;</span><div class="prog"><i></i></div><span class="rbar rel"><span class="mk">2</span><span>&#128293;</span><span>&#128514;</span></span><span class="chip">&#128172;</span></div></div></div><ol class="notes"><li>Smaller column, last three messages.</li><li>Two quick reactions in the bar; the rest under a long press.</li></ol><h2>4. Phone, portrait</h2><p class="sub">Chat sits under the picture so nothing covers it.</p><div class="stage"><div class="phone rel"><div class="video"><div class="react" style="bottom:50px;right:14px"><span>&#128293;</span><span>&#128514;</span></div><div class="bar"><span class="ib">&#9654;</span><div class="prog"><i></i></div></div></div>
+<div class="rel" style="padding:10px 0;display:flex;flex-direction:column;gap:6px"><span class="mk">1</span><div class="msg"><b class="c1">Maya</b> that score is unreal</div><div class="msg"><b class="c2">Jordan</b> wait for the worm scene</div><div class="msg"><b class="c3">Shy</b> lol ok ok</div><div class="msg"><b class="c4">Maya</b> here it comes</div></div>
+<div class="rbar rel" style="justify-content:space-around;background:var(--card)"><span class="mk">2</span><span>&#128293;</span><span>&#128514;</span><span>&#128546;</span><span>&#128077;</span></div></div></div><ol class="notes"><li>Messages list under the picture, newest at the bottom, fixed height so the picture never moves.</li><li>Reaction row under the chat.</li></ol><h2>5. TV</h2><p class="sub">Reactions float on screen; chat is a short read-only strip. Nothing takes focus from the remote.</p><div class="stage"><div class="tvf rel" style="padding:0"><div class="video rel" style="border-radius:10px"><div class="chat rel" style="width:360px;font-size:20px"><span class="mk">1</span><div class="msg" style="font-size:20px"><b class="c1">Maya</b> that score is unreal</div><div class="msg" style="font-size:20px"><b class="c4">Maya</b> here it comes</div></div><div class="react" style="font-size:42px;bottom:40px"><span class="mk">2</span><span>&#128293;</span><span>&#128514;</span></div></div></div></div><ol class="notes"><li>Large type, two lines at a time.</li><li>Reactions from others float up; a TV viewer sends a reaction from the Together menu with the remote.</li></ol><h2>6. Per-person settings</h2><p class="sub">Settings > Profile > Preferences > Watch together.</p><div class="stage"><div class="page rel"><p class="pt">Watch together</p><p class="pl">How you see other people while you watch.</p>
+<div class="card rel"><span class="mk">1</span><div class="row"><div class="g">Show chat<small>Messages from the people in your session</small></div><span class="sw"></span></div><div class="row"><div class="g">Show reactions<small>Floating emoji</small></div><span class="sw"></span></div></div>
+<div class="card rel"><span class="mk">2</span><div class="row"><div class="g">Chat size<small>Small, medium, large</small></div><div class="seg"><span>S</span><span class="on">M</span><span>L</span></div></div><div class="row"><div class="g">Message fade<small>How long messages stay</small></div><div class="seg"><span>4 s</span><span class="on">8 s</span><span>Stay</span></div></div></div></div></div><ol class="notes"><li>On and off for chat and for reactions separately.</li><li>Size and fade time so it stays subtle.</li></ol></div></body></html>

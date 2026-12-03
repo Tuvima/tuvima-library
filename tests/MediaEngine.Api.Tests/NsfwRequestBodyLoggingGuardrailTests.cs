@@ -65,8 +65,10 @@ public sealed class NsfwRequestBodyLoggingGuardrailTests
         }
     }
 
+    // The shell and the Application module (where the Engine's services are moving) are both the Engine.
     private static IEnumerable<string> EngineSources() =>
-        Directory.EnumerateFiles(Path.Combine(FindRepoRoot(), "src/MediaEngine.Api"), "*.cs", SearchOption.AllDirectories)
+        new[] { "src/MediaEngine.Api", "src/MediaEngine.Application" }
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(FindRepoRoot(), folder), "*.cs", SearchOption.AllDirectories))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                 && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
 

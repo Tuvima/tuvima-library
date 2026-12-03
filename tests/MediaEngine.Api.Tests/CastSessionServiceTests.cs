@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -64,7 +65,7 @@ public sealed class CastSessionServiceTests : IAsyncLifetime
             assets, ffmpeg, _database, _state, new PlaybackSegmentRepository(_database), tracks,
             new AudiobookChapterTitleOverrideRepository(_database), new MediaTypeExtensionCatalog(), configuration, hls,
             new HlsAccessGrantService(protection, configuration, accounts, applications, identities, clients, new PermissionRegistry()),
-            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance);
+            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance, TestFilmVersions.Create(_database));
         _sessions = new CastSessionService(_playback, hls, _grants, tracks, ffmpeg);
     }
 
@@ -185,11 +186,27 @@ public sealed class CastSessionServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AHomeConnectionMeasuredSlowerThanTheFilm_GetsASmallerPicture_AndAnUnmeasuredOneDoesNot()
+    {
+        // About 10 Mbps: 4.5 GB over one hour.
+        var assetId = await SeedVideoAsync("big.mp4", "h264", "aac", 1080, durationSeconds: 3600, fileSizeBytes: 4_500_000_000);
+        var slow = new PlaybackConnectionContextDto { ConnectionPath = PlaybackConnectionPaths.Local, EstimatedBandwidthMbps = 3 };
+        var unmeasured = new PlaybackConnectionContextDto { ConnectionPath = PlaybackConnectionPaths.Local };
+
+        var capped = await _playback.BuildManifestAsync(assetId, "web", connection: slow, describeOnly: true);
+        var direct = await _playback.BuildManifestAsync(assetId, "web", connection: unmeasured, describeOnly: true);
+
+        Assert.Equal(PlaybackDeliveryModes.Hls, capped!.RecommendedDelivery);
+        Assert.Contains("slower than the video", capped.ConversionReason, StringComparison.Ordinal);
+        Assert.NotEqual(PlaybackDeliveryModes.Hls, direct!.RecommendedDelivery);
+    }
+
+    [Fact]
     public async Task ASubtitlesOnlyRead_NeverLooksAtOrStartsAConversion()
     {
         var assetId = await SeedVideoAsync("subtitles-only.mp4", "h264", "aac", 1080, durationSeconds: 3600);
 
-        var manifest = await _playback.BuildManifestAsync(assetId, "web", forceAdaptive: true, subtitlesOnly: true);
+        var manifest = await _playback.BuildManifestAsync(assetId, "web", forceAdaptive: true, describeOnly: true);
 
         Assert.Null(manifest!.HlsStatus);
         Assert.Null(manifest.HlsUrl);
@@ -478,7 +495,7 @@ public sealed class CastSessionServiceTests : IAsyncLifetime
             });
     }
 
-    private async Task<Guid> SeedVideoAsync(string fileName, string? video, string? audio, int height, double durationSeconds)
+    private async Task<Guid> SeedVideoAsync(string fileName, string? video, string? audio, int height, double durationSeconds, long fileSizeBytes = 0)
     {
         var workId = Guid.NewGuid();
         var editionId = Guid.NewGuid();
@@ -505,6 +522,7 @@ public sealed class CastSessionServiceTests : IAsyncLifetime
                 AudioCodec = audio,
                 Width = height * 16 / 9,
                 Height = height,
+                FileSizeBytes = fileSizeBytes,
             };
             await _state.StoreInspectionAsync(
                 assetId, hash, 4, durationSeconds, Path.GetExtension(fileName).TrimStart('.'), JsonSerializer.Serialize(probe));

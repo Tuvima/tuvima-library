@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Providers.Services;
 using Microsoft.Extensions.DependencyInjection;

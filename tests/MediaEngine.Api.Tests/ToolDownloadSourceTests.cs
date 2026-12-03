@@ -1,5 +1,6 @@
 using System.Net;
 using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Tools;
 
 namespace MediaEngine.Api.Tests;
 

@@ -1,0 +1,98 @@
+@namespace MediaEngine.Web.Components.Player
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Playback
+@inject IStringLocalizer<SharedStrings> L
+
+@* The small conveniences under the Audio and Subtitles lists (spec player-conveniences D1, D3, D6): "Use for this show" keeps the languages being
+   used now for the whole show, the Timing nudge moves a late or early subtitle in 0.1 second steps (remembered for this file, the subtitle file is never
+   changed), Sync automatically lines a subtitle up against a second one, and Rename gives a track the person's own name. Everything is saved by the Engine
+   for this profile, so it follows the person to every device. *@
+<div class="asc" data-audio-subtitles-conveniences>
+    @if (CanUseForShow)
+    {
+        <div data-asc-use-for-show="true">
+            <AppSwitchRow Label="@L["AudioSubtitles_UseForThisShow"].Value" Description="@L["AudioSubtitles_UseForThisShowHelp"].Value"
+                          Value="@ShowChoiceSaved" Disabled="@Busy" ValueChanged="UseForShowChanged" />
+        </div>
+    }
+    @if (HasSubtitles)
+    {
+        <div class="asc__timing" data-asc-timing>
+            <span class="asc__label">@L["AudioSubtitles_Timing"]</span>
+            <AppButton Label="-0.1" Size="AppControlSize.Compact" Disabled="@Busy" aria-label="@L["AudioSubtitles_TimingEarlier"].Value" data-asc-nudge="earlier"
+                       OnClick="@(() => OnNudge.InvokeAsync(-1))" />
+            <span class="asc__value" aria-live="polite" data-asc-offset="@OffsetSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)">@PlayerConvenienceRules.NudgeWords(OffsetSeconds)</span>
+            <AppButton Label="+0.1" Size="AppControlSize.Compact" Disabled="@Busy" aria-label="@L["AudioSubtitles_TimingLater"].Value" data-asc-nudge="later"
+                       OnClick="@(() => OnNudge.InvokeAsync(1))" />
+            @if (OffsetSeconds != 0)
+            {
+                <AppButton Label="@L["AudioSubtitles_TimingReset"].Value" ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" Disabled="@Busy" data-asc-nudge="reset" OnClick="OnResetNudge" />
+            }
+        </div>
+        @if (CanSync)
+        {
+            <div class="asc__sync">
+                <AppButton Label="@L["AudioSubtitles_SyncAutomatically"].Value" ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" Disabled="@Busy" data-asc-sync="true" OnClick="OnSync" />
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(SyncMessage))
+        {
+            <p class="asc__message" role="status" data-asc-sync-message>@SyncMessage</p>
+        }
+    }
+    @if (RenameTargets.Count > 0)
+    {
+        <div class="asc__rename" data-asc-rename>
+            <AppSelect Native="true" Label="@L["AudioSubtitles_RenameATrack"].Value" Value="@_target" Options="@TargetOptions" ValueChanged="@(value => ChooseTarget(value))" />
+            @if (SelectedTarget is { } selected)
+            {
+                <AppTextField Label="@L["AudioSubtitles_TrackName"].Value" Value="@_name" ValueChanged="@(value => { _name = value ?? string.Empty; })" MaxLength="80" />
+                <div class="asc__rename-actions">
+                    <AppButton Label="@L["Common_Save"].Value" Size="AppControlSize.Compact" Disabled="@(Busy || string.IsNullOrWhiteSpace(_name))" data-asc-rename-save="true"
+                               OnClick="@(() => OnRename.InvokeAsync(new TrackRename(selected.Kind, selected.Key, _name)))" />
+                    @if (selected.HasCustomName)
+                    {
+                        <AppButton Label="@L["AudioSubtitles_UseOriginalName"].Value" Size="AppControlSize.Compact" Disabled="@Busy" data-asc-rename-reset="true"
+                                   OnClick="@(() => OnRename.InvokeAsync(new TrackRename(selected.Kind, selected.Key, null)))" />
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>False when the title has no show to keep a choice for (a Vault file, or one the Engine cannot place).</summary>
+    [Parameter] public bool CanUseForShow { get; set; }
+    [Parameter] public bool ShowChoiceSaved { get; set; }
+    [Parameter] public EventCallback<bool> UseForShowChanged { get; set; }
+
+    [Parameter] public bool HasSubtitles { get; set; }
+    [Parameter] public double OffsetSeconds { get; set; }
+    [Parameter] public bool CanSync { get; set; }
+    [Parameter] public string? SyncMessage { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<int> OnNudge { get; set; }
+    [Parameter] public EventCallback OnResetNudge { get; set; }
+    [Parameter] public EventCallback OnSync { get; set; }
+
+    [Parameter] public IReadOnlyList<TrackRenameTarget> RenameTargets { get; set; } = [];
+    [Parameter] public EventCallback<TrackRename> OnRename { get; set; }
+
+    private string? _target;
+    private string _name = string.Empty;
+
+    private static string TargetValue(TrackRenameTarget target) => $"{target.Kind}|{target.Key}";
+
+    private TrackRenameTarget? SelectedTarget => RenameTargets.FirstOrDefault(target => TargetValue(target) == _target);
+
+    private IReadOnlyList<AppSelectOption> TargetOptions =>
+        [new(string.Empty, L["AudioSubtitles_ChooseATrack"].Value), .. RenameTargets.Select(target => new AppSelectOption(TargetValue(target), target.Current))];
+
+    private void ChooseTarget(string? value)
+    {
+        _target = string.IsNullOrEmpty(value) ? null : value;
+        _name = SelectedTarget?.Current ?? string.Empty;
+    }
+}

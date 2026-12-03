@@ -1,10 +1,11 @@
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.BatchEdit;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.BatchEdit;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Library;

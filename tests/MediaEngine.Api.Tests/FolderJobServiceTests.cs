@@ -1,8 +1,8 @@
 using System.Reflection;
 using Dapper;
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Libraries;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

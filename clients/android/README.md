@@ -118,6 +118,8 @@ when a connection returns (`OfflineSyncWorker`); the Engine's own bookmark list 
 profile has only its own downloads and no download settings. What a press did is said in a line of text, never a toast. Rules are pure functions in `core`
 (`DetailChildren`, `OfflineBatch`, `OfflineStorage`, `DownloadsPageLogic`, `OfflineBookmarks`, `DownloadBadge`).
 
+Film downloads (spec `mobile-versions-of-films` WP6): downloads have no quality choice. A video asks the Engine for the `mobile` profile and audio for `audio-mobile` (`OfflineLogic.profileKeyFor`; the retired `mobile-small` and `mobile-standard` keys are never sent), and Settings no longer has a download quality picker (the Wi-Fi only switch stays). A film's Download is one more icon in the top line of its page and opens a sheet (`FilmDownloadSheet.kt`) that reads `GET /films/{workId}/versions` (the Engine's `FilmVersionsDto`, pinned by `tests/fixtures/native-client-v1/film-versions.json`; this route is the Dashboard's own and is not under `/api/v1`). The sheet states where the Mobile copy stands in the Dashboard's words ("Ready to download · 0.7 GB", "Preparing · about 40 minutes", "Waiting for tonight", "Paused", "Not enough space", "Checking this computer", "Trying again", "Not available · folder is read-only"), what the copy holds, and a Download button. The words come from each version's own `queue_state` and `estimate_minutes` in that answer. A device always downloads the Mobile copy (`mobile`); High is never downloaded, so when a film also has a finished High copy the sheet only lists it with its size ("also on your computer, only plays on your home network"), and only versions that exist are listed. Mobile copies never expire, so the sheet says they stay until you remove them. The words are pure functions in `core` `FilmVersions.kt` (`FilmVersionWords`), mirrored by the iPhone app, and tested in `FilmVersionsTest`. Episodes, music and audiobooks download at once with no sheet.
+
 Unit tests for the shared client (home and outside address selection, API v1 paths, typed profile-switch results, photo consent, photo grid layout,
 and the offline download rules: server-won detection, replay order, the storage cap, expiry and report results,
 plus kept photos: the cap with photos, the purge rule, kinds and the gallery plan)
@@ -150,6 +152,29 @@ hide after 5 seconds and never while a panel, the Find window, the end card or a
 the same screen as a full-screen Now playing with Lyrics or Chapters as the side panel. The television app has no Cast
 button yet; when it gets one it must be hidden on Fire TV, and the rule is ready (`TvDevice.isFireTv`, with `isFireTv(context)`
 in `tv`: the maker is Amazon or the system has `amazon.hardware.fire_tv`).
+**Remote rules and TV settings** (spec `tv-speed-and-remote-navigation`, D4 to D6; rules and settings in `core` `TvRemoteRules.kt`, tests in
+`TvRemoteRulesTest`). Back always goes up one level (`TvBackRules`): during a page load it stops the load and returns to the page before,
+from Pairing it goes to the address screen, and from Home (or any screen with nothing above) it asks "Leave Library?" with Stay focused; Back
+on that question stays. Focus never jumps when content arrives: every tile has a stable key, each screen's scroll position and last-focused
+tile are remembered (`TvFocusMemory`) so Back from a title page puts focus back on the tile that opened it, and "More" in a collection adds
+tiles in place and moves focus to the first new one. A row of ten or more tiles wraps (Right on the last tile goes to the first, Left on the
+first to the last). The remote's Play key on a focused tile that has something to play plays it (Select still opens the title page); the
+media Next and Previous keys press the player's Next and Previous buttons. The address and search fields have keyboard Done and Search
+actions. **Settings** on Home has **Row density** (Normal, Compact, Large) and **Reduce animation**, kept on this television only
+(`TvDisplayStore`): Reduce animation is on until changed when the device is below the speed threshold (the system's low-RAM flag, fewer than
+4 cores or under 2 GB, `TvDeviceSpeed`), and turns off the loading pulse and spinner and the animated scrolling in the player panels.
+**Match frame rate and resolution** (spec `hdr-and-surround`, D5 and WP5) is a third Settings choice, off until turned on (`TvDisplaySettings.matchFrameRate`).
+With it on, a film or show asks the television for its own frame rate and size when it starts: the manifest's `technical.frameRate`, `width`
+and `height` (`PlaybackVideoFacts`) go to `TvFrameRateMatch.pick`, which chooses among the screen's `Display.Mode`s (a whole multiple of the rate,
+the fewest repeats best, 24 or 23.976 for a film; then the smallest mode that holds the picture) and `TvDisplayModeSwitcher` asks for it with
+the window's preferred display mode; the system's own choice is put back when the player closes. A song or audiobook asks for nothing. The
+decision is unit-tested (`TvFrameRateMatchTest`); whether a real television switches, and for how long it goes dark, is a device check.
+**Smaller Home rows** (spec `tv-speed-and-remote-navigation`, D7): Home asks for `limit=12` (`TvRowPaging.PAGE_SIZE`); a row the Engine cut has
+`hasMore`, and drawing a tile within four of its last loaded card reads the next 12 from `GET /display/shelves/{key}?offset=&limit=` and adds them
+in place (the focused tile keeps focus); a failed page is said on the row's subtitle and tried again after five seconds while the end of the row is
+on screen. A row that still has more does not wrap.
+A page that is loading shows placeholder shapes in the form of the page that is coming. There is no PIN entry on the television yet (the app
+pairs with a code and has no profile switcher), so there is nothing to change there.
 The **Audio & subtitles** side panel (spec "Find another on TV", WP3) is the tool the remote's captions or menu key opens
 directly. The panel lists Audio
 rows when there are several tracks, then Subtitles: Off, then each track, and a footer row **Find subtitles…** that is

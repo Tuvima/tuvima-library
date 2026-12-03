@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
 using MediaEngine.Contracts.Notifications;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Events;
@@ -118,7 +118,7 @@ internal sealed class NotificationService(
                 continue;
             }
 
-            var outgoing = Outgoing(definition, body, settings.DetailsFor(channel.Id), claim.HeldBack);
+            var outgoing = Outgoing(definition, body, request.DetailMayLeave || settings.DetailsFor(channel.Id), claim.HeldBack);
             var sent = await SendAndRecordAsync(channel, outgoing, channel.NeedsRecipients ? recipients : [], ct).ConfigureAwait(false);
             if (sent.Success && claim.HeldBack > 0)
             {

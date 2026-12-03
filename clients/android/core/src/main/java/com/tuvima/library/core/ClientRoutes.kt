@@ -42,8 +42,13 @@ object ClientRoutes {
 
     fun isQid(value: String?): Boolean = value != null && qidPattern.matches(value.trim())
 
-    fun home(includeCatalog: Boolean = false): String =
-        "$API/display/home?includeCatalog=$includeCatalog"
+    /** [limit] asks for smaller rows (a television reads 12 first); each row the Engine cut says `hasMore`. Null keeps full rows. */
+    fun home(includeCatalog: Boolean = false, limit: Int? = null): String =
+        "$API/display/home?includeCatalog=$includeCatalog" + (limit?.let { "&limit=${it.coerceIn(1, 100)}" } ?: "")
+
+    /** The next cards of one Home row, read by how many the row already holds (the Engine's shelf cursor is that count). */
+    fun homeShelfPage(key: String, offset: Int, limit: Int): String =
+        "$API/display/shelves/${encode(key)}?offset=${offset.coerceAtLeast(0)}&limit=${limit.coerceIn(1, 100)}"
 
     fun continueAll(limit: Int = 24): String =
         "$API/display/continue?limit=${limit.coerceIn(1, 100)}&includeCatalog=false"
@@ -176,6 +181,12 @@ object ClientRoutes {
         "$API/playback/${encode(assetId)}/offline/${encode(variantId)}"
 
     fun progress(assetId: String): String = "$API/progress/${encode(assetId)}"
+
+    /**
+     * GET lists a film's versions (Mobile, High) with state, size and what each holds. This Engine route is the Dashboard's own and sits
+     * outside `/api/v1`; the paired app reads it with the same token (the `library.read` scope).
+     */
+    fun filmVersions(workId: String): String = "/films/${encode(workId)}/versions"
 
     /** The owned episodes after the episode file [afterAssetId]; the Engine clamps [count] to 1-10. */
     fun nextEpisodes(showId: String, afterAssetId: String, count: Int = 3): String =

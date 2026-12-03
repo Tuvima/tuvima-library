@@ -23,18 +23,20 @@ public sealed class SettingsEndpointRouteTests
     [Fact]
     public void OrganizationTemplatePreview_IsReadOnlyEndpointBesideExplicitSave()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/SettingsEndpoints.cs"));
+        var source = SettingsSurfaceSource.All();
 
         Assert.Contains("grp.MapPost(\"/organization-template/preview\"", source, StringComparison.Ordinal);
         Assert.Contains(".WithName(\"PreviewOrganizationTemplate\")", source, StringComparison.Ordinal);
         Assert.Contains("grp.MapPut(\"/organization-template\"", source, StringComparison.Ordinal);
         Assert.Contains("configLoader.SaveCore(core);", source, StringComparison.Ordinal);
 
-        var previewStart = source.IndexOf("grp.MapPost(\"/organization-template/preview\"", StringComparison.Ordinal);
-        var putStart = source.IndexOf("grp.MapPut(\"/organization-template\"", StringComparison.Ordinal);
+        // The preview and the save are separate service methods; only the save writes the settings.
+        var service = SettingsSurfaceSource.Service("OrganizationTemplateService.cs");
+        var previewStart = service.IndexOf("Preview(UpdateOrganizationTemplateRequest request)", StringComparison.Ordinal);
+        var saveStart = service.IndexOf("Save(UpdateOrganizationTemplateRequest request)", StringComparison.Ordinal);
         Assert.True(previewStart >= 0);
-        Assert.True(putStart > previewStart);
-        Assert.DoesNotContain("SaveCore", source[previewStart..putStart], StringComparison.Ordinal);
+        Assert.True(saveStart > previewStart);
+        Assert.DoesNotContain("SaveCore", service[previewStart..saveStart], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -52,7 +54,7 @@ public sealed class SettingsEndpointRouteTests
     [Fact]
     public void SettingsEndpoints_ExposePhase6AdminControlRoutes()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/SettingsEndpoints.cs"));
+        var source = SettingsSurfaceSource.All();
 
         Assert.DoesNotContain("grp.MapGet(\"/folders\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("grp.MapPut(\"/folders\"", source, StringComparison.Ordinal);
@@ -89,7 +91,7 @@ public sealed class SettingsEndpointRouteTests
     [Fact]
     public void ProviderSettingsWrites_KeepCredentialsOutOfProviderManifests()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/SettingsEndpoints.cs"));
+        var source = SettingsSurfaceSource.All();
 
         Assert.DoesNotContain("SaveProviderSecrets", source, StringComparison.Ordinal);
         Assert.DoesNotContain("request.ApiKey", source, StringComparison.Ordinal);
@@ -102,9 +104,10 @@ public sealed class SettingsEndpointRouteTests
     [Fact]
     public void ProviderSettingsStatus_DoesNotRunLiveExternalProbesOnPageLoad()
     {
-        var source = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/SettingsEndpoints.cs"));
-        var start = source.IndexOf("grp.MapGet(\"/providers\", async", StringComparison.Ordinal);
-        var end = source.IndexOf(".WithName(\"GetProviderStatus\")", StringComparison.Ordinal);
+        // The route asks one service for the statuses; the work is in that service method.
+        var source = SettingsSurfaceSource.Service("ProviderSettingsService.cs");
+        var start = source.IndexOf("GetStatusesAsync(CancellationToken ct)", StringComparison.Ordinal);
+        var end = source.IndexOf("SetEnabled(string name", StringComparison.Ordinal);
 
         Assert.True(start >= 0);
         Assert.True(end > start);

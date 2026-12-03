@@ -1,5 +1,6 @@
-using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.Reading;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -27,7 +28,7 @@ public sealed class PageBookmarkSetService(
     public async Task<bool> IsPageFileAsync(Guid assetId, CancellationToken ct)
     {
         var asset = await assets.FindByIdAsync(assetId, ct);
-        return asset is not null && ReadEndpoints.ReaderFormatOf(asset.FilePathRoot) is "comic" or "pdf";
+        return asset is not null && ReaderFormats.ReaderFormatOf(asset.FilePathRoot) is "comic" or "pdf";
     }
 
     /// <summary>Compares a bookmark file with the title's Global page bookmarks. Changes nothing. The caller has checked for an administrator.</summary>

@@ -752,7 +752,8 @@
                 <AppProviderLogo FallbackText="TM" AltText="" />
             </div>
             <RecoveryCodesDisplay Codes="@SampleRecoveryCodes" Heading="Recovery codes" FileName="recovery-codes.txt" />
-            <ToolsSummaryLine Tools="@SampleTools" />
+            <ToolsStatusLine Tools="@SampleTools" CheckedAt="@DateTimeOffset.UtcNow" />
+            <ToolsFeatureRow Id="sample-feature" Name="Local AI" Description="Optional. Face matching and smarter search, on this computer" StatusText="Off" ManageHref="/settings/ai/status" />
             @foreach (var tool in SampleTools)
             {
                 <ToolRequirementRow Tool="@tool" />

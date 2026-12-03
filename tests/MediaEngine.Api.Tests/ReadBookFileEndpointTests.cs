@@ -6,6 +6,7 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Reading;
+using MediaEngine.Application.Reading;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -367,6 +368,79 @@ public sealed class ReadBookFileEndpointTests : IDisposable
         }
 
         return stream.ToArray();
+    }
+
+    [Fact]
+    public async Task TopLine_TakesAFactStoredOnTheFileOverTheSameFactOnTheWork_AndFillsTheRestFromTheWork()
+    {
+        var library = Guid.NewGuid();
+        var (workId, assetId) = await InsertBookWithIdsAsync(library, ".cbz");
+        using (var connection = _database.CreateConnection())
+        {
+            await connection.ExecuteAsync(
+                """
+                INSERT INTO canonical_values (entity_id, key, value, last_scored_at) VALUES
+                    (@assetId, 'title', '  File Title  ', CURRENT_TIMESTAMP),
+                    (@workId, 'title', 'Work Title', CURRENT_TIMESTAMP),
+                    (@workId, 'series', 'Discworld', CURRENT_TIMESTAMP),
+                    (@workId, 'series_position', '7', CURRENT_TIMESTAMP),
+                    (@workId, 'author', 'Not Shown For A Comic In A Series', CURRENT_TIMESTAMP);
+                """,
+                new { workId, assetId });
+        }
+
+        await using var app = await StartAsync(library);
+
+        using var response = await app.Client.GetAsync($"/read/{assetId:D}/format");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("\"title\":\"File Title\"", body);
+        Assert.Contains("\"subtitle\":\"Discworld #7\"", body);
+        Assert.Contains("\"series\":\"Discworld\"", body);
+    }
+
+    [Fact]
+    public async Task NextIssue_FollowsTheStoredSeriesPlacement_NotTheWorksOwnPosition()
+    {
+        var library = Guid.NewGuid();
+        var series = Guid.NewGuid();
+        using (var connection = _database.CreateConnection())
+        {
+            await connection.ExecuteAsync(
+                "INSERT INTO collections (id, display_name, collection_type, wikidata_qid) VALUES (@series, 'Saga', 'Series', 'Q100');",
+                new { series });
+        }
+
+        // The works' own positions say a, b, c; the stored placement for this Series says b, c, a (and one for another Series is ignored).
+        var a = await InsertBookWithIdsAsync(library, ".cbz");
+        var b = await InsertBookWithIdsAsync(library, ".cbz");
+        var c = await InsertBookWithIdsAsync(library, ".cbz");
+        await PlaceInSeriesAsync(series, a.WorkId, 1, owned: true);
+        await PlaceInSeriesAsync(series, b.WorkId, 2, owned: true);
+        await PlaceInSeriesAsync(series, c.WorkId, 3, owned: true);
+        using (var connection = _database.CreateConnection())
+        {
+            await connection.ExecuteAsync(
+                """
+                INSERT INTO canonical_value_arrays (entity_id, key, ordinal, value, value_qid) VALUES
+                    (@a, 'series_placement', 0, '3', 'q100'),
+                    (@b, 'series_placement', 0, '99', 'Q999'),
+                    (@b, 'series_placement', 1, '1', 'Q100'),
+                    (@c, 'series_placement', 0, '2', 'Q100');
+                """,
+                new { a = a.WorkId, b = b.WorkId, c = c.WorkId });
+        }
+
+        await using var app = await StartAsync(library);
+
+        using var fromB = await app.Client.GetAsync($"/read/{b.AssetId:D}/next");
+        using var fromC = await app.Client.GetAsync($"/read/{c.AssetId:D}/next");
+        using var fromA = await app.Client.GetAsync($"/read/{a.AssetId:D}/next");
+
+        Assert.Contains(c.AssetId.ToString("D"), await fromB.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(a.AssetId.ToString("D"), await fromC.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.NotFound, fromA.StatusCode);
     }
 
     [Fact]

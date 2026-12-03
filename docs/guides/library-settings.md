@@ -194,7 +194,7 @@ The panel shows:
 - **3 files couldn't be written**, with the list of files and the reason for each.
 - **Write now** (administrators, on a desktop) starts a run at once. Phones show the status only.
 
-If ExifTool is missing, the panel says **Photos, videos and PDFs in View are waiting for ExifTool**, with a link to **Settings > Tools and requirements**. With **Save changes into the files** (or write-back) turned off, no tags are queued and the schedule is hidden; filing moves still wait for their run.
+If ExifTool is missing, the panel says **Photos, videos and PDFs in View are waiting for ExifTool**, with a link to **Settings > System > Tools**. With **Save changes into the files** (or write-back) turned off, no tags are queued and the schedule is hidden; filing moves still wait for their run.
 
 - A file that is busy, on an unplugged drive or read-only stays on the list for the next run.
 - A file that can't hold tags is **kept in Library only** and is not retried.

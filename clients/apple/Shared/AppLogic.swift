@@ -86,7 +86,15 @@ public enum ClientRoutes {
         return text.dropFirst().allSatisfy { $0.isASCII && $0.isNumber }
     }
 
-    public static func home() -> String { "\(api)/display/home?includeCatalog=false" }
+    /// `limit` asks for smaller rows (a television reads 12 first); each row the Engine cut says `hasMore`. Nil keeps full rows.
+    public static func home(limit: Int? = nil) -> String {
+        "\(api)/display/home?includeCatalog=false" + (limit.map { "&limit=\(clamp($0, 1, 100))" } ?? "")
+    }
+
+    /// The next cards of one Home row, read by how many the row already holds (the Engine's shelf cursor is that count).
+    public static func homeShelfPage(_ key: String, offset: Int, limit: Int) -> String {
+        "\(api)/display/shelves/\(percentEncode(key))?offset=\(max(0, offset))&limit=\(clamp(limit, 1, 100))"
+    }
 
     public static func continueAll(limit: Int = 24) -> String {
         "\(api)/display/continue?limit=\(clamp(limit, 1, 100))&includeCatalog=false"
@@ -128,6 +136,12 @@ public enum ClientRoutes {
     // MARK: Offline downloads
 
     public static let deviceDownloads = "\(api)/devices/current/downloads"
+
+    /// GET lists a film's versions (Mobile, High) with state, size and what each holds. This Engine route is the Dashboard's own and sits
+    /// outside `/api/v1`; the paired app reads it with the same token (the `library.read` scope).
+    public static func filmVersions(_ workID: UUID) -> String {
+        "/films/\(workID.uuidString.lowercased())/versions"
+    }
 
     public static func deviceDownload(_ variantID: UUID) -> String {
         "\(deviceDownloads)/\(variantID.uuidString.lowercased())"

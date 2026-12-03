@@ -1,0 +1,21 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Web.Models.ViewDTOs
+
+@* Settings > Library > Live TV (spec live-tv-and-dvr D1, D5, D8, D11, D12): Sources (antenna boxes, USB tuners and IPTV sources, each with its
+   channels and guide) and Recording (where recordings are saved, and who may record). Tuner setup stays on the computer: the Settings shell
+   already limits this page to administrators, and phones get the same page. A VPN per source and the paid guide are not here yet. *@
+<div class="live-tv-settings" data-live-tv-settings>
+    @if (Subsection == SettingsNav.LiveTvRecordingSubsection)
+    {
+        <LiveTvRecordingSettingsPanel />
+        <LiveTvPermissionsPanel />
+    }
+    else
+    {
+        <LiveTvSourcesPanel />
+    }
+</div>
+
+@code {
+    [Parameter] public string? Subsection { get; set; }
+}

@@ -1,0 +1,74 @@
+@namespace MediaEngine.Web.Components.Shared.Tools
+@inject IStringLocalizer<SharedStrings> L
+
+@* One feature on the Tools tab and the setup Tools step (spec system-tools-tab D5, D8): name, one line, status, a switch when the
+   feature has one, and Manage. It never offers Install, Locate or Download again; a feature waiting for a program says so in its status. *@
+<article class="tool-feature" data-feature-id="@Id" data-state="@State">
+    <div class="tool-feature__main">
+        <strong>@Name</strong>
+        <span class="tool-feature__line">@Description</span>
+        @if (!string.IsNullOrWhiteSpace(Detail))
+        {
+            <small class="tool-feature__detail">@Detail</small>
+        }
+    </div>
+    <div class="tool-feature__status">
+        @if (Percent is { } percent)
+        {
+            @* A feature that works through a list (Mobile versions) shows how far it is: a bar and the count in words, never a bare percent. *@
+            <AppProgressBar Value="@Math.Clamp(percent, 0, 100)" Label="@StatusText" />
+            <span class="tool-feature__count" data-testid="tool-feature-count">@StatusText</span>
+        }
+        else
+        {
+            <AppStatusBadge Text="@StatusText" Tone="@StatusTone" />
+        }
+    </div>
+    <div class="tool-feature__actions">
+        @if (SwitchValue is { } on)
+        {
+            <AppSwitchRow Value="@on" ValueChanged="SwitchChanged" AriaLabel="@Name" />
+        }
+        @if (!string.IsNullOrWhiteSpace(ManageHref))
+        {
+            <AppButton Label="@(ManageLabel ?? L["ToolsFeature_Manage"].Value)" Href="@ManageHref" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Outlined" />
+        }
+        else if (OnManage.HasDelegate)
+        {
+            @* Manage that stays on the page (setup opens the hours right under the row) instead of going to another page. *@
+            <AppButton Label="@(ManageLabel ?? L["ToolsFeature_Manage"].Value)" OnClick="OnManage" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Outlined" />
+        }
+        else
+        {
+            <span aria-hidden="true">&mdash;</span>
+        }
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string StatusText { get; set; } = string.Empty;
+    [Parameter] public AppUiTone StatusTone { get; set; } = AppUiTone.Neutral;
+
+    /// <summary>An extra plain line under the description, such as why the feature cannot work yet.</summary>
+    [Parameter] public string? Detail { get; set; }
+
+    /// <summary>"on", "off", "later" or "waiting"; kept on the row for tests and styling.</summary>
+    [Parameter] public string State { get; set; } = "off";
+
+    /// <summary>The switch's value, or null when the feature has no switch.</summary>
+    [Parameter] public bool? SwitchValue { get; set; }
+    [Parameter] public EventCallback<bool> SwitchChanged { get; set; }
+
+    /// <summary>Where Manage goes; null draws no button.</summary>
+    [Parameter] public string? ManageHref { get; set; }
+    [Parameter] public string? ManageLabel { get; set; }
+
+    /// <summary>Raised by Manage when it stays on the page; used instead of <see cref="ManageHref"/> when that is empty.</summary>
+    [Parameter] public EventCallback OnManage { get; set; }
+
+    /// <summary>How far a feature that works through a list has got (0 to 100); when set, the status draws a bar with <see cref="StatusText"/> as its count.</summary>
+    [Parameter] public int? Percent { get; set; }
+}

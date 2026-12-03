@@ -170,7 +170,7 @@ public sealed class ManagedClientDeviceService(
         // The last-seen time is kept as it was: clearing a limit is not the device being seen.
         var cleared = await devices.UpdateCapabilitiesAsync(
             deviceId,
-            System.Text.Json.JsonSerializer.Serialize(Services.Playback.ClientCapabilitiesNormalizer.WithLearned(capabilities, [])),
+            System.Text.Json.JsonSerializer.Serialize(MediaEngine.Application.Playback.ClientCapabilitiesNormalizer.WithLearned(capabilities, [])),
             device.LastSeenAt,
             ct).ConfigureAwait(false);
         return cleared ? ManagedDeviceLimitsOutcome.Cleared : ManagedDeviceLimitsOutcome.NotFound;
@@ -204,7 +204,7 @@ public sealed class ManagedClientDeviceService(
         devices.UpdateCapabilitiesAsync(
             device.Id,
             System.Text.Json.JsonSerializer.Serialize(
-                Services.Playback.ClientCapabilitiesNormalizer.WithOptions(ClientAuthorizationService.ReadCapabilities(device), options)),
+                MediaEngine.Application.Playback.ClientCapabilitiesNormalizer.WithOptions(ClientAuthorizationService.ReadCapabilities(device), options)),
             device.LastSeenAt,
             ct);
 

@@ -1,0 +1,15 @@
+{
+  "_comment": "Settings for similar songs and radio (spec music-similar-songs-and-radio). similarity: how much each tag counts when two songs are compared (the weights are relative, they do not need to add up to 1), the lowest score that still counts as similar, and how much a sound match counts once a local sound analyser exists. analysis: how many songs the background job fingerprints at a time, the pause between batches, how long it waits when someone is playing, and how long it sleeps when everything is done. radio: how many songs a radio keeps ready, how long an idle radio is remembered, how many radios the Engine remembers at once, and how many of the latest songs are never repeated even after the whole library has been played through. internet_radio: the open Radio Browser directory (mirrors tried in order) that an administrator may switch on, and how many stations a search returns. Edit and save: no rebuild or restart needed.",
+  "similarity": {
+    "weights": { "genre": 0.40, "mood": 0.25, "artist": 0.20, "era": 0.10, "album": 0.05 },
+    "minimum_score": 0.08,
+    "sound_weight": 0.5
+  },
+  "analysis": { "batch_size": 25, "pause_seconds": 20, "listening_pause_seconds": 120, "idle_minutes": 10 },
+  "radio": { "batch_size": 10, "session_hours": 12, "max_sessions": 200, "never_repeat_last": 25 },
+  "internet_radio": {
+    "directory_urls": ["https://de1.api.radio-browser.info", "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info"],
+    "search_limit": 30,
+    "timeout_seconds": 10
+  }
+}

@@ -214,11 +214,10 @@ public sealed class SettingsNavTests
     public void SummaryFirstSections_UseRootRoutesWithoutRequiringSubsections()
     {
         Assert.Empty(SettingsNav.GetSubsections(SettingsSection.Profiles));
-        Assert.Equal(["scheduled-tasks", "logs", "advanced"], SettingsNav.GetSubsections(SettingsSection.AdminOverview).Select(item => item.Slug));
+        Assert.Equal(["tools", "scheduled-tasks", "logs", "advanced"], SettingsNav.GetSubsections(SettingsSection.AdminOverview).Select(item => item.Slug));
         Assert.Empty(SettingsNav.GetSubsections(SettingsSection.Review));
         Assert.Empty(SettingsNav.GetSubsections(SettingsSection.LibraryRules));
         Assert.Equal(["destinations", "advanced"], SettingsNav.GetSubsections(SettingsSection.Backups).Select(item => item.Slug));
-        Assert.Empty(SettingsNav.GetSubsections(SettingsSection.Tools));
         Assert.Equal(["notifications", "library-activity", "playing-now"], SettingsNav.GetSubsections(SettingsSection.General).Select(item => item.Slug));
     }
 
@@ -278,7 +277,6 @@ public sealed class SettingsNavTests
     [InlineData(SettingsSection.Plugins, "/settings/plugins")]
     [InlineData(SettingsSection.Playback, "/settings/playback")]
     [InlineData(SettingsSection.Access, "/settings/access/users")]
-    [InlineData(SettingsSection.Tools, "/settings/tools")]
     [InlineData(SettingsSection.General, "/settings/general")]
     [InlineData(SettingsSection.Backups, "/settings/backups")]
     [InlineData(SettingsSection.Review, "/settings/review")]
@@ -419,9 +417,9 @@ public sealed class SettingsNavTests
         Assert.Equal(["Personal", "Library", "Server", "Developer"], groups.Select(group => group.Label));
 
         Assert.Equal(["My profile", "Security & Devices", "Household"], Labels(groups, "personal"));
-        Assert.Equal(["Libraries", "Playback"], Labels(groups, "library"));
+        Assert.Equal(["Libraries", "Playback", "Live TV"], Labels(groups, "library"));
         Assert.Equal(
-            ["General", "Users & Households", "Network & Remote Access", "Tools", "Local AI", "Plugins", "Integrations", "Backups", "System"],
+            ["General", "Users & Households", "Network & Remote Access", "Local AI", "Plugins", "Integrations", "Backups", "System"],
             Labels(groups, "server"));
         Assert.Equal(["Developer Tools"], Labels(groups, "developer"));
 
@@ -429,16 +427,15 @@ public sealed class SettingsNavTests
         Assert.Empty(TabLabels(groups, "Household"));
         Assert.Equal(["Sign-in", "Devices"], TabLabels(groups, "Security & Devices"));
         Assert.Equal(["Libraries", "Needs Review", "Matching", "Rules"], TabLabels(groups, "Libraries"));
-        Assert.Equal(["Quality", "Advanced"], TabLabels(groups, "Playback"));
+        Assert.Equal(["Quality", "Mobile versions", "Watch together", "Internet radio", "Advanced"], TabLabels(groups, "Playback"));
         Assert.Equal(["Name and address", "Notifications", "Library activity", "Playing now"], TabLabels(groups, "General"));
         Assert.Equal(["Users", "Households", "Advanced"], TabLabels(groups, "Users & Households"));
         Assert.Equal(["Home network", "Remote access", "Advanced"], TabLabels(groups, "Network & Remote Access"));
-        Assert.Empty(TabLabels(groups, "Tools"));
         Assert.Equal(["Status and models", "Advanced"], TabLabels(groups, "Local AI"));
         Assert.Empty(TabLabels(groups, "Plugins"));
         Assert.Empty(TabLabels(groups, "Integrations"));
         Assert.Equal(["Back up and restore", "Destinations", "Advanced"], TabLabels(groups, "Backups"));
-        Assert.Equal(["Health", "Scheduled tasks", "Logs", "Advanced"], TabLabels(groups, "System"));
+        Assert.Equal(["Health", "Tools", "Scheduled tasks", "Logs", "Advanced"], TabLabels(groups, "System"));
         Assert.Equal(["Provider Tester", "Enrichment Tester", "Development data"], TabLabels(groups, "Developer Tools"));
 
         // A page's Advanced tab is always its last tab, and no other tab is drawn as Advanced (settings-and-setup-simplified D1).
@@ -557,7 +554,6 @@ public sealed class SettingsNavTests
     [InlineData("network", SettingsSection.Network, "/settings/network/home")]
     [InlineData("playback", SettingsSection.Playback, "/settings/playback")]
     [InlineData("general", SettingsSection.General, "/settings/general")]
-    [InlineData("tools", SettingsSection.Tools, "/settings/tools")]
     [InlineData("access", SettingsSection.Access, "/settings/access/users")]
     [InlineData("backups", SettingsSection.Backups, "/settings/backups")]
     [InlineData("ai", SettingsSection.LocalAi, "/settings/ai")]

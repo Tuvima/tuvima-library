@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1069 actions
+# 1173 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -30,6 +30,9 @@ DELETE	/api/v1/devices/current/downloads/photos/{itemId:guid}	policy authenticat
 DELETE	/api/v1/devices/current/downloads/{variantId:guid}	policy authenticated_user + policy authenticated_user	-
 DELETE	/api/v1/devices/{deviceId:guid}	policy authenticated_user	-
 DELETE	/api/v1/display/artwork/links/{linkId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+DELETE	/api/v1/internet-radio/favourites/{stationId}	policy authenticated_user + policy authenticated_user	-
+DELETE	/api/v1/music/radio/{sessionId:guid}	policy authenticated_user + policy authenticated_user	-
+DELETE	/api/v1/playback/{assetId:guid}/conveniences/show-choice	policy authenticated_user	-
 DELETE	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
 DELETE	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides/{assetId:guid}/{chapterIndex:int}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 DELETE	/api/v1/player/queue/items/{queueItemId:guid}	policy authenticated_user	-
@@ -49,6 +52,10 @@ DELETE	/collections/{id:guid}/set	DenyAnonymousAuthorization + AdministratorOrAp
 DELETE	/imports/uploads/{uploadId:guid}	policy administrator	-
 DELETE	/library/editor-subjects/things/{id:guid}	policy administrator	-
 DELETE	/library/items/recycle-bin/{id:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+DELETE	/livetv/recording-rules/{ruleId:guid}	policy authenticated_user	-
+DELETE	/livetv/recordings/{recordingId:guid}	policy authenticated_user	-
+DELETE	/livetv/sources/{sourceId:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+DELETE	/livetv/streams/{streamId:guid}	policy authenticated_user	-
 DELETE	/metadata/artwork/{variantId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 DELETE	/notifications/channels/{channelId}	policy administrator	-
 DELETE	/plugins/{pluginId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
@@ -159,11 +166,20 @@ GET	/api/v1/editor-bookmarks/titles/{workId:guid}	policy administrator	-
 GET	/api/v1/extras/{id:guid}	policy authenticated_user	-
 GET	/api/v1/extras/{id:guid}/file	policy authenticated_user	streaming
 GET	/api/v1/extras/{id:guid}/thumbnail	policy authenticated_user	-
+GET	/api/v1/household-messages/	policy authenticated_user	-
+GET	/api/v1/internet-radio/	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/internet-radio/favourites	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/internet-radio/stations	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/music/analysis	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/music/radio/settings	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/music/songs/{workId:guid}/similar	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/nsfw/status	policy human_self_service	-
 GET	/api/v1/pairing/review/{userCode}	policy dashboard_interactive	-
+GET	/api/v1/playback/conveniences/options	policy authenticated_user	-
 GET	/api/v1/playback/diagnostics	policy authenticated_user	-
 GET	/api/v1/playback/encode/jobs	policy authenticated_user	-
 GET	/api/v1/playback/video-options	policy authenticated_user	-
+GET	/api/v1/playback/{assetId:guid}/conveniences	policy authenticated_user	-
 GET	/api/v1/playback/{assetId:guid}/manifest	policy authenticated_user	-
 GET	/api/v1/playback/{assetId:guid}/offline/{variantId:guid}	policy authenticated_user	streaming
 GET	/api/v1/player/audiobooks/{workId:guid}/bookmarks	policy authenticated_user	-
@@ -184,6 +200,8 @@ GET	/api/v1/progress/status/{entityType}/{targetId:guid}/history	policy authenti
 GET	/api/v1/progress/{assetId:guid}	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/supporting-files/titles/{titleId:guid}	policy authenticated_user	-
 GET	/api/v1/taste/	policy authenticated_user	-
+GET	/api/v1/theme-music/{titleId:guid}	policy authenticated_user	-
+GET	/api/v1/theme-music/{titleId:guid}/file	policy authenticated_user	streaming
 GET	/api/v1/universe/{qid}	policy authenticated_user	-
 GET	/api/v1/vault/activity	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 GET	/api/v1/vault/artwork/{artworkId:guid}	policy authenticated_user	-
@@ -216,6 +234,13 @@ GET	/api/v1/view/people/{key}/items	policy authenticated_user + policy authentic
 GET	/api/v1/view/places	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/places/{key}/items	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/timeline	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/watch-together/announcements/	policy administrator	-
+GET	/api/v1/watch-together/estimate	policy authenticated_user	-
+GET	/api/v1/watch-together/invitees	policy authenticated_user	-
+GET	/api/v1/watch-together/invites	policy authenticated_user	-
+GET	/api/v1/watch-together/sessions/{sessionId:guid}	policy authenticated_user	-
+GET	/api/v1/watch-together/settings	policy authenticated_user	-
+GET	/api/v1/weekly-digests/	policy authenticated_user	-
 GET	/approvals/	policy administrator	-
 GET	/assets/{id:guid}/capabilities	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
 GET	/auth/bootstrap/status	policy dashboard_service	-
@@ -272,6 +297,7 @@ GET	/entity-editor/universes/{qid}/entities/{id:guid}/timeline	policy authentica
 GET	/entity-editor/universes/{qid}/history	policy authenticated_user	-
 GET	/entity-editor/universes/{qid}/sources	policy authenticated_user	-
 GET	/entity-editor/universes/{qid}/timeline	policy authenticated_user	-
+GET	/films/{workId:guid}/versions/	policy authenticated_user	-
 GET	/imports/uploads/{uploadId:guid}	policy administrator	-
 GET	/ingestion/import-folder/waiting	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
 GET	/ingestion/media-groups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.status.read)	-
@@ -311,6 +337,23 @@ GET	/library/overview	policy administrator	-
 GET	/library/portraits/{portraitId:guid}	policy authenticated_user	-
 GET	/library/unmatched/libraries/{libraryId}	policy administrator	-
 GET	/library/works	policy authenticated_user	-
+GET	/livetv/channels	policy authenticated_user	-
+GET	/livetv/guide/now-next	policy authenticated_user	-
+GET	/livetv/recording-permissions	policy administrator	-
+GET	/livetv/recording-rules	policy authenticated_user	-
+GET	/livetv/recording-settings	policy administrator	-
+GET	/livetv/recordings	policy authenticated_user	-
+GET	/livetv/recordings/shows	policy authenticated_user	-
+GET	/livetv/recordings/summary	policy authenticated_user	-
+GET	/livetv/sources	policy administrator	-
+GET	/livetv/sources/{sourceId:guid}	policy administrator	-
+GET	/livetv/sources/{sourceId:guid}/channels	policy administrator	-
+GET	/livetv/sources/{sourceId:guid}/groups	policy administrator	-
+GET	/livetv/sources/{sourceId:guid}/unmatched	policy administrator	-
+GET	/livetv/status	policy authenticated_user	-
+GET	/livetv/streams/{streamId:guid}	policy authenticated_user	-
+GET	/livetv/tuners	policy authenticated_user	-
+GET	/livetv/usb-tuners	policy administrator	-
 GET	/logs/retention	policy administrator	-
 GET	/logs/technical	policy administrator	-
 GET	/maintenance/retag-sweep/state	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.read)	-
@@ -408,6 +451,7 @@ GET	/profiles/{id:guid}	policy human_self_service	-
 GET	/profiles/{id:guid}/avatar	policy human_self_service	-
 GET	/profiles/{id:guid}/overview	policy human_self_service	-
 GET	/profiles/{id:guid}/sequence-preferences/missing-items	policy human_self_service	-
+GET	/profiles/{id:guid}/settings/extras	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
@@ -437,6 +481,8 @@ GET	/settings/libraries/folders/jobs/{operationId:guid}/log/export	policy admini
 GET	/settings/libraries/view-summary	policy administrator	-
 GET	/settings/library-kinds	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.status.read)	-
 GET	/settings/media-types	policy human_self_service	-
+GET	/settings/mobile-versions/	policy administrator	-
+GET	/settings/mobile-versions/status	policy administrator	-
 GET	/settings/network/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.status.read)	-
 GET	/settings/notices/	policy administrator	-
 GET	/settings/ocr/	policy administrator	-
@@ -457,6 +503,7 @@ GET	/settings/server-identity	policy administrator	-
 GET	/settings/stashbox/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
 GET	/settings/tools/	policy administrator	-
 GET	/settings/transcoding	policy administrator	-
+GET	/settings/tuvima-id/	policy administrator	-
 GET	/settings/ui/library-preferences	policy human_self_service	-
 GET	/settings/ui/profile/{profileId}	policy human_self_service	-
 GET	/settings/ui/resolved	policy human_self_service	-
@@ -496,6 +543,7 @@ GET	/stream/{assetId:guid}/text-tracks/refresh	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/refresh/{operationId:guid}	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/sources	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/{trackId:guid}	policy authenticated_user	-
+GET	/stream/{assetId:guid}/version/{label}	policy authenticated_user	streaming
 GET	/system/activity-status	DenyAnonymousAuthorization + HumanOrApplicationPermission(Permission=system.activity.read)	-
 GET	/system/backups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
 GET	/system/backups/state	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
@@ -575,6 +623,7 @@ GET	/works/{workId:guid}	policy authenticated_user	-
 GET	/works/{workId:guid}/cast	policy authenticated_user	-
 GET	/works/{workId:guid}/editions	policy authenticated_user	-
 HEAD	/api/v1/extras/{id:guid}/file	policy authenticated_user	streaming
+HEAD	/api/v1/theme-music/{titleId:guid}/file	policy authenticated_user	streaming
 HEAD	/cast/v1/{grant}/hls/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
 HEAD	/cast/v1/{grant}/media	anonymous	streaming
 HEAD	/cast/v1/{grant}/poster	anonymous	streaming
@@ -615,14 +664,19 @@ POST	/api/v1/editor-bookmarks/families/{workId:guid}/compare	policy administrato
 POST	/api/v1/editor-bookmarks/families/{workId:guid}/export	policy administrator	-
 POST	/api/v1/editor-bookmarks/titles/{workId:guid}/compare	policy administrator	-
 POST	/api/v1/editor-bookmarks/titles/{workId:guid}/export	policy administrator	-
+POST	/api/v1/household-messages/{id:guid}/dismiss	policy authenticated_user	-
+POST	/api/v1/music/analysis/rebuild	policy authenticated_user + policy administrator	-
+POST	/api/v1/music/radio/	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/music/radio/{sessionId:guid}/next	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/nsfw/keepalive	policy human_self_service	-
 POST	/api/v1/nsfw/lock	policy human_self_service	-
 POST	/api/v1/nsfw/unlock	policy human_self_service	-
 POST	/api/v1/oauth/device_authorization	anonymous	authentication
-POST	/api/v1/oauth/token	anonymous	authentication
+POST	/api/v1/oauth/token	anonymous	oauth-token
 POST	/api/v1/pairing/decision	policy dashboard_interactive	-
 POST	/api/v1/playback/encode/jobs/{jobId:guid}/cancel	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/cast	policy authenticated_user	cast_grants
+POST	/api/v1/playback/{assetId:guid}/conveniences/subtitle-sync	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/encode	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/failure	policy authenticated_user	-
 POST	/api/v1/player/audiobooks/{workId:guid}/bookmarks	policy authenticated_user	-
@@ -656,6 +710,14 @@ POST	/api/v1/vault/libraries/	DenyAnonymousAuthorization + EffectiveAdministrato
 POST	/api/v1/vault/libraries/{libraryId}/folders	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/vault/libraries/{libraryId}/remove	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/vault/search	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/control	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/decline	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/invite	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/join	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/leave	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/report	policy authenticated_user	-
+POST	/api/v1/weekly-digests/{id:guid}/dismiss	policy authenticated_user	-
 POST	/auth/account/secure	policy human_self_service	authentication
 POST	/auth/confirm	policy human_self_service	authentication
 POST	/auth/confirm/passkey-options	policy human_self_service	authentication
@@ -702,6 +764,12 @@ POST	/entity-editor/universes/{qid}/artwork/{assetType}/upload	policy authentica
 POST	/entity-editor/universes/{qid}/entities/{id:guid}/artwork/{assetType}/upload	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/entity-editor/universes/{qid}/entities/{id:guid}/refresh	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
 POST	/entity-editor/universes/{qid}/refresh	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
+POST	/films/{workId:guid}/versions/add-version	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/films/{workId:guid}/versions/cancel	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/films/{workId:guid}/versions/keep	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/films/{workId:guid}/versions/keep-for-now	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/films/{workId:guid}/versions/make-now	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/films/{workId:guid}/versions/remove	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/import/apply	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
 POST	/import/recognise	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/imports/uploads/	policy administrator	-
@@ -741,6 +809,14 @@ POST	/library/unmatched/items/{assetId:guid}/retry	policy administrator	-
 POST	/library/unmatched/items/{assetId:guid}/unkeep	policy administrator	-
 POST	/library/unmatched/libraries/{libraryId}/keep	policy administrator	-
 POST	/library/unmatched/libraries/{libraryId}/retry	policy administrator	-
+POST	/livetv/recordings	policy authenticated_user	-
+POST	/livetv/recordings/now	policy authenticated_user	-
+POST	/livetv/sources/iptv	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/livetv/sources/{sourceId:guid}/refresh	policy administrator	-
+POST	/livetv/streams	policy authenticated_user	-
+POST	/livetv/streams/{streamId:guid}/keepalive	policy authenticated_user	-
+POST	/livetv/tuners/confirm	policy administrator	-
+POST	/livetv/tuners/discover	policy administrator	-
 POST	/logs/export	policy administrator	-
 POST	/logs/export/preview	policy administrator	-
 POST	/maintenance/initial-sweep/run	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.run)	-
@@ -791,6 +867,7 @@ POST	/network/tests/remote	DenyAnonymousAuthorization + AdministratorOrApplicati
 POST	/notifications/channels	policy administrator	-
 POST	/notifications/channels/{channelId}/enable	policy administrator	-
 POST	/notifications/channels/{channelId}/test	policy administrator	-
+POST	/notifications/household-message	policy administrator	-
 POST	/notifications/mail-server/test	policy administrator	-
 POST	/notifications/read	policy administrator	-
 POST	/operations/{id:guid}/cancel	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.cancel)	-
@@ -842,6 +919,12 @@ POST	/settings/libraries/folders/{sourceId}/change-kind	policy administrator	-
 POST	/settings/libraries/folders/{sourceId}/change-kind/preview	policy administrator	-
 POST	/settings/libraries/mutations	policy administrator	-
 POST	/settings/media-types/add	policy administrator	-
+POST	/settings/mobile-versions/estimate	policy administrator	-
+POST	/settings/mobile-versions/keep-all	policy administrator	-
+POST	/settings/mobile-versions/measure	policy administrator	-
+POST	/settings/mobile-versions/pause	policy administrator	-
+POST	/settings/mobile-versions/resume	policy administrator	-
+POST	/settings/mobile-versions/run-now	policy administrator	-
 POST	/settings/network/firewall-answered	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
 POST	/settings/notices/{key}/dismiss	policy administrator	-
 POST	/settings/ocr/languages/{code}	policy administrator	-
@@ -861,6 +944,9 @@ POST	/settings/test-path	DenyAnonymousAuthorization + AdministratorOrApplication
 POST	/settings/tools/check	policy administrator	-
 POST	/settings/tools/{id}/install	policy administrator	-
 POST	/settings/tools/{id}/run-installer	policy administrator	-
+POST	/settings/tuvima-id/link	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/settings/tuvima-id/link/check	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/settings/tuvima-id/unlink	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/settings/vault-libraries/	policy authenticated_user	-
 POST	/settings/vault-libraries/folders	policy authenticated_user	-
 POST	/settings/vault-moves/	policy authenticated_user	-
@@ -953,10 +1039,17 @@ PUT	/api/v1/display/hero-settings/plugins/{pluginId}	policy authenticated_user	-
 PUT	/api/v1/display/lanes/{place}/hidden/{collectionId:guid}	policy authenticated_user	-
 PUT	/api/v1/display/lanes/{place}/mine	policy authenticated_user	-
 PUT	/api/v1/display/lanes/{place}/shared	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/api/v1/internet-radio/	policy authenticated_user + policy administrator	-
+PUT	/api/v1/internet-radio/favourites	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/music/radio/settings	policy authenticated_user + policy authenticated_user	-
 PUT	/api/v1/nsfw/idle	policy human_self_service	-
 PUT	/api/v1/nsfw/navigation	policy human_self_service	-
 PUT	/api/v1/playback/browser-capabilities	policy authenticated_user	-
+PUT	/api/v1/playback/conveniences/options	policy authenticated_user	-
 PUT	/api/v1/playback/video-options	policy authenticated_user	-
+PUT	/api/v1/playback/{assetId:guid}/conveniences/show-choice	policy authenticated_user	-
+PUT	/api/v1/playback/{assetId:guid}/conveniences/subtitle-offset	policy authenticated_user	-
+PUT	/api/v1/playback/{assetId:guid}/conveniences/track-name	policy authenticated_user	-
 PUT	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
 PUT	/api/v1/player/queue/order	policy authenticated_user	-
 PUT	/api/v1/profile-state/reactions/{entityKind}/{entityId:guid}/{reaction}	policy authenticated_user + policy authenticated_user	-
@@ -968,6 +1061,8 @@ PUT	/api/v1/vault/images/galleries/{galleryId:guid}	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/favorite	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/tags	policy authenticated_user	-
 PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+PUT	/api/v1/watch-together/announcements/	policy administrator	-
+PUT	/api/v1/watch-together/settings/{profileId:guid}	policy authenticated_user	-
 PUT	/auth/profiles/{profileId:guid}/pin	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 PUT	/backup/settings	policy administrator	-
 PUT	/collections/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
@@ -991,6 +1086,13 @@ PUT	/library/items/{entityId:guid}/explicit	DenyAnonymousAuthorization + Adminis
 PUT	/library/items/{entityId:guid}/preferences	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/library/items/{entityId:guid}/video-order	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/library/items/{entityId:guid}/video-series	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+PUT	/livetv/channels	policy administrator	-
+PUT	/livetv/recording-permissions/{profileId:guid}	policy administrator	-
+PUT	/livetv/recording-rules/{ruleId:guid}	policy authenticated_user	-
+PUT	/livetv/recording-settings	policy administrator	-
+PUT	/livetv/sources/{sourceId:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+PUT	/livetv/sources/{sourceId:guid}/channels/order	policy administrator	-
+PUT	/livetv/sources/{sourceId:guid}/groups	policy administrator	-
 PUT	/logs/retention	policy administrator	-
 PUT	/metadata/artwork/{variantId:guid}/preferred	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/metadata/{entityId:guid}/file-coverage	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
@@ -1012,6 +1114,7 @@ PUT	/plugins/{pluginId}/secrets/{name}	policy administrator	-
 PUT	/plugins/{pluginId}/settings	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
 PUT	/profiles/{id:guid}/experience	policy human_self_service	-
 PUT	/profiles/{id:guid}/sequence-preferences/missing-items	policy human_self_service	-
+PUT	/profiles/{id:guid}/settings/extras	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
@@ -1020,6 +1123,7 @@ PUT	/reader/{assetId:guid}/statistics	policy authenticated_user	-
 PUT	/settings/hydration	policy administrator	-
 PUT	/settings/libraries	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-
 PUT	/settings/media-types	policy administrator	-
+PUT	/settings/mobile-versions/	policy administrator	-
 PUT	/settings/network/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=network.config.write)	-
 PUT	/settings/ocr/	policy administrator	-
 PUT	/settings/organization-template	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=storage.config.write)	-

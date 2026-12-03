@@ -1,8 +1,9 @@
 using Dapper;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Persons;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;

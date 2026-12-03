@@ -14,6 +14,8 @@ using MediaEngine.Api.Services.Backups;
 using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.HealthChecks;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Startup;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
@@ -373,6 +375,7 @@ builder.Services.AddSingleton<IConfigurationLoader>(configLoader);
                 }));
         options.AddPolicy("authentication", context => AuthenticationRateLimitPartition.For(context));
         options.AddPolicy("authentication-session", context => AuthenticationRateLimitPartition.ForSession(context));
+        options.AddPolicy("oauth-token", context => AuthenticationRateLimitPartition.ForToken(context));
         // Live updates: the token mint and each hub keep separate budgets (see LiveUpdatesRateLimitPolicies).
         options.AddPolicy(LiveUpdatesRateLimitPolicies.TokenMint, LiveUpdatesRateLimitPolicies.ForTokenMint);
         options.AddPolicy(LiveUpdatesRateLimitPolicies.IntercomHub, LiveUpdatesRateLimitPolicies.ForHub);
@@ -536,6 +539,7 @@ builder.Services.AddSingleton(sp => new SystemResourcesService(
     sp.GetRequiredService<IOptions<IngestionOptions>>(),
     dbPath));
 builder.Services.AddTuvimaDisplay();
+builder.Services.AddTuvimaSmallExtras();
 builder.Services.AddTuvimaLibraryMoves();
 builder.Services.AddTuvimaIntelligence();
 builder.Services.AddTuvimaProviders(configLoader);
@@ -550,7 +554,12 @@ builder.Services.AddTuvimaApprovals();
 builder.Services.AddTuvimaHostedServices();
 builder.Services.AddTuvimaToolRequirements();
 builder.Services.AddTuvimaNotifications();
+builder.Services.AddTuvimaWatchTogether();
+builder.Services.AddTuvimaId();
 builder.Services.AddTuvimaBackupDestinations();
+builder.Services.AddTuvimaLiveTv();
+builder.Services.AddTuvimaMusicRadio();
+builder.Services.AddTuvimaMobileVersions();
 
 builder.Services.AddSingleton<StartupReadinessService>();
 builder.Services.AddHealthChecks()

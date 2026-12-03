@@ -1,5 +1,4 @@
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage;
@@ -202,7 +201,7 @@ public sealed class PluginDisplayTests : IDisposable
         await _service.PublishAsync(PluginId, new PluginDisplayContribution(PluginDisplaySlot.HomeHeroCandidate, allowed.ToString("D"), "a", "Allowed", Strength: 50), default);
         await _service.PublishAsync(PluginId, new PluginDisplayContribution(PluginDisplaySlot.HomeHeroCandidate, refused.ToString("D"), "a", "Refused", Strength: 40), default);
         var settings = new ProfileHeroSettingsRepository(_kit.Database);
-        var slides = new MediaEngine.Api.Services.Display.HeroPluginSlides(_service, _catalog, new RefusingGate(refused), settings);
+        var slides = new MediaEngine.Application.Display.HeroPluginSlides(_service, _catalog, new RefusingGate(refused), settings);
 
         var nominations = await slides.NominationsAsync(profile, PluginAudience.Adults, default);
 

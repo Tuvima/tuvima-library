@@ -2,6 +2,8 @@ using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Constants;

@@ -42,9 +42,9 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         Assert.Equal(
             ["My profile", "Security & Devices", "Household"],
             groups[0].Items.Select(row => row.Label));
-        Assert.Equal(["Libraries", "Playback"], groups.Single(group => group.Label == "Library").Items.Select(row => row.Label));
+        Assert.Equal(["Libraries", "Playback", "Live TV"], groups.Single(group => group.Label == "Library").Items.Select(row => row.Label));
         Assert.Equal(
-            ["General", "Users & Households", "Network & Remote Access", "Tools", "Local AI", "Plugins", "Integrations", "Backups", "System"],
+            ["General", "Users & Households", "Network & Remote Access", "Local AI", "Plugins", "Integrations", "Backups", "System"],
             groups.Single(group => group.Label == "Server").Items.Select(row => row.Label));
         Assert.Equal(["Developer Tools"], groups.Single(group => group.Label == "Developer").Items.Select(row => row.Label));
 
@@ -402,9 +402,9 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     public void ToolsRow_ShowsRedWithTheReasonWhenARequiredToolIsMissing_AndStaysPlainOtherwise()
     {
         var red = Flatten(SettingsMenuBuilder.Build(Context(administrator: true) with { ToolsMissingReason = "FFmpeg missing" }))
-            .Single(item => item.Label == "Tools");
+            .Single(item => item.Label == "System");
         var plain = Flatten(SettingsMenuBuilder.Build(Context(administrator: true)))
-            .Single(item => item.Label == "Tools");
+            .Single(item => item.Label == "System");
 
         Assert.Equal(MediaSectionAttentionLevel.Blocked, red.EffectiveAttention);
         Assert.Equal("FFmpeg missing", red.AttentionLabel);

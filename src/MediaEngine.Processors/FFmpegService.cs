@@ -147,6 +147,18 @@ public sealed class FFmpegService : IFFmpegService
         return await RunProcessAsync(installation.FfmpegPath!, arguments, ct).ConfigureAwait(false);
     }
 
+    public async Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
+        string arguments, CancellationToken ct = default)
+    {
+        var installation = Current;
+        if (!installation.IsAvailable)
+        {
+            throw new InvalidOperationException("FFmpeg is not available. Check tools/ffmpeg/ or system PATH.");
+        }
+
+        return await RunProcessAsync(installation.FfmpegPath!, arguments, ct, ProcessPriorityClass.BelowNormal).ConfigureAwait(false);
+    }
+
     // ── Private helpers ───────────────────────────────────────────────────────
 
     /// <summary>
@@ -332,10 +344,12 @@ public sealed class FFmpegService : IFFmpegService
             var output = p.StandardOutput.ReadToEnd();
             p.WaitForExit(10_000);
             var muxers = QueryCapabilityOutput(ffmpegPath, "-hide_banner -muxers");
+            var filters = QueryCapabilityOutput(ffmpegPath, "-hide_banner -filters");
 
             bool hasNvenc = ListsCapability(output, "h264_nvenc");
             bool hasQsv = ListsCapability(output, "h264_qsv");
             bool hasVaapi = ListsCapability(output, "h264_vaapi");
+            bool hasVideoToolbox = ListsCapability(output, "h264_videotoolbox");
             bool hasLibx264 = ListsCapability(output, "libx264");
             bool hasAac = ListsCapability(output, "aac");
             bool hasWebVtt = ListsCapability(output, "webvtt");
@@ -345,6 +359,7 @@ public sealed class FFmpegService : IFFmpegService
             hasNvenc = hasNvenc && ProbeEncoder(ffmpegPath, "h264_nvenc", failures);
             hasQsv = hasQsv && ProbeEncoder(ffmpegPath, "h264_qsv", failures);
             hasVaapi = hasVaapi && ProbeEncoder(ffmpegPath, "h264_vaapi", failures);
+            hasVideoToolbox = hasVideoToolbox && ProbeEncoder(ffmpegPath, "h264_videotoolbox", failures);
 
             // If mode is "auto", pick best; if mode is explicit, honour it.
             bool softwareOnly = mode is "none" or "cpu";
@@ -352,20 +367,41 @@ public sealed class FFmpegService : IFFmpegService
             bool useQsv = !softwareOnly && hasQsv && (mode is "auto" or "quicksync") && !useNvenc;
             bool useVaapi = !softwareOnly && hasVaapi && (mode is "auto" or "vaapi") && !useNvenc && !useQsv;
 
-            string encoder = useNvenc ? "h264_nvenc" : useQsv ? "h264_qsv" : useVaapi ? "h264_vaapi" : "libx264";
-            string? accelName = useNvenc ? "NVIDIA NVENC" : useQsv ? "Intel Quick Sync" : useVaapi ? "VAAPI" : null;
+            bool useVideoToolbox = !softwareOnly && hasVideoToolbox && (mode is "auto" or "videotoolbox") && !useNvenc && !useQsv && !useVaapi;
+
+            // A graphics encoder converts HDR colours on the card only when FFmpeg also lists the matching filter (NVIDIA tonemap_cuda, Intel vpp_qsv, VAAPI tonemap_vaapi).
+            var toneMapEncoders = new List<string>();
+            if (hasNvenc && ListsCapability(filters, "tonemap_cuda"))
+            {
+                toneMapEncoders.Add("h264_nvenc");
+            }
+
+            if (hasQsv && ListsCapability(filters, "vpp_qsv"))
+            {
+                toneMapEncoders.Add("h264_qsv");
+            }
+
+            if (hasVaapi && ListsCapability(filters, "tonemap_vaapi"))
+            {
+                toneMapEncoders.Add("h264_vaapi");
+            }
+
+            string encoder = useNvenc ? "h264_nvenc" : useQsv ? "h264_qsv" : useVaapi ? "h264_vaapi" : useVideoToolbox ? "h264_videotoolbox" : "libx264";
+            string? accelName = useNvenc ? "NVIDIA NVENC" : useQsv ? "Intel Quick Sync" : useVaapi ? "VAAPI" : useVideoToolbox ? "Apple video encoder" : null;
 
             return new HardwareCapabilities
             {
                 HasNvenc = hasNvenc,
                 HasQuickSync = hasQsv,
                 HasVaapi = hasVaapi,
+                HasVideoToolbox = hasVideoToolbox,
                 PreferredEncoder = encoder,
                 DetectedAccelerator = accelName,
                 ProbeFailures = failures,
                 GpuName = ReadGpuName(),
+                HardwareToneMapEncoders = toneMapEncoders,
                 HasHlsMuxer = hasHls,
-                HasH264Encoder = hasLibx264 || hasNvenc || hasQsv || hasVaapi,
+                HasH264Encoder = hasLibx264 || hasNvenc || hasQsv || hasVaapi || hasVideoToolbox,
                 HasAacEncoder = hasAac,
                 HasWebVttEncoder = hasWebVtt,
             };
@@ -378,7 +414,7 @@ public sealed class FFmpegService : IFFmpegService
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunProcessAsync(
-        string binary, string arguments, CancellationToken ct)
+        string binary, string arguments, CancellationToken ct, ProcessPriorityClass? priority = null)
     {
         var psi = new ProcessStartInfo(binary, arguments)
         {
@@ -390,12 +426,43 @@ public sealed class FFmpegService : IFFmpegService
 
         using var process = new Process { StartInfo = psi };
         process.Start();
+        if (priority is { } wanted)
+        {
+            try
+            {
+                process.PriorityClass = wanted;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
+            {
+                // Best effort: a process that already finished, or a system that refuses a lower priority, simply runs at the normal one.
+            }
+        }
 
         // Drain both redirected pipes concurrently. Reading them serially can deadlock when
         // ffmpeg fills stderr while the caller is still waiting for stdout to complete.
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
-        await Task.WhenAll(stdoutTask, stderrTask, process.WaitForExitAsync(ct)).ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(stdoutTask, stderrTask, process.WaitForExitAsync(ct)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (priority is not null)
+        {
+            // Background work stops when told to: the process is ended rather than left running to the end of its piece.
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // It finished on its own between the check and the kill.
+            }
+
+            throw;
+        }
 
         return (process.ExitCode, await stdoutTask, await stderrTask);
     }
@@ -506,9 +573,14 @@ public sealed class FFmpegService : IFFmpegService
             int? sampleRate = null;
             int? channels = null;
             int? bitDepth = null;
+            string? audioProfile = null, audioChannelLayout = null;
             string? videoCodec = null;
             string? videoProfile = null;
+            string? videoCodecTag = null;
             string? pixelFormat = null, colorTransfer = null, colorPrimaries = null;
+            var hasDolbyVision = false;
+            var hasHdr10Plus = false;
+            int? dolbyVisionProfile = null, dolbyVisionBaseCompatibility = null;
             int? width = null;
             int? height = null;
             double? frameRate = null;
@@ -529,7 +601,12 @@ public sealed class FFmpegService : IFFmpegService
                         var language = stream.TryGetProperty("tags", out var audioStreamTags) ? TryReadLanguage(audioStreamTags) : null;
                         var isDefault = stream.TryGetProperty("disposition", out var disposition)
                             && disposition.TryGetProperty("default", out var defaultFlag) && defaultFlag.GetInt32() == 1;
-                        audioStreams.Add(new MediaProbeAudioStream(audioStreams.Count, codecName, language, isDefault));
+                        var streamChannels = stream.TryGetProperty("channels", out var streamChannelCount) && streamChannelCount.ValueKind == JsonValueKind.Number
+                            && streamChannelCount.GetInt32() > 0 ? streamChannelCount.GetInt32() : (int?)null;
+                        var audioTitle = stream.TryGetProperty("tags", out var audioTitleTags) ? TryReadTag(audioTitleTags, "title")?.Trim() : null;
+                        var commentary = HasDisposition(stream, "comment");
+                        var descriptive = HasDisposition(stream, "descriptions") || HasDisposition(stream, "visual_impaired");
+                        audioStreams.Add(new MediaProbeAudioStream(audioStreams.Count, codecName, language, isDefault, streamChannels, audioTitle, commentary, descriptive));
                     }
 
                     if (codecType == "audio" && audioCodec is null)
@@ -555,6 +632,12 @@ public sealed class FFmpegService : IFFmpegService
                         {
                             channels = ch.GetInt32();
                         }
+
+                        audioProfile = stream.TryGetProperty("profile", out var audioProfileElement) && audioProfileElement.ValueKind == JsonValueKind.String
+                            && audioProfileElement.GetString() is { Length: > 0 } audioProfileText
+                            && !audioProfileText.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? audioProfileText : null;
+                        audioChannelLayout = stream.TryGetProperty("channel_layout", out var layoutElement) && layoutElement.ValueKind == JsonValueKind.String
+                            ? layoutElement.GetString() : null;
 
                         // ffprobe writes bits_per_raw_sample as text and bits_per_sample as a number (0 when it does not apply).
                         if (stream.TryGetProperty("bits_per_raw_sample", out var rawDepth)
@@ -586,9 +669,14 @@ public sealed class FFmpegService : IFFmpegService
                             videoCodec = codecName;
                             videoProfile = stream.TryGetProperty("profile", out var vp) && vp.GetString() is { Length: > 0 } profileText
                                 && !profileText.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? profileText : null;
+                            // ffprobe writes "[0][0][0][0]" for a container that has no such label.
+                            videoCodecTag = stream.TryGetProperty("codec_tag_string", out var tag) && tag.GetString() is { Length: > 0 } tagText && !tagText.StartsWith('[')
+                                ? tagText.ToLowerInvariant()
+                                : null;
                             pixelFormat = stream.TryGetProperty("pix_fmt", out var pf) ? pf.GetString() : null;
                             colorTransfer = stream.TryGetProperty("color_transfer", out var tr) ? tr.GetString() : null;
                             colorPrimaries = stream.TryGetProperty("color_primaries", out var cp) ? cp.GetString() : null;
+                            (hasDolbyVision, dolbyVisionProfile, dolbyVisionBaseCompatibility, hasHdr10Plus) = ReadPictureSideData(stream);
                             if (stream.TryGetProperty("width", out var w))
                             {
                                 width = w.GetInt32();
@@ -709,11 +797,18 @@ public sealed class FFmpegService : IFFmpegService
                 SampleRate = sampleRate,
                 Channels = channels,
                 BitDepth = bitDepth,
+                AudioProfile = audioProfile,
+                AudioFormat = MediaFormatDetection.ClassifyAudioFormat(audioCodec, audioProfile),
+                AudioChannelLayout = MediaFormatDetection.NormalizeChannelLayout(audioChannelLayout),
                 VideoCodec = videoCodec,
                 VideoProfile = videoProfile,
+                VideoCodecTag = videoCodecTag,
                 PixelFormat = pixelFormat,
                 ColorTransfer = colorTransfer,
                 ColorPrimaries = colorPrimaries,
+                HdrFormat = videoCodec is null ? null : MediaFormatDetection.ClassifyHdr(colorTransfer, hasDolbyVision, hasHdr10Plus),
+                DolbyVisionProfile = hasDolbyVision ? dolbyVisionProfile : null,
+                DolbyVisionBaseCompatibility = hasDolbyVision ? dolbyVisionBaseCompatibility : null,
                 Width = width,
                 Height = height,
                 FrameRate = frameRate,
@@ -728,6 +823,42 @@ public sealed class FFmpegService : IFFmpegService
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Dolby Vision and HDR10+ show up as side data of the video stream: a "DOVI configuration record" (with its profile and base-layer compatibility id) and
+    /// "HDR Dynamic Metadata SMPTE2094-40 (HDR10+)". Some files carry HDR10+ only in per-frame data, which a stream listing does not show; those read as HDR10.
+    /// </summary>
+    private static (bool DolbyVision, int? Profile, int? BaseCompatibility, bool Hdr10Plus) ReadPictureSideData(JsonElement stream)
+    {
+        var dolbyVision = false;
+        var hdr10Plus = false;
+        int? profile = null, compatibility = null;
+        if (stream.TryGetProperty("side_data_list", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var entry in list.EnumerateArray())
+            {
+                var type = entry.TryGetProperty("side_data_type", out var typeElement) && typeElement.ValueKind == JsonValueKind.String ? typeElement.GetString() : null;
+                if (type is null)
+                {
+                    continue;
+                }
+
+                if (type.Contains("DOVI configuration", StringComparison.OrdinalIgnoreCase))
+                {
+                    dolbyVision = true;
+                    profile = entry.TryGetProperty("dv_profile", out var profileElement) && profileElement.ValueKind == JsonValueKind.Number ? profileElement.GetInt32() : null;
+                    compatibility = entry.TryGetProperty("dv_bl_signal_compatibility_id", out var compatibilityElement) && compatibilityElement.ValueKind == JsonValueKind.Number
+                        ? compatibilityElement.GetInt32() : null;
+                }
+                else if (type.Contains("HDR10+", StringComparison.OrdinalIgnoreCase) || type.Contains("SMPTE2094-40", StringComparison.OrdinalIgnoreCase))
+                {
+                    hdr10Plus = true;
+                }
+            }
+        }
+
+        return (dolbyVision, profile, compatibility, hdr10Plus);
     }
 
     private string QueryCapabilityOutput(string ffmpegPath, string arguments)
@@ -854,6 +985,12 @@ public sealed class FFmpegService : IFFmpegService
             return null;
         }
     }
+
+    private static bool HasDisposition(JsonElement stream, string name) =>
+        stream.TryGetProperty("disposition", out var disposition)
+        && disposition.TryGetProperty(name, out var flag)
+        && flag.ValueKind == JsonValueKind.Number
+        && flag.GetInt32() == 1;
 
     private static string? TryReadLanguage(JsonElement tags)
     {

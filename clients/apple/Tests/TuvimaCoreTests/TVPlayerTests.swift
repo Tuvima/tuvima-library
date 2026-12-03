@@ -221,7 +221,7 @@ final class TVPanelTests: XCTestCase {
             rows(settings).map(\.title),
             ["Playback speed", "Skip back", "Skip forward", "Playback information", "Reset playback preferences"]
         )
-        XCTAssertEqual(rows(TVPanels.skipChoices(forward: true, current: 30)).map(\.title), ["10 s", "30 s", "60 s", "90 s"])
+        XCTAssertEqual(rows(TVPanels.skipChoices(forward: true, current: 30)).map(\.title), ["10 s", "15 s", "30 s", "60 s"])
         let chapters = [PlayerChapter(title: "One", startSeconds: 0), PlayerChapter(title: "Two", startSeconds: 60)]
         let panel = TVPanels.chapters(chapters, position: 70, duration: 120, wholeBook: false)
         XCTAssertEqual(panel.body.first, .label("Chapter 2 of 2"))
@@ -392,5 +392,98 @@ final class TVBrowseTests: XCTestCase {
 private extension DisplayPage {
     init(testShelves: [DisplayShelf]) {
         self.init(key: "page", title: "Page", subtitle: nil, shelves: testShelves)
+    }
+}
+
+final class TVRowPagingTests: XCTestCase {
+    private func card(_ n: Int) -> DisplayCard {
+        let json = """
+        {"id":"00000000-0000-0000-0000-\(String(format: "%012d", n))","mediaType":"Movies","title":"Film \(n)","facts":[],"actions":[]}
+        """
+        // A literal in the test: it cannot fail to decode.
+        return try! JSONDecoder().decode(DisplayCard.self, from: Data(json.utf8))
+    }
+
+    private func page(_ numbers: [Int], hasMore: Bool) -> DisplayShelfPage {
+        let items = numbers.map { n in
+            """
+            {"id":"00000000-0000-0000-0000-\(String(format: "%012d", n))","mediaType":"Movies","title":"Film \(n)","facts":[],"actions":[]}
+            """
+        }.joined(separator: ",")
+        let json = """
+        {"shelf":{"key":"new","title":"New","items":[\(items)]},"nextCursor":null,"offset":12,"limit":12,"hasMore":\(hasMore)}
+        """
+        return try! JSONDecoder().decode(DisplayShelfPage.self, from: Data(json.utf8))
+    }
+
+    func testHomeAsksForTwelveCardsARowAndTheNextPageByHowManyTheRowHolds() {
+        XCTAssertEqual(TVRowPaging.pageSize, 12)
+        XCTAssertEqual(ClientRoutes.home(limit: TVRowPaging.pageSize), "/api/v1/display/home?includeCatalog=false&limit=12")
+        XCTAssertEqual(ClientRoutes.home(), "/api/v1/display/home?includeCatalog=false")
+        XCTAssertEqual(ClientRoutes.home(limit: 500), "/api/v1/display/home?includeCatalog=false&limit=100")
+        XCTAssertEqual(ClientRoutes.homeShelfPage("new", offset: 12, limit: 12), "/api/v1/display/shelves/new?offset=12&limit=12")
+    }
+
+    func testARowReadsItsNextPageOnlyWhenACardNearItsEndIsDrawn() {
+        XCTAssertFalse(TVRowPaging.shouldLoadMore(index: 6, count: 12, hasMore: true, loading: false))
+        XCTAssertTrue(TVRowPaging.shouldLoadMore(index: 7, count: 12, hasMore: true, loading: false))
+        XCTAssertTrue(TVRowPaging.shouldLoadMore(index: 11, count: 12, hasMore: true, loading: false))
+    }
+
+    func testARowThatIsCompleteOrAlreadyReadingNeverAsksAgain() {
+        XCTAssertFalse(TVRowPaging.shouldLoadMore(index: 11, count: 12, hasMore: false, loading: false))
+        XCTAssertFalse(TVRowPaging.shouldLoadMore(index: 11, count: 12, hasMore: true, loading: true))
+        XCTAssertFalse(TVRowPaging.shouldLoadMore(index: 0, count: 0, hasMore: true, loading: false))
+    }
+
+    func testANewPageIsAddedAtTheEndAndTheLastPageClosesTheRow() {
+        let shelf = DisplayShelf(key: "new", title: "New", items: (0..<12).map(card), hasMore: true)
+        let more = TVRowPaging.merge(shelf, page: page([12, 13], hasMore: true))
+        XCTAssertEqual(more.items.count, 14)
+        XCTAssertEqual(more.hasMore, true)
+        let last = TVRowPaging.merge(more, page: page([14], hasMore: false))
+        XCTAssertEqual(last.items.count, 15)
+        XCTAssertEqual(last.hasMore, false)
+    }
+
+    func testAPageWithNoCardsEndsTheRowSoItNeverAsksForever() {
+        let shelf = DisplayShelf(key: "new", title: "New", items: (0..<12).map(card), hasMore: true)
+        XCTAssertEqual(TVRowPaging.merge(shelf, page: page([], hasMore: true)).hasMore, false)
+    }
+
+    func testAHomeRowTheEngineCutReadsAsHavingMore() throws {
+        let json = #"{"key":"new","title":"New","items":[],"hasMore":true}"#
+        let shelf = try JSONDecoder().decode(DisplayShelf.self, from: Data(json.utf8))
+        XCTAssertEqual(shelf.hasMore, true)
+        let whole = try JSONDecoder().decode(DisplayShelf.self, from: Data(#"{"key":"b","title":"B","items":[]}"#.utf8))
+        XCTAssertNil(whole.hasMore)
+    }
+}
+
+final class TVDisplayMatchTests: XCTestCase {
+    func testMatchingIsOffUntilThePersonTurnsItOn() {
+        XCTAssertNil(TVDisplayMatch.requestedRate(enabled: false, isVideo: true, frameRate: 23.976))
+        XCTAssertEqual(TVDisplayMatch.requestedRate(enabled: true, isVideo: true, frameRate: 24), 24)
+    }
+
+    func testAFilmAsksForItsOwnFrameRate() throws {
+        let rate = try XCTUnwrap(TVDisplayMatch.requestedRate(enabled: true, isVideo: true, frameRate: 23.976))
+        XCTAssertEqual(rate, 23.976, accuracy: 0.0001)
+    }
+
+    func testASongOrAnUnknownOrImpossibleRateAsksForNothing() {
+        XCTAssertNil(TVDisplayMatch.requestedRate(enabled: true, isVideo: false, frameRate: 24))
+        XCTAssertNil(TVDisplayMatch.requestedRate(enabled: true, isVideo: true, frameRate: nil))
+        XCTAssertNil(TVDisplayMatch.requestedRate(enabled: true, isVideo: true, frameRate: 0))
+        XCTAssertNil(TVDisplayMatch.requestedRate(enabled: true, isVideo: true, frameRate: 240))
+    }
+
+    func testThePlaybackInformationTheEngineAlreadySendsCarriesTheFrameRate() throws {
+        let json = """
+        {"assetId":"00000000-0000-0000-0000-000000000001","recommendedDelivery":"hls","technical":{"width":3840,"height":2160,"frameRate":23.976}}
+        """
+        let manifest = try JSONDecoder().decode(PlayerManifest.self, from: Data(json.utf8))
+        XCTAssertEqual(manifest.technical?.frameRate, 23.976)
+        XCTAssertEqual(manifest.technical?.height, 2160)
     }
 }

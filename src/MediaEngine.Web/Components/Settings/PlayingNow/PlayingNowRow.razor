@@ -10,7 +10,7 @@
 <div class="pnow-row" data-testid="playing-now-row" data-kind="@Row.Kind" data-step="@Row.Step">
     <span class="pnow-row__cover"><LibraryActivityPicture Url="@Cover" DrawnPx="48" Icon="@AppMaterialIcons.Outlined.PlayCircle" /></span>
     <div class="pnow-row__who">
-        <div class="pnow-row__title">@(Row.Subtitle ?? Row.Title)</div>
+        <div class="pnow-row__title">@PlayingNowText.NameOf(Row)</div>
         <div class="pnow-row__line @(StatusIsProblem ? "is-problem" : null) @(Row.StopsInSeconds is not null ? "is-countdown" : null)" data-testid="playing-now-status">@StatusLine</div>
     </div>
     <div class="pnow-row__doing">
@@ -36,6 +36,11 @@
             @if (Row.RanOn is { } place)
             {
                 <span class="pnow-row__sub">@PlaceWords(place)</span>
+            }
+            @if (Row.ToneMapRanOn is { } toneMapPlace)
+            {
+                @* The cost of converting HDR colors for a screen that cannot show them (hdr-and-surround spec D6); the processor's is a warning. *@
+                <span class="pnow-row__sub" data-testid="playing-now-color-conversion">@L["PlayingNow_ColorConversion", PlaceWords(toneMapPlace).ToString()]@(toneMapPlace == "Graphics card" ? null : " · " + L["PlayingNow_ColorConversionSlow"])</span>
             }
         }
         else if (Row.WaitingForSlot)

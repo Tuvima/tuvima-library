@@ -979,6 +979,45 @@ public partial class SongTable
         await SelectedIdsChanged.InvokeAsync(_selected.ToHashSet(StringComparer.Ordinal));
     }
 
+    // Radio and Similar songs on a song's menu (spec music-similar-songs-and-radio D5). Both are looked up, not required, so a host without them
+    // (a page test, say) simply has no such rows.
+    private bool RadioAvailable(SongRow row) =>
+        row.IsOwned
+        && row.WorkId is { } id
+        && id != Guid.Empty
+        && Services.GetService<MusicRadioSession>() is not null;
+
+    private async Task StartRadioAsync(SongRow row)
+    {
+        if (row.WorkId is not { } id || Services.GetService<MusicRadioSession>() is not { } radio)
+        {
+            return;
+        }
+
+        _notice = null;
+        if (!await radio.StartAsync(MusicRadioSeeds.Song, id, null))
+        {
+            await ShowNotice(L["MusicRadio_NothingToStart"].Value);
+        }
+    }
+
+    private async Task OpenSimilarSongsAsync(SongRow row)
+    {
+        if (row.WorkId is not { } id || Services.GetService<IAppDialogService>() is not { } dialogs)
+        {
+            return;
+        }
+
+        await dialogs.ShowAsync<SimilarSongsDialog>(
+            string.Empty,
+            new AppDialogParameters<SimilarSongsDialog>
+            {
+                { component => component.WorkId, id },
+                { component => component.SongTitle, row.Title },
+            },
+            new AppDialogOptions { NoHeader = true, FullWidth = true, MaxWidth = AppMaxWidth.Medium, Sheet = AppDialogSheetMode.PhoneAndTablet });
+    }
+
     private Task ShowNotice(string message)
     {
         _notice = message;

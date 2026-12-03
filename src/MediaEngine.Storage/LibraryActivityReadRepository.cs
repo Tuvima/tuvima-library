@@ -24,6 +24,7 @@ public sealed class LibraryActivityReadRepository(IDatabaseConnection db) : ILib
         parameters.Add("added", SystemActionType.MediaAdded);
         parameters.Add("reviewCreated", SystemActionType.ReviewItemCreated);
         parameters.Add("reviewResolved", SystemActionType.ReviewItemResolved);
+        parameters.Add("versionRemoved", SystemActionType.MobileVersionRemoved);
         parameters.Add("failed", SystemActionType.MediaFailed);
         parameters.Add("kindChanged", SystemActionType.FolderKindChanged);
         parameters.Add("sourceIds", sources.Count == 0 ? "[]" : GuidSql.ToJsonHexArray(sources.Select(source => source.SourceId)));
@@ -63,7 +64,7 @@ public sealed class LibraryActivityReadRepository(IDatabaseConnection db) : ILib
                    s.detail       AS Detail
             FROM system_activity s
             WHERE (
-                    s.action_type IN (@added, @reviewCreated, @reviewResolved)
+                    s.action_type IN (@added, @reviewCreated, @reviewResolved, @versionRemoved)
                     AND s.entity_id IN (
                         SELECT a.id FROM media_assets a
                         WHERE lower(a.library_id) = @libraryId AND a.is_orphaned = 0

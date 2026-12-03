@@ -17,7 +17,12 @@ public static class VaultPrivacy
             return string.IsNullOrWhiteSpace(detailTitle) ? "Player" : GenericTitle;
         }
 
-        return current.IsVault || string.IsNullOrWhiteSpace(detailTitle) ? GenericTitle : detailTitle;
+        if (current.IsVault)
+        {
+            return GenericTitle;
+        }
+
+        return !string.IsNullOrWhiteSpace(current.Title) ? current.Title : string.IsNullOrWhiteSpace(detailTitle) ? GenericTitle : detailTitle;
     }
 
     /// <summary>True while a Vault video is actually playing: only then does the player nudge Vault mode awake.</summary>

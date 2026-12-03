@@ -1,0 +1,52 @@
+.live-tv-sources {
+    display: grid;
+    gap: var(--tl-space-3, 12px);
+    min-width: 0;
+}
+
+.live-tv-sources__row {
+    display: grid;
+    min-width: 0;
+    border: 1px solid var(--tl-border-default);
+    border-radius: var(--tl-radius-md, 8px);
+    background: var(--tl-bg-surface);
+}
+
+.live-tv-sources__summary {
+    display: grid;
+    min-width: 0;
+}
+
+.live-tv-sources__face {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-3, 12px);
+    min-height: 56px;
+    padding: var(--tl-space-3, 12px) var(--tl-space-4, 16px);
+    color: var(--tl-text-primary);
+    text-align: left;
+}
+
+.live-tv-sources__text {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.live-tv-sources__name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.live-tv-sources__sub {
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-body-size);
+}
+
+.live-tv-sources__chip {
+    padding: 2px var(--tl-space-2, 8px);
+    border: 1px solid var(--tl-border-default);
+    border-radius: 3px;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-caption-size);
+}

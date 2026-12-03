@@ -1,3 +1,4 @@
+using MediaEngine.Application.Events;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Events;
 using MediaEngine.Storage.Contracts;

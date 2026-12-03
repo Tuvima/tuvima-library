@@ -19,6 +19,21 @@
             </span>
         </AppMenuItem>
     }
+    else if (!string.IsNullOrWhiteSpace(action.Subtitle))
+    {
+        @* A row that only shows a state beside its name ("Mobile version", "Ready · 0.9 GB"): the state sits on the right of the same line. *@
+        <AppMenuItem Icon="@HeroActionRow.IconFor(action)"
+                     Class="tl-detail-menu-item"
+                     DividerBefore="@entry.DividerBefore"
+                     Disabled="@action.IsDisabled"
+                     Tone="@ToneFor(action)"
+                     OnClick="@(() => SelectAsync(action))">
+            <span class="tl-detail-menu-item__split">
+                <span>@action.Label</span>
+                <span class="tl-detail-menu-item__state" data-testid="detail-menu-state">@action.Subtitle</span>
+            </span>
+        </AppMenuItem>
+    }
     else
     {
         <AppMenuItem Label="@action.Label"

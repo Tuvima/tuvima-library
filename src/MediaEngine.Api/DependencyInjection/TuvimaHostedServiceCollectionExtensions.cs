@@ -1,17 +1,22 @@
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Artwork;
 using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.FileWrites;
-using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.LocalAssets.Filing;
-using MediaEngine.Api.Services.LocalAssets.Intake;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
-using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.ScheduledTasks;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.FileWrites;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Filing;
+using MediaEngine.Application.LocalAssets.Intake;
+using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Services;
+using MediaEngine.Application.Vault;
+using MediaEngine.Application.View;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Services;
@@ -27,7 +32,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         // The Vault's folder list for the logging and activity writers (Videos spec D17). Started first so no line is written before it is known.
         services.AddSingleton<VaultLocationGuardRefreshService>();
         services.AddHostedService(sp => sp.GetRequiredService<VaultLocationGuardRefreshService>());
-        services.AddHostedService<MediaEngine.Api.Services.Vault.VaultMoveWorker>();
+        services.AddHostedService<MediaEngine.Application.Vault.VaultMoveWorker>();
 
         // Logs page and log/activity retention (recurring runs are recorded through the ScheduledTaskRunner).
         services.AddSingleton(EngineLogLocation.FromEnvironment());
@@ -68,7 +73,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddSingleton<IAssetRereader, IngestionAssetRereader>();
         services.AddSingleton<IFileWriteTargetWriter, MediaAssetFileWriter>();
         // The profile name written into View files (batched write-back D7 to D9).
-        services.AddSingleton<IFileWriteTargetWriter, MediaEngine.Api.Services.LocalAssets.FileWrites.ViewItemFileWriter>();
+        services.AddSingleton<IFileWriteTargetWriter, MediaEngine.Application.LocalAssets.FileWrites.ViewItemFileWriter>();
         services.AddSingleton<LibraryMoveRunner>();
         services.AddSingleton<FileWriteScheduler>();
         services.AddHostedService(sp => sp.GetRequiredService<FileWriteScheduler>());
@@ -90,10 +95,8 @@ public static class TuvimaHostedServiceCollectionExtensions
         // People (spec view-people-search WP7): looks through each person's own photos for faces in the background. The face engine itself is
         // registered here too: it runs YuNet and SFace once the models and the native runtime have been fetched through Tools, and until then
         // reports itself unavailable so nothing is looked at.
-        services.AddSingleton<MediaEngine.Api.Services.Faces.IFaceEngine, MediaEngine.Api.Services.Faces.OnnxFaceEngine>();
-        services.AddSingleton<MediaEngine.Api.Services.Faces.FaceScanService>();
-        services.AddSingleton<MediaEngine.Api.Services.Faces.ViewPeopleService>();
-        services.AddHostedService<MediaEngine.Api.Services.Faces.FaceScanWorker>();
+        services.AddTuvimaFacesArea();
+        services.AddHostedService<MediaEngine.Application.Faces.FaceScanWorker>();
         services.AddHostedService<ArtworkRenditionRepairStartupService>();
         services.AddHostedService<ArtworkRenditionBackgroundService>();
         services.AddHostedService<RejectedFileCleanupService>();
@@ -112,17 +115,14 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddSingleton<ArtworkWritebackService>();
         services.AddHostedService<ArtworkWritebackWorker>();
         services.AddHostedService<MissingUniverseSweepService>();
-        services.AddSingleton<MediaEngine.Api.Services.Libraries.RecycleBinKeptProgress>();
-        services.AddSingleton<MediaEngine.Api.Services.Libraries.RecycleBinRetentionHostedService>();
-        services.AddHostedService(sp => sp.GetRequiredService<MediaEngine.Api.Services.Libraries.RecycleBinRetentionHostedService>());
-        services.AddSingleton<MediaEngine.Api.Services.Libraries.HeldSubtitleExporter>();
-        services.AddSingleton<MediaEngine.Api.Services.Libraries.FolderFirstCheckService>();
-        services.AddHostedService<MediaEngine.Api.Services.Libraries.FolderFirstCheckHostedService>();
-        services.AddSingleton<MediaEngine.Api.Services.Unmatched.UnmatchedRetryWake>();
-        services.AddSingleton<MediaEngine.Api.Services.Unmatched.UnmatchedAssetService>();
-        services.AddSingleton<MediaEngine.Api.Services.Unmatched.UnmatchedCountService>();
-        services.AddSingleton<MediaEngine.Api.Services.Unmatched.ItemLookupStateService>();
-        services.AddHostedService<MediaEngine.Api.Services.Unmatched.UnmatchedRetryHostedService>();
+        services.AddSingleton<MediaEngine.Application.Libraries.RecycleBinKeptProgress>();
+        services.AddSingleton<MediaEngine.Application.Libraries.RecycleBinRetentionHostedService>();
+        services.AddHostedService(sp => sp.GetRequiredService<MediaEngine.Application.Libraries.RecycleBinRetentionHostedService>());
+        services.AddSingleton<MediaEngine.Application.Libraries.HeldSubtitleExporter>();
+        services.AddSingleton<MediaEngine.Application.Libraries.FolderFirstCheckService>();
+        services.AddHostedService<MediaEngine.Application.Libraries.FolderFirstCheckHostedService>();
+        services.AddTuvimaUnmatchedArea();
+        services.AddHostedService<MediaEngine.Application.Unmatched.UnmatchedRetryHostedService>();
         services.AddSingleton<SubtitleIndexer>();
         services.AddHostedService<SubtitleIndexHostedService>();
 
@@ -131,8 +131,8 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<InitialSweepCommandService>());
         services.AddHostedService(sp => sp.GetRequiredService<LibraryReconciliationService>());
         services.AddHostedService<StorageMaintenanceHostedService>();
-        services.AddSingleton<MediaEngine.Domain.Contracts.IItemExtraFactsReader, MediaEngine.Api.Services.Extras.ItemExtraFactsReader>();
-        services.AddHostedService<MediaEngine.Api.Services.Extras.ItemExtrasSyncHostedService>();
+        services.AddSingleton<MediaEngine.Domain.Contracts.IItemExtraFactsReader, MediaEngine.Application.Extras.ItemExtraFactsReader>();
+        services.AddHostedService<MediaEngine.Application.Extras.ItemExtrasSyncHostedService>();
 
         services.AddHostedService<ModelAutoDownloadService>();
         services.AddHostedService(sp => sp.GetRequiredService<UniverseEnrichmentService>());
@@ -152,7 +152,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<PluginJobScheduler>());
         services.AddHostedService(sp => sp.GetRequiredService<PluginEventDispatcher>());
         services.AddHostedService(sp => sp.GetRequiredService<PluginBackgroundHost>());
-        services.AddHostedService(sp => sp.GetRequiredService<MediaEngine.Api.Services.Plugins.Service.PluginServiceHost>());
+        services.AddHostedService(sp => sp.GetRequiredService<MediaEngine.Application.Plugins.Service.PluginServiceHost>());
         return services;
     }
 }

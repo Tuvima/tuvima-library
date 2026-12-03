@@ -1,0 +1,170 @@
+.live-tv-guide {
+    display: grid;
+    gap: var(--tl-space-4, 16px);
+    min-width: 0;
+}
+
+.live-tv-guide__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tl-space-3, 12px);
+}
+
+.live-tv-guide__search {
+    flex: 1 1 240px;
+    max-width: 420px;
+}
+
+.live-tv-guide__time {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-2, 8px);
+}
+
+.live-tv-guide__more {
+    display: flex;
+    justify-content: center;
+}
+
+/* Grid: the channel column, then one column per half hour. A program names its first and last column by class (is-start-N, is-span-K). */
+.live-tv-guide__grid {
+    display: grid;
+    gap: 1px;
+    overflow-x: auto;
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: var(--tl-radius-md, 8px);
+    background: var(--tl-border-subtle);
+}
+
+.live-tv-guide__head,
+.live-tv-guide__row {
+    display: grid;
+    grid-template-columns: minmax(140px, 200px) repeat(4, minmax(150px, 1fr));
+    gap: 1px;
+    min-width: 760px;
+}
+
+.live-tv-guide__corner,
+.live-tv-guide__slot,
+.live-tv-guide__channelname,
+.live-tv-guide__noguide {
+    padding: var(--tl-space-3, 12px);
+    background: var(--tl-bg-shell);
+    color: var(--tl-text-muted);
+}
+
+.live-tv-guide__channelname {
+    color: var(--tl-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.live-tv-guide__noguide {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-2, 8px) var(--tl-space-4, 16px);
+}
+
+.live-tv-guide__cell {
+    display: grid;
+    align-content: center;
+    gap: var(--tl-space-1, 4px);
+    min-width: 0;
+    padding: var(--tl-space-2, 8px) var(--tl-space-3, 12px);
+    background: var(--tl-bg-surface);
+}
+
+.live-tv-guide__cell--empty {
+    background: var(--tl-bg-root);
+}
+
+.live-tv-guide__cell--program {
+    cursor: pointer;
+}
+
+.live-tv-guide__cell--program:hover {
+    background: var(--tl-bg-surface-hover);
+}
+
+.live-tv-guide__cell--program:focus-visible,
+.live-tv-guide__select:focus-visible {
+    outline: 2px solid var(--tl-focus-ring);
+    outline-offset: -2px;
+}
+
+.live-tv-guide__cell.is-now {
+    background: var(--tl-accent-primary-soft);
+}
+
+.live-tv-guide__cell.is-booked .live-tv-guide__cellsub::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: var(--tl-space-1, 4px);
+    border-radius: 50%;
+    background: var(--tl-status-danger);
+}
+
+.live-tv-guide__celltitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tl-text-primary);
+}
+
+.live-tv-guide__cellsub {
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.is-start-0 { grid-column-start: 2; }
+.is-start-1 { grid-column-start: 3; }
+.is-start-2 { grid-column-start: 4; }
+.is-start-3 { grid-column-start: 5; }
+.is-span-1 { grid-column-end: span 1; }
+.is-span-2 { grid-column-end: span 2; }
+.is-span-3 { grid-column-end: span 3; }
+.is-span-4 { grid-column-end: span 4; }
+
+/* Phone: a list of channels, each with what is on and what is next. */
+.live-tv-guide__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: var(--tl-radius-md, 8px);
+    background: var(--tl-bg-surface);
+}
+
+.live-tv-guide__channel + .live-tv-guide__channel {
+    border-top: 1px solid var(--tl-border-subtle);
+}
+
+.live-tv-guide__select {
+    display: grid;
+    gap: var(--tl-space-1, 4px);
+    min-height: 56px;
+    padding: var(--tl-space-3, 12px) var(--tl-space-4, 16px);
+    cursor: pointer;
+}
+
+.live-tv-guide__name {
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.live-tv-guide__title {
+    color: var(--tl-text-primary);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.live-tv-guide__sub {
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-body-size);
+}

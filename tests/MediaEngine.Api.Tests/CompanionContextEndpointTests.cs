@@ -4,9 +4,11 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
@@ -201,6 +203,7 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
         var assemblies = new[]
         {
             typeof(ClientAuthorizationEndpoints).Assembly,
+            typeof(MediaEngine.Application.Playback.ICompanionSessionService).Assembly,
             typeof(MediaEngine.Domain.Contracts.IAuthorizationEvaluator).Assembly,
             typeof(MediaEngine.Identity.Contracts.IAccountExternalLoginService).Assembly,
             typeof(DatabaseConnection).Assembly,

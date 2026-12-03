@@ -1,11 +1,11 @@
 using System.Security.Cryptography;
-using Dapper;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Upkeep;
 
 namespace MediaEngine.Api.Services;
 
@@ -224,32 +224,7 @@ public sealed class AssetExportService : IAssetExportService
     {
         using var conn = _db.CreateConnection();
 
-        return conn.QueryFirstOrDefault<WorkExportContext>("""
-            WITH RECURSIVE descendants(id, depth) AS (
-                SELECT w.id, 0
-                FROM works w
-                WHERE w.id = @workId
-
-                UNION ALL
-
-                SELECT child.id, descendants.depth + 1
-                FROM works child
-                INNER JOIN descendants ON child.parent_work_id = descendants.id
-            )
-            SELECT w.id AS WorkId,
-                   w.media_type AS MediaType,
-                   (
-                       SELECT ma.file_path_root
-                       FROM descendants d
-                       INNER JOIN editions e ON e.work_id = d.id
-                       INNER JOIN media_assets ma ON ma.edition_id = e.id
-                       ORDER BY d.depth, ma.id
-                       LIMIT 1
-                   ) AS RepresentativeMediaFilePath
-            FROM works w
-            WHERE w.id = @workId
-            LIMIT 1;
-            """, new { workId });
+        return AssetExportReadRepository.QueryWorkExportContext(conn, workId);
     }
 
     private bool ShouldExportArtworkType(string assetType)
@@ -281,14 +256,5 @@ public sealed class AssetExportService : IAssetExportService
         }
 
         return containerFolder;
-    }
-
-    private sealed class WorkExportContext
-    {
-        public Guid WorkId { get; init; }
-
-        public string MediaType { get; init; } = string.Empty;
-
-        public string? RepresentativeMediaFilePath { get; init; }
     }
 }

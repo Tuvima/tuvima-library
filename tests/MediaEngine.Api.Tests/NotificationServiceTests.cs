@@ -1,6 +1,6 @@
 using MediaEngine.Api.Services.Notifications;
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Notifications;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Authorization;
@@ -99,6 +99,43 @@ public sealed class NotificationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AWatchTogetherAnnouncement_GoesNowhereUntilTheAdministratorRoutesIt()
+    {
+        await _service.DispatchAsync(new NotificationRequest(MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents.Started, "session", "Alex started a Watch Together session.", DetailMayLeave: true), CancellationToken.None);
+
+        Assert.Empty(_phone.Sent);
+        Assert.Empty(_email.Sent);
+        Assert.Empty(await _repository.ListAsync(10));
+        Assert.Empty(_events.Drafts);
+    }
+
+    [Fact]
+    public async Task ARoutedWatchTogetherAnnouncement_ReachesAChatChannelAsItsPlainLine_EvenWithDetailsOffForThatChannel()
+    {
+        const string eventId = MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents.Started;
+        await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest { Routes = { [eventId] = ["channel:phone"] } }, CancellationToken.None);
+
+        await _service.DispatchAsync(new NotificationRequest(eventId, "session", "Alex started a Watch Together session.", DetailMayLeave: true), CancellationToken.None);
+
+        var sent = Assert.Single(_phone.Sent);
+        Assert.Equal("A Watch Together session started", sent.Message.Title);
+        Assert.Equal("Alex started a Watch Together session.", sent.Message.Body);
+        // The service itself does not also offer a bare event to webhooks: the announcer raises the one with names.
+        Assert.Empty(_events.Drafts);
+    }
+
+    [Fact]
+    public async Task AnAnnouncementThatIsNotMarkedSafeToLeave_StillGoesOutAsOnlyTheGenericLine()
+    {
+        const string eventId = MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents.Joined;
+        await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest { Routes = { [eventId] = ["channel:phone"] } }, CancellationToken.None);
+
+        await _service.DispatchAsync(new NotificationRequest(eventId, "session", "Alex joined a Watch Together session."), CancellationToken.None);
+
+        Assert.Equal("Open your Library to see what happened.", Assert.Single(_phone.Sent).Message.Body);
+    }
+
+    [Fact]
     public async Task APhoneChannel_StillSends_WhenNoAdministratorHasAnEmailAddress()
     {
         await AddAccountAsync(null, administrator: true);
@@ -144,6 +181,7 @@ public sealed class NotificationServiceTests : IDisposable
     [InlineData(NotificationEventIds.LibraryDriveOffline)]
     [InlineData(NotificationEventIds.LibraryUpdateAvailable)]
     [InlineData(NotificationEventIds.EncodeFailedRepeatedly)]
+    [InlineData(NotificationEventIds.MobileVersionsCleanupWarning)]
     public async Task EachNewEvent_IsInTheTable_AndLandsInTheInboxOnce(string eventId)
     {
         var definition = NotificationEventCatalogue.Find(eventId);
@@ -425,11 +463,11 @@ public sealed class NotificationServiceTests : IDisposable
     {
         foreach (var definition in NotificationEventCatalogue.All)
         {
-            Assert.True(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsKnownType(definition.Id), definition.Id);
+            Assert.True(MediaEngine.Application.Events.ApplicationEventRegistry.IsKnownType(definition.Id), definition.Id);
         }
 
         // An event that is only a notification today is still there for webhooks: the list is one list.
-        Assert.True(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsKnownType(NotificationEventIds.DiskLow));
+        Assert.True(MediaEngine.Application.Events.ApplicationEventRegistry.IsKnownType(NotificationEventIds.DiskLow));
     }
 
     private sealed class SpyEvents : MediaEngine.Domain.Events.IApplicationEventProducer

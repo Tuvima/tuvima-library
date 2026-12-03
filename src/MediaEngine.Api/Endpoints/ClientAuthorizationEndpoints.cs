@@ -2,8 +2,8 @@ using System.Security.Claims;
 using System.Text.Json;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
@@ -92,7 +92,7 @@ public static class ClientAuthorizationEndpoints
         .WithSummary("Exchanges a device code or rotating refresh token for bearer credentials.")
         .Produces<OAuthTokenResponse>()
         .Produces<OAuthErrorResponse>(StatusCodes.Status400BadRequest)
-        .RequireRateLimiting("authentication");
+        .RequireRateLimiting("oauth-token");
 
         var pairing = app.MapGroup("/api/v1/pairing")
             .WithTags("Device pairing")

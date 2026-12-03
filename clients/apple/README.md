@@ -47,8 +47,8 @@ Engine's route for making a playlist is not under `/api/v1`, so no paired app ca
 | Recently added | The newest titles (`/display/recent`) with Watch, Read and Listen filters (not for a Kids profile). |
 | Details | Poster, facts, synopsis, cast and editions; Play or Resume (an album plays its songs, with Shuffle), Download, Download next episodes, Download all, and the My List plus with a "..." menu. The menu ends with **Edit in browser** (below). |
 | Search | `/display/search` as you type (from two characters): the top result first, then a heading per kind, each title once; a playlist of your own opens its page. |
-| Downloads | The offline library: artwork, title, size, quality and expiry for each download, Play from the device's own file (no connection needed), Pause and Resume, Delete, and "Download next episodes" for a show. Quality (Small, Standard, Audio) is picked each time a download is started from a poster or a details page. |
-| Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, default download quality and sign out (removes the device on the server). People are listed first. A Kids profile sees only the people and Sign out (also what an adult sees until the profile list can be read). |
+| Downloads | The offline library: artwork, title, size, the one mobile size and expiry for each download, Play from the device's own file (no connection needed), Pause and Resume, Delete, and "Download next episodes" for a show. There is no quality choice (spec `mobile-versions-of-films` D4): a video asks the Engine for the `mobile` profile, audio for `audio-mobile`. A film's Download opens its sheet (see "Film downloads" below). |
+| Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, the download storage limit and sign out (removes the device on the server). People are listed first. A Kids profile sees only the people and Sign out (also what an adult sees until the profile list can be read). |
 
 ### First connect
 
@@ -141,7 +141,16 @@ The screens are the Android TV app's (`clients/android/tv`), and no others:
 | Error | "Library needs attention" and **Connect again** (forgets the sign-in). |
 
 The remote's Back button goes to the page before (there are no on-screen Back buttons). As on Android TV there is no
-playlists page, profile switch or settings page; a paired television changes person only by pairing again.
+playlists page or profile switch; a paired television changes person only by pairing again. Home has a **SETTINGS** button with one choice,
+**Match frame rate and resolution** (off until turned on, kept on this Apple TV only under `tv.matchFrameRate`; spec `hdr-and-surround`, D5).
+With it on, a film or show asks the Apple TV for its own frame rate when it starts (`TVDisplayMatch.requestedRate` from the manifest's
+`technical.frameRate`, then `AVDisplayManager.preferredDisplayCriteria` built with the stream's video format in
+`tvOS/Player/TVPlayerController+Display.swift`) and the screen goes back to the system's choice when the player closes; tvOS picks the mode and
+the picture size itself, and the system's own Match Content settings still apply.
+
+**Smaller Home rows** (spec `tv-speed-and-remote-navigation`, D7): Home asks for `limit=12` (`TVRowPaging.pageSize`); a row the Engine cut has
+`hasMore`, and drawing a card within four of the last loaded one reads the next 12 from `/display/shelves/{key}?offset=&limit=` and adds them to
+the row in place (`TVPagedShelf`). A failed page says so under the row's title and is tried again when a card near the end is next drawn.
 
 The player (`tvOS/Player/`) follows the contract's **Televisions** section and the approved mock-up
 (`engineering/design/mockups/tv-player/tv-player-panels.html`), drawn at the mock's own sizes (text below 24 in the
@@ -241,9 +250,11 @@ settings, Chapters, Lyrics), paused details, the end card and the Find another w
 Cancel, or with Autoplay off) closes on a second Cancel or Back, as on the iPhone, so Back is never trapped. A held
 arrow repeats; a swipe on the touch surface moves focus; Rewind and Fast-forward come from remotes that have them.
 
-Gaps for **Apple TV**: it has been run on the tvOS 27.2 simulator (connect, pairing, Home, a film and its panels) but not on a television; no queue, so one song plays at a
+Gaps for **Apple TV**: it has been run on the tvOS 27.2 simulator (connect, pairing, Home, a film and its panels, and a set of test clips in every common format: see `engineering/validation/batch.md`) but not on a television; an MP4 whose HEVC picture is labelled hev1 shows no picture (issue 1507), a 4K HDR film repackaged from an MKV was refused by the simulator (issue 1510), and AirPlay of a converted film cannot work because the other device cannot send this app's sign-in; no queue, so one song plays at a
 time (Shuffle only shows its state, Repeat replays the song, music Next is dimmed); no Lessons list or Homework block
 (no route returns them); an audiobook has Chapters only (no Speed, Sleep timer or Bookmarks tool, as on Android TV);
 picture subtitles are not listed; no hidden-title (Spoilers) rule; the home and outside address are not switched
 between as Android does; VoiceOver hears the focused player control but does not move it; a search result or a card
 without a playable file has no PLAY button.
+
+**Film downloads** (spec `mobile-versions-of-films` WP6). A film's Download is one more icon in its page's icon row and opens a sheet that reads `GET /films/{workId}/versions` (the Engine's `FilmVersionsDto`, pinned by `tests/fixtures/native-client-v1/film-versions.json`; this route is the Dashboard's own and is not under `/api/v1`). The sheet states where the Mobile copy stands in the Dashboard's words ("Ready to download · 0.7 GB", "Preparing · about 40 minutes", "Waiting for tonight", "Paused", "Not enough space", "Checking this computer", "Trying again", "Not available · folder is read-only"), what the copy holds, and a Download button. The words come from each version's own `queue_state` and `estimate_minutes` in that answer. A device always downloads the Mobile copy (`mobile`); High is never downloaded, so when a film also has a finished High copy the sheet only lists it with its size ("also on your computer, only plays on your home network"), and only versions that exist are listed. Mobile copies never expire, so the sheet says they stay until you remove them. The words are pure functions in `Shared/FilmVersions.swift` (`FilmVersionWords`), mirrored by Android's `FilmVersionWords`, and tested in `FilmVersionsTests.swift`. Episodes, music and audiobooks keep downloading at once with no sheet.

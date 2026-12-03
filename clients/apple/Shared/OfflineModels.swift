@@ -277,7 +277,7 @@ public struct PendingReport: Codable, Equatable, Sendable {
 /// What to do with a queued report after the Engine answered: finished, try again later, or give up on it.
 public enum ReportOutcome: Equatable, Sendable { case done, retry, drop }
 
-/// Which kind of title a download is, which decides the quality choices. `excluded` titles (books, comics and
+/// Which kind of title a download is, which decides the profile key it asks for. `excluded` titles (books, comics and
 /// photos) are not offered here.
 public enum DownloadKind: Equatable, Sendable { case video, audio, unknown, excluded }
 
