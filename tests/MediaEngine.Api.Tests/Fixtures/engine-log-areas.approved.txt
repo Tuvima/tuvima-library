@@ -265,6 +265,7 @@ Other	MediaEngine.Application.Tools.ExifTool.ExifToolLocator
 Other	MediaEngine.Application.Tools.ExifTool.ExifToolRunner
 Other	MediaEngine.Application.TuvimaId.TuvimaIdLinkService
 Other	MediaEngine.Application.TuvimaId.TuvimaIdLocalLink
+Other	MediaEngine.Application.TuvimaId.TuvimaIdReturnAddressService
 Other	MediaEngine.Application.TuvimaId.TuvimaIdServerClient
 Other	MediaEngine.Application.Unmatched.UnmatchedAssetService
 Other	MediaEngine.Application.Unmatched.UnmatchedRetryHostedService
@@ -431,4 +432,5 @@ Security	MediaEngine.Api.Security.IntercomTokenAuthenticationMiddleware
 Security	MediaEngine.Api.Security.IntercomTokenService
 Security	MediaEngine.Application.Notifications.SignInWatcher
 Security	MediaEngine.Application.Plugins.PluginDeviceSignInService
+Security	MediaEngine.Application.TuvimaId.TuvimaIdSignInService
 unresolved	TTarget
