@@ -1,0 +1,65 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Web.Services.Settings
+@inject IStringLocalizer<SharedStrings> L
+
+@* The code to approve on Tuvima ID while the owner links this server (spec tuvima-id-sign-in, ID-WP3): the code, a button that opens
+   Tuvima ID in a new tab with the code filled in, and the same address as a QR code for a phone. The check that waits for the
+   approval runs in TuvimaIdLinkState; this only draws it. *@
+<section class="tuvima-id-linking" aria-labelledby="tuvima-id-linking-heading" data-tuvima-id-linking>
+    <h4 class="tuvima-id-linking__heading" id="tuvima-id-linking-heading">@L["TuvimaIdCard_ApproveHeading"]</h4>
+    <p class="tuvima-id-linking__note">@L["TuvimaIdCard_ApproveSteps"]</p>
+    <div class="tuvima-id-linking__code">
+        <span class="tuvima-id-linking__label">@L["TuvimaIdCard_CodeLabel"]</span>
+        <code class="tuvima-id-linking__value" data-tuvima-id-code>@State.UserCode</code>
+    </div>
+    <div class="tuvima-id-linking__actions">
+        @if (State.VerificationAddress is { } address)
+        {
+            <AppButton Label="@L["TuvimaIdCard_OpenButton"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary"
+                       Href="@address" Target="_blank" UserAttributes="NewTabAttributes" EndIcon="@AppMaterialIcons.Outlined.OpenInNew" data-tuvima-id-open />
+        }
+        <AppButton Label="@L["TuvimaIdCard_Cancel"].Value" OnClick="OnCancel" data-tuvima-id-cancel />
+    </div>
+    @if (_qr.Length > 0)
+    {
+        <figure class="tuvima-id-linking__qr" data-tuvima-id-qr>
+            <div class="invitation-qr">@((MarkupString)_qr)</div>
+            <figcaption>@L["TuvimaIdCard_QrCaption"]</figcaption>
+        </figure>
+    }
+    <p class="tuvima-id-linking__note" role="status" aria-live="polite" data-tuvima-id-waiting>
+        @L["TuvimaIdCard_Waiting"]
+        @if (State.CodeExpiresAt is { } until)
+        {
+            <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["TuvimaIdCard_CodeUntil"].Value, until.ToLocalTime().ToString("t"))</span>
+        }
+    </p>
+    @if (State.CheckUnreachable)
+    {
+        <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-check-unreachable>@L["TuvimaIdCard_CheckUnreachable"]</AppAlert>
+    }
+    @if (State.CheckEngineFailed)
+    {
+        <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-check-engine-failed>@L["TuvimaIdCard_CheckEngineFailed"]</AppAlert>
+    }
+</section>
+
+@code {
+    private static readonly Dictionary<string, object> NewTabAttributes = new() { ["rel"] = "noopener noreferrer" };
+
+    private string _qr = string.Empty;
+    private string? _qrFor;
+
+    [Parameter, EditorRequired] public TuvimaIdLinkState State { get; set; } = default!;
+
+    /// <summary>Stop waiting; the Engine forgets the code.</summary>
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // Drawn once per address, on this computer: nothing is sent anywhere.
+        if (_qrFor == State.VerificationAddress) return;
+        _qrFor = State.VerificationAddress;
+        _qr = string.IsNullOrEmpty(_qrFor) ? string.Empty : QrCodeSvg.Render(_qrFor);
+    }
+}

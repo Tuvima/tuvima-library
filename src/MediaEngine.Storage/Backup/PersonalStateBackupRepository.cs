@@ -129,7 +129,8 @@ public sealed class PersonalStateBackupRepository
         var keptMachineBound = 0;
 
         var rules = (includeConfiguration ? BackupTableClassification.OfKind(BackupDataKind.Configuration) : [])
-            .Concat(BackupTableClassification.OfKind(BackupDataKind.PersonalState));
+            .Concat(BackupTableClassification.OfKind(BackupDataKind.PersonalState))
+            .Where(rule => !BackupTableClassification.WrittenAsOwnEntry.Contains(rule.Table));
         foreach (var rule in rules)
         {
             ct.ThrowIfCancellationRequested();
@@ -183,6 +184,16 @@ public sealed class PersonalStateBackupRepository
             }
         }
 
+        // Structural fixes belong to the Library, so a profile export holds none (like the corrections above).
+        var keptFixes = new List<KeptFix>();
+        var keptFixesLeftOut = 0;
+        if (!scope.IsProfile)
+        {
+            var exporter = new KeptFixExporter(connection, transaction, new TitleRecognitionReader(connection, transaction, isWithheld));
+            keptFixes = exporter.Read(ct);
+            keptFixesLeftOut = exporter.LeftOut;
+        }
+
         var configuration = tables.Where(table => table.Kind == BackupDataKind.Configuration).ToList();
         var contents = new BackupExportContents(
             scope,
@@ -196,8 +207,10 @@ public sealed class PersonalStateBackupRepository
             dropped,
             corrections.Sum(table => table.Rows.Count),
             keptMachineBound,
-            withheld);
-        return new BackupExport(tables, choices, book.Titles, contents, corrections);
+            withheld,
+            keptFixes.Count,
+            keptFixesLeftOut);
+        return new BackupExport(tables, choices, book.Titles, contents, corrections) { KeptFixes = keptFixes };
     }
 
     private static BackupExportTable ExportTable(
