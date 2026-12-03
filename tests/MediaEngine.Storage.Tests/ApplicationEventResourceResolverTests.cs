@@ -61,10 +61,73 @@ public sealed class ApplicationEventResourceResolverTests : IDisposable
         Assert.Null(await _resolver.ResolveAsync(assetId));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Resolve_ATitleWithFilesInAVaultLibraryAndAnOrdinaryOne_AnswersWithTheVaultLibrary(bool vaultSortsFirst)
+    {
+        // Either library may sort first; the Vault one must win, so the producer drops the title's events (Videos spec D17).
+        var low = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var high = Guid.Parse("ffffffff-0000-0000-0000-000000000001");
+        var (vault, ordinary) = vaultSortsFirst ? (low, high) : (high, low);
+        MakeVaultLibrary(vault);
+        var (workId, _) = AddTitle("Movies", ordinary);
+        AddFileToTitle(workId, vault);
+
+        var provenance = await _resolver.ResolveAsync(workId);
+
+        Assert.Equal(vault, provenance?.LibraryId);
+    }
+
+    [Fact]
+    public async Task HoldsFiles_IsTrueForAFileAndATitleWithFiles_AndFalseForAnythingElse()
+    {
+        var (workId, assetId) = AddTitle("Movies", Guid.NewGuid());
+
+        Assert.True(await _resolver.HoldsFilesAsync(assetId));
+        Assert.True(await _resolver.HoldsFilesAsync(workId));
+        Assert.False(await _resolver.HoldsFilesAsync(Guid.NewGuid()));
+    }
+
     [Fact]
     public async Task Resolve_AnIdNothingHolds_AnswersNothing()
     {
         Assert.Null(await _resolver.ResolveAsync(Guid.NewGuid()));
+    }
+
+    private void MakeVaultLibrary(Guid library)
+    {
+        var admin = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        using var connection = _database.CreateConnection();
+        connection.Execute(
+            "INSERT INTO profiles(id,display_name,avatar_color,role,created_at) VALUES(@admin,'Admin','#7C4DFF','Administrator',@now);",
+            new { admin, now });
+        connection.Execute(
+            "INSERT INTO vault_libraries(library_id, lookup_source, lookup_server_id, adults_confirmed_at, created_by_profile_id, created_at, updated_at) VALUES(@id,'none',NULL,@now,@admin,@now,@now);",
+            new { id = library.ToString("D"), admin, now });
+    }
+
+    private void AddFileToTitle(Guid workId, Guid library)
+    {
+        var editionId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        using var connection = _database.CreateConnection();
+        connection.Execute(
+            """
+            INSERT INTO editions (id, work_id, format_label) VALUES (@editionId, @workId, 'Copy');
+            INSERT INTO media_assets (id, edition_id, content_hash, file_path_root, library_id)
+            VALUES (@assetId, @editionId, @hash, @path, @library);
+            """,
+            new
+            {
+                workId,
+                editionId,
+                assetId,
+                hash = Guid.NewGuid().ToString("N"),
+                path = Path.Combine(Path.GetTempPath(), "event-resolver", assetId.ToString("N")),
+                library = library.ToString("D"),
+            });
     }
 
     private (Guid WorkId, Guid AssetId) AddTitle(string mediaType, Guid? library)
