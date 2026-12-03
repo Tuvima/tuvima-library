@@ -18,9 +18,48 @@ public sealed class BackupStateContractTests
 
         Assert.Equal(
             "{\"file_only_titles\":4,\"waiting_period_days\":90,\"still_waiting\":7,\"latest_restore\":" +
-            "{\"restored_at\":\"2026-10-22T08:00:00+00:00\",\"backup_file_name\":\"tuvima-backup-1.zip\",\"applied\":20,\"attached\":12,\"yielded\":1,\"purged\":0}}",
+            "{\"restored_at\":\"2026-10-22T08:00:00+00:00\",\"backup_file_name\":\"tuvima-backup-1.zip\",\"applied\":20,\"attached\":12,\"yielded\":1,\"purged\":0," +
+            "\"rebuilding_from_folders\":false,\"folders_scanning\":0,\"folders_offline\":0,\"fixes_applied\":0,\"fixes_to_review\":0,\"fixes_waiting\":0},\"kept_fixes\":0}",
             json);
         Assert.Equal(state, roundTrip);
+    }
+
+    [Fact]
+    public void TheRebuildingLine_TravelsWithTheLatestRestore_UnderTheAgreedNames()
+    {
+        var restore = new LatestRestoreDto(DateTimeOffset.UnixEpoch, "a.zip", 1, 0, 0, 0, RebuildingFromFolders: true, FoldersScanning: 3, FoldersOffline: 1);
+
+        var json = JsonSerializer.Serialize(restore, MediaEngineJson.Web);
+
+        Assert.Contains("\"rebuilding_from_folders\":true,\"folders_scanning\":3,\"folders_offline\":1", json, StringComparison.Ordinal);
+        Assert.Equal(restore, JsonSerializer.Deserialize<LatestRestoreDto>(json, MediaEngineJson.Web));
+    }
+
+    [Fact]
+    public void TheKeptFixCounts_TravelUnderTheAgreedNames_OnTheStateAndTheLatestRestore()
+    {
+        var restore = new LatestRestoreDto(DateTimeOffset.UnixEpoch, "a.zip", 1, 0, 0, 0, FixesApplied: 5, FixesSentToReview: 2, FixesWaiting: 3);
+        var state = new BackupStateDto(0, 90, 0, restore, KeptFixes: 8);
+
+        var json = JsonSerializer.Serialize(state, MediaEngineJson.Web);
+
+        Assert.Contains("\"fixes_applied\":5,\"fixes_to_review\":2,\"fixes_waiting\":3", json, StringComparison.Ordinal);
+        Assert.EndsWith("\"kept_fixes\":8}", json, StringComparison.Ordinal);
+        Assert.Equal(state, JsonSerializer.Deserialize<BackupStateDto>(json, MediaEngineJson.Web));
+    }
+
+    [Fact]
+    public void TheFolderStep_UsesTheAgreedNames_OnTheQuestionTheAnswerAndTheRestoreRequests()
+    {
+        var question = JsonSerializer.Serialize(new RestoreFolderDto("/old/movies", "Movies"), MediaEngineJson.Web);
+        var request = JsonSerializer.Serialize(
+            new ScheduleRestoreRequest("a.zip", null, [new RestoreFolderMoveDto("/old/movies", "/new/movies")]), MediaEngineJson.Web);
+        var setup = JsonSerializer.Serialize(
+            new ConfirmSetupRestoreRequest("1234", [new RestoreFolderMoveDto("old", "new")]), MediaEngineJson.Web);
+
+        Assert.Contains("\"path\":\"/old/movies\",\"library_name\":\"Movies\"", question, StringComparison.Ordinal);
+        Assert.Contains("\"folder_moves\":[{\"old_path\":\"/old/movies\",\"new_path\":\"/new/movies\"}]", request, StringComparison.Ordinal);
+        Assert.Equal("{\"keys_pin\":\"1234\",\"folder_moves\":[{\"old_path\":\"old\",\"new_path\":\"new\"}]}", setup);
     }
 
     [Fact]

@@ -417,7 +417,7 @@ else
     private async Task CreateGalleryFromSelectionAsync() { if (_viewSectionShell is null) return; await _viewSectionShell.BeginManualGalleryCreateAsync(_selected); ClearSelection(); }
     private async Task AddActiveToGalleryAsync(Guid id) { if (_activeItem is null) return; var result = await ApiClient.AddViewGalleryItemsAsync(id, [_activeItem.Id]); if (result is not null) Ribbon.Add(GalleryResult(result), AppSeverity.Success); }
     private static string GalleryResult(AddViewGalleryItemsResponseDto result) => result.AlreadyPresent > 0 ? $"{result.Added} added · {result.AlreadyPresent} already in Gallery" : $"{result.Added} added";
-    private async Task ArchiveSelectionAsync() { if (!await ViewTrashConfirmation.AskArchiveAsync(DialogService, _selected.Count)) return; await MutateSelectionAsync(ApiClient.ArchiveViewItemAsync, L["ViewPage_Archived"].Value); }
+    private async Task ArchiveSelectionAsync() { if (_selected.Count == 0 || !await ViewTrashConfirmation.AskArchiveAsync(DialogService, _selected.Count) || _selected.Count == 0) return; await MutateSelectionAsync(ApiClient.ArchiveViewItemAsync, L["ViewPage_Archived"].Value); }
     private async Task TrashSelectionAsync()
     {
         if (TryRefuseTrash()) return;

@@ -1,5 +1,6 @@
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Setup;
+using MediaEngine.Application.Tools;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
