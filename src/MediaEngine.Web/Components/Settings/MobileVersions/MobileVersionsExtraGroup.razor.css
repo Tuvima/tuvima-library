@@ -1,0 +1,13 @@
+/* Mobile versions, High version and Clean-up (mock screen 7 parts 2 and 3). */
+.mv-extra__rules {
+    display: grid;
+    gap: 12px;
+    padding-top: 8px;
+}
+
+.mv-extra__estimate {
+    margin: 0;
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.45;
+}

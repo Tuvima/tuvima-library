@@ -1,0 +1,121 @@
+@namespace MediaEngine.Web.Components.Settings.MobileVersions
+@using MediaEngine.Web.Services.Settings
+@implements IDisposable
+@inject MobileVersionsState State
+@inject IJSRuntime Js
+@inject ILogger<MobileVersionsTab> Logger
+@inject IStringLocalizer<SharedStrings> L
+
+@* Settings > Playback > Mobile versions (spec mobile-versions-of-films D13-D19, WP5; mock screens 3 to 7). Administrator only (the Engine refuses anyone
+   else, and that reads as "not available"). One layout on desktop, tablet and phone: the groups stack in one column and only the hours grid becomes a
+   day picker with hour taps on a phone. The status polls every few seconds while the page is open so the counts move as films finish. *@
+<section class="tl-page mv-tab" aria-label="@L["MobileVersions_SettingsAria"].Value" data-testid="mv-tab">
+    @if (State.Loading && State.Settings is null)
+    {
+        <AppSkeleton Size="AppControlSize.Large" />
+    }
+    else if (State.Settings is null)
+    {
+        <AppErrorState Title="@L["MobileVersions_NotAvailable"].Value"
+                       Message="@L["MobileVersions_NotAvailableMessage"].Value" />
+    }
+    else
+    {
+        <MobileVersionsWarning />
+        <MobileVersionsStatusGroup />
+        <MobileVersionsCard OnChangeHours="ScrollToHoursAsync" />
+        <div id="mobile-versions-hours" data-testid="mv-hours-group">
+            @* The editor carries its own title and one line of help, so the group around it has no heading of its own. *@
+            <AppSettingsGroup>
+                <MobileVersionHoursEditor Grid="State.Hours" Changed="SaveHoursAsync" />
+            </AppSettingsGroup>
+        </div>
+        <MobileVersionsComputerGroup />
+        <MobileVersionsLibrariesGroup />
+        <MobileVersionsExtraGroup />
+    }
+</section>
+
+@code {
+    /// <summary>How often the status is read again while the page is open.</summary>
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(5);
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private PeriodicTimer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        try
+        {
+            await State.LoadAsync(_lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Left the page mid-load.
+        }
+
+        _timer = new PeriodicTimer(RefreshEvery);
+        _ = TickAsync(_timer);
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= OnStateChanged;
+        _lifetime.Cancel();
+        _timer?.Dispose();
+        _lifetime.Dispose();
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task TickAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_lifetime.Token))
+            {
+                await InvokeAsync(RefreshAsync);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left; nothing more to refresh.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The circuit ended while a refresh was waiting.
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            await State.RefreshStatusAsync(_lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Left the page mid-read.
+        }
+        catch (Exception ex)
+        {
+            // A missed refresh keeps what is shown; the next tick tries again.
+            Logger.LogWarning(ex, "The mobile versions status could not be refreshed");
+        }
+    }
+
+    private async Task SaveHoursAsync(MobileVersionHoursGrid grid) => await State.SaveHoursAsync(grid);
+
+    private async Task ScrollToHoursAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("tuvimaEditorScrollTo", "#mobile-versions-hours");
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit ended before the page could scroll.
+        }
+    }
+}

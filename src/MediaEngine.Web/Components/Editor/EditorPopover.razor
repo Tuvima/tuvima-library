@@ -129,6 +129,11 @@
                 {
                     <EditorBookmarksPanel Flow="flow" HasFamily="@EditorBookmarksPanel.FamilyHoldsTheFiles(Editor.Family.Kind)" Phone="Phone" />
                 }
+                else if (tool == EditTool.Versions)
+                {
+                    @* A film's Versions: its buttons act at once on the Engine and are not staged, so they are never part of Save changes or Review changes. *@
+                    <EditorVersionsTool EntityId="@(flow.Session.ActiveItem?.EntityId ?? Guid.Empty)" Phone="Phone" CanEdit="@mode.CanEdit" />
+                }
                 else if (tool == EditTool.History)
                 {
                     <EditorHistoryTool EntityId="@(flow.Session.ActiveItem?.EntityId ?? Guid.Empty)" ForUniverse="@EditorUniverseRules.IsUniverseSubject(mode.Fields.SubjectKind)" Phone="Phone" />

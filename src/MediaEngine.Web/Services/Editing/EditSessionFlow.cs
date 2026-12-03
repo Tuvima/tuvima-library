@@ -125,7 +125,7 @@ public sealed class EditSessionFlow : IDetailsOverlayDismissGuard, IReviewSource
         {
             _session.SetTool(open);
         }
-        else if (tool is null && _mode.OpenSectionKind is null && _session.ActiveTool is EditTool.Artwork or EditTool.Match or EditTool.Bookmarks or EditTool.History or EditTool.Preview)
+        else if (tool is null && _mode.OpenSectionKind is null && _session.ActiveTool is EditTool.Artwork or EditTool.Match or EditTool.Bookmarks or EditTool.History or EditTool.Preview or EditTool.Versions)
         {
             _session.SetTool(null);
         }
@@ -150,6 +150,7 @@ public sealed class EditSessionFlow : IDetailsOverlayDismissGuard, IReviewSource
             EditTool.Details => await _mode.ShowSectionAsync(EditingSection.Details),
             EditTool.History => await _mode.ShowSectionAsync(EditingSection.History),
             EditTool.Preview => _mode.Fields.SupportingFile is not null && await _mode.ShowSectionAsync(EditingSection.Preview),
+            EditTool.Versions => EditorTabRules.HasVersionsTab(_mode.Fields.Config, _mode.Fields) && await _mode.ShowSectionAsync(EditingSection.Versions),
             EditTool.Bookmarks => await _mode.ShowSectionAsync(EditingSection.Bookmarks),
             EditTool.Artwork => _mode.Fields.CanEditArtwork && await _mode.ShowSectionAsync(EditingSection.Artwork),
             EditTool.Match => _mode.Fields.CanMatch && await _mode.ShowSectionAsync(EditingSection.Match),
@@ -519,6 +520,7 @@ public sealed class EditSessionFlow : IDetailsOverlayDismissGuard, IReviewSource
         EditingSection.Match => EditTool.Match,
         EditingSection.History => EditTool.History,
         EditingSection.Preview => EditTool.Preview,
+        EditingSection.Versions => EditTool.Versions,
         EditingSection.Bookmarks => EditTool.Bookmarks,
         EditingSection.Details => EditTool.Details,
         _ => null,
