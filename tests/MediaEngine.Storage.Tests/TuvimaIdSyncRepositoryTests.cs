@@ -166,7 +166,7 @@ public sealed class TuvimaIdSyncRepositoryTests : IDisposable
         using (var connection = _database.CreateConnection())
         {
             connection.Execute(
-                "INSERT INTO account_external_logins (id, account_id, provider, issuer, subject, linked_at) VALUES (@login, @account, 'tuvima-id', 'https://id.test/', 'sub-two', @now);",
+                "INSERT INTO account_external_logins (id, account_id, provider, issuer, subject, linked_at) VALUES (@login, @account, 'tuvima_id', 'https://id.test/', 'sub-two', @now);",
                 new { login = Guid.NewGuid(), account = person.Account, now = Now.ToString("O") });
         }
 
