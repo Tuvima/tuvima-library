@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 429 logger names
+# 431 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -70,6 +70,7 @@ Ingestion	MediaEngine.Ingestion.Organise.FolderOrganiseRunner
 Ingestion	MediaEngine.Ingestion.Organise.MergeFileTransfer
 Ingestion	MediaEngine.Ingestion.Organise.SidecarMover
 Ingestion	MediaEngine.Ingestion.Organise.VideoOrderRenamer
+Ingestion	MediaEngine.Ingestion.Pipeline.KeptFixRetryService
 Ingestion	MediaEngine.Ingestion.Services.ExcludedSourceFileFilter
 Ingestion	MediaEngine.Ingestion.Services.IdentificationSourceGate
 Ingestion	MediaEngine.Ingestion.Services.ImportFileMover
@@ -301,6 +302,7 @@ Other	MediaEngine.Processors.HeroBannerGenerator
 Other	MediaEngine.Processors.VideoFrameCandidateService
 Other	MediaEngine.Processors.VideoFrameExtractor
 Other	MediaEngine.Processors.VideoStillFrameService
+Other	MediaEngine.Storage.Backup.KeptFixRepository
 Other	MediaEngine.Storage.Backup.WaitingPersonalStateRepository
 Other	MediaEngine.Storage.FolderKindChangeRepository
 Other	MediaEngine.Storage.ItemCanonicalRepository

@@ -56,6 +56,7 @@ public sealed class BackupStateEndpointTests : IDisposable
     };
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-backup-state-{Guid.NewGuid():N}");
+    private string _ingestionState = "idle";
     private readonly List<IDisposable> _disposables = [];
 
     public BackupStateEndpointTests() => Directory.CreateDirectory(_root);
@@ -126,6 +127,67 @@ public sealed class BackupStateEndpointTests : IDisposable
         var after = JsonDocument.Parse((await SendAsync(app, "GET", StateRoute)).Text).RootElement;
         Assert.Equal(0, after.GetProperty("still_waiting").GetInt32());
         Assert.Equal(2, after.GetProperty("latest_restore").GetProperty("attached").GetInt32());
+    }
+
+    [Fact]
+    public async Task AfterARestore_StateSaysTheLibraryIsRebuildingFromItsFolders_OnlyWhileIngestionIsWorking()
+    {
+        var (config, dbPath) = NewLibrary("rebuilding");
+        var here = Directory.CreateDirectory(Path.Combine(_root, "folders-here")).FullName;
+        var gone = Path.Combine(_root, "folders-gone");
+        using (var configuration = new ConfigurationDirectoryLoader(config))
+        {
+            configuration.SaveLibraries(new LibrariesConfiguration
+            {
+                StorageLocations = [new ServerStorageLocationConfig { Id = "media", Label = "Library data", Path = _root, AllowWrite = true }],
+                ViewStorage = new ViewStorageConfig { StorageLocationId = "media", RelativeRoot = "View" },
+                Libraries =
+                [
+                    new LibraryFolderConfig
+                    {
+                        Id = Guid.NewGuid().ToString("D"),
+                        Name = "Movies",
+                        Category = "Movies",
+                        Kind = LibraryKinds.Catalogued,
+                        KindKey = "movies",
+                        MediaTypes = ["Movies"],
+                        Area = LibraryAreas.Watch,
+                        Presentation = LibraryPresentations.Catalogue,
+                        MetadataPolicy = LibraryMetadataPolicies.Enriched,
+                        OrganizationPolicy = new LibraryOrganizationPolicyConfig(),
+                        Sources =
+                        [
+                            new LibrarySourceConfig { Id = Guid.NewGuid().ToString("D"), Path = here, ManagementMode = LibrarySourceManagementModes.ExistingLibrary },
+                            new LibrarySourceConfig { Id = Guid.NewGuid().ToString("D"), Path = gone, ManagementMode = LibrarySourceManagementModes.ExistingLibrary },
+                            new LibrarySourceConfig { Id = Guid.NewGuid().ToString("D"), Path = Path.Combine(_root, "folders-paused"), ManagementMode = LibrarySourceManagementModes.ExistingLibrary, ScanEnabled = false },
+                        ],
+                    },
+                ],
+            });
+        }
+
+        using (var original = BackupTestKit.OpenStore(dbPath))
+        {
+            AddProfile(original, Guid.NewGuid());
+            var service = BackupTestKit.Service(original, config);
+            service.ScheduleRestore(Path.GetFileName(await service.CreateAsync(CancellationToken.None)));
+        }
+
+        DatabaseBackupService.ApplyPendingRestore(config, dbPath);
+        var fresh = BackupTestKit.OpenStore(dbPath);
+        Assert.Equal(PendingRestoreImportOutcome.Imported, BackupTestKit.Importer(fresh, config).ImportIfPending());
+        await using var app = BuildApplication(fresh, config);
+
+        _ingestionState = "working";
+        var working = JsonDocument.Parse((await SendAsync(app, "GET", StateRoute)).Text).RootElement.GetProperty("latest_restore");
+        _ingestionState = "idle";
+        var idle = JsonDocument.Parse((await SendAsync(app, "GET", StateRoute)).Text).RootElement.GetProperty("latest_restore");
+
+        // A paused folder is not scanned; the folder that is not here is counted as offline, not as being rebuilt from.
+        Assert.True(working.GetProperty("rebuilding_from_folders").GetBoolean());
+        Assert.Equal(2, working.GetProperty("folders_scanning").GetInt32());
+        Assert.Equal(1, working.GetProperty("folders_offline").GetInt32());
+        Assert.False(idle.GetProperty("rebuilding_from_folders").GetBoolean());
     }
 
     [Fact]
@@ -280,10 +342,17 @@ public sealed class BackupStateEndpointTests : IDisposable
         builder.Services.AddSingleton<SystemResourcesService>(_ => null!);
         builder.Services.AddSingleton<BackupSettingsManager>(_ => null!);
         builder.Services.AddSingleton<BackupOrchestrator>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Services.IIngestionQueueProgressService>(new IngestionQueueSpy(() => _ingestionState));
         var app = builder.Build();
         app.MapSystemEndpoints();
         app.MapBackupDestinationEndpoints();
         return app;
+    }
+
+    /// <summary>Says whatever state the test sets: "working" while files are being taken in, "idle" otherwise.</summary>
+    private sealed class IngestionQueueSpy(Func<string> state) : MediaEngine.Application.Services.IIngestionQueueProgressService
+    {
+        public MediaEngine.Contracts.Ingestion.IngestionQueueProgressDto Current => new() { State = state() };
     }
 
     private (string Config, string DbPath) NewLibrary(string name)

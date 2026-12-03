@@ -315,6 +315,7 @@ public static class LibraryHelpers
         "MediaInspectionFailed" => "This file couldn't be read. It may be damaged or incomplete.",
         "AmbiguousSeriesMembership" => "Wikidata puts this in the main sequence of more than one Series. It is not on any Series until you choose.",
         "BatchEditFailed" => "A batch edit changed the other items but couldn't change this one. Nothing was changed on it.",
+        "KeptFixTargetGone" => "A fix you made earlier could not be put back: what it points to is no longer in your Library.",
         _ => "This item needs your attention.",
     };
 
@@ -340,6 +341,7 @@ public static class LibraryHelpers
         "WritebackFailed" => "Re-tag failed  -  file may be locked or corrupt",
         "MediaInspectionFailed" => "This file couldn't be read",
         "BatchEditFailed" => "A batch edit didn't apply",
+        "KeptFixTargetGone" => "A fix you made earlier could not be put back",
         _ => trigger ?? "This item needs review",
     };
 

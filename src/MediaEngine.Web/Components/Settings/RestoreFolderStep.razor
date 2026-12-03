@@ -1,0 +1,99 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Settings
+@using MediaEngine.Contracts.System
+@inject IAppDialogService Dialogs
+@inject IStringLocalizer<SharedStrings> L
+
+@* The folder step of a restore (backup and restore spec D25): every library folder the backup holds that this computer cannot find, each
+   asked as "This folder was D:\Movies. Where is it now?". Choosing re-points that folder and every library folder under it; a folder left
+   alone stays offline. Used by the first-run setup restore and by Settings, Backups. It names folders only, never a title. *@
+@if (Folders.Count > 0)
+{
+    <section class="restore-folders" aria-labelledby="restore-folders-title" data-testid="restore-folders">
+        <h3 id="restore-folders-title" class="restore-folders__title">@L["RestoreFolderStep_Heading"]</h3>
+        <p class="restore-folders__intro">@L["RestoreFolderStep_Intro"]</p>
+        <ul class="restore-folders__list">
+            @foreach (var folder in Folders)
+            {
+                var move = MoveFor(folder);
+                <li class="restore-folders__row" data-testid="restore-folder-row">
+                    <div class="restore-folders__text">
+                        <p class="restore-folders__question" data-testid="restore-folder-question">@string.Format(L["RestoreFolderStep_Question"].Value, folder.Path)</p>
+                        @if (!string.IsNullOrWhiteSpace(folder.LibraryName))
+                        {
+                            <p class="restore-folders__hint">@string.Format(L["RestoreFolderStep_InLibrary"].Value, folder.LibraryName)</p>
+                        }
+                        @if (move is not null)
+                        {
+                            <p class="restore-folders__answer" data-testid="restore-folder-now">@string.Format(L["RestoreFolderStep_NowAt"].Value, move.NewPath)</p>
+                        }
+                        else
+                        {
+                            <p class="restore-folders__hint" data-testid="restore-folder-offline">@L["RestoreFolderStep_StaysOffline"]</p>
+                        }
+                    </div>
+                    <div class="restore-folders__actions">
+                        <AppButton Label="@(move is null ? L["RestoreFolderStep_ChooseFolder"].Value : L["RestoreFolderStep_Change"].Value)"
+                                   ButtonStyle="AppButtonStyle.Outlined" Disabled="@Disabled"
+                                   OnClick="@(() => ChooseAsync(folder))" data-testid="restore-folder-choose" />
+                        @if (move is not null)
+                        {
+                            <AppButton Label="@L["RestoreFolderStep_Skip"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@Disabled"
+                                       OnClick="@(() => Clear(folder))" data-testid="restore-folder-skip" />
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    /// <summary>The folders the backup holds that are not on this computer, from the Engine; nothing is drawn when there are none.</summary>
+    [Parameter] public IReadOnlyList<RestoreFolderDto> Folders { get; set; } = [];
+
+    /// <summary>The answers so far: one entry per folder that has a new place. Held by the host so it can send them with the restore.</summary>
+    [Parameter] public IReadOnlyList<RestoreFolderMoveDto> Moves { get; set; } = [];
+
+    [Parameter] public EventCallback<IReadOnlyList<RestoreFolderMoveDto>> MovesChanged { get; set; }
+
+    /// <summary>The first-run setup session, so the folder browser works before anyone has signed in; null in Settings.</summary>
+    [Parameter] public string? SetupSession { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    private RestoreFolderMoveDto? MoveFor(RestoreFolderDto folder) =>
+        Moves.FirstOrDefault(move => string.Equals(move.OldPath, folder.Path, StringComparison.OrdinalIgnoreCase));
+
+    private async Task ChooseAsync(RestoreFolderDto folder)
+    {
+        var parameters = new AppDialogParameters<ServerFolderPicker>
+        {
+            { component => component.SelectionMode, ServerFolderSelectionModes.ExistingLibrary },
+            { component => component.SetupSession, SetupSession },
+            { component => component.Title, L["RestoreFolderStep_PickerTitle"].Value },
+            { component => component.HelpText, string.Format(L["RestoreFolderStep_PickerHelp"].Value, folder.Path) },
+            { component => component.ConfirmLabel, L["RestoreFolderStep_UseThisFolder"].Value },
+        };
+        var dialog = await Dialogs.ShowAsync<ServerFolderPicker>(string.Empty, parameters, ServerFolderPicker.DialogOptions);
+        if (await dialog.Result is not { Canceled: false, Data: ServerFolderValidationResultDto selected } || string.IsNullOrWhiteSpace(selected.Path))
+        {
+            return;
+        }
+
+        await SetAsync(folder, selected.Path);
+    }
+
+    private Task Clear(RestoreFolderDto folder) => SetAsync(folder, null);
+
+    private Task SetAsync(RestoreFolderDto folder, string? newPath)
+    {
+        var next = Moves.Where(move => !string.Equals(move.OldPath, folder.Path, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (newPath is not null)
+        {
+            next.Add(new RestoreFolderMoveDto(folder.Path, newPath));
+        }
+
+        return MovesChanged.InvokeAsync(next);
+    }
+}

@@ -50,9 +50,6 @@
                 <ToolRequirementRow Tool="@tool" Busy="@Busy" OnInstall="InstallTool" OnRunInstaller="RunInstaller" />
             }
             <h3 class="setup-tools__heading">@L["Tools_FeaturesTitle"]</h3>
-            @* The Mobile versions row (spec mobile-versions-of-films, D8, WP12): switch on by default and "Change hours", shown only once a Managed film library
-               exists. It is the same value Settings shows, and it never holds Continue back. *@
-            <MobileVersionsToolsRow InSetup="true" FfmpegReady="@FfmpegReady" />
             <ToolsFeatureRow Id="local-ai" Name="@L["Tools_LocalAiName"].Value" Description="@L["SetupToolsStage_LocalAIDetail"].Value" State="later"
                              StatusText="@L["Tools_StatusLater"].Value" StatusTone="AppUiTone.Neutral" />
         </div>

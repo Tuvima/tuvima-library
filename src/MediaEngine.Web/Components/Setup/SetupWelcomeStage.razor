@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Setup
 @using MediaEngine.Contracts.Setup
+@using MediaEngine.Contracts.System
 @using MediaEngine.Web.Components.Settings
 @inject IStringLocalizer<SharedStrings> L
 
@@ -58,6 +59,10 @@
                         <div>@Backup.Warning</div><div>@L["SetupWelcomeStage_TheApplicationWillRestartAfter"]</div>
                     }
                 </AppAlert>
+                @if (Backup.MissingFolders is { Count: > 0 } missingFolders)
+                {
+                    <RestoreFolderStep Folders="missingFolders" Moves="FolderMoves" MovesChanged="FolderMovesChanged" SetupSession="@SetupSession" Disabled="@Busy" />
+                }
                 @if (Backup.Contents?.IncludesKeys == true)
                 {
                     <AppTextField Label="@L["BackupRecoveryPanel_KeysPin"].Value" Value="@RestorePin" ValueChanged="RestorePinChanged" InputType="AppInputType.Password" MaxLength="4"
@@ -93,6 +98,11 @@
     /// <summary>The 4-digit PIN that unlocks the keys inside a backup; asked for only when the chosen backup holds keys.</summary>
     [Parameter] public string RestorePin { get; set; } = string.Empty;
     [Parameter] public EventCallback<string?> RestorePinChanged { get; set; }
+    /// <summary>Where each library folder of the backup that is missing here is now (spec D25); sent with the restore.</summary>
+    [Parameter] public IReadOnlyList<RestoreFolderMoveDto> FolderMoves { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<RestoreFolderMoveDto>> FolderMovesChanged { get; set; }
+    /// <summary>The first-run setup session, so the folder browser works before anyone has signed in.</summary>
+    [Parameter] public string? SetupSession { get; set; }
 
     /// <summary>True while the network name just follows the friendly name; a hand-set name sets this to false.</summary>
     [Parameter] public bool HostNameDerived { get; set; } = true;

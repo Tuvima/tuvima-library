@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1339 registrations
+# 1343 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -107,6 +107,7 @@ Singleton MediaEngine.Application.Backups.IBackupDestination -> MediaEngine.Appl
 Singleton MediaEngine.Application.Backups.IBackupHttp -> MediaEngine.Application.Backups.BackupHttp
 Singleton MediaEngine.Application.Backups.ICloudBackupSealer -> MediaEngine.Application.Backups.CloudBackupSealer
 Singleton MediaEngine.Application.Backups.IPendingRestoreImportService -> factory in the composition root
+Singleton MediaEngine.Application.Backups.RestoreImportGate -> MediaEngine.Application.Backups.RestoreImportGate
 Singleton MediaEngine.Application.BatchEdit.ILibraryBatchEditService -> MediaEngine.Application.BatchEdit.LibraryBatchEditService
 Singleton MediaEngine.Application.Canonical.CanonicalCandidateBuilder -> MediaEngine.Application.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Application.Collections.AlbumTrackManifestService -> MediaEngine.Application.Collections.AlbumTrackManifestService
@@ -847,6 +848,7 @@ Singleton MediaEngine.Domain.Contracts.IReconciliationService -> factory in Medi
 Singleton MediaEngine.Domain.Contracts.IRecurringTaskRecorder -> factory in MediaEngine.Api.DependencyInjection.TuvimaScheduledTaskServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IRecursiveFictionalEntityService -> MediaEngine.Providers.Services.RecursiveFictionalEntityService
 Singleton MediaEngine.Domain.Contracts.IRecursiveIdentityService -> MediaEngine.Providers.Services.RecursiveIdentityService
+Singleton MediaEngine.Domain.Contracts.IRestoreImportGate -> factory in MediaEngine.Application.DependencyInjection.TuvimaBackupsAreaServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IRetailCandidateRepository -> MediaEngine.Storage.RetailCandidateRepository
 Singleton MediaEngine.Domain.Contracts.IRetailMatchScoringService -> MediaEngine.Providers.Services.RetailMatchScoringService
 Singleton MediaEngine.Domain.Contracts.IReviewQueueRepository -> MediaEngine.Storage.ReviewQueueRepository
@@ -997,6 +999,7 @@ Singleton MediaEngine.Ingestion.Pipeline.IngestionReviewItems -> MediaEngine.Ing
 Singleton MediaEngine.Ingestion.Pipeline.IngestionScanFilter -> MediaEngine.Ingestion.Pipeline.IngestionScanFilter
 Singleton MediaEngine.Ingestion.Pipeline.IngestionStages -> MediaEngine.Ingestion.Pipeline.IngestionStages
 Singleton MediaEngine.Ingestion.Pipeline.IngestionVaultGuard -> MediaEngine.Ingestion.Pipeline.IngestionVaultGuard
+Singleton MediaEngine.Ingestion.Pipeline.KeptFixApplier -> MediaEngine.Ingestion.Pipeline.KeptFixApplier
 Singleton MediaEngine.Ingestion.Pipeline.LocalArrayFields -> MediaEngine.Ingestion.Pipeline.LocalArrayFields
 Singleton MediaEngine.Ingestion.Pipeline.LockProbeRetries -> MediaEngine.Ingestion.Pipeline.LockProbeRetries
 Singleton MediaEngine.Ingestion.Pipeline.OrganizeStage -> MediaEngine.Ingestion.Pipeline.OrganizeStage
@@ -1312,6 +1315,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Notifications.NotificationSummaryWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.WatchTogether.WatchTogetherSweepWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementWorker
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Ingestion.Pipeline.KeptFixRetryService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Backups.WaitingStateReattachHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.LiveTv.LiveStreamReaper
