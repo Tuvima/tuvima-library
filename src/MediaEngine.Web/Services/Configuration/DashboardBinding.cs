@@ -27,7 +27,8 @@ public static class DashboardBinding
     /// <param name="proxyUrl">The optional same-machine proxy listener, or null.</param>
     /// <param name="proxyPort">The proxy port behind <paramref name="proxyUrl"/>.</param>
     /// <param name="inContainer">True on a container install.</param>
-    public static string? Resolve(NetworkSettings network, string? explicitUrls, string? proxyUrl, int? proxyPort, bool inContainer)
+    /// <param name="secureUrl">The built-in secure connection (https, all addresses), or null when it is off. It listens on the network even when "Reach from other devices" is off: it exists to be reached from outside.</param>
+    public static string? Resolve(NetworkSettings network, string? explicitUrls, string? proxyUrl, int? proxyPort, bool inContainer, string? secureUrl = null)
     {
         ArgumentNullException.ThrowIfNull(network);
         var onNetwork = ListensOnNetwork(network, inContainer);
@@ -36,7 +37,8 @@ public static class DashboardBinding
         if (string.IsNullOrWhiteSpace(explicitUrls))
         {
             var main = $"http://{(onNetwork ? AllInterfaces : Loopback)}:{network.Local.Port}";
-            return proxy is null ? main : $"{main};{proxy}";
+            var listeners = proxy is null ? main : $"{main};{proxy}";
+            return secureUrl is null ? listeners : $"{listeners};{secureUrl}";
         }
 
         // Explicit hosting settings stay authoritative for development and orchestration, except that the off switch
@@ -45,6 +47,11 @@ public static class DashboardBinding
         if (proxy is not null && proxyPort is int port && !ProxyPortConfiguration.UrlsContainPort(urls, port))
         {
             urls = $"{urls};{proxy}";
+        }
+
+        if (secureUrl is not null && !urls.Contains(secureUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            urls = $"{urls};{secureUrl}";
         }
 
         return string.Equals(urls, explicitUrls, StringComparison.Ordinal) ? null : urls;

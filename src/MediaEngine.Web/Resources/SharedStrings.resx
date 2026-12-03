@@ -15803,6 +15803,75 @@
   <data name="RemoteAccessOnPanel_OffText" xml:space="preserve">
     <value>Turn off any time. Home keeps working.</value>
   </data>
+  <data name="RemoteAccessDoorCard_Title" xml:space="preserve">
+    <value>Open the door</value>
+  </data>
+  <data name="RemoteAccessDoorCard_Intro" xml:space="preserve">
+    <value>Library can open one door in your router by itself, so your phone can reach your Library from anywhere over a secure connection. Nothing is opened until you press the button.</value>
+  </data>
+  <data name="RemoteAccessDoorCard_UnlistedNotSecret" xml:space="preserve">
+    <value>The address is unlisted, not secret: public certificate logs list every secure address, so sign-in still protects everything.</value>
+  </data>
+  <data name="RemoteAccessDoorCard_NotAvailableYet" xml:space="preserve">
+    <value>The secure connection is not available yet.</value>
+  </data>
+  <data name="RemoteAccessDoorCard_SharedAddress" xml:space="preserve">
+    <value>Your internet provider shares one address between many homes, so a door in your router cannot work. Try Tailscale or a tunnel instead.</value>
+  </data>
+  <data name="RemoteAccessDoorCard_Open" xml:space="preserve">
+    <value>Open the door</value>
+  </data>
+  <data name="RemoteAccessDoorCard_CheckAgain" xml:space="preserve">
+    <value>Check again</value>
+  </data>
+  <data name="RemoteAccessDoorCard_UsePort" xml:space="preserve">
+    <value>Use port {0}</value>
+  </data>
+  <data name="RemoteAccessDoorCard_ExpiresSoon" xml:space="preserve">
+    <value>The secure connection's certificate runs out on {0}. Library renews it by itself; if it cannot, away access stops until it does.</value>
+  </data>
+  <data name="RemoteAccessDoorCard_StepRouter" xml:space="preserve">
+    <value>Router answered</value>
+  </data>
+  <data name="RemoteAccessDoorCard_StepPort" xml:space="preserve">
+    <value>Port opened</value>
+  </data>
+  <data name="RemoteAccessDoorCard_StepSecure" xml:space="preserve">
+    <value>Secure connection ready</value>
+  </data>
+  <data name="RemoteAccessDoorCard_StepDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="RemoteAccessDoorCard_StepFailed" xml:space="preserve">
+    <value>Did not work</value>
+  </data>
+  <data name="RemoteAccessDoorCard_StepWaiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="RemoteAccessDoorCard_ManualIntro" xml:space="preserve">
+    <value>Your router would not open the door by itself. Open it by hand with these two steps.</value>
+  </data>
+  <data name="RemoteAccessDoorCard_OnYourRouter" xml:space="preserve">
+    <value>On your router</value>
+  </data>
+  <data name="RemoteAccessDoorCard_ManualRouter" xml:space="preserve">
+    <value>Open your router's settings page</value>
+  </data>
+  <data name="RemoteAccessDoorCard_ManualForward" xml:space="preserve">
+    <value>Forward port {0} ({1}) to this computer</value>
+  </data>
+  <data name="RemoteAccessDoorCard_ManualSendTo" xml:space="preserve">
+    <value>Send it to {0} on port {1}</value>
+  </data>
+  <data name="RemoteAccessDoorCard_CopyAddress" xml:space="preserve">
+    <value>Copy address</value>
+  </data>
+  <data name="RemoteAccessDoorCard_CopyWhat" xml:space="preserve">
+    <value>the address</value>
+  </data>
+  <data name="RemoteAccessDoorCard_Unreachable" xml:space="preserve">
+    <value>Library could not reach the Engine. Check again in a moment.</value>
+  </data>
   <data name="RemoteAccessOnPanel_OffTitle" xml:space="preserve">
     <value>Allow connections from outside</value>
   </data>

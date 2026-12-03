@@ -36,6 +36,8 @@ public sealed class RemoteNetworkSettingsDto
     [JsonPropertyName("automatic_router_configuration")] public bool AutomaticRouterConfiguration { get; set; }
     [JsonPropertyName("external_port")] public int? ExternalPort { get; set; }
     [JsonPropertyName("tls_termination_port")] public int? TlsTerminationPort { get; set; }
+    [JsonPropertyName("built_in_https")] public bool BuiltInHttps { get; set; }
+    [JsonPropertyName("https_port")] public int? HttpsPort { get; set; }
     [JsonPropertyName("public_hostname")] public string? PublicHostname { get; set; }
     [JsonPropertyName("proxy_port")] public int? ProxyPort { get; set; }
     [JsonPropertyName("trusted_proxies")] public List<string> TrustedProxies { get; set; } = [];

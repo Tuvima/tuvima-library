@@ -636,6 +636,7 @@ public sealed class DatabaseBackupService
                     && !relative.StartsWith("secrets/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(".secrets/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(".keys/", StringComparison.OrdinalIgnoreCase)
+                    && !relative.Contains("server-certificate/", StringComparison.OrdinalIgnoreCase)
                     && !relative.EndsWith(".bak", StringComparison.OrdinalIgnoreCase)
                     && !relative.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(".restore-", StringComparison.OrdinalIgnoreCase);

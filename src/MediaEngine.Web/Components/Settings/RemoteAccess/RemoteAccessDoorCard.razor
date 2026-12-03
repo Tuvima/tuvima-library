@@ -1,0 +1,225 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Settings
+@using MediaEngine.Web.Services.Integration
+@implements IDisposable
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* "Open the door" (spec built-in-https-and-router-door, section 4): one card on Remote access that opens the router's outside port
+   by itself and turns on Library's own secure connection. Three ticking steps (router answered, port opened, secure connection ready),
+   one plain sentence for the result, the shared-address warning first, by-hand steps when the router refuses, and the next free port
+   when one is taken. Nothing happens until the person presses the button; the Engine does all the work. On a phone the rows stack
+   and the by-hand steps carry a tag saying where they are done. A TV never shows it (the flow around it is hidden there). *@
+@if (_status is not null)
+{
+    <RemoteAccessCard Key="door" Title="@L["RemoteAccessDoorCard_Title"].Value" Tone="@CardTone">
+        <div data-door-situation="@_status.Situation" data-door-port="@_status.Port">
+            @if (_status.Situation == RouterDoorSituations.SharedAddress)
+            {
+                <p class="ra-door__text" data-door-warning>@L["RemoteAccessDoorCard_SharedAddress"]</p>
+            }
+            else if (_status.Situation == RouterDoorSituations.SecureUnavailable && !IsOpen)
+            {
+                <p class="ra-door__text" data-door-unavailable>@L["RemoteAccessDoorCard_NotAvailableYet"]</p>
+            }
+            else if (!IsOpen && _status.Situation != RouterDoorSituations.PortInUse)
+            {
+                <p class="ra-door__text">@L["RemoteAccessDoorCard_Intro"]</p>
+                <p class="ra-door__text ra-door__note" data-door-unlisted>@L["RemoteAccessDoorCard_UnlistedNotSecret"]</p>
+            }
+
+            @if (IsOpen)
+            {
+                <p class="ra-door__text" data-door-summary>@_status.Summary</p>
+                @foreach (var step in _status.Steps)
+                {
+                    <RemoteAccessRow Key="@step.Key" Tone="@ToneFor(step)" StatusText="@StatusWord(step)" Number="@NumberFor(step)"
+                                     Title="@TitleFor(step)" Detail="@step.Detail" />
+                }
+            }
+            else if (_status.Situation == RouterDoorSituations.PortInUse)
+            {
+                <p class="ra-door__text" data-door-port-in-use>@_status.Summary</p>
+            }
+
+            @if (_status.CertificateExpiresSoon)
+            {
+                <p class="ra-door__text ra-door__amber" data-door-expiring>@string.Format(L["RemoteAccessDoorCard_ExpiresSoon"].Value, _status.CertificateExpiresAt?.ToLocalTime().ToString("d"))</p>
+            }
+
+            @if (_status.Situation == RouterDoorSituations.ManualNeeded && _status.Manual is { } manual)
+            {
+                <div class="ra-door__manual" data-door-manual>
+                    <p class="ra-door__text">@L["RemoteAccessDoorCard_ManualIntro"]</p>
+                    @if (!string.IsNullOrWhiteSpace(manual.RouterAddress))
+                    {
+                        <RemoteAccessRow Key="manual-router" Number="1" Tag="@L["RemoteAccessDoorCard_OnYourRouter"].Value"
+                                         Title="@L["RemoteAccessDoorCard_ManualRouter"].Value" Detail="@manual.RouterAddress" />
+                    }
+                    <RemoteAccessRow Key="manual-forward" Number="2" Tag="@L["RemoteAccessDoorCard_OnYourRouter"].Value"
+                                     Title="@string.Format(L["RemoteAccessDoorCard_ManualForward"].Value, manual.Port, manual.Protocol)"
+                                     Detail="@(manual.ComputerAddress is null ? null : string.Format(L["RemoteAccessDoorCard_ManualSendTo"].Value, manual.ComputerAddress, manual.Port))">
+                        <Actions>
+                            @if (!string.IsNullOrWhiteSpace(manual.ComputerAddress))
+                            {
+                                <AppCopyButton Label="@L["RemoteAccessDoorCard_CopyAddress"].Value" Text="@($"{manual.ComputerAddress}:{manual.Port}")"
+                                               What="@L["RemoteAccessDoorCard_CopyWhat"].Value" CopyFailed="ShowCopyFailure"
+                                               UserAttributes="@CopyAttributes" />
+                            }
+                        </Actions>
+                    </RemoteAccessRow>
+                </div>
+            }
+
+            @if (_failure is not null)
+            {
+                <p class="ra-door__text ra-door__amber" role="alert" data-door-failure>@_failure</p>
+            }
+
+            <div class="ra-door__actions">
+                @if (CanOpen)
+                {
+                    <AppButton Label="@L["RemoteAccessDoorCard_Open"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary"
+                               Disabled="@_busy" OnClick="OpenAsync" data-door-action="open" />
+                }
+                @if (_status.Situation == RouterDoorSituations.PortInUse && _status.NextFreePort is int next)
+                {
+                    <AppButton Label="@string.Format(L["RemoteAccessDoorCard_UsePort"].Value, next)" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary"
+                               Disabled="@_busy" OnClick="@(() => UsePortAsync(next))" data-door-action="use-port" />
+                }
+                @if (IsOpen)
+                {
+                    <AppButton Label="@L["RemoteAccessDoorCard_CheckAgain"].Value" Disabled="@_busy" OnClick="CheckAgainAsync" data-door-action="check-again" />
+                }
+            </div>
+        </div>
+    </RemoteAccessCard>
+}
+
+@code {
+    private static readonly Dictionary<string, object> CopyAttributes = new() { ["data-door-action"] = "copy-address" };
+
+    /// <summary>How often the ticks look again while the door is open and not finished; zero (a test) turns it off.</summary>
+    [Parameter] public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
+
+    private RouterDoorStatusDto? _status;
+    private string? _failure;
+    private bool _busy;
+    private CancellationTokenSource? _poll;
+
+    private bool IsOpen => _status is not null && _status.Situation is
+        RouterDoorSituations.RouterOpened or RouterDoorSituations.ManualNeeded or RouterDoorSituations.WaitingForCertificate or RouterDoorSituations.SecureReady
+        || _status is { Situation: RouterDoorSituations.SecureUnavailable, Steps: [{ Status: not RouterDoorStepStatuses.Waiting }, ..] };
+
+    private bool CanOpen => _status is not null && !IsOpen
+        && _status.Situation is RouterDoorSituations.Closed;
+
+    private AppUiTone CardTone => _status?.Situation == RouterDoorSituations.SharedAddress ? AppUiTone.Warning : AppUiTone.Neutral;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _status = await ApiClient.GetRouterDoorAsync();
+        StartPolling();
+    }
+
+    private async Task OpenAsync() => await RunAsync(() => ApiClient.OpenRouterDoorAsync());
+
+    private async Task CheckAgainAsync() => await RunAsync(() => ApiClient.CheckRouterDoorAsync());
+
+    private async Task UsePortAsync(int port) => await RunAsync(() => ApiClient.MoveRouterDoorPortAsync(port));
+
+    private async Task RunAsync(Func<Task<RouterDoorStatusDto?>> call)
+    {
+        _busy = true;
+        _failure = null;
+        StateHasChanged();
+        var answer = await call();
+        if (answer is null)
+        {
+            _failure = L["RemoteAccessDoorCard_Unreachable"].Value;
+        }
+        else
+        {
+            _status = answer;
+        }
+
+        _busy = false;
+        StartPolling();
+    }
+
+    private void ShowCopyFailure(string message) => _failure = message;
+
+    // Ticks follow the Engine while the door is open and the secure connection is not finished.
+    private void StartPolling()
+    {
+        _poll?.Cancel();
+        _poll?.Dispose();
+        _poll = null;
+        if (PollInterval <= TimeSpan.Zero
+            || _status is null
+            || _status.Situation is RouterDoorSituations.Closed or RouterDoorSituations.SecureReady or RouterDoorSituations.SharedAddress
+                or RouterDoorSituations.SecureUnavailable or RouterDoorSituations.PortInUse)
+        {
+            return;
+        }
+
+        var cancellation = _poll = new CancellationTokenSource();
+        _ = PollAsync(cancellation.Token);
+    }
+
+    private async Task PollAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(PollInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                var answer = await ApiClient.GetRouterDoorAsync(ct);
+                if (answer is not null)
+                {
+                    _status = answer;
+                    await InvokeAsync(StateHasChanged);
+                    if (answer.Situation is RouterDoorSituations.SecureReady)
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The card went away or the person pressed a button; whoever did that owns the state now.
+        }
+    }
+
+    private static AppStatusDotTone? ToneFor(RouterDoorStepDto step) => step.Status switch
+    {
+        RouterDoorStepStatuses.Done => AppStatusDotTone.Working,
+        RouterDoorStepStatuses.Failed => AppStatusDotTone.Broken,
+        _ => null,
+    };
+
+    private static int? NumberFor(RouterDoorStepDto step) => step.Status is RouterDoorStepStatuses.Waiting
+        ? step.Key switch { RouterDoorStepKeys.RouterAnswered => 1, RouterDoorStepKeys.PortOpened => 2, _ => 3 }
+        : null;
+
+    private string StatusWord(RouterDoorStepDto step) => step.Status switch
+    {
+        RouterDoorStepStatuses.Done => L["RemoteAccessDoorCard_StepDone"].Value,
+        RouterDoorStepStatuses.Failed => L["RemoteAccessDoorCard_StepFailed"].Value,
+        _ => L["RemoteAccessDoorCard_StepWaiting"].Value,
+    };
+
+    private string TitleFor(RouterDoorStepDto step) => step.Key switch
+    {
+        RouterDoorStepKeys.RouterAnswered => L["RemoteAccessDoorCard_StepRouter"].Value,
+        RouterDoorStepKeys.PortOpened => L["RemoteAccessDoorCard_StepPort"].Value,
+        _ => L["RemoteAccessDoorCard_StepSecure"].Value,
+    };
+
+    public void Dispose()
+    {
+        _poll?.Cancel();
+        _poll?.Dispose();
+    }
+}

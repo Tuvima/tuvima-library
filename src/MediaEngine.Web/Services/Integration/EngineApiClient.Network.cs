@@ -39,6 +39,18 @@ public sealed partial class EngineApiClient
     public async Task<IReadOnlyList<OutsideSignInDto>?> GetOutsideSignInsAsync(CancellationToken ct = default) =>
         await GetAsync<List<OutsideSignInDto>>("GET /network/outside-sign-ins", "/network/outside-sign-ins", ct: ct);
 
+    public Task<RouterDoorStatusDto?> GetRouterDoorAsync(CancellationToken ct = default) =>
+        GetAsync<RouterDoorStatusDto>("GET /network/door", "/network/door", ct: ct);
+
+    public Task<RouterDoorStatusDto?> OpenRouterDoorAsync(CancellationToken ct = default) =>
+        PostNetworkAsync<RouterDoorStatusDto>("POST /network/door/open", "/network/door/open", new { }, ct);
+
+    public Task<RouterDoorStatusDto?> CheckRouterDoorAsync(CancellationToken ct = default) =>
+        PostNetworkAsync<RouterDoorStatusDto>("POST /network/door/check", "/network/door/check", new { }, ct);
+
+    public Task<RouterDoorStatusDto?> MoveRouterDoorPortAsync(int port, CancellationToken ct = default) =>
+        PostNetworkAsync<RouterDoorStatusDto>("POST /network/door/port", "/network/door/port", new RouterDoorPortRequest { Port = port }, ct);
+
     public Task<RemoteOffResultDto?> TurnRemoteOffAsync(CancellationToken ct = default) =>
         PostNetworkAsync<RemoteOffResultDto>("POST /network/remote-off", "/network/remote-off", new { }, ct);
 
