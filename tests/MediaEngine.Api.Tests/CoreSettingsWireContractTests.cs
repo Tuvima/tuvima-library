@@ -1,6 +1,6 @@
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Contracts.System;
 

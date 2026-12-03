@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
-using MediaEngine.Api.Services;
+using MediaEngine.Application.ScheduledTasks;
 
 namespace MediaEngine.Api.Tests;
 

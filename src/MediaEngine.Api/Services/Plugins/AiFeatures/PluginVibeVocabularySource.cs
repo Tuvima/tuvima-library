@@ -1,6 +1,8 @@
 using System.Text.Json;
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.AiFeatures;
 
 namespace MediaEngine.Api.Services.Plugins.AiFeatures;
 

@@ -1,3 +1,4 @@
+using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Contracts;
 using MediaTypeConfigurationDto = MediaEngine.Contracts.Settings.MediaTypeConfigurationDto;
 using MediaTypeDefinitionDto = MediaEngine.Contracts.Settings.MediaTypeDefinitionDto;

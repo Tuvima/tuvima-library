@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
 using MediaEngine.Contracts.Notifications;
 using MediaEngine.Domain.Contracts;
 

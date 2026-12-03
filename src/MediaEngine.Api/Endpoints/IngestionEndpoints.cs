@@ -3,7 +3,6 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Unmatched;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.Services;
 using MediaEngine.Application.Unmatched;

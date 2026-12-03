@@ -5,6 +5,7 @@ using MediaEngine.AI.Whisper;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.LocalAi;
 using MediaEngine.Api.Services.Plugins.AiFeatures;
+using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Domain.Contracts;
 using Microsoft.Extensions.Logging.Abstractions;
 

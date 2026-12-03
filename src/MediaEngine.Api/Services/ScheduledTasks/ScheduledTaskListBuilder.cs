@@ -1,3 +1,4 @@
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Contracts.System;
 using MediaEngine.Storage.Contracts;
 

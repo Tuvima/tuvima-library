@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1164 actions
+# 1167 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -503,6 +503,7 @@ GET	/settings/server-identity	policy administrator	-
 GET	/settings/stashbox/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
 GET	/settings/tools/	policy administrator	-
 GET	/settings/transcoding	policy administrator	-
+GET	/settings/tuvima-id/	policy administrator	-
 GET	/settings/ui/library-preferences	policy human_self_service	-
 GET	/settings/ui/profile/{profileId}	policy human_self_service	-
 GET	/settings/ui/resolved	policy human_self_service	-
@@ -542,7 +543,6 @@ GET	/stream/{assetId:guid}/text-tracks/refresh	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/refresh/{operationId:guid}	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/sources	policy authenticated_user	-
 GET	/stream/{assetId:guid}/text-tracks/{trackId:guid}	policy authenticated_user	-
-GET	/stream/{assetId:guid}/version/{label}	policy authenticated_user	streaming
 GET	/system/activity-status	DenyAnonymousAuthorization + HumanOrApplicationPermission(Permission=system.activity.read)	-
 GET	/system/backups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
 GET	/system/backups/state	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
@@ -938,6 +938,9 @@ POST	/settings/test-path	DenyAnonymousAuthorization + AdministratorOrApplication
 POST	/settings/tools/check	policy administrator	-
 POST	/settings/tools/{id}/install	policy administrator	-
 POST	/settings/tools/{id}/run-installer	policy administrator	-
+POST	/settings/tuvima-id/link	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/settings/tuvima-id/link/check	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/settings/tuvima-id/unlink	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/settings/vault-libraries/	policy authenticated_user	-
 POST	/settings/vault-libraries/folders	policy authenticated_user	-
 POST	/settings/vault-moves/	policy authenticated_user	-
