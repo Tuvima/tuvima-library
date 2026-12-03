@@ -31,6 +31,7 @@ public sealed class NoRedirectsGuardrailTests
         ["Components/Settings/Libraries/LibrariesOverview.razor"] = "Own filter: the Libraries overview rewriting its own area chip address.",
         ["Program.cs"] = "Culture cookie: the language change returns to the page the person was on.",
         ["Services/Integration/DashboardAuthenticationEndpoints.cs"] = "Sign-in, sign-out, setup and change-password gates (security, not navigation).",
+        ["Services/Integration/DashboardTuvimaIdSignInEndpoints.cs"] = "Sign-in flow (security, not navigation): beginning sends the browser to Tuvima ID's sign-in page, and the callback sends it on to the sign-in page or the address the person chose.",
         ["Services/Integration/PasswordChangeRedirectMiddleware.cs"] = "Change-password gate: a signed-in person who must change their password is held on that page.",
     };
 

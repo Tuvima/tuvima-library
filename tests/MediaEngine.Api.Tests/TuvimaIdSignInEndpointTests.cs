@@ -1,0 +1,593 @@
+using System.Security.Claims;
+using System.Text.Json;
+using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Security;
+using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.TuvimaId;
+using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.TuvimaId;
+using MediaEngine.Domain.Aggregates;
+using MediaEngine.Domain.Authorization;
+using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
+using MediaEngine.Identity;
+using MediaEngine.Identity.Contracts;
+using MediaEngine.Storage;
+using MediaEngine.Storage.Configuration;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MediaEngine.Api.Tests;
+
+/// <summary>
+/// Spec tuvima-id-sign-in, ID-WP2 and amendment A2, through the real Engine actions over a real temporary data store: begin and complete, the
+/// Tuvima ID branch of external-session and external-link, and the rule that a Tuvima ID sign-in without two-step never opens an administrator.
+/// The Tuvima ID service itself is a hand-written spy; its own checks are covered by the Application tests.
+/// </summary>
+public sealed class TuvimaIdSignInEndpointTests : IDisposable
+{
+    private static readonly string Issuer = "https://id.test/";
+    private const string ShyPassword = "correct horse battery staple";
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-id-endpoints-{Guid.NewGuid():N}");
+    private readonly string _databasePath;
+    private readonly ManualTimeProvider _clock = new(DateTimeOffset.UtcNow);
+    private readonly DatabaseConnection _database;
+    private readonly AccountRepository _accounts;
+    private readonly ProfileAccessRepository _access;
+    private readonly FirstPartyIdentityService _identity;
+    private readonly ConfigurationDirectoryLoader _configuration;
+    private readonly ExternalIdentityTransactionService _transactions = new(TimeProvider.System);
+    private readonly SpyTuvimaIdSignIn _signIn = new();
+    private readonly AccountExternalLoginService _externalLogins;
+    private readonly WebApplication _app;
+
+    public TuvimaIdSignInEndpointTests()
+    {
+        Directory.CreateDirectory(_root);
+        DapperConfiguration.Configure();
+        _databasePath = Path.Combine(_root, "library.db");
+        _database = new DatabaseConnection(_databasePath);
+        _database.InitializeSchema();
+        _database.RunStartupChecks();
+        _accounts = new AccountRepository(_database);
+        _access = new ProfileAccessRepository(_database);
+        _identity = new FirstPartyIdentityService(
+            new IdentityRepository(_database), _accounts, new ProfileRepository(_database),
+            new PasswordHasher<AccountCredential>(), new PasswordHasher<ProfileCredential>(),
+            _clock, new FixedPolicy());
+        _externalLogins = new AccountExternalLoginService(new AccountExternalLoginRepository(_database), _accounts);
+        _configuration = new ConfigurationDirectoryLoader(Path.Combine(_root, "config"));
+        _app = BuildApplication();
+    }
+
+    public void Dispose()
+    {
+        _database.Dispose();
+        TestTemp.ReleaseSqlitePool(_databasePath);
+        _configuration.Dispose();
+        if (Directory.Exists(_root))
+        {
+            try { Directory.Delete(_root, recursive: true); }
+            catch (IOException) { /* a temp folder another process still holds is left for the system to clear */ }
+        }
+    }
+
+    // ---- /auth/tuvima/begin and /auth/tuvima/link/begin -----------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Begin_ForASignIn_PassesTheRequestOn_WithNoSessionAndNoAccount()
+    {
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.Begin, new BeginTuvimaIdSignInRequest
+        {
+            CallbackOrigin = "http://192.168.1.20:5016",
+            ReturnPath = "/read",
+            EmailCheck = "sam@example.com",
+            ProfileName = "Sam",
+        });
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var body = Body(response);
+        Assert.Equal(TuvimaIdSignInBeginOutcomes.Started, body.GetProperty("outcome").GetString());
+        var start = Assert.IsType<TuvimaIdSignInStart>(_signIn.LastStart);
+        Assert.Equal("http://192.168.1.20:5016", start.CallbackOrigin);
+        Assert.Equal("/read", start.ReturnPath);
+        Assert.Equal(ExternalIdentityTransactionPurposes.SignIn, start.Purpose);
+        Assert.Null(start.AccountId);
+        Assert.Null(start.SessionId);
+    }
+
+    [Fact]
+    public async Task Begin_ForASignIn_NeverMakesALinkTransaction_EvenWhenTheCallerSendsPurposeLink()
+    {
+        var world = await WorldAsync();
+        var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+
+        // A hand-written body, as a caller who is not the Dashboard might send it: the old purpose field, and a live session on top.
+        var response = await InvokeJsonAsync(
+            TuvimaIdSignInRoutes.Begin,
+            """{"purpose":"link","callback_origin":"http://192.168.1.20:5016"}""",
+            UserFor(mom.Session));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var start = Assert.IsType<TuvimaIdSignInStart>(_signIn.LastStart);
+        Assert.Equal(ExternalIdentityTransactionPurposes.SignIn, start.Purpose);
+        Assert.Null(start.AccountId);
+        Assert.Null(start.SessionId);
+    }
+
+    [Fact]
+    public async Task BeginLink_WithoutALiveAccountSession_IsRefused_AndNothingIsPushed()
+    {
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.BeginLink, new BeginTuvimaIdSignInRequest
+        {
+            CallbackOrigin = "http://192.168.1.20:5016",
+        });
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, response.StatusCode);
+        Assert.Null(_signIn.LastStart);
+    }
+
+    [Fact]
+    public async Task BeginLink_WithAStaleSignIn_IsRefusedAsConfirmItsYou_AndNothingIsPushed()
+    {
+        var world = await WorldAsync();
+        var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        _clock.Advance(RecentSignIn.Window + TimeSpan.FromMinutes(1));
+
+        var response = await InvokeAsync(
+            TuvimaIdSignInRoutes.BeginLink,
+            new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016" },
+            UserFor(mom.Session));
+
+        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
+        Assert.Null(_signIn.LastStart);
+    }
+
+    [Fact]
+    public async Task BeginLink_CarriesTheSignedInAccountAndSession_AsALink()
+    {
+        var world = await WorldAsync();
+        var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+
+        var response = await InvokeAsync(
+            TuvimaIdSignInRoutes.BeginLink,
+            new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016" },
+            UserFor(mom.Session));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Equal(ExternalIdentityTransactionPurposes.Link, _signIn.LastStart!.Purpose);
+        Assert.Equal(world.Mom.Id, _signIn.LastStart.AccountId);
+        Assert.Equal(mom.Session.Id, _signIn.LastStart.SessionId);
+    }
+
+    // ---- /auth/tuvima/complete ------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Complete_ForALinkedPerson_HandsBackAOneTimeTicket_AndSaysTheyAreKnown()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "private-id-1", null, "Mom");
+        _signIn.Completion = Verified("private-id-1", mfa: true, emailMatch: true);
+
+        var body = Body(await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest()));
+
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, body.GetProperty("outcome").GetString());
+        Assert.Equal(TuvimaIdPersonStates.Known, body.GetProperty("person").GetString());
+        Assert.Equal(TuvimaIdEmailMatches.Match, body.GetProperty("email_match").GetString());
+        Assert.True(body.GetProperty("mfa").GetBoolean());
+        Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("transaction_ticket").GetString()));
+        Assert.DoesNotContain("private-id-1", body.GetRawText());
+    }
+
+    [Fact]
+    public async Task Complete_ForAPersonNobodyLinked_SaysUnknown_AndCreatesNothing()
+    {
+        await WorldAsync();
+        var accountsBefore = (await _accounts.GetAllAsync()).Count;
+        _signIn.Completion = Verified("never-seen", mfa: false, emailMatch: null);
+
+        var body = Body(await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest()));
+
+        Assert.Equal(TuvimaIdPersonStates.Unknown, body.GetProperty("person").GetString());
+        Assert.Equal(TuvimaIdEmailMatches.Unknown, body.GetProperty("email_match").GetString());
+        Assert.Equal(accountsBefore, (await _accounts.GetAllAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Complete_WhenTheServiceDoesNotVerify_PassesTheTypedOutcomeAndNoTicket()
+    {
+        _signIn.Completion = new TuvimaIdSignInCompletion(TuvimaIdSignInCompleteOutcomes.Denied, "Not through.");
+
+        var body = Body(await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest()));
+
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Denied, body.GetProperty("outcome").GetString());
+        Assert.False(body.TryGetProperty("transaction_ticket", out var ticket) && ticket.ValueKind == JsonValueKind.String);
+    }
+
+    [Fact]
+    public async Task Complete_WithAnIssuerThatIsNotHttps_AnswersInvalidToken_NotAnErrorPage()
+    {
+        _signIn.Completion = Verified("private-id-1", mfa: true, emailMatch: true, issuer: "http://id.local/");
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest());
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.InvalidToken, Body(response).GetProperty("outcome").GetString());
+    }
+
+    [Fact]
+    public async Task Complete_ForALinkThatLostItsSession_AnswersSignInExpired_NotABare401()
+    {
+        _signIn.Completion = Verified("private-id-1", mfa: true, emailMatch: true, purpose: ExternalIdentityTransactionPurposes.Link, accountId: null, sessionId: null);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest());
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var body = Body(response);
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.StateInvalid, body.GetProperty("outcome").GetString());
+        Assert.Contains("expired", body.GetProperty("message").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ---- /auth/external-session: the Tuvima ID branch and amendment A2 ----------------------------------------------------------------
+
+    [Fact]
+    public async Task ASignIn_ThroughComplete_ForAMember_OpensAMemberSession_WithoutTwoStep()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", null, "Mom");
+        _signIn.Completion = Verified("mom-private-id", mfa: false, emailMatch: true);
+        var ticket = Body(await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest())).GetProperty("transaction_ticket").GetString()!;
+
+        var response = await InvokeAsync("/auth/external-session", SessionRequest(ticket));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var session = Body(response);
+        Assert.Equal(world.Mom.Id, session.GetProperty("account_id").GetGuid());
+        Assert.False(await IsAdministratorAsync(world.Mom.Id, session.GetProperty("active_profile_id").GetGuid()));
+    }
+
+    [Fact]
+    public async Task AnAdministrator_WhoSignedInToTuvimaIdWithoutTwoStep_GetsNoSession_AndAClearWayForward()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "shy-private-id", null, "Shy");
+        var sessionsBefore = (await _identity.GetSessionsAsync(world.Shy.Account.Id)).Count;
+        var ticket = _transactions.BeginVerified(
+            ExternalIdentityTransactionPurposes.SignIn, TuvimaIdSignInRoutes.Provider, Issuer, "shy-private-id", "Shy",
+            tuvimaEmailMatch: true, tuvimaMfa: false, accountId: null, sessionId: null).Ticket;
+
+        var response = await InvokeAsync("/auth/external-session", SessionRequest(ticket));
+
+        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
+        var problem = Body(response);
+        Assert.Equal(TuvimaIdSignInRefusalCodes.AdministratorNeedsTwoStep, problem.GetProperty("code").GetString());
+        Assert.Equal(
+            "Use your Library password or passkey to sign in as an administrator, or sign in to Tuvima ID with two-step.",
+            problem.GetProperty("detail").GetString());
+        Assert.Equal(sessionsBefore, (await _identity.GetSessionsAsync(world.Shy.Account.Id)).Count);
+    }
+
+    [Fact]
+    public async Task AnAdministrator_WhoSignedInToTuvimaIdWithTwoStep_GetsAdministratorPowers()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "shy-private-id", null, "Shy");
+        var ticket = _transactions.BeginVerified(
+            ExternalIdentityTransactionPurposes.SignIn, TuvimaIdSignInRoutes.Provider, Issuer, "shy-private-id", "Shy",
+            tuvimaEmailMatch: true, tuvimaMfa: true, accountId: null, sessionId: null).Ticket;
+
+        var response = await InvokeAsync("/auth/external-session", SessionRequest(ticket));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var session = Body(response);
+        Assert.True(await IsAdministratorAsync(world.Shy.Account.Id, session.GetProperty("active_profile_id").GetGuid()));
+        // Local rules still apply on top: the session is as recent as any other sign-in, no more.
+        Assert.True(await _identity.IsRecentlyAuthenticatedAsync(session.GetProperty("session_id").GetGuid()));
+    }
+
+    [Fact]
+    public async Task ATicketNamedTuvimaId_ThatTheEngineDidNotVerifyItself_IsNeverAccepted()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", null, "Mom");
+
+        // A caller cannot make a ticket for the Tuvima ID provider through the plain external-transactions way.
+        Assert.Throws<ArgumentException>(() => _transactions.Begin(
+            new BeginExternalIdentityTransactionRequest
+            {
+                Purpose = ExternalIdentityTransactionPurposes.SignIn,
+                Provider = TuvimaIdSignInRoutes.Provider,
+                Issuer = Issuer,
+                Subject = "mom-private-id",
+            },
+            null,
+            null));
+        // And the Engine's own service refuses a ticket that was not marked as verified by the Engine.
+        Assert.False(await _signIn.AcceptsIdentityAsync(TuvimaIdSignInRoutes.Provider, Issuer, verifiedByEngine: false));
+    }
+
+    [Fact]
+    public async Task AnAdministrator_SigningInThroughAnotherConfiguredProvider_IsNotAffectedByTheTuvimaIdRule()
+    {
+        var world = await WorldAsync();
+        ConfigureGithub();
+        await _externalLogins.LinkAsync(world.Shy.Account.Id, "github", "https://github.com", "shy-github", null, "Shy");
+        var ticket = _transactions.Begin(
+            new BeginExternalIdentityTransactionRequest
+            {
+                Purpose = ExternalIdentityTransactionPurposes.SignIn,
+                Provider = "github",
+                Issuer = "https://github.com",
+                Subject = "shy-github",
+            },
+            null,
+            null).Ticket;
+
+        var response = await InvokeAsync("/auth/external-session", SessionRequest(ticket));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+    }
+
+    // ---- /auth/external-link: the Tuvima ID branch ----------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task LinkingTuvimaId_FromASignedInProfile_LinksIt_AndNeverMakesTheProfileAnAdministrator()
+    {
+        var world = await WorldAsync();
+        var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        var ticket = _transactions.BeginVerified(
+            ExternalIdentityTransactionPurposes.Link, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", "Mom",
+            tuvimaEmailMatch: true, tuvimaMfa: true, accountId: world.Mom.Id, sessionId: mom.Session.Id).Ticket;
+
+        var response = await InvokeAsync("/auth/external-link", new LinkAccountExternalLoginRequest { TransactionTicket = ticket }, UserFor(mom.Session));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.NotNull(await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id"));
+        Assert.False(await IsAdministratorAsync(world.Mom.Id, mom.Session.ActiveProfileId));
+    }
+
+    [Fact]
+    public async Task ATuvimaIdLinkTicket_CannotBeUsedByAnotherSession()
+    {
+        var world = await WorldAsync();
+        var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        var other = await _identity.CreateExternalSessionAsync(world.Shy.Account.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        var ticket = _transactions.BeginVerified(
+            ExternalIdentityTransactionPurposes.Link, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", "Mom",
+            tuvimaEmailMatch: true, tuvimaMfa: true, accountId: world.Mom.Id, sessionId: mom.Session.Id).Ticket;
+
+        var response = await InvokeAsync("/auth/external-link", new LinkAccountExternalLoginRequest { TransactionTicket = ticket }, UserFor(other.Session));
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, response.StatusCode);
+        Assert.Null(await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id"));
+    }
+
+    // ---- setup ---------------------------------------------------------------------------------------------------------------------------
+
+    private WebApplication BuildApplication()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+        builder.Services.AddLogging();
+        builder.Services.AddAuthorization();
+        builder.Services.AddRateLimiter(_ => { });
+        var profileAccess = _access;
+        var decisions = new AccountAccessDecisionService(
+            profileAccess,
+            new GrantAdminUnlockService(profileAccess, new StubProfilePins(), TimeProvider.System),
+            new LibraryVisibilityRule(new HouseholdLibraryAccessRepository(_database), new VaultLibraryRepository(_database)));
+        builder.Services.AddSingleton<IConfigurationLoader>(_configuration);
+        builder.Services.AddSingleton<IFirstPartyIdentityService>(_identity);
+        builder.Services.AddSingleton<IAccountRepository>(_accounts);
+        // Other actions in the same group are only mapped here (never called), but their parameters must still resolve.
+        builder.Services.AddSingleton<IProfileAccessRepository>(_access);
+        builder.Services.AddSingleton<IIdentityRepository>(new IdentityRepository(_database));
+        builder.Services.AddSingleton<IAccountSignInMethodRepository>(_ => null!);
+        builder.Services.AddSingleton<IPasskeyHandler<Account>>(_ => null!);
+        builder.Services.AddSingleton<UserManager<Account>>(_ => null!);
+        builder.Services.AddSingleton<IAccountExternalLoginService>(_externalLogins);
+        builder.Services.AddSingleton<ISelfServiceAuthorizationService>(decisions);
+        builder.Services.AddSingleton<IRequestAuthorityResolver>(new RequestAuthorityResolver(_accounts, new ApplicationRepository(_database)));
+        builder.Services.AddSingleton<ITuvimaIdSignInService>(_signIn);
+        builder.Services.AddSingleton(_transactions);
+        builder.Services.AddSingleton<RecentSignInGuard>();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<AuthenticationPolicyMutationGate>();
+        builder.Services.AddSingleton<AuthenticationProviderConfigurationService>();
+        builder.Services.AddSingleton(new DashboardAuthorityProjector(
+            _accounts, new ProfileRepository(_database), profileAccess,
+            new GrantAdminUnlockService(profileAccess, new StubProfilePins(), TimeProvider.System), decisions));
+        var app = builder.Build();
+        app.MapAuthenticationEndpoints();
+        TuvimaIdSignInEndpoints.MapTuvimaIdSignInEndpoints(app);
+        return app;
+    }
+
+    private void ConfigureGithub()
+    {
+        var core = _configuration.LoadCore();
+        core.Auth.Mode = "Required";
+        core.Auth.ExternalSignInEnabled = true;
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { PublicHostname = "https://library.example" } });
+        core.Auth.ExternalProviders =
+        [
+            new ExternalAuthProviderSettings
+            {
+                Id = "github",
+                Kind = ExternalAuthProviderKinds.OAuth,
+                Enabled = true,
+                DisplayName = "GitHub",
+                Issuer = "https://github.com",
+                ClientId = "client",
+                AuthorizationEndpoint = "https://github.com/login/oauth/authorize",
+                TokenEndpoint = "https://github.com/login/oauth/access_token",
+                UserInformationEndpoint = "https://api.github.com/user",
+            },
+        ];
+        _configuration.SaveCore(core);
+        new AuthenticationProviderConfigurationService(_configuration).UpdateSecretAsync("github", "private-secret", clear: false, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    private async Task<World> WorldAsync()
+    {
+        var shy = await _identity.BootstrapAdministratorAsync("shy@example.com", ShyPassword, "Shy", "setup-device", "Setup", "Dashboard");
+        var household = (await _accounts.GetHouseholdIdAsync(_database, shy.Account.Id))!.Value;
+        var now = DateTimeOffset.UtcNow;
+        var momProfile = new Profile { Id = Guid.NewGuid(), DisplayName = "Mom", AvatarColor = "#7C4DFF", Role = ProfileRole.StandardUser, CreatedAt = now };
+        var account = new Account
+        {
+            Id = Guid.NewGuid(),
+            Email = "mom@example.com",
+            NormalizedEmail = "MOM@EXAMPLE.COM",
+            IsEnabled = true,
+            AuthorizationVersion = 1,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        await _accounts.CreateAccountAsync(account, new TestGrant(account.Id, momProfile.Id, IsDefault: true, AdminEnabled: false), newProfile: momProfile, householdId: household);
+        return new World(shy, (await _accounts.GetByIdAsync(account.Id))!);
+    }
+
+    private async Task<bool> IsAdministratorAsync(Guid accountId, Guid profileId)
+    {
+        var profile = await _accounts.GetActiveProfileAccessAsync(accountId, profileId);
+        var authority = new RequestAuthority(PrincipalKind.Human, true, accountId, profileId, AccountEnabled: true).WithActiveProfile(profile);
+        return authority.IsEffectiveAdministrator;
+    }
+
+    private static TuvimaIdSignInCompletion Verified(
+        string subject,
+        bool mfa,
+        bool? emailMatch,
+        string issuer = "https://id.test/",
+        string purpose = ExternalIdentityTransactionPurposes.SignIn,
+        Guid? accountId = null,
+        Guid? sessionId = null) =>
+        new(
+            TuvimaIdSignInCompleteOutcomes.Verified,
+            null,
+            new TuvimaIdVerifiedSignIn(purpose, accountId, sessionId, issuer, subject, "Name", emailMatch, mfa, "/read"));
+
+    private static CompleteTuvimaIdSignInRequest CompleteRequest() => new() { State = "state", Code = "code", BrowserBinding = "binding" };
+
+    private static ExternalSessionRequest SessionRequest(string ticket) => new()
+    {
+        TransactionTicket = ticket,
+        DeviceId = "laptop",
+        DeviceName = "Laptop",
+        Client = "Library Dashboard Tuvima ID",
+        OriginalClientIngress = ClientIngressValues.HomeNetwork,
+    };
+
+    private static ClaimsPrincipal UserFor(AuthSession session) =>
+        new(new ClaimsIdentity(
+            [
+                new Claim(TuvimaClaimTypes.PrincipalKind, PrincipalKind.Human.ToString()),
+                new Claim(TuvimaClaimTypes.AccountId, session.AccountId.ToString("D")),
+                new Claim(TuvimaClaimTypes.ActiveProfileId, session.ActiveProfileId.ToString("D")),
+                new Claim(TuvimaClaimTypes.SessionId, session.Id.ToString("D")),
+            ],
+            "test"));
+
+    private static JsonElement Body((int StatusCode, MemoryStream Body) response)
+    {
+        response.Body.Position = 0;
+        using var document = JsonDocument.Parse(response.Body);
+        return document.RootElement.Clone();
+    }
+
+    private Task<(int StatusCode, MemoryStream Body)> InvokeAsync(string pattern, object request, ClaimsPrincipal? user = null) =>
+        InvokeBytesAsync(pattern, JsonSerializer.SerializeToUtf8Bytes(request, request.GetType()), user);
+
+    private Task<(int StatusCode, MemoryStream Body)> InvokeJsonAsync(string pattern, string json, ClaimsPrincipal? user = null) =>
+        InvokeBytesAsync(pattern, System.Text.Encoding.UTF8.GetBytes(json), user);
+
+    private async Task<(int StatusCode, MemoryStream Body)> InvokeBytesAsync(string pattern, byte[] json, ClaimsPrincipal? user)
+    {
+        var endpoint = Assert.Single(((IEndpointRouteBuilder)_app).DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>(), candidate =>
+                candidate.RoutePattern.RawText == pattern &&
+                candidate.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
+        var requestBody = new MemoryStream(json);
+        var responseBody = new MemoryStream();
+        var context = new DefaultHttpContext
+        {
+            RequestServices = _app.Services,
+            Request =
+            {
+                Method = "POST",
+                Path = pattern,
+                ContentType = "application/json",
+                ContentLength = requestBody.Length,
+                Body = requestBody,
+            },
+            Response = { Body = responseBody },
+        };
+        if (user is not null)
+        {
+            context.User = user;
+        }
+
+        context.Features.Set<IHttpRequestBodyDetectionFeature>(new RequestBodyDetectionFeature());
+        await endpoint.RequestDelegate!(context);
+        return (context.Response.StatusCode, responseBody);
+    }
+
+    private sealed record World(SessionIssueResult Shy, Account Mom);
+
+    private sealed class RequestBodyDetectionFeature : IHttpRequestBodyDetectionFeature
+    {
+        public bool CanHaveBody => true;
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset _current = now;
+
+        public override DateTimeOffset GetUtcNow() => _current;
+
+        public void Advance(TimeSpan duration) => _current += duration;
+    }
+
+    private sealed class FixedPolicy : IAuthenticationPolicyProvider
+    {
+        public AuthSettings GetCurrent() => new();
+    }
+
+    /// <summary>A hand-written Tuvima ID service: answers what the test says, and records what it was asked.</summary>
+    private sealed class SpyTuvimaIdSignIn : ITuvimaIdSignInService
+    {
+        public bool IsAvailable => true;
+
+        public TuvimaIdSignInStart? LastStart { get; private set; }
+
+        public TuvimaIdSignInCompletion Completion { get; set; } = new(TuvimaIdSignInCompleteOutcomes.StateInvalid, "Nothing was set up.");
+
+        public Task<bool> AcceptsIdentityAsync(string provider, string issuer, bool verifiedByEngine, CancellationToken ct = default) =>
+            Task.FromResult(verifiedByEngine && provider == TuvimaIdSignInRoutes.Provider && issuer == Issuer);
+
+        public Task<BeginTuvimaIdSignInResponse> BeginAsync(TuvimaIdSignInStart start, CancellationToken ct = default)
+        {
+            LastStart = start;
+            return Task.FromResult(new BeginTuvimaIdSignInResponse
+            {
+                Outcome = TuvimaIdSignInBeginOutcomes.Started,
+                AuthorizationUrl = "https://id.test/connect/authorize?client_id=srv_1&request_uri=urn%3Aone",
+                BrowserBinding = "binding",
+            });
+        }
+
+        public Task<TuvimaIdSignInCompletion> CompleteAsync(string state, string? code, string? error, string browserBinding, CancellationToken ct = default) =>
+            Task.FromResult(Completion);
+    }
+}
