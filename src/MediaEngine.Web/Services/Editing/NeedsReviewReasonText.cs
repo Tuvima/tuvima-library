@@ -38,6 +38,7 @@ public static class NeedsReviewReasonText
         [ReviewTrigger.BatchEditFailed] = "NeedsReviewReason_BatchEditFailed",
         [ReviewTrigger.LanguageMismatch] = "NeedsReviewReason_LanguageMismatch",
         [ReviewTrigger.UserFixMatch] = "NeedsReviewReason_UserFixMatch",
+        [ReviewTrigger.KeptFixTargetGone] = "NeedsReviewReason_KeptFixTargetGone",
     };
 
     private static readonly IReadOnlyDictionary<string, string> FileKeys = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -60,10 +61,13 @@ public static class NeedsReviewReasonText
     public static string KeyForUnmatchedReason(string? reason) =>
         reason is not null && FileKeys.TryGetValue(reason, out var key) ? key : UnknownFileKey;
 
-    /// <summary>One plain sentence for why an item is in Needs Review. A failed batch edit shows its own detail text when it has one.</summary>
+    /// <summary>
+    /// One plain sentence for why an item is in Needs Review. A failed batch edit and a kept fix that could not be put back each show their
+    /// own detail text when they have one (it says which Series, episode or title is missing).
+    /// </summary>
     public static string ForTrigger(IStringLocalizer<SharedStrings> L, string? trigger, string? mediaType, string? detail)
     {
-        if (trigger == ReviewTrigger.BatchEditFailed && !string.IsNullOrWhiteSpace(detail))
+        if (trigger is ReviewTrigger.BatchEditFailed or ReviewTrigger.KeptFixTargetGone && !string.IsNullOrWhiteSpace(detail))
         {
             return detail;
         }
