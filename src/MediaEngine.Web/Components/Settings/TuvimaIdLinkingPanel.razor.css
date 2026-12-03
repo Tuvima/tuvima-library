@@ -1,0 +1,68 @@
+.tuvima-id-linking {
+    display: grid;
+    min-width: 0;
+    gap: var(--tl-space-3, 12px);
+}
+
+.tuvima-id-linking__heading {
+    margin: 0;
+    font-size: var(--tl-type-subheading-size);
+}
+
+.tuvima-id-linking__note {
+    margin: 0;
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.4;
+}
+
+.tuvima-id-linking__code {
+    display: grid;
+    gap: 4px;
+}
+
+.tuvima-id-linking__label {
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-label-size);
+}
+
+.tuvima-id-linking__value {
+    width: fit-content;
+    max-width: 100%;
+    padding: var(--tl-space-2, 8px) var(--tl-space-4, 16px);
+    border: 1px solid var(--tl-border-default);
+    border-radius: var(--tl-radius-md);
+    color: var(--tl-text-primary);
+    font-size: var(--tl-type-heading-size);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    overflow-wrap: anywhere;
+}
+
+.tuvima-id-linking__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-3, 12px);
+}
+
+.tuvima-id-linking__qr {
+    display: grid;
+    width: fit-content;
+    margin: 0;
+    gap: 4px;
+    justify-items: start;
+}
+
+.tuvima-id-linking__qr figcaption {
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-caption-size);
+}
+
+/* Phone: one column; the buttons fill the width and the QR code stays beneath them. */
+@media (max-width: 600px) {
+    .tuvima-id-linking__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
