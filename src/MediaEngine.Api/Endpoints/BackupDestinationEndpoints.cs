@@ -147,6 +147,68 @@ public static class BackupDestinationEndpoints
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireEffectiveAdministrator();
 
+        MapTuvimaCloud(group);
         return routes;
+    }
+
+    /// <summary>The Tuvima Cloud backup card (spec tuvima-cloud-backup): status, on/off, the passphrase, and Back up now. The passphrase is never returned or logged.</summary>
+    private static void MapTuvimaCloud(RouteGroupBuilder group)
+    {
+        var cloud = group.MapGroup("/cloud");
+
+        cloud.MapGet("/", async ([FromServices] TuvimaCloudBackupManager manager, CancellationToken ct) =>
+            Results.Ok(await manager.GetStatusAsync(ct).ConfigureAwait(false)))
+        .WithName("GetTuvimaCloudBackup")
+        .WithSummary("The Tuvima Cloud backup card: on or off, whether the plan includes it, whether a passphrase is set, the last backup and what Tuvima Cloud holds (dates and sizes only).")
+        .Produces<TuvimaCloudBackupStatusResponse>(StatusCodes.Status200OK)
+        .RequireAdministratorOrApplication(ApplicationPermissionIds.BackupRead);
+
+        cloud.MapPut("/enabled", async (SetTuvimaCloudBackupEnabledRequest request, [FromServices] TuvimaCloudBackupManager manager, CancellationToken ct) =>
+        {
+            var problem = await manager.SetEnabledAsync(request.Enabled, ct).ConfigureAwait(false);
+            return problem is null ? Results.Ok(await manager.GetStatusAsync(ct).ConfigureAwait(false)) : ApiErrors.BadRequest(problem);
+        })
+        .WithName("SetTuvimaCloudBackupEnabled")
+        .WithSummary("Switches Tuvima Cloud backup on or off. Turning it on needs a plan that includes it and a passphrase. Like adding a destination, it needs the administrator in person.")
+        .Produces<TuvimaCloudBackupStatusResponse>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .RequireEffectiveAdministratorInPerson();
+
+        cloud.MapPut("/passphrase", async (SetTuvimaCloudPassphraseRequest request, [FromServices] TuvimaCloudBackupManager manager, CancellationToken ct) =>
+        {
+            var problem = await manager.SetPassphraseAsync(request, ct).ConfigureAwait(false);
+            return problem is null ? Results.Ok(await manager.GetStatusAsync(ct).ConfigureAwait(false)) : ApiErrors.BadRequest(problem);
+        })
+        .WithName("SetTuvimaCloudBackupPassphrase")
+        .WithSummary("Sets the passphrase that seals Tuvima Cloud backups. Only a key made from it is kept on this computer; the passphrase is not stored and cannot be recovered. The owner must confirm that.")
+        .Produces<TuvimaCloudBackupStatusResponse>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .RequireEffectiveAdministratorInPerson();
+
+        cloud.MapPost("/passphrase-strength", ([FromBody] TuvimaCloudPassphraseStrengthRequest request) =>
+            Results.Ok(TuvimaCloudBackupManager.Strength(request.Passphrase)))
+        .WithName("CheckTuvimaCloudBackupPassphrase")
+        .WithSummary("A plain-words hint on how hard a passphrase is to guess. Nothing is stored.")
+        .Produces<TuvimaCloudPassphraseStrengthResponse>(StatusCodes.Status200OK)
+        .RequireEffectiveAdministrator();
+
+        cloud.MapPost("/run", async ([FromServices] TuvimaCloudBackupManager manager, CancellationToken ct) =>
+        {
+            try
+            {
+                var (problem, run) = await manager.RunNowAsync(ct).ConfigureAwait(false);
+                return problem is null ? Results.Ok(run) : ApiErrors.BadRequest(problem);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ApiErrors.Conflict(ex.Message);
+            }
+        })
+        .WithName("RunTuvimaCloudBackupNow")
+        .WithSummary("Backs up to Tuvima Cloud now, sealed with the passphrase's key. Other destinations are not touched.")
+        .Produces<BackupRunResponse>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .RequireAdministratorOrApplication(ApplicationPermissionIds.BackupRun);
     }
 }

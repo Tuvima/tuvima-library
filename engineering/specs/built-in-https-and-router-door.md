@@ -4,6 +4,14 @@
 
 Locked by Shy 2026-12-03 (answers 183 agreed, 184B). It is the first half of "port first" (decision Q179A, 2026-12-03). It has no dependency on Tuvima's address service, so it can be built now with a test certificate; it becomes useful to people when the away spec adds the Tuvima certificate.
 
+## Version 2 amendments (Shy, 2026-12-03; from the certificate handoff, answers Q185A, Q186A, Q188A)
+Where these differ from Version 1, these win. Version 1's body is not rewritten.
+- **B1. Certificate source (replaces the certificate line in section 2).** The Engine makes its own private key at home and a certificate signing request (CSR), asks Tuvima to order the certificate, and installs the chain Tuvima returns. Library carries no certificate-ordering code of its own. This spec builds key and CSR creation, the store, reload on replacement, and a stand-in certificate source that hands back a generated test certificate.
+- **B2. Key never backed up (replaces D4 and "included in backup" in section 2).** The certificate and its private key are never put in any backup. After a restore Library asks Tuvima for a new certificate (about a minute). The Tuvima ID server key keeps its own rule (sign-in A13).
+- **B3. Wording.** Where the Remote access card speaks of the address, it says it is "unlisted, not secret": public certificate logs list every name.
+- **WP1 done-when adds:** a CSR is produced and the key never leaves the protected folder; a guardrail test proves the key and certificate are excluded from every backup.
+- **B4. No home HTTPS from Tuvima (Q187).** The certificate covers the outside address only; home-network HTTPS stays the owner's own route.
+
 ## 1. Goal
 
 The Engine can serve its own secure (HTTPS) connection on one outside port, and it can open that port on the home router by itself, telling the owner plainly whether it worked. No relay and no content ever leaves the home.

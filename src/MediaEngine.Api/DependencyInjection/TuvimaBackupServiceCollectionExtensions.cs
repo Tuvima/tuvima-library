@@ -2,6 +2,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Application.Backups;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.ScheduledTasks;
+using MediaEngine.Application.TuvimaId;
 using MediaEngine.Ingestion.Pipeline;
 using MediaEngine.Storage.Backup;
 using MediaEngine.Storage.Contracts;
@@ -27,7 +28,21 @@ public static class TuvimaBackupServiceCollectionExtensions
         services.AddHostedService<WaitingStateReattachHostedService>();
 
         services.AddTuvimaBackupsArea();
+        services.AddSingleton<ICloudBackupServerKeySource, TuvimaIdCloudBackupServerKeySource>();
         services.AddHostedService(sp => sp.GetRequiredService<BackupScheduleWorker>());
         return services;
+    }
+}
+
+/// <summary>
+/// Gives the cloud backup the server's Tuvima ID private key to seal in with everything else (D5). It only reads: when no key has been made there is
+/// nothing to carry, and a backup never makes one. It lives in the shell so the backup area does not lean on the sign-in area.
+/// </summary>
+internal sealed class TuvimaIdCloudBackupServerKeySource(ITuvimaIdServerKeys keys) : ICloudBackupServerKeySource
+{
+    public async Task<byte[]?> GetPrivateKeyAsync(CancellationToken ct)
+    {
+        using var key = await keys.LoadAsync(ct).ConfigureAwait(false);
+        return key?.ExportPkcs8PrivateKey();
     }
 }
