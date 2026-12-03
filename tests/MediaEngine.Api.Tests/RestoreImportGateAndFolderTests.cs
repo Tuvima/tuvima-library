@@ -101,11 +101,17 @@ public sealed class RestoreImportGateAndFolderTests : IDisposable
             archiveName = Path.GetFileName(await BackupTestKit.Service(database, config).CreateAsync(CancellationToken.None));
         }
 
-        var service = ServiceFor(config, dbPath);
-        var asked = service.FindMissingFolders(archiveName);
-        Assert.Equal([oldMovies], asked.Select(folder => folder.Path));
+        ScheduleRestoreResultDto scheduled;
+        // The data store is closed before the restore is applied, as it is at start-up: on Windows an open handle blocks the move aside.
+        using (var database = BackupTestKit.OpenStore(dbPath))
+        {
+            var service = BackupTestKit.Service(database, config);
+            var asked = service.FindMissingFolders(archiveName);
+            Assert.Equal([oldMovies], asked.Select(folder => folder.Path));
 
-        var scheduled = service.ScheduleRestore(archiveName, folderMoves: [new RestoreFolderMoveDto(oldMovies, movedTo)]);
+            scheduled = service.ScheduleRestore(archiveName, folderMoves: [new RestoreFolderMoveDto(oldMovies, movedTo)]);
+        }
+
         DatabaseBackupService.ApplyPendingRestore(config, dbPath);
 
         var sources = JsonNode.Parse(File.ReadAllText(Path.Combine(config, "libraries.json")))!["libraries"]![0]!["sources"]!.AsArray();
@@ -133,7 +139,13 @@ public sealed class RestoreImportGateAndFolderTests : IDisposable
             archiveName = Path.GetFileName(await BackupTestKit.Service(database, config).CreateAsync(CancellationToken.None));
         }
 
-        var scheduled = ServiceFor(config, dbPath).ScheduleRestore(archiveName);
+        ScheduleRestoreResultDto scheduled;
+        // The data store is closed before the restore is applied, as it is at start-up: on Windows an open handle blocks the move aside.
+        using (var database = BackupTestKit.OpenStore(dbPath))
+        {
+            scheduled = BackupTestKit.Service(database, config).ScheduleRestore(archiveName);
+        }
+
         DatabaseBackupService.ApplyPendingRestore(config, dbPath);
 
         var sources = JsonNode.Parse(File.ReadAllText(Path.Combine(config, "libraries.json")))!["libraries"]![0]!["sources"]!.AsArray();

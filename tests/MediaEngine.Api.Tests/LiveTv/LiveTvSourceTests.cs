@@ -144,13 +144,15 @@ public sealed class LiveTvSourceTests : IDisposable
     [InlineData("P", "", false, 1, 0, "missing")]
     [InlineData("P", "ftp://p.example/a.m3u", false, 1, 0, "http://")]
     [InlineData("P", "relative/list.m3u", true, 1, 0, "full path")]
-    [InlineData("P", "/home/me/list.exe", true, 1, 0, "must be one of")]
+    [InlineData("P", "{rooted}list.exe", true, 1, 0, "must be one of")]
     [InlineData("P", "https://p.example/a.m3u", false, 0, 0, "between 1 and")]
     [InlineData("P", "https://p.example/a.m3u", false, 1000, 0, "between 1 and")]
     [InlineData("P", "https://p.example/a.m3u", false, 1, 7, "schedules")]
     public async Task AnIptvSourceThatCannotWork_IsRefusedWithAPlainSentence_AndNothingIsSaved(
         string name, string playlist, bool isFile, int streams, int interval, string expected)
     {
+        // A full path on this computer whatever the operating system (a bare "/home/me/list.exe" is not fully qualified on Windows).
+        playlist = playlist.Replace("{rooted}", Path.Combine(Path.GetFullPath(Path.GetTempPath()), "me") + Path.DirectorySeparatorChar, StringComparison.Ordinal);
         var problem = await Assert.ThrowsAsync<LiveTvSourceException>(() => _kit.SourceService.AddIptvAsync(
             new AddIptvSourceRequest { Name = name, PlaylistLocation = playlist, PlaylistIsFile = isFile, StreamsAtOnce = streams, RefreshIntervalMinutes = interval }, CancellationToken.None));
 

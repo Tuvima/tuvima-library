@@ -502,11 +502,30 @@ public sealed class ServicePluginTests : IDisposable
     {
         try
         {
+            // The sample plugin starts "python3", so that is the program probed; a missing, slow or failing one means the tests skip.
             using var process = Process.Start(new ProcessStartInfo("python3", "--version") { RedirectStandardOutput = true, RedirectStandardError = true });
-            process!.WaitForExit(5000);
+            if (process is null)
+            {
+                return false;
+            }
+
+            if (!process.WaitForExit(5000))
+            {
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    // It exited on its own between the timeout and the kill; either way Python is not usable.
+                }
+
+                return false;
+            }
+
             return process.ExitCode == 0;
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             return false;
         }
