@@ -80,6 +80,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 | [Spec: Built-in HTTPS and router door](specs/built-in-https-and-router-door.md) | Locked (v1, Shy 2026-12-03; WP1 to WP4; first half of port first; Tuvima provides the certificate, so owners get the secure connection when the away spec ships; Shy reviews before merge) |
 | [Spec: Tuvima Cloud backup (sealed backups for Trove owners; setup Restore offers local or Tuvima Cloud; mock-up `design/mockups/tuvima-cloud-backup.html`)](specs/tuvima-cloud-backup.md) | Locked (v1, Shy 2026-12-02) |
 | [Handoff: Tuvima Cloud backup, asks for the Tuvima ID team](handoffs/2026-12-02-tuvima-cloud-backup.md) | Ready to send (2026-12-02) |
+| [Handoff: Tuvima certificates for the Library address, asks for the Tuvima ID team](handoffs/2026-12-03-tuvima-certificates.md) | Ready to send (2026-12-03) |
 | [Handoff: Library's follow-up to the Tuvima ID / Social team's answers (random hidden server address)](handoffs/2026-12-02-library-reply-to-tuvima-answers.md) | Ready to send (2026-12-02) |
 | [Spec: Player conveniences (per-show language, subtitle style and timing, auto-skip, skip lengths, track names, external audio)](specs/player-conveniences.md) | Built, awaiting Local checks (v1, Shy 2026-12-01; build after the finishing cycle) |
 | [Spec: Music: similar songs and radio (local similarity, endless radio, multiple artists, CUE sheets, optional internet radio)](specs/music-similar-songs-and-radio.md) | Built, awaiting Local checks (v1, Shy 2026-12-01; build after the finishing cycle) |

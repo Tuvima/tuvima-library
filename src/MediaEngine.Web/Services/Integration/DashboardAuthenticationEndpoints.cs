@@ -577,6 +577,8 @@ public static class DashboardAuthenticationEndpoints
             return Results.Redirect("/settings/security");
         });
 
+        app.MapDashboardTuvimaIdSignInEndpoints();
+
         return app;
     }
 
@@ -606,7 +608,7 @@ public static class DashboardAuthenticationEndpoints
             "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
     }
 
-    private static string EnsureDeviceCookie(HttpContext context)
+    internal static string EnsureDeviceCookie(HttpContext context)
     {
         if (context.Request.Cookies.TryGetValue("Tuvima.Device", out var existing) && Guid.TryParse(existing, out _))
         {
@@ -635,7 +637,7 @@ public static class DashboardAuthenticationEndpoints
             ? value
             : "/";
 
-    private static string SanitizeDeviceName(string value) =>
+    internal static string SanitizeDeviceName(string value) =>
         string.IsNullOrWhiteSpace(value) ? "Browser" : value.Length <= 100 ? value : value[..100];
 
     /// <summary>
@@ -766,7 +768,7 @@ public static class DashboardAuthenticationEndpoints
     }
 
     /// <summary>Signs the browser in with the session the Engine issued, then sends the person where they were going.</summary>
-    private static async Task<IResult> FinishSignInAsync(HttpContext context, AuthSessionResponse issued, string returnUrl)
+    internal static async Task<IResult> FinishSignInAsync(HttpContext context, AuthSessionResponse issued, string returnUrl)
     {
         await context.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
@@ -917,7 +919,7 @@ public static class DashboardAuthenticationEndpoints
         + "<label>Type the new password again<input type=\"password\" name=\"confirmPassword\" minlength=\"12\" autocomplete=\"new-password\" required></label><button>Save my password</button></form>"
         + $"<form method=\"post\" action=\"/auth/logout\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><button class=\"link-button\">Sign out</button></form>";
 
-    private static string LoginFailurePage(string message) => Shell($"<h1>Unable to continue</h1><p>{H(message)}</p><p><a href=\"/auth/login\">Return to sign in</a></p>");
+    internal static string LoginFailurePage(string message) => Shell($"<h1>Unable to continue</h1><p>{H(message)}</p><p><a href=\"/auth/login\">Return to sign in</a></p>");
     private static IResult EngineUnavailableResult(string returnUrl) => Results.Content(
         EngineUnavailablePage(returnUrl),
         "text/html",
