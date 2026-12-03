@@ -32,6 +32,7 @@ public static partial class BackupTableClassification
         Config("profile_radio_settings", "A profile's Familiar, Mixed or Adventurous choice for radio."),
         Config("internet_radio_settings", "Whether an administrator turned the optional internet radio directory on."),
         Config("profile_watch_together_settings", "Whether a profile allows Watch Together invites, and whether a parent lets a Kid's profile join."),
+        Config("tuvima_id_link", "Which Tuvima ID server record this installation is linked to, with its random installation id and the last plan proof. The server's private key is not a column: it lives in the encrypted keys store and travels only in the sealed keys bundle (Include keys with a PIN), so a restore without it says the server needs to be linked again."),
         Config("profile_notice_dismissals", "Notices a profile has dismissed, so they do not return."),
         Config("profile_sequence_preferences", "Whether a profile shows missing items in a series or sequence.", refs: [Other("container_key")]),
         Config("profile_view_policies", "What a profile may do in View (access, sharing, documents)."),

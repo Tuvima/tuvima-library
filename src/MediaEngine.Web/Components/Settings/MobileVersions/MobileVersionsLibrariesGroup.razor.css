@@ -1,0 +1,6 @@
+/* Mobile versions, Where mobile versions are made (mock screen 7 part 4). */
+.mv-libraries__note {
+    margin: 8px 0 0;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+}

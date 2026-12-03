@@ -24,6 +24,9 @@ namespace MediaEngine.Application.Playback.MobileVersions;
 /// <item>The finished copy is joined from the pieces and moved into place in one step, so a half-written file never appears beside the film.</item>
 /// </list>
 /// A copy that fails is tried once more; a second failure leaves it failed with the plain reason (the retry button starts it over).
+/// <para>"Run now" (<see cref="IMobileVersionActivity.RunNowActive"/>) lets waiting automatic work start outside the active hours, like "Make now" does for one film, but
+/// never through a pause; it ends when a pause is set or when nothing is waiting any more. "Cancel" (<see cref="IMobileVersionJobControl"/>) stops the copy being made
+/// for one film at once and leaves no pieces behind.</para>
 /// </summary>
 public sealed class MobileVersionConversionService(
     MediaVersionRepository versions,
@@ -40,7 +43,7 @@ public sealed class MobileVersionConversionService(
     ILogger<MobileVersionConversionService> logger,
     IProfileRepository profiles,
     PlaybackActivityRegistry playback,
-    EncodeSlotGate slots) : BackgroundService
+    EncodeSlotGate slots) : BackgroundService, IMobileVersionJobControl
 {
     /// <summary>A copy that fails this many times is left failed.</summary>
     internal const int MaxAttempts = 2;
@@ -108,6 +111,28 @@ public sealed class MobileVersionConversionService(
         }
     }
 
+    /// <inheritdoc />
+    public bool CancelRunning(Guid assetId, string label)
+    {
+        if (!_running.TryGetValue(KeyOf(assetId, label), out var job))
+        {
+            return false;
+        }
+
+        job.CancelRequested = true;
+        try
+        {
+            job.Stop.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The copy finished a moment ago and let go of its stop switch: there is nothing left to stop.
+            return false;
+        }
+
+        return true;
+    }
+
     /// <summary>Waits until every conversion that is running has stopped or finished (tests, and Engine shutdown).</summary>
     internal Task WhenIdleAsync() => Task.WhenAll(_running.Values.Select(job => job.Task));
 
@@ -171,7 +196,18 @@ public sealed class MobileVersionConversionService(
         activity.SetRunning(_running.Count);
 
         var queue = await versions.ListQueueAsync(200, ct).ConfigureAwait(false);
-        if (queue.Count == 0 || !ffmpeg.IsAvailable || ViewerWaitingForSlot() || !slots.HasFreeSlot)
+        if (queue.Count == 0)
+        {
+            // Run now is for the work that was waiting: once nothing waits and nothing runs, it is over.
+            if (_running.IsEmpty && activity.RunNowActive)
+            {
+                activity.SetRunNow(false);
+            }
+
+            return;
+        }
+
+        if (!ffmpeg.IsAvailable || ViewerWaitingForSlot() || !slots.HasFreeSlot)
         {
             return;
         }
@@ -179,9 +215,16 @@ public sealed class MobileVersionConversionService(
         var settings = await settingsStore.LoadAsync(ct).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         var paused = settings.IsPausedAt(now);
-        var backgroundAllowed = ConversionSchedule.CanStartBackground(
-            clock.GetLocalNow(), settings, activity.IsSomeonePlaying, activity.IsIngesting, paused);
+        if ((paused || !settings.Enabled) && activity.RunNowActive)
+        {
+            // Run now never goes through a pause, and never works while Mobile versions is switched off.
+            activity.SetRunNow(false);
+        }
+
         var onDemandAllowed = ConversionSchedule.CanStartOnDemand(paused);
+        var backgroundAllowed = activity.RunNowActive && settings.Enabled
+            ? onDemandAllowed
+            : ConversionSchedule.CanStartBackground(clock.GetLocalNow(), settings, activity.IsSomeonePlaying, activity.IsIngesting, paused);
 
         var snapshot = await readiness.GetAsync(ct).ConfigureAwait(false);
         var due = queue.Where(row => row.MakeNowAt is not null ? onDemandAllowed : backgroundAllowed).ToList();
@@ -380,9 +423,17 @@ public sealed class MobileVersionConversionService(
         }
         catch (OperationCanceledException) when (stopSource.IsCancellationRequested && !engineStopping.IsCancellationRequested)
         {
-            // Stopped from Playing now: this copy is not made until a person asks again.
             RemovePiecesFolder(folder);
-            await FailAsync(row, StoppedReason, permanent: true, CancellationToken.None).ConfigureAwait(false);
+            if (_running.TryGetValue(KeyOf(row.AssetId, row.Label), out var job) && job.CancelRequested)
+            {
+                // Cancelled for this film: it is not made again until a person asks (like a removal).
+                await versions.SetRemovedAsync(row.AssetId, row.Label, onPurpose: true, CancellationToken.None).ConfigureAwait(false);
+            }
+            else
+            {
+                // Stopped from Playing now: this copy is not made until a person asks again.
+                await FailAsync(row, StoppedReason, permanent: true, CancellationToken.None).ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -476,7 +527,7 @@ public sealed class MobileVersionConversionService(
             return "paused";
         }
 
-        if (!(onDemand
+        if (!(onDemand || (activity.RunNowActive && settings.Enabled)
                 ? ConversionSchedule.CanStartOnDemand(paused)
                 : ConversionSchedule.CanStartBackground(clock.GetLocalNow(), settings, activity.IsSomeonePlaying, activity.IsIngesting, paused)))
         {
@@ -613,5 +664,14 @@ public sealed class MobileVersionConversionService(
         }
     }
 
-    private sealed record RunningJob(bool OnDemand, CancellationTokenSource Stop, Task Task);
+    private sealed class RunningJob(bool onDemand, CancellationTokenSource stop, Task task)
+    {
+        public bool OnDemand { get; } = onDemand;
+
+        public CancellationTokenSource Stop { get; } = stop;
+
+        public Task Task { get; } = task;
+
+        public volatile bool CancelRequested;
+    }
 }

@@ -189,7 +189,11 @@ public sealed class MobileVersionEndpointTests : IDisposable
             _configuration,
             new NoFolders(),
             TimeProvider.System,
-            new NobodyBusy()));
+            new NobodyBusy(),
+            new NoKnownDevices(),
+            new HighVersionRuleMatcher(_database, new NoProfiles(), TimeProvider.System),
+            new NoJobs(),
+            new MobileVersionCleanupReader(new MediaVersionRepository(_database), _configuration)));
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -233,6 +237,34 @@ public sealed class MobileVersionEndpointTests : IDisposable
         public bool IsIngesting => false;
 
         public int RunningCount => 0;
+
+        public bool RunNowActive => false;
+
+        public void SetRunNow(bool active)
+        {
+        }
+    }
+
+    private sealed class NoKnownDevices : IKnownDevicePlayback
+    {
+        public Task<IReadOnlyList<MediaEngine.Contracts.Authentication.ClientCapabilitiesDto>> ListAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<MediaEngine.Contracts.Authentication.ClientCapabilitiesDto>>([]);
+    }
+
+    private sealed class NoJobs : IMobileVersionJobControl
+    {
+        public bool CancelRunning(Guid assetId, string label) => false;
+    }
+
+    private sealed class NoProfiles : MediaEngine.Domain.Contracts.IProfileRepository
+    {
+        public Task<IReadOnlyList<MediaEngine.Domain.Aggregates.Profile>> GetAllAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<MediaEngine.Domain.Aggregates.Profile>>([]);
+
+        public Task<MediaEngine.Domain.Aggregates.Profile?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult<MediaEngine.Domain.Aggregates.Profile?>(null);
+
+        public Task<bool> UpdateAsync(MediaEngine.Domain.Aggregates.Profile profile, CancellationToken ct = default) => Task.FromResult(false);
     }
 
     private sealed class NoFolders : ILibraryFolderResolver

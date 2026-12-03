@@ -28,13 +28,25 @@ public static class TuvimaMobileVersionServiceCollectionExtensions
         services.AddSingleton<MobileVersionFolderPolicy>();
         services.AddSingleton<MobileVersionActivity>();
         services.AddSingleton<IMobileVersionActivity>(sp => sp.GetRequiredService<MobileVersionActivity>());
+        services.AddSingleton<IKnownDevicePlayback, KnownDevicePlayback>();
+        services.AddSingleton<HighVersionRuleMatcher>();
         services.AddHostedService<MobileVersionQueueingService>();
         services.AddSingleton<MobileVersionConversionService>();
         services.AddHostedService(sp => sp.GetRequiredService<MobileVersionConversionService>());
+        services.AddSingleton<IMobileVersionJobControl>(sp => sp.GetRequiredService<MobileVersionConversionService>());
+
+        // Clean-up of unused extra versions (spec WP10, D16): the one reading of storage use is shared with the status page's warning.
+        services.AddSingleton<MobileVersionCleanupReader>();
+        services.AddHostedService<MobileVersionCleanupService>();
         services.AddSingleton<MobileVersionFileAttacher>();
         services.AddHostedService(sp => sp.GetRequiredService<MobileVersionFileAttacher>());
         services.Replace(ServiceDescriptor.Singleton<IVideoVersionFileObserver>(sp => sp.GetRequiredService<MobileVersionFileAttacher>()));
         services.AddSingleton<MobileVersionStatusService>();
+
+        // Choosing a version while streaming (spec WP11, D17, D18): the step in front of any live conversion. Until the Engine records the keyframes
+        // of originals, an original is never a step of a multi-version stream.
+        services.AddSingleton<IOriginalKeyframeAlignment, UnknownOriginalKeyframeAlignment>();
+        services.AddSingleton<FilmVersionPlayback>();
         return services;
     }
 }

@@ -1,0 +1,15 @@
+/* Mobile versions, Right now (mock screen 3 part 1). */
+.mv-status__state {
+    margin: 0;
+    color: var(--tl-text-primary);
+    font-size: var(--tl-type-body-size);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.mv-status__counts {
+    margin: 0;
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.45;
+}

@@ -1,0 +1,13 @@
+/* Mobile versions, the 85 percent warning (mock screen 7 part 1). */
+.mv-warning__text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.mv-warning__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}

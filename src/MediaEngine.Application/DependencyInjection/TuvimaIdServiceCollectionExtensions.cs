@@ -1,0 +1,24 @@
+using MediaEngine.Application.TuvimaId;
+
+namespace MediaEngine.Application.DependencyInjection;
+
+public static class TuvimaIdServiceCollectionExtensions
+{
+    /// <summary>
+    /// Linking to Tuvima ID (spec tuvima-id-sign-in, ID-WP1): the settings, the server key, the link, the discovery reader and the one client
+    /// later packets use to call Tuvima ID as a linked server. Nothing here starts work on its own: no hosted service, no call at startup, and
+    /// every call checks that the feature is configured and the server is linked first. The host registers the named HTTP client
+    /// (<see cref="TuvimaIdHttp.ClientName"/>), the link repository, the keys store, the clock and <see cref="TuvimaIdLinkOptions"/>.
+    /// </summary>
+    public static IServiceCollection AddTuvimaIdLinking(this IServiceCollection services)
+    {
+        services.AddSingleton<TuvimaIdConfigurationProvider>();
+        services.AddSingleton<ITuvimaIdServerKeys, TuvimaIdServerKeys>();
+        services.AddSingleton<TuvimaIdLocalLink>();
+        services.AddSingleton<ITuvimaIdDiscovery, TuvimaIdDiscovery>();
+        services.AddSingleton<TuvimaIdServerClient>();
+        services.AddSingleton<ITuvimaIdServerClient>(provider => provider.GetRequiredService<TuvimaIdServerClient>());
+        services.AddSingleton<ITuvimaIdLinkService, TuvimaIdLinkService>();
+        return services;
+    }
+}

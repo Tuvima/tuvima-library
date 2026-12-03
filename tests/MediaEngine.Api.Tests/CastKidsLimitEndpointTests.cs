@@ -94,7 +94,7 @@ public sealed class CastKidsLimitEndpointTests : IAsyncLifetime
             assets, ffmpeg, _database, _state, new PlaybackSegmentRepository(_database), tracks,
             new AudiobookChapterTitleOverrideRepository(_database), new MediaTypeExtensionCatalog(), configuration, hls,
             new HlsAccessGrantService(_protection, configuration, accounts, applications, identities, clients, new PermissionRegistry()),
-            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance);
+            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance, TestFilmVersions.Create(_database));
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.Logging.ClearProviders();

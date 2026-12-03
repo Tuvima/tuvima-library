@@ -1,0 +1,75 @@
+@namespace MediaEngine.Web.Components.Settings.MobileVersions
+@using MediaEngine.Web.Components.Shared.Tools
+@using MediaEngine.Web.Services.Settings
+@implements IDisposable
+@inject MobileVersionsState State
+
+@* The Mobile versions row of System > Tools > Features and of the first-run Tools step (spec mobile-versions-of-films D8, WP12): "On · 112 of 480 films done"
+   with a bar, "Up to date", "Off", "Paused until 3 PM", "Waiting for FFmpeg" or a plain "Not available". It draws nothing until a Managed film library
+   exists. In Settings, Manage goes to Playback > Mobile versions. In setup the row carries the on/off switch (on by default) and "Change hours", which
+   opens the same weekly grid right under the row; both read and write the very value Settings shows, and Continue is never held back by any of it. *@
+@if (State.HasManagedFilmLibrary)
+{
+    var row = MobileVersionWords.ToolsStatus(State.Status, FfmpegReady);
+    <ToolsFeatureRow Id="mobile-versions"
+                     Name="Mobile versions"
+                     Description="@Description"
+                     Detail="@row.Reason"
+                     State="@row.Code"
+                     StatusText="@row.Text"
+                     StatusTone="@ToneFor(row.Code)"
+                     Percent="@row.Percent"
+                     SwitchValue="@(InSetup ? State.Settings?.Enabled ?? true : null)"
+                     SwitchChanged="SetEnabledAsync"
+                     ManageHref="@(InSetup ? null : SettingsNav.RouteFor(SettingsSection.Playback, SettingsNav.MobileVersionsSubsection))"
+                     ManageLabel="@(InSetup ? "Change hours" : null)"
+                     OnManage="ToggleHours" />
+    @if (InSetup && _hoursOpen && State.Settings is not null)
+    {
+        <MobileVersionHoursEditor Grid="State.Hours" Changed="SaveHoursAsync" />
+    }
+}
+
+@code {
+    private bool _hoursOpen;
+
+    /// <summary>True when FFmpeg, the program that makes the copies, is ready; false reads "Waiting for FFmpeg".</summary>
+    [Parameter] public bool FfmpegReady { get; set; }
+
+    /// <summary>True in first-run setup: the row has the switch and "Change hours" instead of Manage.</summary>
+    [Parameter] public bool InSetup { get; set; }
+
+    private string Description => InSetup && State.Settings is not null
+        ? $"A phone-sized copy of every film. {State.Hours.Summary()}"
+        : "A phone-sized copy of every film, made overnight.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        if (State.Settings is null && State.Status is null)
+        {
+            await State.LoadAsync();
+        }
+    }
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static AppUiTone ToneFor(string code) => code switch
+    {
+        "on" => AppUiTone.Success,
+        "waiting" or "unavailable" => AppUiTone.Warning,
+        _ => AppUiTone.Neutral,
+    };
+
+    private Task ToggleHours()
+    {
+        _hoursOpen = !_hoursOpen;
+        return Task.CompletedTask;
+    }
+
+    private async Task SetEnabledAsync(bool value) => await State.SetEnabledAsync(value);
+
+    private async Task SaveHoursAsync(MobileVersionHoursGrid grid) => await State.SaveHoursAsync(grid);
+}

@@ -181,6 +181,7 @@ public sealed class NotificationServiceTests : IDisposable
     [InlineData(NotificationEventIds.LibraryDriveOffline)]
     [InlineData(NotificationEventIds.LibraryUpdateAvailable)]
     [InlineData(NotificationEventIds.EncodeFailedRepeatedly)]
+    [InlineData(NotificationEventIds.MobileVersionsCleanupWarning)]
     public async Task EachNewEvent_IsInTheTable_AndLandsInTheInboxOnce(string eventId)
     {
         var definition = NotificationEventCatalogue.Find(eventId);
