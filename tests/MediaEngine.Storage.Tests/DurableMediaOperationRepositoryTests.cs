@@ -360,6 +360,130 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ReclaimOrphanedByEarlierEngineAsync_HandsBackWorkTheDeadEngineHeldEvenWithAFreshHeartbeatAndAValidLease()
+    {
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
+        var operation = await repo.EnsureAsync(NewOperation($"scrub:{Guid.NewGuid():N}"));
+        await repo.LeaseNextAsync("scrub-worker", [], 1, TimeSpan.FromHours(2));
+        // The previous Engine was killed 20 seconds after its last heartbeat; this Engine starts a moment later.
+        BackdateClaim(operation.Id, leaseExpiresAt: DateTimeOffset.UtcNow.AddHours(2), heartbeatAt: DateTimeOffset.UtcNow.AddSeconds(-20));
+        BackdateUpdate(operation.Id, DateTimeOffset.UtcNow.AddSeconds(-20));
+
+        var reclaimed = await repo.ReclaimOrphanedByEarlierEngineAsync(DateTimeOffset.UtcNow.AddSeconds(-5));
+        var updated = await repo.GetByIdAsync(operation.Id);
+
+        Assert.Equal(1, reclaimed);
+        Assert.Equal(MediaOperationStatus.Interrupted, updated!.Status);
+        Assert.Null(updated.LeaseOwner);
+        Assert.Equal(operation.Id, Assert.Single(await repo.LeaseNextAsync("next-worker", [], 1, TimeSpan.FromMinutes(2))).Id);
+    }
+
+    [Fact]
+    public async Task ReclaimOrphanedByEarlierEngineAsync_LeavesWorkAWorkerClaimedAfterThisEngineStarted()
+    {
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
+        var engineStartedAt = DateTimeOffset.UtcNow.AddSeconds(-30);
+        var leased = await repo.EnsureAsync(NewOperation($"scrub:{Guid.NewGuid():N}"));
+        var running = await repo.EnsureAsync(NewOperation($"ingest:{Guid.NewGuid():N}", status: MediaOperationStatus.Running));
+        await repo.LeaseNextAsync("live-worker", [], 1, TimeSpan.FromHours(2));
+        await repo.UpdateStageAsync(running.Id, MediaOperationStage.ProviderLookup, 10);
+
+        var reclaimed = await repo.ReclaimOrphanedByEarlierEngineAsync(engineStartedAt);
+
+        Assert.Equal(0, reclaimed);
+        Assert.Equal(MediaOperationStatus.Leased, (await repo.GetByIdAsync(leased.Id))!.Status);
+        Assert.Equal(MediaOperationStatus.Running, (await repo.GetByIdAsync(running.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task ReclaimOrphanedByEarlierEngineAsync_DoesNotReopenFinishedOrPausedWork()
+    {
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
+        var finished = await repo.EnsureAsync(NewOperation($"done:{Guid.NewGuid():N}"));
+        var paused = await repo.EnsureAsync(NewOperation($"paused:{Guid.NewGuid():N}"));
+        await repo.MarkSucceededAsync(finished.Id);
+        await repo.PauseAsync(paused.Id);
+
+        var reclaimed = await repo.ReclaimOrphanedByEarlierEngineAsync(DateTimeOffset.UtcNow.AddMinutes(1));
+
+        Assert.Equal(0, reclaimed);
+        Assert.Equal(MediaOperationStatus.Succeeded, (await repo.GetByIdAsync(finished.Id))!.Status);
+        Assert.Equal(MediaOperationStatus.Paused, (await repo.GetByIdAsync(paused.Id))!.Status);
+    }
+
+    [Theory]
+    [InlineData("QidResolved", "succeeded")]
+    [InlineData("Hydrating", "succeeded")]
+    [InlineData("UniverseEnriching", "succeeded")]
+    [InlineData("Ready", "succeeded")]
+    [InlineData("ReadyWithoutUniverse", "succeeded")]
+    [InlineData("QidNoMatch", "no_result")]
+    public async Task CloseBridgeOperationsOfFinishedJobsAsync_ResolvesAnInterruptedBridgeTaskWhoseIdentityJobHasMovedPastTheBridge(
+        string jobState, string expectedStatus)
+    {
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
+        var entityId = Guid.NewGuid();
+        await CreateJobAsync(entityId, jobState);
+        var operation = await repo.EnsureAsync(NewBridgeOperation(entityId, MediaOperationStatus.Interrupted));
+
+        var closed = await repo.CloseBridgeOperationsOfFinishedJobsAsync();
+        var updated = await repo.GetByIdAsync(operation.Id);
+
+        Assert.Equal(1, closed);
+        Assert.Equal(expectedStatus, updated!.Status);
+        Assert.NotNull(updated.CompletedAt);
+        Assert.Empty(await repo.LeaseNextAsync("any-worker", [], 10, TimeSpan.FromMinutes(2)));
+    }
+
+    [Theory]
+    [InlineData("Queued")]
+    [InlineData("RetailMatched")]
+    [InlineData("BridgeSearching")]
+    public async Task CloseBridgeOperationsOfFinishedJobsAsync_LeavesABridgeTaskAloneWhileItsIdentityJobStillHasTheBridgeAhead(string jobState)
+    {
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
+        var entityId = Guid.NewGuid();
+        await CreateJobAsync(entityId, jobState);
+        var operation = await repo.EnsureAsync(NewBridgeOperation(entityId, MediaOperationStatus.Interrupted));
+
+        var closed = await repo.CloseBridgeOperationsOfFinishedJobsAsync();
+
+        Assert.Equal(0, closed);
+        Assert.Equal(MediaOperationStatus.Interrupted, (await repo.GetByIdAsync(operation.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task CloseBridgeOperationsOfFinishedJobsAsync_LeavesOtherInterruptedWorkAndRunningBridgeTasksAlone()
+    {
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
+        var entityId = Guid.NewGuid();
+        await CreateJobAsync(entityId, "Ready");
+        var otherKind = await repo.EnsureAsync(NewOperation($"scrub:{Guid.NewGuid():N}", status: MediaOperationStatus.Interrupted, entityId: entityId));
+        var runningBridge = await repo.EnsureAsync(NewBridgeOperation(entityId, MediaOperationStatus.Running));
+
+        var closed = await repo.CloseBridgeOperationsOfFinishedJobsAsync();
+
+        Assert.Equal(0, closed);
+        Assert.Equal(MediaOperationStatus.Interrupted, (await repo.GetByIdAsync(otherKind.Id))!.Status);
+        Assert.Equal(MediaOperationStatus.Running, (await repo.GetByIdAsync(runningBridge.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task CloseBridgeOperationsOfFinishedJobsAsync_JudgesByTheNewestIdentityJobOfTheEntity()
+    {
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
+        var entityId = Guid.NewGuid();
+        await CreateJobAsync(entityId, "Ready", updatedAt: DateTimeOffset.UtcNow.AddMinutes(-10));
+        await CreateJobAsync(entityId, "RetailMatched", updatedAt: DateTimeOffset.UtcNow.AddMinutes(-1));
+        var operation = await repo.EnsureAsync(NewBridgeOperation(entityId, MediaOperationStatus.Interrupted));
+
+        var closed = await repo.CloseBridgeOperationsOfFinishedJobsAsync();
+
+        Assert.Equal(0, closed);
+        Assert.Equal(MediaOperationStatus.Interrupted, (await repo.GetByIdAsync(operation.Id))!.Status);
+    }
+
+    [Fact]
     public async Task UpdateStageAsync_RevivesInterruptedOperationAsRunning()
     {
         var repo = new MediaOperationRepository(_db, new WorkSignal());
@@ -520,6 +644,48 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
             "UPDATE media_operations SET lease_expires_at = @leaseExpiresAt, heartbeat_at = @heartbeatAt WHERE id = @id;",
             new { id, leaseExpiresAt = leaseExpiresAt.ToString("O"), heartbeatAt = heartbeatAt.ToString("O") });
     }
+
+    private void BackdateUpdate(Guid id, DateTimeOffset updatedAt)
+    {
+        using var conn = _db.CreateConnection();
+        conn.Execute("UPDATE media_operations SET updated_at = @updatedAt WHERE id = @id;", new { id, updatedAt = updatedAt.ToString("O") });
+    }
+
+    private async Task CreateJobAsync(Guid entityId, string state, DateTimeOffset? updatedAt = null)
+    {
+        var job = new IdentityJob
+        {
+            Id = Guid.NewGuid(),
+            EntityId = entityId,
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Movies),
+            Pass = "Quick",
+            State = state,
+        };
+        await new IdentityJobRepository(_db).CreateAsync(job);
+        if (updatedAt is { } stamp)
+        {
+            using var conn = _db.CreateConnection();
+            conn.Execute(
+                "UPDATE identity_jobs SET updated_at = @stamp, created_at = @stamp WHERE id = @id;",
+                new { id = job.Id, stamp = stamp.ToString("O") });
+        }
+    }
+
+    private static MediaOperation NewBridgeOperation(Guid entityId, string status) => new()
+    {
+        OperationType = MediaOperationType.IdentityWikidataBridge,
+        OperationKind = MediaOperationKind.Identity,
+        EntityId = entityId,
+        EntityKind = "asset",
+        CapabilityId = CapabilityId.IdentityWikidataBridge,
+        ProviderId = "wikidata",
+        Status = status,
+        Stage = MediaOperationStage.Queued,
+        QueueName = "identity",
+        PositionKey = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        IdempotencyKey = $"identity:{entityId}:wikidata_bridge:test",
+    };
 
     private static MediaOperation NewOperation(
         string idempotencyKey,
