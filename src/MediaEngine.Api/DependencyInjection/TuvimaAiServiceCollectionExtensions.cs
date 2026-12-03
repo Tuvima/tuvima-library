@@ -3,8 +3,11 @@ using MediaEngine.AI.Features;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.LocalAi;
 using MediaEngine.Api.Services.Plugins.AiFeatures;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Diagnostics;
+using MediaEngine.Application.Enrichment;
+using MediaEngine.Application.LocalAi;
 using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Domain.Contracts;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -49,9 +52,7 @@ public static class TuvimaAiServiceCollectionExtensions
         // scheduler runs the scheduled passes (see AddTuvimaPlugins).
         services.AddSingleton<IAiFeatureSwitches, PluginAiFeatureSwitches>();
         services.AddSingleton<IVibeVocabularySource, PluginVibeVocabularySource>();
-        services.AddSingleton<VibeBatchRunner>();
-        services.AddSingleton<SeriesAlignmentRunner>();
-        services.AddSingleton<DescriptionIntelligenceRunner>();
+        services.AddTuvimaEnrichmentArea();
         services.AddSingleton(benchmarkStore);
         services.AddSingleton<IModelDownloadManager, ModelDownloadManager>();
         services.AddSingleton<IAiRuntimeStatus, AiRuntimeStatus>();

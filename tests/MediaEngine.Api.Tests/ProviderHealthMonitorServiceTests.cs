@@ -1,5 +1,6 @@
 using System.Net;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.ProviderStatus;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
