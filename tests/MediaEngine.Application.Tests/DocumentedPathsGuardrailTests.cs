@@ -150,7 +150,7 @@ public sealed class DocumentedPathsGuardrailTests
     {
         try
         {
-            var start = new ProcessStartInfo("git", "ls-files -z")
+            var start = new ProcessStartInfo("git", "ls-files -z --cached --others --exclude-standard")
             {
                 WorkingDirectory = SourceTree.Root,
                 RedirectStandardOutput = true,
