@@ -150,6 +150,16 @@ public static class TuvimaIdSignInCompleteOutcomes
     public const string ComingSoon = "coming_soon";
 }
 
+/// <summary>
+/// The stable <c>code</c> of a refusal at <c>/auth/external-session</c> that is specific to a Tuvima ID sign-in (the problem body also carries
+/// plain words in <c>detail</c> that are safe to show to the person).
+/// </summary>
+public static class TuvimaIdSignInRefusalCodes
+{
+    /// <summary>An administrator signed in to Tuvima ID without two-step (<c>tuvima_mfa</c> not true), which never opens an administrator's session (spec amendment A2).</summary>
+    public const string AdministratorNeedsTwoStep = "administrator_needs_two_step";
+}
+
 /// <summary>Whether the signing-in person's private id is already linked to a Library profile.</summary>
 public static class TuvimaIdPersonStates
 {

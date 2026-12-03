@@ -12559,6 +12559,8 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInBegi
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInCompleteOutcomes
 
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInRefusalCodes
+
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInRoutes
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStartLinkRequest

@@ -109,7 +109,7 @@ internal static class DashboardTuvimaIdSignInEndpoints
                 return Failure("Ask the owner for an invitation.", StatusCodes.Status403Forbidden);
             }
 
-            var issued = await identity.CreateExternalSessionAsync(new ExternalSessionRequest
+            var attempt = await identity.CreateTuvimaIdSessionAsync(new ExternalSessionRequest
             {
                 TransactionTicket = ticket,
                 DeviceId = DashboardAuthenticationEndpoints.EnsureDeviceCookie(context),
@@ -118,8 +118,8 @@ internal static class DashboardTuvimaIdSignInEndpoints
                 OriginalClientIngress = context.ClientIngress(),
                 OriginalClientIsHttps = context.Request.IsHttps,
             }, context.RequestAborted).ConfigureAwait(false);
-            return issued is null
-                ? Failure("Tuvima ID could not sign you in here. Use your Library sign-in.", StatusCodes.Status403Forbidden)
+            return attempt.Session is not { } issued
+                ? Failure(attempt.RefusalMessage ?? "Tuvima ID could not sign you in here. Use your Library sign-in.", StatusCodes.Status403Forbidden)
                 : await DashboardAuthenticationEndpoints.FinishSignInAsync(context, issued, returnUrl).ConfigureAwait(false);
         }).AllowAnonymous();
 

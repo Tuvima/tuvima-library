@@ -31,12 +31,20 @@ internal sealed class TuvimaIdIdTokenValidator(IHttpClientFactory httpClients, T
     /// <summary>An unknown key id re-reads the key list, but never more often than this, so a flood of bad tokens cannot flood Tuvima ID.</summary>
     private static readonly TimeSpan MinimumRefetch = TimeSpan.FromSeconds(60);
 
+    /// <summary>How long a failed read of the key list is remembered before it is tried again.</summary>
+    private static readonly TimeSpan FailureBackoff = TimeSpan.FromSeconds(60);
+
     private static readonly TimeSpan Skew = TimeSpan.FromSeconds(60);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private List<PublishedKey> _keys = [];
     private Uri? _keysFrom;
+
+    /// <summary>When the key list was last read successfully (a failed read never moves it, so held keys are not mistaken for fresh ones).</summary>
     private DateTimeOffset _fetchedAt = DateTimeOffset.MinValue;
+
+    /// <summary>After a failed read the key list is not asked for again before this time, so completions do not each re-fetch from an address that is down.</summary>
+    private DateTimeOffset _noRefetchBefore = DateTimeOffset.MinValue;
 
     private sealed record PublishedKey(string? Kid, string Kty, string? Alg, string? Use, string? Crv, string? X, string? Y, string? N, string? E);
 
@@ -111,14 +119,15 @@ internal sealed class TuvimaIdIdTokenValidator(IHttpClientFactory httpClients, T
             return TuvimaIdTokenCheck.Fail("aud");
         }
 
+        // A time claim too large to be a date at all (a signed token can still carry one) is refused, never allowed to throw.
         var now = clock.GetUtcNow();
-        if (Number(payload, "exp") is not { } exp || DateTimeOffset.FromUnixTimeSeconds(exp) + Skew <= now)
+        if (Number(payload, "exp") is not { } exp || !TryFromUnix(exp, out var expiresAt) || expiresAt <= now - Skew)
         {
             return TuvimaIdTokenCheck.Fail("exp");
         }
 
-        if ((Number(payload, "iat") is { } iat && DateTimeOffset.FromUnixTimeSeconds(iat) > now + Skew)
-            || (Number(payload, "nbf") is { } nbf && DateTimeOffset.FromUnixTimeSeconds(nbf) > now + Skew))
+        if ((Number(payload, "iat") is { } iat && (!TryFromUnix(iat, out var issuedAt) || issuedAt > now + Skew))
+            || (Number(payload, "nbf") is { } nbf && (!TryFromUnix(nbf, out var notBefore) || notBefore > now + Skew)))
         {
             return TuvimaIdTokenCheck.Fail("iat");
         }
@@ -146,6 +155,18 @@ internal sealed class TuvimaIdIdTokenValidator(IHttpClientFactory httpClients, T
             : null;
         var mfa = payload.TryGetProperty("tuvima_mfa", out var factor) && factor.ValueKind == JsonValueKind.True;
         return new TuvimaIdTokenCheck(new TuvimaIdTokenClaims(subject, name, emailMatch, mfa), null);
+    }
+
+    private static bool TryFromUnix(long seconds, out DateTimeOffset value)
+    {
+        if (seconds is < -62135596800L or > 253402300799L)
+        {
+            value = default;
+            return false;
+        }
+
+        value = DateTimeOffset.FromUnixTimeSeconds(seconds);
+        return true;
     }
 
     private static bool AudienceMatches(JsonElement payload, string clientId)
@@ -182,19 +203,23 @@ internal sealed class TuvimaIdIdTokenValidator(IHttpClientFactory httpClients, T
         try
         {
             var now = clock.GetUtcNow();
-            if (_keysFrom != keysAddress || now - _fetchedAt >= KeepKeysFor)
+            var held = _keysFrom == keysAddress;
+            if (!held || now - _fetchedAt >= KeepKeysFor)
             {
-                if (!await RefreshAsync(keysAddress, ct).ConfigureAwait(false))
+                // Within the back-off after a failed read the address is not asked again. Keys already held for this address stay in use
+                // (a refresh that fails never throws them away); with none held, the sign-in cannot be checked right now.
+                var refreshed = now >= _noRefetchBefore && await RefreshAsync(keysAddress, ct).ConfigureAwait(false);
+                if (!refreshed && !held)
                 {
                     return new KeyLookup(null, "jwks_unreachable");
                 }
             }
 
             var found = Match(kid, alg);
-            if (found is null && now - _fetchedAt >= MinimumRefetch)
+            if (found is null && clock.GetUtcNow() - _fetchedAt >= MinimumRefetch)
             {
                 // A new signing key may have been published since the list was read.
-                if (!await RefreshAsync(keysAddress, ct).ConfigureAwait(false))
+                if (clock.GetUtcNow() < _noRefetchBefore || !await RefreshAsync(keysAddress, ct).ConfigureAwait(false))
                 {
                     return new KeyLookup(null, "jwks_unreachable");
                 }
@@ -233,17 +258,16 @@ internal sealed class TuvimaIdIdTokenValidator(IHttpClientFactory httpClients, T
             var client = httpClients.CreateClient(TuvimaIdHttp.ClientName);
             using var request = new HttpRequestMessage(HttpMethod.Get, keysAddress);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
-            _fetchedAt = clock.GetUtcNow();
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Tuvima ID's signing keys could not be read ({Status}).", (int)response.StatusCode);
-                return false;
+                return Failed();
             }
 
             var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
             if (bytes.Length > MaxKeySetBytes)
             {
-                return false;
+                return Failed();
             }
 
             using var document = JsonDocument.Parse(bytes);
@@ -263,26 +287,32 @@ internal sealed class TuvimaIdIdTokenValidator(IHttpClientFactory httpClients, T
 
             _keys = keys;
             _keysFrom = keysAddress;
+            _fetchedAt = clock.GetUtcNow();
+            _noRefetchBefore = DateTimeOffset.MinValue;
             return true;
         }
         catch (HttpRequestException ex)
         {
-            _fetchedAt = clock.GetUtcNow();
             logger.LogWarning("Tuvima ID's signing keys could not be reached ({Reason}).", ex.HttpRequestError);
-            return false;
+            return Failed();
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            _fetchedAt = clock.GetUtcNow();
             logger.LogWarning("Reading Tuvima ID's signing keys timed out.");
-            return false;
+            return Failed();
         }
         catch (JsonException)
         {
-            _fetchedAt = clock.GetUtcNow();
             logger.LogWarning("Tuvima ID's signing keys were not valid JSON.");
-            return false;
+            return Failed();
         }
+    }
+
+    /// <summary>A failed read: remembered for <see cref="FailureBackoff"/>, and the keys held so far are left exactly as they were.</summary>
+    private bool Failed()
+    {
+        _noRefetchBefore = clock.GetUtcNow() + FailureBackoff;
+        return false;
     }
 
     private static bool SignatureValid(PublishedKey key, string alg, byte[] signedData, byte[] signature)

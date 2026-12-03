@@ -267,6 +267,50 @@ public sealed class TuvimaIdSignInTests : IDisposable
         AssertRefused((await SignInAsync()).Completed);
     }
 
+    [Fact]
+    public async Task AnIdTokenWhoseSignatureIsDerShapedInsteadOfFixedSize_IsRefused()
+    {
+        // JOSE wants the fixed 64-byte ES256 signature; a DER sequence is another encoding of a signature that does check out mathematically.
+        Fake.SignNextIdTokenAsDer = true;
+
+        AssertRefused((await SignInAsync()).Completed);
+    }
+
+    [Fact]
+    public async Task AnIdTokenIssuedInTheFuture_IsRefused()
+    {
+        Fake.ShapeNextIdToken = (_, payload) => payload["iat"] = _world.Clock.GetUtcNow().AddMinutes(10).ToUnixTimeSeconds();
+
+        AssertRefused((await SignInAsync()).Completed);
+    }
+
+    [Fact]
+    public async Task AnIdTokenNotValidYet_IsRefused()
+    {
+        Fake.ShapeNextIdToken = (_, payload) => payload["nbf"] = _world.Clock.GetUtcNow().AddMinutes(10).ToUnixTimeSeconds();
+
+        AssertRefused((await SignInAsync()).Completed);
+    }
+
+    [Theory]
+    [InlineData("exp")]
+    [InlineData("iat")]
+    [InlineData("nbf")]
+    public async Task AnIdTokenWithATimeTooLargeToBeADate_IsRefused_AndNeverThrows(string claim)
+    {
+        Fake.ShapeNextIdToken = (_, payload) => payload[claim] = long.MaxValue;
+
+        AssertRefused((await SignInAsync()).Completed);
+    }
+
+    [Fact]
+    public async Task AnIdTokenWithAHugeNegativeExpiry_IsRefused()
+    {
+        Fake.ShapeNextIdToken = (_, payload) => payload["exp"] = long.MinValue;
+
+        AssertRefused((await SignInAsync()).Completed);
+    }
+
     private static void AssertRefused(TuvimaIdSignInCompletion completed)
     {
         Assert.Equal(TuvimaIdSignInCompleteOutcomes.InvalidToken, completed.Outcome);
@@ -302,7 +346,66 @@ public sealed class TuvimaIdSignInTests : IDisposable
         Assert.Null(completed.Verified);
     }
 
+    [Fact]
+    public async Task AFailedReadOfTheSigningKeys_IsRememberedForAMinute_SoCompletionsDoNotEachAskAgain()
+    {
+        Fake.JwksDown = true;
+
+        var first = await SignInAsync();
+        var second = await SignInAsync();
+
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Unreachable, first.Completed.Outcome);
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Unreachable, second.Completed.Outcome);
+        Assert.Equal(1, Fake.JwksRequestCount);
+
+        Fake.JwksDown = false;
+        _world.Clock.Advance(TimeSpan.FromSeconds(61));
+        var later = await SignInAsync();
+
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, later.Completed.Outcome);
+        Assert.Equal(2, Fake.JwksRequestCount);
+    }
+
+    [Fact]
+    public async Task WhenAnHourOldListOfSigningKeysCannotBeRefreshed_TheKeysAlreadyHeldAreStillUsed()
+    {
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, (await SignInAsync()).Completed.Outcome);
+        Fake.JwksDownAfterFirstRead = true;
+        _world.Clock.Advance(TimeSpan.FromMinutes(61));
+
+        var stale = await SignInAsync();
+        var again = await SignInAsync();
+
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, stale.Completed.Outcome);
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, again.Completed.Outcome);
+        Assert.Equal(2, Fake.JwksRequestCount);
+    }
+
     // ---- state ---------------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task AFloodOfStartedSignIns_StaysBounded_AndLetsTheOldestGoFirst()
+    {
+        var first = await BeginLinkedAsync();
+        var firstCallback = Fake.CompleteBrowserSignIn(new Uri(first.AuthorizationUrl!), new FakeTuvimaId.FakePerson("p1", Email));
+        BeginTuvimaIdSignInResponse last = first;
+        for (var i = 0; i < 205; i++)
+        {
+            _world.Clock.Advance(TimeSpan.FromSeconds(1));
+            last = await _world.SignIn.BeginAsync(Start());
+            Assert.Equal(TuvimaIdSignInBeginOutcomes.Started, last.Outcome);
+        }
+
+        var lastCallback = Fake.CompleteBrowserSignIn(new Uri(last.AuthorizationUrl!), new FakeTuvimaId.FakePerson("p1", Email));
+        var oldest = System.Web.HttpUtility.ParseQueryString(firstCallback.Query);
+        var newest = System.Web.HttpUtility.ParseQueryString(lastCallback.Query);
+
+        var dropped = await _world.SignIn.CompleteAsync(oldest["state"]!, oldest["code"], null, first.BrowserBinding!);
+        var kept = await _world.SignIn.CompleteAsync(newest["state"]!, newest["code"], null, last.BrowserBinding!);
+
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.StateInvalid, dropped.Outcome);
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, kept.Outcome);
+    }
 
     [Fact]
     public async Task AStateThatWasAlreadyUsed_IsRefused_AndNoSecondCodeIsExchanged()
@@ -398,7 +501,7 @@ public sealed class TuvimaIdSignInTests : IDisposable
         Assert.Equal(0, spy.Count);
         Assert.Equal(TuvimaIdSignInBeginOutcomes.NotLinked, begun.Outcome);
         Assert.Equal(TuvimaIdSignInCompleteOutcomes.StateInvalid, completed.Outcome);
-        Assert.False(await world.SignIn.AcceptsIdentityAsync("tuvima_id", FakeTuvimaId.Issuer.AbsoluteUri));
+        Assert.False(await world.SignIn.AcceptsIdentityAsync("tuvima_id", FakeTuvimaId.Issuer.AbsoluteUri, verifiedByEngine: true));
     }
 
     [Fact]
@@ -421,9 +524,17 @@ public sealed class TuvimaIdSignInTests : IDisposable
     {
         await _world.LinkAsync();
 
-        Assert.True(await _world.SignIn.AcceptsIdentityAsync("tuvima_id", FakeTuvimaId.Issuer.AbsoluteUri));
-        Assert.False(await _world.SignIn.AcceptsIdentityAsync("tuvima_id", "https://id.evil.test/"));
-        Assert.False(await _world.SignIn.AcceptsIdentityAsync("oidc", FakeTuvimaId.Issuer.AbsoluteUri));
+        Assert.True(await _world.SignIn.AcceptsIdentityAsync("tuvima_id", FakeTuvimaId.Issuer.AbsoluteUri, verifiedByEngine: true));
+        Assert.False(await _world.SignIn.AcceptsIdentityAsync("tuvima_id", "https://id.evil.test/", verifiedByEngine: true));
+        Assert.False(await _world.SignIn.AcceptsIdentityAsync("oidc", FakeTuvimaId.Issuer.AbsoluteUri, verifiedByEngine: true));
+    }
+
+    [Fact]
+    public async Task AnIdentityTheEngineDidNotVerifyItself_IsNeverTakenAsTuvimaIds_WhateverItsProviderIsCalled()
+    {
+        await _world.LinkAsync();
+
+        Assert.False(await _world.SignIn.AcceptsIdentityAsync("tuvima_id", FakeTuvimaId.Issuer.AbsoluteUri, verifiedByEngine: false));
     }
 
     [Fact]

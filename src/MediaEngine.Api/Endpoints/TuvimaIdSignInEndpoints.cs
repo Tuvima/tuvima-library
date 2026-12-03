@@ -64,6 +64,7 @@ internal static class TuvimaIdSignInEndpoints
                 [FromServices] ITuvimaIdSignInService signIn,
                 [FromServices] IAccountExternalLoginService externalLogins,
                 [FromServices] ExternalIdentityTransactionService transactions,
+                ILogger<TuvimaIdSignInService> logger,
                 CancellationToken ct) =>
             {
                 var completion = await signIn.CompleteAsync(request.State, request.Code, request.Error, request.BrowserBinding, ct).ConfigureAwait(false);
@@ -100,7 +101,8 @@ internal static class TuvimaIdSignInEndpoints
                 catch (ArgumentException)
                 {
                     // The existing sign-in pipeline records only https issuers; one that is not (Tuvima ID run on this computer over http) cannot
-                    // be used, and the person is told so in a typed answer rather than an error page.
+                    // be used, and the person is told so in a typed answer rather than an error page. Logged without the person's id or email.
+                    logger.LogWarning("A verified Tuvima ID sign-in could not be recorded: the pipeline refused the identity's shape (for example an issuer that is not https).");
                     return Results.Ok(new CompleteTuvimaIdSignInResponse
                     {
                         Outcome = TuvimaIdSignInCompleteOutcomes.InvalidToken,
@@ -109,7 +111,14 @@ internal static class TuvimaIdSignInEndpoints
                 }
                 catch (UnauthorizedAccessException)
                 {
-                    return Results.Unauthorized();
+                    // A link that no longer has its signed-in session. A typed answer (not a bare 401) so the Dashboard says what happened
+                    // instead of "could not reach its Engine".
+                    logger.LogWarning("A Tuvima ID link sign-in came back without the live account session that started it.");
+                    return Results.Ok(new CompleteTuvimaIdSignInResponse
+                    {
+                        Outcome = TuvimaIdSignInCompleteOutcomes.StateInvalid,
+                        Message = "Your sign-in expired. Start again.",
+                    });
                 }
             })
             .WithName("CompleteTuvimaIdSignIn")
