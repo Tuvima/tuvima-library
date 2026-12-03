@@ -12,6 +12,10 @@ public interface IRunningProcessControl
     /// <summary>The facts of the process with this id, or null when no such process is running.</summary>
     RunningProcessFacts? Find(int processId);
 
-    /// <summary>Ends the process and what it started, and waits a short while for it to be gone. True when it is gone.</summary>
-    bool Stop(int processId);
+    /// <summary>
+    /// Ends the process and what it started, and waits a short while for it to be gone. The process is read again first and ended only if it
+    /// still is the one in <paramref name="verified"/> (so an id handed to another program in between is never ended). True when it is gone,
+    /// false when it could not be ended.
+    /// </summary>
+    bool Stop(int processId, RunningProcessFacts verified);
 }

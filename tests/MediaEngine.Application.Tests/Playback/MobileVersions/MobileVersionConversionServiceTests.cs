@@ -894,15 +894,101 @@ public sealed class MobileVersionConversionServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ALeftoverThatCannotBeEnded_KeepsItsNote_SoTheNextStartTriesAgain()
+    public async Task ALeftoverThatCannotBeEnded_KeepsItsNote_AndItsCopyIsNotStartedWhileItRuns()
     {
-        var (_, folder) = await InterruptedFilmWithNotedProcessAsync(4242, LeftoverStart, "/tools/ffmpeg");
+        var (assetId, folder) = await InterruptedFilmWithNotedProcessAsync(4242, LeftoverStart, "/tools/ffmpeg");
+        Measured();
         _processes.Running[4242] = new RunningProcessFacts(LeftoverStart, "/tools/ffmpeg");
         _processes.RefuseToStop = true;
+        var service = Service();
+
+        await service.RecoverAsync(CancellationToken.None);
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        Assert.True(File.Exists(Path.Combine(folder, "encoder-process.txt")));
+        Assert.Equal(0, _ffmpeg.RunCount);
+        Assert.NotEqual(MediaVersionStates.Ready, (await _versions.GetAsync(assetId, "mobile"))!.State);
+        Assert.NotEmpty(Directory.GetFiles(folder, "*.tmp")); // the folder is not touched while the other tool may still write to it
+    }
+
+    [Fact]
+    public async Task ACopyHeldBecauseOfALeftover_IsMadeAsSoonAsTheLeftoverIsGone()
+    {
+        var (assetId, folder) = await InterruptedFilmWithNotedProcessAsync(4242, LeftoverStart, "/tools/ffmpeg");
+        Measured();
+        _processes.Running[4242] = new RunningProcessFacts(LeftoverStart, "/tools/ffmpeg");
+        _processes.RefuseToStop = true;
+        var service = Service();
+        await service.RecoverAsync(CancellationToken.None);
+        await service.TickAsync(CancellationToken.None);
+        Assert.Equal(0, _ffmpeg.RunCount);
+
+        _processes.Running.Remove(4242); // the leftover ended on its own
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        Assert.Equal(MediaVersionStates.Ready, (await _versions.GetAsync(assetId, "mobile"))!.State);
+        Assert.False(Directory.Exists(folder));
+    }
+
+    [Fact]
+    public async Task OneFolderWhoseLeftoverCannotBeChecked_DoesNotStopTheOthersFromBeingRecovered()
+    {
+        var (_, brokenFolder) = await InterruptedFilmWithNotedProcessAsync(4242, LeftoverStart, "/tools/ffmpeg");
+        var (_, goodFolder) = await InterruptedFilmWithNotedProcessAsync(5252, LeftoverStart, "/tools/ffmpeg");
+        _processes.Running[4242] = new RunningProcessFacts(LeftoverStart, "/tools/ffmpeg");
+        _processes.Running[5252] = new RunningProcessFacts(LeftoverStart, "/tools/ffmpeg");
+        _processes.ThrowFor = 4242;
 
         await Service().RecoverAsync(CancellationToken.None);
 
-        Assert.True(File.Exists(Path.Combine(folder, "encoder-process.txt")));
+        Assert.Equal([5252], _processes.Stopped);
+        Assert.True(File.Exists(Path.Combine(brokenFolder, "encoder-process.txt")));
+        Assert.False(File.Exists(Path.Combine(goodFolder, "encoder-process.txt")));
+    }
+
+    [Fact]
+    public async Task WhenAPieceFails_NoNoteOfTheVideoToolProcessIsLeftBehind()
+    {
+        var film = SeedFilm(seconds: 100);
+        Measured();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting));
+        _ffmpeg.ReportedStart = new BackgroundProcessStart(777, LeftoverStart, "/tools/ffmpeg");
+        _ffmpeg.FailPieces = true;
+
+        var service = Service();
+        await service.TickAsync(CancellationToken.None);
+        await service.WhenIdleAsync();
+
+        Assert.NotEqual(MediaVersionStates.Ready, (await _versions.GetAsync(film.AssetId, "mobile"))!.State);
+        Assert.Empty(Directory.GetFiles(_root, "encoder-process.txt", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task WhenTheEngineStopsMidPiece_TheNoteOfTheVideoToolProcessIsRemoved_AndTheFinishedPiecesStay()
+    {
+        var film = SeedFilm(seconds: 100);
+        Measured();
+        await _versions.UpsertAsync(Row(film.AssetId, MediaVersionLabels.Mobile, MediaVersionStates.Waiting));
+        _ffmpeg.ReportedStart = new BackgroundProcessStart(777, LeftoverStart, "/tools/ffmpeg");
+        using var stopping = new CancellationTokenSource();
+        _ffmpeg.OnPiece = start =>
+        {
+            if (start == 40)
+            {
+                stopping.Cancel();
+                throw new OperationCanceledException(stopping.Token);
+            }
+        };
+
+        var service = Service();
+        await service.TickAsync(stopping.Token);
+        await service.WhenIdleAsync();
+
+        var folder = Path.Combine(_root, ".data", "mobile-version-pieces", film.AssetId.ToString("N"), "mobile");
+        Assert.True(Directory.Exists(folder));
+        Assert.False(File.Exists(Path.Combine(folder, "encoder-process.txt")));
     }
 
     [Fact]
@@ -1082,10 +1168,7 @@ public sealed class MobileVersionConversionServiceTests : IDisposable
         }
     }
 
-    /// <summary>
-    /// The video tool as a spy: it knows how long each file is, writes the part, joined and subtitle files the real tool would, notes the start
-    /// second of every piece, and lets a test act while a piece is being made.
-    /// </summary>
+    /// <summary>Stands in for the system's process list: what is running, and what was ended.</summary>
     private sealed class SpyProcesses : IRunningProcessControl
     {
         public Dictionary<int, RunningProcessFacts> Running { get; } = [];
@@ -1094,9 +1177,13 @@ public sealed class MobileVersionConversionServiceTests : IDisposable
 
         public bool RefuseToStop { get; set; }
 
-        public RunningProcessFacts? Find(int processId) => Running.GetValueOrDefault(processId);
+        /// <summary>When set, looking at this process id fails, like a system call that throws.</summary>
+        public int? ThrowFor { get; set; }
 
-        public bool Stop(int processId)
+        public RunningProcessFacts? Find(int processId) =>
+            processId == ThrowFor ? throw new InvalidOperationException("The system refused.") : Running.GetValueOrDefault(processId);
+
+        public bool Stop(int processId, RunningProcessFacts verified)
         {
             if (RefuseToStop)
             {
@@ -1109,6 +1196,10 @@ public sealed class MobileVersionConversionServiceTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// The video tool as a spy: it knows how long each file is, writes the part, joined and subtitle files the real tool would, notes the start
+    /// second of every piece, and lets a test act while a piece is being made.
+    /// </summary>
     private sealed class ScriptedFfmpeg : IFFmpegService
     {
         private static readonly Regex PieceStart = new(@"-ss (?<start>\S+) -t (?<length>\S+) -i ""(?<input>[^""]+)""", RegexOptions.Compiled);

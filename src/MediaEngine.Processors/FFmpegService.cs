@@ -445,7 +445,28 @@ public sealed class FFmpegService : IFFmpegService
             WindowsKillOnCloseJob.TryAdd(process);
         }
 
-        ReportStart(process, started);
+        try
+        {
+            ReportStart(process, started);
+        }
+        catch (Exception)
+        {
+            // The caller's note of the process failed: it must not be left running with nobody keeping track of it.
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // It finished on its own between the check and the kill.
+            }
+
+            throw;
+        }
+
         if (priority is { } wanted)
         {
             try
