@@ -1,6 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Contracts.Maintenance;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Constants;

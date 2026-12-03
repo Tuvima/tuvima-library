@@ -344,7 +344,7 @@ public sealed class CloudBackupSealerTests
     public void SealerIsRegisteredWithTheBackupServices()
     {
         var services = new ServiceCollection();
-        MediaEngine.Application.DependencyInjection.TuvimaBackupAreaServiceCollectionExtensions.AddTuvimaBackupAreaServices(services);
+        MediaEngine.Application.DependencyInjection.TuvimaBackupsAreaServiceCollectionExtensions.AddTuvimaBackupsArea(services);
 
         Assert.Contains(services, d => d.ServiceType == typeof(ICloudBackupSealer) && d.ImplementationType == typeof(CloudBackupSealer));
     }

@@ -1,6 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Domain.Authorization;
 using Microsoft.AspNetCore.Builder;

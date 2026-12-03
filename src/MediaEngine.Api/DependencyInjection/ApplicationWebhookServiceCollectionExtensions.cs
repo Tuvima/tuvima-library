@@ -1,4 +1,6 @@
 using MediaEngine.Api.Services.Webhooks;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Webhooks;
 using MediaEngine.Storage;
 
 namespace MediaEngine.Api.DependencyInjection;
@@ -8,9 +10,7 @@ public static class ApplicationWebhookServiceCollectionExtensions
     public static IServiceCollection AddApplicationWebhooks(this IServiceCollection services)
     {
         services.AddSingleton<ApplicationWebhookRepository>();
-        services.AddSingleton<IWebhookDnsResolver, WebhookDnsResolver>();
-        services.AddSingleton<WebhookDestinationPolicy>();
-        services.AddSingleton<IWebhookTransport, WebhookTransport>();
+        services.AddTuvimaWebhooksArea();
         services.AddScoped<ApplicationWebhookService>();
         services.AddScoped<ApplicationWebhookTestSender>();
         services.AddScoped<ApplicationWebhookDispatcher>();

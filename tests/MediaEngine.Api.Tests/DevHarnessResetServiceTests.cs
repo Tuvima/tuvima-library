@@ -1,6 +1,7 @@
 using System.Reflection;
 using MediaEngine.Api.DevSupport;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Storage;
