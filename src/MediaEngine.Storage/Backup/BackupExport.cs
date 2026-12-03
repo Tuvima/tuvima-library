@@ -147,6 +147,10 @@ public sealed record BackupTitle(
 /// Portable values that could not be read with this computer's key (for example the key is gone), so they were kept as
 /// they are and only work on this computer.
 /// </param>
+/// <param name="KeptFixRows">Kept fixes written to <c>data/fixes.json</c> (backup and restore spec D21).</param>
+/// <param name="KeptFixesLeftOut">
+/// Fixes left out because the file is in a Vault library, or its target has no id to name it by (never named by a catalogue row id).
+/// </param>
 public sealed record BackupExportContents(
     BackupScope Scope,
     int ConfigurationTables,
@@ -159,18 +163,25 @@ public sealed record BackupExportContents(
     int DroppedRows,
     int CorrectionRows = 0,
     int PortableValuesKeptMachineBound = 0,
-    int WithheldRows = 0);
+    int WithheldRows = 0,
+    int KeptFixRows = 0,
+    int KeptFixesLeftOut = 0);
 
 /// <summary>
 /// An export of configuration and personal state, with personal state keyed by recognition data.
 /// <see cref="Choices"/> hold a person's own choices on catalogue rows: each table's first column is <c>ref</c>, a
 /// title reference to the row itself, followed by the choice columns (their kind is <see cref="BackupDataKind.Catalogue"/>).
 /// <see cref="Corrections"/> hold rows a person made on catalogue tables, written like personal rows (every kept column,
-/// catalogue references as title references).
+/// catalogue references as title references). <see cref="KeptFixes"/> hold the structural fixes a person made, each pinned to a file
+/// by its fingerprint and naming its target by canonical id (see <see cref="KeptFix"/>); they are not table rows and refer to no title.
 /// </summary>
 public sealed record BackupExport(
     IReadOnlyList<BackupExportTable> Tables,
     IReadOnlyList<BackupExportTable> Choices,
     IReadOnlyList<BackupTitle> Titles,
     BackupExportContents Contents,
-    IReadOnlyList<BackupExportTable> Corrections);
+    IReadOnlyList<BackupExportTable> Corrections)
+{
+    /// <summary>The kept fixes (backup and restore spec D21, D22); empty when a backup holds none.</summary>
+    public IReadOnlyList<KeptFix> KeptFixes { get; init; } = [];
+}

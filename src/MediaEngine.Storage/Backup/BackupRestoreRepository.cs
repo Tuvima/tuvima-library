@@ -12,6 +12,7 @@ namespace MediaEngine.Storage.Backup;
 /// <param name="PortableValuesRestored">Machine-protected values that were protected again with this computer's key.</param>
 /// <param name="PortableValuesSkipped">Machine-protected values the backup could not make readable; they were written as they were and work only on the computer that made the backup.</param>
 /// <param name="RowsDropped">Rows left out because they point at something this data store does not have, or had nothing to attach to.</param>
+/// <param name="KeptFixesStored">Kept fixes (a locked match, a Series placement, episode coverage, a moved edition) stored against their file's fingerprint, to be applied when the file is identified.</param>
 public sealed record BackupRestoreResult(
     Guid RestoreId,
     int AppliedRows,
@@ -19,7 +20,8 @@ public sealed record BackupRestoreResult(
     int ConfigurationTables,
     int PortableValuesRestored,
     int PortableValuesSkipped,
-    int RowsDropped);
+    int RowsDropped,
+    int KeptFixesStored = 0);
 
 /// <summary>
 /// Puts an export (<see cref="BackupExport"/>) into the current data store: settings straight back into their tables, and every row
@@ -201,6 +203,9 @@ public sealed class BackupRestoreRepository
             InsertWaitingRow(connection, transaction, entry, titles, restoreId, createdAt);
         }
 
+        // Structural fixes name no title and no row: each waits in its own table, keyed by the file's fingerprint (D21, D22).
+        var keptFixesStored = KeptFixRepository.Store(connection, transaction, export.KeptFixes, now);
+
         dropped += RemoveRowsWithMissingParents(connection, transaction);
 
         var waitingRows = waiting.Count + carriedOver;
@@ -219,7 +224,8 @@ public sealed class BackupRestoreRepository
             configurationTables,
             portableRestored,
             portableSkipped,
-            dropped);
+            dropped,
+            keptFixesStored);
     }
 
     // ---------------------------------------------------------------------------------------------------------

@@ -27,6 +27,9 @@ public sealed class AccountSecurityRenderTests : AsyncBunitContext
         Services.AddScoped<IItsYouConfirmer>(_ => new ConfirmedActionRunnerTests.SpyConfirmer(confirmed: false));
         Services.AddScoped<ConfirmedActionRunner>();
         Services.AddSingleton<IReadOnlyList<RegisteredExternalAuthProvider>>([]);
+        Services.AddScoped<MediaEngine.Web.Services.Theming.DeviceContextService>();
+        Services.AddScoped<MediaEngine.Web.Services.Settings.TuvimaIdLinkState>();
+        Services.AddScoped<MediaEngine.Web.Services.Integration.IAdministratorSurfaceAccessService, MediaEngine.Web.Services.Integration.AdministratorSurfaceAccessService>();
         Render<AppPopoverHost>();
     }
 
@@ -40,6 +43,35 @@ public sealed class AccountSecurityRenderTests : AsyncBunitContext
             cut.FindAll(".app-skeleton").Select(element => element.GetAttribute("style")));
         pending.SetResult(new HttpResponseMessage(HttpStatusCode.NotFound));
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".app-skeleton")));
+    }
+
+    [Fact]
+    public void AccountSecurity_ForAnAdministrator_ShowsTheTuvimaIdCard()
+    {
+        SetAuthority(administrator: true);
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-tuvima-id-view]")));
+        Assert.Contains("Tuvima ID", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AccountSecurity_ForAnyoneWhoIsNotAnAdministrator_ShowsNoTraceOfTuvimaId()
+    {
+        SetAuthority(administrator: false);
+        var cut = Render<SecuritySettingsPage>();
+
+        cut.WaitForElement("[data-nav-row='extra-protection']");
+        Assert.Empty(cut.FindAll("[data-tuvima-id-view]"));
+        Assert.DoesNotContain("Tuvima ID", cut.Markup, StringComparison.Ordinal);
+    }
+
+    private void SetAuthority(bool administrator)
+    {
+        var account = Guid.NewGuid();
+        var profile = Guid.NewGuid();
+        Services.GetRequiredService<DashboardSessionAccessor>().Set("session", account, profile, Guid.NewGuid(),
+            new DashboardAuthorityResponse(account, profile, true, true, 1, 1, administrator, administrator, null, 1, [], [], []));
     }
 
     /// <summary>An Engine client that answers every call with nothing, for components that only need it to exist.</summary>

@@ -98,6 +98,7 @@ public static partial class BackupTableClassification
         Config("folder_first_checks", "The first check of each newly added folder: a pause waiting for an administrator's choice, and which folders have already passed, so a restore neither releases a paused folder nor starts the check again."),
         Config("backup_restores", "Which backups were restored and when, with counts of what was put back and what is still waiting."),
         Config("waiting_personal_state", "State from a restored backup that is still waiting for its title, kept with the time it started waiting, so a backup taken before it attaches does not lose it or restart its waiting period."),
+        Config("kept_fixes", "Fixes a person made that a rescan cannot work out again (a locked or rejected match, a locked Series placement, which episodes a file covers, an edition moved to another title), kept against the file's fingerprint with the target named by canonical id, never by a row id. A backup writes them as one list (data/fixes.json) from the places they are made, and carries on the ones a restore brought in whose file has not returned."),
 
         // ---------------------------------------------------------------------------------------------------------
         // Personal state: a person's own state tied to a title. Kept, re-attached by recognition data after a rescan.
@@ -126,13 +127,13 @@ public static partial class BackupTableClassification
         // ---------------------------------------------------------------------------------------------------------
         // Catalogue: anything a rescan rebuilds. Not kept, except a person's own choices and corrections on its rows.
         // ---------------------------------------------------------------------------------------------------------
-        Catalogue("works", "Titles; rebuilt by a rescan, but display changes a person typed are kept. Matching and placement choices (locked or rejected matches, a locked series placement) are left to the rescan.", choices: ["display_overrides_json"]),
-        Catalogue("editions", "Editions of a title; rebuilt by a rescan."),
+        Catalogue("works", "Titles; rebuilt by a rescan, but display changes a person typed are kept. Matching and placement choices (a locked or rejected match, a locked series placement) are kept as fixes against the file's fingerprint (kept_fixes, data/fixes.json), not as rows.", choices: ["display_overrides_json"]),
+        Catalogue("editions", "Editions of a title; rebuilt by a rescan, except an edition a person moved to another title, which is kept as a fix against the file's fingerprint (kept_fixes, data/fixes.json)."),
         Catalogue("live_tv_guide_entries", "The Live TV guide window; rebuilt from the tuner and the guide file on the next refresh."),
         Catalogue("media_assets", "The files themselves; rebuilt by a rescan."),
         Catalogue("media_versions", "The smaller copies made beside a film (Mobile and High); the files live beside the film and a rescan finds them by name, so these rows are rebuilt."),
         Catalogue("media_asset_chapters", "Chapters read from a file."),
-        Catalogue("media_asset_coverage", "Which part of a work a file covers; rebuilt by a rescan, including coverage a person set by hand (moves are left to the rescan)."),
+        Catalogue("media_asset_coverage", "Which part of a work a file covers; rebuilt by a rescan, except coverage a person set by hand, which is kept as a fix against the file's fingerprint (kept_fixes, data/fixes.json)."),
         Catalogue("media_artwork_writeback", "Artwork write-back state for files."),
         Catalogue("media_inspection_holds", "Inspection holds on files."),
         Catalogue("playback_inspection_cache", "Cached file inspection results."),
@@ -266,7 +267,7 @@ public static partial class BackupTableClassification
         Transient("plugin_lore_entities", "Lore entities found by plugins."),
         Transient("plugin_lore_relationships", "Lore relationships found by plugins."),
         Transient("media_editor_commits", "Editor save records, kept for repeat requests."),
-        Transient("media_editor_commit_items", "Items of editor save records."),
+        Transient("media_editor_commit_items", "Items of editor save records; the latest move of each file is kept as a fix (kept_fixes, data/fixes.json)."),
         Transient("media_editor_commit_artwork", "Artwork of editor save records."),
         Transient("media_editor_edition_artwork_commits", "Edition artwork save records."),
         Transient("media_editor_preferred_artwork_commits", "Preferred artwork save records."),
@@ -326,6 +327,13 @@ public static partial class BackupTableClassification
     /// for a table that does not exist only if the table is named here.
     /// </summary>
     public static IReadOnlySet<string> RegisteredAhead { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Tables a backup does not write as a table file of their own: they have a dedicated archive entry. <c>kept_fixes</c> is written as
+    /// <c>data/fixes.json</c>, read from the places a fix is made (<c>works</c>, <c>media_asset_coverage</c>, the editor's save record)
+    /// together with the rows still waiting for their file, and put back by the restore into <c>kept_fixes</c>.
+    /// </summary>
+    public static IReadOnlySet<string> WrittenAsOwnEntry { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "kept_fixes" };
 
     /// <summary>Every rule, by table name (case-insensitive).</summary>
     public static IReadOnlyDictionary<string, BackupTableRule> Rules { get; } = BuildRules();

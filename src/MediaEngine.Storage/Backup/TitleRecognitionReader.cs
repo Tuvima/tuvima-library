@@ -390,6 +390,20 @@ internal sealed class TitleRecognitionReader
         return ids;
     }
 
+    /// <summary>
+    /// The external ids of a work (its Wikidata id first, then its bridge ids), or null when the work is gone. Used by the kept fixes,
+    /// which name a title by id alone, never by name.
+    /// </summary>
+    internal Dictionary<string, string>? ReadIdsOfWork(byte[] workId)
+    {
+        var rows = Query("SELECT wikidata_qid FROM works WHERE id = $id", ("$id", workId));
+        return rows.Count == 0 ? null : ReadWorkIds(workId, Text(rows[0][0]));
+    }
+
+    /// <summary>The external ids of a Series or other collection (its Wikidata id), or null when it is gone.</summary>
+    internal Dictionary<string, string>? ReadIdsOfCollection(byte[] collectionId) =>
+        ReadCollection(collectionId)?.Ids is { } ids ? new Dictionary<string, string>(ids, StringComparer.Ordinal) : null;
+
     private BackupTitle? ReadCollection(byte[] id)
     {
         var rows = Query(
@@ -545,7 +559,7 @@ internal sealed class TitleRecognitionReader
     private bool Exists(string table, byte[] id) =>
         Query($"SELECT 1 FROM \"{table}\" WHERE id = $id LIMIT 1", ("$id", id)).Count > 0;
 
-    private List<object?[]> Query(string sql, params (string Name, object Value)[] parameters)
+    internal List<object?[]> Query(string sql, params (string Name, object Value)[] parameters)
     {
         using var command = _connection.CreateCommand();
         command.Transaction = _transaction;
@@ -579,24 +593,24 @@ internal sealed class TitleRecognitionReader
             .Take(FileHashCap)
             .ToList();
 
-    private static string? Text(object? value) => value switch
+    internal static string? Text(object? value) => value switch
     {
         null => null,
         string text => text,
         _ => Convert.ToString(value, CultureInfo.InvariantCulture),
     };
 
-    private static double? Real(object? value) => value switch
+    internal static double? Real(object? value) => value switch
     {
         double real => real,
         long integer => integer,
         _ => null,
     };
 
-    private static int? Int(object? value) =>
+    internal static int? Int(object? value) =>
         value is long integer && integer is >= int.MinValue and <= int.MaxValue ? (int)integer : null;
 
-    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+    internal static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static int? ParseYear(string? value)
     {
