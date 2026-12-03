@@ -53,6 +53,10 @@ public sealed class MobileVersionConversionService(
 
     private readonly ConcurrentDictionary<string, RunningJob> _running = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _retryNotBefore = new();
+
+    // Versions whose video tool process from an earlier Engine could not be ended: nothing is started for them (so two conversions never share a
+    // folder) until the next look finds the leftover gone. Value is the pieces folder.
+    private readonly ConcurrentDictionary<string, string> _held = new();
     private DateTimeOffset _lastMeasurementRequest = DateTimeOffset.MinValue;
 
     /// <summary>How long a piece is. A multiple of the keyframe beat, shortened in tests.</summary>
@@ -161,7 +165,16 @@ public sealed class MobileVersionConversionService(
             foreach (var labelFolder in Directory.EnumerateDirectories(assetFolder))
             {
                 ct.ThrowIfCancellationRequested();
-                StopLeftoverProcess(labelFolder);
+                if (!TryClearLeftover(labelFolder))
+                {
+                    if (Guid.TryParseExact(Path.GetFileName(assetFolder), "N", out var heldAsset))
+                    {
+                        _held[KeyOf(heldAsset, Path.GetFileName(labelFolder))] = labelFolder;
+                    }
+
+                    continue;
+                }
+
                 var keep = Guid.TryParseExact(Path.GetFileName(assetFolder), "N", out var assetId)
                     && await versions.GetAsync(assetId, Path.GetFileName(labelFolder), ct).ConfigureAwait(false)
                         is { State: MediaVersionStates.Waiting or MediaVersionStates.Preparing };
@@ -189,12 +202,12 @@ public sealed class MobileVersionConversionService(
     /// Ends the video tool process an earlier Engine left running for this folder, but only when it is verifiably the same one: the process id, the
     /// start time and the program file all match what was noted when it started. Anything else under that id is left alone.
     /// </summary>
-    private void StopLeftoverProcess(string folder)
+    private bool StopLeftoverProcess(string folder)
     {
         var noted = ConversionProcessMarker.Read(folder);
         if (noted is null)
         {
-            return;
+            return true;
         }
 
         var running = processes.Find(noted.ProcessId);
@@ -202,17 +215,34 @@ public sealed class MobileVersionConversionService(
         {
             // Gone, or the id now belongs to another program: nothing to end.
             ConversionProcessMarker.Delete(folder);
-            return;
+            return true;
         }
 
-        if (processes.Stop(noted.ProcessId))
+        if (processes.Stop(noted.ProcessId, running))
         {
             logger.LogInformation("Ended the video tool process {ProcessId} that an earlier Engine left running for {Folder}", noted.ProcessId, folder);
             ConversionProcessMarker.Delete(folder);
+            return true;
         }
-        else
+
+        logger.LogWarning("The video tool process {ProcessId} that an earlier Engine left running for {Folder} could not be ended; that copy waits until it is gone", noted.ProcessId, folder);
+        return false;
+    }
+
+    /// <summary>
+    /// <see cref="StopLeftoverProcess"/> for one folder that never throws, so one folder cannot stop the others from being looked at. False means the
+    /// leftover may still be running (it could not be ended or could not be checked), and the folder must not be used.
+    /// </summary>
+    private bool TryClearLeftover(string folder)
+    {
+        try
         {
-            logger.LogWarning("The video tool process {ProcessId} that an earlier Engine left running for {Folder} could not be ended", noted.ProcessId, folder);
+            return StopLeftoverProcess(folder);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not check for a video tool process left running in {Folder}; that copy waits", folder);
+            return false;
         }
     }
 
@@ -298,6 +328,21 @@ public sealed class MobileVersionConversionService(
             if (_running.ContainsKey(key) || (_retryNotBefore.TryGetValue(key, out var notBefore) && now < notBefore))
             {
                 continue;
+            }
+
+            if (_held.TryGetValue(key, out var heldFolder))
+            {
+                // An earlier Engine's video tool was still running here at the last look: try again, and start nothing until it is gone.
+                if (!TryClearLeftover(heldFolder))
+                {
+                    continue;
+                }
+
+                _held.TryRemove(key, out _);
+                foreach (var half in Directory.Exists(heldFolder) ? Directory.EnumerateFiles(heldFolder, "*" + PieceTemporarySuffix) : [])
+                {
+                    TryDelete(half);
+                }
             }
 
             var label = row.Label == MediaVersionLabels.High ? VersionLabel.High : VersionLabel.Mobile;
