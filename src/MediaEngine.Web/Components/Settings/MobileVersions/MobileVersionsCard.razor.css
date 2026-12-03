@@ -1,0 +1,4 @@
+/* Mobile versions, the shared card (mock screen 3 part 3 and screen 9). */
+.mv-card__saved {
+    min-height: 0;
+}

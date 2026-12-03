@@ -4,6 +4,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Application.Artwork;
 using MediaEngine.Application.Details;
 using MediaEngine.Application.Playback;
+using MediaEngine.Application.Playback.MobileVersions;
 using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Authentication;
@@ -84,6 +85,33 @@ public static class StreamEndpoints
         })
         .WithName("StreamAsset")
         .WithSummary("Stream a media asset with HTTP 206 byte-range support.")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status206PartialContent)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .RequireClientScope(ClientApiScopes.PlaybackRead)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead)
+        .RequireRateLimiting("streaming");
+
+        // A film's own smaller copy (Mobile or High), read as it is. Same access as the film itself; only a ready copy that is on disk is served.
+        group.MapGet("/{assetId:guid}/version/{label}", async (
+            Guid assetId,
+            string label,
+            HttpContext ctx,
+            [FromServices] FilmVersionPlayback filmVersions,
+            IByteStreamer streamer,
+            CancellationToken ct) =>
+        {
+            var path = await filmVersions.OpenVersionFileAsync(assetId, label, ct);
+            if (path is null)
+            {
+                return ApiErrors.NotFound($"The '{label}' version of '{assetId}' is not ready.");
+            }
+
+            await ByteRangeResponder.WriteFileAsync(ctx, streamer, path, MimeMap.GetValueOrDefault(Path.GetExtension(path), "video/mp4"), headOnly: false, ct);
+            return Results.Empty;
+        })
+        .WithName("StreamFilmVersion")
+        .WithSummary("Stream a film's Mobile or High version with HTTP 206 byte-range support.")
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status206PartialContent)
         .ProducesProblem(StatusCodes.Status404NotFound)

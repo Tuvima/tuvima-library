@@ -57,11 +57,7 @@ public static class VersionChooser
             return readyVersions.FirstOrDefault(version => version.Kind == VersionKind.Original);
         }
 
-        // Best first: the original, then High, then Mobile.
-        var candidates = readyVersions
-            .Where(version => HoldsLanguage(version, preferredAudioLanguage) && DeviceCanShow(device, version))
-            .OrderBy(version => version.Kind)
-            .ToList();
+        var candidates = Qualifying(readyVersions, device, preferredAudioLanguage);
         if (candidates.Count == 0)
         {
             return null;
@@ -76,6 +72,18 @@ public static class VersionChooser
         }
         return candidates[index];
     }
+
+    /// <summary>
+    /// Every ready version the device can show that holds the person's audio language, best first (the original, then High, then Mobile).
+    /// These are the versions a player may move among during a film (D17, D18).
+    /// </summary>
+    public static IReadOnlyList<ReadyVersion> Qualifying(
+        IReadOnlyList<ReadyVersion> readyVersions,
+        DeviceAbilities device,
+        string? preferredAudioLanguage = null) =>
+        [.. readyVersions
+            .Where(version => HoldsLanguage(version, preferredAudioLanguage) && DeviceCanShow(device, version))
+            .OrderBy(version => version.Kind)];
 
     // The device plays it directly: not taller than the device's maximum (D17 rule 4), a codec it handles, HDR only if it shows HDR.
     private static bool DeviceCanShow(DeviceAbilities device, ReadyVersion version)

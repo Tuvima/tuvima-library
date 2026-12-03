@@ -446,6 +446,8 @@ public static class PlaybackEndpoints
                 return ApiErrors.NotFound("Offline variant is not ready.");
             }
 
+            // A film's Mobile version handed out as a download counts as used (clean-up leaves recently used copies alone).
+            await playback.NoteOfflineDownloadAsync(variant.OutputPath, ct);
             var stream = File.OpenRead(variant.OutputPath);
             var mime = MimeMap.GetValueOrDefault(Path.GetExtension(variant.OutputPath), "application/octet-stream");
             return Results.File(stream, mime, Path.GetFileName(variant.OutputPath), enableRangeProcessing: true);

@@ -311,6 +311,7 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaToolRequirements();
         services.AddTuvimaNotifications();
         services.AddTuvimaWatchTogether();
+        services.AddTuvimaId();
         services.AddTuvimaBackupDestinations();
         services.AddTuvimaLiveTv();
         services.AddTuvimaMusicRadio();

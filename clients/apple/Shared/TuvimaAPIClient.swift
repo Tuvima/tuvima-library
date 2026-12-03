@@ -260,7 +260,7 @@ public actor TuvimaAPIClient {
         try await get("/api/v1/playback/\(assetID.uuidString)/manifest?connectionPath=\(connectionPath)")
     }
 
-    public func requestOfflineVariant(assetID: UUID, profileKey: String = "mobile-standard") async throws {
+    public func requestOfflineVariant(assetID: UUID, profileKey: String = OfflineLogic.qualityMobile) async throws {
         let _: EncodeJobResponse = try await post(
             ClientRoutes.encodeJob(assetID),
             json: ["profileKey": profileKey]
@@ -311,6 +311,11 @@ public actor TuvimaAPIClient {
             json: request.jsonObject,
             keys: .convertFromSnakeCase
         )
+    }
+
+    /// A film's smaller copies and where each stands, for the Download sheet (`GET /films/{workId}/versions`).
+    public func filmVersions(workID: UUID) async throws -> FilmVersions {
+        try await get(ClientRoutes.filmVersions(workID), keys: .convertFromSnakeCase)
     }
 
     // MARK: Offline downloads: the device download list, next episodes and offline progress replay

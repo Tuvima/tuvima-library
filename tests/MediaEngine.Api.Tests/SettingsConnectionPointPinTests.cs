@@ -343,12 +343,20 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     [Fact]
     public async Task SavingTheLibraries_WithTheConfigurationAsItIs_IsOk_AndAnswersTheSameLibraries()
     {
+        // A fresh install names the shared data folder as its storage root, and a save is refused when that folder is missing (it is
+        // missing on a clean CI machine, and other tests may remove it). Give this test a root of its own that exists.
+        var storageRoot = Path.Combine(_configDirectory, "storage-root");
+        Directory.CreateDirectory(storageRoot);
+        var seeded = _configuration.LoadLibraries();
+        seeded.StorageLocations[0].Path = storageRoot;
+        _configuration.SaveLibraries(seeded);
         await using var app = await StartAsync();
         var (_, current) = await SendAsync(app, "GET", $"{Settings}/libraries");
 
         var (status, saved) = await SendAsync(app, "PUT", $"{Settings}/libraries", current);
 
-        Assert.Equal(HttpStatusCode.OK, status);
+        // The answer is named in the failure so an intermittent 400 says which check refused (issue: pin test failed on CI shard "Api 3 of 3").
+        Assert.True(status == HttpStatusCode.OK, $"Expected OK but got {status}: {saved?.ToJsonString()}");
         Assert.Equal(current!["schema_version"]!.GetValue<string>(), saved!["schema_version"]!.GetValue<string>());
         Assert.Equal(current["libraries"]!.AsArray().Count, saved["libraries"]!.AsArray().Count);
     }

@@ -99,6 +99,11 @@ public partial class DetailPage
             await OpenWatchTogetherAsync();
             return;
         }
+        if (action.Key == MediaEngine.Web.Services.Settings.MobileVersionDetailAction.Key)
+        {
+            await OpenMobileVersionAsync();
+            return;
+        }
         if (action.Key == DetailActionKeys.AddToCollection)
         {
             await AddToCollectionAsync();

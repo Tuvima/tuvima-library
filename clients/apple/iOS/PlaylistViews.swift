@@ -195,8 +195,7 @@ private struct PlaylistPage: View {
                         note = downloads.downloadBatch(
                             children,
                             parentTitle: route.name,
-                            showID: nil,
-                            videoQuality: OfflineDownloadManager.defaultProfileKey
+                            showID: nil
                         )
                     }
                     .frame(minHeight: TuvimaTokens.tapTarget)

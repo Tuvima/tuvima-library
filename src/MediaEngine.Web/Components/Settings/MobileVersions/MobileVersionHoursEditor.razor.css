@@ -1,0 +1,95 @@
+/* Mobile versions, active hours (mock screen 3 part 4, screen 6 part 2). Dark only; the week grid is 96 px of day names then 24 equal hours
+   with 3 px gaps and 28 px cells, the phone strips are 12 hours with 4 px gaps and 44 px cells. */
+.mv-hours {
+    display: grid;
+    gap: 8px;
+    user-select: none;
+}
+
+.mv-hours__title {
+    margin: 0;
+    color: var(--tl-text-primary);
+    font-size: var(--tl-type-subheading-size);
+    font-weight: 600;
+}
+
+.mv-hours__helper {
+    margin: 0;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.45;
+}
+
+.mv-hours__grid {
+    display: grid;
+    grid-template-columns: 96px repeat(24, minmax(0, 1fr));
+    align-items: center;
+    gap: 3px;
+    margin-top: 8px;
+}
+
+.mv-hours__label {
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-caption-size);
+    justify-self: center;
+    white-space: nowrap;
+    overflow: visible;
+}
+
+.mv-hours__day {
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.mv-hours__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-top: 10px;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.mv-hours__swatch {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+    border-radius: 3px;
+    background: var(--tl-bg-surface-hover);
+    vertical-align: -2px;
+}
+
+.mv-hours__swatch--on {
+    background: var(--tl-accent-primary);
+}
+
+.mv-hours__shortcuts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    margin-left: auto;
+}
+
+.mv-hours__days {
+    margin-top: 8px;
+}
+
+.mv-hours__strip {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 8px;
+}
+
+.mv-hours__strip .mv-hours__label {
+    font-size: var(--tl-type-caption-size);
+}
+
+@media (max-width: 600px) {
+    .mv-hours__shortcuts {
+        margin-left: 0;
+    }
+}
