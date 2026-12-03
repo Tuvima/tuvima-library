@@ -1,6 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
-using MediaEngine.Api.Services.Backups;
+using MediaEngine.Application.Backups;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Secrets;
 
@@ -14,7 +14,7 @@ public sealed class SealedKeysBackupTests : IDisposable
     private ConfigFolderSecretsStore Store(string machine) =>
         new(Path.Combine(_root, machine, "config"), new FileSecretsRootKey(Path.Combine(_root, machine, "data", "root.key")));
 
-    private async Task<(string Archive, Api.Services.DatabaseBackupService Service)> BackupWithKeysAsync(string pin)
+    private async Task<(string Archive, Application.Backups.DatabaseBackupService Service)> BackupWithKeysAsync(string pin)
     {
         var secrets = Store("a");
         await secrets.SetAsync(SecretOwner.Provider("tmdb"), new Dictionary<string, string> { ["api_key"] = KeyValue });

@@ -1,7 +1,7 @@
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.EngineRoom;
 using MediaEngine.AI.Llama;
-using MediaEngine.Api.Services.LocalAi;
+using MediaEngine.Application.LocalAi;
 using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Enums;

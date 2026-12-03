@@ -52,11 +52,11 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
     {
         ["src/MediaEngine.Api/Services/Events/ApplicationEventProjectionPublisher.cs"] = "Drops path events by VaultPathClassifier; id events by the producer and the trigger.",
         ["src/MediaEngine.Application/WatchTogether/WatchTogetherAnnouncementService.cs"] = "Watch Together announcements: the subject is a session id with no library, and the room's title is never a Vault item (CatalogueWatchTogetherTitleAccess refuses the Vault for the host, every joiner and every title change); a title is added only when the administrator allowed titles after the approval, and chat does not exist.",
-        ["src/MediaEngine.Api/Services/Events/ApplicationEventProducer.cs"] = "Drops any draft whose library is a Vault library before it is stored.",
+        ["src/MediaEngine.Application/Events/ApplicationEventProducer.cs"] = "Drops any draft whose library is a Vault library before it is stored.",
         ["src/MediaEngine.Storage/Playback/PlaybackTelemetryRepository.cs"] = "Playback of a Vault asset records no session and no event (checked by NotVaultAsset first).",
         ["src/MediaEngine.Api/Endpoints/PluginEndpoints.cs"] = "Publishes plugin job events with a fixed subject (a job name), never an item.",
-        ["src/MediaEngine.Api/Services/Notifications/NotificationService.cs"] = "Publishes system notices with a fixed subject (a system component) through the producer, which drops any draft whose library is a Vault library; notices name no item.",
-        ["src/MediaEngine.Api/DependencyInjection/ApplicationEventServiceCollectionExtensions.cs"] = "Registration only.",
+        ["src/MediaEngine.Application/Notifications/NotificationService.cs"] = "Publishes system notices with a fixed subject (a system component) through the producer, which drops any draft whose library is a Vault library; notices name no item.",
+        ["src/MediaEngine.Application/DependencyInjection/TuvimaEventsAreaServiceCollectionExtensions.cs"] = "Registration only.",
         ["src/MediaEngine.Domain/Events/ApplicationEvents.cs"] = "The contract itself.",
     };
 
@@ -73,19 +73,19 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
         ["src/MediaEngine.Application/Metadata/MetadataClaimLockService.cs"] = "Locking a metadata field (moved out of MetadataEndpoints.cs, WP19); its event carries ids that the audience and the outbox classify.",
         ["src/MediaEngine.Api/Endpoints/ReviewEndpoints.cs"] = "Review actions; Vault items answer not found before any event.",
         ["src/MediaEngine.Api/Program.cs"] = "Registration only.",
-        ["src/MediaEngine.Api/Services/FolderHealthService.cs"] = "Folder health events carry a path; classified by path.",
-        ["src/MediaEngine.Api/Services/IngestionQueueProgressService.cs"] = "Counts only; the queue query leaves Vault files out.",
+        ["src/MediaEngine.Application/Upkeep/FolderHealthService.cs"] = "Folder health events carry a path; classified by path.",
+        ["src/MediaEngine.Application/Pipeline/IngestionQueueProgressService.cs"] = "Counts only; the queue query leaves Vault files out.",
         ["src/MediaEngine.Application/Libraries/LibraryItemDeletionService.cs"] = "Deletion events carry ids and a path; classified.",
-        ["src/MediaEngine.Api/Services/LibraryReconciliationService.cs"] = "Reconciliation cleans Vault assets quietly and never counts them.",
-        ["src/MediaEngine.Api/Services/ProviderActivityBroadcastService.cs"] = "Provider activity; no media.",
-        ["src/MediaEngine.Api/Services/ProviderHealthMonitorService.cs"] = "Provider health; no media.",
-        ["src/MediaEngine.Api/Services/RetagSweepWorker.cs"] = "Retag sweep counts; the sweep candidates leave Vault files out.",
+        ["src/MediaEngine.Application/Pipeline/LibraryReconciliationService.cs"] = "Reconciliation cleans Vault assets quietly and never counts them.",
+        ["src/MediaEngine.Application/ProviderStatus/ProviderActivityBroadcastService.cs"] = "Provider activity; no media.",
+        ["src/MediaEngine.Application/ProviderStatus/ProviderHealthMonitorService.cs"] = "Provider health; no media.",
+        ["src/MediaEngine.Application/Pipeline/RetagSweepWorker.cs"] = "Retag sweep counts; the sweep candidates leave Vault files out.",
         ["src/MediaEngine.Application/Review/ReviewMoveToTvService.cs"] = "Review move; Vault items answer not found before it.",
         ["src/MediaEngine.Application/Review/ReviewChooseService.cs"] = "Review choice; the route answers not found for a Vault item before this runs.",
         ["src/MediaEngine.Application/Metadata/MediaTypeReclassifyService.cs"] = "The media type change behind the reclassify action and the review choice; its events carry ids that the audience and the outbox classify.",
         ["src/MediaEngine.Api/Services/SignalREventPublisher.cs"] = "The funnel: it projects to apps first (path and id checks), then hands the live push to LiveUpdateSender.",
         ["src/MediaEngine.Api/Services/UniverseEnrichmentService.cs"] = "Universe enrichment; works through shared records that never include Vault works.",
-        ["src/MediaEngine.Api/Services/WorkReadinessService.cs"] = "Readiness events carry work ids that the audience and the outbox classify.",
+        ["src/MediaEngine.Application/Pipeline/WorkReadinessService.cs"] = "Readiness events carry work ids that the audience and the outbox classify.",
         ["src/MediaEngine.Domain/Contracts/IEventPublisher.cs"] = "The contract itself.",
         ["src/MediaEngine.Ingestion/AutoOrganizeService.cs"] = "Ingestion events carry paths; classified by path and suppressed at the source.",
         ["src/MediaEngine.Ingestion/Pipeline/Parts/IngestionOperations.cs"] = "Ingestion events are suppressed at the source for Vault paths.",
@@ -186,7 +186,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
         {
             "src/MediaEngine.Application/Plugins/PluginEventDispatcher.cs",
             "src/MediaEngine.Api/Services/Webhooks/ApplicationWebhookDispatcher.cs",
-            "src/MediaEngine.Api/Services/Webhooks/WebhookTransport.cs",
+            "src/MediaEngine.Application/Webhooks/WebhookTransport.cs",
         })
         {
             var source = File.ReadAllText(Path.Combine(Repo, file));

@@ -15,10 +15,10 @@ public sealed class WritePathBlueprintPinTests
     private static readonly string[] Shells =
     [
         "../../MediaEngine.Application/Artwork/ArtworkAssetService.cs",
-        "ArtworkWritebackService.cs",
-        "EnrichmentRefreshScheduleService.cs",
-        "RejectedFileCleanupService.cs",
-        "StorageMaintenanceService.cs",
+        "../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs",
+        "../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs",
+        "../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs",
+        "../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs",
     ];
 
     private static readonly string[] Blueprints =
@@ -57,39 +57,39 @@ public sealed class WritePathBlueprintPinTests
     [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryLinkContext(connection, entityType, entityId, role, assetId)")]
     [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryContentPaths(connection, assetId)")]
     [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", "ArtworkAssetRepository.QueryAssetByHash(connection, hash)")]
-    [InlineData("ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryMusicAssetIdsAfter(connection, _sweepCursor, Math.Clamp(limit, 1, 100), ct)")]
-    [InlineData("ArtworkWritebackService.cs", "ArtworkWritebackRepository.UpsertState(connection, transaction, status.MediaAssetId, status.DesiredArtworkAssetId, status.DesiredVersion, state == \"embedded\" ? status.DesiredArtworkAssetId : null, state, incrementAttempt ? 1 : 0, incrementAttempt ? 1 : 0, error, fileModifiedUtc, fileSizeBytes, DateTimeOffset.UtcNow.ToString(\"O\"))")]
-    [InlineData("ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryAsset(connection, id)")]
-    [InlineData("ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryState(connection, id)")]
-    [InlineData("ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryArtworkPaths(connection, id)")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryScheduleRows(conn, string.IsNullOrWhiteSpace(entityType) ? null : entityType.Trim(), string.IsNullOrWhiteSpace(status) ? null : status.Trim(), Math.Clamp(limit, 1, 1000))")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryScheduleSummary(conn, string.IsNullOrWhiteSpace(entityType) ? null : entityType.Trim(), string.IsNullOrWhiteSpace(status) ? null : status.Trim(), now.ToString(\"O\"), now.AddDays(7).ToString(\"O\"))")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryScheduleForEntity(conn, normalizedType, entityId)")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryWorkTarget(conn, entityId)")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryPeopleToSeed(conn, tx)")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryWorksToSeed(conn, tx, now.ToString(\"O\"), CapabilityId.EnrichmentStructuredDiscoveryMetadata, StructuredDiscoveryFieldCatalog.CapabilityVersion, structuredPolicy)")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.ReleaseStaleQueuedRows(conn, tx, now.ToString(\"O\"), now.AddHours(-24).ToString(\"O\"))")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryPersonSeed(conn, tx, entityId)")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryWorkSeed(conn, tx, entityId, now.ToString(\"O\"), CapabilityId.EnrichmentStructuredDiscoveryMetadata, StructuredDiscoveryFieldCatalog.CapabilityVersion)")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.UpsertSeed(conn, tx, entityType, seed.EntityId, stage, provider, policy, intervalDays, lastSuccess?.ToString(\"O\"), nextDue.ToString(\"O\"), now.ToString(\"O\"))")]
-    [InlineData("EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.MarkQueued(conn, tx, entityType, entityId, operationId, reason, now.ToString(\"O\"))")]
-    [InlineData("RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.QueryExpiredRejectedAssets(conn, cutoff)")]
-    [InlineData("RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteReviewQueueEntries(conn, assetId)")]
-    [InlineData("RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteAsset(conn, assetId)")]
-    [InlineData("RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteEmptyEditions(conn, workId.Value)")]
-    [InlineData("RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.ClearRejection(conn, workId.Value)")]
-    [InlineData("RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteWorkWithoutEditions(conn, workId.Value)")]
-    [InlineData("RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteCollectionWithoutWorks(conn, collectionId.Value)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.CountExpiredProviderResponses(conn, now)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.DeleteExpiredProviderResponses(conn, now)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.CountStaleSearchResults(conn, searchCutoff)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.DeleteStaleSearchResults(conn, searchCutoff)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.QueryExpiredImageCacheRows(conn, cutoff)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.DeleteImageCacheRow(conn, row.ContentHash)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.CountDuplicateClaims(conn, limit)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.DeleteDuplicateClaims(conn, limit)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.CountUiSettingsCacheRows(conn)")]
-    [InlineData("StorageMaintenanceService.cs", "StorageMaintenanceRepository.QueryReferencedImagePaths(conn)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryMusicAssetIdsAfter(connection, _sweepCursor, Math.Clamp(limit, 1, 100), ct)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs", "ArtworkWritebackRepository.UpsertState(connection, transaction, status.MediaAssetId, status.DesiredArtworkAssetId, status.DesiredVersion, state == \"embedded\" ? status.DesiredArtworkAssetId : null, state, incrementAttempt ? 1 : 0, incrementAttempt ? 1 : 0, error, fileModifiedUtc, fileSizeBytes, DateTimeOffset.UtcNow.ToString(\"O\"))")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryAsset(connection, id)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryState(connection, id)")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs", "ArtworkWritebackRepository.QueryArtworkPaths(connection, id)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryScheduleRows(conn, string.IsNullOrWhiteSpace(entityType) ? null : entityType.Trim(), string.IsNullOrWhiteSpace(status) ? null : status.Trim(), Math.Clamp(limit, 1, 1000))")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryScheduleSummary(conn, string.IsNullOrWhiteSpace(entityType) ? null : entityType.Trim(), string.IsNullOrWhiteSpace(status) ? null : status.Trim(), now.ToString(\"O\"), now.AddDays(7).ToString(\"O\"))")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryScheduleForEntity(conn, normalizedType, entityId)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryWorkTarget(conn, entityId)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryPeopleToSeed(conn, tx)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryWorksToSeed(conn, tx, now.ToString(\"O\"), CapabilityId.EnrichmentStructuredDiscoveryMetadata, StructuredDiscoveryFieldCatalog.CapabilityVersion, structuredPolicy)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.ReleaseStaleQueuedRows(conn, tx, now.ToString(\"O\"), now.AddHours(-24).ToString(\"O\"))")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryPersonSeed(conn, tx, entityId)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.QueryWorkSeed(conn, tx, entityId, now.ToString(\"O\"), CapabilityId.EnrichmentStructuredDiscoveryMetadata, StructuredDiscoveryFieldCatalog.CapabilityVersion)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.UpsertSeed(conn, tx, entityType, seed.EntityId, stage, provider, policy, intervalDays, lastSuccess?.ToString(\"O\"), nextDue.ToString(\"O\"), now.ToString(\"O\"))")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", "EnrichmentRefreshScheduleRepository.MarkQueued(conn, tx, entityType, entityId, operationId, reason, now.ToString(\"O\"))")]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.QueryExpiredRejectedAssets(conn, cutoff)")]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteReviewQueueEntries(conn, assetId)")]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteAsset(conn, assetId)")]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteEmptyEditions(conn, workId.Value)")]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.ClearRejection(conn, workId.Value)")]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteWorkWithoutEditions(conn, workId.Value)")]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", "RejectedFileCleanupRepository.DeleteCollectionWithoutWorks(conn, collectionId.Value)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.CountExpiredProviderResponses(conn, now)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.DeleteExpiredProviderResponses(conn, now)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.CountStaleSearchResults(conn, searchCutoff)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.DeleteStaleSearchResults(conn, searchCutoff)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.QueryExpiredImageCacheRows(conn, cutoff)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.DeleteImageCacheRow(conn, row.ContentHash)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.CountDuplicateClaims(conn, limit)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.DeleteDuplicateClaims(conn, limit)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.CountUiSettingsCacheRows(conn)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", "StorageMaintenanceRepository.QueryReferencedImagePaths(conn)")]
     public void TheWriteShells_HandTheMovedQueriesTheSameArguments_AsTheQueriesTheyReplaced(string file, string call)
     {
         Assert.Contains(call, Squash(ReadShell(file)), StringComparison.Ordinal);
@@ -97,10 +97,10 @@ public sealed class WritePathBlueprintPinTests
 
     [Theory]
     [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs")]
-    [InlineData("ArtworkWritebackService.cs")]
-    [InlineData("EnrichmentRefreshScheduleService.cs")]
-    [InlineData("RejectedFileCleanupService.cs")]
-    [InlineData("StorageMaintenanceService.cs")]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs")]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs")]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs")]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs")]
     public void TheWriteShells_HoldNoQueryText_AndDoNotUseDapperDirectly(string file)
     {
         var source = ReadShell(file);
@@ -113,10 +113,10 @@ public sealed class WritePathBlueprintPinTests
 
     [Theory]
     [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", 10, 4)]
-    [InlineData("ArtworkWritebackService.cs", 4, 1)]
-    [InlineData("EnrichmentRefreshScheduleService.cs", 3, 3)]
-    [InlineData("RejectedFileCleanupService.cs", 7, 0)]
-    [InlineData("StorageMaintenanceService.cs", 4, 0)]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs", 4, 1)]
+    [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", 3, 3)]
+    [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", 7, 0)]
+    [InlineData("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs", 4, 0)]
     public void TheWriteShells_OpenTheSameConnectionsAndBeginTheSameTransactionsAsBeforeTheMove(string file, int connections, int writeQueueCalls)
     {
         var source = ReadShell(file);
@@ -129,7 +129,7 @@ public sealed class WritePathBlueprintPinTests
     [Fact]
     public void TheStorageMaintenanceRun_StillHoldsTheWriteLockAroundTheCountsAndPurges_AndRebuildsTheCacheAfterReleasingIt()
     {
-        var source = Squash(ReadShell("StorageMaintenanceService.cs"));
+        var source = Squash(ReadShell("../../MediaEngine.Application/Upkeep/StorageMaintenanceService.cs"));
 
         AssertInOrder(
             source,
@@ -147,7 +147,7 @@ public sealed class WritePathBlueprintPinTests
     [Fact]
     public void TheRejectedFileCleanup_StillRunsEachDeleteOnItsOwnConnectionInTheSameOrder_AfterTheFileIsDeleted_AndBeforeTheLog()
     {
-        var source = Squash(ReadShell("RejectedFileCleanupService.cs"));
+        var source = Squash(ReadShell("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs"));
 
         AssertInOrder(
             source,
@@ -167,7 +167,7 @@ public sealed class WritePathBlueprintPinTests
     [Fact]
     public void TheEnrichmentCalendar_StillSeedsAndReleasesInsideOneWriteQueueTransaction_InTheSameOrder()
     {
-        var source = Squash(ReadShell("EnrichmentRefreshScheduleService.cs"));
+        var source = Squash(ReadShell("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs"));
 
         AssertInOrder(
             source,
@@ -225,7 +225,7 @@ public sealed class WritePathBlueprintPinTests
     [Fact]
     public void TheArtworkWriteback_StillStoresItsStateInsideTheWriteQueueTransaction_AndTheSweepStillChecksItsTokenBeforeReading()
     {
-        var shell = Squash(ReadShell("ArtworkWritebackService.cs"));
+        var shell = Squash(ReadShell("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs"));
         var blueprint = ReadBlueprint("Artwork/ArtworkWritebackRepository.cs");
 
         Assert.Contains("await database.ExecuteWriteAsync((connection, transaction, _) => { ArtworkWritebackRepository.UpsertState(connection, transaction,", shell, StringComparison.Ordinal);

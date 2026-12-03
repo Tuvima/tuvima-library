@@ -10,7 +10,7 @@ public sealed partial class LocalAiEngineRoomGuardrailTests
 {
     private static readonly string[] AllowedFolders =
     [
-        "src/MediaEngine.Api/Services/LocalAi/",
+        "src/MediaEngine.Application/LocalAi/",
         "src/MediaEngine.AI/Llama/",
         "src/MediaEngine.AI/Infrastructure/",
     ];

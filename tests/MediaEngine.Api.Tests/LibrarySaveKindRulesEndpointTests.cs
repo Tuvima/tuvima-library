@@ -9,6 +9,7 @@ using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Application.Settings;
+using MediaEngine.Application.Setup;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
