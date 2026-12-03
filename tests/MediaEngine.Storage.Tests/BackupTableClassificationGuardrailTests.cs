@@ -357,9 +357,10 @@ public sealed class BackupTableClassificationGuardrailTests
             // Written as data/fixes.json, never as a table file, and only a table that is classified may be named there.
             Assert.All(BackupTableClassification.WrittenAsOwnEntry, table => Assert.NotNull(BackupTableClassification.Find(table)));
 
-            // A fix is pinned by fingerprint and names its target inside fix_json; no column may hold a catalogue row id.
+            // A fix is pinned by fingerprint and names its target inside fix_json; no column may hold a catalogue row id. deferred_at and
+            // settled_tries (WP8) are only the retry bookkeeping of a fix whose target is not in the Library yet: a time and a count.
             Assert.Equal(
-                new[] { "fingerprint", "fix_json", "kept_at", "kind" },
+                new[] { "deferred_at", "fingerprint", "fix_json", "kept_at", "kind", "settled_tries" },
                 ReadColumns(connection, "kept_fixes").OrderBy(column => column, StringComparer.Ordinal).ToArray());
         });
     }

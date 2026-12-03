@@ -1,3 +1,5 @@
+using MediaEngine.Domain.Services;
+
 namespace MediaEngine.Storage.Backup;
 
 /// <summary>
@@ -28,18 +30,45 @@ internal sealed class KeptFixTargetFinder
         return found.Count == 1 ? found[0] : null;
     }
 
-    /// <summary>The one Series shelf (a ContentGroup collection) with the target's Wikidata id, or null.</summary>
-    public byte[]? FindSeries(KeptFixTarget target)
+    /// <summary>
+    /// The one Series shelf (a ContentGroup collection) the target names, or null. Found by the Wikidata id first, then by the other ids
+    /// (D22); the first id that finds any shelf of the work's media family decides. Shelves of another media family are left out first, so a
+    /// book Series and an audiobook Series that share an id are not ambiguous for a book.
+    /// </summary>
+    public byte[]? FindSeries(KeptFixTarget target, string? workMediaType)
     {
-        if (!target.Ids.TryGetValue(KeptFixTarget.WikidataIdType, out var qid) || string.IsNullOrWhiteSpace(qid))
+        foreach (var (type, value) in target.Ids
+                     .OrderBy(pair => pair.Key == KeptFixTarget.WikidataIdType ? 0 : 1)
+                     .ThenBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            return null;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+
+            var rows = type == KeptFixTarget.WikidataIdType
+                ? _reader.Query(
+                    "SELECT id, media_type FROM collections WHERE collection_type = 'ContentGroup' AND wikidata_qid = $value ORDER BY id",
+                    ("$value", value))
+                : _reader.Query(
+                    """
+                    SELECT c.id, c.media_type FROM bridge_ids b JOIN collections c ON c.id = b.entity_id
+                    WHERE c.collection_type = 'ContentGroup' AND b.id_type = $type AND b.id_value = $value ORDER BY c.id
+                    """,
+                    ("$type", type.Trim().ToLowerInvariant()),
+                    ("$value", value));
+            var shelves = rows
+                .Where(row => workMediaType is null || SeriesPlacementRule.MediaMatches(TitleRecognitionReader.Text(row[1]), workMediaType))
+                .Select(row => row[0])
+                .OfType<byte[]>()
+                .ToList();
+            if (shelves.Count > 0)
+            {
+                return shelves.Count == 1 ? shelves[0] : null;
+            }
         }
 
-        var rows = _reader.Query(
-            "SELECT id FROM collections WHERE collection_type = 'ContentGroup' AND wikidata_qid = $qid ORDER BY id",
-            ("$qid", qid));
-        return rows.Count == 1 && rows[0][0] is byte[] id ? id : null;
+        return null;
     }
 
     /// <summary>

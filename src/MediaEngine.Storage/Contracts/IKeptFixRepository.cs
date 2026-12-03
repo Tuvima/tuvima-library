@@ -21,8 +21,12 @@ public interface IKeptFixRepository
     /// </summary>
     Task<Guid?> ResolveWorkAsync(KeptFixTarget target, CancellationToken ct = default);
 
-    /// <summary>The one Series (the shelf Series placement files a work on) with the Wikidata id of <paramref name="series"/>; null when there is none.</summary>
-    Task<Guid?> ResolveSeriesAsync(KeptFixTarget series, CancellationToken ct = default);
+    /// <summary>
+    /// The one Series (the shelf Series placement files a work on) the target names, or null when there is none or more than one fits. Found by
+    /// the Wikidata id, then the other ids; only Series of the same media family as <paramref name="workMediaType"/> count, so a book and an
+    /// audiobook Series that share an id are not ambiguous.
+    /// </summary>
+    Task<Guid?> ResolveSeriesAsync(KeptFixTarget series, string? workMediaType, CancellationToken ct = default);
 
     /// <summary>
     /// Puts the edition of the file <paramref name="assetId"/> under <paramref name="targetWorkId"/>, as the editor's move does, and leaves a
@@ -36,12 +40,37 @@ public interface IKeptFixRepository
     /// </summary>
     Task ConsumeAsync(string fingerprint, KeptFixKind kind, CancellationToken ct = default);
 
+    /// <summary>
+    /// Marks a fix as deferred: what it names is not in the Library yet, so it is tried again when the file's hydration has settled instead of
+    /// being given up on. A fix already deferred keeps its first date.
+    /// </summary>
+    Task MarkDeferredAsync(string fingerprint, KeptFixKind kind, CancellationToken ct = default);
+
+    /// <summary>Every deferred fix whose file is now in the Library, oldest first, to be tried again.</summary>
+    Task<IReadOnlyList<DeferredKeptFix>> ListDeferredAsync(CancellationToken ct = default);
+
+    /// <summary>Counts one more try made after the file's identity work settled, and returns how many have been made.</summary>
+    Task<int> NoteSettledTryAsync(string fingerprint, KeptFixKind kind, CancellationToken ct = default);
+
+    /// <summary>
+    /// True when the file's identity work has finished: it has no identity job still waiting or running (the quick and the Universe pass
+    /// alike). A file with no identity job at all has settled.
+    /// </summary>
+    Task<bool> IsIdentitySettledAsync(Guid assetId, CancellationToken ct = default);
+
     /// <summary>Adds to the counters of the latest restore (no restore row means nothing to count against, and nothing is written).</summary>
     Task AddRestoreCountsAsync(int applied, int sentToReview, CancellationToken ct = default);
 
     /// <summary>What the restore summary needs about fixes (WP11).</summary>
     Task<KeptFixCounts> GetCountsAsync(CancellationToken ct = default);
 }
+
+/// <summary>A fix waiting for its target to appear in the Library, with the file it belongs to.</summary>
+/// <param name="Fix">The fix.</param>
+/// <param name="AssetId">The file in the Library whose fingerprint the fix is pinned to.</param>
+/// <param name="DeferredAt">When the fix was first put off.</param>
+/// <param name="SettledTries">How many tries were made after the file's identity work settled.</param>
+public sealed record DeferredKeptFix(KeptFix Fix, Guid AssetId, DateTimeOffset DeferredAt, int SettledTries);
 
 /// <summary>How the fixes of the latest restore went (backup and restore spec D26).</summary>
 /// <param name="Applied">Fixes put back at identification.</param>
