@@ -1,0 +1,208 @@
+using System.Text.Json.Serialization;
+
+namespace MediaEngine.Contracts.TuvimaId;
+
+/// <summary>
+/// The wire contract for signing in with Tuvima ID (spec tuvima-id-sign-in, ID-WP2). Only the Dashboard's service credential may call these
+/// Engine actions (like the other sign-in actions). Nothing here ever carries the server's key, a Tuvima token, an authorization code the
+/// Engine has already used, the person's private Tuvima id (<c>sub</c>) or the server's hidden Tuvima address.
+/// </summary>
+public static class TuvimaIdSignInRoutes
+{
+    /// <summary>Engine action: starts a sign-in and returns the address to send the browser to.</summary>
+    public const string Begin = "/auth/tuvima/begin";
+
+    /// <summary>Engine action: finishes a sign-in from what Tuvima ID sent to the callback.</summary>
+    public const string Complete = "/auth/tuvima/complete";
+
+    /// <summary>
+    /// The fixed return path on this server's own address (contract 3.2). The Dashboard serves it; it is the same for every self-hosted app.
+    /// </summary>
+    public const string CallbackPath = "/auth/tuvima/callback";
+
+    /// <summary>The provider kind written to the external sign-in record for a Tuvima ID sign-in.</summary>
+    public const string Provider = "tuvima_id";
+}
+
+/// <summary>What <see cref="BeginTuvimaIdSignInResponse.Outcome"/> can be.</summary>
+public static class TuvimaIdSignInBeginOutcomes
+{
+    /// <summary>Send the browser to <see cref="BeginTuvimaIdSignInResponse.AuthorizationUrl"/>.</summary>
+    public const string Started = "started";
+
+    public const string ComingSoon = "coming_soon";
+    public const string NotLinked = "not_linked";
+
+    /// <summary>The link record is here but this computer no longer holds the server's key.</summary>
+    public const string NeedsLinkAgain = "needs_link_again";
+
+    /// <summary>Tuvima ID let go of this server ("Unlinked from Tuvima ID").</summary>
+    public const string UnlinkedByTuvimaId = "unlinked_by_tuvima_id";
+
+    /// <summary>Tuvima ID can't be reached right now. <see cref="BeginTuvimaIdSignInResponse.RetryAfterSeconds"/> says when to try again.</summary>
+    public const string Unreachable = "unreachable";
+
+    /// <summary>This computer's clock differs from Tuvima ID's, so Tuvima ID refuses the server's signed request.</summary>
+    public const string ClockOff = "clock_off";
+
+    /// <summary>The address the browser used is not one of this server's registered return addresses, so Tuvima ID would refuse it.</summary>
+    public const string AddressNotRegistered = "address_not_registered";
+
+    /// <summary>The request was not usable (a bad return path, email or profile name, or a link without a live session).</summary>
+    public const string BadRequest = "bad_request";
+
+    /// <summary>Tuvima ID refused the pushed request (for example the plan is paused or the app is not live).</summary>
+    public const string Rejected = "rejected";
+}
+
+/// <summary>Starts a Tuvima ID sign-in. Both the email and the profile name travel to Tuvima ID inside the server's own pushed request, never in a browser address.</summary>
+public sealed class BeginTuvimaIdSignInRequest
+{
+    /// <summary><c>sign_in</c> or <c>link</c> (<c>ExternalIdentityTransactionPurposes</c>). A link needs the person's live session, as for any external link.</summary>
+    [JsonPropertyName("purpose")]
+    public string Purpose { get; init; } = "sign_in";
+
+    /// <summary>
+    /// The origin the browser is using to reach this server, for example <c>http://library.local:5016</c>. The Engine adds the fixed callback path and
+    /// requires the result to be one of the return addresses it registered.
+    /// </summary>
+    [JsonPropertyName("callback_origin")]
+    public string CallbackOrigin { get; init; } = string.Empty;
+
+    /// <summary>A path on this server to land on afterwards. Starts with a single slash. Optional.</summary>
+    [JsonPropertyName("return_path")]
+    public string? ReturnPath { get; init; }
+
+    /// <summary>The email this server holds for the profile being signed in or linked (at most 254 characters). Tuvima ID answers only match or no match. Optional.</summary>
+    [JsonPropertyName("email_check")]
+    public string? EmailCheck { get; init; }
+
+    /// <summary>The Library profile name to show on Tuvima ID for this server (1 to 40 characters). Optional.</summary>
+    [JsonPropertyName("profile_name")]
+    public string? ProfileName { get; init; }
+}
+
+public sealed class BeginTuvimaIdSignInResponse
+{
+    /// <summary>One of <see cref="TuvimaIdSignInBeginOutcomes"/>.</summary>
+    [JsonPropertyName("outcome")]
+    public string Outcome { get; set; } = TuvimaIdSignInBeginOutcomes.Started;
+
+    /// <summary>Where to send the browser. Only with <c>started</c>; it holds nothing but the server's client id and a one-time request reference.</summary>
+    [JsonPropertyName("authorization_url")]
+    public string? AuthorizationUrl { get; set; }
+
+    /// <summary>
+    /// A secret for this browser only. The Dashboard keeps it in an HTTP-only cookie and gives it back when finishing, so a sign-in that was
+    /// started in one browser cannot be finished in another.
+    /// </summary>
+    [JsonPropertyName("browser_binding")]
+    public string? BrowserBinding { get; set; }
+
+    [JsonPropertyName("expires_at")]
+    public DateTimeOffset? ExpiresAt { get; set; }
+
+    /// <summary>With <c>unreachable</c>: how many seconds to wait before trying again.</summary>
+    [JsonPropertyName("retry_after_seconds")]
+    public int? RetryAfterSeconds { get; set; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; set; }
+}
+
+/// <summary>What Tuvima ID sent to the callback, plus this browser's binding secret.</summary>
+public sealed class CompleteTuvimaIdSignInRequest
+{
+    [JsonPropertyName("state")]
+    public string State { get; init; } = string.Empty;
+
+    [JsonPropertyName("code")]
+    public string? Code { get; init; }
+
+    /// <summary>The <c>error</c> Tuvima ID sent instead of a code (for example <c>access_denied</c>).</summary>
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+
+    [JsonPropertyName("browser_binding")]
+    public string BrowserBinding { get; init; } = string.Empty;
+}
+
+/// <summary>What <see cref="CompleteTuvimaIdSignInResponse.Outcome"/> can be.</summary>
+public static class TuvimaIdSignInCompleteOutcomes
+{
+    /// <summary>Tuvima ID's answer checked out. Read <see cref="CompleteTuvimaIdSignInResponse.TransactionTicket"/>, <see cref="CompleteTuvimaIdSignInResponse.Person"/> and <see cref="CompleteTuvimaIdSignInResponse.EmailMatch"/>.</summary>
+    public const string Verified = "verified";
+
+    /// <summary>The sign-in is unknown, ran out, was already used, or was started in another browser.</summary>
+    public const string StateInvalid = "state_invalid";
+
+    /// <summary>Tuvima ID refused (access denied: the plan is paused, the person removed this server, and so on).</summary>
+    public const string Denied = "denied";
+
+    /// <summary>Tuvima ID's token did not pass a check (signature, issuer, audience, expiry or nonce).</summary>
+    public const string InvalidToken = "invalid_token";
+
+    public const string Unreachable = "unreachable";
+    public const string ClockOff = "clock_off";
+    public const string NotLinked = "not_linked";
+    public const string NeedsLinkAgain = "needs_link_again";
+    public const string UnlinkedByTuvimaId = "unlinked_by_tuvima_id";
+    public const string ComingSoon = "coming_soon";
+}
+
+/// <summary>Whether the signing-in person's private id is already linked to a Library profile.</summary>
+public static class TuvimaIdPersonStates
+{
+    /// <summary>Already linked: <c>external-session</c> (sign-in) will start a session with the ticket.</summary>
+    public const string Known = "known";
+
+    /// <summary>Not seen before. Nothing was created; an invitation or a local confirmation has to link it (spec ID-WP4).</summary>
+    public const string Unknown = "unknown";
+}
+
+/// <summary>What Tuvima ID said about the email the server offered (contract 4.2).</summary>
+public static class TuvimaIdEmailMatches
+{
+    public const string Match = "match";
+    public const string NoMatch = "no_match";
+
+    /// <summary>No email was offered, or Tuvima ID gave no answer (its limit was reached or the check could not run): ask locally.</summary>
+    public const string Unknown = "unknown";
+}
+
+public sealed class CompleteTuvimaIdSignInResponse
+{
+    /// <summary>One of <see cref="TuvimaIdSignInCompleteOutcomes"/>.</summary>
+    [JsonPropertyName("outcome")]
+    public string Outcome { get; set; } = TuvimaIdSignInCompleteOutcomes.Verified;
+
+    /// <summary>One-time ticket for <c>/auth/external-session</c> (sign in) or <c>/auth/external-link</c> (link). Only with <c>verified</c>.</summary>
+    [JsonPropertyName("transaction_ticket")]
+    public string? TransactionTicket { get; set; }
+
+    [JsonPropertyName("expires_at")]
+    public DateTimeOffset? ExpiresAt { get; set; }
+
+    /// <summary>The purpose the sign-in was started with.</summary>
+    [JsonPropertyName("purpose")]
+    public string? Purpose { get; set; }
+
+    /// <summary>One of <see cref="TuvimaIdPersonStates"/>.</summary>
+    [JsonPropertyName("person")]
+    public string? Person { get; set; }
+
+    /// <summary>One of <see cref="TuvimaIdEmailMatches"/>.</summary>
+    [JsonPropertyName("email_match")]
+    public string? EmailMatch { get; set; }
+
+    /// <summary>True when this sign-in used two-step (a passkey or authenticator). Missing counts as false.</summary>
+    [JsonPropertyName("mfa")]
+    public bool Mfa { get; set; }
+
+    /// <summary>The path to land on, as given when the sign-in started.</summary>
+    [JsonPropertyName("return_path")]
+    public string? ReturnPath { get; set; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; set; }
+}

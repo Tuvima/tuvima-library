@@ -14,7 +14,9 @@ public sealed record VerifiedExternalIdentity(
     string? DisplayName,
     Guid? AccountId,
     Guid? SessionId,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    bool? TuvimaEmailMatch = null,
+    bool TuvimaMfa = false);
 
 public sealed class ExternalIdentityTransactionService(TimeProvider clock)
 {
@@ -38,7 +40,51 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         }
 
         ValidateIdentity(request.Provider, request.Issuer, request.Subject);
+        return Store(purpose, request.Provider, request.Issuer, request.Subject, request.Email, request.DisplayName, accountId, sessionId, null, false);
+    }
 
+    /// <summary>
+    /// Records an identity the Engine itself verified (a Tuvima ID sign-in), with the two extra facts Tuvima ID states: whether the email the
+    /// server offered matched (null = no answer, ask locally) and whether this sign-in used two-step. The same purpose, expiry and single-use
+    /// rules as <see cref="Begin"/> apply, and the ticket is consumed by the same <see cref="Consume"/>.
+    /// </summary>
+    public ExternalIdentityTransactionResponse BeginVerified(
+        string purpose,
+        string provider,
+        string issuer,
+        string subject,
+        string? displayName,
+        bool? tuvimaEmailMatch,
+        bool tuvimaMfa,
+        Guid? accountId,
+        Guid? sessionId)
+    {
+        if (purpose is not (ExternalIdentityTransactionPurposes.SignIn or ExternalIdentityTransactionPurposes.Link))
+        {
+            throw new ArgumentException("External identity transaction purpose is invalid.");
+        }
+
+        if (purpose == ExternalIdentityTransactionPurposes.Link && (accountId is null || sessionId is null))
+        {
+            throw new UnauthorizedAccessException("A live account session is required to link an external identity.");
+        }
+
+        ValidateIdentity(provider, issuer, subject);
+        return Store(purpose, provider, issuer, subject, null, displayName, accountId, sessionId, tuvimaEmailMatch, tuvimaMfa);
+    }
+
+    private ExternalIdentityTransactionResponse Store(
+        string purpose,
+        string provider,
+        string issuer,
+        string subject,
+        string? email,
+        string? displayName,
+        Guid? accountId,
+        Guid? sessionId,
+        bool? tuvimaEmailMatch,
+        bool tuvimaMfa)
+    {
         var now = clock.GetUtcNow();
         foreach (var expired in transactions.Where(pair => pair.Value.ExpiresAt <= now).Select(pair => pair.Key))
         {
@@ -49,14 +95,16 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         var expiresAt = now.Add(Lifetime);
         transactions[Hash(ticket)] = new VerifiedExternalIdentity(
             purpose,
-            request.Provider.Trim(),
-            request.Issuer.Trim(),
-            request.Subject.Trim(),
-            Clean(request.Email),
-            Clean(request.DisplayName),
+            provider.Trim(),
+            issuer.Trim(),
+            subject.Trim(),
+            Clean(email),
+            Clean(displayName),
             purpose == ExternalIdentityTransactionPurposes.Link ? accountId : null,
             purpose == ExternalIdentityTransactionPurposes.Link ? sessionId : null,
-            expiresAt);
+            expiresAt,
+            tuvimaEmailMatch,
+            tuvimaMfa);
         return new ExternalIdentityTransactionResponse(ticket, expiresAt);
     }
 

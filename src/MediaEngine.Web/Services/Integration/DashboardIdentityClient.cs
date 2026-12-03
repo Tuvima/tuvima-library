@@ -5,6 +5,7 @@ using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Backups;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Profiles;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Web.Services.Configuration;
 
 namespace MediaEngine.Web.Services.Integration;
@@ -820,6 +821,24 @@ public sealed partial class DashboardIdentityClient(
         using var response = await Client.PostAsJsonAsync("/auth/external-transactions", request, ct).ConfigureAwait(false);
         return response.IsSuccessStatusCode
             ? await response.Content.ReadFromJsonAsync<ExternalIdentityTransactionResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>Starts a Tuvima ID sign-in. Null means the Engine could not answer; a refusal still carries a typed outcome.</summary>
+    public async Task<BeginTuvimaIdSignInResponse?> BeginTuvimaIdSignInAsync(BeginTuvimaIdSignInRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.Begin, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>Finishes a Tuvima ID sign-in from what the callback received. Null means the Engine could not answer.</summary>
+    public async Task<CompleteTuvimaIdSignInResponse?> CompleteTuvimaIdSignInAsync(CompleteTuvimaIdSignInRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.Complete, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<CompleteTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
             : null;
     }
 
