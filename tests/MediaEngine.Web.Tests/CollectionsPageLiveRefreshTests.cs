@@ -25,6 +25,8 @@ public sealed class CollectionsPageLiveRefreshTests : AsyncBunitContext
     private readonly DeviceContextService _device = new(EngineApiClientStub.CreateDefault());
     private string _nameOnTheEngine = "Weekend Picks";
     private int _catalogLoads;
+    private int _peopleLoads;
+    private bool _catalogFails;
     private TaskCompletionSource<List<CollectionManagementCatalogViewModel>>? _held;
 
     public CollectionsPageLiveRefreshTests()
@@ -32,11 +34,23 @@ public sealed class CollectionsPageLiveRefreshTests : AsyncBunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLogging();
         var api = EngineApiClientStub.Create(stub =>
+        {
             stub.SetHandler(nameof(IEngineApiClient.GetCollectionCatalogAsync), _ =>
             {
                 Interlocked.Increment(ref _catalogLoads);
+                if (_catalogFails)
+                {
+                    return Task.FromException<List<CollectionManagementCatalogViewModel>>(new HttpRequestException("The Engine is not answering."));
+                }
+
                 return _held?.Task ?? Task.FromResult(Catalog(_nameOnTheEngine));
-            }));
+            });
+            stub.SetHandler(nameof(IEngineApiClient.GetPersonsPageAsync), _ =>
+            {
+                Interlocked.Increment(ref _peopleLoads);
+                return Task.FromResult<MediaEngine.Contracts.Paging.PagedResponse<MediaEngine.Contracts.Persons.PersonListItemResponse>?>(null);
+            });
+        });
         Services.AddSingleton<IEngineApiClient>(api);
         Services.AddSingleton(_device);
         Services.AddSingleton(new DashboardSessionAccessor());
@@ -72,6 +86,18 @@ public sealed class CollectionsPageLiveRefreshTests : AsyncBunitContext
 
     private static async Task NothingHappens() => await Task.Delay(400);
 
+    // A quiet reload draws nothing until its answer arrives, so wait on the Engine call itself rather than on a render.
+    private async Task WaitForCatalogLoadAsync(int loadsBefore)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (_catalogLoads == loadsBefore && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.True(_catalogLoads > loadsBefore);
+    }
+
     [Fact]
     public async Task TheCuratedList_WhenAManualSaveArrives_ShowsTheNewNameWithoutAReload()
     {
@@ -94,19 +120,68 @@ public sealed class CollectionsPageLiveRefreshTests : AsyncBunitContext
         var loadsBefore = _catalogLoads;
 
         await Arrive("user_manual");
-        // The quiet reload draws nothing until its answer arrives, so wait on the Engine call itself rather than on a render.
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (_catalogLoads == loadsBefore && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(50);
-        }
+        await WaitForCatalogLoadAsync(loadsBefore);
 
-        Assert.True(_catalogLoads > loadsBefore);
-
+        // Draw the page again while the new list is still out: a reload that cleared the list or showed Loading would show here.
+        cut.Render();
         Assert.Contains("Weekend Picks", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Loading collections", cut.Markup, StringComparison.Ordinal);
 
         await cut.InvokeAsync(() => _held.SetResult(Catalog("Friday Night")));
+        cut.WaitForAssertion(() => Assert.Contains("Friday Night", cut.Markup, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TheCuratedList_WhenTheQuietReloadFails_KeepsShowingTheListWithNoErrorState()
+    {
+        var cut = RenderCurated();
+        _catalogFails = true;
+        var loadsBefore = _catalogLoads;
+
+        await Arrive("user_manual");
+        await WaitForCatalogLoadAsync(loadsBefore);
+        await NothingHappens();
+        cut.Render();
+
+        Assert.Contains("Weekend Picks", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Collections failed to load", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Loading collections", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheCuratedList_WhenAManualSaveArrives_LeavesThePeopleListAlone()
+    {
+        var cut = RenderCurated();
+        cut.WaitForAssertion(() => Assert.True(_peopleLoads > 0));
+        var peopleBefore = _peopleLoads;
+        var loadsBefore = _catalogLoads;
+        _nameOnTheEngine = "Friday Night";
+
+        await Arrive("user_manual");
+
+        cut.WaitForAssertion(() => Assert.Contains("Friday Night", cut.Markup, StringComparison.Ordinal));
+        Assert.True(_catalogLoads > loadsBefore);
+        Assert.Equal(peopleBefore, _peopleLoads);
+    }
+
+    [Fact]
+    public async Task TheCuratedList_WhenAnEditorOpensDuringTheWait_ReloadsOnlyAfterItCloses()
+    {
+        var cut = RenderCurated();
+        await _device.InitialiseAsync(new DeviceContextSnapshot("web", "desktop", false, FinePointer: true, Hover: true));
+        var host = Services.GetRequiredService<EditorHost>();
+        host.Mode.HasPermission = true;
+        var loadsBefore = _catalogLoads;
+        _nameOnTheEngine = "Friday Night";
+
+        await Arrive("user_manual");
+        Assert.True(await cut.InvokeAsync(() => host.Mode.EnterAsync()));
+        await Task.Delay(900);
+
+        Assert.Equal(loadsBefore, _catalogLoads);
+
+        await cut.InvokeAsync(() => host.Mode.Leave());
+
         cut.WaitForAssertion(() => Assert.Contains("Friday Night", cut.Markup, StringComparison.Ordinal));
     }
 

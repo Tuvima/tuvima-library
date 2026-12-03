@@ -564,7 +564,7 @@
     aspect-ratio: 2 / 3;
     margin: 0 auto 12px;
 }
-.collection-flow__stack img { width: 100%; height: 100%; border-radius: 8px; object-fit: contain; }
+.collection-flow__stack img { width: 100%; height: 100%; border-radius: var(--tl-radius-md); object-fit: contain; }
 
 @media (max-width: 840px) {
     .collection-flow__cols { grid-template-columns: minmax(0, 1fr); }
