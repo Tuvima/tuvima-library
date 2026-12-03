@@ -40,14 +40,15 @@ public sealed class MobileVersionCleanupReader(MediaVersionRepository versions, 
             return new MobileVersionCleanupView(usedBytes, limitBytes, CleanupPlan.Nothing, byId);
         }
 
-        // Whether a copy is also listed as downloaded on a connected device is not known to this list yet (the copies are not offline downloads), so none is.
+        // A copy that a connected device lists as downloaded counts as in use (D16).
+        var onDevice = (await versions.ListOnConnectedDeviceAsync(ct).ConfigureAwait(false)).ToHashSet();
         var usage = extras.Select(extra => new ExtraVersionUsage(
             extra.Version.Id.ToString("D"),
             VersionLabel.High,
             extra.Version.SizeBytes,
             extra.Version.CreatedAt,
             extra.Version.LastUsedAt,
-            ListedOnConnectedDevice: false,
+            ListedOnConnectedDevice: onDevice.Contains((extra.Version.AssetId, extra.Version.Label)),
             Keep: false,
             KeepForGood: extra.Version.KeepForGood,
             WarnedAt: extra.Version.WarnedAt)).ToList();

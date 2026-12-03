@@ -11,7 +11,8 @@ namespace MediaEngine.Api.Endpoints;
 /// <summary>
 /// Automatic mobile versions of films (spec mobile-versions-of-films sections 6, 6b, 6c). The settings, status, pause, resume and measure
 /// actions are for administrators; a film's versions are read by anyone who may see the film and changed by whoever may edit it. The actions
-/// only record intent; the conversion work that makes and removes the files is wired by a later packet. The logic lives in
+/// record intent for the conversion work that makes the copies; Remove (and Cancel, where a copy file exists) also deletes the copy and its subtitle
+/// files, but only a copy Library made beside its film in a Managed folder. The logic lives in
 /// <see cref="MobileVersionStatusService"/>.
 /// </summary>
 public static class MobileVersionEndpoints

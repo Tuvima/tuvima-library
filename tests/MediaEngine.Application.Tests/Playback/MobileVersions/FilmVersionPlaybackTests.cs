@@ -107,6 +107,28 @@ public sealed class FilmVersionPlaybackTests : IDisposable
         originalPlays, maxHeight, null, preferStream, record);
 
     [Fact]
+    public async Task ReadingAVersionsFileManyTimes_MarksItUsedAtMostOnceEveryFewMinutes()
+    {
+        await ReadyAsync(MediaVersionLabels.Mobile, 480);
+        var clock = new WorldClock(new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero));
+        var playback = new FilmVersionPlayback(
+            _versions, new SettingsSpy(() => _language), _keyframes, _activity, clock, NullLogger<FilmVersionPlayback>.Instance);
+
+        Assert.NotNull(await playback.OpenVersionFileAsync(_asset, "mobile", CancellationToken.None));
+        var first = (await _versions.GetAsync(_asset, MediaVersionLabels.Mobile))!.LastUsedAt;
+        clock.Set(clock.GetUtcNow().AddMinutes(1));
+        Assert.NotNull(await playback.OpenVersionFileAsync(_asset, "mobile", CancellationToken.None));
+        var afterOneMinute = (await _versions.GetAsync(_asset, MediaVersionLabels.Mobile))!.LastUsedAt;
+        clock.Set(clock.GetUtcNow().AddMinutes(5));
+        Assert.NotNull(await playback.OpenVersionFileAsync(_asset, "mobile", CancellationToken.None));
+        var afterSixMinutes = (await _versions.GetAsync(_asset, MediaVersionLabels.Mobile))!.LastUsedAt;
+
+        Assert.Equal(new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero), first);
+        Assert.Equal(first, afterOneMinute);
+        Assert.Equal(new DateTimeOffset(2026, 12, 2, 10, 6, 0, TimeSpan.Zero), afterSixMinutes);
+    }
+
+    [Fact]
     public async Task APhoneThatCannotPlayTheOriginal_StreamsTheMobileVersion_WithNoLiveConversion()
     {
         await ReadyAsync(MediaVersionLabels.Mobile, 480);
