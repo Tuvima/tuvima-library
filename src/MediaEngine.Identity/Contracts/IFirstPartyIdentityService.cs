@@ -44,7 +44,12 @@ public interface IFirstPartyIdentityService
     /// <summary>The display name of the this-computer-only account, or <c>null</c> when there is none.</summary>
     Task<string?> GetThisComputerAccountNameAsync(CancellationToken ct = default);
     Task<AuthenticationAttemptResult> AuthenticatePasswordAsync(string email, string password, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote);
-    Task<SessionIssueResult> CreateExternalSessionAsync(Guid accountId, string provider, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote);
+    /// <summary>
+    /// Opens a session for an outside sign-in the Engine verified. <paramref name="securedByTuvimaId"/> is set only by the Engine, for a sign-in
+    /// that Tuvima ID's own checked token vouched for: it lets a non-administrator with no password or passkey sign in from outside the home
+    /// network (the owner's decision that a Tuvima ID login secures them). It never helps an administrator or a this-computer-only account.
+    /// </summary>
+    Task<SessionIssueResult> CreateExternalSessionAsync(Guid accountId, string provider, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote, bool securedByTuvimaId = false);
     Task<SessionIssueResult> CreatePasskeySessionAsync(Guid accountId, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote);
     /// <summary>Looks at an invitation code without using it up; <c>null</c> when it is wrong, used or expired.</summary>
     Task<InvitationPreview?> PreviewInvitationAsync(string code, CancellationToken ct = default);
