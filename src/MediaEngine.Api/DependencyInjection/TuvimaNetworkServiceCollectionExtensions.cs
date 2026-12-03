@@ -1,3 +1,4 @@
+using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Networking;
@@ -33,6 +34,7 @@ public static class TuvimaNetworkServiceCollectionExtensions
                 : new UnavailableCertificateSource();
         });
         services.AddHostedService<CertificateRenewalHostedService>();
+        services.AddSingleton<ITuvimaAddressService, TuvimaAddressService>();
         services.AddSingleton<ServerCertificateService>();
         services.AddSingleton<NetworkConnectionClassifier>();
         services.AddHttpClient<UpnpRouterPortMapper>(client => client.Timeout = TimeSpan.FromSeconds(8));

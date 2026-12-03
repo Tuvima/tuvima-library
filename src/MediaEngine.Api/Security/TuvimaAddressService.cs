@@ -1,39 +1,8 @@
 using System.Text.Json;
+using MediaEngine.Application.Networking;
 using MediaEngine.Application.TuvimaId;
 
-namespace MediaEngine.Application.Networking;
-
-/// <summary>What Tuvima ID says about the server's address (contract section 8, <c>GET api/servers/me/address</c>).</summary>
-public sealed record TuvimaAddress(
-    string? Hostname,
-    string? PublicUrl,
-    string Mode,
-    DateTimeOffset? CheckedAt,
-    string? CertificateStatus,
-    DateTimeOffset? CertificateNotAfter)
-{
-    public const string ModeDirect = "direct";
-    public const string ModeIntroductions = "introductions";
-    public const string ModeOff = "off";
-
-    public bool IsDirect => string.Equals(Mode, ModeDirect, StringComparison.OrdinalIgnoreCase);
-}
-
-public enum TuvimaAddressOutcome
-{
-    Ok,
-    NotConfigured,
-    NotLinked,
-    PlanRequired,
-
-    /// <summary>Tuvima ID could not be reached or sent an answer that cannot be used. Home use is unaffected.</summary>
-    Offline,
-}
-
-public sealed record TuvimaAddressResult(TuvimaAddressOutcome Outcome, TuvimaAddress? Address = null, string? Reason = null)
-{
-    public bool Succeeded => Outcome == TuvimaAddressOutcome.Ok;
-}
+namespace MediaEngine.Api.Security;
 
 public sealed class TuvimaAddressService(ITuvimaIdServerClient client) : ITuvimaAddressService
 {
@@ -67,7 +36,7 @@ public sealed class TuvimaAddressService(ITuvimaIdServerClient client) : ITuvima
             return (null, Map(call));
         }
 
-        var token = TuvimaIdJson.String(call.Body, "token");
+        var token = TuvimaJson.String(call.Body, "token");
         return string.IsNullOrWhiteSpace(token)
             ? (null, new TuvimaAddressResult(TuvimaAddressOutcome.Offline, Reason: "Tuvima's address service sent an answer that cannot be used."))
             : (token, new TuvimaAddressResult(TuvimaAddressOutcome.Ok));
@@ -114,4 +83,31 @@ public sealed class TuvimaAddressService(ITuvimaIdServerClient client) : ITuvima
             new TuvimaAddressResult(TuvimaAddressOutcome.PlanRequired),
         _ => new TuvimaAddressResult(TuvimaAddressOutcome.Offline),
     };
+}
+
+/// <summary>Reads single text values out of Tuvima ID's small JSON answers; anything that is not JSON reads as "no value".</summary>
+internal static class TuvimaJson
+{
+    public static string? String(string? body, string name)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty(name, out var value)
+                && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : null;
+        }
+        catch (JsonException)
+        {
+            // An answer that is not JSON (an error page from a proxy, say) simply has no value to read.
+            return null;
+        }
+    }
 }

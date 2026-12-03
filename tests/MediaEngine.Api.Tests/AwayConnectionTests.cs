@@ -1,3 +1,4 @@
+using MediaEngine.Api.Security;
 using MediaEngine.Application.Networking;
 using MediaEngine.Application.TuvimaId;
 using MediaEngine.Contracts.Settings;
@@ -6,7 +7,7 @@ using MediaEngine.Domain.Services.ServerCertificates;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MediaEngine.Application.Tests;
+namespace MediaEngine.Api.Tests;
 
 /// <summary>The away connection by Tuvima address (spec away-connection-port-first Version 2): the address, the ordered certificate, the outside check and its plain answers, all against a fake Tuvima ID.</summary>
 public sealed class AwayConnectionTests : IDisposable

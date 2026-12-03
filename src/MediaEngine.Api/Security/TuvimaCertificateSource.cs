@@ -1,7 +1,8 @@
 using System.Text.Json;
+using MediaEngine.Application.Networking;
 using MediaEngine.Application.TuvimaId;
 
-namespace MediaEngine.Application.Networking;
+namespace MediaEngine.Api.Security;
 
 /// <summary>
 /// Tuvima ID orders the server's certificate (contract section 8, away connection spec C1): Library sends only a signing request, the private
@@ -34,7 +35,7 @@ public sealed class TuvimaCertificateSource(
     public async Task<CertificateOrderResult> GetOrderAsync(string hostname, CancellationToken ct) =>
         Read(await client.GetAsync("me/certificate", ct).ConfigureAwait(false));
 
-    internal static CertificateOrderResult Read(TuvimaIdCallResult call)
+    public static CertificateOrderResult Read(TuvimaIdCallResult call)
     {
         if (call.Outcome != TuvimaIdCallOutcome.Completed)
         {
@@ -55,7 +56,7 @@ public sealed class TuvimaCertificateSource(
         if (!call.Succeeded)
         {
             return Failed(
-                TuvimaIdJson.String(call.Body, "reason") ?? "Tuvima's certificate service refused the order.",
+                TuvimaJson.String(call.Body, "reason") ?? "Tuvima's certificate service refused the order.",
                 call.StatusCode >= 500 ? TimeSpan.FromHours(1) : null);
         }
 

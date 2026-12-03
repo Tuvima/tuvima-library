@@ -399,7 +399,7 @@ Singleton MediaEngine.Application.Networking.IRouterPortMapper -> MediaEngine.Ap
 Singleton MediaEngine.Application.Networking.IRouterPortMapper -> MediaEngine.Application.Networking.NatPmpRouterPortMapper
 Singleton MediaEngine.Application.Networking.IRouterPortMapper -> factory in MediaEngine.Application.DependencyInjection.TuvimaNetworkingAreaServiceCollectionExtensions
 Singleton MediaEngine.Application.Networking.ISecureConnectionProbe -> MediaEngine.Application.Networking.LoopbackSecureConnectionProbe
-Singleton MediaEngine.Application.Networking.ITuvimaAddressService -> MediaEngine.Application.Networking.TuvimaAddressService
+Singleton MediaEngine.Application.Networking.ITuvimaAddressService -> MediaEngine.Api.Security.TuvimaAddressService
 Singleton MediaEngine.Application.Networking.IUdpGatewayTransport -> MediaEngine.Application.Networking.UdpGatewayTransport
 Singleton MediaEngine.Application.Networking.IUpnpDiscoveryTransport -> MediaEngine.Application.Networking.UpnpDiscoveryTransport
 Singleton MediaEngine.Application.Networking.NetworkRuntimeState -> MediaEngine.Application.Networking.NetworkRuntimeState
