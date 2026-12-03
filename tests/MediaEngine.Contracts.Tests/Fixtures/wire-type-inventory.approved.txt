@@ -14719,6 +14719,8 @@
   FixesApplied: System.Int32 | json=fixes_applied | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   FixesSentToReview: System.Int32 | json=fixes_to_review | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   FixesWaiting: System.Int32 | json=fixes_waiting | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FixesBeingApplied: System.Int32 | json=fixes_being_applied | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FixesKeptCurrent: System.Int32 | json=fixes_kept_current | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.System.LogExportPreviewDto
   kind=class | converter=default | number-handling=default | unmapped=default

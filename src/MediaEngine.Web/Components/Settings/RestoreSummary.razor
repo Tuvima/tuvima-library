@@ -26,6 +26,7 @@
     private static bool InView(BackupStateDto state, LatestRestoreDto restore) =>
         state.StillWaiting > 0
         || restore.FixesWaiting > 0
+        || restore.FixesBeingApplied > 0
         || restore.RebuildingFromFolders
         || restore.FoldersOffline > 0
         || restore.RestoredAt >= DateTimeOffset.UtcNow.AddDays(-7);
@@ -50,6 +51,22 @@
                 lines.Add(new SummaryLine("restore-fixes-applied", restore.FixesApplied == 1
                     ? L["RestoreSummary_FixesApplied_One"].Value
                     : string.Format(L["RestoreSummary_FixesApplied_Many"].Value, Format(restore.FixesApplied))));
+            }
+
+            // Fixes for files that were already in the Library are put back a few at a time in the background (spec D30, D32).
+            if (restore.FixesBeingApplied > 0)
+            {
+                lines.Add(new SummaryLine("restore-fixes-background", restore.FixesBeingApplied == 1
+                    ? L["RestoreSummary_FixesBackground_One"].Value
+                    : string.Format(L["RestoreSummary_FixesBackground_Many"].Value, Format(restore.FixesBeingApplied))));
+            }
+
+            // A file that already held a different locked choice of its own keeps it over an older backup (spec D31).
+            if (restore.FixesKeptCurrent > 0)
+            {
+                lines.Add(new SummaryLine("restore-fixes-kept-current", restore.FixesKeptCurrent == 1
+                    ? L["RestoreSummary_FixesKeptCurrent_One"].Value
+                    : string.Format(L["RestoreSummary_FixesKeptCurrent_Many"].Value, Format(restore.FixesKeptCurrent))));
             }
 
             if (restore.FixesSentToReview > 0)
