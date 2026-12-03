@@ -252,8 +252,12 @@ public static class AuthenticationEndpoints
                 }
 
                 await externalLogins.RecordLoginAsync(linked.Id, ct).ConfigureAwait(false);
+                // A person Tuvima ID vouched for counts as secured away from home (non-administrators only; the service decides that part).
+                var byTuvimaId = verified.Provider == TuvimaIdSignInRoutes.Provider && tuvimaSignIn is not null
+                    && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, verified.EngineVerified, ct).ConfigureAwait(false);
                 return Results.Ok(await ToResponseAsync(await identity.CreateExternalSessionAsync(
-                    linked.AccountId, verified.Provider, request.DeviceId, request.DeviceName, request.Client, ct, ClientIngress.ParseCurrentKeepingEvidence(request.OriginalClientIngress)).ConfigureAwait(false), projector, ct));
+                    linked.AccountId, verified.Provider, request.DeviceId, request.DeviceName, request.Client, ct, ClientIngress.ParseCurrentKeepingEvidence(request.OriginalClientIngress),
+                    securedByTuvimaId: byTuvimaId).ConfigureAwait(false), projector, ct));
             }
             catch (OutsideSignInRefusedException refused) { return OutsideRefusal(refused.ReasonCode, refused.Message); }
             catch (KeyNotFoundException ex) { return ApiErrors.NotFound(ex.Message); }
