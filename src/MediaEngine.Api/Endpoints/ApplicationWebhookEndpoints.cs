@@ -20,6 +20,8 @@ internal static class ApplicationWebhookEndpoints
             .AddEndpointFilter(new WebhookFailureFilter());
         group.MapGet("/event-types", (ApplicationWebhookService service) => Results.Ok(service.EventTypes))
             .WithName("ListWebhookEventTypes").Produces<IReadOnlyList<string>>();
+        group.MapGet("/events", (ApplicationWebhookService service) => Results.Ok(service.Events))
+            .WithName("ListWebhookEvents").Produces<IReadOnlyList<ApplicationWebhookEventResponse>>();
         group.MapGet("/", async (Guid applicationId, ApplicationWebhookService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(applicationId, ct)))
             .WithName("ListApplicationWebhooks").Produces<IReadOnlyList<ApplicationWebhookResponse>>();

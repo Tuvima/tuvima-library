@@ -648,6 +648,10 @@ public sealed partial class DashboardIdentityClient(
         GetAsync<List<string>>($"/access/applications/{applicationId:D}/webhooks/event-types", ct)
             .ContinueWith(task => task.Result ?? [], ct);
 
+    public Task<List<ApplicationWebhookEventResponse>> GetApplicationWebhookEventsAsync(Guid applicationId, CancellationToken ct = default) =>
+        GetAsync<List<ApplicationWebhookEventResponse>>($"/access/applications/{applicationId:D}/webhooks/events", ct)
+            .ContinueWith(task => task.Result ?? [], ct);
+
     public Task<List<ApplicationWebhookResponse>> GetApplicationWebhooksAsync(Guid applicationId, CancellationToken ct = default) =>
         GetAsync<List<ApplicationWebhookResponse>>($"/access/applications/{applicationId:D}/webhooks", ct)
             .ContinueWith(task => task.Result ?? [], ct);

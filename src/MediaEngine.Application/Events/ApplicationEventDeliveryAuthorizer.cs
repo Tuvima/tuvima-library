@@ -68,14 +68,10 @@ public sealed class ApplicationEventDeliveryAuthorizer(
             return false;
         }
 
-        var required = new HashSet<ApplicationPermissionId> { ApplicationPermissionIds.EventsSubscribe };
+        var required = new HashSet<ApplicationPermissionId>();
         foreach (var definition in definitions)
         {
-            required.Add(definition.ReadPermission);
-            if (definition.IsLibraryScoped)
-            {
-                required.Add(ApplicationPermissionIds.LibraryRead);
-            }
+            required.UnionWith(ApplicationEventRegistry.RequiredPermissions(definition));
         }
 
         foreach (var permission in required)

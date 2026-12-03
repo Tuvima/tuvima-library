@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1182 actions
+# 1183 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -94,6 +94,7 @@ GET	/access/applications/presets	DenyAnonymousAuthorization + AdministratorOrApp
 GET	/access/applications/{applicationId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
 GET	/access/applications/{applicationId:guid}/webhooks/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
 GET	/access/applications/{applicationId:guid}/webhooks/event-types	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
+GET	/access/applications/{applicationId:guid}/webhooks/events	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
 GET	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}/attempts	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
 GET	/access/devices/	policy human_self_service	-
 GET	/access/devices/{deviceId:guid}/video-options	policy human_self_service	-

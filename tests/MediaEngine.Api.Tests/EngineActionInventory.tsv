@@ -27,6 +27,7 @@ PUT	/access/applications/{applicationId:guid}/permissions	dashboard
 GET	/access/applications/{applicationId:guid}/webhooks/	dashboard
 POST	/access/applications/{applicationId:guid}/webhooks/	dashboard
 GET	/access/applications/{applicationId:guid}/webhooks/event-types	dashboard
+GET	/access/applications/{applicationId:guid}/webhooks/events	dashboard
 DELETE	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}	dashboard
 PUT	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}	dashboard
 GET	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}/attempts	dashboard
