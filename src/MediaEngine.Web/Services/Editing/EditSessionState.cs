@@ -11,6 +11,9 @@ public enum EditTool
 
     /// <summary>A supporting file's Preview tab (universal editor v5 WP7): the document, picture or clip itself, read where it is.</summary>
     Preview,
+
+    /// <summary>A film's Versions tab (mobile versions spec section 6c): Mobile and the extra versions, with buttons that act at once and never wait for Save changes.</summary>
+    Versions,
 }
 
 /// <summary>One step of the item trail ("Le Continental > Season 1 > Episode 1").</summary>

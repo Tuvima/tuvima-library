@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Settings
 @using MediaEngine.Web.Components.Shared.Tools
+@using MediaEngine.Web.Components.Settings.MobileVersions
 @implements IDisposable
 @inject IEngineApiClient ApiClient
 @inject IAppDialogService DialogService
@@ -43,8 +44,9 @@
 
         <AppSettingsGroup Heading="@L["Tools_FeaturesTitle"].Value" Helper="@L["Tools_FeaturesHelper"].Value" data-testid="tools-features">
             <div class="tools-requirements__list" data-testid="tools-features-list">
-                @* Hook for the Mobile versions row (spec mobile-versions-of-films, D8): draw a ToolsFeatureRow here, with Manage going to Playback > Mobile versions,
-                   once that feature exists. "Waiting for FFmpeg" is its status while FFmpeg is not ready. *@
+                @* The Mobile versions row (spec mobile-versions-of-films, D8): Manage goes to Playback > Mobile versions; "Waiting for FFmpeg" is its status
+                   while FFmpeg is not ready; nothing is drawn until a Managed film library exists. *@
+                <MobileVersionsToolsRow FfmpegReady="@FfmpegReady" />
                 <ToolsFeatureRow Id="local-ai" Name="@L["Tools_LocalAiName"].Value" Description="@L["Tools_LocalAiLine"].Value"
                                  State="@(LocalAiOn ? "on" : "off")" StatusText="@(LocalAiOn ? L["Tools_StatusOn"].Value : L["Tools_StatusOff"].Value)"
                                  StatusTone="@(LocalAiOn ? AppUiTone.Success : AppUiTone.Neutral)"
@@ -75,6 +77,9 @@
     // Programs are the only rows that offer Install, Locate or Download again. The AI runtime is not a program here: Local AI is one Features row (D4).
     private IReadOnlyList<ToolRequirementDto> Programs =>
         _tools?.Tools.Where(tool => tool.Kind == "tool" && tool.Id != ToolRequirementIds.AiRuntime).ToList() ?? [];
+
+    // Mobile versions waits for FFmpeg, the program that makes the copies.
+    private bool FfmpegReady => _tools?.Tools.Any(tool => tool.Id == ToolRequirementIds.Ffmpeg && tool.State == ToolRequirementStates.Ready) == true;
 
     // Local AI reads On once its model files are loaded, Off before.
     private bool LocalAiOn => _tools?.Tools.Any(tool => tool.Kind != "tool" && tool.State == ToolRequirementStates.Ready) == true;
