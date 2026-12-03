@@ -166,6 +166,12 @@ public sealed class FilmVersionPlayback(
 {
     private const string StereoName = "Stereo";
 
+    /// <summary>A player reads a version's file in many requests; "last used" is written at most this often per version.</summary>
+    internal static readonly TimeSpan MarkUsedEvery = TimeSpan.FromMinutes(5);
+
+    // When each version was last marked used (in memory only: after a restart the first read marks it again).
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid AssetId, string Label), DateTimeOffset> _lastMarkedUsed = new();
+
     /// <summary>The plan for this start, or null when the existing ladder should answer.</summary>
     public async Task<FilmVersionPlan?> PlanAsync(FilmVersionRequest request, CancellationToken ct = default)
     {
@@ -329,7 +335,14 @@ public sealed class FilmVersionPlayback(
         }
 
         activity.NoteRead(assetId);
-        await versions.MarkUsedAsync(assetId, wanted, clock.GetUtcNow(), ct).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        var key = (assetId, wanted);
+        if (!_lastMarkedUsed.TryGetValue(key, out var last) || now - last >= MarkUsedEvery)
+        {
+            await versions.MarkUsedAsync(assetId, wanted, now, ct).ConfigureAwait(false);
+            _lastMarkedUsed[key] = now;
+        }
+
         return path;
     }
 
