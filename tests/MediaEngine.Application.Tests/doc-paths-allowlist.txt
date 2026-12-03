@@ -1,0 +1,13 @@
+# Paths that a current engineering or rules document names although they do not exist (health pass WP29), one per line:
+#   document | path | reason
+# DocumentedPathsGuardrailTests fails for any other missing path, and for a line here whose path exists or is no longer named.
+# Never add a line: fix the document. A line goes when its document is fixed.
+.claude/rules/docs.md | scripts/docs | The rule names a folder this repository must not have (the docs site moved to tuvima-docs); the missing path is the point.
+.claude/rules/model-routing.md | config/JSON | Words ("config/JSON"), not a path.
+CLAUDE.md | scripts/docs/build-docs.ps1 | The "Docs site" command row is stale (the docs build moved to tuvima-docs); CLAUDE.md is owned by the session that edits it, not by WP29.
+docs/architecture/backup-and-restore.md | config/.keys | A folder the Engine creates at run time (key storage), not a file in the repository.
+AGENTS.md | config/ui/library-preferences.json | Stale before wave 5, not a moved path: the Dashboard owner names the file that holds the per-media missing-item defaults now.
+AGENTS.md | src/MediaEngine.Web/Components/Pages/RecentlyAddedPageContent.razor | Stale before wave 5, not a moved path: the Dashboard page that shows the Needs Review list needs naming again.
+AGENTS.md | src/MediaEngine.Web/Components/Settings/IngestionTasksTab.razor | Stale before wave 5, not a moved path: the Ingestion dashboard page needs naming again.
+AGENTS.md | src/MediaEngine.Providers/Services/HydrationPipelineService.cs | Stale before wave 5, not a moved path: the reading-order entry for the enrichment flow needs naming again.
+engineering/reference/sequence-dataset-gap-report-2026-07-15.md | config/ui/library-preferences.json | A dated report that names a file removed since; kept as written.

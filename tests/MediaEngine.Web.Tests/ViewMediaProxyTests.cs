@@ -19,7 +19,7 @@ public sealed class ViewMediaProxyTests
     public void Dashboard_MapsGrantOnlyProxyAndKeepsSignedScopeServerSide()
     {
         var root = FindRepoRoot();
-        var program = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Program.cs"));
+        var program = DashboardStartupSource.All;
         var page = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Components", "Pages", "ViewPage.razor"));
         var engineClient = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Services", "Integration", "ViewMediaEngineClient.cs"));
 

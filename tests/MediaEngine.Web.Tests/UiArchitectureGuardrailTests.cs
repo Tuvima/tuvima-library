@@ -128,7 +128,7 @@ public sealed class UiArchitectureGuardrailTests
         Assert.False(File.Exists(Path.Combine(
             RepoRoot, "src", "MediaEngine.Web", "Services", "Integration", "Clients", "CollectionClient.cs")));
 
-        var program = Read("src/MediaEngine.Web/Program.cs");
+        var program = DashboardStartupSource.All;
         Assert.DoesNotContain("AddScoped<LibraryClient>", program);
         Assert.DoesNotContain("AddScoped<CollectionClient>", program);
     }

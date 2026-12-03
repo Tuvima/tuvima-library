@@ -40,7 +40,7 @@ public sealed class FaviconEndpointTests
     [Fact]
     public void Dashboard_MapsTheIconEndpoint()
     {
-        var source = File.ReadAllText(RepoPath("src/MediaEngine.Web/Program.cs"));
+        var source = DashboardStartupSource.All;
 
         Assert.Contains("app.MapFaviconIco();", source, StringComparison.Ordinal);
     }

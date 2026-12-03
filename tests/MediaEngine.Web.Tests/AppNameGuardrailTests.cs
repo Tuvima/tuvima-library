@@ -41,7 +41,7 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Application/Networking/LocalDiscoveryHostedService.cs", "\"product=Tuvima Library\"", "Discovery product identifier the apps check."),
         new("src/MediaEngine.Application/Networking/TailscaleRemoteConnectivityProvider.cs", "\"Tuvima Library\", StringComparison.Ordinal", "Matches the server's product identifier."),
         new("src/MediaEngine.Contracts/Authentication/ClientAuthorizationContracts.cs", "Product { get; init; } = \"Tuvima Library\"", "Wire product identifier the apps check when pairing."),
-        new("src/MediaEngine.Web/Program.cs", "product = \"Tuvima Library\"", "Wire product identifier the apps check when pairing."),
+        new("src/MediaEngine.Web/Startup/DashboardPipelineExtensions.cs", "product = \"Tuvima Library\"", "Wire product identifier the apps check when pairing."),
         new("src/MediaEngine.Contracts/Startup/ProcessInstanceLease.cs", "Tuvima lease owner", "Internal process lease name, never shown."),
         new("src/MediaEngine.Identity/FirstPartyIdentityService.cs", "TwoStepIssuer = \"Tuvima Library\"", "Brand shown in authenticator apps beside the code, so the account is recognisable among others."),
         new("src/MediaEngine.Ingestion/AudioMetadataTagger.cs", "Tuvima identifier tag", "The name of the tag family Tuvima writes into audio files."),

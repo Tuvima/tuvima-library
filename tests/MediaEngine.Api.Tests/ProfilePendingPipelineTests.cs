@@ -96,7 +96,7 @@ public sealed class ProfilePendingPipelineTests : IDisposable
     [Fact]
     public void TheProfilePendingStep_SitsAfterSignInAndBeforeAuthorizationAndEveryRoute_InTheEnginesOwnPipeline()
     {
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Program.cs"));
+        var program = EngineStartupSources.Pipeline;
 
         var authentication = program.IndexOf("app.UseAuthentication();", StringComparison.Ordinal);
         var pending = program.IndexOf("app.UseMiddleware<ProfilePendingMiddleware>();", StringComparison.Ordinal);

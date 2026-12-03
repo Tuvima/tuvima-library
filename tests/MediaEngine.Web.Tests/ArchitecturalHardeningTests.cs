@@ -19,13 +19,13 @@ public sealed class ArchitecturalHardeningTests
     [Fact]
     public void ArtworkProxy_ForwardsLiveHumanContextForResourceAuthorization()
     {
-        var source = File.ReadAllText(Path.Combine(RepoRoot, "src/MediaEngine.Web/Program.cs"));
+        var source = DashboardStartupSource.All;
 
         Assert.Contains("AddHttpClient(\"EngineArtwork\", ConfigureEngineClient)", source, StringComparison.Ordinal);
         Assert.Contains("CreateClient(\"EngineArtwork\")", source, StringComparison.Ordinal);
         Assert.Contains(
-            "AddHttpClient(\"EngineArtwork\", ConfigureEngineClient)\n    .AddHttpMessageHandler<DashboardEngineAuthenticationHandler>()",
-            source.Replace("\r\n", "\n", StringComparison.Ordinal),
+            "AddHttpClient(\"EngineArtwork\", ConfigureEngineClient)\n.AddHttpMessageHandler<DashboardEngineAuthenticationHandler>()",
+            DashboardStartupSource.WithoutIndentation(source),
             StringComparison.Ordinal);
     }
 
@@ -247,7 +247,7 @@ public sealed class ArchitecturalHardeningTests
     [Fact]
     public void ProviderCatalogueService_IsScopedBecauseItUsesCircuitScopedEngineApiState()
     {
-        var program = File.ReadAllText(Path.Combine(RepoRoot, "src/MediaEngine.Web/Program.cs"));
+        var program = DashboardStartupSource.All;
 
         Assert.Contains("AddScoped<ProviderCatalogueService>", program);
         Assert.DoesNotContain("AddSingleton<ProviderCatalogueService>", program);
@@ -272,7 +272,7 @@ public sealed class ArchitecturalHardeningTests
     [Fact]
     public void Dashboard_ProxiesEngineMediaStreamsForBrowserPlayback()
     {
-        var program = File.ReadAllText(Path.Combine(RepoRoot, "src/MediaEngine.Web/Program.cs"));
+        var program = DashboardStartupSource.All;
         var playback = File.ReadAllText(Path.Combine(RepoRoot, "src/MediaEngine.Web/Services/Playback/PlaybackSessionController.cs"));
         var host = LocalizedSource.ReadComponent(Path.Combine(RepoRoot, "src/MediaEngine.Web/Components/Player/ListenNowPlayingBar.razor"));
 
