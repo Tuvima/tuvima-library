@@ -426,9 +426,9 @@ internal fun DetailScreen(
             loading = filmVersions == null && filmVersionsNote == null,
             note = filmVersionsNote,
             canDownload = heldFilm == null || heldFilm.state == DownloadState.Failed,
-            onDownload = { profileKey ->
+            onDownload = {
                 showFilmSheet = false
-                startDownload(assetId, profileKey)
+                startDownload(assetId, FilmVersionWords.DOWNLOAD_PROFILE_KEY)
             },
             onDismiss = { showFilmSheet = false },
         )

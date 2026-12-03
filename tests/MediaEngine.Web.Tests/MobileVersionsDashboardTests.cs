@@ -254,19 +254,22 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
     // ---- The film's "..." menu row ----
 
     [Theory]
-    [InlineData(MobileVersionWire.StateReady, 966_367_641L, 0, "Ready · 0.9 GB")]
-    [InlineData(MobileVersionWire.StatePreparing, 0L, 35, "Preparing · 35%")]
-    [InlineData(MobileVersionWire.StateWaiting, 0L, 0, "Queued")]
-    [InlineData(MobileVersionWire.StateFailed, 0L, 0, "Trying again")]
-    public void TheMenuRow_SaysOnlyTheStateInWords(string state, long bytes, int percent, string expected)
+    [InlineData(MobileVersionWire.StateReady, MobileVersionWire.QueueReady, 966_367_641L, 0, "Ready · 0.9 GB")]
+    [InlineData(MobileVersionWire.StatePreparing, MobileVersionWire.QueuePreparing, 0L, 35, "Preparing · 35%")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueQueuedForTonight, 0L, 0, "Queued")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueNotEnoughSpace, 0L, 0, "Not enough space")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueCheckingComputer, 0L, 0, "Checking this computer")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueTryingAgain, 0L, 0, "Trying again")]
+    [InlineData(MobileVersionWire.StateFailed, null, 0L, 0, "Trying again")]
+    public void TheMenuRow_SaysOnlyTheStateInWords(string state, string? queueState, long bytes, int percent, string expected)
     {
         var film = new FilmVersionsDto
         {
             WorkId = FilmId,
-            Versions = [new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = state, SizeBytes = bytes, ProgressPct = percent }],
+            Versions = [new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = state, QueueState = queueState, SizeBytes = bytes, ProgressPct = percent }],
         };
 
-        Assert.Equal(expected, MobileVersionWords.MenuState(film, new MobileVersionStatusDto()));
+        Assert.Equal(expected, MobileVersionWords.MenuState(film));
     }
 
     [Fact]
@@ -274,15 +277,19 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
     {
         var film = new FilmVersionsDto { WorkId = FilmId, ReadOnlyReason = "folder is read-only" };
 
-        Assert.Equal("Not available · folder is read-only", MobileVersionWords.MenuState(film, null));
+        Assert.Equal("Not available · folder is read-only", MobileVersionWords.MenuState(film));
     }
 
     [Fact]
-    public void TheMenuRow_WhileEverythingIsPaused_SaysPaused()
+    public void TheMenuRow_WhileEverythingIsPaused_SaysPausedFromTheQueueStateWithoutTheAdministratorStatus()
     {
-        var film = new FilmVersionsDto { WorkId = FilmId, Versions = [new FilmVersionDto { State = MobileVersionWire.StateWaiting }] };
+        var film = new FilmVersionsDto
+        {
+            WorkId = FilmId,
+            Versions = [new FilmVersionDto { State = MobileVersionWire.StateWaiting, QueueState = MobileVersionWire.QueuePaused }],
+        };
 
-        Assert.Equal("Paused", MobileVersionWords.MenuState(film, new MobileVersionStatusDto { State = "paused" }));
+        Assert.Equal("Paused", MobileVersionWords.MenuState(film));
     }
 
     [Fact]
@@ -291,9 +298,9 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
         var film = new FilmVersionsDto
         {
             WorkId = FilmId,
-            Versions = [new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = MobileVersionWire.StateReady, SizeBytes = 966_367_641L }],
+            Versions = [new FilmVersionDto { Label = MobileVersionWire.LabelMobile, State = MobileVersionWire.StateReady, QueueState = MobileVersionWire.QueueReady, SizeBytes = 966_367_641L }],
         };
-        var action = MobileVersionDetailAction.For(film, null);
+        var action = MobileVersionDetailAction.For(film);
 
         var cut = Render<ManageActionsMenu>(parameters => parameters.Add(menu => menu.Actions, [action]));
 
@@ -309,7 +316,7 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
         var actions = new List<DetailAction>
         {
             new() { Key = DetailActionKeys.Edit, Label = "Edit" },
-            MobileVersionDetailAction.For(new FilmVersionsDto { WorkId = FilmId }, null),
+            MobileVersionDetailAction.For(new FilmVersionsDto { WorkId = FilmId }),
             new() { Key = DetailActionKeys.StatusComplete, Label = "Mark as watched" },
         };
 

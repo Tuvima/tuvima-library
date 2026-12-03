@@ -192,9 +192,15 @@ internal fun parseFilmVersions(json: JSONObject): FilmVersions =
                 keepForGood = version.optBoolean("keep_for_good"),
                 removedOnPurpose = version.optBoolean("removed_on_purpose"),
                 lastError = version.optionalString("last_error"),
+                queueState = version.optionalString("queue_state"),
+                estimateMinutes = version.optionalInt("estimate_minutes"),
             )
         }.orEmpty(),
         readOnlyReason = json.optionalString("read_only_reason"),
+        highAddsNothing = json.optBoolean("high_adds_nothing"),
+        highAddsNothingReason = json.optionalString("high_adds_nothing_reason"),
+        highSizeEstimateBytes = if (json.isNull("high_size_estimate_bytes")) null else json.optLong("high_size_estimate_bytes"),
+        highTimeEstimateMinutes = json.optionalInt("high_time_estimate_minutes"),
     )
 
 internal fun parseNextEpisodes(json: JSONObject, absolute: (String?) -> String?): NextEpisodes =

@@ -16,6 +16,8 @@ class FilmVersionsTest {
         picture: String? = null,
         audio: String? = null,
         subtitles: String? = null,
+        queueState: String? = null,
+        estimateMinutes: Int? = null,
     ) = FilmVersion(
         id = "v-$label",
         label = label,
@@ -30,6 +32,8 @@ class FilmVersionsTest {
         keepForGood = false,
         removedOnPurpose = false,
         lastError = null,
+        queueState = queueState,
+        estimateMinutes = estimateMinutes,
     )
 
     private fun film(vararg versions: FilmVersion, readOnlyReason: String? = null) =
@@ -55,27 +59,44 @@ class FilmVersionsTest {
     }
 
     @Test
+    fun theFixtureCarriesTheQueueStatesTheEstimatesAndTheHighNumbers() {
+        val parsed = parseFilmVersions(WireFixtures.json("film-versions.json"))
+
+        assertEquals("ready", parsed.versions[0].queueState)
+        assertNull(parsed.versions[0].estimateMinutes)
+        assertEquals("preparing", parsed.versions[1].queueState)
+        assertEquals(40, parsed.versions[1].estimateMinutes)
+        assertFalse(parsed.highAddsNothing)
+        assertNull(parsed.highAddsNothingReason)
+        assertEquals(5_368_709_120L, parsed.highSizeEstimateBytes)
+        assertEquals(30, parsed.highTimeEstimateMinutes)
+    }
+
+    @Test
     fun aReadyMobileVersionReadsAsReadyToDownloadWithItsSize() {
-        assertEquals("Ready to download · 0.7 GB", FilmVersionWords.stateText(film(version())))
+        assertEquals("Ready to download · 0.7 GB", FilmVersionWords.stateText(film(version(queueState = "ready"))))
     }
 
     @Test
     fun aVersionBeingMadeShowsTheEstimateWhenKnownAndOtherwiseItsPercent() {
-        val preparing = film(version(state = "preparing", sizeBytes = 0, progressPct = 35))
+        fun preparing(estimate: Int?) =
+            film(version(state = "preparing", sizeBytes = 0, progressPct = 35, queueState = "preparing", estimateMinutes = estimate))
 
-        assertEquals("Preparing · about 40 minutes", FilmVersionWords.stateText(preparing, FilmQueueNotes(estimateMinutes = 40)))
-        assertEquals("Preparing · 35%", FilmVersionWords.stateText(preparing))
-        assertEquals("Preparing · about 3 hours", FilmVersionWords.stateText(preparing, FilmQueueNotes(estimateMinutes = 170)))
+        assertEquals("Preparing · about 40 minutes", FilmVersionWords.stateText(preparing(40)))
+        assertEquals("Preparing · 35%", FilmVersionWords.stateText(preparing(null)))
+        assertEquals("Preparing · about 3 hours", FilmVersionWords.stateText(preparing(170)))
     }
 
     @Test
-    fun aWaitingVersionIsQueuedForTonightUnlessThePausedFullOrMeasuringNotesSaySo() {
-        val waiting = film(version(state = "waiting", sizeBytes = 0, progressPct = 0))
+    fun anUnfinishedVersionIsWordedFromItsOwnQueueStateWithNoQueueWideNotes() {
+        fun waiting(queueState: String?) = film(version(state = "waiting", sizeBytes = 0, progressPct = 0, queueState = queueState))
 
-        assertEquals("Queued for tonight", FilmVersionWords.stateText(waiting))
-        assertEquals("Paused", FilmVersionWords.stateText(waiting, FilmQueueNotes(paused = true, storageFull = true)))
-        assertEquals("Not enough space", FilmVersionWords.stateText(waiting, FilmQueueNotes(storageFull = true, measuring = true)))
-        assertEquals("Checking this computer", FilmVersionWords.stateText(waiting, FilmQueueNotes(measuring = true)))
+        assertEquals("Waiting for tonight", FilmVersionWords.stateText(waiting("queued_for_tonight")))
+        assertEquals("Paused", FilmVersionWords.stateText(waiting("paused")))
+        assertEquals("Not enough space", FilmVersionWords.stateText(waiting("not_enough_space")))
+        assertEquals("Checking this computer", FilmVersionWords.stateText(waiting("checking_computer")))
+        assertEquals("Trying again", FilmVersionWords.stateText(waiting("trying_again")))
+        assertEquals("Not available · folder is read-only", FilmVersionWords.stateText(waiting("read_only_folder")))
     }
 
     @Test
@@ -115,25 +136,25 @@ class FilmVersionsTest {
         val removedHigh = FilmVersionWords.sheet(film(version(), version(label = "high", state = "removed", sizeBytes = 0)))
         assertTrue(removedHigh.versions.isEmpty())
 
+        // High is listed as information only: where it lives and where it plays, never as something to download.
         val both = FilmVersionWords.sheet(film(version(), version(label = "high", sizeBytes = 2_684_354_560L)))
         assertEquals(
             listOf(
                 FilmVersionRow("mobile", "Mobile", "0.7 GB"),
-                FilmVersionRow("high", "High", "2.5 GB"),
+                FilmVersionRow("high", "High", "2.5 GB · also on your computer, only plays on your home network"),
             ),
             both.versions,
         )
 
+        // A High version still being made does not exist yet, so the sheet does not list it.
         val highPreparing = FilmVersionWords.sheet(film(version(), version(label = "high", state = "preparing", sizeBytes = 0, progressPct = 35)))
-        assertEquals("Preparing · 35%", highPreparing.versions[1].detail)
+        assertTrue(highPreparing.versions.isEmpty())
     }
 
     @Test
-    fun aDownloadAsksForTheMobileKeyAndNeverTheRetiredQualityKeys() {
-        assertEquals("mobile", FilmVersionWords.profileKeyFor(null))
-        assertEquals("mobile", FilmVersionWords.profileKeyFor("mobile"))
-        assertEquals("high", FilmVersionWords.profileKeyFor("high"))
-        assertFalse(FilmVersionWords.profileKeyFor("small").startsWith("mobile-"))
+    fun aDeviceDownloadOfAFilmAlwaysAsksForTheMobileKeyEvenWhenHighExists() {
+        assertEquals("mobile", FilmVersionWords.DOWNLOAD_PROFILE_KEY)
+        assertFalse(FilmVersionWords.DOWNLOAD_PROFILE_KEY.startsWith("mobile-"))
     }
 
     @Test
