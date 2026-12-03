@@ -20,26 +20,40 @@ public sealed class TuvimaIdProfileHints(IAccountRepository accounts, IProfileRe
             ? await HintAsync(account, ct).ConfigureAwait(false)
             : null;
 
-    /// <summary>The profile whose account holds this email (case and surrounding spaces ignored), or null when none does or the text is not an email address.</summary>
-    public async Task<TuvimaIdProfileHint?> ForEmailAsync(string email, CancellationToken ct = default)
+    /// <summary>
+    /// The email address exactly as typed (surrounding spaces removed), or null when the text is not just one plain address. A form with a display
+    /// name or angle brackets ("x &lt;a@b.c&gt;") is refused rather than reduced to its address, so the address the Engine matches and the address
+    /// sent to Tuvima ID can never differ.
+    /// </summary>
+    public static string? PlainAddress(string? typed)
     {
-        if (string.IsNullOrWhiteSpace(email))
+        if (string.IsNullOrWhiteSpace(typed))
         {
             return null;
         }
 
-        string normalized;
+        var trimmed = typed.Trim();
         try
         {
-            normalized = new MailAddress(email.Trim()).Address.ToUpperInvariant();
+            var parsed = new MailAddress(trimmed);
+            return parsed.DisplayName.Length == 0 && string.Equals(parsed.Address, trimmed, StringComparison.Ordinal) ? trimmed : null;
         }
         catch (FormatException)
         {
-            // Not an email address, so no account can hold it: the answer is "no profile", the same as an address nobody holds.
+            // Not an email address, so no account can hold it and Tuvima ID is never asked about it.
+            return null;
+        }
+    }
+
+    /// <summary>The profile whose account holds this email (case and surrounding spaces ignored), or null when none does or the text is not one plain email address.</summary>
+    public async Task<TuvimaIdProfileHint?> ForEmailAsync(string email, CancellationToken ct = default)
+    {
+        if (PlainAddress(email) is not { } address)
+        {
             return null;
         }
 
-        return await accounts.GetByNormalizedEmailAsync(normalized, ct).ConfigureAwait(false) is { IsEnabled: true } account
+        return await accounts.GetByNormalizedEmailAsync(address.ToUpperInvariant(), ct).ConfigureAwait(false) is { IsEnabled: true } account
             ? await HintAsync(account, ct).ConfigureAwait(false)
             : null;
     }

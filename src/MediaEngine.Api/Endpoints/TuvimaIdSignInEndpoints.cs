@@ -36,7 +36,8 @@ internal static class TuvimaIdSignInEndpoints
                 [FromServices] TuvimaIdProfileHints hints,
                 CancellationToken ct) =>
             {
-                var email = string.IsNullOrWhiteSpace(request.EmailCheck) ? null : request.EmailCheck.Trim();
+                // Only one plain address is used, for the match here and for what Tuvima ID is asked: something like "x <a@b.c>" is not sent at all.
+                var email = TuvimaIdProfileHints.PlainAddress(request.EmailCheck);
                 var named = email is null ? null : await hints.ForEmailAsync(email, ct).ConfigureAwait(false);
                 // The profile name is not sent here: Tuvima ID would show it to whoever typed an email, before anything was confirmed.
                 // It is sent with the next name update, once the person has been linked or signed in (see TuvimaIdNameSync).
@@ -161,8 +162,11 @@ internal static class TuvimaIdSignInEndpoints
                                 await people.ClearEmailCheckNeededAsync(held.Id, ct).ConfigureAwait(false);
                             }
                         }
-                        else if (verified.EmailMatch == true && verified.EmailAccountId is { } target)
+                        else if (verified.EmailMatch == true && verified.EmailAccountId is { } target
+                            && await accounts.IsUserSecuredAsync(target, ct).ConfigureAwait(false))
                         {
+                            // Only a profile that already has a password or passkey can be linked this way. A profile still waiting on an invitation
+                            // is linked from its invitation (which uses the code up), never from the sign-in page: the person is told to use the invitation.
                             // The person typed the email of a profile and Tuvima ID says it is their own verified email: that, and only that, links
                             // them (contract 4.5 rule 2). Nothing is created, and an administrator's profile needs two-step first (A2).
                             if (!verified.Mfa && await TuvimaIdAdministratorGate.CanActAsAdministratorAsync(accounts, target, ct).ConfigureAwait(false))
@@ -308,8 +312,9 @@ internal static class TuvimaIdSignInEndpoints
                     var issued = await invitations.AcceptInvitationExternallyAsync(
                         verified.InvitationCode,
                         verified.Provider,
-                        (accountId, token) => externalLogins.LinkAsync(
-                            accountId, verified.Provider, verified.Issuer, verified.Subject, null, verified.DisplayName, token),
+                        async (accountId, token) => (await externalLogins.LinkAsync(
+                            accountId, verified.Provider, verified.Issuer, verified.Subject, null, verified.DisplayName, token).ConfigureAwait(false)).Id,
+                        async (loginId, token) => await externalLogins.UnlinkAsync(loginId, token).ConfigureAwait(false),
                         request.DeviceId,
                         request.DeviceName,
                         request.Client,

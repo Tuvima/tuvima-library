@@ -34,7 +34,6 @@ internal static class DashboardTuvimaIdSignInEndpoints
                 CallbackOrigin = $"{context.Request.Scheme}://{context.Request.Host}",
                 ReturnPath = DashboardAuthenticationEndpoints.SafeReturnUrl(form["returnUrl"].ToString()),
                 EmailCheck = form["email"].ToString(),
-                ProfileName = form["profileName"].ToString(),
             };
             var purpose = form["purpose"].ToString();
             var begun = purpose == ExternalIdentityTransactionPurposes.Link

@@ -1,6 +1,6 @@
 using MediaEngine.Contracts.TuvimaId;
 
-namespace MediaEngine.Api.Security;
+namespace MediaEngine.Application.TuvimaId;
 
 /// <summary>
 /// When a Tuvima ID may be linked to a profile that is signed in (spec tuvima-id-sign-in amendment A4, contract 4.5 rule 2). A match on the
