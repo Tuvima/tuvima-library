@@ -274,6 +274,8 @@ public static class AuthenticationEndpoints
             ExternalIdentityTransactionService transactions,
             [FromServices] ITuvimaIdSignInService? tuvimaSignIn,
             [FromServices] RecentSignInGuard recentSignIn,
+            [FromServices] IIdentityRepository identities,
+            [FromServices] ITuvimaIdPeopleRepository? tuvimaPeople,
             CancellationToken ct) =>
         {
             var authority = await authorities.ResolveAsync(http, ct).ConfigureAwait(false);
@@ -309,9 +311,36 @@ public static class AuthenticationEndpoints
 
             try
             {
-                // TODO(ID-WP4): a Tuvima ID link does not yet read the ticket's tuvima_email_match (spec A4, contract 4.5 rule 2): the signed-in
-                // person's recent sign-in is the proof for now. WP4 adds the "match links, otherwise a one-time local confirmation" rule here.
-                // Linking never creates an administrator in either case (A2).
+                if (verified.Provider == TuvimaIdSignInRoutes.Provider)
+                {
+                    // Spec A4, contract 4.5 rule 2: Tuvima ID's "match" on the email Library holds links at once; no match, or no answer,
+                    // links only from a session a Library password or passkey opened. Linking never creates an administrator either way (A2).
+                    var session = await identities.GetSessionByIdAsync(sessionId, ct).ConfigureAwait(false);
+                    if (session is null || !TuvimaIdLinkRule.Allows(verified.TuvimaEmailMatch, session.AuthenticationMethod))
+                    {
+                        return ApiErrors.Forbidden(TuvimaIdLinkRule.Code, TuvimaIdLinkRule.Message);
+                    }
+
+                    if (await externalLogins.ResolveAsync(verified.Provider, verified.Issuer, verified.Subject, ct).ConfigureAwait(false) is { } held
+                        && held.AccountId == accountId)
+                    {
+                        // Linking the same Tuvima ID again is how a person answers "check your email link again" (email_match_changed): the
+                        // check above passed, so the flag is cleared and nothing else changes.
+                        if (tuvimaPeople is not null)
+                        {
+                            foreach (var person in await tuvimaPeople.GetForAccountAsync(accountId, ct).ConfigureAwait(false))
+                            {
+                                if (person.ExternalLoginId == held.Id && person.EmailCheckNeededAt is not null)
+                                {
+                                    await tuvimaPeople.ClearEmailCheckNeededAsync(held.Id, ct).ConfigureAwait(false);
+                                }
+                            }
+                        }
+
+                        return Results.Ok(ProfileContractMapper.ToResponse(held));
+                    }
+                }
+
                 var linked = await externalLogins.LinkAsync(
                     accountId,
                     verified.Provider,

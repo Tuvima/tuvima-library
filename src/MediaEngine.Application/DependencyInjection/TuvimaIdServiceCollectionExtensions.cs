@@ -1,4 +1,5 @@
 using MediaEngine.Application.TuvimaId;
+using MediaEngine.Domain.Contracts;
 
 namespace MediaEngine.Application.DependencyInjection;
 
@@ -26,6 +27,11 @@ public static class TuvimaIdServiceCollectionExtensions
         services.AddSingleton(TuvimaIdSyncOptions.Default);
         services.AddSingleton<TuvimaIdSyncService>();
         services.AddSingleton<ITuvimaIdSync>(provider => provider.GetRequiredService<TuvimaIdSyncService>());
+        services.AddSingleton<TuvimaIdProfileHints>();
+        services.AddSingleton<TuvimaIdNameSync>();
+        services.AddSingleton<ITuvimaIdNameSync>(provider => provider.GetRequiredService<TuvimaIdNameSync>());
+        services.AddSingleton<IProfileNameChangeListener>(provider => provider.GetRequiredService<TuvimaIdNameSync>());
+        services.AddSingleton<ITuvimaIdEmailInvitations, TuvimaIdEmailInvitations>();
         return services;
     }
 }

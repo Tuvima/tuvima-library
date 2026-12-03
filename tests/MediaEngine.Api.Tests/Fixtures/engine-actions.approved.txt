@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1176 actions
+# 1178 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -743,6 +743,8 @@ POST	/auth/session/validate	policy dashboard_service	-
 POST	/auth/this-computer	policy dashboard_service	authentication
 POST	/auth/tuvima/begin	policy dashboard_service	authentication
 POST	/auth/tuvima/complete	policy dashboard_service	authentication
+POST	/auth/tuvima/invitation/accept	policy dashboard_service	authentication
+POST	/auth/tuvima/invitation/begin	policy dashboard_service	authentication
 POST	/auth/tuvima/link/begin	policy dashboard_service	authentication
 POST	/auth/two-step/disable	policy human_self_service	authentication
 POST	/auth/two-step/enable	policy human_self_service	authentication

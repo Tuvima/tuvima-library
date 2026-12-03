@@ -85,6 +85,9 @@ public static class ExternalIdentityTransactionPurposes
 {
     public const string SignIn = "sign_in";
     public const string Link = "link";
+
+    /// <summary>A Tuvima ID sign-in started from an invitation (spec tuvima-id-sign-in, ID-WP4): consumed only by <c>/auth/tuvima/invitation/accept</c>.</summary>
+    public const string Invitation = "invitation";
 }
 
 public sealed class BeginExternalIdentityTransactionRequest

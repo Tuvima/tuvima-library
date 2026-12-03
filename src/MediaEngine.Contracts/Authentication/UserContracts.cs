@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MediaEngine.Contracts.TuvimaId;
 
 namespace MediaEngine.Contracts.Authentication;
 
@@ -38,13 +39,19 @@ public sealed record CreateUserRequest(
     [property: JsonPropertyName("method")] string Method,
     [property: JsonPropertyName("profile_id")] Guid? ProfileId = null,
     [property: JsonPropertyName("new_profile")] NewUserProfileRequest? NewProfile = null,
-    [property: JsonPropertyName("temporary_password")] string? TemporaryPassword = null);
+    [property: JsonPropertyName("temporary_password")] string? TemporaryPassword = null,
+    [property: JsonPropertyName("email_invitation_through_tuvima_id")] bool EmailInvitationThroughTuvimaId = false);
 
-/// <summary>The user just made, with its invitation when that was the chosen sign-in method.</summary>
+/// <summary>
+/// The user just made, with its invitation when that was the chosen sign-in method. <c>tuvima_id_invitation</c> is set only when the
+/// administrator also chose to have Tuvima ID email the invitation (spec tuvima-id-sign-in A7); the link and code in <c>invitation</c> stay valid
+/// whatever it says.
+/// </summary>
 public sealed record CreateUserResponse(
     [property: JsonPropertyName("user")] UserSummaryResponse User,
     [property: JsonPropertyName("invitation")] AccountInvitationResponse? Invitation,
-    [property: JsonPropertyName("temporary_password_expires_at")] DateTimeOffset? TemporaryPasswordExpiresAt);
+    [property: JsonPropertyName("temporary_password_expires_at")] DateTimeOffset? TemporaryPasswordExpiresAt,
+    [property: JsonPropertyName("tuvima_id_invitation")] TuvimaIdInvitationResult? TuvimaIdInvitation = null);
 
 /// <summary>
 /// What deleting a user does, for the confirmation (<c>GET /access/users/{id}/deletion-preview</c>; changes nothing). Normally only the
