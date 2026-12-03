@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0103 tuvima_id_link).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0104 kept_fixes).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -1327,6 +1327,14 @@ CREATE TABLE item_extras (
 , extra_kind TEXT
     CHECK (extra_kind IS NULL OR extra_kind IN ('trailer', 'featurette', 'behind_the_scenes', 'deleted_scene', 'interview', 'document', 'pictures', 'other_clip')), place_season INTEGER, place_episode INTEGER, place_track INTEGER, own_title TEXT, own_description TEXT, role TEXT, inferred_role TEXT, group_id BLOB REFERENCES item_extra_groups(id) ON DELETE SET NULL, group_source TEXT
     CHECK (group_source IS NULL OR group_source IN ('folder', 'you')), inferred_group TEXT, scope TEXT, inferred_scope TEXT NOT NULL DEFAULT 'root', alongside TEXT, inferred_alongside TEXT, missing_since TEXT);
+
+CREATE TABLE kept_fixes (
+    fingerprint TEXT NOT NULL CHECK (length(fingerprint) = 64),
+    kind        TEXT NOT NULL CHECK (kind IN ('match', 'series_placement', 'episode_coverage', 'edition_move')),
+    fix_json    TEXT NOT NULL,
+    kept_at     TEXT NOT NULL,   -- ISO 8601 UTC, when the fix was brought in
+    PRIMARY KEY (fingerprint, kind)
+) WITHOUT ROWID;
 
 CREATE TABLE live_tv_channels (
     id                   BLOB PRIMARY KEY,
