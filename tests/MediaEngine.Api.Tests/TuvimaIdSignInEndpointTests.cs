@@ -727,13 +727,66 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task AcceptInvitation_FromOutsideTheHomeNetwork_ForAProfileWithoutAPassword_IsRefusedBeforeAnythingChanges()
+    public async Task AcceptInvitation_FromOutsideTheHomeNetwork_ForAMemberWithoutAPassword_Works_BecauseTuvimaIdSecuresThem()
     {
         var world = await WorldAsync();
-        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
+        AllowOutsidePath();
         var code = await InviteAsync(world.Mom.Id);
         var ticket = InvitationTicket(world.Mom.Id, code, "mom-private-id", emailMatch: true);
-        var request = new ExternalSessionRequest
+
+        var response = await InvokeAsync("/auth/tuvima/invitation/accept", RemoteSessionRequest(ticket));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Equal(world.Mom.Id, Body(response).GetProperty("account_id").GetGuid());
+        Assert.NotNull(await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id"));
+        Assert.Null(await ((IExternalInvitationAcceptance)_identity).FindInvitationAsync(code));
+    }
+
+    [Fact]
+    public async Task AcceptInvitation_FromOutsideTheHomeNetwork_ForAnAdministratorWithoutAPassword_StaysRefused_AndChangesNothing()
+    {
+        await WorldAsync();
+        AllowOutsidePath();
+        var dad = await CreateInvitedAdministratorAsync();
+        var code = await InviteAsync(dad);
+        var ticket = InvitationTicket(dad, code, "dad-private-id", emailMatch: true, mfa: true);
+
+        var response = await InvokeAsync("/auth/tuvima/invitation/accept", RemoteSessionRequest(ticket));
+
+        Assert.True(response.StatusCode is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden);
+        Assert.Null(await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "dad-private-id"));
+        Assert.NotNull(await ((IExternalInvitationAcceptance)_identity).FindInvitationAsync(code));
+    }
+
+    [Fact]
+    public async Task ATuvimaIdSignInFromOutside_ForAMemberWithNoPassword_OpensASession_WhenTheEngineVouchedForIt()
+    {
+        var world = await WorldAsync();
+
+        var issued = await _identity.CreateExternalSessionAsync(
+            world.Mom.Id, TuvimaIdSignInRoutes.Provider, "laptop", "Laptop", "Dashboard", ingress: ClientIngress.Remote, securedByTuvimaId: true);
+
+        Assert.Equal(world.Mom.Id, issued.Account.Id);
+    }
+
+    [Fact]
+    public async Task ASignInFromOutside_ForAMemberWithNoPassword_IsRefused_WhenNothingVouchedForTuvimaId()
+    {
+        var world = await WorldAsync();
+
+        await Assert.ThrowsAsync<OutsideSignInRefusedException>(() =>
+            _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.Remote));
+    }
+
+    [Fact]
+    public async Task ASignInFromOutside_ThroughTheExternalSessionAction_WorksForAMemberWhoLinkedTuvimaId()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", null, "Mom");
+        var ticket = _transactions.BeginVerified(
+            ExternalIdentityTransactionPurposes.SignIn, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", "Mom",
+            tuvimaEmailMatch: true, tuvimaMfa: false, accountId: null, sessionId: null).Ticket;
+        var outside = new ExternalSessionRequest
         {
             TransactionTicket = ticket,
             DeviceId = "laptop",
@@ -741,13 +794,50 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
             Client = "Library Dashboard Tuvima ID",
             OriginalClientIngress = ClientIngressValues.Remote,
         };
+
+        var response = await InvokeAsync("/auth/external-session", outside);
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ATuvimaIdSignInFromOutside_ForAnAdministratorWithoutAPassword_IsRefused_EvenWhenVouchedFor()
+    {
+        await WorldAsync();
+        var dad = await CreateInvitedAdministratorAsync();
+
+        await Assert.ThrowsAsync<OutsideSignInRefusedException>(() =>
+            _identity.CreateExternalSessionAsync(dad, TuvimaIdSignInRoutes.Provider, "laptop", "Laptop", "Dashboard", ingress: ClientIngress.Remote, securedByTuvimaId: true));
+    }
+
+    [Fact]
+    public async Task ATuvimaIdSignInFromOutside_ForAThisComputerOnlyAccount_IsStillRefused()
+    {
+        var world = await WorldAsync();
+        using (var connection = _database.CreateConnection())
+        {
+            Dapper.SqlMapper.Execute(connection, "UPDATE accounts SET this_computer_only = 1 WHERE id = @id;", new { id = world.Mom.Id });
+        }
+
+        await Assert.ThrowsAsync<OutsideSignInRefusedException>(() =>
+            _identity.CreateExternalSessionAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, "laptop", "Laptop", "Dashboard", ingress: ClientIngress.Remote, securedByTuvimaId: true));
+    }
+
+    [Fact]
+    public async Task AcceptInvitation_FromOutside_ForAnAccountThatHasNoWayToSignIn_AndNoTuvimaIdTicket_IsRefusedBeforeAnythingChanges()
+    {
+        var world = await WorldAsync();
+        AllowOutsidePath();
+        var code = await InviteAsync(world.Mom.Id);
         var sessionsBefore = (await _identity.GetSessionsAsync(world.Mom.Id)).Count;
 
-        var response = await InvokeAsync("/auth/tuvima/invitation/accept", request);
+        // A different outside sign-in method (not Tuvima ID) asking for the same invitation is turned away before the code or any link is touched.
+        await Assert.ThrowsAsync<OutsideSignInRefusedException>(() => ((IExternalInvitationAcceptance)_identity).AcceptInvitationExternallyAsync(
+            code, "google",
+            (_, _) => throw new InvalidOperationException("must not be reached"),
+            (_, _) => Task.CompletedTask,
+            "laptop", "Laptop", "Dashboard", ingress: ClientIngress.Remote));
 
-        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
-        Assert.Equal(OutsideSignInRefusedException.Code, Body(response).GetProperty("code").GetString());
-        Assert.Null(await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id"));
         Assert.NotNull(await ((IExternalInvitationAcceptance)_identity).FindInvitationAsync(code));
         Assert.Equal(sessionsBefore, (await _identity.GetSessionsAsync(world.Mom.Id)).Count);
     }
@@ -814,6 +904,18 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     /// <summary>Gives an account a password, so it counts as secured (the only kind of profile the sign-in page may link).</summary>
     private Task SecureAsync(Guid accountId) =>
         _identity.SetTemporaryPasswordAsync(accountId, "temporary password 123", DateTimeOffset.UtcNow.AddDays(7), mustChange: false);
+
+    private void AllowOutsidePath() =>
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
+
+    private static ExternalSessionRequest RemoteSessionRequest(string ticket) => new()
+    {
+        TransactionTicket = ticket,
+        DeviceId = "laptop",
+        DeviceName = "Laptop",
+        Client = "Library Dashboard Tuvima ID",
+        OriginalClientIngress = ClientIngressValues.Remote,
+    };
 
     private string LinkTicket(Guid accountId, Guid sessionId, string subject, bool? emailMatch) =>
         _transactions.BeginVerified(
