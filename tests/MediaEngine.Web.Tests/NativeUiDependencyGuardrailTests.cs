@@ -72,7 +72,7 @@ public sealed class NativeUiDependencyGuardrailTests
                     < assets.IndexOf("Assets[\"app.css\"]", StringComparison.Ordinal));
         }
         Assert.DoesNotContain("_content/MudBlazor", assets, StringComparison.OrdinalIgnoreCase);
-        var registration = File.ReadAllText(Path.Combine(WebRoot, "Program.cs"));
+        var registration = DashboardStartupSource.All;
         foreach (var service in new[] { "AppPopoverService", "AppDialogService", "IAppDialogService" })
         {
             Assert.Contains("AddScoped<" + service + ">", registration, StringComparison.Ordinal);

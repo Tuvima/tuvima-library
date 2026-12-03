@@ -47,7 +47,9 @@ public sealed class ServiceLifecycleRegistrationTests
     [Fact]
     public void StartupConfiguration_DoesNotSilentlyReplaceInvalidCoreOrScoringConfiguration()
     {
-        var program = ReadSource("src/MediaEngine.Api/Program.cs");
+        var program = ReadSource("src/MediaEngine.Api/Program.cs")
+            + ReadSource("src/MediaEngine.Api/DependencyInjection/EngineConfigurationExtensions.cs")
+            + ReadSource("src/MediaEngine.Api/EngineStartup.cs");
         var intelligence = ReadSource(
             "src/MediaEngine.Api/DependencyInjection/TuvimaIntelligenceServiceCollectionExtensions.cs");
 

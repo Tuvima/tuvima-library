@@ -213,6 +213,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 | [0010 — Missing helper tools: report them, hold the files, offer a checked download](architecture/decisions/0010-helper-tools-report-hold-offer.md) | Accepted |
 | [0011 — Personal activity is its own lasting record; one scope check decides who sees whose](architecture/decisions/0011-personal-activity-record-and-scopes.md) | Accepted |
 | [0015 — Profiles hold the person and their access; a user is a sign-in](architecture/decisions/0015-profiles-hold-the-person.md) | Accepted |
+| [0016 — Engine logic lives in the Application module; the shell keeps only what is bound to requests](architecture/decisions/0016-where-engine-logic-lives.md) | Accepted |
 
 ## Design
 

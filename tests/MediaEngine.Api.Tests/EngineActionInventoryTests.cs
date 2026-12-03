@@ -15,7 +15,7 @@ public sealed class EngineActionInventoryTests
     // Lower this when one is removed or gets a caller; never raise it to make a new action pass.
     private const int MaxUnreferencedActions = 38;
 
-    // The health checks are mapped in Program.cs, after MapEngineEndpoints, so the registration-only host the
+    // The health checks are mapped in the Engine pipeline (EnginePipelineExtensions), after MapEngineEndpoints, so the registration-only host the
     // inventory builds never sees them. They are listed here and in the file so they are not invisible, and
     // ProgramStillMapsTheHealthChecks keeps this list honest.
     private static readonly string[] ProgramMappedActions =
@@ -94,7 +94,7 @@ public sealed class EngineActionInventoryTests
     [Fact]
     public void ProgramStillMapsTheHealthChecks()
     {
-        var program = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "MediaEngine.Api", "Program.cs"));
+        var program = EngineStartupSources.Pipeline;
         foreach (var action in ProgramMappedActions)
         {
             var address = action[(action.IndexOf('\t') + 1)..];
