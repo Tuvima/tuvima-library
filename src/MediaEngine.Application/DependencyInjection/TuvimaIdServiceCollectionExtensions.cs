@@ -6,9 +6,9 @@ public static class TuvimaIdServiceCollectionExtensions
 {
     /// <summary>
     /// Linking to Tuvima ID (spec tuvima-id-sign-in, ID-WP1): the settings, the server key, the link, the discovery reader and the one client
-    /// later packets use to call Tuvima ID as a linked server. Nothing here starts work on its own and nothing is sent at startup: every call checks that the feature is
-    /// configured and the server is linked first. The one background loop (ID-WP5, <see cref="TuvimaIdSyncHostedService"/>) is registered by the host with the other hosted services. The host registers the named HTTP client
-    /// (<see cref="TuvimaIdHttp.ClientName"/>), the link repository, the keys store, the clock and <see cref="TuvimaIdLinkOptions"/>.
+    /// later packets use to call Tuvima ID as a linked server. Nothing here starts work on its own and nothing is sent at startup: every call checks that the feature is configured and the server is linked first. The host registers the named HTTP client
+    /// (<see cref="TuvimaIdHttp.ClientName"/>), the link repository, the keys store, the clock, <see cref="TuvimaIdLinkOptions"/> and the <see cref="ITuvimaIdReturnAddressSource"/> (the server's own home-network addresses).
+    /// The one background loop (ID-WP5, <see cref="TuvimaIdSyncHostedService"/>) is registered by the host with the other hosted services.
     /// </summary>
     public static IServiceCollection AddTuvimaIdLinking(this IServiceCollection services)
     {
@@ -18,6 +18,8 @@ public static class TuvimaIdServiceCollectionExtensions
         services.AddSingleton<ITuvimaIdDiscovery, TuvimaIdDiscovery>();
         services.AddSingleton<TuvimaIdServerClient>();
         services.AddSingleton<ITuvimaIdServerClient>(provider => provider.GetRequiredService<TuvimaIdServerClient>());
+        services.AddSingleton<ITuvimaIdReturnAddressService, TuvimaIdReturnAddressService>();
+        services.AddSingleton<ITuvimaIdSignInService, TuvimaIdSignInService>();
         services.AddSingleton<ITuvimaIdLinkService, TuvimaIdLinkService>();
         services.AddSingleton<ITuvimaIdPlan, TuvimaIdPlanService>();
         services.AddSingleton<TuvimaIdPlanProofKeySource>();

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using MediaEngine.Application.Events;
 using MediaEngine.Application.Pipeline;
+using MediaEngine.Application.Webhooks;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Events;
 using MediaEngine.Domain.Models;

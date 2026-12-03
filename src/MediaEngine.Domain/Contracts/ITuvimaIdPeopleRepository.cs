@@ -5,9 +5,9 @@ public static class TuvimaIdSignIn
 {
     /// <summary>
     /// The <c>provider</c> of an external login made by a Tuvima ID sign-in. A session such a login opens carries the security stamp
-    /// <c>external:tuvima-id</c> (the lower-cased provider after <c>external:</c>), which is how the sessions of one provider are told apart.
+    /// <c>external:tuvima_id</c> (the lower-cased provider after <c>external:</c>), which is how the sessions of one provider are told apart.
     /// </summary>
-    public const string Provider = "tuvima-id";
+    public const string Provider = "tuvima_id";
 }
 
 /// <summary>What ending a person's Tuvima ID sign-in did.</summary>

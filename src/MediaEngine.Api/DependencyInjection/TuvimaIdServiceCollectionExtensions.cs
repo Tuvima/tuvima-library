@@ -1,3 +1,4 @@
+using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Diagnostics;
@@ -21,6 +22,7 @@ public static class TuvimaIdServiceCollectionExtensions
         services.AddTuvimaHttpClient(TuvimaIdHttp.ClientName, TimeSpan.FromSeconds(20), addStandardResilience: false)
             .ConfigureHttpClient(client => client.MaxResponseContentBufferSize = 1024 * 1024)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddSingleton<ITuvimaIdReturnAddressSource, TuvimaIdReturnAddressSource>();
         services.AddTuvimaIdLinking();
         return services;
     }

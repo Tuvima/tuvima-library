@@ -1,5 +1,6 @@
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Events;
 using MediaEngine.Application.Vault;
 using MediaEngine.Domain.Events;
@@ -18,12 +19,11 @@ public static class ApplicationEventServiceCollectionExtensions
         services.AddSingleton<IIntercomAudienceAuthorizer, IntercomAudienceAuthorizer>();
         services.AddSingleton<IApplicationEventRepository, ApplicationEventRepository>();
         services.AddSingleton<IApplicationEventOutboxWriter, ApplicationEventOutboxWriter>();
-        services.AddSingleton<IApplicationEventDeliveryAuthorizer, ApplicationEventDeliveryAuthorizer>();
+        services.AddTuvimaEventsArea();
         services.AddScoped<ApplicationEventSubscriptionAuthorizer>();
         services.AddSingleton<ApplicationEventDispatcher>();
         services.AddSingleton<MediaEngine.Api.Security.IDeviceRevocationNotifier>(
             provider => provider.GetRequiredService<ApplicationEventDispatcher>());
-        services.AddSingleton<IApplicationEventProducer, ApplicationEventProducer>();
         services.AddSingleton<IApplicationEventResourceResolver, ApplicationEventResourceResolver>();
         services.AddSingleton<ApplicationEventProjectionPublisher>();
         services.AddHostedService<ApplicationEventDispatchWorker>();

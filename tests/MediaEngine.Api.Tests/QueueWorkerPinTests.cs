@@ -1,6 +1,8 @@
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.Libraries;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

@@ -14,8 +14,12 @@ public sealed record FakeTuvimaIdRequest(string Method, string Path, string Quer
 /// An in-process stand-in for Tuvima ID that follows the self-hosted apps contract (engineering/contracts/self-hosted-apps-contract.md):
 /// discovery, the device flow for linking, <c>POST api/servers</c>, the server token endpoint with strict <c>private_key_jwt</c> checks
 /// (typ, aud with its trailing slash, iss = sub = client id, a short life, a jti that works once, the signature), <c>api/servers/me</c>
-/// (GET, PATCH, DELETE, keys, people), plan proof, the changes feed and the pushed authorization request endpoint. It is a message handler,
-/// so no socket is opened. Later packets extend it (invitations, address, doorbell). Every request is recorded in <see cref="Requests"/>.
+/// (GET, PATCH, DELETE, keys, people), plan proof, the changes feed and sign-in: the pushed authorization request endpoint (PAR) with its strict
+/// checks, the browser step (<see cref="CompleteBrowserSignIn"/>), the token endpoint's authorization-code grant with PKCE, ID tokens signed with
+/// a key published at the jwks address (claims <c>name</c>, <c>tuvima_email_match</c>, <c>tuvima_mfa</c>), and the contract's return address rules
+/// for registration and <c>PATCH api/servers/me</c>. <c>tuvima_email_check</c> and <c>tuvima_profile_name</c> are honoured only inside the PAR
+/// body. It is a message handler, so no socket is opened. Later packets extend it (invitations, address, doorbell). Every request is recorded in
+/// <see cref="Requests"/>.
 /// </summary>
 public sealed class FakeTuvimaId : HttpMessageHandler
 {
@@ -37,6 +41,11 @@ public sealed class FakeTuvimaId : HttpMessageHandler
     private int _cursorEpoch = 1;
     private readonly Dictionary<string, (ECDsa Key, bool Published)> _planKeys = [];
     private string _planKeyId = "pp-1";
+    private readonly List<JsonObject> _queuedChanges = [];
+    private readonly Dictionary<string, PushedRequest> _pushed = [];
+    private readonly Dictionary<string, IssuedCode> _codes = [];
+    private ECDsa _idKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    private int _idKeyNumber = 1;
     private bool _deviceApproved;
 
     public FakeTuvimaId(TimeProvider? clock = null)
@@ -44,6 +53,13 @@ public sealed class FakeTuvimaId : HttpMessageHandler
         _clock = clock ?? TimeProvider.System;
         _planKeys["pp-1"] = (ECDsa.Create(ECCurve.NamedCurves.nistP256), true);
     }
+
+    private sealed record PushedRequest(string ClientId, Dictionary<string, string> Form, bool Used);
+
+    private sealed record IssuedCode(string ClientId, string RedirectUri, string CodeChallenge, string Nonce, string Subject, string? Name, bool? EmailMatch, bool Mfa);
+
+    /// <summary>One person's account on Tuvima ID, as the browser step sees it: their id, their verified email (null = none) and whether they sign in with two-step.</summary>
+    public sealed record FakePerson(string PersonId, string? VerifiedEmail = null, bool Mfa = false);
 
     private sealed class FakeServer
     {
@@ -54,6 +70,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
         public required ECDsa PublicKey { get; set; }
         public bool ShowOwnerName { get; set; }
         public List<string> RedirectUris { get; set; } = [];
+        public List<string> FixedAddresses { get; } = [];
         public string? SuspendedReason { get; set; }
     }
 
@@ -109,6 +126,165 @@ public sealed class FakeTuvimaId : HttpMessageHandler
 
     public string PlanProof { get; set; } = "plan-proof-1";
 
+    /// <summary>Every pushed authorization request that was accepted, as the fake read it (the client assertion left out).</summary>
+    public List<IReadOnlyDictionary<string, string>> PushedRequests { get; } = [];
+
+    /// <summary>The pushed requests that were refused, with the 400 or 401 code.</summary>
+    public List<string> PushedRequestRefusals { get; } = [];
+
+    /// <summary>How many times the published signing keys were read.</summary>
+    public int JwksRequestCount { get; private set; }
+
+    public bool JwksDown { get; set; }
+
+    /// <summary>While true, the browser step ends at the callback with <c>error=access_denied</c> (plan paused, person removed, and so on).</summary>
+    public bool RefuseSignIn { get; set; }
+
+    /// <summary>While true, the code exchange is refused with <c>access_denied</c> (the checks run again there, contract 4.6).</summary>
+    public bool RefuseCodeExchange { get; set; }
+
+    /// <summary>While true, no <c>tuvima_email_match</c> claim is sent even when an email was offered (the daily limit was reached, contract 4.2).</summary>
+    public bool EmailChecksExhausted { get; set; }
+
+    /// <summary>Changes the next ID token before it is signed: the header first, then the claims.</summary>
+    public Action<JsonObject, JsonObject>? ShapeNextIdToken { get; set; }
+
+    /// <summary>Signs the next ID token with this key instead of the published one.</summary>
+    public ECDsa? SignNextIdTokenWith { get; set; }
+
+    /// <summary>Signs the next ID token with the DER (ASN.1) signature shape instead of the fixed-size shape JOSE requires.</summary>
+    public bool SignNextIdTokenAsDer { get; set; }
+
+    /// <summary>While true, a JWKS is answered 503 only for the reads after the first successful one (the keys were readable, then the address went down).</summary>
+    public bool JwksDownAfterFirstRead { get; set; }
+
+    /// <summary>How many codes were exchanged at the token endpoint.</summary>
+    public int CodeExchangeCount { get; private set; }
+
+    /// <summary>The form of the last accepted code exchange (client assertion left out): what the token endpoint was sent.</summary>
+    public IReadOnlyDictionary<string, string>? LastCodeExchange { get; private set; }
+
+    /// <summary>The person's private id for a server, as Tuvima ID would make it: different for every server, stable while linked.</summary>
+    public static string SubjectFor(string clientId, string personId) =>
+        Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(clientId + ":" + personId)));
+
+    /// <summary>Publishes a new signing key under a new <c>kid</c>; the old one is no longer listed.</summary>
+    public void RotateIdTokenKey()
+    {
+        lock (_gate)
+        {
+            _idKey.Dispose();
+            _idKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            _idKeyNumber++;
+        }
+    }
+
+    public string CurrentIdTokenKid => "idkey-" + _idKeyNumber;
+
+    /// <summary>
+    /// The person's browser visit to the address the server sent them to (contract 4.1): the address may carry only <c>client_id</c> and
+    /// <c>request_uri</c>. Returns the callback address Tuvima ID sends the browser back to, with <c>code</c> and <c>state</c> (or <c>error</c>).
+    /// </summary>
+    public Uri CompleteBrowserSignIn(Uri authorizationUrl, FakePerson person)
+    {
+        lock (_gate)
+        {
+            if (authorizationUrl.AbsolutePath != "/connect/authorize")
+            {
+                throw new InvalidOperationException("Not the authorization endpoint.");
+            }
+
+            var query = ParseQuery(authorizationUrl.Query);
+            if (query.Count != 2 || !query.ContainsKey("client_id") || !query.ContainsKey("request_uri"))
+            {
+                throw new InvalidOperationException("The browser address may carry only client_id and request_uri.");
+            }
+
+            if (!_pushed.TryGetValue(query["request_uri"], out var pushed) || pushed.Used || pushed.ClientId != query["client_id"])
+            {
+                throw new InvalidOperationException("Unknown or used request_uri.");
+            }
+
+            _pushed[query["request_uri"]] = pushed with { Used = true };
+            var redirect = pushed.Form["redirect_uri"];
+            var state = pushed.Form["state"];
+            if (RefuseSignIn || (_servers.TryGetValue(pushed.ClientId, out var server) && server.SuspendedReason is not null))
+            {
+                return new Uri($"{redirect}?error=access_denied&state={Uri.EscapeDataString(state)}");
+            }
+
+            bool? emailMatch = null;
+            if (pushed.Form.TryGetValue("tuvima_email_check", out var offered) && !EmailChecksExhausted)
+            {
+                emailMatch = person.VerifiedEmail is not null && string.Equals(offered.Trim(), person.VerifiedEmail.Trim(), StringComparison.OrdinalIgnoreCase);
+            }
+
+            var code = "code-" + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
+            _codes[code] = new IssuedCode(
+                pushed.ClientId, redirect, pushed.Form["code_challenge"], pushed.Form["nonce"], SubjectFor(pushed.ClientId, person.PersonId),
+                pushed.Form.GetValueOrDefault("tuvima_profile_name"), emailMatch, person.Mfa);
+            return new Uri($"{redirect}?code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(state)}");
+        }
+    }
+
+    private static Dictionary<string, string> ParseQuery(string query)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            result[Uri.UnescapeDataString(parts[0])] = parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : string.Empty;
+        }
+
+        return result;
+    }
+
+    /// <summary>The contract's return address rules (3.2), written out on their own so the fake checks the code under test rather than copying it.</summary>
+    public static bool IsAcceptableReturnAddress(string? address)
+    {
+        if (string.IsNullOrEmpty(address) || address.Length > 300 || !Uri.TryCreate(address, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        if (!uri.AbsolutePath.Equals("/auth/tuvima/callback", StringComparison.Ordinal) || !address.EndsWith("/auth/tuvima/callback", StringComparison.Ordinal)
+            || uri.Query.Length > 0 || uri.Fragment.Length > 0 || uri.UserInfo.Length > 0 || address.Contains('?') || address.Contains('#'))
+        {
+            return false;
+        }
+
+        if (uri.Scheme == "https")
+        {
+            return true;
+        }
+
+        if (uri.Scheme != "http")
+        {
+            return false;
+        }
+
+        var host = uri.Host.Trim('[', ']');
+        if (host == "localhost" || host.EndsWith(".local", StringComparison.Ordinal) || host.EndsWith(".lan", StringComparison.Ordinal) || host.EndsWith(".home.arpa", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (!System.Net.IPAddress.TryParse(host, out var ip))
+        {
+            return false;
+        }
+
+        if (System.Net.IPAddress.IsLoopback(ip))
+        {
+            return true;
+        }
+
+        var b = ip.GetAddressBytes();
+        return ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+            ? b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168)
+            : (b[0] & 0xFE) == 0xFC;
+    }
+
     /// <summary>Tuvima's side of "the owner removed this server on Your servers": the client is deleted at once.</summary>
     public void UnlinkOnTuvimaSide(string clientId)
     {
@@ -127,6 +303,15 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             {
                 _linkTokens[token] = DateTimeOffset.MinValue;
             }
+        }
+    }
+
+    /// <summary>Tuvima ID's own fixed address for the server, which it lists beside the extra ones the server registered (contract 3.2).</summary>
+    public void AddFixedAddress(string clientId, string address)
+    {
+        lock (_gate)
+        {
+            _servers[clientId].FixedAddresses.Add(address);
         }
     }
 
@@ -423,7 +608,8 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             ("GET", "/.well-known/openid-configuration") => Json(HttpStatusCode.OK, Discovery()),
             ("POST", "/connect/device") => DeviceAuthorization(form),
             ("POST", "/connect/token") => Token(form),
-            ("POST", "/connect/par") => PushedRequest(form),
+            ("POST", "/connect/par") => PushedAuthorization(form),
+            ("GET", "/.well-known/jwks") => Jwks(),
             ("GET", "/.well-known/plan-proof-keys") => Json(HttpStatusCode.OK, PlanProofKeyList()),
             ("POST", "/api/servers") => Register(request, body),
             _ when path.StartsWith("/api/servers/me", StringComparison.Ordinal) => Me(request, uri, body),
@@ -440,6 +626,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
         ["device_authorization_endpoint"] = "https://id.test/connect/device",
         ["end_session_endpoint"] = "https://id.test/connect/logout",
         ["jwks_uri"] = "https://id.test/.well-known/jwks",
+        ["id_token_signing_alg_values_supported"] = new[] { "ES256" },
         ["tuvima_plan_proof_keys_uri"] = "https://id.test/.well-known/plan-proof-keys",
         ["tuvima_servers_api"] = "https://id.test/api/servers/",
         ["code_challenge_methods_supported"] = new[] { "S256" },
@@ -530,22 +717,159 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             return Json(HttpStatusCode.OK, new { access_token = token, token_type = "Bearer", expires_in = 900, scope = "server" });
         }
 
+        if (grant == "authorization_code")
+        {
+            return ExchangeCode(form);
+        }
+
         return Json(HttpStatusCode.BadRequest, new { error = "unsupported_grant_type" });
     }
 
-    private HttpResponseMessage PushedRequest(Dictionary<string, string> form)
+    private HttpResponseMessage ExchangeCode(Dictionary<string, string> form)
     {
-        if (!CheckAssertion(form, out _))
+        if (!CheckAssertion(form, out var server))
         {
             return Json(HttpStatusCode.Unauthorized, new { error = "invalid_client" });
         }
 
-        if (form.GetValueOrDefault("code_challenge_method") != "S256" || string.IsNullOrEmpty(form.GetValueOrDefault("state")) || string.IsNullOrEmpty(form.GetValueOrDefault("nonce")))
+        var code = form.GetValueOrDefault("code") ?? string.Empty;
+        if (!_codes.Remove(code, out var issued)
+            || issued.ClientId != server!.ClientId
+            || issued.RedirectUri != form.GetValueOrDefault("redirect_uri")
+            || form.GetValueOrDefault("code_verifier") is not { Length: > 0 } verifier
+            || Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))) != issued.CodeChallenge)
         {
-            return Json(HttpStatusCode.BadRequest, new { error = "invalid_request" });
+            return Json(HttpStatusCode.BadRequest, new { error = "invalid_grant" });
         }
 
-        return Json(HttpStatusCode.Created, new { request_uri = "urn:ietf:params:oauth:request_uri:" + Guid.NewGuid().ToString("N"), expires_in = 60 });
+        if (RefuseCodeExchange || server.SuspendedReason is not null)
+        {
+            return Json(HttpStatusCode.BadRequest, new { error = "access_denied" });
+        }
+
+        CodeExchangeCount++;
+        LastCodeExchange = form.Where(pair => pair.Key != "client_assertion").ToDictionary(pair => pair.Key, pair => pair.Value);
+
+        var now = _clock.GetUtcNow();
+        var header = new JsonObject { ["alg"] = "ES256", ["typ"] = "JWT", ["kid"] = CurrentIdTokenKid };
+        var payload = new JsonObject
+        {
+            ["iss"] = Issuer.AbsoluteUri,
+            ["aud"] = issued.ClientId,
+            ["sub"] = issued.Subject,
+            ["iat"] = now.ToUnixTimeSeconds(),
+            ["auth_time"] = now.ToUnixTimeSeconds(),
+            ["exp"] = now.AddMinutes(10).ToUnixTimeSeconds(),
+            ["nonce"] = issued.Nonce,
+            ["tuvima_mfa"] = issued.Mfa,
+        };
+        if (issued.Name is not null)
+        {
+            payload["name"] = issued.Name;
+        }
+
+        if (issued.EmailMatch is { } match)
+        {
+            payload["tuvima_email_match"] = match;
+        }
+
+        ShapeNextIdToken?.Invoke(header, payload);
+        ShapeNextIdToken = null;
+        var key = SignNextIdTokenWith ?? _idKey;
+        SignNextIdTokenWith = null;
+        var input = $"{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(header.ToJsonString()))}.{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(payload.ToJsonString()))}";
+        var signature = SignNextIdTokenAsDer
+            ? key.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)
+            : key.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256);
+        SignNextIdTokenAsDer = false;
+        var idToken = $"{input}.{Base64Url.EncodeToString(signature)}";
+        // A real Tuvima ID may send more; Library must keep none of it.
+        return Json(HttpStatusCode.OK, new { access_token = "user-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken });
+    }
+
+    private HttpResponseMessage Jwks()
+    {
+        JwksRequestCount++;
+        if (JwksDown || (JwksDownAfterFirstRead && JwksRequestCount > 1))
+        {
+            return Json(HttpStatusCode.ServiceUnavailable, new { error = "temporarily_unavailable" });
+        }
+
+        var parameters = _idKey.ExportParameters(false);
+        return Json(HttpStatusCode.OK, new
+        {
+            keys = new[]
+            {
+                new Dictionary<string, string>
+                {
+                    ["kty"] = "EC",
+                    ["crv"] = "P-256",
+                    ["x"] = Base64Url.EncodeToString(parameters.Q.X!),
+                    ["y"] = Base64Url.EncodeToString(parameters.Q.Y!),
+                    ["use"] = "sig",
+                    ["alg"] = "ES256",
+                    ["kid"] = CurrentIdTokenKid,
+                },
+            },
+        });
+    }
+
+    private HttpResponseMessage PushedAuthorization(Dictionary<string, string> form)
+    {
+        if (!CheckAssertion(form, out var server))
+        {
+            PushedRequestRefusals.Add("invalid_client");
+            return Json(HttpStatusCode.Unauthorized, new { error = "invalid_client" });
+        }
+
+        var refusal = RefusalOf(form, server!);
+        if (refusal is not null)
+        {
+            PushedRequestRefusals.Add(refusal);
+            return Json(HttpStatusCode.BadRequest, new { error = refusal });
+        }
+
+        var kept = form.Where(pair => pair.Key != "client_assertion").ToDictionary(pair => pair.Key, pair => pair.Value);
+        PushedRequests.Add(kept);
+        var requestUri = "urn:ietf:params:oauth:request_uri:" + Guid.NewGuid().ToString("N");
+        _pushed[requestUri] = new PushedRequest(server!.ClientId, kept, false);
+        return Json(HttpStatusCode.Created, new { request_uri = requestUri, expires_in = 60 });
+    }
+
+    private static string? RefusalOf(Dictionary<string, string> form, FakeServer server)
+    {
+        if (form.GetValueOrDefault("response_type") != "code" || form.GetValueOrDefault("scope") != "openid profile")
+        {
+            return "invalid_request";
+        }
+
+        if (form.GetValueOrDefault("code_challenge_method") != "S256" || form.GetValueOrDefault("code_challenge") is not { Length: 43 })
+        {
+            return "invalid_request";
+        }
+
+        if (string.IsNullOrEmpty(form.GetValueOrDefault("state")) || string.IsNullOrEmpty(form.GetValueOrDefault("nonce")))
+        {
+            return "invalid_request";
+        }
+
+        var redirect = form.GetValueOrDefault("redirect_uri");
+        if (redirect is null || !(server.RedirectUris.Contains(redirect) || redirect == $"https://{server.Hostname}/auth/tuvima/callback"))
+        {
+            return "invalid_redirect_uri";
+        }
+
+        if (form.TryGetValue("tuvima_email_check", out var email) && (email.Length > 254 || email.Length == 0))
+        {
+            return "invalid_request";
+        }
+
+        if (form.TryGetValue("tuvima_profile_name", out var name) && (name.Length is 0 or > 40))
+        {
+            return "invalid_request";
+        }
+
+        return null;
     }
 
     /// <summary>The contract's exact rules for a server's client assertion (3.3). Records why one is refused.</summary>
@@ -703,6 +1027,13 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             return Json(HttpStatusCode.BadRequest, new { error = "bad_key" });
         }
 
+        if (json["redirectUris"] is JsonArray registered
+            && (registered.Count > 5 || registered.Any(item => !IsAcceptableReturnAddress((string?)item))))
+        {
+            key.Dispose();
+            return Json(HttpStatusCode.BadRequest, new { error = "bad_redirect" });
+        }
+
         if (PlanRequired)
         {
             key.Dispose();
@@ -776,7 +1107,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
                     status = server.SuspendedReason is null ? "linked" : "suspended",
                     suspendedReason = server.SuspendedReason,
                     address = new { hostname = server.Hostname, publicUrl = (string?)null, mode = "off" },
-                    redirectUris = server.RedirectUris,
+                    redirectUris = server.FixedAddresses.Concat(server.RedirectUris).ToArray(),
                 });
             case ("PATCH", ""):
                 if (json?["name"] is { } name)
@@ -798,7 +1129,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
                 if (json?["redirectUris"] is JsonArray uris)
                 {
                     var list = uris.Select(item => (string?)item ?? string.Empty).ToList();
-                    if (list.Count > 5 || list.Any(item => !item.EndsWith("/auth/tuvima/callback", StringComparison.Ordinal) || item.Length > 300))
+                    if (list.Count > 5 || list.Any(item => !IsAcceptableReturnAddress(item)))
                     {
                         return Json(HttpStatusCode.BadRequest, new { error = "bad_redirect" });
                     }

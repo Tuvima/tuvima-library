@@ -2,8 +2,11 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Plugins.Sources;
 using MediaEngine.Api.Services.Review;
 using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.Metadata;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.Plugins.Sources;
+using MediaEngine.Application.ProviderStatus;
 using MediaEngine.Application.Review;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -53,7 +56,7 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddSingleton<ILoreDeltaService, LoreDeltaService>();
         services.AddSingleton<IEraActorResolverService, EraActorResolverService>();
         services.AddSingleton<ImageDownloadCoordinator>();
-        services.AddSingleton<IEpisodeFrameSource, MediaEngine.Api.Services.EpisodeFrameSource>();
+        services.AddSingleton<IEpisodeFrameSource, MediaEngine.Application.Enrichment.EpisodeFrameSource>();
         // The editor's "Frames from the video" strip (review mock-ups 2026-11-18, D2): frames cached beside the other derived pictures.
         services.AddSingleton(sp => new MediaEngine.Processors.VideoFrameCandidateService(
             sp.GetRequiredService<MediaEngine.Processors.VideoFrameExtractor>(),
@@ -145,11 +148,7 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddSingleton<IIdentityPipelineSignal, IdentityPipelineSignal>();
         services.AddSingleton<PostPipelineService>();
 
-        services.AddSingleton<ProviderHealthMonitorService>();
-        services.AddSingleton<IProviderHealthMonitor>(sp =>
-            sp.GetRequiredService<ProviderHealthMonitorService>());
-        // Shared by the Settings/Setup endpoints and the startup provider connection checks.
-        services.AddSingleton<ProviderCredentialService>();
+        services.AddTuvimaProviderStatusArea();
         services.AddSingleton<InitialSweepCommandService>();
         services.AddSingleton<IInitialSweepCommandService>(sp =>
             sp.GetRequiredService<InitialSweepCommandService>());

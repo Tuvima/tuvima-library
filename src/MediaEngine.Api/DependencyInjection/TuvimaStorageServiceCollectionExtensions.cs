@@ -3,12 +3,16 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Application.LocalAssets.Intake;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.Services;
 using MediaEngine.Application.Settings;
+using MediaEngine.Application.Setup;
+using MediaEngine.Application.Upkeep;
 using MediaEngine.Application.View;
 using MediaEngine.Domain.Capabilities;
 using MediaEngine.Domain.Contracts;
@@ -85,7 +89,7 @@ public static class TuvimaStorageServiceCollectionExtensions
             var core = sp.GetRequiredService<IConfigurationLoader>().LoadCore();
             return new AssetPathService(core.LibraryRoot, core.StoragePolicy, core.DataRoot);
         });
-        services.AddSingleton<IAssetExportService, AssetExportService>();
+        services.AddTuvimaUpkeepArea();
         services.AddSingleton<ITextTrackExportService, TextTrackExportService>();
         services.AddSingleton<ICollectionRepository, CollectionRepository>();
         services.AddSingleton<IPlaylistRepository, PlaylistRepository>();
@@ -145,13 +149,12 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<AuthenticationProviderConfigurationService>();
         services.AddSingleton<AuthenticationPolicyMutationGate>();
         services.AddSingleton<ExternalIdentityTransactionService>();
-        services.AddSingleton<IFirstRunSetupState, MediaEngine.Api.Services.FirstRunSetupState>();
+        services.AddTuvimaSetupArea();
         services.AddSingleton<IFirstPartyIdentityService, FirstPartyIdentityService>();
         services.AddSingleton<IProfilePinVerifier>(sp => (FirstPartyIdentityService)sp.GetRequiredService<IFirstPartyIdentityService>());
         services.AddSingleton<IOutsideSessionEnder>(sp => (FirstPartyIdentityService)sp.GetRequiredService<IFirstPartyIdentityService>());
         services.AddSingleton<MediaEngine.Application.Vault.VaultSiblingLibraryService>();
         services.AddTuvimaSecurity();
-        services.AddSingleton<SetupSessionService>();
         services.AddSingleton<SetupPreflightService>();
         services.AddSingleton<IProfileWorkPreferencesRepository, ProfileWorkPreferencesRepository>();
         services.AddSingleton<IProfileSequencePreferencesRepository, ProfileSequencePreferencesRepository>();
@@ -301,7 +304,6 @@ public static class TuvimaStorageServiceCollectionExtensions
             sp.GetRequiredService<LibraryReconciliationService>());
         services.AddSingleton<UISettingsCascadeResolver>();
         services.AddSingleton<UISettingsCacheRepository>();
-        services.AddSingleton<IStorageMaintenanceService, StorageMaintenanceService>();
         return services;
     }
 }
