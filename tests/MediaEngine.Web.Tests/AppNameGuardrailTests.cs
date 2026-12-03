@@ -89,6 +89,15 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Application/Plugins/Files/PluginFileEditor.cs", "Tuvima's version", "The company's own copy of a plugin file that ships with Library; the reset and reload messages name it (Plugins screens v5 D55)."),
         new("src/MediaEngine.Application/Plugins/Files/PluginFileEditor.cs", "no Tuvima version", "The company's own copy of a plugin file, which a private plugin does not have (Plugins screens v5 D55)."),
         new("src/MediaEngine.Api/Endpoints/PluginEndpoints.cs", "Puts Tuvima's pristine copy", "The company's own copy of a plugin file that ships with Library (Plugins screens v5 D55)."),
+        new("src/MediaEngine.Api/Endpoints/BackupDestinationEndpoints.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Application/Backups/StandInTuvimaCloud.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Application/Backups/TuvimaCloudBackupService.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Application/Backups/BackupSettingsManager.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Application/Backups/IBackupDestination.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Application/Backups/TuvimaCloudBackupStore.cs", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima Cloud", "Tuvima Cloud is the company's own storage service for backups (Tuvima Cloud backup spec); the name is the product's."),
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "stored with Tuvima. Tuvima can't read it", "The company, which cannot read or reset a sealed cloud backup (Tuvima Cloud backup spec D2, D3): the plain no-recovery wording."),
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima can't reset it", "The company, which cannot read or reset a sealed cloud backup (Tuvima Cloud backup spec D2, D3): the plain no-recovery wording."),
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Chat is part of Tuvima.", "The company's subscription: the one quiet line on the Watch together Chat card, worded by Locked spec watch-together-v2 D16."),
     ];
 

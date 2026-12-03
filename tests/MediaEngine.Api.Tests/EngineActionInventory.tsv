@@ -370,6 +370,11 @@ POST	/auth/two-step/disable	dashboard
 POST	/auth/two-step/enable	dashboard
 POST	/auth/two-step/setup	dashboard
 POST	/auth/two-step/verify	dashboard
+GET	/backup/cloud/	dashboard
+PUT	/backup/cloud/enabled	dashboard
+PUT	/backup/cloud/passphrase	dashboard
+POST	/backup/cloud/passphrase-strength	dashboard
+POST	/backup/cloud/run	dashboard
 POST	/backup/destinations	dashboard
 DELETE	/backup/destinations/{destinationId}	dashboard
 GET	/backup/destinations/{destinationId}/backups	dashboard

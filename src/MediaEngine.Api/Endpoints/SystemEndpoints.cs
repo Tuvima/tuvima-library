@@ -120,23 +120,25 @@ public static class SystemEndpoints
         .Produces<IReadOnlyList<BackupArchiveDto>>(StatusCodes.Status200OK)
         .RequireAdministratorOrApplication(ApplicationPermissionIds.BackupRead);
 
-        app.MapGet("/system/backups/state", (
+        app.MapGet("/system/backups/state", async (
             [FromServices] PersonalStateBackupRepository personalState,
             [FromServices] WaitingPersonalStateRepository waiting,
+            [FromServices] IKeptFixRepository keptFixes,
             [FromServices] IConfigurationLoader configLoader,
             [FromServices] MediaEngine.Application.Services.IIngestionQueueProgressService ingestion,
             CancellationToken ct) =>
-            Results.Ok(BuildBackupState(personalState, waiting, configLoader, ingestion, ct)))
+            Results.Ok(await BuildBackupStateAsync(personalState, waiting, keptFixes, configLoader, ingestion, ct)))
         .WithTags("System")
         .WithName("GetBackupState")
-        .WithSummary("Counts for the Backup screen: titles a restore can match by exact file only, the waiting period, how many restored items still wait for their files, and the latest restore. Counts only; it names no title.")
+        .WithSummary("Counts for the Backup screen: titles a restore can match by exact file only, the waiting period, how many restored items still wait for their files, how many fixes the next backup will hold, and the latest restore with how its fixes went. Counts only; it names no title.")
         .Produces<BackupStateDto>(StatusCodes.Status200OK)
         .RequireAdministratorOrApplication(ApplicationPermissionIds.BackupRead);
 
-        app.MapPut("/system/backups/waiting-period", (
+        app.MapPut("/system/backups/waiting-period", async (
             UpdateWaitingPeriodRequest request,
             [FromServices] PersonalStateBackupRepository personalState,
             [FromServices] WaitingPersonalStateRepository waiting,
+            [FromServices] IKeptFixRepository keptFixes,
             [FromServices] IConfigurationLoader configLoader,
             [FromServices] MediaEngine.Application.Services.IIngestionQueueProgressService ingestion,
             CancellationToken ct) =>
@@ -150,7 +152,7 @@ public static class SystemEndpoints
             var maintenance = configLoader.LoadMaintenance();
             maintenance.MissingFileRetentionDays = request.Days;
             configLoader.SaveMaintenance(maintenance);
-            return Results.Ok(BuildBackupState(personalState, waiting, configLoader, ingestion, ct));
+            return Results.Ok(await BuildBackupStateAsync(personalState, waiting, keptFixes, configLoader, ingestion, ct));
         })
         .WithTags("System")
         .WithName("UpdateBackupWaitingPeriod")
@@ -325,9 +327,10 @@ public static class SystemEndpoints
         return app;
     }
 
-    private static BackupStateDto BuildBackupState(
+    private static async Task<BackupStateDto> BuildBackupStateAsync(
         PersonalStateBackupRepository personalState,
         WaitingPersonalStateRepository waiting,
+        IKeptFixRepository keptFixes,
         IConfigurationLoader configLoader,
         MediaEngine.Application.Services.IIngestionQueueProgressService ingestion,
         CancellationToken ct)
@@ -338,6 +341,7 @@ public static class SystemEndpoints
             latest is not null,
             string.Equals(ingestion.Current.State, "working", StringComparison.OrdinalIgnoreCase),
             Directory.Exists);
+        var fixes = latest is null ? new KeptFixCounts(0, 0, 0) : await keptFixes.GetCountsAsync(ct);
         return new BackupStateDto(
             personalState.CountTitlesRecognisedByFileOnly(ct),
             configLoader.LoadMaintenance().MissingFileRetentionDays,
@@ -346,7 +350,9 @@ public static class SystemEndpoints
                 ? null
                 : new LatestRestoreDto(
                     latest.RestoredAt, latest.BackupFileName, latest.AppliedRows, latest.AttachedRows, latest.YieldedRows, latest.PurgedRows,
-                    rebuild.Rebuilding, rebuild.FoldersScanning, rebuild.FoldersOffline));
+                    rebuild.Rebuilding, rebuild.FoldersScanning, rebuild.FoldersOffline,
+                    fixes.Applied, fixes.SentToReview, fixes.Waiting),
+            personalState.CountKeptFixes(ct));
     }
 
     private static SystemActivityOperationDto ToSystemActivityOperation(MediaOperation operation) => new()

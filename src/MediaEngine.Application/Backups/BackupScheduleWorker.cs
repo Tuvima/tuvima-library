@@ -68,7 +68,7 @@ internal sealed class BackupScheduleWorker(
                 await settingsAccessor.UpdateAsync(document => document.LastScheduledRunAt = now, ct).ConfigureAwait(false);
                 await recorder.RecordAsync(ScheduledTaskKeys.ScheduledBackup, async token =>
                 {
-                    var result = await orchestrator.RunAsync(token).ConfigureAwait(false);
+                    var result = await orchestrator.RunAsync(token, BackupRunTrigger.Scheduled).ConfigureAwait(false);
                     if (!result.AllOk)
                     {
                         throw new BackupDestinationException("The backup was made but a copy to a destination failed.");
@@ -76,6 +76,12 @@ internal sealed class BackupScheduleWorker(
 
                     return result.Destinations.Count;
                 }, ct).ConfigureAwait(false);
+            }
+
+            // Tuvima Cloud keeps its own weekly pace, so it is also looked at when the main schedule is off or not due. It is sent only its own copy.
+            if (await orchestrator.IsSealedBackupDueAsync(ct).ConfigureAwait(false))
+            {
+                await orchestrator.RunAsync(ct, BackupRunTrigger.CloudOnly).ConfigureAwait(false);
             }
 
             settings = await settingsAccessor.LoadAsync(ct).ConfigureAwait(false);

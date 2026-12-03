@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1675; api=0; web-client=56
+# scopes: contracts=1681; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -1667,6 +1667,53 @@
   Secret: System.String | json=secret | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ConfirmedHost: System.String | json=confirmed_host | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"id":"sample","kind":"sample","name":"sample","location":"sample","bucket":"sample","region":"sample","prefix":"sample","username":"sample","secret":"sample","confirmed_host":"sample"}
+
+[contracts] MediaEngine.Contracts.Backups.SetTuvimaCloudBackupEnabledRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Enabled: System.Boolean | json=enabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"enabled":true}
+
+[contracts] MediaEngine.Contracts.Backups.SetTuvimaCloudPassphraseRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Passphrase: System.String | json=passphrase | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  UnderstandsNoRecovery: System.Boolean | json=understands_no_recovery | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"passphrase":"sample","understands_no_recovery":true}
+
+[contracts] MediaEngine.Contracts.Backups.TuvimaCloudBackupEntryDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  CreatedAt: System.DateTimeOffset | json=created_at | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SizeBytes: System.Int64 | json=size_bytes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"created_at":"2025-01-02T03:04:05+00:00","size_bytes":7}
+
+[contracts] MediaEngine.Contracts.Backups.TuvimaCloudBackupStatusResponse
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Enabled: System.Boolean | json=enabled | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  PlanAvailable: System.Boolean | json=plan_available | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  PassphraseState: System.String | json=passphrase_state | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  State: System.String | json=state | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  StateLabel: System.String | json=state_label | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  LastBackupAt: System.DateTimeOffset? | json=last_backup_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  LastBackupSizeBytes: System.Int64? | json=last_backup_size_bytes | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  NextBackupAt: System.DateTimeOffset? | json=next_backup_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Reachable: System.Boolean | json=reachable | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Message: System.String | json=message | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  KeepLast: System.Int32 | json=keep_last | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  MaxBackupBytes: System.Int64 | json=max_backup_bytes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  MaxAccountBytes: System.Int64 | json=max_account_bytes | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Backups: System.Collections.Generic.List<MediaEngine.Contracts.Backups.TuvimaCloudBackupEntryDto> | json=backups | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"enabled":true,"plan_available":true,"passphrase_state":"sample","state":"sample","state_label":"sample","last_backup_at":"2025-01-02T03:04:05+00:00","last_backup_size_bytes":7,"next_backup_at":"2025-01-02T03:04:05+00:00","reachable":true,"message":"sample","keep_last":7,"max_backup_bytes":7,"max_account_bytes":7,"backups":[]}
+
+[contracts] MediaEngine.Contracts.Backups.TuvimaCloudPassphraseStrengthRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Passphrase: System.String | json=passphrase | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"passphrase":"sample"}
+
+[contracts] MediaEngine.Contracts.Backups.TuvimaCloudPassphraseStrengthResponse
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Level: System.String | json=level | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Hint: System.String | json=hint | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  MeetsMinimum: System.Boolean | json=meets_minimum | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"level":"sample","hint":"sample","meets_minimum":true}
 
 [contracts] MediaEngine.Contracts.Backups.UpdateBackupSettingsRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14555,6 +14602,7 @@
   WaitingPeriodDays: System.Int32 | json=waiting_period_days | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   StillWaiting: System.Int32 | json=still_waiting | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   LatestRestore: MediaEngine.Contracts.System.LatestRestoreDto | json=latest_restore | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  KeptFixes: System.Int32 | json=kept_fixes | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.System.ConfirmSetupRestoreRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14587,6 +14635,9 @@
   RebuildingFromFolders: System.Boolean | json=rebuilding_from_folders | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   FoldersScanning: System.Int32 | json=folders_scanning | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   FoldersOffline: System.Int32 | json=folders_offline | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FixesApplied: System.Int32 | json=fixes_applied | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FixesSentToReview: System.Int32 | json=fixes_to_review | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FixesWaiting: System.Int32 | json=fixes_waiting | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.System.LogExportPreviewDto
   kind=class | converter=default | number-handling=default | unmapped=default
