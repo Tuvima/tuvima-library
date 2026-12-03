@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1334 registrations
+# 1335 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Api.Services.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -1144,6 +1144,7 @@ Singleton MediaEngine.Storage.Contracts.IDatabaseConnection -> instance of Media
 Singleton MediaEngine.Storage.Contracts.IDocumentBulkRepository -> MediaEngine.Storage.DocumentBulkRepository
 Singleton MediaEngine.Storage.Contracts.IDocumentFilingRepository -> MediaEngine.Storage.DocumentFilingRepository
 Singleton MediaEngine.Storage.Contracts.IDocumentRuleRepository -> MediaEngine.Storage.DocumentRuleRepository
+Singleton MediaEngine.Storage.Contracts.IKeptFixRepository -> MediaEngine.Storage.Backup.KeptFixRepository
 Singleton MediaEngine.Storage.Contracts.ILocalAssetRepository -> MediaEngine.Storage.LocalAssetRepository
 Singleton MediaEngine.Storage.Contracts.INotificationRepository -> MediaEngine.Storage.NotificationRepository
 Singleton MediaEngine.Storage.Contracts.IPluginActivityRepository -> MediaEngine.Storage.PluginActivityRepository
