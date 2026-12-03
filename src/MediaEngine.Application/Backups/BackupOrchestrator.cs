@@ -1,15 +1,29 @@
 using System.Security.Cryptography;
+using MediaEngine.Application.Backups;
 using MediaEngine.Contracts.Backups;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Application.Backups;
 
+/// <summary>What asked for a backup run.</summary>
+internal enum BackupRunTrigger
+{
+    /// <summary>The person pressed Back up now: every switched-on destination receives the copy.</summary>
+    Manual,
+
+    /// <summary>The schedule: every switched-on destination receives it, except a sealed one that is not due yet (Tuvima Cloud keeps its own weekly pace).</summary>
+    Scheduled,
+
+    /// <summary>Only the sealed destinations (Tuvima Cloud's own Back up now, and its weekly run when the main schedule is off). The archive is not kept on this computer.</summary>
+    CloudOnly,
+}
+
 /// <summary>
 /// Makes a backup and gets it to every destination (Developer tools spec WP25, Backup and restore spec D15): the archive is made on
 /// this computer first, then for each switched-on destination that leaves the computer the same plain archive is sent and read
-/// back to check it arrived intact; finally the oldest copies beyond "keep the last N" are removed. Backups are never encrypted,
-/// so keeping the copies safe is the person's job. A destination that fails does not stop the others, shows Needs attention,
+/// back to check it arrived intact; finally the oldest copies beyond "keep the last N" are removed. Backups are never encrypted
+/// (except the copy sealed for Tuvima Cloud, the one named exception, Tuvima Cloud backup spec D4), so keeping the copies safe is the person's job. A destination that fails does not stop the others, shows Needs attention,
 /// and sends a notification.
 /// </summary>
 internal sealed class BackupOrchestrator(
@@ -38,24 +52,42 @@ internal sealed class BackupOrchestrator(
         Destinations.FirstOrDefault(destination => string.Equals(destination.Id, id, StringComparison.Ordinal));
 
     /// <summary>Makes a backup now and copies it everywhere it should go. Only one runs at a time.</summary>
-    public async Task<BackupRunResponse> RunAsync(CancellationToken ct)
+    public Task<BackupRunResponse> RunAsync(CancellationToken ct) => RunAsync(ct, BackupRunTrigger.Manual);
+
+    /// <summary>
+    /// Makes a backup and copies it where <paramref name="trigger"/> says. A sealed destination (Tuvima Cloud) keeps its own pace on a scheduled run
+    /// (weekly, and a pause after a failed attempt) and only ever receives the copy it seals itself.
+    /// </summary>
+    public async Task<BackupRunResponse> RunAsync(CancellationToken ct, BackupRunTrigger trigger)
     {
         if (!await _runGate.WaitAsync(0, ct).ConfigureAwait(false))
         {
             throw new InvalidOperationException("A backup is already running.");
         }
 
+        string? archivePath = null;
         try
         {
             var settings = await settingsAccessor.LoadAsync(ct).ConfigureAwait(false);
-            var archivePath = await backups.CreateAsync(ct).ConfigureAwait(false);
+            archivePath = await backups.CreateAsync(ct).ConfigureAwait(false);
             var archiveName = Path.GetFileName(archivePath);
             var response = new BackupRunResponse { ArchiveName = archiveName };
             foreach (var destination in Destinations)
             {
                 ct.ThrowIfCancellationRequested();
+                var sealedDestination = destination as ISealedBackupDestination;
+                if (trigger == BackupRunTrigger.CloudOnly && sealedDestination is null)
+                {
+                    continue;
+                }
+
                 var local = !destination.LeavesMachine;
                 if (!local && !settings.EnabledDestinations.Contains(destination.Id, StringComparer.Ordinal))
+                {
+                    continue;
+                }
+
+                if (sealedDestination is not null && trigger == BackupRunTrigger.Scheduled && !await IsDueAsync(sealedDestination, ct).ConfigureAwait(false))
                 {
                     continue;
                 }
@@ -74,6 +106,12 @@ internal sealed class BackupOrchestrator(
                         outcome.Outcome = "skipped";
                         outcome.Message = "Not set up yet.";
                     }
+                    else if (sealedDestination is not null)
+                    {
+                        await SendSealedAsync(sealedDestination, archivePath, ct).ConfigureAwait(false);
+                        outcome.Outcome = "copied";
+                        outcome.Message = "Sealed, copied and checked.";
+                    }
                     else
                     {
                         await SendAndVerifyAsync(destination, archivePath, archiveName, ct).ConfigureAwait(false);
@@ -90,7 +128,7 @@ internal sealed class BackupOrchestrator(
                         Guid.NewGuid(), destination.Id, archiveName, 0, string.Empty, "failed", null, outcome.Message, clock.GetUtcNow()), ct).ConfigureAwait(false);
                 }
 
-                if (outcome.Outcome != "failed")
+                if (outcome.Outcome != "failed" && sealedDestination is null)
                 {
                     await ApplyRetentionAsync(destination, settings.KeepLast, ct).ConfigureAwait(false);
                 }
@@ -111,7 +149,70 @@ internal sealed class BackupOrchestrator(
         }
         finally
         {
+            if (trigger == BackupRunTrigger.CloudOnly && archivePath is not null)
+            {
+                RemoveTransientArchive(archivePath);
+            }
+
             _runGate.Release();
+        }
+    }
+
+    /// <summary>True when a switched-on, set-up sealed destination (Tuvima Cloud) is due its automatic backup: never sent, a week since the last copy, or a day since a failed attempt.</summary>
+    public async Task<bool> IsSealedBackupDueAsync(CancellationToken ct)
+    {
+        var settings = await settingsAccessor.LoadAsync(ct).ConfigureAwait(false);
+        foreach (var destination in Destinations.OfType<ISealedBackupDestination>())
+        {
+            if (settings.EnabledDestinations.Contains(destination.Id, StringComparer.Ordinal)
+                && destination.IsConfigured
+                && await IsDueAsync(destination, ct).ConfigureAwait(false))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task<bool> IsDueAsync(ISealedBackupDestination destination, CancellationToken ct)
+    {
+        var latest = (await repository.ListCopiesAsync(destination.Id, 5, ct).ConfigureAwait(false)).FirstOrDefault(copy => copy.State != "deleted");
+        if (latest is null)
+        {
+            return true;
+        }
+
+        var wait = latest.State == "failed" ? destination.RetryAfter : destination.Every;
+        return clock.GetUtcNow() - latest.CreatedAt >= wait;
+    }
+
+    private async Task SendSealedAsync(ISealedBackupDestination destination, string filePath, CancellationToken ct)
+    {
+        SealedSendResult sent;
+        await using (var content = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true))
+        {
+            sent = await destination.SendSealedAsync(content, ct).ConfigureAwait(false);
+        }
+
+        var now = clock.GetUtcNow();
+        await repository.AddCopyAsync(new StoredBackupCopy(Guid.NewGuid(), destination.Id, sent.Name, sent.SizeBytes, sent.Sha256, "verified", now, null, now), ct).ConfigureAwait(false);
+        foreach (var removed in sent.Removed)
+        {
+            await repository.MarkDeletedAsync(destination.Id, removed, ct).ConfigureAwait(false);
+        }
+    }
+
+    private void RemoveTransientArchive(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The archive only existed to be sealed; a copy that cannot be removed now is tidied with the other local backups.
+            logger.LogWarning(ex, "Removing the temporary backup {Name} failed.", Path.GetFileName(path));
         }
     }
 

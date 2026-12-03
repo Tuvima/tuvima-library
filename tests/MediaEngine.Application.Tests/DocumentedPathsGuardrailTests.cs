@@ -53,7 +53,7 @@ public sealed class DocumentedPathsGuardrailTests
 
         Assert.Contains("AGENTS.md", documents);
         Assert.Contains("engineering/architecture/overview.md", documents);
-        Assert.Contains("engineering/architecture/decisions/0016-where-engine-logic-lives.md", documents);
+        Assert.Contains("engineering/architecture/decisions/0017-where-engine-logic-lives.md", documents);
         Assert.Contains(".claude/rules/architecture-boundaries.md", documents);
         Assert.Contains("docs/architecture/backup-and-restore.md", documents);
         Assert.DoesNotContain(documents, document => document.StartsWith("engineering/specs/", StringComparison.Ordinal));

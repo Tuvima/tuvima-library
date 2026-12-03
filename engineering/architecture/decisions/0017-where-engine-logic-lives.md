@@ -1,4 +1,4 @@
-# 0016 — Engine logic lives in the Application module; the shell keeps only what is bound to requests
+# 0017 — Engine logic lives in the Application module; the shell keeps only what is bound to requests
 
 **Date:** 2026-12-03 (spec: [Engine and Dashboard health pass](../../specs/engine-and-dashboard-health-pass.md), decisions D2, D14, D16, D17; packets WP22 to WP29) · **Status:** Accepted
 
