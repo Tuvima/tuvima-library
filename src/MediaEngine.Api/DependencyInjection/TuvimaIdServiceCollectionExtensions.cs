@@ -1,5 +1,6 @@
 using MediaEngine.Api.Services;
 using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Diagnostics;
 using MediaEngine.Application.TuvimaId;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
