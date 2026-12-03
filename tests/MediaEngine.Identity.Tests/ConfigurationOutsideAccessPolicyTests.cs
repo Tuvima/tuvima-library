@@ -33,6 +33,19 @@ public sealed class ConfigurationOutsideAccessPolicyTests
         Assert.Equal(expected, new ConfigurationOutsideAccessPolicy(_loader, _clock).IsOutsideAccessOn());
     }
 
+    [Theory]
+    [InlineData(NetworkConnectionModes.DirectOnly, true, true)]
+    [InlineData(NetworkConnectionModes.DirectOnly, false, false)]
+    [InlineData(NetworkConnectionModes.Tailscale, false, false)]
+    [InlineData(NetworkConnectionModes.LocalOnly, true, false)]
+    public void TuvimaIdIsRequiredFromOutside_OnlyWhileTheTuvimaAddressIsInUse(string mode, bool builtInHttps, bool expected)
+    {
+        Network.Mode = mode;
+        Network.BuiltInHttps = builtInHttps;
+
+        Assert.Equal(expected, new ConfigurationOutsideAccessPolicy(_loader, _clock).RequiresTuvimaIdFromOutside());
+    }
+
     [Fact]
     public void TheAnswer_IsKeptForAFewSeconds_ThenReadAgain()
     {
@@ -80,6 +93,8 @@ public sealed class ConfigurationOutsideAccessPolicyTests
 
         public int Reads { get; private set; }
 
+        public bool BuiltInHttps { get; set; }
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod?.Name != nameof(IConfigurationLoader.LoadNetwork))
@@ -90,6 +105,7 @@ public sealed class ConfigurationOutsideAccessPolicyTests
             Reads++;
             var settings = new NetworkSettings();
             settings.Remote.ConnectionMode = Mode!;
+            settings.Remote.BuiltInHttps = BuiltInHttps;
             return settings;
         }
     }

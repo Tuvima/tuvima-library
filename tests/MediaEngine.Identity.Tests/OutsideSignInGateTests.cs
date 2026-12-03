@@ -260,6 +260,28 @@ public sealed class OutsideSignInGateTests : IDisposable
     }
 
     [Fact]
+    public async Task WhileTheTuvimaAddressIsInUse_OnlyATuvimaIdSignInWorksFromOutside()
+    {
+        var owner = await _switched.BootstrapAdministratorAsync("owner@example.com", Password, "Owner", "d", "Browser", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        _outsideAccess.TuvimaIdOnly = true;
+
+        var password = await _switched.AuthenticatePasswordAsync("owner@example.com", Password, "phone", "Phone", "Dashboard", ingress: ClientIngress.Outside);
+        var wrongPassword = await _switched.AuthenticatePasswordAsync("owner@example.com", "not the password at all", "phone", "Phone", "Dashboard", ingress: ClientIngress.Outside);
+        var passkey = await Assert.ThrowsAsync<OutsideSignInRefusedException>(() =>
+            _switched.CreatePasskeySessionAsync(owner.Account.Id, "phone", "Phone", "Dashboard", ingress: ClientIngress.Outside));
+        var viaTuvimaId = await _switched.CreateExternalSessionAsync(owner.Account.Id, "tuvima-id", "phone", "Phone", "Dashboard", ingress: ClientIngress.Outside);
+        var home = await _switched.AuthenticatePasswordAsync("owner@example.com", Password, "tv", "TV", "Dashboard", ingress: ClientIngress.HomeNetwork);
+
+        Assert.False(password.Succeeded);
+        Assert.Equal(OutsideSignInRefusedException.TuvimaIdOnlyMessage, password.Error);
+        Assert.Equal("outside_needs_tuvima_id", OutsideSignInRefusedException.CodeForMessage(password.Error));
+        Assert.Equal(password.Error, wrongPassword.Error); // a wrong password learns nothing either
+        Assert.Equal("outside_needs_tuvima_id", passkey.ReasonCode);
+        Assert.NotNull(viaTuvimaId);
+        Assert.True(home.Succeeded); // home is unchanged
+    }
+
+    [Fact]
     public async Task SignInFromTheHomeNetworkAndThisComputer_IsUnchanged_WhileOutsideAccessIsOff()
     {
         var owner = await _switched.BootstrapThisComputerAdministratorAsync("owner@example.com", "Owner", "d", "Browser", "Dashboard");
@@ -426,5 +448,9 @@ public sealed class OutsideSignInGateTests : IDisposable
         public bool On { get; set; } = true;
 
         public bool IsOutsideAccessOn() => On;
+
+        public bool TuvimaIdOnly { get; set; }
+
+        public bool RequiresTuvimaIdFromOutside() => TuvimaIdOnly;
     }
 }

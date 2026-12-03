@@ -10,6 +10,12 @@ public interface IOutsideAccessPolicy
 {
     bool IsOutsideAccessOn();
 
+    /// <summary>
+    /// True while the Tuvima address is in use (the built-in secure connection is on): a sign-in that is clearly from outside must then
+    /// come through Tuvima ID, and a local password or passkey is not accepted from there. Home and this-computer sign-ins are not affected.
+    /// </summary>
+    bool RequiresTuvimaIdFromOutside() => false;
+
     /// <summary>Forgets any kept answer so the next question reads the settings again. A policy that keeps nothing has nothing to do.</summary>
     void Invalidate()
     {
