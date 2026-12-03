@@ -13,9 +13,10 @@ public sealed class ReviewTriggerTests
             .ToArray();
 
     [Fact]
-    public void ReviewTrigger_HasExactlyTwentyConstants()
+    public void ReviewTrigger_HasExactlyTwentyOneConstants()
     {
-        // Twenty on purpose: BatchEditFailed joined the nineteen so batch failures never merge into a pipeline conflict row.
-        Assert.Equal(20, AllTriggers().Length);
+        // Twenty-one on purpose: BatchEditFailed joined the nineteen so batch failures never merge into a pipeline conflict row, and
+        // KeptFixTargetGone joined them so a restored fix that could not be put back is never closed as superseded by a later match.
+        Assert.Equal(21, AllTriggers().Length);
     }
 }

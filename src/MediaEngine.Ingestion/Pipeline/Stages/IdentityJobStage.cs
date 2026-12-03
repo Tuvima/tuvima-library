@@ -66,6 +66,15 @@ public sealed class IdentityJobStage
             var identityJobCt = context.DeferredWriteBackFailure is OperationCanceledException
                 ? CancellationToken.None
                 : ct;
+
+            // A fix a restored backup kept for this exact file (its fingerprint) goes in before any guess is made (backup spec D23). A locked
+            // match is already the person's link, so the bridge keeps it; the retail match still runs (it supplies cover art and display text).
+            // A Series, episode or move whose target is not in the Library yet is put off and tried again after hydration (KeptFixRetryService).
+            if (_identityStageDependencies.KeptFixes is { } applier)
+            {
+                await applier.ApplyAsync(assetId, hash.Hex, identityJobCt).ConfigureAwait(false);
+            }
+
             await _identityJobRepo.CreateAsync(new Domain.Entities.IdentityJob
             {
                 EntityId = assetId,
