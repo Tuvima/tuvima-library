@@ -57,6 +57,7 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Application/TuvimaId/TuvimaIdServerClient.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
         new("src/MediaEngine.Storage/Backup/BackupTableClassification.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
         new("src/MediaEngine.Storage/TuvimaIdLinkRepository.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so the Settings > Security card and its messages name it; Tuvima Trove, named on the same line, is the company's plan that linking needs."),
         new("config/tuvima-id.json", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
         new("src/MediaEngine.Api/Services/Webhooks/WebhookTransport.cs", "request.Headers.Add(\"Tuvima-", "Webhook header names that receivers verify."),
         new("clients/tv-web/platforms/webos/appinfo.json", "\"vendor\": \"Tuvima\"", "The company that publishes the TV app."),

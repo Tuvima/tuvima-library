@@ -1,0 +1,73 @@
+.tuvima-id-card__body {
+    display: grid;
+    min-width: 0;
+    gap: var(--tl-space-3, 12px);
+    padding: var(--tl-space-3, 12px) 0;
+}
+
+.tuvima-id-card__body p {
+    margin: 0;
+}
+
+.tuvima-id-card__status {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-2, 8px);
+    color: var(--tl-text-primary);
+    font-size: var(--tl-type-body-size);
+    font-weight: 600;
+}
+
+.tuvima-id-card__status--ok {
+    color: var(--tl-status-success);
+}
+
+.tuvima-id-card__note {
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.4;
+}
+
+.tuvima-id-card__facts {
+    display: grid;
+    margin: 0;
+    gap: var(--tl-space-2, 8px);
+}
+
+.tuvima-id-card__facts > div {
+    display: grid;
+    grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--tl-space-3, 12px);
+}
+
+.tuvima-id-card__facts dt {
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-label-size);
+}
+
+.tuvima-id-card__facts dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.tuvima-id-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-3, 12px);
+}
+
+/* Phone: one column, the facts stack and the buttons fill the width. */
+@media (max-width: 600px) {
+    .tuvima-id-card__facts > div {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+    }
+
+    .tuvima-id-card__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
