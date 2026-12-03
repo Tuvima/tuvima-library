@@ -14,14 +14,14 @@ namespace MediaEngine.Ingestion.Tests;
 
 /// <summary>
 /// The kept fixes through the real ingestion engine (spec backup-and-restore D23, WP8): a fix a restore brought in is applied when the
-/// file's identity job is created, before the retail match is asked, and a file with a different fingerprint is simply identified as usual.
+/// file's identity job is created, before the retail match is asked (which still runs), and a file with a different fingerprint is simply identified as usual.
 /// </summary>
 public sealed class KeptFixIngestionTests : IDisposable
 {
     private readonly List<IDisposable> _disposables = [];
 
     [Fact]
-    public async Task ARestoredLockedMatch_StartsTheFilesIdentityJobPastTheRetailMatch_WithTheTitleItWasLockedTo()
+    public async Task ARestoredLockedMatch_IsInPlaceBeforeTheRetailMatchRuns_AndTheRetailMatchStillRuns()
     {
         var h = NewHarness();
         var path = h.WriteImportFile(Path.Combine("Movies", "Dune.2021.mkv"), "the exact file");
@@ -31,7 +31,8 @@ public sealed class KeptFixIngestionTests : IDisposable
 
         using var connection = h.Db.Connection.CreateConnection();
         var job = connection.QuerySingle("SELECT state AS State FROM identity_jobs");
-        Assert.Equal("RetailMatched", (string)job.State);
+        // The retail match still runs: it supplies the cover art and display text that Quick Hydration reads from the retail claims.
+        Assert.Equal("Queued", (string)job.State);
         var work = connection.QuerySingle(
             "SELECT w.wikidata_qid AS Qid, w.wikidata_match_locked AS Locked FROM works w JOIN editions e ON e.work_id = w.id JOIN media_assets ma ON ma.edition_id = e.id WHERE ma.content_hash = @hash",
             new { hash = Fingerprint(path) });

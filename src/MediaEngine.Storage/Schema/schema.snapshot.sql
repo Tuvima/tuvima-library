@@ -1332,7 +1332,7 @@ CREATE TABLE kept_fixes (
     fingerprint TEXT NOT NULL CHECK (length(fingerprint) = 64),
     kind        TEXT NOT NULL CHECK (kind IN ('match', 'series_placement', 'episode_coverage', 'edition_move')),
     fix_json    TEXT NOT NULL,
-    kept_at     TEXT NOT NULL,   -- ISO 8601 UTC, when the fix was brought in
+    kept_at     TEXT NOT NULL, deferred_at   TEXT, settled_tries INTEGER NOT NULL DEFAULT 0,   -- ISO 8601 UTC, when the fix was brought in
     PRIMARY KEY (fingerprint, kind)
 ) WITHOUT ROWID;
 

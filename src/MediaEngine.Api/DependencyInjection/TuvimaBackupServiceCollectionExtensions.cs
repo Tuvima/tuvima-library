@@ -22,6 +22,7 @@ public static class TuvimaBackupServiceCollectionExtensions
         // The structural fixes a restore brought in, found by file fingerprint when a file is identified (spec backup-and-restore D21, D22).
         services.AddSingleton<IKeptFixRepository, KeptFixRepository>();
         services.AddSingleton<KeptFixApplier>();
+        services.AddHostedService<KeptFixRetryService>();
         services.AddHostedService<WaitingStateReattachHostedService>();
 
         services.AddSingleton<BackupSettingsAccessor>();

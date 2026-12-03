@@ -30,7 +30,6 @@ public sealed class KeptFixApplierTests : IDisposable
         var applier = target.Applier();
         var outcome = await applier.ApplyAsync(Id(guess.Asset), Hash('a'), CancellationToken.None);
 
-        Assert.True(outcome.SkipRetailStage);
         Assert.Equal(1, outcome.Applied);
         var work = target.Row("SELECT wikidata_qid AS Qid, wikidata_match_locked AS Locked, wikidata_match_source AS Source, wikidata_status AS Status FROM works WHERE id = @work", new { work = guess.Work });
         Assert.Equal("Q111", (string)work.Qid);
@@ -68,7 +67,7 @@ public sealed class KeptFixApplierTests : IDisposable
 
         var outcome = await target.Applier().ApplyAsync(Id(guess.Asset), Hash('a'), CancellationToken.None);
 
-        Assert.False(outcome.SkipRetailStage);
+        Assert.Equal(1, outcome.Applied);
         var state = await new ItemCanonicalRepository(target.Connection, Microsoft.Extensions.Logging.Abstractions.NullLogger<ItemCanonicalRepository>.Instance)
             .LoadWorkWikidataStateAsync(Id(guess.Work));
         Assert.NotNull(state);
@@ -188,29 +187,157 @@ public sealed class KeptFixApplierTests : IDisposable
     }
 
     [Fact]
-    public async Task AFixWhoseTargetNoLongerExists_IsNotApplied_AndTheFileGoesToNeedsReviewWithOnePlainLine()
+    public async Task ASeriesThatAppearsOnlyAfterHydration_IsNotGone_AndIsPutBackOnceItAppears()
+    {
+        var source = NewLibrary();
+        var series = source.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup");
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('b'), seriesLockedTo: series);
+        var target = RestoreOntoEmptyLibrary(source); // no Series shelf yet: Wikidata hydration builds it later
+        var guess = target.AddMovie("Dune", qid: "Q111", hash: Hash('b'));
+        target.AddIdentityJob(guess.Asset, "QidResolved");
+        var applier = target.Applier();
+
+        var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('b'), CancellationToken.None);
+
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), identified);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM review_queue")); // not sent to Needs Review: it may simply not exist yet
+        Assert.Equal(1, target.Scalar("SELECT COUNT(*) FROM kept_fixes WHERE deferred_at IS NOT NULL"));
+
+        // Hydration has not built the Series yet and the file is still being identified: it keeps waiting and no try is counted.
+        var whileRunning = await applier.RetryAsync();
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), whileRunning);
+        Assert.Equal(0, target.Scalar("SELECT settled_tries FROM kept_fixes"));
+
+        var shelf = target.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup"); // hydration built it
+        var afterHydration = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(1, 0, 0), afterHydration);
+        var work = target.Row("SELECT collection_id AS Shelf, series_placement_locked AS Locked FROM works WHERE id = @work", new { work = guess.Work });
+        Assert.Equal(Id(shelf), GuidSql.FromDb((byte[])work.Shelf));
+        Assert.Equal(1L, (long)work.Locked);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
+        Assert.Equal(new KeptFixCounts(1, 0, 0), await new KeptFixRepository(target.Connection).GetCountsAsync());
+    }
+
+    [Fact]
+    public async Task TheEpisodesAFileCovers_AppearingOnlyAfterHydration_ReturnOnceTheyAppear()
+    {
+        var source = NewLibrary();
+        var sourceShow = source.AddWork("TV", "Q900", "parent", null, null);
+        var sourceSeason = source.AddWork("TV", null, "parent", sourceShow, 1);
+        var sourceOne = source.AddWork("TV", null, "child", sourceSeason, 1);
+        var sourceTwo = source.AddWork("TV", null, "child", sourceSeason, 2);
+        var sourceFile = source.AddFile(sourceOne, Hash('c'), "/tv/combined.mkv");
+        source.Run("INSERT INTO media_asset_coverage (asset_id, work_id, position, start_seconds, end_seconds, source) VALUES (@a, @w, 1, 0.0, 1400.25, 'manual')", new { a = sourceFile.Asset, w = sourceOne });
+        source.Run("INSERT INTO media_asset_coverage (asset_id, work_id, position, start_seconds, end_seconds, source) VALUES (@a, @w, 2, 1400.25, 1500.5, 'manual')", new { a = sourceFile.Asset, w = sourceTwo });
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddMovie("Combined", qid: null, hash: Hash('c')); // the file only: no show, season or episode works exist yet
+        var applier = target.Applier();
+
+        var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('c'), CancellationToken.None);
+
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), identified);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM media_asset_coverage"));
+
+        var show = target.AddWork("TV", "Q900", "parent", null, null); // hydration builds the show and its episodes
+        var season = target.AddWork("TV", null, "parent", show, 1);
+        var one = target.AddWork("TV", null, "child", season, 1);
+        var two = target.AddWork("TV", null, "child", season, 2);
+        var after = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(1, 0, 0), after);
+        var rows = target.Rows("SELECT work_id AS Work, position AS Position, source AS Source FROM media_asset_coverage WHERE asset_id = @a ORDER BY position", new { a = guess.Asset });
+        Assert.Equal([Id(one), Id(two)], rows.Select(row => GuidSql.FromDb((byte[])row.Work)).ToArray());
+        Assert.All(rows, row => Assert.Equal("manual", (string)row.Source));
+    }
+
+    [Fact]
+    public async Task AMovedEdition_WhoseTitleAppearsOnlyAfterHydration_IsMovedOnceItAppears()
+    {
+        var source = NewLibrary();
+        var home = source.AddMovie("Home", qid: "Q777", hash: Hash('e'));
+        var moved = source.AddMovie("Moved", qid: "Q778", hash: Hash('d'));
+        source.Run("UPDATE editions SET work_id = @home WHERE id = @edition", new { home = home.Work, edition = moved.Edition });
+        source.Run(
+            """
+            INSERT INTO media_editor_commits (operation_token, request_hash, asset_id, source_work_id, target_work_id, target_tvdb_episode_id, committed_at) VALUES ('m1', 'm1', @asset, @sourceWork, @home, 'none', '2026-12-02T10:00:00Z');
+            INSERT INTO media_editor_commit_items (operation_token, asset_id, source_edition_id, source_work_id, target_work_id, source_season_work_id, target_season_work_id) VALUES ('m1', @asset, @edition, @sourceWork, @home, @sourceWork, @home);
+            """,
+            new { asset = moved.Asset, sourceWork = moved.Work, home = home.Work, edition = moved.Edition });
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddMovie("Moved", qid: null, hash: Hash('d')); // the title it was moved to does not exist here yet
+        var applier = target.Applier();
+
+        var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), identified);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM review_queue"));
+
+        var destination = target.AddMovie("Home", qid: "Q777", hash: Hash('1')); // hydration built it
+        var after = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(1, 0, 0), after);
+        Assert.Equal(1, target.Scalar("SELECT COUNT(*) FROM editions WHERE id = @edition AND work_id = @work", new { edition = guess.Edition, work = destination.Work }));
+    }
+
+    [Fact]
+    public async Task AFixWhoseTargetIsStillAbsentAfterHydrationSettled_GoesToNeedsReviewWithOnePlainLine_AfterAFewTries()
     {
         var source = NewLibrary();
         var series = source.AddCollection("Gone Series", qid: "Q555", type: "ContentGroup");
         source.AddMovie("Dune", qid: "Q111", hash: Hash('b'), seriesLockedTo: series);
-        var target = RestoreOntoEmptyLibrary(source); // no Series with that id exists here
+        var target = RestoreOntoEmptyLibrary(source);
         var guess = target.AddMovie("Dune", qid: "Q111", hash: Hash('b'));
-
+        target.AddIdentityJob(guess.Asset, "Ready"); // hydration has finished and still built no such Series
         var applier = target.Applier();
-        var outcome = await applier.ApplyAsync(Id(guess.Asset), Hash('b'), CancellationToken.None);
+        await applier.ApplyAsync(Id(guess.Asset), Hash('b'), CancellationToken.None);
 
-        Assert.Equal(0, outcome.Applied);
-        Assert.Equal(1, outcome.SentToReview);
+        for (var attempt = 1; attempt < KeptFixApplier.MaxSettledTries; attempt++)
+        {
+            var early = await applier.RetryAsync();
+            Assert.Equal(new KeptFixOutcome(0, 1, 0), early);
+            Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM review_queue"));
+        }
+
+        var last = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(0, 0, 1), last);
         Assert.Equal(0, target.Scalar("SELECT series_placement_locked FROM works WHERE id = @work", new { work = guess.Work }));
         var review = Assert.Single(await new ReviewQueueRepository(target.Connection).GetByEntityAsync(Id(guess.Asset)));
         Assert.Equal(ReviewStatus.Pending, review.Status);
-        Assert.Equal("The Series you had put this file in is no longer in your Library, so it needs another look.", review.Detail);
+        Assert.Equal(ReviewTrigger.KeptFixTargetGone, review.Trigger);
+        Assert.NotNull(review.ReviewReadyAt); // Needs Review lists only items that are ready to look at
+        Assert.Equal("The Series you had put this file in is not in your Library, so it needs another look.", review.Detail);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
         Assert.Equal(new KeptFixCounts(0, 1, 0), await new KeptFixRepository(target.Connection).GetCountsAsync());
-        Assert.Contains(applier.Log.Messages, line => line.Contains("no longer in the Library"));
     }
 
     [Fact]
-    public async Task AFixThatNamesTwoTitles_IsNotPinnedToAGuess_AndGoesToNeedsReview()
+    public async Task WhenTheNeedsReviewItemCannotBeSaved_TheFixIsNotConsumed_AndIsTriedAgain()
+    {
+        var source = NewLibrary();
+        var series = source.AddCollection("Gone Series", qid: "Q555", type: "ContentGroup");
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('b'), seriesLockedTo: series);
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddMovie("Dune", qid: "Q111", hash: Hash('b'));
+        target.AddIdentityJob(guess.Asset, "Ready");
+        var applier = target.Applier();
+        await applier.ApplyAsync(Id(guess.Asset), Hash('b'), CancellationToken.None);
+        for (var attempt = 1; attempt < KeptFixApplier.MaxSettledTries; attempt++)
+        {
+            await applier.RetryAsync();
+        }
+
+        target.Run("DROP TABLE review_queue"); // saving the Needs Review item will now fail
+        var failed = await applier.RetryAsync();
+
+        Assert.Equal(0, failed.SentToReview);
+        Assert.Equal(1, target.Scalar("SELECT COUNT(*) FROM kept_fixes")); // the item comes first; nothing is lost
+        Assert.Contains(applier.Log.Messages, line => line.Contains("could not be saved"));
+    }
+
+    [Fact]
+    public async Task AFixThatNamesTwoTitles_IsNotPinnedToAGuess_AndIsGivenUpOnlyAfterHydrationSettled()
     {
         var source = NewLibrary();
         var home = source.AddMovie("Home", qid: "Q777", hash: Hash('e'));
@@ -226,11 +353,120 @@ public sealed class KeptFixApplierTests : IDisposable
         target.AddMovie("Home", qid: "Q777", hash: Hash('1'));
         target.AddMovie("Home again", qid: "Q777", hash: Hash('2')); // two titles carry the id
         var guess = target.AddMovie("Moved", qid: null, hash: Hash('d'));
+        target.AddIdentityJob(guess.Asset, "Ready");
+        var applier = target.Applier();
+
+        var identified = await applier.ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
+        Assert.Equal(new KeptFixOutcome(0, 1, 0), identified);
+        for (var attempt = 1; attempt < KeptFixApplier.MaxSettledTries; attempt++)
+        {
+            await applier.RetryAsync();
+        }
+
+        var last = await applier.RetryAsync();
+
+        Assert.Equal(1, last.SentToReview);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM editions e JOIN works w ON w.id = e.work_id WHERE e.id = @edition AND w.wikidata_qid = 'Q777'", new { edition = guess.Edition }));
+        var review = Assert.Single(await new ReviewQueueRepository(target.Connection).GetByEntityAsync(Id(guess.Asset)));
+        Assert.Equal(ReviewTrigger.KeptFixTargetGone, review.Trigger);
+    }
+
+    [Fact]
+    public async Task AMoveThatCannotBeMadeBecauseTheEditionHoldsOtherFiles_GoesToNeedsReviewWithItsOwnAccurateLine()
+    {
+        var source = NewLibrary();
+        var home = source.AddMovie("Home", qid: "Q777", hash: Hash('e'));
+        var moved = source.AddMovie("Moved", qid: "Q778", hash: Hash('d'));
+        source.Run("UPDATE editions SET work_id = @home WHERE id = @edition", new { home = home.Work, edition = moved.Edition });
+        source.Run(
+            """
+            INSERT INTO media_editor_commits (operation_token, request_hash, asset_id, source_work_id, target_work_id, target_tvdb_episode_id, committed_at) VALUES ('m1', 'm1', @asset, @sourceWork, @home, 'none', '2026-12-02T10:00:00Z');
+            INSERT INTO media_editor_commit_items (operation_token, asset_id, source_edition_id, source_work_id, target_work_id, source_season_work_id, target_season_work_id) VALUES ('m1', @asset, @edition, @sourceWork, @home, @sourceWork, @home);
+            """,
+            new { asset = moved.Asset, sourceWork = moved.Work, home = home.Work, edition = moved.Edition });
+        var target = RestoreOntoEmptyLibrary(source);
+        target.AddMovie("Home", qid: "Q777", hash: Hash('1')); // the title exists, so waiting would not help
+        var guess = target.AddMovie("Moved", qid: null, hash: Hash('d'));
+        target.Run("INSERT INTO media_assets (id, edition_id, content_hash, file_path_root) VALUES (@asset, @edition, @hash, '/media/extra.mkv')", new { asset = GuidSql.ToBlob(Guid.NewGuid()), edition = guess.Edition, hash = Hash('9') });
 
         var outcome = await target.Applier().ApplyAsync(Id(guess.Asset), Hash('d'), CancellationToken.None);
 
-        Assert.Equal(1, outcome.SentToReview);
-        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM editions e JOIN works w ON w.id = e.work_id WHERE e.id = @edition AND w.wikidata_qid = 'Q777'", new { edition = guess.Edition }));
+        Assert.Equal(new KeptFixOutcome(0, 0, 1), outcome);
+        var review = Assert.Single(await new ReviewQueueRepository(target.Connection).GetByEntityAsync(Id(guess.Asset)));
+        Assert.Equal("This file shares its edition with other files, so it could not be moved to the title you had chosen.", review.Detail);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
+    }
+
+    [Fact]
+    public async Task ASeriesIdSharedWithASeriesOfAnotherMediaType_IsFoundForTheMediaTypeOfTheFile()
+    {
+        var source = NewLibrary();
+        var series = source.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup", mediaType: "Books");
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('b'), seriesLockedTo: series, mediaType: "Books");
+        var target = RestoreOntoEmptyLibrary(source);
+        target.AddCollection("Dune films", qid: "Q555", type: "ContentGroup", mediaType: "Movies"); // same Wikidata id, another family (books and audiobooks are one family)
+        var books = target.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup", mediaType: "Books");
+        var guess = target.AddMovie("Dune", qid: "Q111", hash: Hash('b'), mediaType: "Books");
+
+        var outcome = await target.Applier().ApplyAsync(Id(guess.Asset), Hash('b'), CancellationToken.None);
+
+        Assert.Equal(new KeptFixOutcome(1, 0, 0), outcome);
+        Assert.Equal(Id(books), GuidSql.FromDb((byte[])target.Row("SELECT collection_id AS Shelf FROM works WHERE id = @work", new { work = guess.Work }).Shelf));
+    }
+
+    [Fact]
+    public async Task ASeriesFoundByAnotherIdAfterTheWikidataId_IsUsed()
+    {
+        var source = NewLibrary();
+        var series = source.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup");
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('b'), seriesLockedTo: series);
+        var target = RestoreOntoEmptyLibrary(source);
+        // The fix names the Series by its Wikidata id and by an ISBN; here the shelf has only the ISBN (no Wikidata id yet).
+        var named = "{\"fingerprint\":\"" + Hash('b') + "\",\"kind\":\"series_placement\",\"target\":{\"ids\":{\"wikidata_qid\":\"Q555\",\"isbn\":\"9780441172719\"}}}";
+        target.Run("UPDATE kept_fixes SET fix_json = @json WHERE kind = 'series_placement'", new { json = named });
+        var shelf = target.AddCollection("Dune Novels", qid: null, type: "ContentGroup");
+        target.Run("INSERT INTO bridge_ids (id, entity_id, id_type, id_value) VALUES (@id, @shelf, 'isbn', '9780441172719')", new { id = GuidSql.ToBlob(Guid.NewGuid()), shelf });
+        var guess = target.AddMovie("Dune", qid: "Q111", hash: Hash('b'));
+
+        var outcome = await target.Applier().ApplyAsync(Id(guess.Asset), Hash('b'), CancellationToken.None);
+
+        Assert.Equal(1, outcome.Applied);
+        Assert.Equal(Id(shelf), GuidSql.FromDb((byte[])target.Row("SELECT collection_id AS Shelf FROM works WHERE id = @work", new { work = guess.Work }).Shelf));
+    }
+
+    [Fact]
+    public async Task ADamagedFixForOneKind_DoesNotStopTheFilesOtherFixesFromBeingPutBack()
+    {
+        var source = NewLibrary();
+        var series = source.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup");
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('a'), matchLocked: true, matchSource: "user", seriesLockedTo: series);
+        var target = RestoreOntoEmptyLibrary(source);
+        target.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup");
+        var guess = target.AddMovie("Dune Part Two", qid: "Q999", hash: Hash('a'));
+        target.Run("UPDATE kept_fixes SET fix_json = '{ not a fix' WHERE kind = 'series_placement'");
+
+        var outcome = await target.Applier().ApplyAsync(Id(guess.Asset), Hash('a'), CancellationToken.None);
+
+        Assert.Equal(1, outcome.Applied);
+        Assert.Equal("Q111", target.Text("SELECT wikidata_qid FROM works WHERE id = @work", new { work = guess.Work }));
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes")); // the damaged one is dropped, the applied one consumed
+    }
+
+    [Fact]
+    public async Task ADeferredFix_IsStillKeptInTheNextBackup_BecauseTheCatalogueDoesNotHoldItYet()
+    {
+        var source = NewLibrary();
+        var series = source.AddCollection("Dune Novels", qid: "Q555", type: "ContentGroup");
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('b'), seriesLockedTo: series);
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddMovie("Dune", qid: "Q111", hash: Hash('b'));
+        await target.Applier().ApplyAsync(Id(guess.Asset), Hash('b'), CancellationToken.None);
+
+        var export = new PersonalStateBackupRepository(target.Connection).Export(BackupScope.WholeLibrary);
+
+        var kept = Assert.Single(export.KeptFixes, fix => fix.Kind == KeptFixKind.SeriesPlacement);
+        Assert.Equal(Hash('b'), kept.Fingerprint);
+        Assert.Equal("Q555", kept.Target!.Ids["wikidata_qid"]);
     }
 
     [Fact]
@@ -304,15 +540,16 @@ public sealed class KeptFixApplierTests : IDisposable
         public ApplierWithLog Applier()
         {
             var log = new CapturingLogger<IngestionEngine>();
+            var fixes = new KeptFixRepository(Connection);
             var applier = new KeptFixApplier(
-                new KeptFixRepository(Connection),
+                fixes,
                 new CollectionRepository(Connection),
                 new SeriesPlacementRepository(Connection),
                 new MediaAssetCoverageRepository(Connection),
                 new WorkRepository(Connection),
                 new ReviewQueueRepository(Connection),
                 log);
-            return new ApplierWithLog(applier, log);
+            return new ApplierWithLog(applier, log, new KeptFixRetryService(fixes, applier, Microsoft.Extensions.Logging.Abstractions.NullLogger<KeptFixRetryService>.Instance));
         }
 
         public void Run(string sql, object? parameters = null)
@@ -345,14 +582,20 @@ public sealed class KeptFixApplierTests : IDisposable
             return connection.Query(sql, parameters).ToList();
         }
 
-        public byte[] AddCollection(string name, string? qid, string type)
+        public byte[] AddCollection(string name, string? qid, string type, string mediaType = "Movies")
         {
             var id = GuidSql.ToBlob(Guid.NewGuid());
             Run(
-                "INSERT INTO collections (id, collection_type, display_name, wikidata_qid, media_type) VALUES (@id, @type, @name, @qid, 'Movies')",
-                new { id, type, name, qid });
+                "INSERT INTO collections (id, collection_type, display_name, wikidata_qid, media_type) VALUES (@id, @type, @name, @qid, @mediaType)",
+                new { id, type, name, qid, mediaType });
             return id;
         }
+
+        /// <summary>The file's identity job, in the state hydration has reached (Ready once it has settled).</summary>
+        public void AddIdentityJob(byte[] asset, string state) =>
+            Run(
+                "INSERT INTO identity_jobs (id, entity_id, entity_type, media_type, state) VALUES (@id, @asset, 'MediaAsset', 'Movies', @state)",
+                new { id = GuidSql.ToBlob(Guid.NewGuid()), asset, state });
 
         public byte[] AddWork(string mediaType, string? qid, string kind, byte[]? parent, int? ordinal)
         {
@@ -382,9 +625,10 @@ public sealed class KeptFixApplierTests : IDisposable
             string? matchSource = null,
             string? rejected = null,
             byte[]? seriesLockedTo = null,
-            bool seriesLocked = false)
+            bool seriesLocked = false,
+            string mediaType = "Movies")
         {
-            var work = AddWork("Movies", qid, "standalone", null, null);
+            var work = AddWork(mediaType, qid, "standalone", null, null);
             Run(
                 "UPDATE works SET wikidata_match_locked = @locked, wikidata_match_source = @source, wikidata_rejected_qids_json = @rejected, collection_id = @series, series_placement_locked = @seriesLocked WHERE id = @work",
                 new { work, locked = matchLocked ? 1 : 0, source = matchSource, rejected, series = seriesLockedTo, seriesLocked = seriesLocked || seriesLockedTo is not null ? 1 : 0 });
@@ -396,8 +640,11 @@ public sealed class KeptFixApplierTests : IDisposable
         }
     }
 
-    private sealed record ApplierWithLog(KeptFixApplier Applier, CapturingLogger<IngestionEngine> Log)
+    private sealed record ApplierWithLog(KeptFixApplier Applier, CapturingLogger<IngestionEngine> Log, KeptFixRetryService Retry)
     {
+        /// <summary>One pass of the service that tries the put-off fixes again (what runs every half minute in the Engine).</summary>
+        public Task<KeptFixOutcome> RetryAsync() => Retry.RunOnceAsync(CancellationToken.None);
+
         public Task<KeptFixOutcome> ApplyAsync(Guid assetId, string fingerprint, CancellationToken ct) => Applier.ApplyAsync(assetId, fingerprint, ct);
     }
 }

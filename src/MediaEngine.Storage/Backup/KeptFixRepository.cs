@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Text.Json;
 using Dapper;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Storage.Backup;
 
@@ -9,8 +12,10 @@ namespace MediaEngine.Storage.Backup;
 /// Stores the kept fixes a restore brought in (<c>kept_fixes</c>) and finds them by file fingerprint. The restore writes them in the
 /// same transaction as everything else it puts back (<see cref="Store"/>).
 /// </summary>
-public sealed class KeptFixRepository(IDatabaseConnection db) : IKeptFixRepository
+public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRepository>? logger = null) : IKeptFixRepository
 {
+    private readonly ILogger _logger = (ILogger?)logger ?? NullLogger.Instance;
+
     /// <inheritdoc/>
     public Task<IReadOnlyList<KeptFix>> FindByFingerprintAsync(string fingerprint, CancellationToken ct = default)
     {
@@ -24,12 +29,35 @@ public sealed class KeptFixRepository(IDatabaseConnection db) : IKeptFixReposito
         }
 
         using var connection = db.CreateConnection();
-        var rows = connection.Query<string>(new CommandDefinition(
-            "SELECT fix_json FROM kept_fixes WHERE fingerprint = @key;",
+        var rows = connection.Query<(string Kind, string Json)>(new CommandDefinition(
+            "SELECT kind AS Kind, fix_json AS Json FROM kept_fixes WHERE fingerprint = @key;",
             new { key },
-            cancellationToken: ct));
-        IReadOnlyList<KeptFix> fixes = [.. rows.Select(KeptFixJson.FromJson).OrderBy(fix => fix.Kind)];
+            cancellationToken: ct)).ToList();
+        IReadOnlyList<KeptFix> fixes = [.. ReadValid(connection, key, rows).OrderBy(fix => fix.Kind)];
         return Task.FromResult(fixes);
+    }
+
+    /// <summary>
+    /// The fixes in <paramref name="rows"/> that can be read. A row that cannot (damaged text) is logged and removed, and the file's other
+    /// fixes are unaffected: one bad row for one kind must not stop the rest from being put back.
+    /// </summary>
+    private List<KeptFix> ReadValid(SqliteConnection connection, string fingerprint, IEnumerable<(string Kind, string Json)> rows)
+    {
+        var valid = new List<KeptFix>();
+        foreach (var (kind, json) in rows)
+        {
+            try
+            {
+                valid.Add(KeptFixJson.FromJson(json));
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException or FormatException or InvalidOperationException or ArgumentException)
+            {
+                _logger.LogWarning(ex, "A kept {Kind} fix for file {Fingerprint} is damaged and is dropped; the file's other fixes are unaffected.", kind, fingerprint[..12]);
+                connection.Execute("DELETE FROM kept_fixes WHERE fingerprint = @fingerprint AND kind = @kind;", new { fingerprint, kind });
+            }
+        }
+
+        return valid;
     }
 
     /// <inheritdoc/>
@@ -44,13 +72,13 @@ public sealed class KeptFixRepository(IDatabaseConnection db) : IKeptFixReposito
     }
 
     /// <inheritdoc/>
-    public Task<Guid?> ResolveSeriesAsync(KeptFixTarget series, CancellationToken ct = default)
+    public Task<Guid?> ResolveSeriesAsync(KeptFixTarget series, string? workMediaType, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(series);
         ct.ThrowIfCancellationRequested();
 
         using var connection = db.CreateConnection();
-        var found = new KeptFixTargetFinder(new TitleRecognitionReader(connection, null)).FindSeries(series);
+        var found = new KeptFixTargetFinder(new TitleRecognitionReader(connection, null)).FindSeries(series, workMediaType);
         return Task.FromResult(found is null ? (Guid?)null : GuidSql.FromDb(found));
     }
 
@@ -162,6 +190,106 @@ public sealed class KeptFixRepository(IDatabaseConnection db) : IKeptFixReposito
             "SELECT COUNT(DISTINCT k.fingerprint) FROM kept_fixes k WHERE NOT EXISTS (SELECT 1 FROM media_assets ma WHERE ma.content_hash = k.fingerprint);",
             cancellationToken: ct));
         return Task.FromResult(new KeptFixCounts(restore.Applied, restore.SentToReview, waiting));
+    }
+
+    /// <inheritdoc/>
+    public Task MarkDeferredAsync(string fingerprint, KeptFixKind kind, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(fingerprint);
+        ct.ThrowIfCancellationRequested();
+
+        using var connection = db.CreateConnection();
+        connection.Execute(new CommandDefinition(
+            "UPDATE kept_fixes SET deferred_at = COALESCE(deferred_at, @now) WHERE fingerprint = @key AND kind = @kind;",
+            new
+            {
+                now = DateTimeOffset.UtcNow.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                key = fingerprint.Trim().ToLowerInvariant(),
+                kind = KeptFixJson.KindName(kind),
+            },
+            cancellationToken: ct));
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<DeferredKeptFix>> ListDeferredAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        using var connection = db.CreateConnection();
+        var rows = connection.Query<DeferredRow>(new CommandDefinition(
+            """
+            SELECT k.fingerprint AS Fingerprint, k.kind AS Kind, k.fix_json AS Json, k.deferred_at AS DeferredAt, k.settled_tries AS SettledTries, ma.id AS AssetId
+            FROM kept_fixes k JOIN media_assets ma ON ma.content_hash = k.fingerprint
+            WHERE k.deferred_at IS NOT NULL
+            ORDER BY k.deferred_at, k.fingerprint, k.kind
+            LIMIT 200;
+            """,
+            cancellationToken: ct)).ToList();
+
+        var listed = new List<DeferredKeptFix>(rows.Count);
+        foreach (var row in rows)
+        {
+            var read = ReadValid(connection, row.Fingerprint, [(row.Kind, row.Json)]);
+            if (read.Count == 0)
+            {
+                continue;
+            }
+
+            listed.Add(new DeferredKeptFix(
+                read[0],
+                GuidSql.FromDb(row.AssetId),
+                DateTimeOffset.TryParse(row.DeferredAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : DateTimeOffset.UtcNow,
+                row.SettledTries));
+        }
+
+        return Task.FromResult<IReadOnlyList<DeferredKeptFix>>(listed);
+    }
+
+    /// <inheritdoc/>
+    public Task<int> NoteSettledTryAsync(string fingerprint, KeptFixKind kind, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(fingerprint);
+        ct.ThrowIfCancellationRequested();
+
+        using var connection = db.CreateConnection();
+        var key = fingerprint.Trim().ToLowerInvariant();
+        var name = KeptFixJson.KindName(kind);
+        connection.Execute(new CommandDefinition(
+            "UPDATE kept_fixes SET settled_tries = settled_tries + 1 WHERE fingerprint = @key AND kind = @name;",
+            new { key, name },
+            cancellationToken: ct));
+        return Task.FromResult(connection.ExecuteScalar<int>(new CommandDefinition(
+            "SELECT COALESCE((SELECT settled_tries FROM kept_fixes WHERE fingerprint = @key AND kind = @name), 0);",
+            new { key, name },
+            cancellationToken: ct)));
+    }
+
+    /// <inheritdoc/>
+    public Task<bool> IsIdentitySettledAsync(Guid assetId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        // The same finished states the job store uses (IdentityJobRepository): anything else is still waiting or running.
+        using var connection = db.CreateConnection();
+        var unfinished = connection.ExecuteScalar<int>(new CommandDefinition(
+            """
+            SELECT COUNT(*) FROM identity_jobs
+            WHERE entity_id = @asset AND state NOT IN ('Ready', 'ReadyWithoutUniverse', 'Failed', 'RetailNoMatch', 'QidNoMatch', 'QidNeedsReview');
+            """,
+            new { asset = GuidSql.ToBlob(assetId) },
+            cancellationToken: ct));
+        return Task.FromResult(unfinished == 0);
+    }
+
+    private sealed class DeferredRow
+    {
+        public string Fingerprint { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string Json { get; set; } = "";
+        public string? DeferredAt { get; set; }
+        public int SettledTries { get; set; }
+        public byte[] AssetId { get; set; } = [];
     }
 
     private static byte[] SeasonOf(SqliteConnection connection, SqliteTransaction transaction, byte[] workId) =>
