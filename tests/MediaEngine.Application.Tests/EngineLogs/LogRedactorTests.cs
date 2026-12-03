@@ -1,6 +1,6 @@
 using MediaEngine.Application.EngineLogs;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// Private details are hidden before a log line leaves the server: keys and tokens, sign-in details, and the paths of

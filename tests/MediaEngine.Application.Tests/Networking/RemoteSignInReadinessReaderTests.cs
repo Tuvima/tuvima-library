@@ -1,12 +1,10 @@
-using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Networking;
 using MediaEngine.Application.Networking;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Identity;
 using MediaEngine.Storage;
 using Microsoft.AspNetCore.Identity;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>Reads real users from a temp data store: who could sign in from outside, and who stays home only.</summary>
 public sealed class RemoteSignInReadinessReaderTests : IDisposable

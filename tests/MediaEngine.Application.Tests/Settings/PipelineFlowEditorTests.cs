@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.Settings;
 using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
@@ -7,7 +6,7 @@ using MediaEngine.Storage;
 using MediaTypePipeline = MediaEngine.Domain.Configuration.MediaTypePipeline;
 using PipelineProviderEntry = MediaEngine.Domain.Configuration.PipelineProviderEntry;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>The editable Ingestion Flow: order, role and Off per media type, saved without touching scoring or strategy.</summary>
 public sealed class PipelineFlowEditorTests : IDisposable

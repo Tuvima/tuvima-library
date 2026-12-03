@@ -1,9 +1,8 @@
-using MediaEngine.Api.Services.Networking;
 using MediaEngine.Application.Networking;
 using MediaEngine.Contracts.Setup;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The Library's friendly name and network name that Settings &gt; General reads and saves (and setup shares): the network

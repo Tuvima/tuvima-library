@@ -1,6 +1,6 @@
 using MediaEngine.Application.FileWrites;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>What counts as "in use" before Library files a file on its own: a lock or sharing conflict, and nothing else.</summary>
 public sealed class FileInUseProbeTests : IDisposable

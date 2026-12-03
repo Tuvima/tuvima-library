@@ -2,7 +2,7 @@ using System.Text;
 using MediaEngine.Application.EngineLogs;
 using MediaEngine.TestSupport;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 /// <summary>
 /// The Logs page's technical log reader: it reads the Engine's Serilog files newest first, filters by time, level, area
