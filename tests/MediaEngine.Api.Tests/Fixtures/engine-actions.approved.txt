@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1181 actions
+# 1182 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -978,6 +978,7 @@ POST	/stream/{assetId:guid}/text-tracks/{trackId:guid}/preferred	policy authenti
 POST	/stream/{assetId:guid}/text-tracks/{trackId:guid}/wrong	policy authenticated_user	-
 POST	/system/backups	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.run)	-
 POST	/system/backups/restore	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.restore)	-
+POST	/system/backups/restore/folders	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.restore)	-
 POST	/system/backups/validate	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=backup.read)	-
 POST	/universe/{qid}/lore-sources/discover	policy administrator	-
 POST	/universe/{qid}/lore-sources/manual	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
