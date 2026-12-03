@@ -96,6 +96,64 @@ public sealed class TuvimaIdPlanLapseTests : IDisposable
     }
 
     [Fact]
+    public async Task SettingTheClockBack_AfterTheClockPausedThePlan_DoesNotBringSignInBack()
+    {
+        await _world.LinkWithSignedProofsAsync(fake =>
+        {
+            fake.PlanPaidThrough = Start.AddDays(-2);
+            fake.PlanGraceUntil = Start.AddDays(5);
+        });
+        _world.Clock.Advance(TimeSpan.FromDays(6));
+        Assert.Equal(TuvimaIdPlanState.Paused, (await _world.Plan.GetAsync()).State);
+
+        _world.Clock.Advance(TimeSpan.FromDays(-6));
+        var back = await _world.Plan.GetAsync();
+
+        Assert.Equal(TuvimaIdPlanState.Paused, back.State);
+        Assert.False(back.IdSignInAvailable);
+        Assert.Equal(TuvimaIdPlanStates.Paused, (await _world.Plan.GetStatusPlanAsync()).State);
+    }
+
+    [Fact]
+    public async Task SettingTheClockBack_AfterTheProofEnded_DoesNotReviveIt_EvenAfterARestart()
+    {
+        await _world.LinkWithSignedProofsAsync();
+        _world.Clock.Advance(TimeSpan.FromDays(9));
+        var ended = await _world.Plan.GetAsync();
+        Assert.Equal(TuvimaIdPlanUnknownReason.Expired, ended.UnknownReason);
+
+        _world.Clock.Advance(TimeSpan.FromDays(-8));
+        var restarted = new TuvimaIdPlanService(_world.Configuration, _world.Repository, _world.SyncRepository, _world.People, _world.Clock);
+
+        Assert.Equal(TuvimaIdPlanUnknownReason.Expired, (await _world.Plan.GetAsync()).UnknownReason);
+        var afterRestart = await restarted.GetAsync();
+        Assert.Equal(TuvimaIdPlanState.Unknown, afterRestart.State);
+        Assert.False(afterRestart.IdSignInAvailable);
+    }
+
+    [Fact]
+    public async Task WhenTheClockRunsForwardNormally_TheStoredTimeFollowsIt_AndNothingIsHeldBack()
+    {
+        await _world.LinkWithSignedProofsAsync();
+
+        _world.Clock.Advance(TimeSpan.FromDays(2));
+        var later = await _world.Plan.GetAsync();
+
+        Assert.Equal(TuvimaIdPlanState.Active, later.State);
+        Assert.Equal(_world.Clock.GetUtcNow(), (await _world.SyncRepository.GetAsync()).LatestTimeSeenAt);
+    }
+
+    [Fact]
+    public async Task ReadingThePlanFromManyRequestsAtOnce_AlwaysGivesTheSameAnswer()
+    {
+        await _world.LinkWithSignedProofsAsync();
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 40).Select(_ => Task.Run(() => _world.Plan.GetAsync())));
+
+        Assert.All(answers, facts => Assert.Equal(TuvimaIdPlanState.Active, facts.State));
+    }
+
+    [Fact]
     public async Task APausedProofFromTuvimaId_PausesSignIn_EvenThoughThisComputersClockIsFarBeforeGraceUntil()
     {
         await _world.LinkWithSignedProofsAsync(fake =>
@@ -158,6 +216,41 @@ public sealed class TuvimaIdPlanLapseTests : IDisposable
         Assert.False(covered.NeedsLocalPassword);
         Assert.False(covered.ShouldTell);
         Assert.Equal(1, (await _world.Plan.GetStatusPlanAsync()).PeopleNeedingLocalPassword);
+    }
+
+    [Fact]
+    public async Task WhenThePlanReturnsToActive_TheNextLapseIsToldAgain_NotJustTheFirstOne()
+    {
+        await _world.LinkWithSignedProofsAsync(fake =>
+        {
+            fake.PlanStatus = "grace";
+            fake.PlanPaidThrough = Start.AddDays(-2);
+            fake.PlanGraceUntil = Start.AddDays(5);
+        });
+        var person = TuvimaIdPeopleSeed.Seed(_world);
+        Assert.True((await _world.Plan.GetLapseNoticeAsync(person.AccountId)).ShouldTell);
+        await _world.Plan.MarkLapseNoticeShownAsync(person.AccountId);
+        Assert.False((await _world.Plan.GetLapseNoticeAsync(person.AccountId)).ShouldTell);
+
+        // Renewal.
+        _world.Fake.PlanStatus = "active";
+        _world.Fake.PlanPaidThrough = _world.Clock.GetUtcNow().AddDays(30);
+        _world.Fake.PlanGraceUntil = _world.Clock.GetUtcNow().AddDays(37);
+        _world.Fake.QueueChange("plan_changed");
+        _world.Clock.Advance(TimeSpan.FromMinutes(16));
+        await _world.Sync.RunDueWorkAsync();
+        Assert.Equal(TuvimaIdPlanState.Active, (await _world.Plan.GetAsync()).State);
+
+        // A later lapse.
+        _world.Fake.PlanStatus = "grace";
+        _world.Fake.PlanPaidThrough = _world.Clock.GetUtcNow().AddDays(-1);
+        _world.Fake.PlanGraceUntil = _world.Clock.GetUtcNow().AddDays(6);
+        _world.Fake.QueueChange("plan_changed");
+        _world.Clock.Advance(TimeSpan.FromMinutes(16));
+        await _world.Sync.RunDueWorkAsync();
+        Assert.Equal(TuvimaIdPlanState.Grace, (await _world.Plan.GetAsync()).State);
+
+        Assert.True((await _world.Plan.GetLapseNoticeAsync(person.AccountId)).ShouldTell);
     }
 
     [Fact]

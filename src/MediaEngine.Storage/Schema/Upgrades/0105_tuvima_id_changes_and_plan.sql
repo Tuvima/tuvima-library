@@ -5,7 +5,9 @@
 -- while Tuvima staff have suspended this server (text meant for the owner). plan_proof_keys is the last key list Tuvima ID published for plan proofs,
 -- kept so the stored proof can be checked again offline after a restart; plan_checked_at is when a proof last passed every check;
 -- plan_refresh_requested is set by a plan_changed change and cleared when a new proof passes; plan_proof_rejected_at is set when a fetched proof
--- failed a check (bad signature, wrong server, expired), which makes the plan read as unknown until a good proof arrives. All times ISO 8601 UTC.
+-- failed a check (bad signature, wrong server, expired), which makes the plan read as unknown until a good proof arrives. latest_time_seen_at is the
+-- latest moment this server has ever seen (the largest of the clock, a proof's issue time and the other times kept here); it only ever moves forward, so
+-- setting the computer's clock back cannot revive an ended proof or undo a pause that the clock caused. All times ISO 8601 UTC.
 --
 -- tuvima_id_person_state: what Library knows about one person's Tuvima ID sign-in beyond the sign-in itself. It goes with the external login.
 -- email_check_needed_at is set when Tuvima ID said the verified email changed, so the email link is not trusted until it is checked again.
@@ -20,7 +22,8 @@ CREATE TABLE tuvima_id_sync (
     plan_proof_keys_fetched_at TEXT,
     plan_checked_at            TEXT,
     plan_refresh_requested     INTEGER NOT NULL DEFAULT 0,
-    plan_proof_rejected_at     TEXT
+    plan_proof_rejected_at     TEXT,
+    latest_time_seen_at        TEXT
 );
 
 CREATE TABLE tuvima_id_person_state (

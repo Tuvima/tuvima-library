@@ -78,7 +78,7 @@ public sealed record TuvimaIdLapseNotice(bool NeedsLocalPassword, bool PlanLapsi
 
 /// <summary>
 /// The read side of the plan: everything comes from what the server already holds (the last good plan proof, its key list, the suspension), and
-/// reading never calls Tuvima ID. A local clock that is wrong can bring a pause sooner but never push it later (see <see cref="TuvimaIdPlanService"/>).
+/// reading never calls Tuvima ID. The plan is judged at the latest time this server has ever seen (kept in the data store), so a clock set back cannot revive an ended proof or undo a pause; a clock set ahead only brings a pause sooner (see <see cref="TuvimaIdPlanService"/>).
 /// </summary>
 public interface ITuvimaIdPlan
 {

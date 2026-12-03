@@ -3,6 +3,7 @@ namespace MediaEngine.Domain.Contracts;
 /// <summary>
 /// What this server has learned from Tuvima ID since linking (spec tuvima-id-sign-in, ID-WP5): its place in the changes feed, a suspension, the
 /// plan proof key list and when a plan proof last passed its checks. All fields are empty/false when nothing has been learned yet.
+/// <see cref="LatestTimeSeenAt"/> is the latest moment this server has ever seen (it only moves forward), so a clock set back cannot undo what time already did.
 /// </summary>
 public sealed record TuvimaIdSyncRecord(
     string? ChangesCursor,
@@ -13,9 +14,10 @@ public sealed record TuvimaIdSyncRecord(
     DateTimeOffset? PlanProofKeysFetchedAt,
     DateTimeOffset? PlanCheckedAt,
     bool PlanRefreshRequested,
-    DateTimeOffset? PlanProofRejectedAt)
+    DateTimeOffset? PlanProofRejectedAt,
+    DateTimeOffset? LatestTimeSeenAt = null)
 {
-    public static TuvimaIdSyncRecord Empty { get; } = new(null, null, null, null, null, null, null, false, null);
+    public static TuvimaIdSyncRecord Empty { get; } = new(null, null, null, null, null, null, null, false, null, null);
 }
 
 /// <summary>
@@ -44,6 +46,12 @@ public interface ITuvimaIdSyncRepository
 
     /// <summary>A fetched plan proof failed a check: the plan reads as unknown until a good one arrives.</summary>
     Task MarkPlanProofRejectedAsync(DateTimeOffset at, CancellationToken ct = default);
+
+    /// <summary>
+    /// Notes that <paramref name="at"/> has been seen: the stored latest time seen becomes the larger of itself and <paramref name="at"/>, never smaller.
+    /// Every other write that carries a time does the same with it.
+    /// </summary>
+    Task NoteTimeSeenAsync(DateTimeOffset at, CancellationToken ct = default);
 
     /// <summary>Updates the server name held in the link record (a <c>server_renamed</c> change).</summary>
     Task SaveServerNameAsync(string name, CancellationToken ct = default);

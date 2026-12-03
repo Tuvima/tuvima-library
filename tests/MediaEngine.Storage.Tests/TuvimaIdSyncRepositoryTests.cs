@@ -9,6 +9,7 @@ namespace MediaEngine.Storage.Tests;
 public sealed class TuvimaIdSyncRepositoryTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+    private const string Issuer = "https://id.test/";
 
     private readonly string _databasePath;
     private readonly DatabaseConnection _database;
@@ -133,7 +134,7 @@ public sealed class TuvimaIdSyncRepositoryTests : IDisposable
         var generic = SeedPerson("sub-generic", "oidc", "Oidc", "external:oidc");
         SeedSession(mine.Account, mine.Profile, "Password", "pw");
 
-        var result = await _people.EndPersonAsync("sub-mine", Now);
+        var result = await _people.EndPersonAsync("sub-mine", Issuer, Now);
 
         Assert.Equal(new TuvimaIdPersonEndResult(true, 1), result);
         Assert.Equal(0, LoginCount(mine.Account));
@@ -143,16 +144,93 @@ public sealed class TuvimaIdSyncRepositoryTests : IDisposable
         Assert.Equal(1, ActiveSessions(other.Account));
         Assert.Equal(1, ActiveSessions(generic.Account));
         Assert.Equal(1, AccountCount(mine.Account));
-        Assert.Equal(new TuvimaIdPersonEndResult(false, 0), await _people.EndPersonAsync("sub-generic", Now));
+        Assert.Equal(new TuvimaIdPersonEndResult(false, 0), await _people.EndPersonAsync("sub-generic", Issuer, Now));
         Assert.Equal(1, LoginCount(generic.Account));
+    }
+
+    [Fact]
+    public async Task APersonIsOnlyEverFoundUnderTheIssuerTheirLoginWasMadeWith()
+    {
+        var person = SeedPerson("sub-same", "tuvima-id", "Oidc", "external:tuvima-id");
+
+        Assert.Equal(new TuvimaIdPersonEndResult(false, 0), await _people.EndPersonAsync("sub-same", "https://other-id.test/", Now));
+        Assert.False(await _people.MarkEmailCheckNeededAsync("sub-same", "https://other-id.test/", Now));
+        Assert.Equal(1, LoginCount(person.Account));
+        Assert.Equal(1, ActiveSessions(person.Account));
+    }
+
+    [Fact]
+    public async Task EndingOneOfTwoLoginsOnOneAccount_LeavesTheOtherLoginAndTheSessions_AndEndingTheLastEndsThem()
+    {
+        var person = SeedPerson("sub-one", "tuvima-id", "Oidc", "external:tuvima-id");
+        using (var connection = _database.CreateConnection())
+        {
+            connection.Execute(
+                "INSERT INTO account_external_logins (id, account_id, provider, issuer, subject, linked_at) VALUES (@login, @account, 'tuvima-id', 'https://id.test/', 'sub-two', @now);",
+                new { login = Guid.NewGuid(), account = person.Account, now = Now.ToString("O") });
+        }
+
+        var first = await _people.EndPersonAsync("sub-one", Issuer, Now);
+
+        Assert.Equal(new TuvimaIdPersonEndResult(true, 0), first);
+        Assert.Equal(1, LoginCount(person.Account));
+        Assert.Equal(1, ActiveSessions(person.Account));
+
+        var last = await _people.EndPersonAsync("sub-two", Issuer, Now);
+
+        Assert.Equal(new TuvimaIdPersonEndResult(true, 1), last);
+        Assert.Equal(0, LoginCount(person.Account));
+        Assert.Equal(0, ActiveSessions(person.Account));
+    }
+
+    [Fact]
+    public async Task ClearingTheLapseNotices_LetsTheNextLapseBeToldOnceMore()
+    {
+        var person = SeedPerson("sub-a", "tuvima-id", "Oidc", "external:tuvima-id");
+        await _people.MarkLapseNoticeShownAsync(person.Account, Now);
+
+        await _people.ClearLapseNoticesAsync();
+        Assert.Null(Assert.Single(await _people.GetForAccountAsync(person.Account)).LapseNoticeShownAt);
+
+        await _people.MarkLapseNoticeShownAsync(person.Account, Now.AddDays(30));
+        Assert.Equal(Now.AddDays(30), Assert.Single(await _people.GetForAccountAsync(person.Account)).LapseNoticeShownAt);
+    }
+
+    [Fact]
+    public async Task TheLatestTimeSeen_OnlyEverMovesForward_WhateverWriteCarriesTheTime()
+    {
+        await LinkAsync();
+
+        await _sync.NoteTimeSeenAsync(Now.AddDays(2));
+        await _sync.NoteTimeSeenAsync(Now);
+        await _sync.SaveChangesCursorAsync("cursor", Now.AddDays(1));
+        await _sync.SavePlanCheckedAsync(Now.AddDays(-5));
+        Assert.Equal(Now.AddDays(2), (await _sync.GetAsync()).LatestTimeSeenAt);
+
+        await _sync.SavePlanCheckedAsync(Now.AddDays(3));
+        Assert.Equal(Now.AddDays(3), (await _sync.GetAsync()).LatestTimeSeenAt);
+    }
+
+    [Fact]
+    public async Task TheLatestTimeSeen_IsNotKeptWhileUnlinked_AndGoesWithTheLink()
+    {
+        await _sync.NoteTimeSeenAsync(Now);
+        Assert.Equal(0, SyncRows());
+
+        await LinkAsync();
+        await _sync.NoteTimeSeenAsync(Now);
+        Assert.Equal(Now, (await _sync.GetAsync()).LatestTimeSeenAt);
+
+        await _links.ClearAsync();
+        Assert.Null((await _sync.GetAsync()).LatestTimeSeenAt);
     }
 
     [Fact]
     public async Task APersonsStateGoesWithTheirLogin_AndTheLapseNoticeIsKeptOnce()
     {
         var person = SeedPerson("sub-a", "tuvima-id", "Oidc", "external:tuvima-id");
-        Assert.True(await _people.MarkEmailCheckNeededAsync("sub-a", Now));
-        Assert.False(await _people.MarkEmailCheckNeededAsync("sub-unknown", Now));
+        Assert.True(await _people.MarkEmailCheckNeededAsync("sub-a", Issuer, Now));
+        Assert.False(await _people.MarkEmailCheckNeededAsync("sub-unknown", Issuer, Now));
         await _people.MarkLapseNoticeShownAsync(person.Account, Now);
         await _people.MarkLapseNoticeShownAsync(person.Account, Now.AddDays(1));
 
@@ -161,7 +239,7 @@ public sealed class TuvimaIdSyncRepositoryTests : IDisposable
         Assert.Equal(Now, held.LapseNoticeShownAt);
         Assert.True(held.NeedsLocalPassword);
 
-        await _people.EndPersonAsync("sub-a", Now);
+        await _people.EndPersonAsync("sub-a", Issuer, Now);
 
         using var connection = _database.CreateConnection();
         Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM tuvima_id_person_state;"));

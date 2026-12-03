@@ -25,10 +25,11 @@ public sealed class TuvimaIdSyncService(
     /// <summary>The least time between two looks at the same Tuvima ID answer, whatever asks for them.</summary>
     public static readonly TimeSpan MinimumGap = TimeSpan.FromMinutes(1);
 
-    /// <summary>The first wait after a failure (contract 10: retry every 5 minutes), doubling up to <see cref="LongestBackoff"/>. Never a tight loop.</summary>
-    public static readonly TimeSpan FirstBackoff = TimeSpan.FromMinutes(5);
+    /// <summary>The first wait after a failure (contract 10), then 2 minutes, then <see cref="LongestBackoff"/> every time. Never a tight loop: never more than one call a minute.</summary>
+    public static readonly TimeSpan FirstBackoff = TimeSpan.FromMinutes(1);
 
-    public static readonly TimeSpan LongestBackoff = TimeSpan.FromMinutes(15);
+    /// <summary>The longest wait between two tries after failures (contract 10: the ceiling is 5 minutes).</summary>
+    public static readonly TimeSpan LongestBackoff = TimeSpan.FromMinutes(5);
 
     private const int MaxPagesPerRun = 20;
     private const int MaxChangesPerPage = 500;
@@ -193,8 +194,8 @@ public sealed class TuvimaIdSyncService(
     {
         if (_changesBackoffUntil is { } until)
         {
-            // After a failure the next look comes when the wait ends (5 minutes, then longer), not at the 15-minute rhythm.
-            return now >= until;
+            // After a failure the next look comes when the wait ends (1 minute, then 2, then 5), not at the 15-minute rhythm.
+            return BackoffOver(now, until);
         }
 
         if (_lastChangesAttempt is not { } last)
@@ -211,6 +212,12 @@ public sealed class TuvimaIdSyncService(
         _lastChangesAttempt = clock.GetUtcNow();
         _signInRequested = false;
         _changesMore = false;
+
+        // The address of the Tuvima ID this server is linked to: a person is only ever looked up under it.
+        if (configuration.Current.IssuerOrNull()?.AbsoluteUri is not { } issuer)
+        {
+            return StepOutcome.Stopped;
+        }
 
         var after = UsableCursor(storedCursor) ? storedCursor : null;
         var snapshot = false;
@@ -251,7 +258,7 @@ public sealed class TuvimaIdSyncService(
                 var now = clock.GetUtcNow();
                 foreach (var change in page.RootElement.GetProperty("changes").EnumerateArray().Take(MaxChangesPerPage))
                 {
-                    await HandleChangeAsync(change, now, ct).ConfigureAwait(false);
+                    await HandleChangeAsync(change, issuer, now, ct).ConfigureAwait(false);
                 }
             }
 
@@ -274,7 +281,7 @@ public sealed class TuvimaIdSyncService(
         return ChangesSucceeded();
     }
 
-    private async Task HandleChangeAsync(JsonElement change, DateTimeOffset now, CancellationToken ct)
+    private async Task HandleChangeAsync(JsonElement change, string issuer, DateTimeOffset now, CancellationToken ct)
     {
         if (change.ValueKind != JsonValueKind.Object || Text(change, "type") is not { } type)
         {
@@ -287,7 +294,7 @@ public sealed class TuvimaIdSyncService(
             case "account_closed":
                 if (Subject(change) is { } removed)
                 {
-                    var ended = await people.EndPersonAsync(removed, now, ct).ConfigureAwait(false);
+                    var ended = await people.EndPersonAsync(removed, issuer, now, ct).ConfigureAwait(false);
                     if (ended.Found)
                     {
                         logger.LogInformation("A person's Tuvima ID sign-in was ended ({Sessions} sessions); their account and data were kept.", ended.SessionsEnded);
@@ -299,7 +306,7 @@ public sealed class TuvimaIdSyncService(
             case "email_match_changed":
                 if (Subject(change) is { } changed)
                 {
-                    await people.MarkEmailCheckNeededAsync(changed, now, ct).ConfigureAwait(false);
+                    await people.MarkEmailCheckNeededAsync(changed, issuer, now, ct).ConfigureAwait(false);
                 }
 
                 break;
@@ -309,7 +316,7 @@ public sealed class TuvimaIdSyncService(
                 break;
 
             case "server_renamed":
-                if (Text(change, "name")?.Trim() is { Length: > 0 and <= MaxServerNameLength } name && !name.Any(char.IsControl))
+                if (CleanName(Text(change, "name")) is { } name)
                 {
                     await sync.SaveServerNameAsync(name, ct).ConfigureAwait(false);
                 }
@@ -344,7 +351,7 @@ public sealed class TuvimaIdSyncService(
             return;
         }
 
-        if (TuvimaIdJson.String(call.Body, "name")?.Trim() is { Length: > 0 and <= MaxServerNameLength } name && !name.Any(char.IsControl))
+        if (CleanName(TuvimaIdJson.String(call.Body, "name")) is { } name)
         {
             await sync.SaveServerNameAsync(name, ct).ConfigureAwait(false);
         }
@@ -427,13 +434,13 @@ public sealed class TuvimaIdSyncService(
     {
         var wanted = held.PlanRefreshRequested
             || held.PlanCheckedAt is not { } checkedAt
-            || now - checkedAt >= PlanProofInterval;
+            || Elapsed(now, checkedAt, PlanProofInterval);
         if (!wanted)
         {
             return false;
         }
 
-        if (_planBackoffUntil is { } until && now < until)
+        if (_planBackoffUntil is { } until && !BackoffOver(now, until))
         {
             return false;
         }
@@ -490,6 +497,12 @@ public sealed class TuvimaIdSyncService(
 
         await links.SavePlanProofAsync(proof, now, ct).ConfigureAwait(false);
         await sync.SavePlanCheckedAsync(now, ct).ConfigureAwait(false);
+        if (check.Proof is { } accepted && accepted.IssuedAt > now)
+        {
+            // The proof's issue time is Tuvima ID's own clock: time is never taken as earlier than it.
+            await sync.NoteTimeSeenAsync(accepted.IssuedAt, ct).ConfigureAwait(false);
+        }
+
         if (held.SuspendedReason is not null)
         {
             await sync.SetSuspendedAsync(null, now, ct).ConfigureAwait(false);
@@ -506,7 +519,7 @@ public sealed class TuvimaIdSyncService(
     {
         var (keys, fetchedAt) = await keySource.GetKeptAsync(ct).ConfigureAwait(false);
         var fetchedNow = false;
-        if (keys is null || fetchedAt is not { } at || clock.GetUtcNow() - at >= PlanProofInterval)
+        if (keys is null || fetchedAt is not { } at || Elapsed(clock.GetUtcNow(), at, PlanProofInterval))
         {
             fetchedNow = true;
             keys = (await keySource.FetchAsync(ct).ConfigureAwait(false)).Keys ?? keys;
@@ -572,8 +585,15 @@ public sealed class TuvimaIdSyncService(
         Interlocked.Exchange(ref _lastContactTicks, clock.GetUtcNow().UtcTicks);
     }
 
+    /// <summary>1 minute after the first failure, 2 after the second, then 5 (the ceiling) after every further one.</summary>
     private static TimeSpan Backoff(int failures) =>
-        TimeSpan.FromTicks(Math.Min(LongestBackoff.Ticks, FirstBackoff.Ticks << Math.Clamp(failures - 1, 0, 8)));
+        failures <= 1 ? FirstBackoff : failures == 2 ? FirstBackoff * 2 : LongestBackoff;
+
+    /// <summary>
+    /// True when a failure's wait is over. A wait that reaches further than the longest one ever set (the clock was moved back after it was set) is
+    /// over too, so a wrong clock cannot hold the checks off for hours.
+    /// </summary>
+    private static bool BackoffOver(DateTimeOffset now, DateTimeOffset until) => now >= until || until - now > LongestBackoff;
 
     /// <summary>True when at least <paramref name="gap"/> has passed since <paramref name="since"/>. A clock that moved backwards counts as passed, so a wrong clock cannot stop the checks.</summary>
     private static bool Elapsed(DateTimeOffset now, DateTimeOffset since, TimeSpan gap) => now < since || now - since >= gap;
@@ -590,7 +610,23 @@ public sealed class TuvimaIdSyncService(
     private static string? Subject(JsonElement change) =>
         Text(change, "sub") is { Length: > 0 and <= MaxSubjectLength } sub && sub.All(c => c is > ' ' and < '\u007f') ? sub : null;
 
-    /// <summary>Plain text for the owner: trimmed, no control characters, not too long. Null when nothing is left.</summary>
+    /// <summary>Removes control characters and invisible format characters (the Unicode Cf category: direction overrides, zero-width marks and the like), which could disguise text shown to the owner.</summary>
+    private static string StripInvisible(string text) =>
+        new(text.Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format).ToArray());
+
+    /// <summary>A server name from Tuvima ID: trimmed, 1 to 60 characters, no control characters (such a name is refused), invisible format characters removed.</summary>
+    private static string? CleanName(string? name)
+    {
+        if (name is null || name.Any(char.IsControl))
+        {
+            return null;
+        }
+
+        var clean = StripInvisible(name).Trim();
+        return clean.Length is > 0 and <= MaxServerNameLength ? clean : null;
+    }
+
+    /// <summary>Plain text for the owner: trimmed, no control or invisible format characters, not too long. Null when nothing is left.</summary>
     private static string? CleanReason(string? reason)
     {
         if (string.IsNullOrWhiteSpace(reason))
@@ -598,7 +634,7 @@ public sealed class TuvimaIdSyncService(
             return null;
         }
 
-        var clean = new string(reason.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        var clean = StripInvisible(reason).Trim();
         if (clean.Length == 0)
         {
             return null;

@@ -131,6 +131,18 @@ public sealed class TuvimaIdChangesFeedTests : IDisposable
     }
 
     [Fact]
+    public async Task InvisibleFormatCharacters_AreStrippedFromAServerNameAndASuspensionReason()
+    {
+        await LinkedAsync();
+        _world.Fake.QueueChange("server_renamed", name: "Fam\u202Eily\u200B Library");
+        _world.Fake.QueueChange("server_suspended", reason: "\u202EPay\u200Bment dispute.");
+        await NextLookAsync();
+
+        Assert.Equal("Family Library", (await _world.Repository.GetAsync())!.ServerName);
+        Assert.Equal("Payment dispute.", (await _world.Plan.GetAsync()).SuspendedReason);
+    }
+
+    [Fact]
     public async Task ASuspendedServer_ShowsTheReasonAndStopsIdSignIn_AndARestoredServerComesBack()
     {
         await LinkedAsync();
