@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1353 registrations
+# 1354 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -623,6 +623,7 @@ Singleton MediaEngine.Application.Tools.IToolDownloadSource -> MediaEngine.Api.S
 Singleton MediaEngine.Application.Tools.IToolInstallerService -> factory in MediaEngine.Api.DependencyInjection.TuvimaToolRequirementsServiceCollectionExtensions
 Singleton MediaEngine.Application.Tools.IToolProcessLauncher -> MediaEngine.Api.Services.Tools.ShellProcessLauncher
 Singleton MediaEngine.Application.Tools.ToolInstallPlatform -> instance of MediaEngine.Application.Tools.ToolInstallPlatform
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdAvailability -> MediaEngine.Application.TuvimaId.TuvimaIdAvailability
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdDiscovery -> MediaEngine.Application.TuvimaId.TuvimaIdDiscovery
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdEmailInvitations -> MediaEngine.Application.TuvimaId.TuvimaIdEmailInvitations
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdLinkService -> MediaEngine.Application.TuvimaId.TuvimaIdLinkService

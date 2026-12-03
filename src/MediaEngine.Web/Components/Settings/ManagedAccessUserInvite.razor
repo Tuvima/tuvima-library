@@ -76,6 +76,15 @@ else
         else
         {
             <small>@L["ManagedAccessUserInvite_YouGetACodeA"]</small>
+            @* Optional (spec A7/A11): only while Tuvima ID sign-in is on for this server. The link and code are made either way and stay the default. *@
+            @if (_tuvimaIdAvailable)
+            {
+                <AppCheckbox @bind-Value="_emailThroughTuvimaId" Label="@L["ManagedAccessUserInvite_EmailThroughTuvimaId"].Value" data-user-invite-tuvima-id />
+                @if (_emailThroughTuvimaId)
+                {
+                    <small data-user-invite-tuvima-id-note>@L["ManagedAccessUserInvite_TuvimaIdCardLine"]</small>
+                }
+            }
         }
     </section>
     <div class="invite-form__actions">
@@ -113,6 +122,8 @@ else
     private string _email = string.Empty;
     private string _method = InvitationMethod;
     private string _temporaryPassword = string.Empty;
+    private bool _tuvimaIdAvailable;
+    private bool _emailThroughTuvimaId;
     private string _error = string.Empty;
     private bool _needsPassword;
     private bool _saving;
@@ -139,6 +150,8 @@ else
             await Task.WhenAll(profiles, households);
             Profiles = profiles.Result.Where(profile => profile.User is null).ToList();
             HouseholdOptions = households.Result;
+            // Whether Tuvima ID can email the invitation: the same plain answer the sign-in page reads, with no call to Tuvima ID.
+            _tuvimaIdAvailable = (await Identity.GetSignInMethodsAsync())?.TuvimaId?.Available == true;
         }
 
         _loading = false;
@@ -179,13 +192,14 @@ else
         {
             var useTemporaryPassword = _method == TemporaryPasswordMethod;
             var password = useTemporaryPassword ? _temporaryPassword : null;
+            var viaTuvimaId = _tuvimaIdAvailable && _emailThroughTuvimaId && !useTemporaryPassword;
             var request = Target == ExistingProfile
-                ? new CreateUserRequest(_email.Trim(), _method, ProfileId: Guid.Parse(_profileId), TemporaryPassword: password)
+                ? new CreateUserRequest(_email.Trim(), _method, ProfileId: Guid.Parse(_profileId), TemporaryPassword: password, EmailInvitationThroughTuvimaId: viaTuvimaId)
                 : new CreateUserRequest(_email.Trim(), _method, TemporaryPassword: password, NewProfile: new NewUserProfileRequest(
                     _name.Trim(),
                     _household == NewHousehold ? null : Guid.Parse(_household),
                     _household == NewHousehold ? _newHouseholdName.Trim() : null,
-                    _isKids));
+                    _isKids), EmailInvitationThroughTuvimaId: viaTuvimaId);
             var result = await Confirmed.RunAsync(() => Identity.CreateUserResultAsync(request));
             if (result.Succeeded && result.Value is not null)
             {

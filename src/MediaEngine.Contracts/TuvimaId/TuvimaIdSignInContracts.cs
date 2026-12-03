@@ -323,3 +323,69 @@ public sealed class TuvimaIdInvitationResult
     [JsonPropertyName("message")]
     public string? Message { get; set; }
 }
+
+/// <summary>What <see cref="TuvimaIdSignInAvailability.Notice"/> can be (spec tuvima-id-sign-in, ID-WP6; contract section 10).</summary>
+public static class TuvimaIdAvailabilityNotices
+{
+    /// <summary>Tuvima ID sign-in is on but the server could not reach Tuvima ID the last time it tried: the button is shown switched off and says so ("Tuvima ID can't be reached right now. Use your Library sign-in.").</summary>
+    public const string Unreachable = "unreachable";
+}
+
+/// <summary>
+/// Whether the "Sign in with Tuvima ID" button should be offered (spec tuvima-id-sign-in, ID-WP6): this server is linked, holds its key, and the plan it last
+/// proved allows <c>sign_in</c> (active or in grace). Answered before anyone has signed in, so it carries nothing about the plan, the link or any person, and
+/// answering it never calls Tuvima ID. A server that is not linked, whose plan is paused or suspended, or whose plan cannot be checked says
+/// <c>available: false</c> and nothing else: the button is simply not there.
+/// </summary>
+public sealed class TuvimaIdSignInAvailability
+{
+    [JsonPropertyName("available")]
+    public bool Available { get; set; }
+
+    /// <summary>One of <see cref="TuvimaIdAvailabilityNotices"/>, or null when there is nothing to say. Only with <c>available: true</c>.</summary>
+    [JsonPropertyName("notice")]
+    public string? Notice { get; set; }
+}
+
+/// <summary>What <see cref="TuvimaIdLapseNoticeResponse.State"/> can be.</summary>
+public static class TuvimaIdLapseStates
+{
+    /// <summary>The plan ended and the 7 days of grace are running.</summary>
+    public const string Grace = "grace";
+
+    /// <summary>Grace is over: Tuvima ID sign-in is paused.</summary>
+    public const string Paused = "paused";
+
+    public const string Suspended = "suspended";
+}
+
+/// <summary>What to tell this one person, once, about Tuvima ID sign-in ending: they sign in only with Tuvima ID and are offered a local password (spec A9/A11, contract 10).</summary>
+public sealed class TuvimaIdLapseNoticeResponse
+{
+    /// <summary>One of <see cref="TuvimaIdLapseStates"/>.</summary>
+    [JsonPropertyName("state")]
+    public string State { get; set; } = TuvimaIdLapseStates.Grace;
+
+    /// <summary>The day Tuvima ID sign-in pauses (or paused), when Tuvima ID gave one.</summary>
+    [JsonPropertyName("pauses_on")]
+    public DateTimeOffset? PausesOn { get; set; }
+}
+
+/// <summary>
+/// What the signed-in person's own security page needs about Tuvima ID (ID-WP6): whether Tuvima ID can be used on this server, whether this person is
+/// already linked, and the lapse notice when they have to be told. Nothing here is a private id, an email or a key.
+/// </summary>
+public sealed class TuvimaIdAccountResponse
+{
+    [JsonPropertyName("sign_in")]
+    public TuvimaIdSignInAvailability SignIn { get; set; } = new();
+
+    /// <summary>True when this person already has a Tuvima ID sign-in on this server.</summary>
+    [JsonPropertyName("linked")]
+    public bool Linked { get; set; }
+
+    /// <summary>Set only when this person signs in only with Tuvima ID, the plan is ending or has ended, and they have not been told yet.</summary>
+    [JsonPropertyName("lapse_notice")]
+    public TuvimaIdLapseNoticeResponse? LapseNotice { get; set; }
+}
+

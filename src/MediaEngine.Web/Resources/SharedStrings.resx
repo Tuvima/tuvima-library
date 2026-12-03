@@ -17930,4 +17930,112 @@
   <data name="TuvimaIdCard_LockedLinkingNote" xml:space="preserve">
     <value>Linking is paused while settings are locked. Unlock settings to carry on; your code is kept.</value>
   </data>
+  <data name="TuvimaIdCard_PlanLabel" xml:space="preserve">
+    <value>Plan</value>
+  </data>
+  <data name="TuvimaIdCard_PlanActive" xml:space="preserve">
+    <value>Premium</value>
+  </data>
+  <data name="TuvimaIdCard_PlanActiveRenews" xml:space="preserve">
+    <value>Premium, renews {0}</value>
+  </data>
+  <data name="TuvimaIdCard_PlanGraceShort" xml:space="preserve">
+    <value>Premium ended, in the 7 days of grace</value>
+  </data>
+  <data name="TuvimaIdCard_PlanPausedShort" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="TuvimaIdCard_PlanSuspendedShort" xml:space="preserve">
+    <value>Suspended</value>
+  </data>
+  <data name="TuvimaIdCard_PlanUnknown" xml:space="preserve">
+    <value>Can't check your plan right now</value>
+  </data>
+  <data name="TuvimaIdCard_PlanGrace" xml:space="preserve">
+    <value>Premium ended on {0}. ID sign-in pauses on {1}.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanGraceNoDates" xml:space="preserve">
+    <value>Premium has ended. ID sign-in will pause soon.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanPaused" xml:space="preserve">
+    <value>Premium has ended, so Tuvima ID sign-in is paused. Nothing on this server was deleted, and everyone can still sign in with their Library password or passkey. Renewing brings Tuvima ID sign-in back.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanSuspended" xml:space="preserve">
+    <value>Tuvima ID has suspended this server.</value>
+  </data>
+  <data name="TuvimaIdCard_PeopleLabel" xml:space="preserve">
+    <value>Signed in with Tuvima ID</value>
+  </data>
+  <data name="TuvimaIdCard_PeopleEmpty" xml:space="preserve">
+    <value>Nobody has joined with Tuvima ID yet. Add a person to send an invitation.</value>
+  </data>
+  <data name="TuvimaIdCard_PeopleOne" xml:space="preserve">
+    <value>1 person</value>
+  </data>
+  <data name="TuvimaIdCard_PeopleMany" xml:space="preserve">
+    <value>{0} people</value>
+  </data>
+  <data name="TuvimaIdCard_PeopleNeedPassword" xml:space="preserve">
+    <value>{0} of them can only sign in with Tuvima ID. Each is told once and offered a local password while they still can.</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdTitle" xml:space="preserve">
+    <value>Tuvima ID</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdNotLinked" xml:space="preserve">
+    <value>Not linked. Link it to sign in with Tuvima ID.</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLinked" xml:space="preserve">
+    <value>Linked. You can sign in with Tuvima ID.</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLinkedPaused" xml:space="preserve">
+    <value>Linked. Tuvima ID sign-in is paused for this server.</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdUnreachable" xml:space="preserve">
+    <value>Tuvima ID can't be reached right now. Use your Library sign-in.</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLinkFailed" xml:space="preserve">
+    <value>Tuvima ID could not be linked. Nothing was changed.</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLapseGraceHeading" xml:space="preserve">
+    <value>Tuvima ID sign-in ends on {0}</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLapseGraceBody" xml:space="preserve">
+    <value>You sign in to this server with Tuvima ID only. When it ends you won't be able to use it, but your profile and everything in it stay. Add a Library password now so you can keep signing in.</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLapsePausedHeading" xml:space="preserve">
+    <value>Tuvima ID sign-in is paused</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLapsePausedBody" xml:space="preserve">
+    <value>You sign in to this server with Tuvima ID only, and it is paused right now. Your profile and everything in it are safe. Add a Library password to sign in without it.</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLapseAddPassword" xml:space="preserve">
+    <value>Add a password</value>
+  </data>
+  <data name="SecuritySettingsPage_TuvimaIdLapseGotIt" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="ManagedAccessUserInvite_EmailThroughTuvimaId" xml:space="preserve">
+    <value>Also email this invitation through Tuvima ID</value>
+  </data>
+  <data name="ManagedAccessUserInvite_TuvimaIdCardLine" xml:space="preserve">
+    <value>We'll ask Tuvima ID to email this invitation. Tuvima ID uses the address only to send it and deletes it when the invitation is used, cancelled or expires.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdSent" xml:space="preserve">
+    <value>Tuvima ID will email this invitation to {0}. The link and code below work too.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdSentNoAddress" xml:space="preserve">
+    <value>Tuvima ID will email this invitation. The link and code below work too.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdLimitReached" xml:space="preserve">
+    <value>Tuvima ID's invitation limit was reached, so no email was sent. Share the link or code below instead.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdUnreachable" xml:space="preserve">
+    <value>Tuvima ID can't be reached right now, so no email was sent. Share the link or code below instead.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdRejected" xml:space="preserve">
+    <value>Tuvima ID didn't take the request, so no email was sent. Share the link or code below instead.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdNotSent" xml:space="preserve">
+    <value>No email was sent through Tuvima ID. Share the link or code below instead.</value>
+  </data>
 </root>

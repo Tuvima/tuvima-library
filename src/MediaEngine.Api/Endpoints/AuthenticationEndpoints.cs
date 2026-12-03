@@ -35,14 +35,19 @@ public static class AuthenticationEndpoints
         // One call per sign-in page load; nothing is cached. The Dashboard says where the visitor is (header) and
         // whether they came over HTTPS (query); every answer uses the same rules the sign-in actions enforce.
         group.MapGet("/sign-in-methods", async (HttpRequest request, bool? https, IConfigurationLoader configuration,
-            AuthenticationProviderConfigurationService providerConfiguration, IAccountRepository accounts, CancellationToken ct) =>
+            AuthenticationProviderConfigurationService providerConfiguration, IAccountRepository accounts,
+            [FromServices] ITuvimaIdAvailability? tuvimaId, CancellationToken ct) =>
             Results.Ok(WithPasswordAvailability(
                 BuildSignInMethods(
                     providerConfiguration.LoadWithSecrets(),
                     configuration.LoadNetwork(),
                     request.Headers[ClientIngressValues.ValidateHeader].ToString(),
                     https == true),
-                await accounts.GetAllAsync(ct).ConfigureAwait(false))))
+                await accounts.GetAllAsync(ct).ConfigureAwait(false)) with
+            {
+                // The one question the sign-in page asks about Tuvima ID (spec ID-WP6): answered from what the server holds, never by calling Tuvima.
+                TuvimaId = tuvimaId is null ? null : await tuvimaId.GetSignInAsync(ct).ConfigureAwait(false),
+            }))
             .WithName("GetSignInMethods")
             .Produces<SignInMethodsResponse>()
             .RequireAuthorization(AuthPolicies.DashboardService);

@@ -859,7 +859,7 @@ public sealed partial class DashboardIdentityClient(
 
     /// <summary>
     /// Uses an invitation up from a Tuvima ID sign-in whose email Tuvima ID confirmed: links the person to the invited profile and opens their
-    /// session. A refusal that has plain words for the person (an administrator without two-step) comes back in <see cref="TuvimaIdSessionAttempt.RefusalMessage"/>.
+    /// session. A refusal that has plain words for the person (an administrator without two-step, or a sign-in from outside the home network that is not allowed) comes back in <see cref="TuvimaIdSessionAttempt.RefusalMessage"/>.
     /// </summary>
     public async Task<TuvimaIdSessionAttempt> AcceptTuvimaIdInvitationAsync(ExternalSessionRequest request, CancellationToken ct = default)
     {
@@ -872,9 +872,9 @@ public sealed partial class DashboardIdentityClient(
         if (response.StatusCode == HttpStatusCode.Forbidden)
         {
             var (message, code) = await ReadPlainProblemAsync(response, DashboardAccessMutationFailure.Forbidden, ct, readAnyEngineSentence: true).ConfigureAwait(false);
-            if (code == TuvimaIdSignInRefusalCodes.AdministratorNeedsTwoStep && !string.IsNullOrWhiteSpace(message))
+            if (TuvimaIdMessages.ForRefusal(code, message) is { } plain)
             {
-                return new TuvimaIdSessionAttempt(null, message);
+                return new TuvimaIdSessionAttempt(null, plain);
             }
         }
 
@@ -896,9 +896,9 @@ public sealed partial class DashboardIdentityClient(
         if (response.StatusCode == HttpStatusCode.Forbidden)
         {
             var (message, code) = await ReadPlainProblemAsync(response, DashboardAccessMutationFailure.Forbidden, ct, readAnyEngineSentence: true).ConfigureAwait(false);
-            if (code == TuvimaIdSignInRefusalCodes.LocalSignInNeeded && !string.IsNullOrWhiteSpace(message))
+            if (TuvimaIdMessages.ForRefusal(code, message) is { } plain)
             {
-                return new TuvimaIdLinkAttempt(false, message);
+                return new TuvimaIdLinkAttempt(false, plain);
             }
         }
 
@@ -931,6 +931,10 @@ public sealed partial class DashboardIdentityClient(
 
     public Task<DashboardAccessMutationResult> DismissAccountNoticeAsync(string noticeKey, CancellationToken ct = default) =>
         SendMutationAsync(HttpMethod.Post, $"/access/self-service/notices/{Uri.EscapeDataString(noticeKey)}/dismiss", ct);
+
+    /// <summary>The person saw the plan-ending notice for their Tuvima ID sign-in (told once, spec ID-WP6), so the Engine does not offer it again until the next lapse.</summary>
+    public Task<DashboardAccessMutationResult> MarkTuvimaIdLapseNoticeShownAsync(CancellationToken ct = default) =>
+        SendMutationAsync(HttpMethod.Post, "/access/self-service/tuvima-id/notice-shown", ct);
 
     public async Task<bool> UnlinkExternalLoginAsync(Guid id, CancellationToken ct = default) =>
         (await UnlinkExternalLoginResultAsync(id, ct).ConfigureAwait(false)).Succeeded;
@@ -1393,9 +1397,9 @@ public sealed partial class DashboardIdentityClient(
         if (response.StatusCode == HttpStatusCode.Forbidden)
         {
             var (message, code) = await ReadPlainProblemAsync(response, DashboardAccessMutationFailure.Forbidden, ct, readAnyEngineSentence: true).ConfigureAwait(false);
-            if (code == TuvimaIdSignInRefusalCodes.AdministratorNeedsTwoStep && !string.IsNullOrWhiteSpace(message))
+            if (TuvimaIdMessages.ForRefusal(code, message) is { } plain)
             {
-                return new TuvimaIdSessionAttempt(null, message);
+                return new TuvimaIdSessionAttempt(null, plain);
             }
         }
 

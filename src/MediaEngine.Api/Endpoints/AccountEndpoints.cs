@@ -223,6 +223,7 @@ public static class AccountEndpoints
             Microsoft.AspNetCore.Identity.UserManager<Account> users,
             AuthenticationProviderConfigurationService providerConfiguration,
             IConfigurationLoader configuration,
+            [FromServices] ITuvimaIdAvailability? tuvimaId,
             CancellationToken ct) =>
         {
             var authority = await RequireSelfAsync(http, resolver, decisions, ct);
@@ -259,7 +260,9 @@ public static class AccountEndpoints
                 passkeyReady,
                 availableProviders.Count > 0,
                 availableProviders,
-                await identities.GetAccountTwoStepAsync(account.Id, ct) is { IsEnabled: true });
+                await identities.GetAccountTwoStepAsync(account.Id, ct) is { IsEnabled: true },
+                // Whether Tuvima ID can be used here, whether this person is linked, and the plan-ending notice when they are still to be told (spec ID-WP6).
+                tuvimaId is null ? null : await tuvimaId.GetForAccountAsync(account.Id, ct).ConfigureAwait(false));
             return Results.Ok(new AccountSelfServiceResponse(account.Id, account.Email,
                 authority.ActiveProfileId.GetValueOrDefault(), defaultId, grants, methods, capabilities));
         }).Produces<AccountSelfServiceResponse>();
@@ -344,6 +347,22 @@ public static class AccountEndpoints
         .WithName("DismissAccountNotice")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        // The person saw the plan-ending notice for their Tuvima ID sign-in (told once, spec A9/A11); the notice is not shown again until the next lapse.
+        self.MapPost("/tuvima-id/notice-shown", async (HttpContext http, IRequestAuthorityResolver resolver,
+            ISelfServiceAuthorizationService decisions, [FromServices] ITuvimaIdAvailability? tuvimaId,
+            CancellationToken ct) =>
+        {
+            var authority = await RequireSelfAsync(http, resolver, decisions, ct);
+            if (tuvimaId is not null)
+            {
+                await tuvimaId.MarkLapseNoticeShownAsync(authority.AccountId!.Value, ct).ConfigureAwait(false);
+            }
+
+            return Results.NoContent();
+        })
+        .WithName("MarkTuvimaIdLapseNoticeShown")
+        .Produces(StatusCodes.Status204NoContent);
     }
 
     internal static IReadOnlyList<string> AttachedAuthenticationMethods(

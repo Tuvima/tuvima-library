@@ -1,6 +1,7 @@
 @namespace MediaEngine.Web.Components.Settings
 @using MediaEngine.Contracts.Authentication
 @using MediaEngine.Contracts.Backups
+@using MediaEngine.Contracts.TuvimaId
 @using MediaEngine.Web.Services.Integration
 @using MediaEngine.Web.Services.Ui
 @inject DashboardIdentityClient Identity
@@ -112,6 +113,11 @@
             {
                 @if (_invitation is not null)
                 {
+                    @* The link and code are the default and work whatever Tuvima ID did with the optional email (spec A7/A11). *@
+                    @if (_tuvimaIdInvitation is { } emailed)
+                    {
+                        <AppAlert Tone="@(emailed.Outcome == TuvimaIdInvitationOutcomes.Sent ? AppUiTone.Success : AppUiTone.Warning)" data-user-invite-tuvima-id-result="@emailed.Outcome">@TuvimaIdInvitationText(emailed)</AppAlert>
+                    }
                     <InvitationShare Code="@_invitation.Code" ExpiresAt="@_invitation.ExpiresAt" PublicAddress="@_invitation.PublicAddress" />
                 }
                 else
@@ -179,6 +185,7 @@
     private List<UserSummaryResponse> _users = [];
     private UserSummaryResponse? _editing;
     private AccountInvitationResponse? _invitation;
+    private TuvimaIdInvitationResult? _tuvimaIdInvitation;
     private UserDeletionPreviewResponse? _preview;
     private UserDrawerMode _mode;
     private IReadOnlyList<AppRowMenuItem> ActionItems(UserSummaryResponse user)
@@ -267,6 +274,7 @@
         if (!CanAct) return;
         var generation = _drawerGeneration;
         _invitation = created.Result.Invitation;
+        _tuvimaIdInvitation = created.Result.TuvimaIdInvitation;
         _issuedTemporaryPassword = created.TemporaryPassword ?? string.Empty;
         _issuedTemporaryPasswordExpiresAt = created.Result.TemporaryPasswordExpiresAt;
         _mode = UserDrawerMode.Created;
@@ -275,6 +283,17 @@
     }
 
     private void GeneratePassword() => _temporaryPassword = TemporaryPasswordGenerator.Generate();
+
+    // What Tuvima ID did with the optional email, in plain words. Only a masked address is ever shown; the address is not kept.
+    private string TuvimaIdInvitationText(TuvimaIdInvitationResult result) => result.Outcome switch
+    {
+        TuvimaIdInvitationOutcomes.Sent when string.IsNullOrWhiteSpace(result.MaskedEmail) => L["ManagedAccessUsers_TuvimaIdSentNoAddress"].Value,
+        TuvimaIdInvitationOutcomes.Sent => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["ManagedAccessUsers_TuvimaIdSent"].Value, result.MaskedEmail),
+        TuvimaIdInvitationOutcomes.LimitReached => L["ManagedAccessUsers_TuvimaIdLimitReached"].Value,
+        TuvimaIdInvitationOutcomes.Unreachable => L["ManagedAccessUsers_TuvimaIdUnreachable"].Value,
+        TuvimaIdInvitationOutcomes.Rejected => L["ManagedAccessUsers_TuvimaIdRejected"].Value,
+        _ => L["ManagedAccessUsers_TuvimaIdNotSent"].Value,
+    };
 
     private async Task ConfirmDelete(UserSummaryResponse user)
     {
@@ -296,6 +315,7 @@
         _mode = mode;
         _editing = null;
         _invitation = null;
+        _tuvimaIdInvitation = null;
         _preview = null;
         _temporaryPassword = _issuedTemporaryPassword = string.Empty;
         _issuedTemporaryPasswordExpiresAt = null;
@@ -504,6 +524,7 @@
         _saving = false;
         _open = false;
         _invitation = null;
+        _tuvimaIdInvitation = null;
         _temporaryPassword = _issuedTemporaryPassword = string.Empty;
         _restoreFocus = true;
     }

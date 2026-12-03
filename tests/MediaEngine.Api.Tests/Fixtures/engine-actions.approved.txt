@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1178 actions
+# 1179 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -647,6 +647,7 @@ POST	/access/households	DenyAnonymousAuthorization + AdministratorOrApplication(
 POST	/access/households/{householdId:guid}/people	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
 POST	/access/profiles/{profileId:guid}/avatar	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
 POST	/access/self-service/notices/{key}/dismiss	policy human_self_service	-
+POST	/access/self-service/tuvima-id/notice-shown	policy human_self_service	-
 POST	/access/users/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
 POST	/access/visibility-after-move	policy administrator	-
 POST	/activity/prune	policy administrator	-

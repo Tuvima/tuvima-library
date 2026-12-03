@@ -14,8 +14,8 @@
 @* Settings > Security > Tuvima ID (spec tuvima-id-sign-in, ID-WP3). For a server administrator only: for anyone else this draws nothing
    and asks the Engine nothing. One quiet card that changes with the link: coming soon, not linked, the code to approve, linked, or
    needing a new link, or locked while the settings PIN has not been entered (every Tuvima ID route on the Engine needs it unlocked).
-   No banner anywhere else. The plan line (ID-WP5) and the count of people who joined with Tuvima ID (ID-WP6)
-   are added to the Linked view by those packets. *@
+   No banner anywhere else. The Linked view also shows the plan line, an amber line when the plan is ending or has ended, and how many people joined
+   with Tuvima ID (ID-WP6); all of it is what the Engine already holds, never a call to Tuvima ID. *@
 @if (IsServerAdministrator)
 {
     <SettingsSectionPanel Title="@L["TuvimaIdCard_Title"].Value" Class="tuvima-id-card" Actions="@(ShowMenu ? MenuActions : null)">
@@ -171,6 +171,7 @@
             @* For example "This computer's clock is off": the Engine's own words, in amber. *@
             <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-notice>@Link.Status!.Message</AppAlert>
         }
+        @PlanNotice
         <dl class="tuvima-id-card__facts">
             @if (!string.IsNullOrWhiteSpace(Link.Status?.ServerName))
             {
@@ -180,7 +181,20 @@
             {
                 <div><dt>@L["TuvimaIdCard_LinkedOn"]</dt><dd>@linkedAt.ToLocalTime().ToString("MMM d, yyyy")</dd></div>
             }
+            @if (Link.Status?.Plan is { } plan)
+            {
+                <div><dt>@L["TuvimaIdCard_PlanLabel"]</dt><dd data-tuvima-id-plan-line="@plan.State">@PlanLine(plan)</dd></div>
+                <div>
+                    <dt>@L["TuvimaIdCard_PeopleLabel"]</dt>
+                    <dd data-tuvima-id-people="@plan.PeopleCount">@(plan.PeopleCount == 0 ? L["TuvimaIdCard_PeopleEmpty"].Value : PeopleCount(plan.PeopleCount))</dd>
+                </div>
+            }
         </dl>
+        @if (Link.Status?.Plan is { PeopleNeedingLocalPassword: > 0 } needing && needing.State is TuvimaIdPlanStates.Grace or TuvimaIdPlanStates.Paused or TuvimaIdPlanStates.Suspended)
+        {
+            @* Only Tuvima ID gets these people in: each is told once on their own security page and offered a local password (spec A9/A11). *@
+            <p class="tuvima-id-card__note" data-tuvima-id-people-need-password>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["TuvimaIdCard_PeopleNeedPassword"].Value, needing.PeopleNeedingLocalPassword)</p>
+        }
         @if (!UnlinkInMenu)
         {
             <div class="tuvima-id-card__actions">
@@ -188,6 +202,52 @@
             </div>
         }
         @UnlinkFailure
+    };
+
+    private static string Date(DateTimeOffset value) => value.ToLocalTime().ToString("MMM d, yyyy");
+
+    private string PeopleCount(int count) => count == 1
+        ? L["TuvimaIdCard_PeopleOne"].Value
+        : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["TuvimaIdCard_PeopleMany"].Value, count);
+
+    // The plan as the server last learned it (ID-WP5), in the card's own words: never a price, never a call to Tuvima ID.
+    private string PlanLine(TuvimaIdPlanResponse plan) => plan.State switch
+    {
+        TuvimaIdPlanStates.Active => plan.PaidThrough is { } renews
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["TuvimaIdCard_PlanActiveRenews"].Value, Date(renews))
+            : L["TuvimaIdCard_PlanActive"].Value,
+        TuvimaIdPlanStates.Grace => L["TuvimaIdCard_PlanGraceShort"].Value,
+        TuvimaIdPlanStates.Paused => L["TuvimaIdCard_PlanPausedShort"].Value,
+        TuvimaIdPlanStates.Suspended => L["TuvimaIdCard_PlanSuspendedShort"].Value,
+        _ => L["TuvimaIdCard_PlanUnknown"].Value,
+    };
+
+    // The amber line: in grace (contract 10: "Premium ended on <date>. ID sign-in pauses on <date>."), paused, or suspended. Nothing when the plan is fine.
+    private RenderFragment PlanNotice => __builder =>
+    {
+        var plan = Link.Status?.Plan;
+        if (plan is null) return;
+        switch (plan.State)
+        {
+            case TuvimaIdPlanStates.Grace when plan.PaidThrough is { } ended && plan.GraceUntil is { } pauses:
+                <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-plan-notice="grace">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["TuvimaIdCard_PlanGrace"].Value, Date(ended), Date(pauses))</AppAlert>
+                break;
+            case TuvimaIdPlanStates.Grace:
+                <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-plan-notice="grace">@L["TuvimaIdCard_PlanGraceNoDates"]</AppAlert>
+                break;
+            case TuvimaIdPlanStates.Paused:
+                <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-plan-notice="paused">@L["TuvimaIdCard_PlanPaused"]</AppAlert>
+                break;
+            case TuvimaIdPlanStates.Suspended:
+                <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-plan-notice="suspended">
+                    <strong>@L["TuvimaIdCard_PlanSuspended"]</strong>
+                    @if (!string.IsNullOrWhiteSpace(plan.SuspendedReason))
+                    {
+                        <span>@plan.SuspendedReason</span>
+                    }
+                </AppAlert>
+                break;
+        }
     };
 
     private RenderFragment UnlinkFailure => __builder =>

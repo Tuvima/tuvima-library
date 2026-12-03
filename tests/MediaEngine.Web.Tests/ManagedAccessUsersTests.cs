@@ -4,6 +4,7 @@ using System.Text.Json;
 using AngleSharp.Dom;
 using Bunit;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Web.Components.Settings;
 using MediaEngine.Web.Services.Integration;
 using MediaEngine.Web.Services.Theming;
@@ -118,6 +119,104 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
 
         cut.Find("button[aria-label='Close user drawer']").Click();
         cut.WaitForAssertion(() => Assert.DoesNotContain(UsersHandler.InvitationCode, cut.Markup));
+    }
+
+    // ----- email the invitation through Tuvima ID (ID-WP6, spec A7/A11) -----
+
+    private const string TuvimaIdTick = "Also email this invitation through Tuvima ID";
+
+    private static IElement TuvimaIdBox(IRenderedComponent<ManagedAccessUsers> cut) =>
+        cut.FindAll(".access-drawer__body label").Single(candidate => candidate.TextContent.Trim() == TuvimaIdTick).QuerySelector("input")!;
+
+    private void FillExistingProfile(IRenderedComponent<ManagedAccessUsers> cut)
+    {
+        cut.Find("select[aria-label='Profile without a sign-in']").Change(_handler.KidProfileId.ToString());
+        TypeInto(cut, "Email", "kid@example.test");
+    }
+
+    [Fact]
+    public void AddASignIn_WhenTuvimaIdIsNotOn_OffersNoEmailOption_AndAsksForNone()
+    {
+        var cut = RenderUsers();
+        OpenInvite(cut);
+        FillExistingProfile(cut);
+        Click(cut, "Add sign-in");
+
+        cut.WaitForAssertion(() => Assert.Contains(UsersHandler.InvitationCode, cut.Markup));
+        Assert.DoesNotContain(TuvimaIdTick, cut.Markup, StringComparison.Ordinal);
+        Assert.False(Created().EmailInvitationThroughTuvimaId);
+    }
+
+    [Fact]
+    public void AddASignIn_WhenTuvimaIdIsOn_OffersTheOption_UntickedByDefault_AndTheCardLineAppearsOnlyWhenTicked()
+    {
+        _handler.TuvimaIdAvailable = true;
+        var cut = RenderUsers();
+        OpenInvite(cut);
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-user-invite-tuvima-id]")));
+
+        Assert.False(TuvimaIdBox(cut).HasAttribute("checked"));
+        Assert.Empty(cut.FindAll("[data-user-invite-tuvima-id-note]"));
+
+        TuvimaIdBox(cut).Change(true);
+
+        Assert.Equal(
+            "We'll ask Tuvima ID to email this invitation. Tuvima ID uses the address only to send it and deletes it when the invitation is used, cancelled or expires.",
+            cut.Find("[data-user-invite-tuvima-id-note]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void AddASignIn_WithATemporaryPassword_HasNoTuvimaIdEmailOption()
+    {
+        _handler.TuvimaIdAvailable = true;
+        var cut = RenderUsers();
+        OpenInvite(cut);
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-user-invite-tuvima-id]")));
+
+        Click(cut, "Set a temporary password");
+
+        Assert.Empty(cut.FindAll("[data-user-invite-tuvima-id]"));
+    }
+
+    [Fact]
+    public void AddASignIn_WhenTicked_AsksTheEngineForTheEmail_AndShowsTheMaskedAddress_WithTheLinkAndCodeStillThere()
+    {
+        _handler.TuvimaIdAvailable = true;
+        _handler.TuvimaIdAnswer = new TuvimaIdInvitationResult { Outcome = TuvimaIdInvitationOutcomes.Sent, MaskedEmail = "k***@example.test" };
+        var cut = RenderUsers();
+        OpenInvite(cut);
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-user-invite-tuvima-id]")));
+        FillExistingProfile(cut);
+        TuvimaIdBox(cut).Change(true);
+        Click(cut, "Add sign-in");
+
+        cut.WaitForAssertion(() => Assert.Contains(UsersHandler.InvitationCode, cut.Markup));
+        Assert.True(Created().EmailInvitationThroughTuvimaId);
+        var result = cut.Find("[data-user-invite-tuvima-id-result='sent']");
+        Assert.Equal("Tuvima ID will email this invitation to k***@example.test. The link and code below work too.", result.TextContent.Trim());
+        Assert.DoesNotContain("kid@example.test", result.TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(TuvimaIdInvitationOutcomes.LimitReached, "invitation limit was reached")]
+    [InlineData(TuvimaIdInvitationOutcomes.Unreachable, "can't be reached right now")]
+    [InlineData(TuvimaIdInvitationOutcomes.Rejected, "didn't take the request")]
+    [InlineData(TuvimaIdInvitationOutcomes.NotLinked, "No email was sent through Tuvima ID")]
+    public void AddASignIn_WhenTuvimaIdDoesNotSendTheEmail_SaysSo_AndTheLinkAndCodeStillWork(string outcome, string expected)
+    {
+        _handler.TuvimaIdAvailable = true;
+        _handler.TuvimaIdAnswer = new TuvimaIdInvitationResult { Outcome = outcome };
+        var cut = RenderUsers();
+        OpenInvite(cut);
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-user-invite-tuvima-id]")));
+        FillExistingProfile(cut);
+        TuvimaIdBox(cut).Change(true);
+        Click(cut, "Add sign-in");
+
+        cut.WaitForAssertion(() => Assert.Contains(UsersHandler.InvitationCode, cut.Markup));
+        var result = cut.Find($"[data-user-invite-tuvima-id-result='{outcome}']").TextContent;
+        Assert.Contains(expected, result, StringComparison.Ordinal);
+        Assert.Contains("Share the link or code below instead.", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -599,6 +698,12 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         public bool KidHasSignIn { get; set; }
         public List<RequestRecord> Requests { get; } = [];
 
+        /// <summary>Whether the Engine says Tuvima ID sign-in is on (ID-WP6); it is not unless a test turns it on.</summary>
+        public bool TuvimaIdAvailable { get; set; }
+
+        /// <summary>What Tuvima ID did with the optional email, when the request asked for one.</summary>
+        public TuvimaIdInvitationResult? TuvimaIdAnswer { get; set; }
+
         public HttpStatusCode CreateStatus { get; set; } = HttpStatusCode.Created;
         public string? CreateDetail { get; set; }
         public string? CreateCode { get; set; }
@@ -650,6 +755,11 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
                 });
             }
 
+            if (request.Method == HttpMethod.Get && path == "/auth/sign-in-methods")
+            {
+                return Json(new SignInMethodsResponse(true, false, [], true, new TuvimaIdSignInAvailability { Available = TuvimaIdAvailable }));
+            }
+
             if (request.Method == HttpMethod.Get && path == "/access/households")
             {
                 return Json(new[] { new HouseholdResponse(HouseholdId, HouseholdName, 2, 1, DateTimeOffset.UtcNow) });
@@ -667,7 +777,9 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
                 var invitation = created.Method == "invitation"
                     ? new AccountInvitationResponse(summary.Id, InvitationCode, DateTimeOffset.UtcNow.AddDays(1), "https://tuvima.example")
                     : null;
-                return Json(new CreateUserResponse(summary, invitation, invitation is null ? DateTimeOffset.UtcNow.AddDays(7) : null), HttpStatusCode.Created);
+                return Json(
+                    new CreateUserResponse(summary, invitation, invitation is null ? DateTimeOffset.UtcNow.AddDays(7) : null, created.EmailInvitationThroughTuvimaId ? TuvimaIdAnswer : null),
+                    HttpStatusCode.Created);
             }
 
             if (request.Method == HttpMethod.Put && path == $"/access/users/{UserId:D}/email")

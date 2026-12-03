@@ -315,6 +315,126 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         Assert.DoesNotContain(engine.Received, call => call.Path == "/auth/external-session");
     }
 
+    // ---- ID-WP6: plain words when Tuvima ID can't help ------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(TuvimaIdSignInBeginOutcomes.Rejected, "paused for this server")]
+    [InlineData(TuvimaIdSignInBeginOutcomes.UnlinkedByTuvimaId, "unlinked from Tuvima ID")]
+    [InlineData(TuvimaIdSignInBeginOutcomes.NeedsLinkAgain, "linked to Tuvima ID again")]
+    [InlineData(TuvimaIdSignInBeginOutcomes.NotLinked, "linked to Tuvima ID, so Tuvima ID sign-in is off")]
+    public async Task Start_WhenTuvimaIdSignInIsOff_SaysWhy_AndPointsToTheLibrarySignIn(string outcome, string expected)
+    {
+        var engine = new FakeEngine();
+        engine.OnBegin = _ => Json(new BeginTuvimaIdSignInResponse { Outcome = outcome });
+        await using var world = await StartWorldAsync(engine);
+
+        using var response = await world.PostStartAsync(new Dictionary<string, string>());
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(expected, html);
+        Assert.Contains("Library sign-in", html);
+        Assert.DoesNotContain(response.Headers, header => header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith(BindingCookie, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Start_WhenTheEngineGivesNoAnswer_SaysTuvimaIdCantBeReached_AndLibrarySignInStillWorks()
+    {
+        var engine = new FakeEngine();
+        engine.OnBegin = _ => new FakeAnswer(HttpStatusCode.BadGateway, "{}");
+        await using var world = await StartWorldAsync(engine);
+
+        using var response = await world.PostStartAsync(new Dictionary<string, string>());
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains(WebUtility.HtmlEncode("Tuvima ID can't be reached right now. Use your Library sign-in."), await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Callback_WhenTuvimaIdRefuses_ExplainsThePlanMayBePaused_ThatTheServerMayBeUnlinked_AndThatLibrarySignInWorks()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = _ => Json(new CompleteTuvimaIdSignInResponse { Outcome = TuvimaIdSignInCompleteOutcomes.Denied });
+        await using var world = await StartWorldAsync(engine);
+        world.Client.DefaultRequestHeaders.Add("Cookie", BindingCookie + "=secret-binding");
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/callback?state=s&error=access_denied"));
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("paused for this server", html);
+        Assert.Contains("removed this server from your Tuvima ID account", html);
+        Assert.Contains("Use your Library sign-in", html);
+    }
+
+    [Theory]
+    [InlineData("outside_needs_password", "This person has no password or passkey yet, so they can only sign in at home. Set a password first.")]
+    [InlineData("outside_access_off", "Away-from-home access is switched off, so Library can only be used at home right now.")]
+    public async Task Callback_WhenTheEngineRefusesAnOutsideSignIn_ShowsItsPlainSentence_AndSignsNobodyIn(string code, string sentence)
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => Verified(body, ticket: "ticket-1");
+        engine.OnSession = _ => Json(new { type = "about:blank", title = "Access denied.", status = 403, detail = sentence, code }, HttpStatusCode.Forbidden);
+        await using var world = await StartWorldAsync(engine);
+        world.Client.DefaultRequestHeaders.Add("Cookie", BindingCookie + "=secret-binding");
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/callback?state=s&code=c"));
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Contains(System.Net.WebUtility.HtmlEncode(sentence), html);
+        Assert.DoesNotContain("could not sign you in here", html);
+        Assert.DoesNotContain(response.Headers.GetValues("Set-Cookie"), value => value.StartsWith(".AspNetCore.Cookies", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheEngineRefusesAnOutsideSignInWithoutWords_StillSaysSomethingPlain()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => Verified(body, ticket: "ticket-1");
+        engine.OnSession = _ => Json(new { status = 403, code = "outside_access_off" }, HttpStatusCode.Forbidden);
+        await using var world = await StartWorldAsync(engine);
+        world.Client.DefaultRequestHeaders.Add("Cookie", BindingCookie + "=secret-binding");
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/callback?state=s&code=c"));
+
+        Assert.Contains("Away-from-home access is switched off", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Callback_ForALink_WhenALibrarySignInIsNeededFirst_SaysSo()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => Verified(body, ticket: "ticket-link", purpose: ExternalIdentityTransactionPurposes.Link);
+        engine.OnLink = _ => Json(
+            new { status = 403, detail = "Sign in once with your Library password or passkey to link Tuvima ID.", code = TuvimaIdSignInRefusalCodes.LocalSignInNeeded },
+            HttpStatusCode.Forbidden);
+        await using var world = await StartWorldAsync(engine);
+        world.Client.DefaultRequestHeaders.Add("Cookie", BindingCookie + "=secret-binding");
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/callback?state=s&code=c"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Sign in once with your Library password or passkey", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task LinkPage_SaysWhatIsSentToTuvimaId_AndPostsALinkStartWithAnAntiforgeryToken_AndAnUnsafeReturnPathBecomesHome()
+    {
+        await using var world = await StartWorldAsync(new FakeEngine());
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/link?returnUrl=//evil.example"));
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("send the email address it holds for your profile to Tuvima ID, only so Tuvima ID can check that the address is yours", html);
+        Assert.Contains("action=\"/auth/tuvima/start\"", html);
+        Assert.Contains("name=\"purpose\" value=\"link\"", html);
+        Assert.Contains("name=\"__RequestVerificationToken\"", html);
+        Assert.Contains("name=\"returnUrl\" value=\"/\"", html);
+        Assert.DoesNotContain("evil.example", html);
+    }
+
     // ---- ID-WP4: invitations -------------------------------------------------------------------------------------------------------------
 
     [Fact]
