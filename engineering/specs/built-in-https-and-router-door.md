@@ -2,7 +2,7 @@
 
 > **Status:** Draft · **Version:** 1 · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · away-connection-port-first.md (Locked, this spec delivers its WP1 and WP3) · remote-access.md (D16 named built-in HTTPS as a later spec) · away-connection-spike.md
 
-Draft for Shy to lock. It is the first half of "port first" (decision Q179A, 2026-12-03). It has no dependency on Tuvima's address service, so it can be built now and is useful on its own: people with their own domain get HTTPS from the Engine without a proxy.
+Draft for Shy to lock. It is the first half of "port first" (decision Q179A, 2026-12-03). It has no dependency on Tuvima's address service, so it can be built now with a test certificate; it becomes useful to people when the away spec adds the Tuvima certificate.
 
 ## 1. Goal
 
@@ -11,13 +11,13 @@ The Engine can serve its own secure (HTTPS) connection on one outside port, and 
 ## 2. Scope
 
 **In scope**
-- HTTPS on a chosen outside port using a certificate the Engine holds (provided by the owner, or, in the later Tuvima address spec, obtained automatically).
+- HTTPS on a chosen outside port using a certificate the Engine holds. The certificate comes from Tuvima: the Engine gets its own free certificate through Tuvima ID's DNS record (away-connection-port-first.md WP2). This spec builds the secure connection with a replaceable certificate source, tested with a generated test certificate.
 - Certificate store in the protected data folder, included in backup, reloaded when replaced without a restart.
 - Router door: automatic port opening (UPnP, NAT-PMP, PCP) using the router mapping the Engine already has, a fixed high default port (Q177A) changeable in Advanced, next free port if refused, manual steps with live ticks, and the shared-address warning shown before any step.
 - Settings > Network > Remote access shows the result in plain words.
 
 **Out of scope**
-- Getting certificates automatically, the Tuvima address, the outside check (all in away-connection-port-first.md).
+- Owner-uploaded certificates (Q184B: Tuvima provides the certificate; people with their own domain keep using a proxy or tunnel as today), getting certificates automatically, the Tuvima address, the outside check (all in away-connection-port-first.md).
 - Any relay, any media through Tuvima.
 
 ## 3. Decisions made
@@ -36,7 +36,7 @@ The Engine can serve its own secure (HTTPS) connection on one outside port, and 
 | Router opened it itself | One sentence "Library opened port N on your router" |
 | Router refuses | Plain steps to forward by hand, address and port ready to copy, Check again |
 | Shared-address provider | Warning first: a door cannot work, try Tailscale or a tunnel |
-| No certificate yet | "Add a certificate" (own domain) or "Waiting for the Tuvima address" |
+| No certificate yet | "Waiting for your Tuvima address and certificate" (until the away spec ships, the card says secure connection is not available yet) |
 | Port already in use | Library says so and offers the next free port |
 | Phone | One step per screen; steps that must run on the server computer are tagged |
 | TV | Not shown |
@@ -83,8 +83,8 @@ The Engine can serve its own secure (HTTPS) connection on one outside port, and 
 ## 8. Risks and open questions
 
 - **Risks:** some routers and providers cannot open a port (fall back to Tailscale or a tunnel); opening a port exposes sign-in to the internet, so rate limits and sign-in strength matter (reviewed by Shy).
-- **Q183.** Exact default port number. Recommend one picked from the unassigned high range after a clash check; Shy confirms at lock.
-- **Q184.** Own certificate upload now or only with the Tuvima address? A. Allow an owner-provided certificate now (helps own-domain users, recommended); B. Wait for the Tuvima address.
+- **Q183. ANSWERED 2026-12-03 (agreed):** exact default port number picked from the unassigned high range after a clash check, confirmed by Shy at the build's review.
+- **Q184. ANSWERED 2026-12-03 (B):** Tuvima provides the certificate; no owner upload now.
 
 ## 9. Plain English summary
 
