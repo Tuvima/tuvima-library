@@ -28,6 +28,7 @@ internal static class KeptFixJson
         KeptFixKind.SeriesPlacement => "series_placement",
         KeptFixKind.EpisodeCoverage => "episode_coverage",
         KeptFixKind.EditionMove => "edition_move",
+        KeptFixKind.ParentMatch => "parent_match",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kept fix kind."),
     };
 
@@ -47,6 +48,9 @@ internal static class KeptFixJson
                 return true;
             case "edition_move":
                 kind = KeptFixKind.EditionMove;
+                return true;
+            case "parent_match":
+                kind = KeptFixKind.ParentMatch;
                 return true;
             default:
                 kind = default;
@@ -110,6 +114,18 @@ internal static class KeptFixJson
             writer.WriteEndArray();
         }
 
+        if (fix.Kind == KeptFixKind.ParentMatch && fix.ChildFingerprints.Count > 1)
+        {
+            // The fix's own fingerprint is the first file, so only the others are written (a backup holds up to a thousand of these).
+            writer.WriteStartArray("children");
+            foreach (var child in fix.ChildFingerprints.Where(child => !string.Equals(child, fix.Fingerprint, StringComparison.Ordinal)))
+            {
+                writer.WriteStringValue(child);
+            }
+
+            writer.WriteEndArray();
+        }
+
         if (fix.Covers.Count > 0)
         {
             writer.WriteStartArray("covers");
@@ -162,6 +178,11 @@ internal static class KeptFixJson
             : null;
         var rejected = ReadRejected(element);
         var covers = ReadCovers(element);
+        var children = ReadChildren(element, fingerprint);
+        if (kind != KeptFixKind.ParentMatch && children.Count > 0)
+        {
+            throw new InvalidDataException("A kept fix names other files but is not a show or album fix.");
+        }
 
         switch (kind)
         {
@@ -186,6 +207,14 @@ internal static class KeptFixJson
                 }
 
                 break;
+            case KeptFixKind.ParentMatch:
+                // Like a match on a file, but pinned to files and with no source (a show or album lock is always the person's own choice).
+                if (target is null || covers.Count > 0 || source is not null || (!locked && rejected.Count == 0))
+                {
+                    throw new InvalidDataException("A kept show or album fix is not in the shape this version expects.");
+                }
+
+                break;
             case KeptFixKind.EditionMove:
                 if (target is null || !target.IsNamed || covers.Count > 0 || rejected.Count > 0 || locked || source is not null)
                 {
@@ -195,7 +224,10 @@ internal static class KeptFixJson
                 break;
         }
 
-        return new KeptFix(fingerprint, kind, target, locked, source, rejected, covers);
+        return new KeptFix(fingerprint, kind, target, locked, source, rejected, covers)
+        {
+            ChildFingerprints = kind == KeptFixKind.ParentMatch ? [fingerprint, .. children] : [],
+        };
     }
 
     private static void WriteTarget(Utf8JsonWriter writer, KeptFixTarget target)
@@ -313,6 +345,36 @@ internal static class KeptFixJson
         }
 
         return rejected;
+    }
+
+    private static List<string> ReadChildren(JsonElement element, string fingerprint)
+    {
+        var children = new List<string>();
+        if (!element.TryGetProperty("children", out var value))
+        {
+            return children;
+        }
+
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > KeptFix.MaxChildFiles - 1)
+        {
+            throw new InvalidDataException("A kept fix has other files that are not valid.");
+        }
+
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String
+                || item.GetString() is not { } child
+                || !IsFingerprint(child)
+                || string.Equals(child, fingerprint, StringComparison.Ordinal)
+                || children.Contains(child, StringComparer.Ordinal))
+            {
+                throw new InvalidDataException("A kept fix has another file that is not a fingerprint, or names a file twice.");
+            }
+
+            children.Add(child);
+        }
+
+        return children;
     }
 
     private static List<KeptFixCoverage> ReadCovers(JsonElement element)

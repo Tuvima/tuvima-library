@@ -12,7 +12,9 @@ namespace MediaEngine.Storage.Backup;
 /// <param name="PortableValuesRestored">Machine-protected values that were protected again with this computer's key.</param>
 /// <param name="PortableValuesSkipped">Machine-protected values the backup could not make readable; they were written as they were and work only on the computer that made the backup.</param>
 /// <param name="RowsDropped">Rows left out because they point at something this data store does not have, or had nothing to attach to.</param>
-/// <param name="KeptFixesStored">Kept fixes (a locked match, a Series placement, episode coverage, a moved edition) stored against their file's fingerprint, to be applied when the file is identified.</param>
+/// <param name="KeptFixesStored">Kept fixes (a locked match, a Series placement, episode coverage, a moved edition, a show or album match) stored against their file's fingerprint, to be applied when the file is identified.</param>
+/// <param name="KeptFixesQueued">Stored fixes whose file was already in the Library: queued to be applied in the background (spec D30, D32).</param>
+/// <param name="KeptFixesKeptCurrent">Stored fixes left unapplied because their file already held a different locked choice of its own (spec D31).</param>
 public sealed record BackupRestoreResult(
     Guid RestoreId,
     int AppliedRows,
@@ -21,7 +23,9 @@ public sealed record BackupRestoreResult(
     int PortableValuesRestored,
     int PortableValuesSkipped,
     int RowsDropped,
-    int KeptFixesStored = 0);
+    int KeptFixesStored = 0,
+    int KeptFixesQueued = 0,
+    int KeptFixesKeptCurrent = 0);
 
 /// <summary>
 /// Puts an export (<see cref="BackupExport"/>) into the current data store: settings straight back into their tables, and every row
@@ -206,15 +210,20 @@ public sealed class BackupRestoreRepository
         // Structural fixes name no title and no row: each waits in its own table, keyed by the file's fingerprint (D21, D22).
         var keptFixesStored = KeptFixRepository.Store(connection, transaction, export.KeptFixes, now);
 
+        // A fix whose file is already in the Library is queued to be applied, a page at a time, in the background (D30, D32); one whose file holds
+        // a different locked choice of its own is left unapplied and counted (D31). Nothing is applied here, so a restore never waits on it.
+        var queue = new KeptFixPresentFiles(connection, transaction).Queue(export.KeptFixes, now, ct);
+
         dropped += RemoveRowsWithMissingParents(connection, transaction);
 
         var waitingRows = waiting.Count + carriedOver;
         Execute(
             connection,
             transaction,
-            $"UPDATE {RestoresTable} SET applied_rows = $applied, waiting_rows = $waiting WHERE id = $id",
+            $"UPDATE {RestoresTable} SET applied_rows = $applied, waiting_rows = $waiting, fixes_kept_current = $keptCurrent WHERE id = $id",
             ("$applied", (long)applied),
             ("$waiting", (long)waitingRows),
+            ("$keptCurrent", (long)queue.KeptCurrent),
             ("$id", restoreId));
 
         return new BackupRestoreResult(
@@ -225,7 +234,9 @@ public sealed class BackupRestoreRepository
             portableRestored,
             portableSkipped,
             dropped,
-            keptFixesStored);
+            keptFixesStored,
+            queue.Queued,
+            queue.KeptCurrent);
     }
 
     // ---------------------------------------------------------------------------------------------------------

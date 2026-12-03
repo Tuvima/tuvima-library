@@ -98,7 +98,8 @@ public sealed class KeptFixIngestionTests : IDisposable
             new MediaAssetCoverageRepository(h.Db.Connection),
             new WorkRepository(h.Db.Connection),
             new ReviewQueueRepository(h.Db.Connection),
-            NullLogger<IngestionEngine>.Instance);
+            NullLogger<IngestionEngine>.Instance,
+            new IdentityJobRepository(h.Db.Connection));
 
         await ImportFolderPipelineTests.RunEngineAsync(
             h,

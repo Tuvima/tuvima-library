@@ -3,6 +3,7 @@ using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
 using MediaEngine.Storage.Backup;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Extensions.Logging;
@@ -44,6 +45,12 @@ public sealed record KeptFixOutcome(int Applied, int Deferred, int SentToReview)
 ///    they wait for the move and are applied after it; if the move is given up on, so are they.
 /// 6. A fix that errors or cannot be read back is put off like an absent target (so it is retried, counted, given up on by the same rule, and
 ///    kept in the next backup): a failure never silently drops a fix.
+/// 7. A show or album fix (D27, D29) is pinned to a few of the files under the show or album. Whichever of them is identified first applies it to the
+///    show or album its file belongs to, before the guess, and drops every copy of the fix, so a second episode arriving at the same moment finds it
+///    done (the work is serialised by one gate and the fix is looked up again inside it). If the file has no show or album above it, there is nothing
+///    to put the lock on: that is treated like an absent target (put off, tried again after hydration, then Needs Review with one plain line).
+/// 8. A fix applied from the retry service to a file that was already identified (a restore onto a Library that already holds the file, D30) queues
+///    one ordinary Quick identity job for the file, with no priority (D32), so a changed match is hydrated again through the normal queue.
 /// Every fix that was dealt with is consumed (removed from <c>kept_fixes</c>): from then on the catalogue itself holds it, so a later rescan of
 /// the same file cannot put it back a second time, and a backup taken meanwhile reads it from the catalogue.
 /// </summary>
@@ -57,6 +64,7 @@ public sealed class KeptFixApplier
     private const string PlainLineEpisodes = "An episode you had set for this file is not in your Library, so it needs another look.";
     private const string PlainLineMove = "The title you had moved this file to is not in your Library, so it needs another look.";
     private const string PlainLineMoveShared = "This file shares its edition with other files, so it could not be moved to the title you had chosen.";
+    private const string PlainLineParent = "The show or album you had fixed is not in your Library, so it needs another look.";
     private const string PlainLineGeneric = "A change you had made to this file could not be put back, so it needs another look.";
 
     private readonly IKeptFixRepository _fixes;
@@ -66,6 +74,10 @@ public sealed class KeptFixApplier
     private readonly IWorkRepository _works;
     private readonly IReviewQueueRepository _reviews;
     private readonly ILogger<IngestionEngine> _logger;
+    private readonly IIdentityJobRepository _identityJobs;
+
+    // One show or album fix at a time: the first file to arrive applies it and drops every copy, and the next finds it done.
+    private readonly SemaphoreSlim _parentGate = new(1, 1);
 
     public KeptFixApplier(
         IKeptFixRepository fixes,
@@ -74,7 +86,8 @@ public sealed class KeptFixApplier
         IMediaAssetCoverageRepository coverage,
         IWorkRepository works,
         IReviewQueueRepository reviews,
-        ILogger<IngestionEngine> logger)
+        ILogger<IngestionEngine> logger,
+        IIdentityJobRepository identityJobs)
     {
         _fixes = fixes;
         _collections = collections;
@@ -83,6 +96,7 @@ public sealed class KeptFixApplier
         _works = works;
         _reviews = reviews;
         _logger = logger;
+        _identityJobs = identityJobs;
     }
 
     /// <summary>
@@ -132,6 +146,8 @@ public sealed class KeptFixApplier
                     case Status.CannotApply:
                         cannot.Add((fix, result.Line!));
                         break;
+                    case Status.AlreadyDone:
+                        break; // another file of the same show or album applied it a moment ago
                     default:
                         // Not gone: the Library builds Series, shows and episodes during hydration, which has not run yet; or the fix failed
                         // this time. Either way it is kept, marked and tried again by the retry service.
@@ -151,6 +167,11 @@ public sealed class KeptFixApplier
         }
 
         var sentToReview = await FinishAsync(assetId, fingerprint, applied, cannot, ct).ConfigureAwait(false);
+        if (applied.Any(fix => fix.Kind == KeptFixKind.ParentMatch))
+        {
+            await RequeueSiblingsAsync(assetId, ct).ConfigureAwait(false);
+        }
+
         return new KeptFixOutcome(applied.Count, deferred, sentToReview);
     }
 
@@ -223,6 +244,8 @@ public sealed class KeptFixApplier
                         }
 
                         break;
+                    case Status.AlreadyDone:
+                        break;
                     default:
                         var tries = await _fixes.NoteTryAsync(fingerprint, fix.Kind, settled, ct).ConfigureAwait(false);
                         if (settled && tries >= MaxSettledTries)
@@ -249,11 +272,89 @@ public sealed class KeptFixApplier
         }
 
         var sentToReview = await FinishAsync(assetId, fingerprint, applied, cannot, ct).ConfigureAwait(false);
+        if (fileSettled && applied.Any(fix => fix.Kind is KeptFixKind.Match or KeptFixKind.ParentMatch))
+        {
+            await RequeueIdentityAsync(assetId, ct).ConfigureAwait(false);
+        }
+
+        if (applied.Any(fix => fix.Kind == KeptFixKind.ParentMatch))
+        {
+            await RequeueSiblingsAsync(assetId, ct).ConfigureAwait(false);
+        }
+
         return new KeptFixOutcome(applied.Count, waiting, sentToReview);
     }
 
     /// <summary>The match and Series placement a person kept after moving the edition were made for the title it was moved to.</summary>
-    private static bool IsDependentOnMove(KeptFix fix) => fix.Kind is KeptFixKind.Match or KeptFixKind.SeriesPlacement;
+    private static bool IsDependentOnMove(KeptFix fix) => fix.Kind is KeptFixKind.Match or KeptFixKind.SeriesPlacement or KeptFixKind.ParentMatch;
+
+    /// <summary>
+    /// A match put back on a file that was identified before (a restore onto a Library that already held it) changes what its next identification
+    /// finds, so the file goes through the normal identity queue once more: one ordinary Quick job, no priority (D32). A job already waiting or
+    /// running for the file is kept by the queue itself, so this never doubles work.
+    /// </summary>
+    private async Task RequeueIdentityAsync(Guid assetId, CancellationToken ct)
+    {
+        try
+        {
+            var lineage = await _works.GetLineageByAssetAsync(assetId, ct).ConfigureAwait(false);
+            if (lineage is null)
+            {
+                return;
+            }
+
+            await _identityJobs.CreateAsync(new IdentityJob
+            {
+                EntityId = assetId,
+                EntityType = EntityType.MediaAsset.ToString(),
+                MediaType = lineage.MediaType.ToString(),
+                Pass = "Quick",
+            }, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The fix itself is in place; the file is simply not identified again until the next rescan or edit.
+            _logger.LogWarning(ex, "Could not queue file {AssetId12} to be identified again after its kept fix was put back.", assetId.ToString("N")[..12]);
+        }
+    }
+
+    /// <summary>
+    /// A show or album whose match was put back may already have other episodes or tracks that were identified under the old match. Each of them
+    /// goes through the normal identity queue once more (D32): one ordinary Quick job each, no priority, and the queue keeps a file's job that is
+    /// already waiting or running, so nothing is doubled. Files not identified yet need nothing: they find the lock when they arrive.
+    /// </summary>
+    private async Task RequeueSiblingsAsync(Guid assetId, CancellationToken ct)
+    {
+        try
+        {
+            var lineage = await _works.GetLineageByAssetAsync(assetId, ct).ConfigureAwait(false);
+            if (lineage is null || lineage.RootParentWorkId == lineage.WorkId)
+            {
+                return;
+            }
+
+            foreach (var file in await _fixes.ListIdentifiedFilesUnderAsync(lineage.RootParentWorkId, ct).ConfigureAwait(false))
+            {
+                if (file.AssetId == assetId)
+                {
+                    continue; // the file itself is identified by the pipeline that called, or requeued above
+                }
+
+                await _identityJobs.CreateAsync(new IdentityJob
+                {
+                    EntityId = file.AssetId,
+                    EntityType = EntityType.MediaAsset.ToString(),
+                    MediaType = file.MediaType,
+                    Pass = "Quick",
+                }, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The lock itself is in place; the other files are identified again on their next rescan or edit.
+            _logger.LogWarning(ex, "Could not queue the other files of the show or album of file {AssetId12} to be identified again.", assetId.ToString("N")[..12]);
+        }
+    }
 
     /// <summary>
     /// The moved edition goes first: the match, placement and coverage a person kept were made on the title the file sat under after the move.
@@ -334,6 +435,9 @@ public sealed class KeptFixApplier
 
         /// <summary>The fix errored or could not be read back this time; it is put off like an absent target.</summary>
         Failed,
+
+        /// <summary>A show or album fix that another file of the same show or album applied first; there is nothing left to do.</summary>
+        AlreadyDone,
     }
 
     private readonly record struct Result(Status Status, string? Line = null)
@@ -345,6 +449,8 @@ public sealed class KeptFixApplier
         public static Result Cannot(string line) => new(Status.CannotApply, line);
 
         public static Result Failed => new(Status.Failed, PlainLineGeneric);
+
+        public static Result AlreadyDone => new(Status.AlreadyDone);
     }
 
     /// <summary>Applies one fix. An error is logged and returned as <see cref="Status.Failed"/>, never thrown, so it can be put off and retried.</summary>
@@ -352,12 +458,43 @@ public sealed class KeptFixApplier
     {
         try
         {
-            return await ApplyCoreAsync(assetId, fingerprint, fix, ct).ConfigureAwait(false);
+            return fix.Kind == KeptFixKind.ParentMatch
+                ? await ApplyParentOnceAsync(assetId, fingerprint, fix, ct).ConfigureAwait(false)
+                : await ApplyCoreAsync(assetId, fingerprint, fix, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Kept fix {Kind} for file {AssetId12} could not be applied this time.", fix.Kind, assetId.ToString("N")[..12]);
             return Result.Failed;
+        }
+    }
+
+    /// <summary>
+    /// Applies a show or album fix once however many of its files arrive together: inside the gate the fix is looked up again, because the
+    /// file that was first has already dropped every copy of it.
+    /// </summary>
+    private async Task<Result> ApplyParentOnceAsync(Guid assetId, string fingerprint, KeptFix fix, CancellationToken ct)
+    {
+        await _parentGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var stillKept = (await _fixes.FindByFingerprintAsync(fingerprint, ct).ConfigureAwait(false)).Any(kept => kept.Kind == KeptFixKind.ParentMatch);
+            if (!stillKept)
+            {
+                return Result.AlreadyDone;
+            }
+
+            var result = await ApplyCoreAsync(assetId, fingerprint, fix, ct).ConfigureAwait(false);
+            if (result.Status == Status.Applied)
+            {
+                await _fixes.ConsumeParentFixAsync(fingerprint, ct).ConfigureAwait(false);
+            }
+
+            return result;
+        }
+        finally
+        {
+            _parentGate.Release();
         }
     }
 
@@ -386,7 +523,14 @@ public sealed class KeptFixApplier
         switch (fix.Kind)
         {
             case KeptFixKind.Match:
-                return await ApplyMatchAsync(lineage, fix, ct).ConfigureAwait(false);
+                return await ApplyMatchAsync(lineage.WorkId, fix, ct).ConfigureAwait(false);
+
+            case KeptFixKind.ParentMatch:
+                // The file's show or album is the top of its parents. A file with none above it (a standalone title, or a show Library has not built
+                // yet) has nothing to put the lock on.
+                return lineage.RootParentWorkId == lineage.WorkId
+                    ? Result.Absent(PlainLineParent)
+                    : await ApplyMatchAsync(lineage.RootParentWorkId, fix, ct).ConfigureAwait(false);
 
             case KeptFixKind.SeriesPlacement:
                 {
@@ -432,15 +576,27 @@ public sealed class KeptFixApplier
     /// and the editor's search already honour. A match that was only rejected, not locked, puts back only the rejected ids and leaves the
     /// guess to the pipeline. Nothing here asks the retail stage to be skipped (decision 4 on the type).
     /// </summary>
-    private async Task<Result> ApplyMatchAsync(WorkLineage lineage, KeptFix fix, CancellationToken ct)
+    private async Task<Result> ApplyMatchAsync(Guid workId, KeptFix fix, CancellationToken ct)
     {
-        var rejectedJson = fix.RejectedQids.Count > 0 ? JsonSerializer.Serialize(fix.RejectedQids) : null;
         var qid = fix.Target is not null && fix.Target.Ids.TryGetValue(KeptFixTarget.WikidataIdType, out var found) ? found : null;
+
+        // What the work holds now: ids a person rejected since the backup are never lost (the fix's ids are added to them, D31), and a work that
+        // already holds exactly what the fix says is left alone.
+        var current = await _fixes.GetMatchStateAsync(workId, ct).ConfigureAwait(false);
+        var rejected = (current?.RejectedQids ?? []).Concat(fix.RejectedQids).Distinct(StringComparer.Ordinal).Take(KeptFixRejectedLimit).ToList();
+        var rejectedUnchanged = current is not null && rejected.SequenceEqual(current.RejectedQids, StringComparer.Ordinal);
+        if (current is not null && rejectedUnchanged
+            && (fix.Locked ? current.Locked && string.Equals(current.Qid, NullIfBlank(qid), StringComparison.Ordinal) : fix.RejectedQids.Count > 0))
+        {
+            return Result.Done;
+        }
+
+        var rejectedJson = rejected.Count > 0 ? JsonSerializer.Serialize(rejected) : null;
 
         if (!fix.Locked)
         {
             await _collections.UpdateWorkWikidataMatchStateAsync(
-                lineage.WorkId, WorkWikidataStatus.Pending, rejectedQidsJson: rejectedJson, ct: ct).ConfigureAwait(false);
+                workId, WorkWikidataStatus.Pending, rejectedQidsJson: rejectedJson, ct: ct).ConfigureAwait(false);
             return Result.Done;
         }
 
@@ -448,14 +604,19 @@ public sealed class KeptFixApplier
         {
             // The person locked "no Wikidata item": the bridge treats a user-rejected, user-sourced, empty link as removed and looks nothing up.
             await _collections.UpdateWorkWikidataMatchStateAsync(
-                lineage.WorkId, WorkWikidataStatus.UserRejected, WorkWikidataMatchSource.User, true, "", rejectedJson, ct).ConfigureAwait(false);
+                workId, WorkWikidataStatus.UserRejected, WorkWikidataMatchSource.User, true, "", rejectedJson, ct).ConfigureAwait(false);
             return Result.Done;
         }
 
         await _collections.UpdateWorkWikidataMatchStateAsync(
-            lineage.WorkId, WorkWikidataStatus.UserConfirmed, WorkWikidataMatchSource.User, true, qid, rejectedJson, ct).ConfigureAwait(false);
+            workId, WorkWikidataStatus.UserConfirmed, WorkWikidataMatchSource.User, true, qid, rejectedJson, ct).ConfigureAwait(false);
         return Result.Done;
     }
+
+    /// <summary>The most rejected ids a work keeps (the same cap a backup holds for one file).</summary>
+    private const int KeptFixRejectedLimit = 200;
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private async Task SendToReviewAsync(Guid assetId, IReadOnlyList<string> lines, CancellationToken ct)
     {
