@@ -39,10 +39,11 @@ public sealed partial class EditorV5HeaderGuardrailTests
     }
 
     [Fact]
-    public void TheEditorOffersOnlyDetailsArtworkMatchBookmarksHistoryAndAFilesPreview_NeverAContentsOrFilesTool()
+    public void TheEditorOffersOnlyDetailsArtworkMatchBookmarksHistoryAFilesPreviewAndAFilmsVersions_NeverAContentsOrFilesTool()
     {
-        // Preview is the one tab a supporting file adds (universal editor v5 WP7) and Bookmarks the administrators' tab (WP15); Contents and Files stay gone.
-        Assert.Equal(["Details", "Artwork", "Match", "Bookmarks", "History", "Preview"], Enum.GetNames<EditTool>());
+        // Preview is the one tab a supporting file adds (universal editor v5 WP7), Bookmarks the administrators' tab (WP15) and Versions a film's
+        // (mobile versions spec section 6c); Contents and Files stay gone.
+        Assert.Equal(["Details", "Artwork", "Match", "Bookmarks", "History", "Preview", "Versions"], Enum.GetNames<EditTool>());
         Assert.DoesNotContain("contents", EditorTabRules.Standard);
         Assert.DoesNotContain("files", EditorTabRules.Standard);
     }

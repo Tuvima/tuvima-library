@@ -1,4 +1,5 @@
 @namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Web.Components.Settings.MobileVersions
 
 @* Playback. It opens on Quality (the graphics hardware card, then the limits); Advanced holds hardware acceleration, optimized copies and diagnostics (until the Playback packet
    regroups them); the scrub-preview switch sits with them. The playback tools and services status shows once, under diagnostics. *@
@@ -7,6 +8,9 @@
          aria-label="@ActiveSectionLabel">
     @switch (ActiveSection)
     {
+        case "mobile-versions":
+            <MobileVersionsTab />
+            break;
         case "watch-together":
             <WatchTogetherAnnouncementSettings />
             break;
@@ -34,6 +38,7 @@
     private string ActiveSection => Subsection.ToLowerInvariant() switch
     {
         "advanced" => "advanced",
+        SettingsNav.MobileVersionsSubsection => "mobile-versions",
         SettingsNav.WatchTogetherSubsection => "watch-together",
         SettingsNav.InternetRadioSubsection => "internet-radio",
         _ => "limits",
@@ -42,6 +47,7 @@
     private string ActiveSectionLabel => ActiveSection switch
     {
         "advanced" => "Advanced playback settings",
+        "mobile-versions" => "Mobile versions settings",
         "watch-together" => "Watch together settings",
         "internet-radio" => "Internet radio settings",
         _ => "Playback limits and quality",

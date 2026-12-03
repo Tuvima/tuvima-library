@@ -118,6 +118,8 @@ public partial class DetailPage
             var profile = await Orchestrator.GetActiveProfileAsync();
             _setSummary = await ApiClient.GetCollectionSummaryAsync(setId, profile?.Id);
         }
+
+        await LoadFilmVersionsAsync();
     }
 
     // The part of the page under the hero and tabs waits one render, so the hero and Play reach the screen first (issue 1262).

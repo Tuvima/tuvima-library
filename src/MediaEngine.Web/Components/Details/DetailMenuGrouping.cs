@@ -78,9 +78,9 @@ public static class DetailMenuGrouping
     public static bool IsEditAction(DetailAction action) =>
         action.Key is DetailActionKeys.Edit or DetailActionKeys.EditMedia;
 
-    /// <summary>The "..." shortcuts that open an editor tool; like Edit, they disappear where the device cannot edit.</summary>
+    /// <summary>The "..." shortcuts that open an editor tool (and the film's Mobile version row, which opens the Versions tab); like Edit, they disappear where the device cannot edit.</summary>
     public static bool IsEditShortcut(DetailAction action) =>
-        action.Key is DetailActionKeys.Identify or DetailActionKeys.ChangeThumbnail;
+        action.Key is DetailActionKeys.Identify or DetailActionKeys.ChangeThumbnail or MediaEngine.Web.Services.Settings.MobileVersionDetailAction.Key;
 
     /// <summary>Anything flagged destructive, and Delete by key (including Delete from library), is red and goes last.</summary>
     public static bool IsDestructive(DetailAction action) =>
