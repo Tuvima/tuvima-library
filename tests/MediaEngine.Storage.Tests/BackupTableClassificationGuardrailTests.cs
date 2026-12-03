@@ -292,6 +292,78 @@ public sealed class BackupTableClassificationGuardrailTests
         });
     }
 
+    /// <summary>
+    /// Every place a kept fix (backup and restore spec D21) is read from, with the columns the exporter reads: a rename or removal of
+    /// one fails here instead of silently dropping that fix from backups.
+    /// </summary>
+    private static readonly (string Table, string[] Columns)[] KeptFixSources =
+    [
+        ("works", ["wikidata_qid", "wikidata_match_source", "wikidata_match_locked", "wikidata_rejected_qids_json", "series_placement_locked", "collection_id", "parent_work_id", "ordinal"]),
+        ("collections", ["wikidata_qid"]),
+        ("editions", ["work_id"]),
+        ("media_assets", ["content_hash", "edition_id", "rendition_purpose"]),
+        ("media_asset_coverage", ["asset_id", "work_id", "position", "start_seconds", "end_seconds", "source"]),
+        ("media_editor_commits", ["operation_token", "committed_at"]),
+        ("media_editor_commit_items", ["operation_token", "asset_id", "source_work_id", "target_work_id"]),
+    ];
+
+    [Fact]
+    public void KeptFixSources_AreClassifiedAndTheirColumnsExist()
+    {
+        WithFreshStore(connection =>
+        {
+            var problems = new List<string>();
+            foreach (var (table, columns) in KeptFixSources)
+            {
+                if (BackupTableClassification.Find(table) is null)
+                {
+                    problems.Add($"{table} is a source of kept fixes but has no backup rule.");
+                    continue;
+                }
+
+                var live = ReadColumns(connection, table);
+                problems.AddRange(columns.Where(column => !live.Contains(column)).Select(column => $"{table}.{column} is read by the kept fix export but is not a column."));
+            }
+
+            Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+        });
+    }
+
+    [Fact]
+    public void CatalogueTablesThatKeepAFix_SayWhereItIsKept()
+    {
+        // The rows are rebuilt by a rescan, so a fix on them must be named as kept elsewhere; a rule that still says "left to the rescan" is stale.
+        foreach (var table in new[] { "works", "editions", "media_asset_coverage", "media_editor_commit_items" })
+        {
+            var rule = BackupTableClassification.Find(table);
+            Assert.NotNull(rule);
+            Assert.True(
+                rule.Reason.Contains("kept_fixes", StringComparison.Ordinal),
+                $"{table} is a source of kept fixes, so its rule must say they are kept as fixes (kept_fixes, data/fixes.json): {rule.Reason}");
+        }
+    }
+
+    [Fact]
+    public void KeptFixesTable_IsKeptAsItsOwnEntryAndHoldsNoCatalogueRowIds()
+    {
+        WithFreshStore(connection =>
+        {
+            var rule = BackupTableClassification.Find("kept_fixes");
+            Assert.NotNull(rule);
+            Assert.Equal(BackupDataKind.Configuration, rule.Kind);
+            Assert.Contains("kept_fixes", BackupTableClassification.WrittenAsOwnEntry);
+            Assert.Empty(rule.CatalogueReferences);
+
+            // Written as data/fixes.json, never as a table file, and only a table that is classified may be named there.
+            Assert.All(BackupTableClassification.WrittenAsOwnEntry, table => Assert.NotNull(BackupTableClassification.Find(table)));
+
+            // A fix is pinned by fingerprint and names its target inside fix_json; no column may hold a catalogue row id.
+            Assert.Equal(
+                new[] { "fingerprint", "fix_json", "kept_at", "kind" },
+                ReadColumns(connection, "kept_fixes").OrderBy(column => column, StringComparer.Ordinal).ToArray());
+        });
+    }
+
     private static void WithFreshStore(Action<SqliteConnection> assertions)
     {
         var path = Path.Combine(Path.GetTempPath(), $"tuvima_backup_classification_{Guid.NewGuid():N}.db");
