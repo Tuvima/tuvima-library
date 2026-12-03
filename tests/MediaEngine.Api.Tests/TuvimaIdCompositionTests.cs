@@ -38,7 +38,7 @@ public sealed class TuvimaIdCompositionTests
     }
 
     [Fact]
-    public async Task TheLinkServices_Resolve_AndStartNoBackgroundWork()
+    public async Task TheLinkServices_Resolve_AndTheOnlyBackgroundWorkIsTheOneLinkedOnlyLoop()
     {
         var services = EngineCompositionValidationTests.BuildFullComposition();
 
@@ -46,10 +46,15 @@ public sealed class TuvimaIdCompositionTests
 
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdLinkService>());
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdServerClient>());
+        Assert.NotNull(provider.GetRequiredService<ITuvimaIdPlan>());
+        Assert.NotNull(provider.GetRequiredService<ITuvimaIdSync>());
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdSignInService>());
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdReturnAddressService>());
-        Assert.DoesNotContain(
-            provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>(),
-            service => service.GetType().Namespace?.Contains("TuvimaId", StringComparison.Ordinal) == true);
+
+        // ID-WP5: one loop for the changes feed and the plan proof. It does nothing while the server is unlinked (TuvimaIdUnlinkedGuardrailTests).
+        var background = provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>()
+            .Where(service => service.GetType().Namespace?.Contains("TuvimaId", StringComparison.Ordinal) == true)
+            .ToList();
+        Assert.IsType<TuvimaIdSyncHostedService>(Assert.Single(background));
     }
 }

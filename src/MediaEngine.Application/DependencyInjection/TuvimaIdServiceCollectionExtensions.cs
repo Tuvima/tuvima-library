@@ -6,9 +6,9 @@ public static class TuvimaIdServiceCollectionExtensions
 {
     /// <summary>
     /// Linking to Tuvima ID (spec tuvima-id-sign-in, ID-WP1): the settings, the server key, the link, the discovery reader and the one client
-    /// later packets use to call Tuvima ID as a linked server. Nothing here starts work on its own: no hosted service, no call at startup, and
-    /// every call checks that the feature is configured and the server is linked first. The host registers the named HTTP client
+    /// later packets use to call Tuvima ID as a linked server. Nothing here starts work on its own and nothing is sent at startup: every call checks that the feature is configured and the server is linked first. The host registers the named HTTP client
     /// (<see cref="TuvimaIdHttp.ClientName"/>), the link repository, the keys store, the clock, <see cref="TuvimaIdLinkOptions"/> and the <see cref="ITuvimaIdReturnAddressSource"/> (the server's own home-network addresses).
+    /// The one background loop (ID-WP5, <see cref="TuvimaIdSyncHostedService"/>) is registered by the host with the other hosted services.
     /// </summary>
     public static IServiceCollection AddTuvimaIdLinking(this IServiceCollection services)
     {
@@ -29,6 +29,11 @@ public static class TuvimaIdServiceCollectionExtensions
             provider.GetRequiredService<ITuvimaIdLinkService>(),
             () => provider.GetRequiredService<MediaEngine.Domain.Contracts.IConfigurationLoader>().ConfigDirectoryPath,
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<TuvimaIdRestoredKeyRotation>>()));
+        services.AddSingleton<ITuvimaIdPlan, TuvimaIdPlanService>();
+        services.AddSingleton<TuvimaIdPlanProofKeySource>();
+        services.AddSingleton(TuvimaIdSyncOptions.Default);
+        services.AddSingleton<TuvimaIdSyncService>();
+        services.AddSingleton<ITuvimaIdSync>(provider => provider.GetRequiredService<TuvimaIdSyncService>());
         return services;
     }
 }

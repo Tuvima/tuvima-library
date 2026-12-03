@@ -741,6 +741,7 @@ public sealed class DatabaseStartupSafetyTests
             ("text_tracks", "id"),
             ("text_tracks", "asset_id"),
             ("transaction_log", "entity_id"),
+            ("tuvima_id_person_state", "external_login_id"),
             ("user_playback_settings", "profile_id"),
             ("user_states", "user_id"),
             ("user_states", "asset_id"),
