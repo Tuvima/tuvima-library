@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace MediaEngine.Api.Services.Backups;
+namespace MediaEngine.Application.Backups;
 
 // DESIGN (Tuvima Cloud backup, CB-WP1; needs independent security review)
 //
@@ -55,7 +55,7 @@ namespace MediaEngine.Api.Services.Backups;
 // CloudBackupPassphraseStrength, exists for that), and the caller (CB-WP2) enforces Tuvima ID's size caps and rate limits.
 
 /// <summary>Seals a backup archive with a passphrase for Tuvima Cloud, and opens it again.</summary>
-internal interface ICloudBackupSealer
+public interface ICloudBackupSealer
 {
     /// <summary>Seals everything in <paramref name="plain"/>. Throws <see cref="ArgumentException"/> for a missing or too-short passphrase and <see cref="InvalidDataException"/> if the data is larger than <see cref="CloudBackupSealer.MaxPlainBytes"/>.</summary>
     byte[] Seal(Stream plain, string passphrase);
@@ -76,7 +76,7 @@ internal interface ICloudBackupSealer
     CloudBackupOpenResult Open(Stream sealedBackup, string passphrase);
 }
 
-internal enum CloudBackupOpenStatus
+public enum CloudBackupOpenStatus
 {
     Opened,
     /// <summary>The passphrase did not open it (or the header was changed, which cannot be told apart).</summary>
@@ -90,14 +90,14 @@ internal enum CloudBackupOpenStatus
 }
 
 /// <summary>What opening did. <see cref="Plain"/> is set only when <see cref="Status"/> is <see cref="CloudBackupOpenStatus.Opened"/>.</summary>
-internal sealed record CloudBackupOpenResult(CloudBackupOpenStatus Status, byte[]? Plain)
+public sealed record CloudBackupOpenResult(CloudBackupOpenStatus Status, byte[]? Plain)
 {
     public bool IsOpened => Status == CloudBackupOpenStatus.Opened;
 
     public static CloudBackupOpenResult Fail(CloudBackupOpenStatus status) => new(status, null);
 }
 
-internal sealed class CloudBackupSealer : ICloudBackupSealer
+public sealed class CloudBackupSealer : ICloudBackupSealer
 {
     /// <summary>The largest backup this will seal or open. Tuvima ID's own cap (proposed 10 MB) is stricter and enforced by the caller.</summary>
     public const int MaxPlainBytes = 64 * 1024 * 1024;
