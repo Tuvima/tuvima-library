@@ -377,12 +377,13 @@ public sealed class ImportFolderPipelineTests : IDisposable
     private static async Task<bool> HasAssetsAsync(ImportFolderHarness h, int expected)
         => await AssetCountAsync(h) >= expected;
 
-    private async Task RunEngineAsync(
+    internal static async Task RunEngineAsync(
         ImportFolderHarness h,
         TestProcessorLibraryItem processors,
         Func<Task<bool>> done,
         TimeSpan? timeout = null,
-        bool withMergeLedger = false)
+        bool withMergeLedger = false,
+        IdentityJobStageDependencies? identityStage = null)
     {
         var db = h.Db.Connection;
         var publisher = new StubEventPublisher();
@@ -449,7 +450,7 @@ public sealed class ImportFolderPipelineTests : IDisposable
             new ScoreIdentifyStageDependencies(null),
             new OrganizeStageDependencies(null),
             new WriteBackStageDependencies(new EntityAssetRepository(db), new AssetPathService(h.LibraryRoot), workRepo, null),
-            new IdentityJobStageDependencies(new IdentityPipelineSignal()),
+            identityStage ?? new IdentityJobStageDependencies(new IdentityPipelineSignal()),
             new NoVaultIngestionHook(),
             operationTracker: tracker,
             operationRepository: operationRepo,

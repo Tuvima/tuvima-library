@@ -1,6 +1,6 @@
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.LiveTv;
 using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.LiveTv;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using MediaEngine.Storage.LiveTv;
@@ -19,19 +19,7 @@ public static class TuvimaLiveTvServiceCollectionExtensions
         services.AddSingleton<LiveTvRecordingRepository>();
         services.TryAddSingleton(TimeProvider.System);
 
-        services.AddSingleton<ILiveTvHttp, LiveTvHttp>();
-        services.AddSingleton<ITunerDiscoveryTransport, UdpTunerDiscoveryTransport>();
-        services.AddSingleton<IUsbDeviceLister, SystemUsbDeviceLister>();
-        services.AddSingleton<LiveTvContentReader>();
-        services.AddSingleton<HdHomeRunClient>();
-        services.AddSingleton<LiveTvSourceSecrets>();
-        services.AddSingleton<TunerDiscoveryService>();
-        services.AddSingleton<UsbTunerService>();
-        services.AddSingleton<LiveTvRefreshQueue>();
-        services.AddSingleton<LiveTvRefreshService>();
-        services.AddSingleton<LiveTvSourceService>();
-        services.AddSingleton<LiveTvChannelService>();
-        services.AddSingleton<LiveTvGuideReadService>();
+        services.AddTuvimaLiveTvArea();
         services.AddTuvimaLiveTvRecording();
         services.TryAddScoped<IProfileContentLimitRepository, ProfileContentLimitRepository>();
         services.AddScoped<LiveTvCallerResolver>();

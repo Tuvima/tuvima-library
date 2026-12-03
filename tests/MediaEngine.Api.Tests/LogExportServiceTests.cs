@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using MediaEngine.Api.Services.EngineLogs;
+using MediaEngine.Application.EngineLogs;
 using MediaEngine.Contracts.System;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;

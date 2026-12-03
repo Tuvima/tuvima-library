@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
+using MediaEngine.Domain;
 
 namespace MediaEngine.Api.DevSupport;
 
@@ -36,7 +38,7 @@ public sealed class BaselineComparison
 /// Compares two baseline records: <c>--compare-baseline &lt;before.json&gt; &lt;after.json&gt; &lt;report.md&gt; [--margin 0.2]</c>.
 /// Exit code 0 when there is no comparable difference, 1 when there is. Timings never decide the exit code.
 /// </summary>
-public static class BaselineComparer
+public static partial class BaselineComparer
 {
     public const double DefaultMargin = 0.2;
 
@@ -92,7 +94,7 @@ public static class BaselineComparer
                 var inRight = rightFields.TryGetValue(field, out var rightValue);
                 if (inLeft && inRight)
                 {
-                    if (!string.Equals(leftValue, rightValue, StringComparison.Ordinal))
+                    if (!string.Equals(WithoutPictureVersionTags(leftValue), WithoutPictureVersionTags(rightValue), StringComparison.Ordinal))
                     {
                         comparison.Differences.Add(new(subject, field, BaselineDifferenceKind.Changed, leftValue, rightValue));
                     }
@@ -111,6 +113,15 @@ public static class BaselineComparer
         CompareTimings(before, after, margin, comparison);
         return comparison;
     }
+
+    // A picture address the Engine hands out carries a change marker (?v=...) built from the picture file's size and save time,
+    // so it differs every run without anything having changed. Only that marker is dropped, and only on the Engine's own relative
+    // addresses (/persons/..., /library/...): an outside address such as a video link keeps its own v= parameter.
+    private static string? WithoutPictureVersionTags(string? value) =>
+        string.IsNullOrEmpty(value) ? value : EngineAddress().Replace(value, match => ArtworkVersionMarker.WithMarker(match.Value, null));
+
+    [GeneratedRegex(@"(?<![^\s|;(\[""'])/[^\s|;?#()\[\]""']*\?[^\s|;#()\[\]""']*(#[^\s|;()\[\]""']*)?")]
+    private static partial Regex EngineAddress();
 
     private static string Summary(SortedDictionary<string, string> fields) =>
         string.Join("; ", fields.Take(4).Select(pair => $"{pair.Key}={Shorten(pair.Value)}"));

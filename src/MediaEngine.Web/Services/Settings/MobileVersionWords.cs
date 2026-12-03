@@ -13,7 +13,7 @@ public static class MobileVersionWords
 {
     public const string MenuLabel = "Mobile version";
 
-    /// <summary>The state a film's "..." menu row shows beside "Mobile version": Ready · 0.9 GB, Preparing · 35%, Queued, Paused, Not enough space, Trying again.</summary>
+    /// <summary>The state a film's "..." menu row shows beside "Mobile version": Ready · 0.9 GB, Preparing · 35%, Waiting for tonight, Paused, Not enough space, Trying again.</summary>
     /// <remarks>The wording comes from the version's own <see cref="FilmVersionDto.QueueState"/>, which any signed-in viewer receives, never from the administrator-only overall status.</remarks>
     public static string MenuState(FilmVersionsDto? film)
     {
@@ -47,7 +47,7 @@ public static class MobileVersionWords
                 MobileVersionWire.QueueCheckingComputer => "Checking this computer",
                 MobileVersionWire.QueueTryingAgain => "Trying again",
                 MobileVersionWire.QueueReadOnlyFolder => "Not available · folder is read-only",
-                _ => "Queued",
+                _ => "Waiting for tonight",
             },
         };
     }
@@ -69,7 +69,7 @@ public static class MobileVersionWords
         MobileVersionWire.StatePreparing => $"Preparing · {Math.Clamp(version.ProgressPct, 0, 100)}%",
         MobileVersionWire.StateFailed => "Trying again",
         MobileVersionWire.StateRemoved => "Removed",
-        _ => "Queued",
+        _ => "Waiting for tonight",
     };
 
     /// <summary>The Add High row's quiet line: "About 5.0 GB · about 30 minutes". Empty when the Engine does not know the film's length.</summary>

@@ -1,141 +1,143 @@
-# Every service file still in the shell (src/MediaEngine.Api/Services), one path per line relative to that folder, in ordinal order.
-# The list may only get shorter (health pass WP22): when a move packet takes a file into the Application module, delete its line here
-# and append the new, lower count to RecordedFileCountChain in ShellServicesShrinkGuardrailTests. Never add a line.
+# Every service file still in the shell (src/MediaEngine.Api/Services), one path per line relative to that folder, in ordinal order,
+# each with the reason it cannot live in the Application module on the line above it.
+# FINAL (health pass WP28): this is the fixed allow-list of web-bound files. Every other service moved into src/MediaEngine.Application.
+# Never add a line: a new service starts in the Application module. A file may leave the list (and its line goes) only when the seam it waits on
+# (who-is-asking, Data Protection, an IResult-free retail-match writer, Serilog) has been designed and built; append the new, lower count to
+# RecordedFileCountChain in ShellServicesShrinkGuardrailTests in the same change.
+
+# Reason: HttpContext and the shell's catalogue authorization (CatalogueResourceAuthorizationService).
 BatchEdit/LibraryBatchEditAccessService.cs
+# Reason: Takes a CollectionCaller (shell, HttpContext): waits on the who-is-asking seam.
 Collections/CollectionArtworkService.cs
+# Reason: Takes a CollectionCaller (shell, HttpContext): waits on the who-is-asking seam.
 Collections/CollectionAuthoringService.cs
+# Reason: Resolves the caller from an HttpContext through the shell's authority resolver (the who-is-asking seam, not built by decision).
 Collections/CollectionCaller.cs
+# Reason: Takes a CollectionCaller (shell, HttpContext): waits on the who-is-asking seam.
 Collections/CollectionCatalogService.cs
+# Reason: Takes a CollectionCaller (shell, HttpContext): waits on the who-is-asking seam.
 Collections/CollectionItemService.cs
+# Reason: Takes a CollectionCaller (shell, HttpContext): waits on the who-is-asking seam.
 Collections/CollectionManagementService.cs
+# Reason: ASP.NET Data Protection (Microsoft.AspNetCore.DataProtection); the Application module may not name it, the seam is undecided.
 DataProtectionSecretStore.cs
+# Reason: Needs RecentCatalogueReadService and the shell's View profile context (IViewRequestProfileContext), both shell-side.
 Display/DisplayRecentComposerService.cs
+# Reason: Needs AuthorizedDisplayProjectionReadService (shell catalogue authorization) and the shell's security module.
 Display/RecentCatalogueReadService.cs
+# Reason: Needs EditorBookmarksService, which needs PlayerCatalogueScope (IHttpContextAccessor).
 EditSession/BookmarksEditSessionChangeHandler.cs
+# Reason: HttpContext, the shell's authority resolver and catalogue authorization.
 EditSession/EditSessionAccessService.cs
+# Reason: Answers an IResult (Microsoft.AspNetCore.Mvc).
 EditSession/IdentityEditSessionChangeHandler.cs
+# Reason: HttpContext, the shell's authority resolver and catalogue authorization.
 EditSession/VideoSeriesTargetAccess.cs
-EngineLogs/EngineLogLocation.cs
-EngineLogs/ILogExportService.cs
-EngineLogs/ITechnicalLogService.cs
-EngineLogs/LogAreas.cs
-EngineLogs/LogExportService.cs
-EngineLogs/LogFilePruner.cs
-EngineLogs/LogFileRetentionService.cs
-EngineLogs/LogRedactor.cs
-EngineLogs/TechnicalLogService.cs
-EngineLogs/WriteQueueSummaryService.cs
+# Reason: Needs ApplicationEventDispatcher.
 Events/ApplicationEventDispatchWorker.cs
+# Reason: SignalR hub context and the shell's IDeviceRevocationNotifier (Api.Security).
 Events/ApplicationEventDispatcher.cs
+# Reason: Names the shell's Api.Realtime module (live-update hub types).
 Events/ApplicationEventProjectionPublisher.cs
+# Reason: Names the shell's Api.Security module (request authority).
 Events/ApplicationEventSubscriptionAuthorizer.cs
-FileWrites/FileInUseProbe.cs
-FileWrites/FileWriteBackoff.cs
-FileWrites/FileWriteQueue.cs
-FileWrites/FileWriteScheduler.cs
-FileWrites/LibraryMoveRunner.cs
-FileWrites/MediaAssetFileWriter.cs
-FileWrites/RestoredFileWriteQueuer.cs
+# Reason: Implements Microsoft.Extensions.Diagnostics.HealthChecks, which the Application project cannot reference without a new package (refused).
 HealthChecks/LaunchDependencyHealthChecks.cs
+# Reason: Implements Microsoft.Extensions.Diagnostics.HealthChecks, which the Application project cannot reference without a new package (refused).
 HealthChecks/LibraryRootHealthCheck.cs
+# Reason: Implements Microsoft.Extensions.Diagnostics.HealthChecks, which the Application project cannot reference without a new package (refused).
 HealthChecks/SqliteHealthCheck.cs
+# Reason: Implements Microsoft.Extensions.Diagnostics.HealthChecks, which the Application project cannot reference without a new package (refused).
 HealthChecks/WatchFolderHealthCheck.cs
+# Reason: SignalR hub context (MediaEngine.Api.Realtime).
 LiveUpdateSender.cs
+# Reason: The class calls IRetailMatchWriter, which answers an IResult; the interface and plan half already live in the Application module.
 Matching/EpisodeSiblingMatcher.cs
+# Reason: IRetailMatchWriter answers an IResult (ASP.NET).
 Matching/RetailMatchWriter.Core.cs
+# Reason: IRetailMatchWriter answers an IResult (ASP.NET).
 Matching/RetailMatchWriter.cs
+# Reason: The class calls IRetailMatchWriter, which answers an IResult; the interface and plan half already live in the Application module.
 Matching/ShowChildRematcher.cs
+# Reason: TryBindActor takes an HttpContext.
 Matching/TvPairingReviewTokenService.cs
-Networking/GatewayDiscoveryService.cs
-Networking/LocalDiscoveryHostedService.cs
-Networking/NatPmpRouterPortMapper.cs
+# Reason: Classify takes an HttpContext (remote address of the request).
 Networking/NetworkConnectionClassifier.cs
-Networking/NetworkConnectivityAbstractions.cs
-Networking/NetworkDiagnosticsService.cs
-Networking/NetworkEnvironmentService.cs
-Networking/NetworkRuntimeState.cs
-Networking/NetworkServiceContracts.cs
-Networking/NetworkStatusService.cs
-Networking/NetworkTopologyService.cs
-Networking/OutsideSignInHistory.cs
-Networking/PcpRouterPortMapper.cs
-Networking/RemoteAddressProbe.cs
-Networking/RemoteCheckService.cs
-Networking/RemoteConnectivityMonitor.cs
-Networking/RemoteFixService.cs
-Networking/RemoteSignInReadiness.cs
-Networking/RouterPortMappingCoordinator.cs
-Networking/RouterProtocolTransports.cs
-Networking/ServerIdentityService.cs
-Networking/SystemCommandRunner.cs
-Networking/TailscaleRemoteConnectivityProvider.cs
-Networking/UpnpRouterPortMapper.cs
+# Reason: Needs PlayerCatalogueScope (shell, IHttpContextAccessor): waits on the who-is-asking seam.
 Playback/BookmarkSetService.cs
+# Reason: ASP.NET Data Protection (Microsoft.AspNetCore.DataProtection).
 Playback/CastAccessGrantService.cs
+# Reason: Needs the shell's CatalogueResourceAuthorizationService.
 Playback/CastAssetAuthorizer.cs
+# Reason: Needs PlaybackCapabilitiesService.
 Playback/CastSessionService.cs
+# Reason: Needs PlayerCatalogueScope (shell, IHttpContextAccessor): waits on the who-is-asking seam.
 Playback/CompanionSessionService.cs
+# Reason: Needs PlayerCatalogueScope (shell, IHttpContextAccessor): waits on the who-is-asking seam.
 Playback/EditorBookmarkOverviewService.cs
+# Reason: Needs PlayerCatalogueScope (shell, IHttpContextAccessor): waits on the who-is-asking seam.
 Playback/EditorBookmarksService.cs
+# Reason: ASP.NET Data Protection (Microsoft.AspNetCore.DataProtection).
 Playback/HlsAccessGrantService.cs
+# Reason: Needs PlayerCatalogueScope (shell, IHttpContextAccessor): waits on the who-is-asking seam.
 Playback/PageBookmarkSetService.cs
+# Reason: IHttpContextAccessor, IRequestAuthorityResolver and ClaimsPrincipal.
 Playback/PlaybackCapabilitiesService.cs
+# Reason: Takes IHttpContextAccessor and PlayerCatalogueScope.
 Playback/PlaybackTelemetryLifecycleService.cs
+# Reason: Needs PlayerCatalogueScope (shell, IHttpContextAccessor): waits on the who-is-asking seam.
 Playback/PlayerService.cs
+# Reason: Needs PlayerCatalogueScope (shell, IHttpContextAccessor): waits on the who-is-asking seam.
 Playback/ReaderBookmarkSetService.cs
-Plugins/AiFeatures/AiFeaturePlugins.cs
-Plugins/AiFeatures/PluginVibeVocabularySource.cs
+# Reason: Names the Fandom lore plugin project; the Application module may not reference a leaf plugin.
 Plugins/ApplicationServices/FandomLoreDiscoveryOperation.cs
+# Reason: Reads ShippedProviderFiles and the shell assembly's embedded shipped provider files.
 Plugins/Files/ShippedPluginFiles.cs
+# Reason: Names the Fandom lore plugin project; the Application module may not reference a leaf plugin.
 Plugins/PluginUniverseLoreService.cs
+# Reason: Calls the shell's TuvimaHttpClientRegistration (Microsoft.Extensions.Http.Resilience).
 Plugins/Sources/LiveMetadataProviders.cs
+# Reason: Takes Serilog.ILogger (Program.cs calls it) and reads the shell assembly's embedded provider files; no Serilog package for the Application module.
 Plugins/Sources/ShippedProviderFiles.cs
+# Reason: HttpContext and the shell's IRequestAuthorityResolver.
 ReadServices/ActiveProfileResolver.cs
+# Reason: IHttpContextAccessor.
 ReadServices/CharacterCreditSpoilerFilter.cs
+# Reason: The class needs PlaybackCapabilitiesService; its interface and record already live in the Application module.
 ReadServices/CompanionChapterSource.cs
+# Reason: IHttpContextAccessor.
 ReadServices/PersonCreditReadService.cs
+# Reason: IHttpContextAccessor and IRequestAuthorityResolver.
 ReadServices/UniversalSearchReadService.cs
+# Reason: The interface takes an HttpContext.
 Reading/IReaderNextIssueService.cs
+# Reason: HttpContext and the shell's catalogue authorization.
 Reading/ReaderNextIssueService.cs
+# Reason: Microsoft.AspNetCore.Mvc, IStatusCodeHttpResult and the IResult of the retail-match writer.
 Review/ReviewChoiceApplier.cs
+# Reason: Answers an IResult (Api.Http).
 Security/RecentSignInGuard.cs
+# Reason: Answers an IResult and extends RouteHandlerBuilder (ASP.NET).
 Security/SecureAccountGate.cs
+# Reason: Microsoft.AspNetCore.Identity and the shell's AuthenticationProviderConfigurationService.
 Security/UsableAdministratorService.cs
-Settings/AuthSettingsMapper.cs
+# Reason: Needs SecureAccountGate (IResult) and the shell's AuthenticationProviderConfigurationService and AuthenticationPolicyMutationGate.
 Settings/AuthSettingsService.cs
-Settings/ExternalAuthProviderRules.cs
-Settings/ImportFolderApplier.cs
-Settings/ImportFolderValidation.cs
-Settings/LibraryConfigurationValidation.cs
-Settings/LibrarySettingsReadService.cs
-Settings/LibrarySettingsWriteService.cs
-Settings/MediaTypeSettingsService.cs
-Settings/OrganizationTemplateService.cs
-Settings/PathProbeService.cs
-Settings/PipelineFlowEditor.cs
-Settings/PipelineSettingsService.cs
-Settings/ProviderEndpointPinning.cs
-Settings/ProviderIconService.cs
-Settings/ProviderSampleService.cs
-Settings/ProviderSettingsService.cs
-Settings/ProviderStatusMapper.cs
-Settings/ServerGeneralSettingsService.cs
-Settings/SettingsOutcome.cs
-Settings/SetupMediaLocationValidationService.cs
-Settings/WriteBackSettingsService.cs
-SetupPreflightService.cs
+# Reason: Needs LiveUpdateSender and ApplicationEventProjectionPublisher (SignalR).
 SignalREventPublisher.cs
-Tools/IToolRequirementsService.cs
-Tools/ToolAutoInstaller.cs
-Tools/ToolDownloadRuntime.cs
-Tools/ToolInstallerService.cs
-Tools/ToolLocationService.cs
-Tools/ToolRequirementsService.cs
-Tools/ToolRequirementsStartupService.cs
-Tools/ToolRuntimeProbe.cs
+# Reason: Needs PluginUniverseLoreService (Fandom plugin project).
 UniverseEnrichmentService.cs
+# Reason: Uses Serilog.Events; the Application module has no Serilog reference.
 Vault/VaultLogLineFilter.cs
+# Reason: The class HttpViewRequestProfileContext takes IHttpContextAccessor; its interface half already lives in the Application module.
 View/IViewRequestProfileContext.cs
+# Reason: Needs the shell's internal CatalogueResourceAuthorizationService.
+WatchTogether/CatalogueWatchTogetherTitleAccess.cs
+# Reason: SignalR hub context (IHubContext<Intercom>) and the live-connection registry.
+WatchTogether/WatchTogetherLiveChannel.cs
+# Reason: Needs ApplicationWebhookService (Data Protection).
 Webhooks/ApplicationWebhookDispatcher.cs
+# Reason: ASP.NET Data Protection (protects the signing secret).
 Webhooks/ApplicationWebhookService.cs
+# Reason: Needs ApplicationWebhookService (Data Protection).
 Webhooks/ApplicationWebhookTestSender.cs

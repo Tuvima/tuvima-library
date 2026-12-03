@@ -402,6 +402,53 @@ public sealed class KeptFixesBackupTests : IDisposable
         Assert.DoesNotContain(afterReturn.KeptFixes, fix => fix.Fingerprint == Hash('a'));
     }
 
+    [Fact]
+    public async Task DeferredFixes_AreListedWithTheOneTriedLongestAgoFirst_SoNoFixIsStarved()
+    {
+        var source = NewStore();
+        var target = NewStore();
+        var seeded = SeedOneOfEachFix(source);
+        new BackupRestoreRepository(target.Database).Import(
+            new PersonalStateBackupRepository(source.Database).Export(BackupScope.WholeLibrary), "backup.zip", null, null, RestoredAt);
+        target.AddMovie("Match", qid: null, hash: seeded.MatchHash);
+        target.AddMovie("Series", qid: null, hash: seeded.SeriesHash);
+        var repository = new KeptFixRepository(target.Database);
+        await repository.MarkDeferredAsync(seeded.MatchHash, KeptFixKind.Match);
+        await repository.MarkDeferredAsync(seeded.SeriesHash, KeptFixKind.SeriesPlacement);
+        Assert.Equal([KeptFixKind.Match, KeptFixKind.SeriesPlacement], (await repository.ListDeferredAsync()).Select(d => d.Fix.Kind).ToArray());
+
+        await repository.NoteTryAsync(seeded.MatchHash, KeptFixKind.Match, settled: false); // tried: it goes to the back of the line
+
+        Assert.Equal([KeptFixKind.SeriesPlacement, KeptFixKind.Match], (await repository.ListDeferredAsync()).Select(d => d.Fix.Kind).ToArray());
+        Assert.Equal(0, await repository.NoteTryAsync(seeded.MatchHash, KeptFixKind.Match, settled: false));
+        Assert.Equal(1, await repository.NoteTryAsync(seeded.MatchHash, KeptFixKind.Match, settled: true));
+    }
+
+    [Fact]
+    public async Task IdentitySettled_IsFalseUntilTheFileHasAJobAndEveryJobAnywhereHasFinished()
+    {
+        var store = NewStore();
+        var file = store.AddMovie("Film", qid: null, hash: Hash('a'));
+        var other = store.AddMovie("Other", qid: null, hash: Hash('b'));
+        var asset = GuidSql.FromDb(file.Asset);
+        var repository = new KeptFixRepository(store.Database);
+        var justNow = DateTimeOffset.UtcNow;
+
+        Assert.False(await repository.IsFileIdentitySettledAsync(asset, justNow)); // no job yet: it is about to be created
+        Assert.True(await repository.IsFileIdentitySettledAsync(asset, justNow.AddMinutes(-11))); // a file that never got one is let go
+
+        store.Run("INSERT INTO identity_jobs (id, entity_id, entity_type, media_type, state) VALUES (@id, @asset, 'MediaAsset', 'Movies', 'Hydrating')", new { id = GuidSql.ToBlob(Guid.NewGuid()), asset = file.Asset });
+        Assert.False(await repository.IsFileIdentitySettledAsync(asset, justNow));
+        store.Run("UPDATE identity_jobs SET state = 'Ready' WHERE entity_id = @asset", new { asset = file.Asset });
+        Assert.True(await repository.IsFileIdentitySettledAsync(asset, justNow));
+        Assert.True(await repository.IsLibraryIdentitySettledAsync());
+
+        // Another file's job still running: this file is settled, but the Library is not (what a fix names may come from that file's hydration).
+        store.Run("INSERT INTO identity_jobs (id, entity_id, entity_type, media_type, state) VALUES (@id, @asset, 'MediaAsset', 'Movies', 'Queued')", new { id = GuidSql.ToBlob(Guid.NewGuid()), asset = other.Asset });
+        Assert.True(await repository.IsFileIdentitySettledAsync(asset, justNow));
+        Assert.False(await repository.IsLibraryIdentitySettledAsync());
+    }
+
     // ---------------------------------------------------------------------------------------------------------
     // Seeds and helpers
     // ---------------------------------------------------------------------------------------------------------

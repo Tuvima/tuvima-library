@@ -19,5 +19,6 @@ One short record per major decision: what, why, when, and when to revisit. New d
 | [0013](0013-four-kinds-of-plugin.md) | Plugins come in four kinds, and nothing runs until it is approved | 2026-10-21 | Accepted |
 | [0014](0014-one-scheduled-list-for-every-file-write.md) | Every write into a file goes through one scheduled list | 2026-10-22 | Accepted |
 | [0015](0015-profiles-hold-the-person.md) | Profiles hold the person and their access; a user is a sign-in | 2026-10-23 | Accepted |
+| [0016](0016-cloud-backup-keeps-the-key-not-the-passphrase.md) | The Tuvima Cloud backup keeps a key made from the passphrase, never the passphrase | 2026-12-03 | Accepted |
 
 Also see the published [hybrid asset storage decision](../../../docs/architecture/storage-policy-adr.md).

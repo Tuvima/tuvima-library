@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Networking;
+using MediaEngine.Application.Networking;
 using MediaEngine.Application.TuvimaId;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;

@@ -379,6 +379,104 @@ public sealed class BackupRecoveryPanelTests : AsyncBunitContext
         Assert.Equal(sentence, cut.Find("[data-testid='setup-restore-error']").TextContent.Trim());
     }
 
+    [Fact]
+    public void TheBackupCard_SaysHowManyFixesTheNextBackupHolds_InOneShortLine()
+    {
+        _state = new BackupStateDto(0, 90, 0, null, KeptFixes: 12);
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.Equal("Includes 12 fixes you made.", cut.Find("[data-testid='backup-includes-fixes']").TextContent));
+    }
+
+    [Fact]
+    public void TheBackupCard_SaysOneFixInTheSingular()
+    {
+        _state = new BackupStateDto(0, 90, 0, null, KeptFixes: 1);
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.Equal("Includes 1 fix you made.", cut.Find("[data-testid='backup-includes-fixes']").TextContent));
+    }
+
+    [Fact]
+    public void TheBackupCard_ShowsNoFixLine_WhenThereAreNoFixes()
+    {
+        _state = new BackupStateDto(0, 90, 0, null, KeptFixes: 0);
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid='backup-note']")));
+        Assert.Empty(cut.FindAll("[data-testid='backup-includes-fixes']"));
+    }
+
+    [Fact]
+    public void TheRestoreSummary_SaysHowManyFixesWerePutBack_HowManyWentToNeedsReview_AndHowManyStillWaitForTheirFile()
+    {
+        _state = new BackupStateDto(0, 90, 0, Restore(attached: 0, DateTimeOffset.UtcNow.AddHours(-1)) with { FixesApplied = 5, FixesSentToReview = 2, FixesWaiting = 3 });
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.Equal("5 fixes you made were put back.", cut.Find("[data-testid='restore-fixes-applied']").TextContent));
+        Assert.Equal("2 fixes could not be put back, so their files are in Needs Review.", cut.Find("[data-testid='restore-fixes-review']").TextContent);
+        Assert.Equal("3 fixes are waiting for their files.", cut.Find("[data-testid='restore-fixes-waiting']").TextContent);
+    }
+
+    [Fact]
+    public void TheRestoreSummary_SaysOneFixInTheSingular_AndOmitsLinesWithNothingToSay()
+    {
+        _state = new BackupStateDto(0, 90, 0, Restore(attached: 0, DateTimeOffset.UtcNow.AddHours(-1)) with { FixesApplied = 1, FixesSentToReview = 1 });
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.Equal("1 fix you made was put back.", cut.Find("[data-testid='restore-fixes-applied']").TextContent));
+        Assert.Equal("1 fix could not be put back, so its file is in Needs Review.", cut.Find("[data-testid='restore-fixes-review']").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid='restore-fixes-waiting']"));
+        Assert.Empty(cut.FindAll("[data-testid='restore-rebuilding']"));
+        Assert.Empty(cut.FindAll("[data-testid='restore-folders-offline']"));
+        Assert.Empty(cut.FindAll("[data-testid='restore-differences']"));
+    }
+
+    [Fact]
+    public void WhileTheLibraryRebuildsFromItsFolders_TheSummaryNamesTheRebuildAndWhatARescanCannotGiveBack()
+    {
+        _state = new BackupStateDto(0, 90, 0, Restore(attached: 0, DateTimeOffset.UtcNow.AddDays(-30)) with { RebuildingFromFolders = true, FoldersScanning = 2 });
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            "Your Library is rebuilding from your folders and can take a while.",
+            cut.Find("[data-testid='restore-rebuilding']").TextContent));
+        Assert.Equal(
+            "Covers you uploaded yourself and the Recently added order may look different until the rescan finishes.",
+            cut.Find("[data-testid='restore-differences']").TextContent);
+    }
+
+    [Fact]
+    public void FoldersThatAreStillOffline_AreCountedInTheSummary_AndKeepItInViewAfterAWeek()
+    {
+        _state = new BackupStateDto(0, 90, 0, Restore(attached: 0, DateTimeOffset.UtcNow.AddDays(-30)) with { FoldersOffline = 2 });
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            "2 of your folders could not be found, so they stay offline until they are back.",
+            cut.Find("[data-testid='restore-folders-offline']").TextContent));
+        Assert.NotEmpty(cut.FindAll("[data-testid='restore-differences']"));
+    }
+
+    [Fact]
+    public void OnceTheRescanHasFinished_TheKnownDifferencesLineIsGone()
+    {
+        _state = new BackupStateDto(0, 90, 0, Restore(attached: 12, DateTimeOffset.UtcNow.AddHours(-1)) with { FixesApplied = 1 });
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid='restore-fixes-applied']")));
+        Assert.Empty(cut.FindAll("[data-testid='restore-differences']"));
+        Assert.Empty(cut.FindAll("[data-testid='restore-rebuilding']"));
+    }
+
     private static LatestRestoreDto Restore(int attached, DateTimeOffset restoredAt) =>
         new(restoredAt, Archive.FileName, attached + 3, attached, 0, 0);
 
