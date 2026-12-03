@@ -1,6 +1,6 @@
 # Spec: Sign in to Library with Tuvima ID (and the premium tier behind it)
 
-> **Status:** In progress · **Version:** 3 · **Last updated:** 2026-12-02 · **Related docs:** [Access, identity and remote access review](../plans/access-identity-remote-access-review-2026-10-08.md) (section 7) · User-auth plan decisions D8, D19, D20 · [Backup and restore](backup-and-restore.md) (Q4) · public Tuvima ID and Tuvima Social pages on docs.tuvima.com
+> **Status:** Built, awaiting your Local checks (WP1 to WP6; WP7 later) · **Version:** 3 · **Last updated:** 2026-12-02 · **Related docs:** [Access, identity and remote access review](../plans/access-identity-remote-access-review-2026-10-08.md) (section 7) · User-auth plan decisions D8, D19, D20 · [Backup and restore](backup-and-restore.md) (Q4) · public Tuvima ID and Tuvima Social pages on docs.tuvima.com
 
 Locked by Shy 2026-11-20. Questions 190 to 199 answered. Proposed items P1 to P5 are confirmed by the lock.
 
