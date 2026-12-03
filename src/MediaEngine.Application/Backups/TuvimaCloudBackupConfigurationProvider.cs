@@ -76,5 +76,7 @@ public sealed class TuvimaCloudBackupConfigurationProvider
         && value.MaxBackupBytes > 0
         && value.MaxAccountBytes >= value.MaxBackupBytes
         && value.EveryDays is >= 1 and <= 365
-        && value.RetryAfterHours is >= 1 and <= 24 * 30;
+        && value.RetryAfterHours is >= 1 and <= 24 * 30
+        && value.RestoreRetryBaseSeconds is >= 1 and <= 3600
+        && value.RestoreRetryMaxSeconds >= value.RestoreRetryBaseSeconds && value.RestoreRetryMaxSeconds <= 24 * 3600;
 }

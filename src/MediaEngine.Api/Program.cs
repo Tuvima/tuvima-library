@@ -536,7 +536,8 @@ builder.Services.AddSingleton<IPendingRestoreImportService>(sp => new PendingRes
     sp.GetRequiredService<IBackupPortableValueCodec>(),
     configDirectory,
     sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<ILogger<PendingRestoreImportService>>()));
+    sp.GetRequiredService<ILogger<PendingRestoreImportService>>(),
+    sp.GetRequiredService<ICloudRestoredServerKey>()));
 builder.Services.AddSingleton(sp => new SystemResourcesService(
     sp.GetRequiredService<ResourceMonitorService>(),
     sp.GetRequiredService<IOptions<IngestionOptions>>(),

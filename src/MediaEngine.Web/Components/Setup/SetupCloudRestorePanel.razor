@@ -1,0 +1,276 @@
+@namespace MediaEngine.Web.Components.Setup
+@implements IDisposable
+@using System.Globalization
+@using MediaEngine.Contracts.Setup
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@* Restore from Tuvima Cloud at setup (spec tuvima-cloud-backup D7 to D9, CB-WP3): sign in with the person's own Tuvima ID, pick one of up to five backups
+   (date and size only), type the passphrase. An opened backup goes to the same first look and confirmation as an uploaded one (SetupWelcomeStage).
+   A person without a plan or a backup, or when Tuvima Cloud cannot be reached, is told plainly and offered the local way. One column on a phone. *@
+<div class="setup-stage-content setup-cloud-restore" data-testid="setup-cloud-restore">
+    <div class="setup-stage__heading">
+        <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.CloudQueue" />
+        <div><h2 id="setup-stage-title">@L["SetupCloudRestore_Title"]</h2><p>@L["SetupRestore_RebuiltNote"]</p></div>
+    </div>
+
+    @switch (_stage)
+    {
+        case Stage.SignIn:
+            <p class="setup-cloud-restore__lead">@L["SetupCloudRestore_SignInLead"]</p>
+            @if (_problem is not null)
+            {
+                <AppAlert Tone="AppUiTone.Warning" data-testid="setup-cloud-sign-in-problem">@_problem</AppAlert>
+            }
+            <div class="setup-cloud-restore__actions">
+                <AppButton Label="@L["SetupCloudRestore_SignIn"].Value" StartIcon="@AppMaterialIcons.Outlined.Lock" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Loading="@_busy" OnClick="SignInAsync" data-testid="setup-cloud-sign-in" />
+            </div>
+            break;
+
+        case Stage.Waiting:
+            @if (_prompt?.Address is { } address)
+            {
+                <p class="setup-cloud-restore__lead" data-testid="setup-cloud-approve">@(_prompt.Code is { } code ? L["SetupCloudRestore_ApproveCode", code] : L["SetupCloudRestore_SignInLead"])</p>
+                <div class="setup-cloud-restore__actions">
+                    <AppButton Label="@L["SetupCloudRestore_OpenTuvimaId"].Value" Href="@address" Target="_blank" data-testid="setup-cloud-open-tuvima-id" />
+                </div>
+            }
+            <div class="setup-cloud-restore__waiting" role="status" data-testid="setup-cloud-waiting"><AppSpinner Size="AppSize.Small" /><span>@L["SetupCloudRestore_WaitingForSignIn"]</span></div>
+            break;
+
+        case Stage.Loading:
+            <div class="setup-cloud-restore__waiting" role="status"><AppSpinner Size="AppSize.Small" /></div>
+            break;
+
+        case Stage.Pick when _list is { State: SetupCloudBackupListStates.Ready } list:
+            <h3 class="setup-cloud-restore__heading">@L["SetupCloudRestore_PickABackup"]</h3>
+            <div class="setup-cloud-restore__backups" role="radiogroup" aria-label="@L["SetupCloudRestore_PickABackup"].Value" data-testid="setup-cloud-backups">
+                @foreach (var backup in list.Backups)
+                {
+                    var name = backup.Name;
+                    <AppChoiceRow Title="@Line(backup)" Compact="true" Selected="@(_selected == name)" Disabled="@_busy" OnClick="@(() => Select(name))" />
+                }
+            </div>
+            <div class="setup-cloud-restore__passphrase">
+                <AppTextField Label="@L["SetupCloudRestore_Passphrase"].Value" Value="@_passphrase" ValueChanged="@(value => { _passphrase = value ?? string.Empty; })"
+                              InputType="AppInputType.Password" HelpText="@L["SetupCloudRestore_PassphraseHelp"].Value" Disabled="@_busy" autocomplete="off" data-testid="setup-cloud-passphrase" />
+            </div>
+            @if (_problem is not null)
+            {
+                <AppAlert Tone="AppUiTone.Error" data-testid="setup-cloud-problem">@_problem@if (_waitSeconds > 0) { <text> @L["SetupCloudRestore_TryAgainIn", _waitSeconds]</text> }</AppAlert>
+            }
+            <div class="setup-cloud-restore__actions">
+                <AppButton Label="@L["SetupCloudRestore_OpenBackup"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Loading="@_busy"
+                           Disabled="@(_busy || _waitSeconds > 0 || _selected is null || _passphrase.Length == 0)" OnClick="OpenAsync" data-testid="setup-cloud-open" />
+            </div>
+            break;
+
+        default:
+            <AppAlert Tone="AppUiTone.Info" data-testid="setup-cloud-unavailable">@_unavailable</AppAlert>
+            <div class="setup-cloud-restore__actions">
+                <AppButton Label="@L["SetupCloudRestore_UseLocal"].Value" StartIcon="@AppMaterialIcons.Outlined.Folder" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="UseLocal" data-testid="setup-cloud-use-local" />
+            </div>
+            break;
+    }
+
+    <SetupStageFooter Back="Back" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string SetupSession { get; set; } = string.Empty;
+
+    /// <summary>The backup opened and was checked; the person now sees the first look and confirms the restore.</summary>
+    [Parameter] public EventCallback<SetupBackupInspectionDto> Opened { get; set; }
+
+    /// <summary>"Use a local backup instead".</summary>
+    [Parameter] public EventCallback UseLocal { get; set; }
+
+    [Parameter] public EventCallback Back { get; set; }
+
+    private enum Stage { SignIn, Waiting, Loading, Pick, Unavailable }
+
+    private static readonly TimeSpan SignInPoll = TimeSpan.FromSeconds(3);
+
+    private readonly CancellationTokenSource _closed = new();
+    private Stage _stage = Stage.SignIn;
+    private SetupCloudSignInDto? _prompt;
+    private SetupCloudBackupListDto? _list;
+    private string? _selected;
+    private string _passphrase = string.Empty;
+    private string? _problem;
+    private string? _unavailable;
+    private int _waitSeconds;
+    private bool _busy;
+
+    public void Dispose()
+    {
+        _passphrase = string.Empty;
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+
+    private string Line(SetupCloudBackupDto backup) =>
+        L["SetupCloudRestore_BackupLine", backup.CreatedAt.ToLocalTime().ToString("MMM d, yyyy · h:mm tt", CultureInfo.CurrentCulture), FormatBytes(backup.SizeBytes)].Value;
+
+    private static string FormatBytes(long bytes) =>
+        bytes >= 1024 * 1024
+            ? (bytes / (1024d * 1024d)).ToString("0.0", CultureInfo.CurrentCulture) + " MB"
+            : Math.Max(1, bytes / 1024).ToString(CultureInfo.CurrentCulture) + " KB";
+
+    private void Select(string name)
+    {
+        _selected = name;
+        _problem = null;
+    }
+
+    private void ShowUnavailable(string? message)
+    {
+        _unavailable = string.IsNullOrWhiteSpace(message) ? L["SetupCloudRestore_CantBeReached"].Value : message;
+        _stage = Stage.Unavailable;
+    }
+
+    private async Task SignInAsync()
+    {
+        _busy = true;
+        _problem = null;
+        try
+        {
+            _prompt = await ApiClient.BeginSetupCloudSignInAsync(SetupSession, _closed.Token);
+            if (_prompt is null)
+            {
+                ShowUnavailable(null);
+                return;
+            }
+
+            _stage = Stage.Waiting;
+            StateHasChanged();
+            await WaitForSignInAsync(_prompt.SignInId);
+        }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
+        {
+            // The person left this screen; nothing more to do.
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task WaitForSignInAsync(string signInId)
+    {
+        while (!_closed.IsCancellationRequested)
+        {
+            var status = await ApiClient.CheckSetupCloudSignInAsync(signInId, SetupSession, _closed.Token);
+            switch (status?.Status)
+            {
+                case SetupCloudSignInStatuses.SignedIn:
+                    await LoadBackupsAsync(signInId);
+                    return;
+                case SetupCloudSignInStatuses.Pending:
+                    await Task.Delay(SignInPoll, _closed.Token);
+                    break;
+                case SetupCloudSignInStatuses.Declined:
+                    BackToSignIn(L["SetupCloudRestore_SignInDeclined"].Value);
+                    return;
+                case SetupCloudSignInStatuses.Expired:
+                    BackToSignIn(L["SetupCloudRestore_SignInExpired"].Value);
+                    return;
+                default:
+                    ShowUnavailable(status?.Message);
+                    return;
+            }
+        }
+    }
+
+    private void BackToSignIn(string? message)
+    {
+        _problem = message;
+        _prompt = null;
+        _stage = Stage.SignIn;
+    }
+
+    private async Task LoadBackupsAsync(string signInId)
+    {
+        _stage = Stage.Loading;
+        StateHasChanged();
+        _list = await ApiClient.ListSetupCloudBackupsAsync(signInId, SetupSession, _closed.Token);
+        switch (_list?.State)
+        {
+            case SetupCloudBackupListStates.Ready:
+                _selected = _list.Backups.FirstOrDefault()?.Name;
+                _stage = Stage.Pick;
+                break;
+            case SetupCloudBackupListStates.SignInNeeded:
+                BackToSignIn(_list.Message);
+                break;
+            default:
+                ShowUnavailable(_list?.Message);
+                break;
+        }
+    }
+
+    private async Task OpenAsync()
+    {
+        if (_prompt is null || _selected is null || _passphrase.Length == 0 || _waitSeconds > 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        _problem = null;
+        try
+        {
+            var result = await ApiClient.OpenSetupCloudBackupAsync(_prompt.SignInId, _selected, _passphrase, SetupSession, _closed.Token);
+            switch (result?.Outcome)
+            {
+                case SetupCloudOpenOutcomes.Opened when result.Inspection is not null:
+                    _passphrase = string.Empty;
+                    await Opened.InvokeAsync(result.Inspection);
+                    break;
+                case SetupCloudOpenOutcomes.WrongPassphrase:
+                case SetupCloudOpenOutcomes.TooSoon:
+                    _problem = result.Message;
+                    _waitSeconds = result.RetryAfterSeconds;
+                    _ = CountDownAsync();
+                    break;
+                case SetupCloudOpenOutcomes.Refused:
+                    _problem = result.Message;
+                    break;
+                case SetupCloudOpenOutcomes.SignInNeeded:
+                    BackToSignIn(result.Message);
+                    break;
+                case null:
+                    ShowUnavailable(null);
+                    break;
+                default:
+                    ShowUnavailable(result.Message);
+                    break;
+            }
+        }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
+        {
+            // The person left this screen; nothing more to do.
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CountDownAsync()
+    {
+        try
+        {
+            while (_waitSeconds > 0)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), _closed.Token);
+                _waitSeconds--;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
+        {
+            // The person left this screen; the wait no longer matters.
+        }
+    }
+}

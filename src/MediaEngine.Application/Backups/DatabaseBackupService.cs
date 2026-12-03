@@ -18,6 +18,12 @@ namespace MediaEngine.Application.Backups;
 public sealed class DatabaseBackupService
 {
     private const long MaxSetupUploadBytes = 2L * 1024 * 1024 * 1024;
+    private const string UploadFilePrefix = "tuvima-backup-upload-";
+
+    /// <summary>The start of the name of a plain copy of a backup opened from Tuvima Cloud while it waits to be confirmed. It starts with <c>tuvima-backup-</c> so the restore accepts it.</summary>
+    private const string CloudFilePrefix = "tuvima-backup-cloud-";
+
+    private const string CloudBackupOriginalName = "tuvima-cloud-backup.zip";
     private readonly PersonalStateBackupRepository _export;
     private readonly string _configDirectory;
     private readonly string _backupDirectory;
@@ -203,11 +209,32 @@ public sealed class DatabaseBackupService
             throw new InvalidDataException("Library backups must be ZIP archives.");
         }
 
+        return await StageAndInspectAsync(upload, originalFileName, UploadFilePrefix, onboarding, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Checks and stages a backup that was just opened from Tuvima Cloud (CB-WP3), exactly as an uploaded one is, so the same confirmation restores it.
+    /// The file is a plain archive that may hold the server's key (D5), so it is kept only until the restore is confirmed (and an earlier one that was
+    /// never confirmed is removed first).
+    /// </summary>
+    public Task<SetupBackupInspectionDto> InspectOpenedCloudBackupAsync(Stream opened, OnboardingRepository onboarding, CancellationToken ct)
+    {
+        RemoveUnconfirmedCloudCopies();
+        return StageAndInspectAsync(opened, CloudBackupOriginalName, CloudFilePrefix, onboarding, ct);
+    }
+
+    private async Task<SetupBackupInspectionDto> StageAndInspectAsync(
+        Stream upload,
+        string originalFileName,
+        string filePrefix,
+        OnboardingRepository onboarding,
+        CancellationToken ct)
+    {
         Directory.CreateDirectory(_backupDirectory);
         var operationId = Guid.NewGuid();
         var archivePath = Path.Combine(
             _backupDirectory,
-            $"tuvima-backup-upload-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{operationId:N}.zip");
+            $"{filePrefix}{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{operationId:N}.zip");
         try
         {
             await using (var destination = new FileStream(
@@ -289,7 +316,40 @@ public sealed class DatabaseBackupService
         var fileName = Path.GetFileName(operation.ArchivePath);
         var result = ScheduleRestore(fileName, keysPin);
         onboarding.MarkRestoreScheduled(operationId);
+
+        // The restore now works from its own staged copy. A copy opened from Tuvima Cloud may hold the server's key in plain, so it goes at once.
+        if (fileName.StartsWith(CloudFilePrefix, StringComparison.Ordinal))
+        {
+            RemoveCloudCopy(operation.ArchivePath);
+        }
+
         return result;
+    }
+
+    private void RemoveUnconfirmedCloudCopies()
+    {
+        if (!Directory.Exists(_backupDirectory))
+        {
+            return;
+        }
+
+        foreach (var path in Directory.EnumerateFiles(_backupDirectory, CloudFilePrefix + "*.zip", SearchOption.TopDirectoryOnly))
+        {
+            RemoveCloudCopy(path);
+        }
+    }
+
+    private static void RemoveCloudCopy(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A copy that cannot be removed now (another program holds it) is only disk space; the next cloud restore removes it again.
+            System.Diagnostics.Trace.TraceWarning($"A temporary copy of a cloud backup could not be removed ({ex.GetType().Name}).");
+        }
     }
 
     private static SetupBackupInspectionDto InspectArchive(Guid operationId, string archivePath, string originalFileName)

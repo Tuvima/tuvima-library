@@ -37,9 +37,17 @@
     @if (ShowRestore)
     {
         <div class="setup-restore">
-            <h3>@L["SetupWelcomeStage_RestoreABackupFile"]</h3>
-            <p>@L["SetupWelcomeStage_ChooseALibraryBackupZIP"]</p>
-            <InputFile OnChange="UploadBackup" accept=".zip,application/zip" class="setup-file-input" />
+            @if (FromCloud)
+            {
+                @* A backup opened from Tuvima Cloud (spec tuvima-cloud-backup CB-WP3) is already chosen: only the first look and the confirmation are shown, as for a file. *@
+                <h3 data-testid="setup-restore-from-cloud">@L["SetupWelcomeStage_RestoringFromTuvimaCloud"]</h3>
+            }
+            else
+            {
+                <h3>@L["SetupWelcomeStage_RestoreABackupFile"]</h3>
+                <p>@L["SetupWelcomeStage_ChooseALibraryBackupZIP"]</p>
+                <InputFile OnChange="UploadBackup" accept=".zip,application/zip" class="setup-file-input" />
+            }
             @if (!string.IsNullOrWhiteSpace(BackupError))
             {
                 <AppAlert Tone="AppUiTone.Error" data-testid="setup-restore-error">@BackupError</AppAlert>
@@ -87,6 +95,8 @@
     /// <summary>The Engine's one sentence when it refused the chosen file (an older layout, a damaged file); shown as it is.</summary>
     [Parameter] public string? BackupError { get; set; }
     [Parameter] public bool ShowRestore { get; set; }
+    /// <summary>True when <see cref="Backup"/> was opened from Tuvima Cloud: the file chooser is not drawn, because the backup is already chosen.</summary>
+    [Parameter] public bool FromCloud { get; set; }
     [Parameter] public EventCallback CancelRestore { get; set; }
     [Parameter] public EventCallback<InputFileChangeEventArgs> UploadBackup { get; set; }
     [Parameter] public EventCallback ConfirmRestore { get; set; }

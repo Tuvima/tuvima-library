@@ -31,7 +31,9 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
     private readonly TimeProvider _clock;
     private readonly ILogger<PendingRestoreImportService> _logger;
     private readonly Action<string> _removeStagedFolder;
+    private readonly ICloudRestoredServerKey _serverKey;
 
+    /// <param name="serverKey">Where the server's key goes when the restored backup carries one (a Tuvima Cloud backup, spec tuvima-cloud-backup D5).</param>
     /// <param name="removeStagedFolder">A test seam: removes the staged folder after a committed import. Defaults to deleting it.</param>
     public PendingRestoreImportService(
         BackupRestoreRepository restore,
@@ -39,9 +41,11 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
         string configDirectory,
         TimeProvider clock,
         ILogger<PendingRestoreImportService> logger,
+        ICloudRestoredServerKey serverKey,
         Action<string>? removeStagedFolder = null)
     {
         _removeStagedFolder = removeStagedFolder ?? (folder => Directory.Delete(folder, recursive: true));
+        _serverKey = serverKey;
         _restore = restore;
         _codec = codec;
         _configDirectory = Path.GetFullPath(configDirectory);
@@ -83,7 +87,14 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
             return PendingRestoreImportOutcome.Failed;
         }
 
-        // The import is committed. Clearing up is its own step: failing to remove the staged copy does not undo the restore.
+        // The import is committed. A Tuvima Cloud backup also carries the server's key: it is put in place now, and only when this start did the import
+        // (an import that committed before an earlier stop must not bring the old key back after it was rotated).
+        if (result is not null)
+        {
+            InstallServerKey(marker.StagedArchive);
+        }
+
+        // Clearing up is its own step: failing to remove the staged copy does not undo the restore.
         CleanUp(marker, markerPath);
         if (result is null)
         {
@@ -114,6 +125,53 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
         var createdAt = RestoreArchiveValidator.ReadCreatedAt(archive);
         return _restore.Import(export, marker.BackupFileName, createdAt, _codec, _clock.GetUtcNow(), ct, marker.RestoreId == Guid.Empty ? null : marker.RestoreId);
     }
+
+    /// <summary>
+    /// Puts the server key a Tuvima Cloud backup carries (<see cref="TuvimaCloudBackupService.ServerKeyEntryName"/>) in place, which also queues its rotation
+    /// (CB-WP4). A key that cannot be kept never undoes the restore: the server then has to be linked again, as after any restore without keys.
+    /// </summary>
+    private void InstallServerKey(string stagedArchive)
+    {
+        byte[]? key = null;
+        try
+        {
+            using var archive = ZipFile.OpenRead(stagedArchive);
+            var entry = archive.GetEntry(TuvimaCloudBackupService.ServerKeyEntryName);
+            if (entry is null)
+            {
+                return;
+            }
+
+            if (entry.Length is 0 or > MaxServerKeyBytes)
+            {
+                _logger.LogWarning("The restored backup's server key is not a usable size; the server has to be linked again.");
+                return;
+            }
+
+            key = new byte[(int)entry.Length];
+            using (var stream = entry.Open())
+            {
+                stream.ReadExactly(key);
+            }
+
+            _serverKey.InstallRestoredKey(key);
+            _logger.LogInformation("The server's Tuvima ID key from the backup was put in place; it is replaced by a new one as soon as Tuvima ID can be asked.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            // The restore stands; only the key is missing. The kind of error only, never anything from the key.
+            _logger.LogError("The server's Tuvima ID key from the backup could not be put in place ({Type}); the server has to be linked again.", ex.GetType().Name);
+        }
+        finally
+        {
+            if (key is not null)
+            {
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
+            }
+        }
+    }
+
+    private const int MaxServerKeyBytes = 4096;
 
     private void CleanUp(PendingRestoreImport marker, string markerPath)
     {

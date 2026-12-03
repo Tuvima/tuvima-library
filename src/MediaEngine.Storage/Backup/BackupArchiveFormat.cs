@@ -37,6 +37,12 @@ public static class BackupArchiveFormat
     /// </summary>
     public const string FixesEntry = "data/fixes.json";
 
+    /// <summary>
+    /// The folder of entries only a Tuvima Cloud backup carries (the server's Tuvima ID key, spec tuvima-cloud-backup D5). The data reader skips it when
+    /// reading a backup to restore; the Engine's restore reads the entries itself.
+    /// </summary>
+    public const string CloudEntryFolder = "cloud/";
+
     /// <summary>The counts and the kind of backup.</summary>
     public const string ContentsEntry = "data/contents.json";
 
@@ -156,6 +162,8 @@ public static class BackupArchiveFormat
                     && (string.Equals(name, "manifest.json", StringComparison.Ordinal)
                         // The optional sealed keys entry (Encrypted keys EK2) is read by the Engine, not by the data reader.
                         || string.Equals(name, "keys.sealed", StringComparison.Ordinal)
+                        // The cloud backup's own entries (the server's key, spec tuvima-cloud-backup D5): read by the Engine's restore, not by the data reader.
+                        || name.StartsWith(CloudEntryFolder, StringComparison.Ordinal)
                         || name.StartsWith("config/", StringComparison.Ordinal)))
                 {
                     continue;

@@ -33,7 +33,17 @@ internal static class BackupTestKit
 
     public static PendingRestoreImportService Importer(
         DatabaseConnection database, string config, IBackupPortableValueCodec? codec = null, ILogger<PendingRestoreImportService>? logger = null, Action<string>? removeStagedFolder = null) =>
-        new(new BackupRestoreRepository(database), codec ?? Codec(), config, TimeProvider.System, logger ?? NullLogger<PendingRestoreImportService>.Instance, removeStagedFolder);
+        new(new BackupRestoreRepository(database), codec ?? Codec(), config, TimeProvider.System, logger ?? NullLogger<PendingRestoreImportService>.Instance, new NoRestoredServerKey(), removeStagedFolder);
+
+    /// <summary>The server key a restored cloud backup brings back goes nowhere (a plain backup carries none).</summary>
+    public sealed class NoRestoredServerKey : ICloudRestoredServerKey
+    {
+        public void InstallRestoredKey(byte[] privateKeyPkcs8)
+        {
+        }
+
+        public Task<TimeSpan?> RotatePendingAsync(CancellationToken ct) => Task.FromResult<TimeSpan?>(null);
+    }
 
     /// <summary>Keeps what is logged, so a test can say what a log line named and what it left out.</summary>
     public sealed class ListLogger<T> : ILogger<T>
