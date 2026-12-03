@@ -1944,6 +1944,26 @@ public sealed class CollectionRepository : ICollectionRepository
         return Task.FromResult(collection is null ? null : NormalizeCollection(collection));
     }
 
+    /// <summary>
+    /// True for a work (alias <c>w</c>) none of whose files, and not the work itself, still has an identity job that has not
+    /// reached a finishing state. Identification places such a work in its real Series or shelf, so the start-up repair pass
+    /// leaves it alone: after an Engine restart in the middle of ingestion it would otherwise file the work under a temporary
+    /// group that identification later empties. The finishing states are the same ones <see cref="IngestionAvailability"/> uses.
+    /// </summary>
+    private const string NoUnfinishedIdentityJobPredicate = """
+        NOT EXISTS (
+            SELECT 1
+            FROM identity_jobs backfill_ij
+            WHERE backfill_ij.state NOT IN ('Ready', 'ReadyWithoutUniverse', 'Failed', 'RetailNoMatch', 'QidNoMatch', 'QidNeedsReview')
+              AND (backfill_ij.entity_id = w.id
+                   OR backfill_ij.entity_id IN (
+                       SELECT backfill_a.id
+                       FROM editions backfill_e
+                       INNER JOIN media_assets backfill_a ON backfill_a.edition_id = backfill_e.id
+                       WHERE backfill_e.work_id = w.id))
+        )
+        """;
+
     /// <inheritdoc/>
     public Task<int> CountCollectionBackfillCandidatesAsync(CancellationToken ct = default)
     {
@@ -1963,7 +1983,8 @@ public sealed class CollectionRepository : ICollectionRepository
               AND COALESCE(w.work_kind, '') <> 'parent'
               AND ma.status = 'Normal'
               AND COALESCE(ma.is_orphaned, 0) = 0
-              AND {visibleAssetPredicate};
+              AND {visibleAssetPredicate}
+              AND {NoUnfinishedIdentityJobPredicate};
             """);
         return Task.FromResult(count);
     }
@@ -1997,6 +2018,7 @@ public sealed class CollectionRepository : ICollectionRepository
               AND ma.status = 'Normal'
               AND COALESCE(ma.is_orphaned, 0) = 0
               AND {visibleAssetPredicate}
+              AND {NoUnfinishedIdentityJobPredicate}
               {cursorPredicate}
             GROUP BY w.id
             ORDER BY hex(w.id)
