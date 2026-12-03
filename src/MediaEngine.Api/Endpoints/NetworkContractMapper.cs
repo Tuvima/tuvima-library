@@ -26,6 +26,8 @@ internal static class NetworkContractMapper
             AutomaticRouterConfiguration = settings.Remote.AutomaticRouterConfiguration,
             ExternalPort = settings.Remote.ExternalPort,
             TlsTerminationPort = settings.Remote.TlsTerminationPort,
+            BuiltInHttps = settings.Remote.BuiltInHttps,
+            HttpsPort = settings.Remote.HttpsPort,
             PublicHostname = settings.Remote.PublicHostname,
             ProxyPort = settings.Remote.ProxyPort,
             TrustedProxies = [.. settings.Remote.TrustedProxies],
@@ -69,6 +71,8 @@ internal static class NetworkContractMapper
             AutomaticRouterConfiguration = dto.Remote.AutomaticRouterConfiguration,
             ExternalPort = dto.Remote.ExternalPort,
             TlsTerminationPort = dto.Remote.TlsTerminationPort,
+            BuiltInHttps = dto.Remote.BuiltInHttps,
+            HttpsPort = dto.Remote.HttpsPort,
             PublicHostname = NormalizeOptional(dto.Remote.PublicHostname),
             ProxyPort = dto.Remote.ProxyPort,
             TrustedProxies = dto.Remote.TrustedProxies
