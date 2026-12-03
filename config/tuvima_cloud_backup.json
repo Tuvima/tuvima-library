@@ -1,0 +1,11 @@
+{
+  "_comment": "Cloud backup (a Trove feature, off until the owner turns it on). 'store' is 'none' until the account service's storage exists: every attempt then says the cloud can't be reached right now. 'stand_in_folder' keeps sealed backups in a folder on this computer for testing only, and 'stand_in_plan_features' lists the plan features a test setup grants (put 'cloud_backup' there to try it). The limits are the account service's proposed ones and are enforced there; the Library checks them first. Edit and save: no rebuild or restart needed.",
+  "store": "none",
+  "stand_in_folder": "",
+  "stand_in_plan_features": [],
+  "keep_last": 5,
+  "max_backup_bytes": 10485760,
+  "max_account_bytes": 52428800,
+  "every_days": 7,
+  "retry_after_hours": 24
+}

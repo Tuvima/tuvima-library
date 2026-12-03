@@ -1418,6 +1418,43 @@ MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.SaveBackupDestinatio
   Secret: System.String | nullability=nullable | accessors=get,set
   ConfirmedHost: System.String | nullability=nullable | accessors=get,set
 
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.SetTuvimaCloudBackupEnabledRequest
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.SetTuvimaCloudPassphraseRequest
+  Passphrase: System.String | nullability=not-null | accessors=get,set
+  UnderstandsNoRecovery: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudBackupEntryDto
+  CreatedAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  SizeBytes: System.Int64 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudBackupStatusResponse
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  PlanAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  PassphraseState: System.String | nullability=not-null | accessors=get,set
+  State: System.String | nullability=not-null | accessors=get,set
+  StateLabel: System.String | nullability=not-null | accessors=get,set
+  LastBackupAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  LastBackupSizeBytes: System.Int64? | nullability=nullable | accessors=get,set
+  NextBackupAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  Reachable: System.Boolean | nullability=not-null | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+  KeepLast: System.Int32 | nullability=not-null | accessors=get,set
+  MaxBackupBytes: System.Int64 | nullability=not-null | accessors=get,set
+  MaxAccountBytes: System.Int64 | nullability=not-null | accessors=get,set
+  Backups: System.Collections.Generic.List<MediaEngine.Contracts.Backups.TuvimaCloudBackupEntryDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudPassphraseStates
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudPassphraseStrengthRequest
+  Passphrase: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudPassphraseStrengthResponse
+  Level: System.String | nullability=not-null | accessors=get,set
+  Hint: System.String | nullability=not-null | accessors=get,set
+  MeetsMinimum: System.Boolean | nullability=not-null | accessors=get,set
+
 MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.UpdateBackupSettingsRequest
   Schedule: MediaEngine.Contracts.Backups.BackupScheduleDto | nullability=nullable | accessors=get,set
   KeepLast: System.Int32? | nullability=nullable | accessors=get,set
