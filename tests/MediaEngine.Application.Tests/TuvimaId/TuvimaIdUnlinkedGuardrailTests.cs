@@ -77,12 +77,36 @@ public sealed class TuvimaIdUnlinkedGuardrailTests
         using var world = new TuvimaIdWorld(spy);
 
         Assert.Equal(0, spy.Count);
-        var source = string.Join(
-            "\n",
-            SourceTree.CsFiles(SourceTree.Src("MediaEngine.Application", "TuvimaId")).Select(file => SourceTree.WithoutCommentsAndQuotedText(File.ReadAllText(file.FullPath))));
+
+        // The one background loop (ID-WP5) lives in its own file and nothing else in the folder may start work on its own. It is a loop over
+        // RunDueWorkAsync, which makes no call while the server is unlinked (see the tests above and TuvimaIdSyncScheduleTests).
+        var files = SourceTree.CsFiles(SourceTree.Src("MediaEngine.Application", "TuvimaId")).ToList();
+        var others = files.Where(file => !file.FullPath.EndsWith("TuvimaIdSyncHostedService.cs", StringComparison.Ordinal));
+        var source = string.Join("\n", others.Select(file => SourceTree.WithoutCommentsAndQuotedText(File.ReadAllText(file.FullPath))));
         Assert.False(
             Regex.IsMatch(source, @"\b(IHostedService|BackgroundService|ExecuteAsync|IHostedLifecycleService|PeriodicTimer|System\.Threading\.Timer)\b"),
-            "The Tuvima ID code starts no background work of its own: nothing is sent unless an administrator acts or a later, linked-only packet asks.");
+            "Only TuvimaIdSyncHostedService starts background work in the Tuvima ID code: nothing is sent unless an administrator acts or that loop finds the server linked.");
+
+        var loop = SourceTree.WithoutCommentsAndQuotedText(File.ReadAllText(files.Single(file => file.FullPath.EndsWith("TuvimaIdSyncHostedService.cs", StringComparison.Ordinal)).FullPath));
+        Assert.Contains("RunDueWorkAsync", loop, StringComparison.Ordinal);
+        Assert.DoesNotContain("HttpClient", loop, StringComparison.Ordinal);
+        Assert.DoesNotContain("IHttpClientFactory", loop, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheSyncDoesNothing_WhileUnlinked_EvenWhenATuvimaIdSignInIsAnnounced()
+    {
+        var spy = new SpyHandler();
+        using var world = new TuvimaIdWorld(spy);
+
+        var beforeLinking = await world.Sync.RunDueWorkAsync();
+        world.Sync.RequestChangesCheck();
+        var afterRequest = await world.Sync.RunDueWorkAsync();
+        var plan = await world.Plan.GetAsync();
+
+        Assert.False(beforeLinking.Linked || afterRequest.Linked);
+        Assert.Equal(TuvimaIdPlanState.NotLinked, plan.State);
+        Assert.Equal(0, spy.Count);
     }
 
     [Fact]

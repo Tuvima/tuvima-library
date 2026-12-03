@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1351 registrations
+# 1359 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -628,15 +628,20 @@ Singleton MediaEngine.Application.Tools.ToolInstallPlatform -> instance of Media
 Singleton MediaEngine.Application.Tools.ToolLocationService -> MediaEngine.Application.Tools.ToolLocationService
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdDiscovery -> MediaEngine.Application.TuvimaId.TuvimaIdDiscovery
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdLinkService -> MediaEngine.Application.TuvimaId.TuvimaIdLinkService
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdPlan -> MediaEngine.Application.TuvimaId.TuvimaIdPlanService
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdReturnAddressService -> MediaEngine.Application.TuvimaId.TuvimaIdReturnAddressService
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdReturnAddressSource -> MediaEngine.Api.Security.TuvimaIdReturnAddressSource
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdServerClient -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdServerKeys -> MediaEngine.Application.TuvimaId.TuvimaIdServerKeys
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdSignInService -> MediaEngine.Application.TuvimaId.TuvimaIdSignInService
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdSync -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider -> MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions -> instance of MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLocalLink -> MediaEngine.Application.TuvimaId.TuvimaIdLocalLink
+Singleton MediaEngine.Application.TuvimaId.TuvimaIdPlanProofKeySource -> MediaEngine.Application.TuvimaId.TuvimaIdPlanProofKeySource
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdServerClient -> MediaEngine.Application.TuvimaId.TuvimaIdServerClient
+Singleton MediaEngine.Application.TuvimaId.TuvimaIdSyncOptions -> instance of MediaEngine.Application.TuvimaId.TuvimaIdSyncOptions
+Singleton MediaEngine.Application.TuvimaId.TuvimaIdSyncService -> MediaEngine.Application.TuvimaId.TuvimaIdSyncService
 Singleton MediaEngine.Application.Unmatched.ItemLookupStateService -> MediaEngine.Application.Unmatched.ItemLookupStateService
 Singleton MediaEngine.Application.Unmatched.UnmatchedAssetService -> MediaEngine.Application.Unmatched.UnmatchedAssetService
 Singleton MediaEngine.Application.Unmatched.UnmatchedCountService -> MediaEngine.Application.Unmatched.UnmatchedCountService
@@ -885,6 +890,8 @@ Singleton MediaEngine.Domain.Contracts.ITextTrackRepository -> MediaEngine.Stora
 Singleton MediaEngine.Domain.Contracts.IToolWaitingWorkCounter -> MediaEngine.Ingestion.Services.MediaInspectionWaitingWorkCounter
 Singleton MediaEngine.Domain.Contracts.ITransactionJournal -> MediaEngine.Storage.TransactionJournal
 Singleton MediaEngine.Domain.Contracts.ITuvimaIdLinkRepository -> MediaEngine.Storage.TuvimaIdLinkRepository
+Singleton MediaEngine.Domain.Contracts.ITuvimaIdPeopleRepository -> MediaEngine.Storage.TuvimaIdPeopleRepository
+Singleton MediaEngine.Domain.Contracts.ITuvimaIdSyncRepository -> MediaEngine.Storage.TuvimaIdSyncRepository
 Singleton MediaEngine.Domain.Contracts.ITvEpisodeCreditRepository -> MediaEngine.Storage.TvEpisodeCreditRepository
 Singleton MediaEngine.Domain.Contracts.ITvEpisodeCrosswalk -> MediaEngine.Providers.Services.TvEpisodeCrosswalk
 Singleton MediaEngine.Domain.Contracts.ITvReassignmentRepository -> MediaEngine.Storage.TvReassignmentRepository
@@ -1317,6 +1324,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.TuvimaId.TuvimaIdSyncHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Faces.FaceModelDownloadService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Tools.ToolRequirementsStartupService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Notifications.NotificationDispatchWorker
