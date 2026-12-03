@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace MediaEngine.Api.Services.Backups;
+namespace MediaEngine.Application.Backups;
 
 public enum CloudBackupPassphraseLevel
 {

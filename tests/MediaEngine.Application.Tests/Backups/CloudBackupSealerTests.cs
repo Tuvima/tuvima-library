@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using MediaEngine.Api.Services.Backups;
+using MediaEngine.Application.Backups;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace MediaEngine.Api.Tests;
+namespace MediaEngine.Application.Tests;
 
 public sealed class CloudBackupSealerTests
 {
@@ -344,7 +344,7 @@ public sealed class CloudBackupSealerTests
     public void SealerIsRegisteredWithTheBackupServices()
     {
         var services = new ServiceCollection();
-        MediaEngine.Api.DependencyInjection.TuvimaBackupServiceCollectionExtensions.AddTuvimaBackupDestinations(services);
+        MediaEngine.Application.DependencyInjection.TuvimaBackupAreaServiceCollectionExtensions.AddTuvimaBackupAreaServices(services);
 
         Assert.Contains(services, d => d.ServiceType == typeof(ICloudBackupSealer) && d.ImplementationType == typeof(CloudBackupSealer));
     }

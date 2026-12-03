@@ -60,7 +60,6 @@ Singleton MediaEngine.Api.Services.Backups.BackupSettingsManager -> MediaEngine.
 Singleton MediaEngine.Api.Services.Backups.ConfiguredBackupDestinations -> MediaEngine.Api.Services.Backups.ConfiguredBackupDestinations
 Singleton MediaEngine.Api.Services.Backups.IBackupDestination -> MediaEngine.Api.Services.Backups.LocalFolderBackupDestination
 Singleton MediaEngine.Api.Services.Backups.IBackupHttp -> MediaEngine.Api.Services.Backups.BackupHttp
-Singleton MediaEngine.Api.Services.Backups.ICloudBackupSealer -> MediaEngine.Api.Services.Backups.CloudBackupSealer
 Singleton MediaEngine.Api.Services.Backups.IPendingRestoreImportService -> factory in the composition root
 Scoped    MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService -> MediaEngine.Api.Services.BatchEdit.LibraryBatchEditAccessService
 Singleton MediaEngine.Api.Services.CollectionBackfillService -> MediaEngine.Api.Services.CollectionBackfillService
@@ -216,6 +215,7 @@ Singleton MediaEngine.Application.Approvals.ApprovalService -> MediaEngine.Appli
 Singleton MediaEngine.Application.Artwork.ArtworkAssetService -> MediaEngine.Application.Artwork.ArtworkAssetService
 Singleton MediaEngine.Application.Artwork.ArtworkRenditionQueue -> MediaEngine.Application.Artwork.ArtworkRenditionQueue
 Singleton MediaEngine.Application.Artwork.IArtworkRenditionService -> MediaEngine.Application.Artwork.ArtworkRenditionService
+Singleton MediaEngine.Application.Backups.ICloudBackupSealer -> MediaEngine.Application.Backups.CloudBackupSealer
 Singleton MediaEngine.Application.BatchEdit.ILibraryBatchEditService -> MediaEngine.Application.BatchEdit.LibraryBatchEditService
 Singleton MediaEngine.Application.Canonical.CanonicalCandidateBuilder -> MediaEngine.Application.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Application.Collections.AlbumTrackManifestService -> MediaEngine.Application.Collections.AlbumTrackManifestService
