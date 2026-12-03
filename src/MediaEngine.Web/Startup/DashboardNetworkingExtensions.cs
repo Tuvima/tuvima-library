@@ -1,9 +1,9 @@
 using MediaEngine.Contracts.Startup;
+using MediaEngine.Domain.Services.ServerCertificates;
 using MediaEngine.Web.Services.Configuration;
 using MediaEngine.Web.Services.Integration;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
-using MediaEngine.Domain.Services.ServerCertificates;
 
 namespace MediaEngine.Web.Startup;
 
