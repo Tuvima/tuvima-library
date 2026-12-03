@@ -1,6 +1,6 @@
 # Tuvima ID and Tuvima Social for self-hosted apps: contract for Tuvima Library (v1)
 
-> **Status:** v1, 2026-12-02. Consolidates contract v0 (2026-11-20) and reply v1.2 (2026-12-01); this file replaces both for Library. Section numbers 0 to 13 are the same as in v0, so citations such as 3.3, 7, 8, 9.2 and 9.3.3 still point to the same topic. Section 0a (how it stays safe) and section 14 (chat) are new.
+> **Status:** v1, 2026-12-02; updated 2026-12-03 for Tuvima ID wave 2 (email invitations, item 26 of the log). Consolidates contract v0 (2026-11-20) and reply v1.2 (2026-12-01); this file replaces both for Library. Section numbers 0 to 13 are the same as in v0, so citations such as 3.3, 7, 8, 9.2 and 9.3.3 still point to the same topic. Section 0a (how it stays safe) and section 14 (chat) are new.
 >
 > **How to read the tags.** Each section starts with a one-line tag saying whether Tuvima ID has built it. "Built (Tuvima ID wave 1)" means it is merged and was checked against the code. "Planned" means the contract is settled but the Tuvima side does not exist yet, so build against a fake.
 >
@@ -38,7 +38,7 @@
 | Wave | What | Status |
 |---|---|---|
 | 1 | Tuvima ID: linking, sign-in, plan proof, changes feed | Built, merged |
-| 2 | Tuvima ID: email invitations | Planned |
+| 2 | Tuvima ID: email invitations | Built, merged |
 | 3 | Tuvima Social: server spaces and rooms. Library chat can be tested at home from here. | Planned, draft |
 | 4 | Tuvima ID: `tuvima.app` addresses | Planned, needs a spend yes |
 | 5 | Tuvima ID: doorbell and introductions. Away sign-in works from here. | Planned, needs a spend yes |
@@ -179,7 +179,7 @@ The owner can also unlink or rename on Tuvima ID's **Your servers** page. A rena
 
 ## 4. Signing people in
 
-*Built (Tuvima ID wave 1), except the invitation parameter and claim in 4.1, which arrive with wave 2.*
+*Built (Tuvima ID wave 1); the invitation parameter and claim built in wave 2.*
 
 Standard authorization code flow with PKCE, with the request **pushed** and **signed** by the server.
 
@@ -197,7 +197,7 @@ A linked server **must** use a pushed authorization request (PAR, RFC 9126): `PO
 | `state`, `nonce` | required |
 | `tuvima_email_check` | optional: the email Library holds for the profile being linked (at most 254 characters). Only honoured inside the pushed request. |
 | `tuvima_profile_name` | optional: the Library profile name, 1 to 40 characters. Only honoured inside the pushed request. This is the person's server persona: Tuvima ID shows it in their Connected apps list under this server and puts it back in the `name` claim. |
-| `tuvima_invite` | *Planned: wave 2.* Optional, the `ref` of an email invitation (section 7.2). |
+| `tuvima_invite` | Optional, the `ref` of an email invitation (section 7.2). Only honoured inside the pushed request. |
 | `prompt` | optional `login` to force a fresh sign-in; `none` gets `consent_required` for a person who has not signed in to this server before |
 
 ### 4.2 The ID token
@@ -209,9 +209,9 @@ A linked server **must** use a pushed authorization request (PAR, RFC 9126): `PO
 | `name` | the last `tuvima_profile_name` the server sent for this person, if any |
 | `tuvima_email_match` | present only when `tuvima_email_check` was sent: `true` only when it equals the account's **verified** Tuvima ID email (case and spaces ignored), otherwise `false`. Missing when the check limit was reached or the check could not run: treat missing as "ask locally". |
 | `tuvima_mfa` | `true` when this sign-in used two-step (passkey or authenticator). Grant admin only when present (ADR-0423). |
-| `tuvima_invite` | *Planned: wave 2.* Present only when `tuvima_invite` was sent and the signed-in account's verified email matches that invitation. |
+| `tuvima_invite` | Present only when `tuvima_invite` was sent, the invitation is this server's and still open, and the signed-in account's verified email matches it. The invitation is used up when the server collects its code, so a second sign-in with the same ref gets no claim. |
 
-There is never an `email` claim. Tuvima ID never sends its own email to the server. Limit: 5 email checks per person per server per day, so a server cannot use the check to test other people's emails. Tuvima ID does not keep the email it was sent.
+There is never an `email` claim. Tuvima ID never sends its own email to the server. Limit: 5 email checks per person per server per day, so a server cannot use the check to test other people's emails. An invitation check (`tuvima_invite`) uses one of the same 5; over the limit the claim is simply missing. Tuvima ID does not keep the email it was sent.
 
 ### 4.3 How a Tuvima ID gets linked to a Library profile
 
@@ -231,7 +231,7 @@ The first time a person signs in to a server, Tuvima ID shows "Sign in to <serve
 
 1. First sign-in with a `sub` Library has not seen: create nothing unless the flow started from a valid Library invitation (D19) or the email check linked it to an existing profile (4.3). Without either, show "Ask the owner for an invitation."
 2. On `tuvima_email_match: true`, link automatically (Library Q7). On `false` or missing, ask for a one-time confirmation from the local sign-in.
-3. *Planned: wave 2.* Email-bound invitations (7.2) need `tuvima_invite` in the ID token matching the stored ref. If it is missing, show "This invitation was sent to a different email address. Sign in with that Tuvima ID, or ask the owner for a new invitation." Do not consume the invitation.
+3. Email-bound invitations (7.2) need `tuvima_invite` in the ID token matching the stored ref. If it is missing, show "This invitation was sent to a different email address. Sign in with that Tuvima ID, or ask the owner for a new invitation." Do not consume the invitation.
 4. Store `sub` against the local account in the existing external logins table, with `iss`. Do not show `sub` anywhere or put it in logs.
 5. A Tuvima ID sign-in grants admin only to a linked owner and only when `tuvima_mfa: true` is present. Admins still keep a local password or passkey (D5).
 6. After the callback Library issues its own session as for any sign-in. Library does not keep Tuvima tokens and does not get refresh tokens.
@@ -305,7 +305,7 @@ Header: `{"alg":"ES256","typ":"tuvima-plan+jwt","kid":"..."}`, keys from `tuvima
 
 ## 7. Invitations
 
-*7.1 needs nothing from Tuvima. 7.2 is Planned: wave 2.*
+*7.1 needs nothing from Tuvima. 7.2 is Built (Tuvima ID wave 2).*
 
 Library's own invitations (profiles, access, expiry, single use) stay the source of truth. Tuvima ID only helps deliver them.
 
@@ -315,7 +315,7 @@ Library's own invitations (profiles, access, expiry, single use) stay the source
 
 ### 7.2 By email
 
-*Planned: wave 2.*
+*Built (Tuvima ID wave 2). Real sending waits for Tuvima's live email set-up; in the local run the email is written to the log.*
 
 `POST api/servers/me/invitations`:
 
@@ -325,15 +325,19 @@ Library's own invitations (profiles, access, expiry, single use) stay the source
 
 - Always `202 {"ref":"inv_...","expiresAt":"..."}`, the same answer and timing whether or not that email has a Tuvima ID. Library must not try to infer anything from it.
 - Tuvima ID emails "<owner or 'The owner of Shy's Library'> invited you to Shy's Library" with a button to `{ID}invite/<ref>`. That page shows the server name and owner, lets the person sign in or create an account, then sends them to `https://<hostname><returnPath>?tuvima_invite=<ref>`. Library passes the ref on as the `tuvima_invite` sign-in parameter (4.1), and checks the `tuvima_invite` claim (4.2, 4.5 rule 3).
-- Expiry: at most 14 days. Tuvima ID deletes the email when the invite is used, cancelled or expired.
-- Limits: 20 a day and 100 open per server; one per email address per server per 30 days. Over the limit: `429 {"error":"invite_limit","retryAfter":...}`.
-- `DELETE api/servers/me/invitations/{ref}` cancels.
+- Expiry: at most 14 days; `expiresAt` is optional (default and maximum 14 days, a later date is cut to 14 days, anything under 10 minutes away is `400 bad_request`). Tuvima ID keeps the address only until the email has gone (normally about a minute), then only a keyed fingerprint that can't be turned back into it, for the limits below and the sign-in check. The fingerprint goes 30 days after the invitation was made, or when it expires if later.
+- `returnPath` must start with a single `/` and have no `#`, spaces or characters outside plain ASCII, at most 300 characters. Bad `email` or `returnPath`: `400 bad_request`.
+- The invitation page (`{ID}invite/<ref>`) tells a signed-in person whose verified email is a different address, and offers to sign out and switch. A used, cancelled or expired invitation, or one whose server can't sign people in, shows one "can't be used" page.
+- Limits: 20 in any 24 hours and 100 open per server; one per email address per server per 30 days, even if it was cancelled. Over the limit: `429 {"error":"invite_limit","retryAfter":<seconds>}`. Other errors as for every server call: `402 plan_required` (past grace), `403 suspended`, `403 app_unavailable`.
+- `DELETE api/servers/me/invitations/{ref}` cancels: `204`, also for an invitation already ended; `404 not_found` for a ref that isn't this server's.
 - Library should not store the email after the call returns. The Add person screen may show it masked (`s***@example.com`) next to the invitation.
 - Every email has "Don't send me invitations from this server" and "from any server" links; Library never learns who used them (the call still answers `202`).
 
 ## 8. Address, direct connection and certificate
 
 *Planned: wave 4 (needs spend approval). Until then the registration answer and `GET api/servers/me` show `"publicUrl": null` and `"mode": "off"`, and servers use their own return addresses (3.2).*
+
+**The address is automatic and hidden (ADR-0426).** Tuvima ID picks a random name per server under the app's part of tuvima.app (for example `k7x2m9q4tz.library.tuvima.app`); the owner never picks, sees or edits it, and it reaches people only inside invite links and QR codes. It is reserved at linking but has no address record until remote access is on and the outside check passes. Tuvima ID creates, updates and deletes one record per server automatically (60-second lifetime; IPv6 too once the outside check passes over it). Records are deleted when remote access is turned off, the plan pauses after grace, or the server is unlinked. The name is kept across switching remote access off and on and across renewal; a name released by unlinking is never reused.
 
 | Call | Use |
 |---|---|
@@ -441,7 +445,7 @@ JSON `{ "error": "<code>", ... }`.
 | `not_found` | 404 | For example `PUT people/{sub}` with an unknown `sub`. |
 | `cursor_expired` | 410 | Changes cursor too old (section 5). |
 | `unauthorized` | 401 | Bad, used or expired token. Get a new server token once, then stop. |
-| `invite_limit` | 429 | *Wave 2.* Invitation limits (7.2). |
+| `invite_limit` | 429 | Invitation limits (7.2). Has `retryAfter` in seconds. |
 | `connect_not_in_plan` | 403 | *Wave 5.* The server's plan lacks the connection helper. |
 | `chat_not_in_plan`, `room_limit` | 403, 429 | *Wave 3.* Chat calls (section 14). |
 
@@ -527,7 +531,7 @@ Sources: v0 means contract v0 (2026-11-20); reply means reply v1.2 (2026-12-01);
 11. Section 4: rewritten. PAR is required; parameters `tuvima_email_check` and `tuvima_profile_name` added; `name` claim is the server-sent profile name, not a person-chosen name; claims `tuvima_email_match` and `tuvima_mfa` added; first-sign-in consent page described; three ways of linking a profile added (4.3).
 12. 4.5: admin via Tuvima ID only with `tuvima_mfa: true`; first sign-in may be linked by a matching email; `prompt=none` gets `consent_required`.
 13. 4.6: refusal reasons now match the code (unlinked, suspended, app not live, plan paused, person removed); v0's "account is suspended" is dropped because the code has no such check, and closed accounts are reported through `account_closed`.
-14. `tuvima_invite` parameter and claim kept from v0 but tagged Planned: wave 2, because the reply and wave 1 do not include them.
+14. `tuvima_invite` parameter and claim kept from v0 but tagged Planned: wave 2, because the reply and wave 1 do not include them. (2026-12-03: built in wave 2.)
 15. Section 5: added `account_closed`, `email_match_changed`, `server_restored`, `more` and the `cursor_expired` error name; removed `name_changed` and `server_unlinked`; settle time (about 10 seconds) added.
 16. Section 6: example gets `jti`, `watch_chat` and `watch_plus`; `exp` is capped at `graceUntil`; `403 suspended` added; features and limits rules explained; Trove Bronze price, 3-server limit, no metering and "active" definition added (reply section 3). As built, any Trove level counts, which is wider than the reply's "Bronze".
 17. Section 7: Library's invitations no longer mention households; 7.2 tagged Planned: wave 2; example expiry date updated.
@@ -539,6 +543,7 @@ Sources: v0 means contract v0 (2026-11-20); reply means reply v1.2 (2026-12-01);
 23. Section 13: WP2 and WP4 updated (PAR, email matching); WP8 mentions the mandatory certificate check; WP9 Chat added.
 24. New section 14 "Chat through Tuvima Social" (reply sections 4 and 6), including kid seats, caps, moderation and the hidden space.
 25. Households: v0's household wording is gone; Tuvima ID has no households and Library's D21 wording should change (reply section 6).
+26. 2026-12-03, Tuvima ID wave 2 built: section 7.2 and the invitation rows of 4.1, 4.2, 4.5 and 11 now Built. Added: optional `expiresAt` and its bounds, `returnPath` rules, what is kept and for how long, the 24-hour window for the daily limit, cancelled invitations still count for the 30-day rule, cancel answers, the invitation page's wrong-address notice, that the invitation is used up when the server collects its code, and that an invitation check uses one of the 5 daily email checks.
 
 ## Plain English summary
 
