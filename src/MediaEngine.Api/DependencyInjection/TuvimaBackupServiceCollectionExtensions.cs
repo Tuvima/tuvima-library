@@ -1,5 +1,6 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Backups;
+using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Storage.Backup;
 using MediaEngine.Storage.Contracts;
@@ -22,8 +23,7 @@ public static class TuvimaBackupServiceCollectionExtensions
         services.AddSingleton<IKeptFixRepository, KeptFixRepository>();
         services.AddHostedService<WaitingStateReattachHostedService>();
 
-        // Tuvima Cloud backups are sealed with the owner's passphrase on this computer before they leave (the one exception to D15).
-        services.AddSingleton<ICloudBackupSealer, CloudBackupSealer>();
+        services.AddTuvimaBackupAreaServices();
 
         services.AddSingleton<BackupSettingsAccessor>();
         services.AddSingleton<IBackupDestination, LocalFolderBackupDestination>();
