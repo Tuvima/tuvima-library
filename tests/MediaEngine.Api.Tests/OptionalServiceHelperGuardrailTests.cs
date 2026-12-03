@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Ingestion;
 using MediaEngine.Providers.Workers;
 

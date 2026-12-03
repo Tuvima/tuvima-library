@@ -1,3 +1,5 @@
+using MediaEngine.Application.Setup;
+
 namespace MediaEngine.Api.Services.Networking;
 
 public sealed record NetworkTopologyProbe(

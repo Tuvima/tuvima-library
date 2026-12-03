@@ -12,23 +12,23 @@ namespace MediaEngine.Api.Tests;
 public sealed class ServicesBlueprintPinTests
 {
     [Theory]
-    [InlineData("MusicAlbumManifestHostedService.cs", "MusicAlbumManifestReadRepository.QueryCandidates(connection, BatchSize, blockedLibraryIds, ct)")]
-    [InlineData("MusicBrainzEnrichmentHostedService.cs", "MusicBrainzCandidateReadRepository.QueryCandidates(conn, BatchSize, blockedLibraryIds, ct)")]
-    [InlineData("MissingUniverseSweepService.cs", "MissingUniverseSweepReadRepository.QueryMissingWorks(conn, MaxItemsPerSweep)")]
-    [InlineData("MissingUniverseSweepService.cs", "MissingUniverseSweepReadRepository.QueryAssetIdForWork(conn, workId)")]
-    [InlineData("LibraryReconciliationService.cs", "LibraryReconciliationReadRepository.QueryVaultAssetIds(connection)")]
-    [InlineData("AssetExportService.cs", "AssetExportReadRepository.QueryWorkExportContext(conn, workId)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/MusicAlbumManifestHostedService.cs", "MusicAlbumManifestReadRepository.QueryCandidates(connection, BatchSize, blockedLibraryIds, ct)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/MusicBrainzEnrichmentHostedService.cs", "MusicBrainzCandidateReadRepository.QueryCandidates(conn, BatchSize, blockedLibraryIds, ct)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/MissingUniverseSweepService.cs", "MissingUniverseSweepReadRepository.QueryMissingWorks(conn, MaxItemsPerSweep)")]
+    [InlineData("../../MediaEngine.Application/Enrichment/MissingUniverseSweepService.cs", "MissingUniverseSweepReadRepository.QueryAssetIdForWork(conn, workId)")]
+    [InlineData("../../MediaEngine.Application/Pipeline/LibraryReconciliationService.cs", "LibraryReconciliationReadRepository.QueryVaultAssetIds(connection)")]
+    [InlineData("../../MediaEngine.Application/Upkeep/AssetExportService.cs", "AssetExportReadRepository.QueryWorkExportContext(conn, workId)")]
     public void TheServicesShells_HandTheMovedQueriesTheSameArguments_AsTheQueriesTheyReplaced(string file, string call)
     {
         Assert.Contains(call, Squash(Read(file)), StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("AssetExportService.cs")]
-    [InlineData("LibraryReconciliationService.cs")]
-    [InlineData("MissingUniverseSweepService.cs")]
-    [InlineData("MusicAlbumManifestHostedService.cs")]
-    [InlineData("MusicBrainzEnrichmentHostedService.cs")]
+    [InlineData("../../MediaEngine.Application/Upkeep/AssetExportService.cs")]
+    [InlineData("../../MediaEngine.Application/Pipeline/LibraryReconciliationService.cs")]
+    [InlineData("../../MediaEngine.Application/Enrichment/MissingUniverseSweepService.cs")]
+    [InlineData("../../MediaEngine.Application/Enrichment/MusicAlbumManifestHostedService.cs")]
+    [InlineData("../../MediaEngine.Application/Enrichment/MusicBrainzEnrichmentHostedService.cs")]
     public void TheServicesShells_HoldNoQueryText_AndDoNotUseDapperDirectly(string file)
     {
         var source = Read(file);
@@ -40,11 +40,11 @@ public sealed class ServicesBlueprintPinTests
     }
 
     [Theory]
-    [InlineData("AssetExportService.cs", 1)]
-    [InlineData("LibraryReconciliationService.cs", 1)]
-    [InlineData("MissingUniverseSweepService.cs", 2)]
-    [InlineData("MusicAlbumManifestHostedService.cs", 1)]
-    [InlineData("MusicBrainzEnrichmentHostedService.cs", 1)]
+    [InlineData("../../MediaEngine.Application/Upkeep/AssetExportService.cs", 1)]
+    [InlineData("../../MediaEngine.Application/Pipeline/LibraryReconciliationService.cs", 1)]
+    [InlineData("../../MediaEngine.Application/Enrichment/MissingUniverseSweepService.cs", 2)]
+    [InlineData("../../MediaEngine.Application/Enrichment/MusicAlbumManifestHostedService.cs", 1)]
+    [InlineData("../../MediaEngine.Application/Enrichment/MusicBrainzEnrichmentHostedService.cs", 1)]
     public void TheServicesShells_OpenTheSameNumberOfConnectionsAsBeforeTheMove(string file, int connections)
     {
         Assert.Equal(connections, Regex.Matches(Read(file), @"\.CreateConnection\(\)").Count);
@@ -53,8 +53,8 @@ public sealed class ServicesBlueprintPinTests
     [Fact]
     public void TheMusicShells_StillLeaveOutBlockedLibrariesBeforeTheyReadAndFilterTheTracksThemselves()
     {
-        var manifest = Squash(Read("MusicAlbumManifestHostedService.cs"));
-        var musicBrainz = Squash(Read("MusicBrainzEnrichmentHostedService.cs"));
+        var manifest = Squash(Read("../../MediaEngine.Application/Enrichment/MusicAlbumManifestHostedService.cs"));
+        var musicBrainz = Squash(Read("../../MediaEngine.Application/Enrichment/MusicBrainzEnrichmentHostedService.cs"));
 
         Assert.Contains("ct.ThrowIfCancellationRequested(); // Albums whose files sit in a library that never looks anything up", manifest, StringComparison.Ordinal);
         Assert.Contains("var blockedLibraryIds = lookupGuard?.GetBlockedLibraryIds().Select(id => id.ToLowerInvariant()).ToArray() ?? []; using var connection = db.CreateConnection();", manifest, StringComparison.Ordinal);
