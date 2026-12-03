@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using MediaEngine.Application.Backups;
 using MediaEngine.Contracts.Backups;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Contracts;

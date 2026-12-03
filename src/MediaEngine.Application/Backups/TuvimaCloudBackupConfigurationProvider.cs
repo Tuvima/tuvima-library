@@ -2,13 +2,13 @@ using System.Text.Json;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 
-namespace MediaEngine.Api.Services.Backups;
+namespace MediaEngine.Application.Backups;
 
 /// <summary>
 /// Supplies the Tuvima Cloud backup settings from <c>config/tuvima_cloud_backup.json</c>, re-read when the file changes. A missing or broken
 /// file falls back to the built-in values (store off, proposed limits), so a fresh install never reaches for storage that does not exist.
 /// </summary>
-internal sealed class TuvimaCloudBackupConfigurationProvider
+public sealed class TuvimaCloudBackupConfigurationProvider
 {
     private static readonly JsonSerializerOptions Json = new()
     {

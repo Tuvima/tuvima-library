@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Backups;
+using MediaEngine.Application.Backups;
 using MediaEngine.Contracts.Backups;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -64,7 +65,7 @@ public sealed class TuvimaCloudBackupTests : IDisposable
         _repository = new BackupDestinationRepository(_db);
         _settings = new BackupSettingsAccessor(_repository, _clock);
         _configuration = new TuvimaCloudBackupConfigurationProvider(() => _config);
-        var cloud = new TuvimaCloudBackupDestination(_sealer, _keys, _store, _plan, _serverKey, _configuration, _clock);
+        var cloud = new TuvimaCloudBackupDestination(new TuvimaCloudBackupService(_sealer, _keys, _store, _plan, _serverKey, _configuration, _clock));
         _orchestrator = new BackupOrchestrator(
             _backups, [new LocalFolderBackupDestination(_backups), _remote, cloud], new ConfiguredBackupDestinations(_settings, new ReversingSecretStore(), new BackupHttp()),
             _settings, _repository, _published, _clock, NullLogger<BackupOrchestrator>.Instance);
@@ -291,10 +292,10 @@ public sealed class TuvimaCloudBackupTests : IDisposable
 
         var run = await _orchestrator.RunAsync(CancellationToken.None, BackupRunTrigger.CloudOnly);
 
-        Assert.Equal(TuvimaCloudBackupDestination.NeedsPlanMessage, run.Destinations.Single().Message);
+        Assert.Equal(TuvimaCloudBackupService.NeedsPlanMessage, run.Destinations.Single().Message);
         Assert.Equal(0, _store.PutCalls);
-        Assert.Equal(TuvimaCloudBackupDestination.NeedsPlanMessage, await _manager.SetEnabledAsync(true, CancellationToken.None));
-        Assert.Equal(TuvimaCloudBackupDestination.NeedsPlanMessage, await _manager.SetPassphraseAsync(new SetTuvimaCloudPassphraseRequest { Passphrase = Passphrase, UnderstandsNoRecovery = true }, CancellationToken.None));
+        Assert.Equal(TuvimaCloudBackupService.NeedsPlanMessage, await _manager.SetEnabledAsync(true, CancellationToken.None));
+        Assert.Equal(TuvimaCloudBackupService.NeedsPlanMessage, await _manager.SetPassphraseAsync(new SetTuvimaCloudPassphraseRequest { Passphrase = Passphrase, UnderstandsNoRecovery = true }, CancellationToken.None));
         var status = await _manager.GetStatusAsync(CancellationToken.None);
         Assert.False(status.PlanAvailable);
         Assert.Equal("off", status.State);
@@ -385,17 +386,17 @@ public sealed class TuvimaCloudBackupTests : IDisposable
         var opened = _sealer.Open(new MemoryStream(_store.Blobs.Single().Value.Bytes), Passphrase);
         using (var cloudArchive = new ZipArchive(new MemoryStream(opened.Plain!)))
         {
-            var entry = Assert.IsType<ZipArchiveEntry>(cloudArchive.GetEntry(TuvimaCloudBackupDestination.ServerKeyEntryName));
+            var entry = Assert.IsType<ZipArchiveEntry>(cloudArchive.GetEntry(TuvimaCloudBackupService.ServerKeyEntryName));
             using var reader = new StreamReader(entry.Open());
             Assert.Equal("pretend-server-private-key", await reader.ReadToEndAsync());
         }
 
         using var plainArchive = new ZipArchive(new MemoryStream(_remote.Files.Single().Value));
-        Assert.Null(plainArchive.GetEntry(TuvimaCloudBackupDestination.ServerKeyEntryName));
+        Assert.Null(plainArchive.GetEntry(TuvimaCloudBackupService.ServerKeyEntryName));
         Assert.DoesNotContain(Directory.GetFiles(_backups.BackupDirectory), path =>
         {
             using var local = ZipFile.OpenRead(path);
-            return local.GetEntry(TuvimaCloudBackupDestination.ServerKeyEntryName) is not null;
+            return local.GetEntry(TuvimaCloudBackupService.ServerKeyEntryName) is not null;
         });
     }
 
@@ -408,7 +409,7 @@ public sealed class TuvimaCloudBackupTests : IDisposable
 
         var opened = _sealer.Open(new MemoryStream(_store.Blobs.Single().Value.Bytes), Passphrase);
         using var archive = new ZipArchive(new MemoryStream(opened.Plain!));
-        Assert.Null(archive.GetEntry(TuvimaCloudBackupDestination.ServerKeyEntryName));
+        Assert.Null(archive.GetEntry(TuvimaCloudBackupService.ServerKeyEntryName));
     }
 
     [Fact]
@@ -465,7 +466,7 @@ public sealed class TuvimaCloudBackupTests : IDisposable
     [Fact]
     public async Task WithTheStorageNotAvailableYet_EveryAttemptSaysItCannotBeReached()
     {
-        var store = new ConfiguredTuvimaCloudBackupStore(_configuration, _plan, _backups);
+        var store = new ConfiguredTuvimaCloudBackupStore(_configuration, _plan, () => _backups.BackupDirectory);
 
         var ex = await Assert.ThrowsAsync<TuvimaCloudException>(() => store.ListAsync(CancellationToken.None));
 

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-namespace MediaEngine.Api.Services.Backups;
+namespace MediaEngine.Application.Backups;
 
 /// <summary>
 /// The key a passphrase makes (CB-WP2): the salt and iteration count that go in the sealed header, and the two keys derived from the passphrase
@@ -9,7 +9,7 @@ namespace MediaEngine.Api.Services.Backups;
 /// this computer and never leaves it. Anyone holding it can open this chain of backups, so it is treated like the passphrase itself, and
 /// disposing it zeroes the keys.
 /// </summary>
-internal sealed class CloudBackupKey : IDisposable
+public sealed class CloudBackupKey : IDisposable
 {
     private const int SaltLength = 32;
     private const int KeyLength = 32;
@@ -17,7 +17,7 @@ internal sealed class CloudBackupKey : IDisposable
 
     private bool _disposed;
 
-    internal CloudBackupKey(byte[] salt, int iterations, byte[] encryptionKey, byte[] checkKey)
+    public CloudBackupKey(byte[] salt, int iterations, byte[] encryptionKey, byte[] checkKey)
     {
         Salt = salt;
         Iterations = iterations;
@@ -25,13 +25,13 @@ internal sealed class CloudBackupKey : IDisposable
         CheckKey = checkKey;
     }
 
-    internal byte[] Salt { get; }
+    public byte[] Salt { get; }
 
-    internal int Iterations { get; }
+    public int Iterations { get; }
 
-    internal byte[] EncryptionKey { get; }
+    public byte[] EncryptionKey { get; }
 
-    internal byte[] CheckKey { get; }
+    public byte[] CheckKey { get; }
 
     /// <summary>The key as text for the keys store. Never log it.</summary>
     public string Export()

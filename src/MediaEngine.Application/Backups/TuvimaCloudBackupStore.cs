@@ -1,10 +1,10 @@
-namespace MediaEngine.Api.Services.Backups;
+namespace MediaEngine.Application.Backups;
 
 /// <summary>One sealed backup held by Tuvima Cloud. Date and size only (spec tuvima-cloud-backup D8): Tuvima cannot see inside, so nothing else is listed.</summary>
-internal sealed record TuvimaCloudBackup(string Name, DateTimeOffset CreatedAt, long SizeBytes);
+public sealed record TuvimaCloudBackup(string Name, DateTimeOffset CreatedAt, long SizeBytes);
 
 /// <summary>Why Tuvima Cloud refused or could not do something. Each has a plain message for the person (<see cref="TuvimaCloudException.Message"/>).</summary>
-internal enum TuvimaCloudFailure
+public enum TuvimaCloudFailure
 {
     /// <summary>Tuvima could not be reached (offline, the service is down, or it is not available yet).</summary>
     Unreachable,
@@ -25,7 +25,7 @@ internal enum TuvimaCloudFailure
 }
 
 /// <summary>Tuvima Cloud could not do what it was asked. The message is plain words for the person and holds no secrets.</summary>
-internal sealed class TuvimaCloudException(TuvimaCloudFailure failure, string message, Exception? inner = null) : Exception(message, inner)
+public sealed class TuvimaCloudException(TuvimaCloudFailure failure, string message, Exception? inner = null) : Exception(message, inner)
 {
     public const string UnreachableMessage = "Tuvima Cloud can't be reached right now.";
 
@@ -41,7 +41,7 @@ internal sealed class TuvimaCloudException(TuvimaCloudFailure failure, string me
 /// per-account size limits, the plan check and the lapse rule itself; the Library checks the limits first so the person gets a plain message.
 /// Every method throws <see cref="TuvimaCloudException"/> for a refusal and nothing else for a normal failure.
 /// </summary>
-internal interface ITuvimaCloudBackupStore
+public interface ITuvimaCloudBackupStore
 {
     /// <summary>The account's backups, newest first.</summary>
     Task<IReadOnlyList<TuvimaCloudBackup>> ListAsync(CancellationToken ct);
@@ -58,7 +58,7 @@ internal interface ITuvimaCloudBackupStore
 }
 
 /// <summary>The plan features Library asks about. The names are the ones in the plan proof.</summary>
-internal static class TuvimaPlanFeatureNames
+public static class TuvimaPlanFeatureNames
 {
     public const string CloudBackup = "cloud_backup";
 }
@@ -68,7 +68,7 @@ internal static class TuvimaPlanFeatureNames
 /// (spec tuvima-id-sign-in); this is the narrow question the backup needs answered. Until that lands the only implementation is
 /// <see cref="StandInTuvimaPlanFeatures"/>.
 /// </summary>
-internal interface ITuvimaPlanFeatures
+public interface ITuvimaPlanFeatures
 {
     Task<bool> HasFeatureAsync(string feature, CancellationToken ct);
 }

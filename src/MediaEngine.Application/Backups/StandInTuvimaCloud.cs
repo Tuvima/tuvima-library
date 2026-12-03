@@ -1,6 +1,6 @@
 using MediaEngine.Domain.Configuration;
 
-namespace MediaEngine.Api.Services.Backups;
+namespace MediaEngine.Application.Backups;
 
 // STAND-INS (Tuvima Cloud backup, CB-WP2). Tuvima ID's storage service and the Engine's reading of the plan proof do not exist yet. Everything in
 // this file stands in for them behind ITuvimaCloudBackupStore and ITuvimaPlanFeatures, selected by config/tuvima_cloud_backup.json, so the destination,
@@ -8,7 +8,7 @@ namespace MediaEngine.Api.Services.Backups;
 // delete this file. By default (store "none") nothing here reaches anywhere: every attempt answers "Tuvima Cloud can't be reached right now."
 
 /// <summary>STAND-IN plan proof: grants exactly the features listed in <c>stand_in_plan_features</c> of the config. A normal install lists none.</summary>
-internal sealed class StandInTuvimaPlanFeatures(TuvimaCloudBackupConfigurationProvider configuration) : ITuvimaPlanFeatures
+public sealed class StandInTuvimaPlanFeatures(TuvimaCloudBackupConfigurationProvider configuration) : ITuvimaPlanFeatures
 {
     public Task<bool> HasFeatureAsync(string feature, CancellationToken ct) =>
         Task.FromResult(configuration.Current.StandInPlanFeatures.Contains(feature, StringComparer.Ordinal));
@@ -18,10 +18,10 @@ internal sealed class StandInTuvimaPlanFeatures(TuvimaCloudBackupConfigurationPr
 /// Chooses the store from the config each time it is used, so a changed file applies at once. <c>none</c> is the honest default until Tuvima ID's
 /// service exists.
 /// </summary>
-internal sealed class ConfiguredTuvimaCloudBackupStore(
+public sealed class ConfiguredTuvimaCloudBackupStore(
     TuvimaCloudBackupConfigurationProvider configuration,
     ITuvimaPlanFeatures plan,
-    DatabaseBackupService backups) : ITuvimaCloudBackupStore
+    Func<string> backupDirectory) : ITuvimaCloudBackupStore
 {
     private ITuvimaCloudBackupStore Pick()
     {
@@ -32,7 +32,7 @@ internal sealed class ConfiguredTuvimaCloudBackupStore(
         }
 
         var folder = string.IsNullOrWhiteSpace(current.StandInFolder)
-            ? Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(backups.BackupDirectory)) ?? backups.BackupDirectory, "tuvima-cloud-stand-in")
+            ? Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(backupDirectory())) ?? backupDirectory(), "tuvima-cloud-stand-in")
             : current.StandInFolder;
         return new StandInFolderTuvimaCloudBackupStore(folder, configuration, plan);
     }
@@ -51,7 +51,7 @@ internal sealed class ConfiguredTuvimaCloudBackupStore(
 /// STAND-IN storage: keeps the sealed blobs as files in a folder on this computer and enforces what Tuvima ID will enforce (plan feature, per-backup and
 /// per-account size, keep-last-N with the oldest replaced). For testing only; it is not stored by Tuvima and survives nothing.
 /// </summary>
-internal sealed class StandInFolderTuvimaCloudBackupStore(
+public sealed class StandInFolderTuvimaCloudBackupStore(
     string folder,
     TuvimaCloudBackupConfigurationProvider configuration,
     ITuvimaPlanFeatures plan) : ITuvimaCloudBackupStore
@@ -125,7 +125,7 @@ internal sealed class StandInFolderTuvimaCloudBackupStore(
     private List<TuvimaCloudBackup> Held() =>
         !Directory.Exists(folder)
             ? []
-            : [.. Directory.EnumerateFiles(folder, "*" + TuvimaCloudBackupDestination.Extension)
+            : [.. Directory.EnumerateFiles(folder, "*" + TuvimaCloudBackupService.Extension)
                 .Select(path => new FileInfo(path))
                 .Select(info => new TuvimaCloudBackup(info.Name, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero), info.Length))
                 .OrderByDescending(item => item.CreatedAt)
@@ -141,7 +141,7 @@ internal sealed class StandInFolderTuvimaCloudBackupStore(
 
     private static void RequireName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) || !name.EndsWith(TuvimaCloudBackupDestination.Extension, StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) || !name.EndsWith(TuvimaCloudBackupService.Extension, StringComparison.Ordinal))
         {
             throw new TuvimaCloudException(TuvimaCloudFailure.NotFound, "That backup was not found in Tuvima Cloud.");
         }
