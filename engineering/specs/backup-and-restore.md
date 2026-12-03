@@ -1,6 +1,6 @@
 # Spec: Backup and restore (settings and personal state)
 
-> **Status:** Locked (Version 10 added, Shy 2026-12-03; WP1 to WP6 of earlier versions are built, awaiting Local checks) · **Version:** 10 · **Last updated:** 2026-12-03 · **Related docs:** [Library access v3](library-access.md) · [Product overview](../product/overview.md) · [Videos spec](videos.md) D43, D46 (bookmark packs) · [Developer tools spec](developer-tools.md) D-P, WP25, WP26 (destinations, schedule, passphrase) · [Encrypted plugin keys](encrypted-plugin-keys.md) EK2 · [Delete groups](delete-groups.md) · [Safer deleting in View](safer-deleting-in-view.md)
+> **Status:** Locked (Version 11 added, Shy 2026-12-03: show and album fixes, fixes for files already in the Library; D27 to D32, WP12 to WP15; Version 10 added, Shy 2026-12-03; WP1 to WP6 of earlier versions are built, awaiting Local checks) · **Version:** 11 · **Last updated:** 2026-12-03 · **Related docs:** [Library access v3](library-access.md) · [Product overview](../product/overview.md) · [Videos spec](videos.md) D43, D46 (bookmark packs) · [Developer tools spec](developer-tools.md) D-P, WP25, WP26 (destinations, schedule, passphrase) · [Encrypted plugin keys](encrypted-plugin-keys.md) EK2 · [Delete groups](delete-groups.md) · [Safer deleting in View](safer-deleting-in-view.md)
 
 > **Build note (2026-10-22):** Every packet is built and merged: WP1, WP2 (#397), WP2b (#405), WP3 (#421), WP4 (#424), WP5 "File missing" in search (#428) and WP6 export and import of a user (#431, with D20). Backups hold settings, personal state and typed corrections against recognition data, with no encryption; restore loads a fresh Library and re-attaches state automatically; a person can move to another Library with their sign-in, profiles and progress. Local checks L1 to L6 are in `engineering/validation/batch.md`.
 >
@@ -9,6 +9,8 @@
 > **Change note (2026-10-29):** the Locked [library-access v3](library-access.md) spec (D7, LA5) removes all export and import of people. D10 (export is the same as backup), D19, D20 and WP6 are marked removed below; Backup and restore are unchanged and still rebuild every household.
 
 > **Change note (2026-12-03, Version 10):** structural fixes are now kept (D21 to D26, WP7 to WP11): a locked or rejected match, a locked series placement, which episodes a file covers and an edition moved to another title travel in the backup, tied to the exact file, and win over the Engine's guess after a restore. Restore also asks where a library folder is now when its path is missing. The last two sentences of D14 are replaced by D21. Shy answered every question as recommended (1A, 2A, 3A, 4A, 5A). Planning record: `/plans/backup-restore-fixes/backup-and-restore-v10-proposal.md` in the project files.
+
+> **Change note (2026-12-03, Version 11):** show and album fixes (a locked or rejected match on a whole show or album, recognised by a few of its episodes or tracks) are kept (D27 to D29), and kept fixes are applied at the end of a restore to files already in the Library, a newer current choice winning (D30 to D32). Shy answered A on all three questions. Planning record: `/plans/backup-restore-fixes/backup-and-restore-v11-proposal.md` in the project files.
 
 ## 1. Goal
 
@@ -57,6 +59,12 @@ A backup should hold what is hard to recreate: your settings, preferences and yo
 - **D24. The scan after a restore is automatic (Shy, 2026-12-03).** The Engine scans every configured, un-paused folder on each start. Restore guarantees the import finishes before the first scan identifies anything, and the summary says the Library is rebuilding from its folders. A folder paused for its first check stays paused.
 - **D25. Folders are re-pointed at restore (Shy, 2026-12-03).** Restore checks each library folder path. Each missing one shows "This folder was D:\Movies. Where is it now?" with a folder picker; picking re-points the whole library (folder paths only). Fixes and state follow because they are keyed by fingerprint, not path. The waiting clock (D13) does not run while a folder is offline.
 - **D26. Known differences are told plainly (Shy, 2026-12-03).** What a rescan cannot give back, such as covers a person uploaded themselves (D14 keeps only provider-picked covers) and possibly "recently added" order, is named in one line of the restore summary. Measured in Tuvima Cloud backup CB-WP6.
+- **D27. A show or album fix is kept by the files under it (Shy, 2026-12-03).** A parent title has no file of its own, so it cannot use a file fingerprint. The backup stores, for each fixed show or album, the lock (target named by canonical ID, plus any rejected IDs) and the fingerprints of a few of its episodes or tracks (at most five, spread across the first, middle and last). When any one of those files is identified after a restore, the parent's fix is applied to the show or album that file belongs to, before the Engine guesses it. *Why:* it reuses the exact-file recognition D22 already trusts, instead of guessing from a name.
+- **D28. Only match locks and rejected matches are kept at show and album level (Shy, 2026-12-03).** Placement does not apply (Series are read-only) and cover choices are already covered by D14.
+- **D29. Same rules as D23 (Shy, 2026-12-03).** The fix wins over the guess, a quiet log entry records it, and if the named show or album no longer exists the files go to Needs Review with one plain line. A show or album fix that never sees one of its files return is carried on in later backups, as file fixes already are.
+- **D30. Fixes for files already in the Library are applied at the end of the restore (Shy, 2026-12-03).** Once the import commits, every stored fix whose file fingerprint is already in the Library is queued to be applied. Nothing is re-fingerprinted. It uses the same path as D23, so a target the Library has not built yet waits and is retried, and a vanished target goes to Needs Review.
+- **D31. Your current choice beats an older backup (Shy, 2026-12-03).** When a file already has its own locked choice in the Library that differs from the backup's, the Library keeps the current one, leaves the fix unapplied and says so in the summary. A file with no locked choice takes the backup's fix.
+- **D32. Changes are gentle on the Engine (Shy, 2026-12-03).** Applying a fix to an already-identified file can change its match, which means it is hydrated again. Those jobs go through the normal identity queue with no special priority, so a restore onto a large Library does not freeze the Dashboard; the summary says "N fixes are being applied in the background".
 
 ## 4. UI behaviour
 
@@ -71,6 +79,10 @@ A backup should hold what is hard to recreate: your settings, preferences and yo
 | Waiting items | They attach automatically when a matching title or file appears, are findable through search's Missing filter, and are purged after the retention period. |
 | Error (older layout, damaged file) | One sentence saying what is wrong and what to do. |
 | Vault | Nothing about Vault titles anywhere. Vault progress only shows inside NSFW mode. |
+
+**Version 11 wording (D27 to D32):** the Backup screen's "Includes N fixes you made" counts show and album fixes too; the restore summary adds "N more are being applied in the background" and "N files kept the choice you made since the backup"; nothing else changes on any device.
+
+**Version 11 data:** the kept-fixes list gains a parent-fix entry (target, rejected IDs, up to five child fingerprints); old backups restore as before; the table-classification test covers the new source; where a show or album's lock is stored today is to be confirmed by the first packet.
 
 ## 5. Data / model changes
 
@@ -154,6 +166,33 @@ A backup should hold what is hard to recreate: your settings, preferences and yo
 - **Size:** Standard
 - **Done when:** copy matches D26 and the summary lines; docs updated in the same change.
 
+### WP12 — Export and import show and album fixes (D27, D28)
+- **What it does:** Reads locked or rejected matches on parent titles, names them by canonical ID with up to five child fingerprints, writes them into the kept-fixes list, and stores them on restore. Counts them in "Includes N fixes".
+- **Files likely touched:** `src/MediaEngine.Storage/Backup/` (`KeptFix*`, `BackupExport`, `BackupRestoreRepository`, `BackupTableClassification`), contracts for the list shape; to be confirmed.
+- **Depends on:** none (builds on built WP7)
+- **Size:** Complex
+- **Done when:** a library with one locked show and one rejected album exports them with no other catalogue rows; 1,000 such fixes add under 500 KB; the classification test passes; an old backup with no parent fixes imports unchanged.
+
+### WP13 — Apply show and album fixes at identification (D27, D29)
+- **What it does:** When a file is identified, looks up parent fixes by that file's fingerprint and applies the lock to the file's show or album before the guess. Only the first file to arrive applies it; later ones find it done.
+- **Files likely touched:** `KeptFixApplier`, `KeptFixRetryService`, the identity stage that calls the applier; to be confirmed.
+- **Depends on:** WP12
+- **Size:** Complex (reviewer sign-off: identity pipeline)
+- **Done when:** a restore onto an empty library brings back a locked show and a rejected album even when the first guess would differ; two episodes arriving together apply it once; a show that no longer exists sends its files to Needs Review with one line.
+
+### WP14 — Apply fixes to files already in the Library (D30, D31, D32)
+- **What it does:** At the end of restore, queues every stored fix (file and parent) whose fingerprint is already present, through the existing apply-and-retry path; skips and counts files that hold a different locked choice.
+- **Files likely touched:** `BackupRestoreRepository`, `KeptFixRepository` (it already lists deferred fixes for present files, so marking them waiting may be all that is needed), restore summary contract; to be confirmed.
+- **Depends on:** none (can run beside WP12), but the summary line waits on WP15
+- **Size:** Standard
+- **Done when:** restoring onto a Library that already holds a fixed file applies the fix without a rescan; a file with a different current lock is left alone and counted; applying 500 fixes does not block the Dashboard.
+
+### WP15 — Summary wording and docs
+- **What it does:** The summary lines in section 4, the `tuvima-docs` backup page (the drift test reads it) and the cloud-backup spec's restore section, in the same change.
+- **Depends on:** WP12, WP13, WP14
+- **Size:** Standard
+- **Done when:** copy matches section 4; docs updated in the same change; drift test passes.
+
 ## 7. Local checks
 
 - **L1.** Back up a small test library with bookmarks and positions, delete it, restore, re-add the files with one re-encoded: progress returns for the re-encoded file when it has canonical IDs, and is reported as unmatched when it has none.
@@ -165,6 +204,9 @@ A backup should hold what is hard to recreate: your settings, preferences and yo
 - **L7.** Lock a wrong match, reject another, lock a series placement, split an episode file and move an edition. Back up, wipe, restore on a fresh install pointed at the same small test library: all five fixes come back unchanged.
 - **L8.** Restore on a second computer or a different drive letter: the folder step shows, then everything attaches.
 - **L9.** Re-encode one fixed file before the rescan: it is guessed fresh and counted in the summary.
+- **L10.** Lock a show's match and reject another album's. Back up, wipe, restore on a fresh install pointed at the same small test library: both come back, and no episode or track shows the wrong parent.
+- **L11.** Restore a backup onto a Library that already holds a file you fixed after the backup was taken: that file keeps your newer choice and the summary says so; a different fixed file with no newer choice takes the backup's fix.
+- **L12.** Restore onto a Library holding a few hundred fixed files: the Dashboard stays usable and the "being applied in the background" line clears when done.
 
 ## 8. Risks and open questions
 
@@ -182,3 +224,5 @@ A backup should hold what is hard to recreate: your settings, preferences and yo
 Backups will keep your settings and your own progress, bookmarks and favourites, never your media files. Your progress is remembered against the title itself, so if you re-add a movie later, even as a different file, the bookmarks come back. If the app cannot be sure which title something belonged to, it tells you instead of guessing. The Vault follows the same rules and never puts its titles in a backup.
 
 Version 10 adds your own fixes: a locked match, a series placement, which episodes a file covers and a moved edition now travel in the backup, tied to the exact file, and win over the Library's guesses after a restore. The rescan starts on its own, and on a new computer the Library asks where each missing folder is now.
+
+Version 11 closes two gaps: a fix you made to a whole show or album now travels in the backup too, and when you restore onto a Library that already holds some of your files, your fixes are applied to them (a newer choice you made since the backup wins).
