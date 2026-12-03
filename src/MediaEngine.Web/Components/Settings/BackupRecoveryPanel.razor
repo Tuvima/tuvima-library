@@ -155,6 +155,10 @@
                 <div><dt>@L["BackupRecoveryPanel_ArchiveSize"]</dt><dd>@FormatBytes(_selectedRestore.SizeBytes)</dd></div>
                 <div><dt>@L["Common_Destination"]</dt><dd>@_selectedRestore.DestinationName</dd></div>
             </dl>
+            @if (_missingFolders.Count > 0)
+            {
+                <RestoreFolderStep Folders="_missingFolders" Moves="_folderMoves" MovesChanged="@(moves => _folderMoves = moves)" Disabled="@_busy" />
+            }
             @if (_selectedRestore.IncludesKeys || !_selectedRestore.IsLocal)
             {
                 <AppTextField Label="@L["BackupRecoveryPanel_KeysPin"].Value" Value="@_restorePin" ValueChanged="@(value => _restorePin = value ?? string.Empty)"
@@ -184,6 +188,8 @@
     private bool _includeKeys;
     private string _keysPin = string.Empty;
     private string _restorePin = string.Empty;
+    private IReadOnlyList<RestoreFolderDto> _missingFolders = [];
+    private IReadOnlyList<RestoreFolderMoveDto> _folderMoves = [];
 
     private static bool PinIsValid(string pin) => pin.Length == 4 && pin.All(char.IsAsciiDigit);
     private bool _restartRequired;
@@ -297,10 +303,23 @@
         }
     }
 
-    private void OpenRestoreDialog(RestoreRow backup)
+    private async Task OpenRestoreDialog(RestoreRow backup)
     {
         _selectedRestore = backup;
+        _missingFolders = [];
+        _folderMoves = [];
         _restoreDialogOpen = true;
+
+        // A backup on this computer shows which of its library folders are not here, so each can be pointed at where it is now (spec D25).
+        // One held at another destination is fetched only when restoring, so its folders are not asked about; they stay offline until re-pointed in the library's folder settings.
+        if (backup.IsLocal)
+        {
+            var folders = await ApiClient.GetRestoreMissingFoldersAsync(backup.FileName);
+            if (ReferenceEquals(_selectedRestore, backup))
+            {
+                _missingFolders = folders ?? [];
+            }
+        }
     }
 
     private void CloseRestoreDialog()
@@ -308,6 +327,8 @@
         if (_busy) return;
         _restoreDialogOpen = false;
         _selectedRestore = null;
+        _missingFolders = [];
+        _folderMoves = [];
     }
 
     private async Task ConfirmRestoreAsync()
@@ -317,7 +338,7 @@
         _busy = true;
         _restoreFailure = null;
         var result = _selectedRestore.IsLocal
-            ? await ApiClient.ScheduleRestoreAsync(_selectedRestore.FileName, PinOrNull(_restorePin))
+            ? await ApiClient.ScheduleRestoreAsync(_selectedRestore.FileName, PinOrNull(_restorePin), _folderMoves.Count > 0 ? _folderMoves : null)
             : await ApiClient.RestoreFromDestinationAsync(new() { DestinationId = _selectedRestore.DestinationId, Name = _selectedRestore.FileName, KeysPin = PinOrNull(_restorePin) });
         if (result?.Scheduled == true)
         {
@@ -325,6 +346,8 @@
             _restartRequired = result.RestartRequired;
             _restoreDialogOpen = false;
             _selectedRestore = null;
+            _missingFolders = [];
+            _folderMoves = [];
             _restorePin = string.Empty;
         }
         else
