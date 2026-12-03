@@ -16,6 +16,16 @@ public static class MobileVersionWire
     public const string StateReady = "ready";
     public const string StateFailed = "failed";
     public const string StateRemoved = "removed";
+
+    // The plain-words queue states of a version that is not finished (FilmVersionDto.QueueState), the same words the Dashboard and the apps show.
+    public const string QueueQueuedForTonight = "queued_for_tonight";
+    public const string QueuePreparing = "preparing";
+    public const string QueuePaused = "paused";
+    public const string QueueNotEnoughSpace = "not_enough_space";
+    public const string QueueCheckingComputer = "checking_computer";
+    public const string QueueTryingAgain = "trying_again";
+    public const string QueueReadOnlyFolder = "read_only_folder";
+    public const string QueueReady = "ready";
 }
 
 /// <summary>One day of the active-hours grid: <see cref="Hours"/> are the hours (0 to 23) switched on that day.</summary>
@@ -152,6 +162,10 @@ public sealed class MobileVersionPlannedRemovalDto
     [JsonPropertyName("asset_id")]
     public Guid AssetId { get; set; }
 
+    /// <summary>The film's title, so the planned removals read as films, not ids; empty when the film has no title.</summary>
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = "";
+
     [JsonPropertyName("label")]
     public string Label { get; set; } = MobileVersionWire.LabelHigh;
 
@@ -241,6 +255,10 @@ public sealed class MobileVersionStatusDto
     [JsonPropertyName("libraries")]
     public List<MobileVersionLibraryDto> Libraries { get; set; } = [];
 
+    /// <summary>True while "Run now" is in force: waiting automatic work runs outside the active hours until a pause or until the work is done.</summary>
+    [JsonPropertyName("run_now_active")]
+    public bool RunNowActive { get; set; }
+
     /// <summary>Present at the warning level (85% by default) when unused extra versions are planned for removal; null otherwise.</summary>
     [JsonPropertyName("cleanup_warning")]
     public MobileVersionCleanupWarningDto? CleanupWarning { get; set; }
@@ -266,6 +284,17 @@ public sealed class FilmVersionDto
     /// <summary>0 to 100.</summary>
     [JsonPropertyName("progress_pct")]
     public int ProgressPct { get; set; }
+
+    /// <summary>
+    /// Why a version that is not finished is where it is, in one code: "queued_for_tonight", "preparing", "paused", "not_enough_space", "checking_computer",
+    /// "trying_again", "read_only_folder" or "ready". Null for a failed or removed version (its state says it). Not admin-only: any signed-in viewer sees it.
+    /// </summary>
+    [JsonPropertyName("queue_state")]
+    public string? QueueState { get; set; }
+
+    /// <summary>About how many minutes are left to make this version at the measured speed; null when it is finished, or this computer is not measured, or the film's length is not known.</summary>
+    [JsonPropertyName("estimate_minutes")]
+    public int? EstimateMinutes { get; set; }
 
     /// <summary>What the copy holds, in words: picture, sound and subtitles.</summary>
     [JsonPropertyName("picture")]
@@ -314,6 +343,22 @@ public sealed class FilmVersionsDto
     /// </summary>
     [JsonPropertyName("read_only_reason")]
     public string? ReadOnlyReason { get; set; }
+
+    /// <summary>True when a High version would add nothing for this film (it is already 1080p or lower and plays on every device Library knows about): the Add High row is hidden.</summary>
+    [JsonPropertyName("high_adds_nothing")]
+    public bool HighAddsNothing { get; set; }
+
+    /// <summary>The plain reason High is not offered; null when it adds something.</summary>
+    [JsonPropertyName("high_adds_nothing_reason")]
+    public string? HighAddsNothingReason { get; set; }
+
+    /// <summary>About how big a High version of this film would be (about 2.5 GB per hour of running time); null when the film's length is not known.</summary>
+    [JsonPropertyName("high_size_estimate_bytes")]
+    public long? HighSizeEstimateBytes { get; set; }
+
+    /// <summary>About how many minutes making High for this film takes at the measured speed; null until this computer is measured or when the film's length is not known.</summary>
+    [JsonPropertyName("high_time_estimate_minutes")]
+    public int? HighTimeEstimateMinutes { get; set; }
 }
 
 /// <summary>Pause all conversions for <see cref="Hours"/> hours, or until the person resumes.</summary>
@@ -346,6 +391,52 @@ public sealed class RemoveFilmVersionRequest
 {
     [JsonPropertyName("label")]
     public string Label { get; set; } = "";
+}
+
+/// <summary>Cancel one version of a film that is waiting or being made: the copy in progress is stopped and the version is not made until a person asks again.</summary>
+public sealed class CancelFilmVersionRequest
+{
+    /// <summary>"mobile" or "high"; Mobile when left out.</summary>
+    [JsonPropertyName("label")]
+    public string? Label { get; set; }
+}
+
+/// <summary>Keep one version of a film for now (the warning's "Keep"): it counts as used today, so clean-up leaves it for the whole unused period again.</summary>
+public sealed class KeepFilmVersionForNowRequest
+{
+    [JsonPropertyName("label")]
+    public string Label { get; set; } = MobileVersionWire.LabelHigh;
+}
+
+/// <summary>The rule to estimate before saving: the same filters as the High rule.</summary>
+public sealed class MobileVersionEstimateRequest
+{
+    [JsonPropertyName("filters")]
+    public List<MobileVersionHighFilterDto> Filters { get; set; } = [];
+}
+
+/// <summary>What a High rule would make, before it is saved.</summary>
+public sealed class MobileVersionEstimateDto
+{
+    /// <summary>Films that match every filter and for which High adds something (in a folder Library manages).</summary>
+    [JsonPropertyName("film_count")]
+    public int FilmCount { get; set; }
+
+    /// <summary>Of those, the films that still need a High version made (the others already have one or a person removed it).</summary>
+    [JsonPropertyName("to_make_count")]
+    public int ToMakeCount { get; set; }
+
+    /// <summary>Matching films skipped because High would add nothing for them.</summary>
+    [JsonPropertyName("skipped_adds_nothing_count")]
+    public int SkippedAddsNothingCount { get; set; }
+
+    /// <summary>About how much room the versions still to be made take (about 2.5 GB per hour of running time).</summary>
+    [JsonPropertyName("total_size_bytes")]
+    public long TotalSizeBytes { get; set; }
+
+    /// <summary>About how many minutes making them takes at the measured speed; null until this computer is measured.</summary>
+    [JsonPropertyName("estimate_minutes")]
+    public int? EstimateMinutes { get; set; }
 }
 
 /// <summary>Keep for good (or stop keeping) one version of a film.</summary>

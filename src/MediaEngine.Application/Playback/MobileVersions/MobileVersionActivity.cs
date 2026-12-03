@@ -17,6 +17,12 @@ public interface IMobileVersionActivity
 
     /// <summary>How many versions are being made right now.</summary>
     int RunningCount { get; }
+
+    /// <summary>True while "Run now" is in force: waiting automatic work runs outside the active hours (never through a pause) until it is done.</summary>
+    bool RunNowActive { get; }
+
+    /// <summary>Starts or ends "Run now". It also ends by itself when a pause is set or the waiting work is done.</summary>
+    void SetRunNow(bool active);
 }
 
 /// <summary>Reads who is watching from the playback activity list and whether ingestion is working from the ingestion progress feed.</summary>
@@ -26,6 +32,7 @@ public sealed class MobileVersionActivity(
     IIngestionQueueProgressService ingestion) : IMobileVersionActivity
 {
     private int _running;
+    private int _runNow;
 
     /// <summary>A paused player counts as watching for this long: someone who paused a film is coming back.</summary>
     internal static readonly TimeSpan PausedPlayerCounts = TimeSpan.FromMinutes(15);
@@ -44,5 +51,9 @@ public sealed class MobileVersionActivity(
 
     public int RunningCount => Volatile.Read(ref _running);
 
+    public bool RunNowActive => Volatile.Read(ref _runNow) != 0;
+
     internal void SetRunning(int count) => Volatile.Write(ref _running, count);
+
+    public void SetRunNow(bool active) => Volatile.Write(ref _runNow, active ? 1 : 0);
 }
