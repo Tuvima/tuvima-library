@@ -21,6 +21,18 @@ public partial interface IEngineApiClient
     /// <summary>GET /network/outside-sign-ins - the last attempts to sign in from outside the home network, newest first (administrators only). Null when the Engine could not be asked.</summary>
     Task<IReadOnlyList<OutsideSignInDto>?> GetOutsideSignInsAsync(CancellationToken ct = default);
 
+    /// <summary>GET /network/door - where the router door and secure connection stand, in plain terms (administrators only). Null when the Engine could not be asked.</summary>
+    Task<RouterDoorStatusDto?> GetRouterDoorAsync(CancellationToken ct = default);
+
+    /// <summary>POST /network/door/open - turns on the secure connection and asks the router to open its port (the owner's own act, administrators only).</summary>
+    Task<RouterDoorStatusDto?> OpenRouterDoorAsync(CancellationToken ct = default);
+
+    /// <summary>POST /network/door/check - asks the router again and reads the result.</summary>
+    Task<RouterDoorStatusDto?> CheckRouterDoorAsync(CancellationToken ct = default);
+
+    /// <summary>POST /network/door/port - opens the door on another port that is free on this computer.</summary>
+    Task<RouterDoorStatusDto?> MoveRouterDoorPortAsync(int port, CancellationToken ct = default);
+
     /// <summary>POST /network/remote-off - switches away-from-home access off at once; home access is untouched. Null when the Engine could not be asked.</summary>
     Task<RemoteOffResultDto?> TurnRemoteOffAsync(CancellationToken ct = default);
 

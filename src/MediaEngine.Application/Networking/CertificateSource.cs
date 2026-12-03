@@ -48,7 +48,7 @@ public interface ICertificateSource
 /// <summary>What ships until Tuvima's certificate service exists: every order is answered with a plain "not available yet".</summary>
 public sealed class UnavailableCertificateSource : ICertificateSource
 {
-    public const string Reason = "Tuvima's secure address and certificate are not available yet.";
+    public const string Reason = "The secure address and certificate are not available yet.";
 
     public bool IsAvailable => false;
 
@@ -77,7 +77,7 @@ public sealed class StandInCertificateSource : ICertificateSource, IDisposable
         _time = time ?? TimeProvider.System;
         _lifetime = lifetime ?? TimeSpan.FromDays(30);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest("CN=Tuvima Library stand-in authority", key, HashAlgorithmName.SHA256);
+        var request = new CertificateRequest("CN=Library stand-in authority", key, HashAlgorithmName.SHA256);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
         var now = _time.GetUtcNow();

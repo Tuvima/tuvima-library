@@ -34,6 +34,11 @@
         </RemoteAccessCard>
     }
 
+    @if (Mode is "local-only" or "direct-only")
+    {
+        <RemoteAccessDoorCard />
+    }
+
     <RemoteAccessCard Key="safety" Title="@L["RemoteAccessStartPage_SafetyTitle"].Value">
         <p class="ra-start__text">@L["RemoteAccessStartPage_SafetyText"]</p>
     </RemoteAccessCard>
