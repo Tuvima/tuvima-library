@@ -1,0 +1,37 @@
+{
+  "work_id": "11111111-1111-1111-1111-111111111111",
+  "asset_id": "44444444-4444-4444-4444-444444444444",
+  "versions": [
+    {
+      "id": "99999999-9999-9999-9999-999999999991",
+      "label": "mobile",
+      "state": "ready",
+      "size_bytes": 734003200,
+      "progress_pct": 100,
+      "picture": "480p",
+      "audio": "One English stereo track",
+      "subtitles": "subtitles",
+      "audio_language": "en",
+      "last_used_at": "2030-01-05T20:15:00+00:00",
+      "keep_for_good": false,
+      "removed_on_purpose": false,
+      "last_error": null
+    },
+    {
+      "id": "99999999-9999-9999-9999-999999999992",
+      "label": "high",
+      "state": "preparing",
+      "size_bytes": 0,
+      "progress_pct": 35,
+      "picture": null,
+      "audio": null,
+      "subtitles": null,
+      "audio_language": null,
+      "last_used_at": null,
+      "keep_for_good": false,
+      "removed_on_purpose": false,
+      "last_error": null
+    }
+  ],
+  "read_only_reason": null
+}

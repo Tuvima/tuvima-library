@@ -24,27 +24,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tuvima.library.core.BatchScope
 import com.tuvima.library.core.DetailChildGroup
-import com.tuvima.library.core.DownloadKind
 import com.tuvima.library.core.OfflineBatchLogic
-import com.tuvima.library.core.OfflineLogic
 
 /**
  * The "Download all" choice on a Details page: everything the page lists (a whole show, album, playlist or audiobook), or one season
- * or group, and, when any of it is video, the quality. It only asks; [onStart] does the queueing and the page says in words what began.
+ * or group. There is no quality choice: video is the one mobile size. It only asks; [onStart] does the queueing and the page says in
+ * words what began.
  */
 @Composable
 internal fun DownloadAllDialog(
     groups: List<DetailChildGroup>,
-    preferredQuality: String,
-    onStart: (BatchScope, String) -> Unit,
+    onStart: (BatchScope) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scopes = remember(groups) { OfflineBatchLogic.scopes(groups) }
     var selectedKey by remember(scopes) { mutableStateOf(scopes.firstOrNull()?.key) }
-    val hasVideo = remember(groups) {
-        OfflineBatchLogic.allChildren(groups).any { OfflineLogic.downloadKindFor(it.entityType) == DownloadKind.Video }
-    }
-    var quality by remember(hasVideo) { mutableStateOf(OfflineLogic.defaultQualityFor(DownloadKind.Video, preferredQuality)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -60,18 +54,6 @@ internal fun DownloadAllDialog(
                         Text(scope.label)
                     }
                 }
-                if (hasVideo) {
-                    Text("Quality", style = MaterialTheme.typography.titleSmall)
-                    OfflineLogic.qualityChoicesFor(DownloadKind.Video).forEach { choice ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = TuvimaTokens.controlHeight).clickable { quality = choice.key },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = quality == choice.key, onClick = { quality = choice.key })
-                            Text(choice.label)
-                        }
-                    }
-                }
                 Text(
                     "Larger downloads use more of your storage limit and are stopped at it. Copies expire after a while and can be downloaded again.",
                     style = MaterialTheme.typography.bodySmall,
@@ -80,7 +62,7 @@ internal fun DownloadAllDialog(
         },
         confirmButton = {
             Button(
-                onClick = { scopes.firstOrNull { it.key == selectedKey }?.let { onStart(it, quality) } },
+                onClick = { scopes.firstOrNull { it.key == selectedKey }?.let { onStart(it) } },
                 enabled = selectedKey != null,
                 modifier = Modifier.heightIn(min = TuvimaTokens.controlHeight),
             ) { Text("Download") }
