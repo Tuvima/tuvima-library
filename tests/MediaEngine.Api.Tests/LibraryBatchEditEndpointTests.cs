@@ -395,6 +395,7 @@ public sealed class LibraryBatchEditEndpointTests : IDisposable
         builder.Services.AddScoped<LibraryBatchEditAccessService>();
         builder.Services.AddScoped<EditSessionAccessService>();
         builder.Services.AddSingleton(new EditSubjectDirectory([]));
+        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IEventPublisher, SilentLiveUpdates>();
         builder.Services.AddSingleton<IEditSessionService, EditSessionService>();
         builder.Services.AddSingleton<IEditSessionChangeHandler, DetailsEditSessionChangeHandler>();
         builder.Services.AddSingleton<EditSessionCallerAccessor>();

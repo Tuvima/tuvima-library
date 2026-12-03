@@ -5,7 +5,11 @@ namespace MediaEngine.Contracts.Realtime;
 public sealed record MetadataHarvestedEvent(
     Guid EntityId,
     string ProviderName,
-    IReadOnlyList<string> UpdatedFields);
+    IReadOnlyList<string> UpdatedFields)
+{
+    /// <summary>The <see cref="ProviderName"/> of a change a person saved by hand (an editor save, a lock, a preference), as opposed to a provider's.</summary>
+    public const string ManualProviderName = "user_manual";
+}
 
 public sealed record PersonEnrichedEvent(
     Guid PersonId,

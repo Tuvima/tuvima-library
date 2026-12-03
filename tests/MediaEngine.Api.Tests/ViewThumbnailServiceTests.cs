@@ -31,7 +31,7 @@ public sealed class ViewThumbnailServiceTests : IDisposable
         Assert.NotNull(first);
         Assert.True(File.Exists(first));
         Assert.StartsWith(paths.DerivedRoot, first, StringComparison.OrdinalIgnoreCase);
-        using (var thumbnail = SKBitmap.Decode(first))
+        using (var thumbnail = DecodeWithoutHoldingTheFile(first))
         {
             Assert.NotNull(thumbnail);
             Assert.Equal(640, Math.Max(thumbnail.Width, thumbnail.Height));
@@ -61,7 +61,7 @@ public sealed class ViewThumbnailServiceTests : IDisposable
 
         Assert.NotNull(first);
         Assert.StartsWith(paths.DerivedRoot, first, StringComparison.OrdinalIgnoreCase);
-        using (var picture = SKBitmap.Decode(first))
+        using (var picture = DecodeWithoutHoldingTheFile(first))
         {
             Assert.NotNull(picture);
             Assert.InRange(Math.Max(picture.Width, picture.Height), 1, 640);
@@ -127,7 +127,7 @@ public sealed class ViewThumbnailServiceTests : IDisposable
         Assert.NotNull(result);
         Assert.True(File.Exists(result));
         Assert.Contains("-frames:v 1", ffmpeg.LastArguments, StringComparison.Ordinal);
-        using var thumbnail = SKBitmap.Decode(result);
+        using var thumbnail = DecodeWithoutHoldingTheFile(result);
         Assert.NotNull(thumbnail);
     }
 
@@ -153,6 +153,9 @@ public sealed class ViewThumbnailServiceTests : IDisposable
         Assert.Contains("-frames:v 1", ffmpeg.LastArguments, StringComparison.Ordinal);
         Assert.DoesNotContain("-ss 0.5", ffmpeg.LastArguments, StringComparison.Ordinal);
     }
+
+    // Decodes from the bytes rather than from the path, so no handle on the picture outlives the check and the folder can be deleted on Windows.
+    private static SKBitmap? DecodeWithoutHoldingTheFile(string path) => SKBitmap.Decode(File.ReadAllBytes(path));
 
     private static LocalAssetContentLocation Location(Guid itemId, string filePath) => new(
         itemId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null,
