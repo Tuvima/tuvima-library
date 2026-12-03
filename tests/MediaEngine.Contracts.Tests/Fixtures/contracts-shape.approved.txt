@@ -11815,6 +11815,8 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RemoteNetworkSetti
   AutomaticRouterConfiguration: System.Boolean | nullability=not-null | accessors=get,set
   ExternalPort: System.Int32? | nullability=nullable | accessors=get,set
   TlsTerminationPort: System.Int32? | nullability=nullable | accessors=get,set
+  BuiltInHttps: System.Boolean | nullability=not-null | accessors=get,set
+  HttpsPort: System.Int32? | nullability=nullable | accessors=get,set
   PublicHostname: System.String | nullability=nullable | accessors=get,set
   ProxyPort: System.Int32? | nullability=nullable | accessors=get,set
   TrustedProxies: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
@@ -11851,6 +11853,43 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RetailScoringPolic
   CreatorListMode: System.String | nullability=not-null | accessors=get,set
   AutoAcceptThreshold: System.Double? | nullability=nullable | accessors=get,set
   AmbiguousThreshold: System.Double? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorCertificateStates
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorManualStepsDto
+  ComputerAddress: System.String | nullability=nullable | accessors=get,set
+  Port: System.Int32 | nullability=not-null | accessors=get,set
+  Protocol: System.String | nullability=not-null | accessors=get,set
+  RouterAddress: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorPortRequest
+  Port: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorSituations
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorStatusDto
+  Situation: System.String | nullability=not-null | accessors=get,set
+  Port: System.Int32 | nullability=not-null | accessors=get,set
+  Steps: System.Collections.Generic.List<MediaEngine.Contracts.Settings.RouterDoorStepDto> | nullability=not-null | accessors=get,set
+  Summary: System.String | nullability=not-null | accessors=get,set
+  NextFreePort: System.Int32? | nullability=nullable | accessors=get,set
+  Manual: MediaEngine.Contracts.Settings.RouterDoorManualStepsDto | nullability=nullable | accessors=get,set
+  Method: System.String | nullability=nullable | accessors=get,set
+  SecureConnectionAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  CertificateState: System.String | nullability=not-null | accessors=get,set
+  CertificateExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  CertificateExpiresSoon: System.Boolean | nullability=not-null | accessors=get,set
+  RestartRequired: System.Boolean | nullability=not-null | accessors=get,set
+  SharedAddress: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorStepDto
+  Key: System.String | nullability=not-null | accessors=get,set
+  Status: System.String | nullability=not-null | accessors=get,set
+  Detail: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorStepKeys
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorStepStatuses
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.SaveSeriesMissingItemPreferenceRequest
   MediaType: System.String | nullability=not-null | accessors=get,init

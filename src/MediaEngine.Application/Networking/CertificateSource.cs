@@ -29,6 +29,15 @@ public sealed record CertificateOrderResult(
 /// </summary>
 public interface ICertificateSource
 {
+    /// <summary>False until Tuvima's certificate service exists; the door then says the secure connection is not available yet.</summary>
+    bool IsAvailable { get; }
+
+    /// <summary>
+    /// A made-up address to order for when the server has none yet. Only a stand-in has one; Tuvima's real service always orders
+    /// for the server's own address.
+    /// </summary>
+    string? TestHostname => null;
+
     /// <summary>Sends the signing request for <paramref name="hostname"/> (the server's own address).</summary>
     Task<CertificateOrderResult> OrderAsync(string hostname, string signingRequestPem, CancellationToken ct);
 
@@ -40,6 +49,8 @@ public interface ICertificateSource
 public sealed class UnavailableCertificateSource : ICertificateSource
 {
     public const string Reason = "Tuvima's secure address and certificate are not available yet.";
+
+    public bool IsAvailable => false;
 
     public Task<CertificateOrderResult> OrderAsync(string hostname, string signingRequestPem, CancellationToken ct) =>
         Task.FromResult(new CertificateOrderResult(CertificateOrderState.Failed, Reason: Reason));
@@ -73,6 +84,10 @@ public sealed class StandInCertificateSource : ICertificateSource, IDisposable
         using var created = request.CreateSelfSigned(now.AddDays(-1), now.AddYears(1));
         _authority = X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pfx), null);
     }
+
+    public bool IsAvailable => true;
+
+    public string? TestHostname => "library.test";
 
     /// <summary>The stand-in authority's certificate, for tests that want to trust it.</summary>
     public X509Certificate2 Authority => _authority;

@@ -17,7 +17,12 @@ public static class TuvimaNetworkServiceCollectionExtensions
             Environment.GetEnvironmentVariable("TUVIMA_DATA_PROTECTION_DIR")
                 ?? Path.Combine(provider.GetRequiredService<IConfigurationLoader>().ConfigDirectoryPath, ".keys"),
             "server-certificate")));
-        services.AddSingleton<ICertificateSource, UnavailableCertificateSource>();
+        // Tuvima's certificate service does not exist yet (away connection spec): shipped builds say so plainly, and a development
+        // build gets a stand-in so the secure connection and the router door can be tried end to end with a test certificate.
+        services.AddSingleton<ICertificateSource>(provider =>
+            provider.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>()?.IsDevelopment() == true
+                ? new StandInCertificateSource(provider.GetRequiredService<TimeProvider>())
+                : new UnavailableCertificateSource());
         services.AddSingleton<ServerCertificateService>();
         services.AddSingleton<NetworkConnectionClassifier>();
         services.AddHttpClient<UpnpRouterPortMapper>(client => client.Timeout = TimeSpan.FromSeconds(8));
