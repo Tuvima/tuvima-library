@@ -44,7 +44,12 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
     private const int MaxReturnPathLength = 300;
     private static readonly TimeSpan PendingLife = TimeSpan.FromMinutes(10);
 
-    /// <summary>After Tuvima ID could not be reached, a new sign-in waits this long before asking again, so a retry never becomes a tight loop (contract 10).</summary>
+    /// <summary>
+    /// After Tuvima ID could not be reached, a new sign-in waits this long before asking again, so a person pressing the button (or a script
+    /// doing it for them) never makes a tight loop. Contract 10's "retry every 5 minutes" is the pace for background retries (the changes feed
+    /// and plan checks); nothing in this service retries in the background. A sign-in the person starts themselves is allowed to try again
+    /// at once in the contract's terms, so this short wait is only a courtesy to Tuvima ID's servers and is deliberately well under 5 minutes.
+    /// </summary>
     private static readonly TimeSpan UnreachableWait = TimeSpan.FromSeconds(30);
 
     private readonly IHttpClientFactory _httpClients;
@@ -95,10 +100,10 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
 
     public bool IsAvailable => _configuration.Current.IsEnabled;
 
-    public async Task<bool> AcceptsIdentityAsync(string provider, string issuer, CancellationToken ct = default)
+    public async Task<bool> AcceptsIdentityAsync(string provider, string issuer, bool verifiedByEngine, CancellationToken ct = default)
     {
         var settings = _configuration.Current;
-        if (!settings.IsEnabled || provider != TuvimaIdSignInRoutes.Provider || settings.IssuerOrNull() is not { } configured
+        if (!verifiedByEngine || !settings.IsEnabled || provider != TuvimaIdSignInRoutes.Provider || settings.IssuerOrNull() is not { } configured
             || configured.AbsoluteUri != issuer)
         {
             return false;
@@ -529,9 +534,15 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
         }
 
         // A flood of started sign-ins cannot grow this without bound: the oldest are let go first.
+        // Another request may empty the list between the count and the pick, so the pick works on a snapshot and may find nothing.
         while (_pending.Count >= MaxPending)
         {
-            var oldest = _pending.MinBy(pair => pair.Value.ExpiresAt).Key;
+            var oldest = _pending.ToArray().OrderBy(pair => pair.Value.ExpiresAt).Select(pair => pair.Key).FirstOrDefault();
+            if (oldest is null)
+            {
+                break;
+            }
+
             _pending.TryRemove(oldest, out _);
         }
     }

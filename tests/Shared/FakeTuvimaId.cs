@@ -143,6 +143,12 @@ public sealed class FakeTuvimaId : HttpMessageHandler
     /// <summary>Signs the next ID token with this key instead of the published one.</summary>
     public ECDsa? SignNextIdTokenWith { get; set; }
 
+    /// <summary>Signs the next ID token with the DER (ASN.1) signature shape instead of the fixed-size shape JOSE requires.</summary>
+    public bool SignNextIdTokenAsDer { get; set; }
+
+    /// <summary>While true, a JWKS is answered 503 only for the reads after the first successful one (the keys were readable, then the address went down).</summary>
+    public bool JwksDownAfterFirstRead { get; set; }
+
     /// <summary>How many codes were exchanged at the token endpoint.</summary>
     public int CodeExchangeCount { get; private set; }
 
@@ -573,7 +579,11 @@ public sealed class FakeTuvimaId : HttpMessageHandler
         var key = SignNextIdTokenWith ?? _idKey;
         SignNextIdTokenWith = null;
         var input = $"{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(header.ToJsonString()))}.{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(payload.ToJsonString()))}";
-        var idToken = $"{input}.{Base64Url.EncodeToString(key.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256))}";
+        var signature = SignNextIdTokenAsDer
+            ? key.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)
+            : key.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256);
+        SignNextIdTokenAsDer = false;
+        var idToken = $"{input}.{Base64Url.EncodeToString(signature)}";
         // A real Tuvima ID may send more; Library must keep none of it.
         return Json(HttpStatusCode.OK, new { access_token = "user-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken });
     }
@@ -581,7 +591,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
     private HttpResponseMessage Jwks()
     {
         JwksRequestCount++;
-        if (JwksDown)
+        if (JwksDown || (JwksDownAfterFirstRead && JwksRequestCount > 1))
         {
             return Json(HttpStatusCode.ServiceUnavailable, new { error = "temporarily_unavailable" });
         }

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.TuvimaId;
 
 namespace MediaEngine.Api.Security;
 
@@ -16,7 +17,8 @@ public sealed record VerifiedExternalIdentity(
     Guid? SessionId,
     DateTimeOffset ExpiresAt,
     bool? TuvimaEmailMatch = null,
-    bool TuvimaMfa = false);
+    bool TuvimaMfa = false,
+    bool EngineVerified = false);
 
 public sealed class ExternalIdentityTransactionService(TimeProvider clock)
 {
@@ -40,13 +42,21 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         }
 
         ValidateIdentity(request.Provider, request.Issuer, request.Subject);
-        return Store(purpose, request.Provider, request.Issuer, request.Subject, request.Email, request.DisplayName, accountId, sessionId, null, false);
+        // Tuvima ID is vouched for only by the Engine's own check of its token (BeginVerified); a caller-supplied identity can never carry its name.
+        if (string.Equals(request.Provider.Trim(), TuvimaIdSignInRoutes.Provider, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("External identity is invalid.");
+        }
+
+        return Store(purpose, request.Provider, request.Issuer, request.Subject, request.Email, request.DisplayName, accountId, sessionId, null, false, engineVerified: false);
     }
 
     /// <summary>
     /// Records an identity the Engine itself verified (a Tuvima ID sign-in), with the two extra facts Tuvima ID states: whether the email the
     /// server offered matched (null = no answer, ask locally) and whether this sign-in used two-step. The same purpose, expiry and single-use
-    /// rules as <see cref="Begin"/> apply, and the ticket is consumed by the same <see cref="Consume"/>.
+    /// rules as <see cref="Begin"/> apply, and the ticket is consumed by the same <see cref="Consume"/>. The ticket is marked
+    /// <see cref="VerifiedExternalIdentity.EngineVerified"/>, which no other way of making a ticket can do: that mark is what lets the Tuvima ID
+    /// provider name through (a plain external provider can never carry it).
     /// </summary>
     public ExternalIdentityTransactionResponse BeginVerified(
         string purpose,
@@ -70,7 +80,7 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         }
 
         ValidateIdentity(provider, issuer, subject);
-        return Store(purpose, provider, issuer, subject, null, displayName, accountId, sessionId, tuvimaEmailMatch, tuvimaMfa);
+        return Store(purpose, provider, issuer, subject, null, displayName, accountId, sessionId, tuvimaEmailMatch, tuvimaMfa, engineVerified: true);
     }
 
     private ExternalIdentityTransactionResponse Store(
@@ -83,7 +93,8 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         Guid? accountId,
         Guid? sessionId,
         bool? tuvimaEmailMatch,
-        bool tuvimaMfa)
+        bool tuvimaMfa,
+        bool engineVerified)
     {
         var now = clock.GetUtcNow();
         foreach (var expired in transactions.Where(pair => pair.Value.ExpiresAt <= now).Select(pair => pair.Key))
@@ -104,7 +115,8 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
             purpose == ExternalIdentityTransactionPurposes.Link ? sessionId : null,
             expiresAt,
             tuvimaEmailMatch,
-            tuvimaMfa);
+            tuvimaMfa,
+            engineVerified);
         return new ExternalIdentityTransactionResponse(ticket, expiresAt);
     }
 
