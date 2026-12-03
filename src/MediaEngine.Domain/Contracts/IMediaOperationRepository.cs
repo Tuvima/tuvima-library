@@ -74,6 +74,22 @@ public interface IMediaOperationRepository
     Task<int> ReclaimStuckAsync(TimeSpan stuckThreshold, CancellationToken ct = default);
 
     /// <summary>
+    /// Start-up only. Hands back every claimed or running job whose last sign of life (heartbeat or update) is from before this
+    /// Engine process started: only one Engine runs at a time, so such a job belongs to the Engine that just stopped, however
+    /// fresh its heartbeat or long its lease. A job a worker claimed or updated since <paramref name="engineStartedAt"/> belongs
+    /// to a live worker and is never touched. Returns how many were handed back.
+    /// </summary>
+    Task<int> ReclaimOrphanedByEarlierEngineAsync(DateTimeOffset engineStartedAt, CancellationToken ct = default);
+
+    /// <summary>
+    /// Resolves each interrupted Wikidata bridge task whose identity job has already moved past the bridge, which no worker
+    /// picks up again because the identity job, not the task, drives that work: succeeded when the job went on with a resolved
+    /// identity, no result when it ended without one. A task whose job still has the bridge ahead is left to be reused when
+    /// that job runs. Returns how many were resolved.
+    /// </summary>
+    Task<int> CloseBridgeOperationsOfFinishedJobsAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Hands back, while the Engine keeps running, a job a worker claimed and then lost: its lease has run out and its
     /// heartbeat is older than <paramref name="heartbeatGrace"/>. A job whose lease is still valid, or whose worker has
     /// reported in recently, is never touched, and neither is work that holds no worker lease. Returns how many were handed back.
