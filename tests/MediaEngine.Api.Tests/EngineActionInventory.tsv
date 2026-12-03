@@ -696,6 +696,10 @@ GET	/metadata/{entityId:guid}/work-versions	dashboard
 GET	/metadata/{qid}/aliases	dashboard
 GET	/network/app-addresses	dashboard
 POST	/network/bandwidth-test	dashboard
+GET	/network/door	dashboard
+POST	/network/door/check	dashboard
+POST	/network/door/open	dashboard
+POST	/network/door/port	dashboard
 GET	/network/outside-address	dashboard
 GET	/network/outside-sign-ins	dashboard
 POST	/network/port-change/apply	dashboard
