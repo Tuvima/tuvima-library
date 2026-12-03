@@ -126,7 +126,18 @@ public sealed class DatabaseBackupService
         }
     }
 
-    public ScheduleRestoreResultDto ScheduleRestore(string fileName, string? keysPin = null)
+    /// <summary>
+    /// The library folders of a backup that this computer cannot find (spec D25), as the questions "This folder was D:\Movies. Where is it
+    /// now?". Reads only the backup's library settings; nothing is staged or changed.
+    /// </summary>
+    public IReadOnlyList<RestoreFolderDto> FindMissingFolders(string fileName)
+    {
+        using var archive = ZipFile.OpenRead(ResolveArchive(fileName));
+        return RestoreFolderPlanner.FindMissing(archive, FolderExists);
+    }
+
+    /// <param name="folderMoves">Where each missing library folder is now (spec D25). They are written into the staged library settings, so the restore applies them with everything else.</param>
+    public ScheduleRestoreResultDto ScheduleRestore(string fileName, string? keysPin = null, IReadOnlyList<RestoreFolderMoveDto>? folderMoves = null)
     {
         var archivePath = ResolveArchive(fileName);
         var stagingDirectory = Path.Combine(_backupDirectory, $"pending-{Guid.NewGuid():N}");
@@ -134,6 +145,12 @@ public sealed class DatabaseBackupService
         try
         {
             var info = ValidateAndStageArchive(archivePath, stagingDirectory);
+
+            // The folders the person re-pointed are written into the staged copy of the library settings before anything is scheduled, so a
+            // refused answer leaves nothing behind. What the Engine will scan on its next start is counted from the same file.
+            var librariesFile = Path.Combine(stagingDirectory, "config", RestoreFolderPlanner.LibrariesFile);
+            var repointed = RestoreFolderPlanner.Apply(librariesFile, folderMoves, FolderExists);
+            var (toScan, offline) = RestoreFolderPlanner.CountScanning(librariesFile, FolderExists);
 
             var markerPath = Path.Combine(_configDirectory, RestoreMarkers.PendingFileName);
             if (File.Exists(markerPath) || File.Exists(Path.Combine(_configDirectory, RestoreMarkers.ImportFileName)))
@@ -152,7 +169,10 @@ public sealed class DatabaseBackupService
                 true,
                 "Restore checked and scheduled. Restart the Engine to apply it. Your current Library is kept as a pre-restore copy." + keys.Sentence,
                 keys.Status,
-                keys.Restored);
+                keys.Restored,
+                toScan,
+                offline,
+                repointed);
         }
         catch
         {
@@ -277,7 +297,11 @@ public sealed class DatabaseBackupService
         }
     }
 
-    public ScheduleRestoreResultDto ConfirmUploadedRestore(Guid operationId, OnboardingRepository onboarding, string? keysPin = null)
+    public ScheduleRestoreResultDto ConfirmUploadedRestore(
+        Guid operationId,
+        OnboardingRepository onboarding,
+        string? keysPin = null,
+        IReadOnlyList<RestoreFolderMoveDto>? folderMoves = null)
     {
         var operation = onboarding.GetRestoreOperation(operationId)
             ?? throw new FileNotFoundException("The inspected backup operation was not found.");
@@ -287,20 +311,29 @@ public sealed class DatabaseBackupService
         }
 
         var fileName = Path.GetFileName(operation.ArchivePath);
-        var result = ScheduleRestore(fileName, keysPin);
+        var result = ScheduleRestore(fileName, keysPin, folderMoves);
         onboarding.MarkRestoreScheduled(operationId);
         return result;
     }
 
+    private static bool FolderExists(string path) => Directory.Exists(path);
+
     private static SetupBackupInspectionDto InspectArchive(Guid operationId, string archivePath, string originalFileName)
     {
         var info = RestoreArchiveValidator.Validate(archivePath);
+        IReadOnlyList<RestoreFolderDto> missingFolders;
+        using (var archive = ZipFile.OpenRead(archivePath))
+        {
+            missingFolders = RestoreFolderPlanner.FindMissing(archive, FolderExists);
+        }
+
         return new SetupBackupInspectionDto(
             operationId, Path.GetFileName(originalFileName), info.CreatedAt, info.ManifestVersion,
             info.DatabaseEpoch, new FileInfo(archivePath).Length, info.UncompressedBytes, info.EntryCount,
             info.ConfigurationFileCount,
             Summarise(info),
-            ContentsOf(info));
+            ContentsOf(info),
+            missingFolders);
     }
 
     /// <summary>The manifest's counts for the first look at a backup. Totals only: it names no title, no profile and no kind of title.</summary>
@@ -513,6 +546,8 @@ public sealed class DatabaseBackupService
             {
                 var relative = Path.GetRelativePath(_configDirectory, path).Replace('\\', '/');
                 return !relative.StartsWith("backups/", StringComparison.OrdinalIgnoreCase)
+                    && !relative.StartsWith(TuvimaCloudBackupService.StandInFolderName + "/", StringComparison.OrdinalIgnoreCase)
+                    && !relative.EndsWith(TuvimaCloudBackupService.Extension, StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith("secrets/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(".secrets/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(".keys/", StringComparison.OrdinalIgnoreCase)

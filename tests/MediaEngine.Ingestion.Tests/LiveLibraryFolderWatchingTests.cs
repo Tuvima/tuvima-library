@@ -61,6 +61,46 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
     }
 
     [Fact]
+    public async Task The_first_scan_of_every_configured_folder_waits_for_the_restore_import_and_then_starts_by_itself()
+    {
+        var h = NewHarness();
+        var watcher = new RecordingFileWatcher();
+        var bookPath = WriteFile(h.AsIsDir, "Dune.epub", "dune book");
+        var gate = new ManualRestoreImportGate();
+        var run = await StartAsync(h, watcher, BooksProcessor(bookPath), BuildOptions(h, BooksLibrary(AsIsSource(h.AsIsDir))), restoreImportGate: gate);
+
+        // The engine has been started, but the restore is still being imported: nothing is watched, scanned or identified yet.
+        await Task.Delay(400);
+        Assert.Empty(watcher.WatchedPaths);
+        Assert.Null(await h.Assets.FindByPathRootAsync(bookPath));
+
+        // The import ends. No button is pressed: the configured, un-paused folder is watched and its files are scanned and identified.
+        gate.Open();
+        await WaitUntilAsync(() => Task.FromResult(watcher.IsWatching(h.AsIsDir)));
+        await WaitUntilAsync(async () => await h.Assets.FindByPathRootAsync(bookPath) is not null);
+        Assert.NotNull(run);
+    }
+
+    [Fact]
+    public async Task A_scan_asked_for_by_hand_also_waits_for_the_restore_import()
+    {
+        var h = NewHarness();
+        var watcher = new RecordingFileWatcher();
+        var bookPath = WriteFile(h.AsIsDir, "Dune.epub", "dune book");
+        var gate = new ManualRestoreImportGate();
+        var run = await StartAsync(h, watcher, BooksProcessor(bookPath), BuildOptions(h, BooksLibrary(AsIsSource(h.AsIsDir))), restoreImportGate: gate);
+
+        var scan = ((IIngestionEngine)run.Engine).ScanDirectory(h.AsIsDir);
+        await Task.Delay(400);
+        Assert.False(scan.IsCompleted);
+        Assert.Null(await h.Assets.FindByPathRootAsync(bookPath));
+
+        gate.Open();
+        await scan.WaitAsync(TimeSpan.FromSeconds(15));
+        await WaitUntilAsync(async () => await h.Assets.FindByPathRootAsync(bookPath) is not null);
+    }
+
+    [Fact]
     public async Task A_folder_with_scanning_off_is_not_watched_or_scanned_until_scanning_is_switched_on()
     {
         var h = NewHarness();
@@ -822,6 +862,18 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
         public void Dispose() => Stop();
     }
 
+    /// <summary>A restore gate the test opens by hand, standing in for the Engine's start-up import step.</summary>
+    private sealed class ManualRestoreImportGate : IRestoreImportGate
+    {
+        private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool IsOpen => _opened.Task.IsCompleted;
+
+        public Task WaitUntilOpenAsync(CancellationToken ct = default) => _opened.Task.WaitAsync(ct);
+
+        public void Open() => _opened.TrySetResult();
+    }
+
     private async Task<RunningEngine> StartAsync(
         ImportFolderHarness h,
         IFileWatcher watcher,
@@ -834,7 +886,8 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
         IFileMoveInProgress? moveInProgress = null,
         IFileWriteQueue? fileWrites = null,
         IEnumerable<IMetadataTagger>? taggers = null,
-        IIdentificationSourceGate? identificationGate = null)
+        IIdentificationSourceGate? identificationGate = null,
+        IRestoreImportGate? restoreImportGate = null)
     {
         var db = h.Db.Connection;
         var publisher = new StubEventPublisher();
@@ -906,13 +959,20 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
             optionsMonitor: monitor,
             excludedFileFilter: excludedFilter,
             moveInProgress: moveInProgress,
-            identificationGate: identificationGate);
+            identificationGate: identificationGate,
+            restoreImportGate: restoreImportGate);
 
         var run = new RunningEngine(engine, debounce, monitor);
         _disposables.Add(run);
 
         beforeStart?.Invoke(monitor);
         await engine.StartAsync(CancellationToken.None);
+
+        // A restore that is still being imported holds the engine before it watches anything: the caller opens the gate and then waits.
+        if (restoreImportGate is { IsOpen: false })
+        {
+            return run;
+        }
 
         // The engine subscribes and starts its first watchers on its own thread; wait until it has.
         await WaitUntilAsync(() => Task.FromResult(monitor.ListenerCount == 1 && watcher.WatchedPaths.Count > 0));

@@ -3,6 +3,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Settings;
 using MediaEngine.Application.ProviderStatus;
+using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ProviderConfigUpdateRequest = MediaEngine.Contracts.Settings.ProviderConfigUpdateDto;

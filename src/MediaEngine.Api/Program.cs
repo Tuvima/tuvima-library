@@ -10,10 +10,10 @@ using MediaEngine.Api.Middleware;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.EngineLogs;
 using MediaEngine.Api.Services.HealthChecks;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.Backups;
+using MediaEngine.Application.EngineLogs;
 using MediaEngine.Application.ProviderStatus;
 using MediaEngine.Application.Security;
 using MediaEngine.Application.Setup;
@@ -536,7 +536,8 @@ builder.Services.AddSingleton<IPendingRestoreImportService>(sp => new PendingRes
     sp.GetRequiredService<IBackupPortableValueCodec>(),
     configDirectory,
     sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<ILogger<PendingRestoreImportService>>()));
+    sp.GetRequiredService<ILogger<PendingRestoreImportService>>(),
+    sp.GetRequiredService<RestoreImportGate>()));
 builder.Services.AddSingleton(sp => new SystemResourcesService(
     sp.GetRequiredService<ResourceMonitorService>(),
     sp.GetRequiredService<IOptions<IngestionOptions>>(),
@@ -599,6 +600,7 @@ catch (DataStoreUpgradeException exception)
 }
 
 // A restored backup is imported into the fresh data store before anything is served; the previous data store was put aside as a pre-restore copy.
+// The import step opens the restore gate when it ends, however it ends; the ingestion engine waits on that gate before its first scan (backup and restore spec D24).
 app.Services.GetRequiredService<IPendingRestoreImportService>().ImportIfPending();
 
 // The file-name cleaning rules (config/filename_cleaning.json) are installed before the first scan reads a name.

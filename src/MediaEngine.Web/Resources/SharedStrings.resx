@@ -13862,6 +13862,9 @@
   <data name="NeedsReviewReason_UserFixMatch" xml:space="preserve">
     <value>A new match was asked for and is not settled yet.</value>
   </data>
+  <data name="NeedsReviewReason_KeptFixTargetGone" xml:space="preserve">
+    <value>A fix you made earlier could not be put back on this {0}: what it points to is no longer in your Library.</value>
+  </data>
   <data name="NeedsReviewReason_Unknown" xml:space="preserve">
     <value>Library could not work this out by itself.</value>
   </data>
@@ -16514,6 +16517,72 @@
   <data name="AreaEmpty_NeedSourceHome" xml:space="preserve">
     <value>your titles</value>
   </data>
+  <data name="TuvimaCloudBackupCard_TuvimaCloud" xml:space="preserve">
+    <value>Tuvima Cloud</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_SealedOnThisComputer" xml:space="preserve">
+    <value>Sealed on this computer with your passphrase, then stored with Tuvima. Tuvima can't read it.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_NeedsATrovePlan" xml:space="preserve">
+    <value>Needs a Trove plan.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_SetAPassphraseToTurnOn" xml:space="preserve">
+    <value>Set a passphrase to turn this on.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_NoRecovery" xml:space="preserve">
+    <value>If you forget your passphrase, this backup can't be opened. Tuvima can't reset it.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_TypeYourPassphraseAgain" xml:space="preserve">
+    <value>Type your passphrase again to keep backing up. This computer can't open the saved key.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_Passphrase" xml:space="preserve">
+    <value>Passphrase</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_IUnderstandNoRecovery" xml:space="preserve">
+    <value>I understand that a forgotten passphrase can't be recovered.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_UseThisPassphrase" xml:space="preserve">
+    <value>Use this passphrase</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_SetPassphrase" xml:space="preserve">
+    <value>Set passphrase</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_ChangePassphrase" xml:space="preserve">
+    <value>Change passphrase</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_LastBackup" xml:space="preserve">
+    <value>Last backup</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_NextBackup" xml:space="preserve">
+    <value>Next backup around {0}</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_LastBackupLine" xml:space="preserve">
+    <value>{0} · {1} · {2} kept</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_NoBackupYet" xml:space="preserve">
+    <value>No backup yet</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_CantBeReached" xml:space="preserve">
+    <value>Tuvima Cloud can't be reached right now.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_Unavailable" xml:space="preserve">
+    <value>Tuvima Cloud backup can't be checked right now. Try again in a moment.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_CouldNotBeChanged" xml:space="preserve">
+    <value>Tuvima Cloud could not be switched. Try again.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_PassphraseNotSaved" xml:space="preserve">
+    <value>The passphrase was not saved. Check it and try again.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_BackupNotStarted" xml:space="preserve">
+    <value>The backup could not be started.</value>
+  </data>
+  <data name="TuvimaCloudBackupCard_BackedUp" xml:space="preserve">
+    <value>Backed up to Tuvima Cloud.</value>
+  </data>
   <data name="HomeHouseholdCards_MessageFromYourHousehold" xml:space="preserve">
     <value>Message from your household</value>
   </data>
@@ -18037,5 +18106,74 @@
   </data>
   <data name="ManagedAccessUsers_TuvimaIdNotSent" xml:space="preserve">
     <value>No email was sent through Tuvima ID. Share the link or code below instead.</value>
+  </data>
+  <data name="RestoreFolderStep_Heading" xml:space="preserve">
+    <value>Where are your folders now?</value>
+  </data>
+  <data name="RestoreFolderStep_Intro" xml:space="preserve">
+    <value>Your Library rebuilds itself from your folders. These folders are not on this computer under the same path. Choose where each one is now, and the folders inside it move with it. A folder you skip stays offline until you point it somewhere.</value>
+  </data>
+  <data name="RestoreFolderStep_Question" xml:space="preserve">
+    <value>This folder was {0}. Where is it now?</value>
+  </data>
+  <data name="RestoreFolderStep_InLibrary" xml:space="preserve">
+    <value>In {0}</value>
+  </data>
+  <data name="RestoreFolderStep_NowAt" xml:space="preserve">
+    <value>Now: {0}</value>
+  </data>
+  <data name="RestoreFolderStep_StaysOffline" xml:space="preserve">
+    <value>Not chosen yet. It stays offline.</value>
+  </data>
+  <data name="RestoreFolderStep_ChooseFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="RestoreFolderStep_Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="RestoreFolderStep_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="RestoreFolderStep_PickerTitle" xml:space="preserve">
+    <value>Where is this folder now?</value>
+  </data>
+  <data name="RestoreFolderStep_PickerHelp" xml:space="preserve">
+    <value>This folder was {0}. Choose where it is on this computer.</value>
+  </data>
+  <data name="RestoreFolderStep_UseThisFolder" xml:space="preserve">
+    <value>Use this folder</value>
+  </data>
+  <data name="RestoreSummary_Rebuilding" xml:space="preserve">
+    <value>Your Library is rebuilding from your folders and can take a while.</value>
+  </data>
+  <data name="RestoreSummary_FoldersOffline" xml:space="preserve">
+    <value>{0} of your folders could not be found, so they stay offline until they are back.</value>
+  </data>
+  <data name="RestoreSummary_FixesApplied_One" xml:space="preserve">
+    <value>1 fix you made was put back.</value>
+  </data>
+  <data name="RestoreSummary_FixesApplied_Many" xml:space="preserve">
+    <value>{0} fixes you made were put back.</value>
+  </data>
+  <data name="RestoreSummary_FixesToReview_One" xml:space="preserve">
+    <value>1 fix could not be put back, so its file is in Needs Review.</value>
+  </data>
+  <data name="RestoreSummary_FixesToReview_Many" xml:space="preserve">
+    <value>{0} fixes could not be put back, so their files are in Needs Review.</value>
+  </data>
+  <data name="RestoreSummary_FixesWaiting_One" xml:space="preserve">
+    <value>1 fix is waiting for its file.</value>
+  </data>
+  <data name="RestoreSummary_FixesWaiting_Many" xml:space="preserve">
+    <value>{0} fixes are waiting for their files.</value>
+  </data>
+  <data name="RestoreSummary_KnownDifferences" xml:space="preserve">
+    <value>Covers you uploaded yourself and the Recently added order may look different until the rescan finishes.</value>
+  </data>
+  <data name="BackupRecoveryPanel_IncludesFixes_One" xml:space="preserve">
+    <value>Includes 1 fix you made.</value>
+  </data>
+  <data name="BackupRecoveryPanel_IncludesFixes_Many" xml:space="preserve">
+    <value>Includes {0} fixes you made.</value>
   </data>
 </root>

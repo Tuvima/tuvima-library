@@ -121,8 +121,81 @@ public sealed class WaitingStateReattachHostedServiceTests : IDisposable
         Assert.DoesNotContain("tt1160419", warning);
     }
 
-    private WaitingStateReattachHostedService NewWorker(int batchSize = WaitingStateReattachHostedService.BatchSize, Action<TimeSpan, CancellationToken>? pause = null) =>
-        new(new WaitingPersonalStateRepository(_database), _ingestion, () => 90, _logger, batchSize, pause ?? ((_, _) => { }));
+    [Fact]
+    public void RunOnce_ClearsNothing_WhileALibraryFolderIsOffline_ThoughTheWaitingPeriodHasPassed()
+    {
+        var profile = AddProfile();
+        RestoreProgressOnATitle(profile, progress: 42.5);
+        var offline = true;
+        var worker = NewWorker(anyFolderOffline: () => offline);
+
+        // 100 days on, the 90 day waiting period is long over, but the folder that may hold the file is offline: the row is kept.
+        var whileOffline = worker.RunOnce(Now.AddDays(100), CancellationToken.None);
+        Assert.Equal(0, whileOffline!.Purged);
+        Assert.Equal(1, whileOffline.StillWaiting);
+
+        // Once every folder is back the clock runs as it did before.
+        offline = false;
+        var afterwards = worker.RunOnce(Now.AddDays(300), CancellationToken.None);
+        Assert.Equal(1, afterwards!.Purged);
+        Assert.Equal(0, afterwards.StillWaiting);
+    }
+
+    [Fact]
+    public void RunOnce_DoesNotCountTheTimeAFolderWasOffline_TowardTheWaitingPeriod()
+    {
+        var profile = AddProfile();
+        RestoreProgressOnATitle(profile, progress: 42.5);
+        var offline = true;
+        var worker = NewWorker(anyFolderOffline: () => offline);
+
+        // Seen offline the day after the restore, and still offline 199 days later: those 199 days do not count.
+        worker.RunOnce(Now.AddDays(1), CancellationToken.None);
+        worker.RunOnce(Now.AddDays(200), CancellationToken.None);
+        offline = false;
+
+        // The folder is back: the row has waited about one day, so it is still there 80 days on and is cleared only after its 90 days.
+        var soon = worker.RunOnce(Now.AddDays(280), CancellationToken.None);
+        Assert.Equal(0, soon!.Purged);
+        var later = worker.RunOnce(Now.AddDays(300), CancellationToken.None);
+        Assert.Equal(1, later!.Purged);
+    }
+
+    [Fact]
+    public void RunOnce_ClearsAfterTheWaitingPeriod_WhenEveryFolderIsThere()
+    {
+        var profile = AddProfile();
+        RestoreProgressOnATitle(profile, progress: 42.5);
+        var worker = NewWorker(anyFolderOffline: () => false);
+
+        var result = worker.RunOnce(Now.AddDays(100), CancellationToken.None);
+
+        Assert.Equal(1, result!.Purged);
+    }
+
+    [Fact]
+    public void RunOnce_DoesNotCarryOfflineTimeOverToStateRestoredLater()
+    {
+        var worker = NewWorker(anyFolderOffline: () => true);
+
+        // Nothing is waiting while the folder is offline for a long time; the clock position is still tracked.
+        Assert.Null(worker.RunOnce(Now.AddDays(1), CancellationToken.None));
+        Assert.Null(worker.RunOnce(Now.AddDays(200), CancellationToken.None));
+        RestoreProgressOnATitle(AddProfile(), progress: 10);
+
+        // The next run moves the row by the time since the run before (not by the 200 days gone), and keeps it.
+        var result = worker.RunOnce(Now.AddDays(201), CancellationToken.None);
+        Assert.Equal(1, result!.StillWaiting);
+        using var connection = _database.CreateConnection();
+        var created = DateTimeOffset.Parse(connection.ExecuteScalar<string>("SELECT created_at FROM waiting_personal_state")!, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(Now.AddDays(1), created);
+    }
+
+    private WaitingStateReattachHostedService NewWorker(
+        int batchSize = WaitingStateReattachHostedService.BatchSize,
+        Action<TimeSpan, CancellationToken>? pause = null,
+        Func<bool>? anyFolderOffline = null) =>
+        new(new WaitingPersonalStateRepository(_database), _ingestion, () => 90, _logger, batchSize, pause ?? ((_, _) => { }), anyFolderOffline);
 
     private byte[] AddProfile()
     {

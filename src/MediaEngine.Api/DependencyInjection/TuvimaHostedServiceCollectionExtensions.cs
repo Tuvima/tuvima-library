@@ -1,10 +1,9 @@
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.EngineLogs;
-using MediaEngine.Api.Services.FileWrites;
 using MediaEngine.Api.Services.Vault;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.Artwork;
 using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.EngineLogs;
 using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.FileWrites;
 using MediaEngine.Application.Import;
@@ -43,9 +42,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService<MediaEngine.Application.Vault.VaultMoveWorker>();
 
         // Logs page and log/activity retention (recurring runs are recorded through the ScheduledTaskRunner).
-        services.AddSingleton(EngineLogLocation.FromEnvironment());
-        services.AddSingleton<ITechnicalLogService, TechnicalLogService>();
-        services.AddSingleton<ILogExportService, LogExportService>();
+        services.AddTuvimaEngineLogsArea();
         services.AddTuvimaLibraryActivityArea();
         services.AddHostedService<LogFileRetentionService>();
         // Write queue measurements (health pass D18): a summary of waits and holds per caller, only when writes happened.

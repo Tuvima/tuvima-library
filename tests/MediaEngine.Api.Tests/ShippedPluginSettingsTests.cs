@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Application.Plugins.Setup;
 using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Contracts.Plugins;
@@ -152,7 +152,7 @@ public sealed class ShippedPluginSettingsTests
     {
         var root = FindRepoRoot();
         var folders = Directory.GetDirectories(Path.Combine(root, "src"), "MediaEngine.Plugin.*")
-            .Append(Path.Combine(root, "src", "MediaEngine.Api", "Services", "Plugins", "AiFeatures"));
+            .Append(Path.Combine(root, "src", "MediaEngine.Application", "Plugins", "AiFeatures"));
 
         foreach (var folder in folders)
         {
