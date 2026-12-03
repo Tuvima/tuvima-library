@@ -178,7 +178,9 @@ public sealed class LeasedBatchRunnerTests : IDisposable
             _operations,
             NullLogger<MediaOperationRecoveryHostedService>.Instance,
             rescueInterval: TimeSpan.FromMilliseconds(80),
-            heartbeatGrace: TimeSpan.FromMilliseconds(1200));
+            heartbeatGrace: TimeSpan.FromMilliseconds(1200),
+            // These tests are about the rescue while the Engine runs: the batch was claimed after the Engine started.
+            engineStartedAt: DateTimeOffset.UtcNow.AddHours(-1));
         service.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         return new RescueHandle(service);
     }
