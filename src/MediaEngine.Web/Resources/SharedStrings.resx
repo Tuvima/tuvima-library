@@ -5648,6 +5648,9 @@
   <data name="NewIntegrationWizard_TheListOfEventsCould" xml:space="preserve">
     <value>The list of events could not be loaded. Go back and try again.</value>
   </data>
+  <data name="NewIntegrationWizard_WebhookKeyAccessNote" xml:space="preserve">
+    <value>This webhook's key is given only the access it needs to send the events you chose, and nothing else.</value>
+  </data>
   <data name="NewIntegrationWizard_ChooseAccess" xml:space="preserve">
     <value>Choose access</value>
   </data>

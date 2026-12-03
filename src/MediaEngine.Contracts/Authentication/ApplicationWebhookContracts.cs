@@ -23,6 +23,15 @@ public sealed record SaveApplicationWebhookRequest(
     [property: JsonPropertyName("expected_version")] long? ExpectedVersion,
     [property: JsonPropertyName("approval_hash")] string? ApprovalHash = null);
 
+/// <summary>
+/// One event a webhook can be sent, with every permission the application's key must hold before the Engine will save a webhook
+/// for it (<c>events.subscribe</c>, the event's read permission and, for a library event, <c>library.read</c>). The New integration
+/// window asks for exactly these when the integration is a webhook.
+/// </summary>
+public sealed record ApplicationWebhookEventResponse(
+    [property: JsonPropertyName("event_type")] string EventType,
+    [property: JsonPropertyName("required_permission_ids")] IReadOnlyList<string> RequiredPermissionIds);
+
 public sealed record ApplicationWebhookSecretResponse(
     [property: JsonPropertyName("webhook")] ApplicationWebhookResponse Webhook,
     [property: JsonPropertyName("signing_secret")] string? SigningSecret);

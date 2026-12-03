@@ -26,7 +26,7 @@ public sealed class ScrubPreviewProxyRouteTests
     [InlineData("subtitles", false)]
     public void TheProxyRouteAcceptsOnlyTheIndexAndTheNumberedSheets(string file, bool accepted)
     {
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Web", "Program.cs"));
+        var program = DashboardStartupSource.All;
         var start = program.IndexOf("app.MapGet(\"/engine-scrub/", StringComparison.Ordinal);
         Assert.True(start >= 0, "the scrub proxy route is mapped");
         start += "app.MapGet(\"".Length;
