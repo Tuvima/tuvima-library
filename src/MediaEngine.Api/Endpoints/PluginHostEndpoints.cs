@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.Service;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Service;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Plugins;
 using Microsoft.AspNetCore.Mvc;

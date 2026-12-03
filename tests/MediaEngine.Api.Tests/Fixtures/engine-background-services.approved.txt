@@ -10,8 +10,8 @@
 007  MediaEngine.Api.Services.Networking.RemoteConnectivityMonitor
 008  MediaEngine.Ingestion.IngestionEngine
 009  MediaEngine.Application.SmallExtras.WeeklyDigestHostedService
-010  MediaEngine.Api.Services.Plugins.PluginOutboxWorker
-011  MediaEngine.Api.Services.Plugins.PluginOrphanSweepHostedService
+010  MediaEngine.Application.Plugins.PluginOutboxWorker
+011  MediaEngine.Application.Plugins.PluginOrphanSweepHostedService
 012  MediaEngine.Application.Collections.ListImport.CollectionListRefreshWorker
 013  MediaEngine.Api.Services.Events.ApplicationEventDispatchWorker
 014  MediaEngine.Api.Services.Webhooks.ApplicationWebhookWorker
@@ -61,7 +61,7 @@
 058  MediaEngine.Api.Services.MissingUniverseSweepService
 059  MediaEngine.Application.Libraries.RecycleBinRetentionHostedService
 060  MediaEngine.Application.Libraries.FolderFirstCheckHostedService
-061  MediaEngine.Api.Services.Unmatched.UnmatchedRetryHostedService
+061  MediaEngine.Application.Unmatched.UnmatchedRetryHostedService
 062  MediaEngine.Api.Services.SubtitleIndexHostedService
 063  MediaEngine.Api.Services.HydrationStartupSweepService
 064  MediaEngine.Api.Services.InitialSweepCommandService
@@ -80,11 +80,11 @@
 077  MediaEngine.Api.Services.MusicBrainzEnrichmentHostedService
 078  MediaEngine.Api.Services.MusicAlbumManifestHostedService
 079  MediaEngine.Api.Services.HardwareBenchmarkBackgroundService
-080  MediaEngine.Api.Services.Plugins.PluginScheduledSegmentService
-081  MediaEngine.Api.Services.Plugins.PluginJobScheduler
-082  MediaEngine.Api.Services.Plugins.PluginEventDispatcher
-083  MediaEngine.Api.Services.Plugins.PluginBackgroundHost
-084  MediaEngine.Api.Services.Plugins.Service.PluginServiceHost
+080  MediaEngine.Application.Plugins.PluginScheduledSegmentService
+081  MediaEngine.Application.Plugins.PluginJobScheduler
+082  MediaEngine.Application.Plugins.PluginEventDispatcher
+083  MediaEngine.Application.Plugins.PluginBackgroundHost
+084  MediaEngine.Application.Plugins.Service.PluginServiceHost
 085  MediaEngine.Application.Faces.FaceModelDownloadService
 086  MediaEngine.Api.Services.Tools.ToolRequirementsStartupService
 087  MediaEngine.Api.Services.Notifications.NotificationDispatchWorker

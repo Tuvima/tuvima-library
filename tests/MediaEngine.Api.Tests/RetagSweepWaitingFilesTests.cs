@@ -1,6 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Storage;

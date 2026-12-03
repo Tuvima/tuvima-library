@@ -1,5 +1,6 @@
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Plugins.Sources;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Plugins;

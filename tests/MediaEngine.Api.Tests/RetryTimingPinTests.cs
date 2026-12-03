@@ -1,6 +1,6 @@
 using MediaEngine.Api.Services.FileWrites;
-using MediaEngine.Api.Services.Plugins;
 using MediaEngine.Api.Services.Webhooks;
+using MediaEngine.Application.Plugins;
 
 namespace MediaEngine.Api.Tests;
 

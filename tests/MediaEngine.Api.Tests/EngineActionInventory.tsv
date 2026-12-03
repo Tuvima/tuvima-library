@@ -932,6 +932,10 @@ DELETE	/settings/tools/{id}/install	dashboard
 POST	/settings/tools/{id}/install	dashboard
 PUT	/settings/tools/{id}/location	dashboard
 POST	/settings/tools/{id}/run-installer	dashboard
+GET	/settings/tuvima-id/	dashboard
+POST	/settings/tuvima-id/link	dashboard
+POST	/settings/tuvima-id/link/check	dashboard
+POST	/settings/tuvima-id/unlink	dashboard
 GET	/settings/transcoding	dashboard
 PUT	/settings/transcoding	dashboard
 GET	/settings/ui/library-preferences	dashboard

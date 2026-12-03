@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Text.Json;
+using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Providers.Adapters;
@@ -7,12 +8,6 @@ using MediaEngine.Providers.Contracts;
 using MediaEngine.Providers.Services;
 
 namespace MediaEngine.Api.Services.Plugins.Sources;
-
-/// <summary>Brings the running provider list in step with the provider files.</summary>
-public interface IMetadataSourceRefresher
-{
-    void Refresh();
-}
 
 /// <summary>
 /// The metadata providers the Engine is running right now. The sources that ship with the Library are built when the

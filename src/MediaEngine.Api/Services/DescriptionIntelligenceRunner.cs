@@ -1,7 +1,7 @@
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.EngineRoom;
 using MediaEngine.AI.Infrastructure;
-using MediaEngine.Api.Services.ScheduledTasks;
+using MediaEngine.Application.ScheduledTasks;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;

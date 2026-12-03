@@ -1,7 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Approvals;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Approvals;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
