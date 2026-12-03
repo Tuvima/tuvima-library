@@ -17970,9 +17970,36 @@
     <value>Use this folder</value>
   </data>
   <data name="RestoreSummary_Rebuilding" xml:space="preserve">
-    <value>Your Library is rebuilding from your folders.</value>
+    <value>Your Library is rebuilding from your folders and can take a while.</value>
   </data>
   <data name="RestoreSummary_FoldersOffline" xml:space="preserve">
     <value>{0} of your folders could not be found, so they stay offline until they are back.</value>
+  </data>
+  <data name="RestoreSummary_FixesApplied_One" xml:space="preserve">
+    <value>1 fix you made was put back.</value>
+  </data>
+  <data name="RestoreSummary_FixesApplied_Many" xml:space="preserve">
+    <value>{0} fixes you made were put back.</value>
+  </data>
+  <data name="RestoreSummary_FixesToReview_One" xml:space="preserve">
+    <value>1 fix could not be put back, so its file is in Needs Review.</value>
+  </data>
+  <data name="RestoreSummary_FixesToReview_Many" xml:space="preserve">
+    <value>{0} fixes could not be put back, so their files are in Needs Review.</value>
+  </data>
+  <data name="RestoreSummary_FixesWaiting_One" xml:space="preserve">
+    <value>1 fix is waiting for its file.</value>
+  </data>
+  <data name="RestoreSummary_FixesWaiting_Many" xml:space="preserve">
+    <value>{0} fixes are waiting for their files.</value>
+  </data>
+  <data name="RestoreSummary_KnownDifferences" xml:space="preserve">
+    <value>Covers you uploaded yourself and the Recently added order may look different until the rescan finishes.</value>
+  </data>
+  <data name="BackupRecoveryPanel_IncludesFixes_One" xml:space="preserve">
+    <value>Includes 1 fix you made.</value>
+  </data>
+  <data name="BackupRecoveryPanel_IncludesFixes_Many" xml:space="preserve">
+    <value>Includes {0} fixes you made.</value>
   </data>
 </root>

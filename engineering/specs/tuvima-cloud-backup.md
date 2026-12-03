@@ -55,7 +55,7 @@ Backup archive gains the server key (only for this destination, and only when th
 
 ## 8. Risks and open questions
 - **Risk:** a forgotten passphrase loses the copy (D3). **Risk:** a weak passphrase is guessable offline if Tuvima's storage leaks; use a slow key derivation and show a strength hint.
-- **Not kept in backups (backup D14):** structural fixes (locked match, series placement, episode coverage, moved editions) are re-guessed after a restore. Whether to keep them is a separate later decision (Shy, 2026-12-02).
+- **Structural fixes are now kept ([backup and restore](backup-and-restore.md) Version 10, D21):** locked matches, series placements, episode coverage and moved editions travel in the backup (about 150 bytes each, so well under the 10 MB cap) and are applied before the Engine guesses after a restore (Shy, 2026-12-03). This replaces the earlier note that they were re-guessed.
 - **Open for Tuvima:** the storage service and limits; whether "set up with Tuvima ID" can complete before any server is linked; exact retention after a lapse.
 
 ## Plain English summary

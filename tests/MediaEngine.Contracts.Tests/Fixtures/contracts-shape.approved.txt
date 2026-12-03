@@ -12357,6 +12357,7 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.BackupStateDto
   WaitingPeriodDays: System.Int32 | nullability=not-null | accessors=get,init
   StillWaiting: System.Int32 | nullability=not-null | accessors=get,init
   LatestRestore: MediaEngine.Contracts.System.LatestRestoreDto | nullability=nullable | accessors=get,init
+  KeptFixes: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ConfirmSetupRestoreRequest
   KeysPin: System.String | nullability=nullable | accessors=get,init
@@ -12384,6 +12385,9 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.LatestRestoreDto
   RebuildingFromFolders: System.Boolean | nullability=not-null | accessors=get,init
   FoldersScanning: System.Int32 | nullability=not-null | accessors=get,init
   FoldersOffline: System.Int32 | nullability=not-null | accessors=get,init
+  FixesApplied: System.Int32 | nullability=not-null | accessors=get,init
+  FixesSentToReview: System.Int32 | nullability=not-null | accessors=get,init
+  FixesWaiting: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.LogExportLevels
 
