@@ -5,6 +5,7 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Notifications;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.TuvimaId;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -209,6 +210,7 @@ public static class AuthenticationEndpoints
             AuthenticationProviderConfigurationService providerConfiguration,
             IConfigurationLoader configuration,
             ExternalIdentityTransactionService transactions,
+            [FromServices] ITuvimaIdSignInService? tuvimaSignIn,
             DashboardAuthorityProjector projector,
             CancellationToken ct) =>
         {
@@ -216,7 +218,10 @@ public static class AuthenticationEndpoints
             var verified = transactions.Consume(
                 request.TransactionTicket,
                 ExternalIdentityTransactionPurposes.SignIn);
-            if (verified is null || !AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
+            // A Tuvima ID identity is vouched for by the Engine's own check of Tuvima ID's token (ID-WP2), not by a configured provider.
+            if (verified is null
+                || !(AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer)
+                    || (tuvimaSignIn is not null && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, ct).ConfigureAwait(false))))
             {
                 return Results.Unauthorized();
             }
@@ -242,7 +247,8 @@ public static class AuthenticationEndpoints
               (services, request) => AllowsClient(
                   services.GetRequiredService<IConfigurationLoader>().LoadNetwork(),
                   request.OriginalClientIngress, request.OriginalClientIsHttps,
-                  AuthenticationReadiness.IsExternalSignInEnabled(services.GetRequiredService<AuthenticationProviderConfigurationService>().LoadWithSecrets())),
+                  AuthenticationReadiness.IsExternalSignInEnabled(services.GetRequiredService<AuthenticationProviderConfigurationService>().LoadWithSecrets())
+                  || services.GetService<ITuvimaIdSignInService>()?.IsAvailable == true),
               () => Results.Unauthorized())
           .RequireAuthorization(AuthPolicies.DashboardService);
 
@@ -255,6 +261,7 @@ public static class AuthenticationEndpoints
             AuthenticationProviderConfigurationService providerConfiguration,
             IConfigurationLoader configuration,
             ExternalIdentityTransactionService transactions,
+            [FromServices] ITuvimaIdSignInService? tuvimaSignIn,
             [FromServices] RecentSignInGuard recentSignIn,
             CancellationToken ct) =>
         {
@@ -272,7 +279,7 @@ public static class AuthenticationEndpoints
             }
 
             var policy = providerConfiguration.LoadWithSecrets();
-            if (!AuthenticationReadiness.IsExternalSignInEnabled(policy))
+            if (!AuthenticationReadiness.IsExternalSignInEnabled(policy) && tuvimaSignIn?.IsAvailable != true)
             {
                 return Results.Forbid();
             }
@@ -282,7 +289,9 @@ public static class AuthenticationEndpoints
                 ExternalIdentityTransactionPurposes.Link,
                 accountId,
                 sessionId);
-            if (verified is null || !AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
+            if (verified is null
+                || !(AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer)
+                    || (tuvimaSignIn is not null && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, ct).ConfigureAwait(false))))
             {
                 return Results.Unauthorized();
             }

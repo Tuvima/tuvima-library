@@ -1,3 +1,4 @@
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Domain.Configuration;
 
 namespace MediaEngine.Api.Services.Security;
@@ -16,6 +17,12 @@ internal static class AuthenticationReadiness
 
     internal static bool IsConfiguredProvider(AuthSettings policy, NetworkSettings network, string providerId, string issuer)
     {
+        // Tuvima ID is its own adapter (spec ID-WP2); no configured provider may carry its id, or one could pose as it.
+        if (string.Equals(providerId?.Trim(), TuvimaIdSignInRoutes.Provider, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         var provider = policy.ExternalProviders.FirstOrDefault(candidate =>
             candidate.Enabled && candidate.Id.Equals(providerId?.Trim(), StringComparison.OrdinalIgnoreCase));
         if (provider is null || string.IsNullOrWhiteSpace(issuer))
