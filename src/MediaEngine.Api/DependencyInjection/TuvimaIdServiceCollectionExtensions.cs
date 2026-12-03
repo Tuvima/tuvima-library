@@ -1,3 +1,4 @@
+using MediaEngine.Application.Diagnostics;
 using MediaEngine.Api.Services;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.TuvimaId;
