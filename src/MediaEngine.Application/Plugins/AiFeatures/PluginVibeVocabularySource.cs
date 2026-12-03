@@ -4,7 +4,7 @@ using MediaEngine.AI.Infrastructure;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Application.Plugins.AiFeatures;
 
-namespace MediaEngine.Api.Services.Plugins.AiFeatures;
+namespace MediaEngine.Application.Plugins.AiFeatures;
 
 /// <summary>
 /// The words a vibe tag may be, read from the Description insights plugin's settings. A list the plugin does not have, or one that

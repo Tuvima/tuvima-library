@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Application.Plugins.Setup;
 using MediaEngine.Application.Plugins.Sources;
 using MediaEngine.Contracts.Plugins;

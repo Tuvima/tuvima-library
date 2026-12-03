@@ -1,5 +1,4 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Application.Plugins.Trakt;
 using MediaEngine.Contracts.Plugins;
