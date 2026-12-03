@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using MediaEngine.Application.Backups;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Secrets;
 
@@ -35,8 +36,9 @@ internal static class SealedKeysBundle
         var all = new List<object>();
         foreach (var owner in store.ListOwners())
         {
-            // The Vault's folder-id key belongs to this install and never travels.
-            if (owner.Kind == SecretOwnerKind.Provider && owner.Name == VaultFolderKeyOwner)
+            // The Vault's folder-id key belongs to this install and never travels. The Tuvima Cloud backup key is as sensitive as the passphrase it
+            // was made from, and this bundle is only locked by a 4-digit PIN, so it stays out (a restored Library is given the passphrase again).
+            if (owner.Kind == SecretOwnerKind.Provider && (owner.Name == VaultFolderKeyOwner || owner.Name == CloudBackupKeyService.OwnerName))
             {
                 continue;
             }
