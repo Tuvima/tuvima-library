@@ -46,6 +46,8 @@ public sealed class TuvimaIdCompositionTests
 
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdLinkService>());
         Assert.NotNull(provider.GetRequiredService<ITuvimaIdServerClient>());
+        Assert.NotNull(provider.GetRequiredService<ITuvimaIdSignInService>());
+        Assert.NotNull(provider.GetRequiredService<ITuvimaIdReturnAddressService>());
         Assert.DoesNotContain(
             provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>(),
             service => service.GetType().Namespace?.Contains("TuvimaId", StringComparison.Ordinal) == true);
