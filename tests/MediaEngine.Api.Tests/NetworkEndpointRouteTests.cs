@@ -19,7 +19,7 @@ public sealed class NetworkEndpointRouteTests
     [Fact]
     public void RouterCoordinatorUsesProtocolPriorityAndOwnedCleanup()
     {
-        var source = Read(@"src/MediaEngine.Api/Services/Networking/RouterPortMappingCoordinator.cs");
+        var source = Read(@"src/MediaEngine.Application/Networking/RouterPortMappingCoordinator.cs");
         var registration = Read(@"src/MediaEngine.Api/DependencyInjection/TuvimaNetworkServiceCollectionExtensions.cs");
 
         Assert.Contains("OrderBy(mapper => mapper.Priority)", source, StringComparison.Ordinal);
