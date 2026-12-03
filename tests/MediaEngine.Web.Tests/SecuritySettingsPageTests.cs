@@ -41,6 +41,8 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         Services.AddScoped<IItsYouConfirmer>(_ => new ConfirmedActionRunnerTests.SpyConfirmer(confirmed: false));
         Services.AddScoped<ConfirmedActionRunner>();
         Services.AddSingleton<IReadOnlyList<RegisteredExternalAuthProvider>>([]);
+        Services.AddScoped<MediaEngine.Web.Services.Theming.DeviceContextService>();
+        Services.AddScoped<MediaEngine.Web.Services.Settings.TuvimaIdLinkState>();
         Render<AppPopoverHost>();
     }
 
