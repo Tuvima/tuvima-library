@@ -985,6 +985,10 @@ PUT	/setup/v1/providers/{name}/credentials	dashboard
 POST	/setup/v1/providers/{name}/credentials/test	dashboard
 GET	/setup/v1/readiness	dashboard,tool
 POST	/setup/v1/restore/upload	dashboard
+POST	/setup/v1/restore/cloud/sign-in	dashboard
+GET	/setup/v1/restore/cloud/sign-in/{signInId}	dashboard
+GET	/setup/v1/restore/cloud/{signInId}/backups	dashboard
+POST	/setup/v1/restore/cloud/{signInId}/open	dashboard
 POST	/setup/v1/restore/{operationId:guid}/confirm	dashboard
 POST	/setup/v1/server-folders/browse	dashboard
 GET	/setup/v1/server-folders/roots	dashboard

@@ -1,0 +1,6 @@
+.setup-restore-chooser { display: grid; gap: 20px; }
+.setup-restore-chooser__cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.setup-restore-chooser__cards > div { display: grid; }
+.setup-restore-chooser__note { margin: 0; color: var(--tl-text-muted); line-height: 1.5; }
+
+@media (max-width: 600px) { .setup-restore-chooser__cards { grid-template-columns: 1fr; } }

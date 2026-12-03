@@ -2,11 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-<<<<<<< HEAD
-# 1178 actions
-=======
-# 1176 actions
->>>>>>> origin/main
+# 1185 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -523,6 +519,8 @@ GET	/setup/v1/libraries	policy dashboard_service	-
 GET	/setup/v1/library-kinds	policy dashboard_service	-
 GET	/setup/v1/locale	policy dashboard_service	-
 GET	/setup/v1/readiness	policy dashboard_service	-
+GET	/setup/v1/restore/cloud/sign-in/{signInId}	policy dashboard_service	-
+GET	/setup/v1/restore/cloud/{signInId}/backups	policy dashboard_service	-
 GET	/setup/v1/server-folders/roots	policy dashboard_service	-
 GET	/setup/v1/server-identity	policy dashboard_service	-
 GET	/setup/v1/status	policy dashboard_service	-
@@ -968,6 +966,8 @@ POST	/setup/v1/complete	policy dashboard_service	-
 POST	/setup/v1/media-locations/validate	policy dashboard_service	-
 POST	/setup/v1/preflight	policy dashboard_service	-
 POST	/setup/v1/providers/{name}/credentials/test	policy dashboard_service	-
+POST	/setup/v1/restore/cloud/sign-in	policy dashboard_service	-
+POST	/setup/v1/restore/cloud/{signInId}/open	policy dashboard_service	-
 POST	/setup/v1/restore/upload	policy dashboard_service	-
 POST	/setup/v1/restore/{operationId:guid}/confirm	policy dashboard_service	-
 POST	/setup/v1/server-folders/browse	policy dashboard_service	-

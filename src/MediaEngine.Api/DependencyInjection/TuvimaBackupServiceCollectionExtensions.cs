@@ -26,9 +26,29 @@ public static class TuvimaBackupServiceCollectionExtensions
 
         services.AddTuvimaBackupsArea();
         services.AddSingleton<ICloudBackupServerKeySource, TuvimaIdCloudBackupServerKeySource>();
+
+        // A restore from Tuvima Cloud brings the server's key back; it is replaced at once so the old computer's key stops working (CB-WP4).
+        services.AddSingleton<ICloudRestoredServerKey, TuvimaIdRestoredServerKey>();
+        services.AddSingleton<CloudRestoredServerKeyRotationWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<CloudRestoredServerKeyRotationWorker>());
         services.AddHostedService(sp => sp.GetRequiredService<BackupScheduleWorker>());
         return services;
     }
+}
+
+/// <summary>
+/// Lets the restore put the server's Tuvima ID key (from a restored Tuvima Cloud backup) in place and have it rotated, through the sign-in area's own
+/// key store and rotation. It lives in the shell so the backup area does not lean on the sign-in area.
+/// </summary>
+internal sealed class TuvimaIdRestoredServerKey(TuvimaIdRestoredKeyRotation rotation) : ICloudRestoredServerKey
+{
+    private static readonly TimeSpan RetryEvery = TimeSpan.FromMinutes(5);
+
+    // Start-up only: the restore is imported before anything is served, on the one thread that is building the Engine.
+    public void InstallRestoredKey(byte[] privateKeyPkcs8) => rotation.InstallAsync(privateKeyPkcs8).GetAwaiter().GetResult();
+
+    public async Task<TimeSpan?> RotatePendingAsync(CancellationToken ct) =>
+        await rotation.RotatePendingAsync(ct).ConfigureAwait(false) == RestoredKeyRotationResult.WillRetry ? RetryEvery : null;
 }
 
 /// <summary>

@@ -6,6 +6,7 @@ namespace MediaEngine.Application.Backups;
 // this file stands in for them behind ITuvimaCloudBackupStore and ITuvimaPlanFeatures, selected by config/tuvima_cloud_backup.json, so the destination,
 // the schedule and the Settings card can be built and tested now. None of it is the real service: replace it when Tuvima ID ships its side, and
 // delete this file. By default (store "none") nothing here reaches anywhere: every attempt answers "Tuvima Cloud can't be reached right now."
+// CB-WP3 adds the stand-in for the fresh-install sign-in (ITuvimaCloudRestoreSignIn), chosen by "restore_sign_in" in the same file.
 
 /// <summary>STAND-IN plan proof: grants exactly the features listed in <c>stand_in_plan_features</c> of the config. A normal install lists none.</summary>
 public sealed class StandInTuvimaPlanFeatures(TuvimaCloudBackupConfigurationProvider configuration) : ITuvimaPlanFeatures
@@ -165,6 +166,37 @@ public sealed class StandInFolderTuvimaCloudBackupStorage(
         if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) || !name.EndsWith(TuvimaCloudBackupService.Extension, StringComparison.Ordinal))
         {
             throw new TuvimaCloudException(TuvimaCloudFailure.NotFound, "That backup was not found in Tuvima Cloud.");
+        }
+    }
+}
+
+/// <summary>
+/// STAND-IN sign-in for a restore (CB-WP3): the real sign-in with the person's own Tuvima ID, on a fresh install with no linked server, does not exist
+/// yet. When <c>restore_sign_in</c> is <c>stand_in</c> in the config it signs in at once as a test account whose backups are the stand-in store's;
+/// otherwise (the default) it answers "Tuvima Cloud can't be reached right now." No one is really signed in and nothing is sent anywhere.
+/// </summary>
+public sealed class StandInTuvimaCloudRestoreSignIn(
+    TuvimaCloudBackupConfigurationProvider configuration,
+    ITuvimaCloudBackupStore store,
+    TimeProvider clock) : ITuvimaCloudRestoreSignIn
+{
+    public Task<CloudRestoreSignInPrompt> BeginAsync(CancellationToken ct)
+    {
+        RequireAvailable();
+        return Task.FromResult(new CloudRestoreSignInPrompt(Guid.NewGuid().ToString("N"), null, null, clock.GetUtcNow().AddMinutes(10)));
+    }
+
+    public Task<CloudRestoreSignInResult> PollAsync(string signInId, CancellationToken ct)
+    {
+        RequireAvailable();
+        return Task.FromResult(new CloudRestoreSignInResult(CloudRestoreSignInStatus.SignedIn, store));
+    }
+
+    private void RequireAvailable()
+    {
+        if (configuration.Current.RestoreSignIn != TuvimaCloudRestoreSignInKinds.StandIn)
+        {
+            throw TuvimaCloudException.Unreachable();
         }
     }
 }
