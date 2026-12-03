@@ -181,7 +181,7 @@ Treat stale references to old all-in-one workspace components, retired CSS prefi
 ### Main application code
 
 - `src/MediaEngine.Api`
-  - The Engine's web host (the shell) and composition root. It keeps only what is bound to requests and live connections: endpoints, SignalR hubs, request middleware, request-bound security, start-up wiring and developer support. Its `Services/` folder is a fixed allow-list of 68 web-bound files (`tests/MediaEngine.Application.Tests/shell-services-baseline.txt`); new services go in the Application module (ADR 0016).
+  - The Engine's web host (the shell) and composition root. It keeps only what is bound to requests and live connections: endpoints, SignalR hubs, request middleware, request-bound security, start-up wiring and developer support. Its `Services/` folder is a fixed allow-list of 68 web-bound files (`tests/MediaEngine.Application.Tests/shell-services-baseline.txt`); new services go in the Application module (ADR 0017).
   - `Program.cs` is a short list of start-up steps; focused modules in `DependencyInjection/` register services, the rate limits, the host plumbing and the request pipeline, and endpoints (`Tuvima*ServiceCollectionExtensions.cs`, `Engine*Extensions.cs`).
   - If you want to understand what the whole system starts and how parts are wired together, start here.
 

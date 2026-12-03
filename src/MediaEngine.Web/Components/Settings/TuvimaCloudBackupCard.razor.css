@@ -1,0 +1,15 @@
+.cloud-backup { display: grid; gap: var(--tl-space-4); min-width: 0; margin-top: var(--tl-space-4); }
+.cloud-backup__lead { margin: 0; color: var(--tl-text-secondary); line-height: 1.5; }
+.cloud-backup__hint { color: var(--tl-text-muted); line-height: 1.5; }
+.cloud-backup__passphrase { display: grid; gap: var(--tl-space-3); padding: var(--tl-space-3) 0; max-width: 480px; }
+.cloud-backup__strength { color: var(--tl-text-muted); line-height: 1.5; }
+.cloud-backup__strength--strong { color: var(--tl-status-success); }
+.cloud-backup__last { display: flex; align-items: center; justify-content: space-between; gap: var(--tl-space-3); padding: 10px 0; }
+.cloud-backup__facts small, .cloud-backup__facts strong { display: block; }
+.cloud-backup__facts small { color: var(--tl-text-muted); }
+.cloud-backup__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 840px) {
+    .cloud-backup__last { flex-direction: column; align-items: stretch; }
+    .cloud-backup__actions { flex-direction: column; align-items: stretch; }
+}

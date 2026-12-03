@@ -78,14 +78,18 @@ public sealed record LatestRestoreDto(
     [property: JsonPropertyName("purged")] int Purged,
     [property: JsonPropertyName("rebuilding_from_folders")] bool RebuildingFromFolders = false,
     [property: JsonPropertyName("folders_scanning")] int FoldersScanning = 0,
-    [property: JsonPropertyName("folders_offline")] int FoldersOffline = 0);
+    [property: JsonPropertyName("folders_offline")] int FoldersOffline = 0,
+    [property: JsonPropertyName("fixes_applied")] int FixesApplied = 0,
+    [property: JsonPropertyName("fixes_to_review")] int FixesSentToReview = 0,
+    [property: JsonPropertyName("fixes_waiting")] int FixesWaiting = 0);
 
 /// <summary>What the Backup screen needs to know beyond the list of backups: counts only, never a title.</summary>
 public sealed record BackupStateDto(
     [property: JsonPropertyName("file_only_titles")] int FileOnlyTitles,
     [property: JsonPropertyName("waiting_period_days")] int WaitingPeriodDays,
     [property: JsonPropertyName("still_waiting")] int StillWaiting,
-    [property: JsonPropertyName("latest_restore")] LatestRestoreDto? LatestRestore);
+    [property: JsonPropertyName("latest_restore")] LatestRestoreDto? LatestRestore,
+    [property: JsonPropertyName("kept_fixes")] int KeptFixes = 0);
 
 public sealed record UpdateWaitingPeriodRequest(
     [property: JsonPropertyName("days")] int Days);

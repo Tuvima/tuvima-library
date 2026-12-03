@@ -29,7 +29,7 @@ Tuvima is two programs that run on the person's computer or server:
 |---|---|
 | `Domain` | Core concepts (Work, Edition, MediaAsset, Collection, Profile), rules, enums, ports. No outside libraries. |
 | `Contracts` | Every type sent between Engine and Dashboard (ADR 0004). |
-| `Application` | The Engine's logic, filed by area (51 areas such as `Playback`, `Plugins`, `Pipeline`, `Settings`; ADR 0016), plus the read-model DTOs (`ReadModels/`) and query interfaces (`Services/IReadServices.cs`). May lean on the data store, providers, ingestion, intelligence, processors, AI, identity and plugin modules; never on web hosting. Registers through `Application/DependencyInjection/`. |
+| `Application` | The Engine's logic, filed by area (51 areas such as `Playback`, `Plugins`, `Pipeline`, `Settings`; ADR 0017), plus the read-model DTOs (`ReadModels/`) and query interfaces (`Services/IReadServices.cs`). May lean on the data store, providers, ingestion, intelligence, processors, AI, identity and plugin modules; never on web hosting. Registers through `Application/DependencyInjection/`. |
 | `Storage` | Dapper repositories, `Schema/Upgrades/` (numbered data store upgrade steps), `Schema/schema.snapshot.sql` (generated), `ReferenceDataTopUp`, `DatabaseConnection`, config loading (ADR 0001, 0003). |
 | `Intelligence` | Priority Cascade, identity strategies, collection/universe resolution, fuzzy matching. |
 | `Processors` | Embedded-metadata readers (EPUB, audio, video, comic, PDF). |
@@ -39,7 +39,7 @@ Tuvima is two programs that run on the person's computer or server:
 | `Identity` | Accounts, profiles, authentication. |
 | `Admin` | Host-side admin console (password reset, recovery). |
 | `Plugins` + `Plugin.*` | Plugin contracts and in-process plugins (segment detection, Fandom lore). |
-| `Api` | The Engine's web host (the shell): start-up (`Program.cs`, `DependencyInjection/`), endpoints, SignalR hubs, request middleware, request-bound security and developer support. Its `Services/` folder holds only the 68 web-bound files on the fixed allow-list (ADR 0016). The scheduled file-write run is `MediaEngine.Application/FileWrites/` (View writer in `Application/LocalAssets/FileWrites/`); helper tools are `MediaEngine.Application/Tools/` (ExifTool runner in `Tools/ExifTool/`). |
+| `Api` | The Engine's web host (the shell): start-up (`Program.cs`, `DependencyInjection/`), endpoints, SignalR hubs, request middleware, request-bound security and developer support. Its `Services/` folder holds only the 68 web-bound files on the fixed allow-list (ADR 0017). The scheduled file-write run is `MediaEngine.Application/FileWrites/` (View writer in `Application/LocalAssets/FileWrites/`); helper tools are `MediaEngine.Application/Tools/` (ExifTool runner in `Tools/ExifTool/`). |
 | `Web` | The Dashboard (Blazor Server). Code map: `src/MediaEngine.Web/CLAUDE.md`. |
 
 Tests: one `tests/MediaEngine.<X>.Tests` project per source project, plus `Performance.Tests`. Native clients: `clients/` (outside the solution).
@@ -58,7 +58,7 @@ Tests: one `tests/MediaEngine.<X>.Tests` project per source project, plus `Perfo
 - **Personal activity:** `personal_activity` keeps its own snapshot of each watched, listened, read or My-list item (title, episode, year, a small cover in `personal_activity_artwork`), so history survives deleting the item; it is never pruned automatically and only a PIN-unlocked server administrator can delete it.
 - **Subtitle text index:** `SubtitleIndexHostedService` (`Application/Enrichment/`) runs `SubtitleIndexer` (`Providers/Services/`) in the background, off the ingestion path: stored `text_tracks` (any source) and embedded text streams become time-stamped lines (`SubtitleLineParser`), and `SubtitleNameMatcher` tags windows where Universe entities are named; storage is `SubtitleIndexRepository` (tables `subtitle_*`, `media_asset_chapters`; upgrade step 0024). Data only, no AI.
 - **Configuration:** `config/*.json` loaded by `ConfigurationDirectoryLoader`; provider behaviour is JSON-driven in `config/providers/`; secrets in gitignored `config/secrets/`.
-- **Where Engine logic lives (ADR 0016):** services belong to a named area of the Application module (51 areas, 1,037 files today). Four checks hold the shape: `ApplicationBoundaryGuardrailTests` (no web hosting, no shell), `ShellServicesShrinkGuardrailTests` and its allow-list (`shell-services-baseline.txt`), `ShellSeamsRatchetGuardrailTests`, and `AreaLinkRatchetTests` (126 pairs of areas link today, 245 files; a count only goes down). New Engine services start in an Application area, never in the shell.
+- **Where Engine logic lives (ADR 0017):** services belong to a named area of the Application module (51 areas, 1,037 files today). Four checks hold the shape: `ApplicationBoundaryGuardrailTests` (no web hosting, no shell), `ShellServicesShrinkGuardrailTests` and its allow-list (`shell-services-baseline.txt`), `ShellSeamsRatchetGuardrailTests`, and `AreaLinkRatchetTests` (126 pairs of areas link today, 245 files; a count only goes down). New Engine services start in an Application area, never in the shell.
 - **Guardrail tests:** 157 `*GuardrailTests.cs` suites (counted 2026-12-03) enforce architecture boundaries, data-store usage, route authorization, wire contracts, UI composition, CSS ownership and breakpoints.
 
 ### Build and run

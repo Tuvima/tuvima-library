@@ -1,0 +1,2 @@
+.restore-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tl-space-2); min-width: 0; }
+.restore-summary__line { margin: 0; color: var(--tl-text-muted); font-size: var(--tl-type-secondary-size); line-height: 1.5; overflow-wrap: anywhere; }

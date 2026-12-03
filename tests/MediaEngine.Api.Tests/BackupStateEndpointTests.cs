@@ -74,7 +74,56 @@ public sealed class BackupStateEndpointTests : IDisposable
         Assert.Equal(0, root.GetProperty("file_only_titles").GetInt32());
         Assert.Equal(90, root.GetProperty("waiting_period_days").GetInt32());
         Assert.Equal(0, root.GetProperty("still_waiting").GetInt32());
+        Assert.Equal(0, root.GetProperty("kept_fixes").GetInt32());
         Assert.Equal(JsonValueKind.Null, root.GetProperty("latest_restore").ValueKind);
+    }
+
+    [Fact]
+    public async Task TheNextBackupFixCount_CountsEachLockedMatchAndSeriesPlacement_AndNamesNothing()
+    {
+        var (config, dbPath) = NewLibrary("kept-fixes");
+        var database = BackupTestKit.OpenStore(dbPath);
+        var locked = AddMovie(database, "Secret Locked Title", "a1" + new string('0', 62), withIds: true);
+        AddMovie(database, "Plain Title", "b2" + new string('0', 62), withIds: true);
+        using (var connection = database.CreateConnection())
+        {
+            connection.Execute(
+                "UPDATE works SET wikidata_qid = 'Q42', wikidata_match_locked = 1 WHERE id = @work;",
+                new { work = locked.Work });
+        }
+
+        await using var app = BuildApplication(database, config);
+
+        var (_, body) = await SendAsync(app, "GET", StateRoute);
+
+        Assert.Equal(1, JsonDocument.Parse(body).RootElement.GetProperty("kept_fixes").GetInt32());
+        Assert.DoesNotContain("Secret Locked Title", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("a1" + new string('0', 62), body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AfterARestore_StateReportsHowTheKeptFixesWent_AsCountsOnTheLatestRestore()
+    {
+        var (config, dbPath) = NewLibrary("fix-counts");
+        using (var original = BackupTestKit.OpenStore(dbPath))
+        {
+            AddProfile(original, Guid.NewGuid());
+            var service = BackupTestKit.Service(original, config);
+            service.ScheduleRestore(Path.GetFileName(await service.CreateAsync(CancellationToken.None)));
+        }
+
+        DatabaseBackupService.ApplyPendingRestore(config, dbPath);
+        var fresh = BackupTestKit.OpenStore(dbPath);
+        Assert.Equal(PendingRestoreImportOutcome.Imported, BackupTestKit.Importer(fresh, config).ImportIfPending());
+        await new KeptFixRepository(fresh).AddRestoreCountsAsync(applied: 3, sentToReview: 1);
+        await using var app = BuildApplication(fresh, config);
+
+        var (_, body) = await SendAsync(app, "GET", StateRoute);
+
+        var restore = JsonDocument.Parse(body).RootElement.GetProperty("latest_restore");
+        Assert.Equal(3, restore.GetProperty("fixes_applied").GetInt32());
+        Assert.Equal(1, restore.GetProperty("fixes_to_review").GetInt32());
+        Assert.Equal(0, restore.GetProperty("fixes_waiting").GetInt32());
     }
 
     [Fact]
@@ -331,6 +380,7 @@ public sealed class BackupStateEndpointTests : IDisposable
         builder.Services.AddSingleton<IConfigurationLoader>(loader);
         builder.Services.AddSingleton(new PersonalStateBackupRepository(database, BackupTestKit.Codec()));
         builder.Services.AddSingleton(new WaitingPersonalStateRepository(database));
+        builder.Services.AddSingleton<IKeptFixRepository>(new KeptFixRepository(database));
         // The other system and backup routes are mapped too; their services only need to be known so they bind as services.
         builder.Services.AddSingleton<DataStoreVersionRepository>();
         builder.Services.AddSingleton<StartupReadinessService>(_ => null!);
