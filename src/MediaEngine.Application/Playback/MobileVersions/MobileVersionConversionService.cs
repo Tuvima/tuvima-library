@@ -300,10 +300,12 @@ public sealed class MobileVersionConversionService(
         }
         finally
         {
+            // Leave the running list first and report finished last: a finished task must never still be listed, or a new run of the same version
+            // started right after it (a retry) would be removed by this one's clean-up and WhenIdleAsync would not wait for it.
             stop.Dispose();
-            finished.TrySetResult();
             _running.TryRemove(key, out _);
             activity.SetRunning(_running.Count);
+            finished.TrySetResult();
         }
     }
 
