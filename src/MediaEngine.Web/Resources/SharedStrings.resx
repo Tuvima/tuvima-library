@@ -16565,6 +16565,9 @@
   <data name="TuvimaCloudBackupCard_CantBeReached" xml:space="preserve">
     <value>Tuvima Cloud can't be reached right now.</value>
   </data>
+  <data name="TuvimaCloudBackupCard_Unavailable" xml:space="preserve">
+    <value>Tuvima Cloud backup can't be checked right now. Try again in a moment.</value>
+  </data>
   <data name="TuvimaCloudBackupCard_CouldNotBeChanged" xml:space="preserve">
     <value>Tuvima Cloud could not be switched. Try again.</value>
   </data>

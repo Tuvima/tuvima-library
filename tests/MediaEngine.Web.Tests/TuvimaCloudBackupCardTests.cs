@@ -13,6 +13,8 @@ public sealed class TuvimaCloudBackupCardTests : AsyncBunitContext
     private readonly List<SetTuvimaCloudPassphraseRequest> _passphrases = [];
     private readonly List<bool> _switched = [];
     private int _runs;
+    private bool _engineAnswers = true;
+    private string? _refusal;
     private BackupRunResponse _run = new() { AllOk = true, Destinations = [new() { Id = BackupDestinationIds.TuvimaCloud, Name = "Tuvima Cloud", Outcome = "copied" }] };
     private TuvimaCloudBackupStatusResponse _status = new()
     {
@@ -32,18 +34,28 @@ public sealed class TuvimaCloudBackupCardTests : AsyncBunitContext
         Services.AddLocalization();
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
         {
-            stub.SetHandler(nameof(IEngineApiClient.GetTuvimaCloudBackupAsync), _ => Task.FromResult<TuvimaCloudBackupStatusResponse?>(_status));
+            stub.SetHandler(nameof(IEngineApiClient.GetTuvimaCloudBackupAsync), _ => Task.FromResult(_engineAnswers ? _status : null));
             stub.SetHandler(nameof(IEngineApiClient.SetTuvimaCloudBackupEnabledAsync), args =>
             {
                 _switched.Add((bool)args![0]!);
+                if (_refusal is not null)
+                {
+                    return Task.FromResult(new TuvimaCloudCall<TuvimaCloudBackupStatusResponse>(null, _refusal));
+                }
+
                 _status.Enabled = (bool)args[0]!;
-                return Task.FromResult<TuvimaCloudBackupStatusResponse?>(_status);
+                return Task.FromResult(new TuvimaCloudCall<TuvimaCloudBackupStatusResponse>(_status, null));
             });
             stub.SetHandler(nameof(IEngineApiClient.SetTuvimaCloudBackupPassphraseAsync), args =>
             {
                 _passphrases.Add((SetTuvimaCloudPassphraseRequest)args![0]!);
+                if (_refusal is not null)
+                {
+                    return Task.FromResult(new TuvimaCloudCall<TuvimaCloudBackupStatusResponse>(null, _refusal));
+                }
+
                 _status.PassphraseState = TuvimaCloudPassphraseStates.Set;
-                return Task.FromResult<TuvimaCloudBackupStatusResponse?>(_status);
+                return Task.FromResult(new TuvimaCloudCall<TuvimaCloudBackupStatusResponse>(_status, null));
             });
             stub.SetHandler(nameof(IEngineApiClient.CheckTuvimaCloudBackupPassphraseAsync), args =>
             {
@@ -58,7 +70,7 @@ public sealed class TuvimaCloudBackupCardTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.RunTuvimaCloudBackupNowAsync), _ =>
             {
                 _runs++;
-                return Task.FromResult<BackupRunResponse?>(_run);
+                return Task.FromResult(_refusal is not null ? new TuvimaCloudCall<BackupRunResponse>(null, _refusal) : new TuvimaCloudCall<BackupRunResponse>(_run, null));
             });
         }));
     }
@@ -74,6 +86,46 @@ public sealed class TuvimaCloudBackupCardTests : AsyncBunitContext
         Assert.Empty(cut.FindAll("[data-cloud-back-up-now]"));
         Assert.Empty(cut.FindAll("[data-cloud-edit-passphrase]"));
         Assert.Empty(cut.FindAll("[data-cloud-switch]"));
+    }
+
+    [Fact]
+    public void WhenTheEngineCannotBeAsked_TheCardSaysSo_InsteadOfDisappearing()
+    {
+        _engineAnswers = false;
+
+        var cut = Render<TuvimaCloudBackupCard>();
+
+        cut.WaitForElement("[data-cloud-unavailable]");
+        Assert.Contains("can't be checked right now", cut.Find("[data-cloud-unavailable]").TextContent);
+        Assert.Empty(cut.FindAll("[data-cloud-back-up-now]"));
+    }
+
+    [Fact]
+    public void WhenTheEngineRefusesTheSwitch_TheCardShowsTheEnginesOwnSentence()
+    {
+        _status.PassphraseState = TuvimaCloudPassphraseStates.Set;
+        _refusal = "Tuvima Cloud backup needs a Trove plan.";
+        var cut = Render<TuvimaCloudBackupCard>();
+        cut.WaitForElement("[data-testid='cloud-backup']");
+
+        cut.Find("[data-cloud-switch] input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Equal("Tuvima Cloud backup needs a Trove plan.", cut.Find("[data-cloud-failure]").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void WhenTheEngineWillNotStartABackup_TheCardShowsItsSentence_NotAGenericOne()
+    {
+        _status.PlanAvailable = true;
+        _status.Enabled = true;
+        _status.PassphraseState = TuvimaCloudPassphraseStates.Set;
+        _refusal = "Type your Tuvima Cloud passphrase again to keep backing up.";
+        var cut = Render<TuvimaCloudBackupCard>();
+        cut.WaitForElement("[data-testid='cloud-backup']");
+
+        cut.Find("[data-cloud-back-up-now]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("passphrase again", cut.Find("[data-cloud-failure]").TextContent));
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using MediaEngine.Domain.Contracts;
+using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Application.Backups;
 
@@ -21,7 +22,7 @@ public enum CloudBackupKeyState
 /// readable text, survives a data store wipe, and does not travel to another computer (a restored Library must be given the passphrase again). It is also
 /// left out of the sealed "Include keys" bundle, because that bundle is locked by a 4-digit PIN and would make the key far weaker than the passphrase.
 /// </summary>
-public sealed class CloudBackupKeyStore(IConfigSecretsStore secrets)
+public sealed class CloudBackupKeyService(IConfigSecretsStore secrets, ILogger<CloudBackupKeyService>? logger = null)
 {
     /// <summary>The keys-store owner that holds the key. <see cref="SealedKeysBundle"/> leaves it out.</summary>
     public const string OwnerName = "tuvima-cloud-backup";
@@ -47,6 +48,7 @@ public sealed class CloudBackupKeyStore(IConfigSecretsStore secrets)
         catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
             // A key file this computer cannot open (SecretsUnreadableException is an IOException) reads as "not available here": the owner types the passphrase again.
+            logger?.LogWarning(ex, "The cloud backup key cannot be opened on this computer; the passphrase has to be typed again");
             return null;
         }
     }

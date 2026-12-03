@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using MediaEngine.Contracts.Backups;
+using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Application.Backups;
 
@@ -12,23 +13,6 @@ public sealed record SealedSendResult(string Name, long SizeBytes, string Sha256
 public sealed class CloudBackupException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// The server's Tuvima ID private key, to travel inside the sealed cloud backup and nowhere else (spec tuvima-cloud-backup D5; a local backup carries it
-/// only behind "Include keys" and the PIN). The Engine wires in the real source, an adapter over the Tuvima ID server key store that only reads and
-/// never makes a key; <see cref="NoServerKeyYet"/> is the answer where there is none.
-/// </summary>
-public interface ICloudBackupServerKeySource
-{
-    /// <summary>The server's private key (PKCS#8 bytes), or null when there is none. The caller zeroes it after use.</summary>
-    Task<byte[]?> GetPrivateKeyAsync(CancellationToken ct);
-}
-
-/// <summary>No server key to carry: the sealed backup then holds the archive alone.</summary>
-public sealed class NoServerKeyYet : ICloudBackupServerKeySource
-{
-    public Task<byte[]?> GetPrivateKeyAsync(CancellationToken ct) => Task.FromResult<byte[]?>(null);
-}
-
-/// <summary>
 /// The "Tuvima Cloud" backup logic (spec tuvima-cloud-backup, CB-WP2); the destination the schedule sees is a thin adapter over this. Off until the
 /// owner turns it on and sets a passphrase. The archive is the same as any backup plus the server's private key when there is one; it is sealed on this
 /// computer with the key made from the passphrase (<see cref="ICloudBackupSealer"/>) and only the sealed bytes leave. Tuvima ID keeps the last few and
@@ -37,12 +21,13 @@ public sealed class NoServerKeyYet : ICloudBackupServerKeySource
 /// </summary>
 public sealed class TuvimaCloudBackupService(
     ICloudBackupSealer sealer,
-    CloudBackupKeyStore keys,
+    CloudBackupKeyService keys,
     ITuvimaCloudBackupStore store,
     ITuvimaPlanFeatures plan,
     ICloudBackupServerKeySource serverKey,
     TuvimaCloudBackupConfigurationProvider configuration,
-    TimeProvider clock)
+    TimeProvider clock,
+    ILogger<TuvimaCloudBackupService>? logger = null)
 {
     public const string DestinationId = BackupDestinationIds.TuvimaCloud;
 
@@ -51,6 +36,9 @@ public sealed class TuvimaCloudBackupService(
 
     /// <summary>The place inside the archive where the server's private key is kept (D5), when there is one.</summary>
     public const string ServerKeyEntryName = "cloud/tuvima-id-server-key.pkcs8";
+
+    /// <summary>The name of the stand-in's default folder. It is kept out of every backup (sealed copies must never ride along inside another backup).</summary>
+    public const string StandInFolderName = "tuvima-cloud-stand-in";
 
     public const string NeedsPlanMessage = "Tuvima Cloud backup needs a Trove plan.";
     public const string NeedsPassphraseMessage = "Type your Tuvima Cloud passphrase again to keep backing up.";
@@ -105,15 +93,19 @@ public sealed class TuvimaCloudBackupService(
 
             await store.PutAsync(name, clock.GetUtcNow(), sealedBytes, ct).ConfigureAwait(false);
             var sha256 = Convert.ToHexString(SHA256.HashData(sealedBytes));
-            await CheckStoredCopyAsync(name, sealedBytes.Length, sha256, ct).ConfigureAwait(false);
-
-            // Tuvima ID replaces the oldest itself; an older service that does not is tidied here, so the account never holds more than it keeps.
-            var held = await store.ListAsync(ct).ConfigureAwait(false);
-            foreach (var extra in held.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Name, StringComparer.Ordinal).Skip(limits.KeepLast).ToList())
+            try
             {
-                await store.DeleteAsync(extra.Name, ct).ConfigureAwait(false);
+                await CheckStoredCopyAsync(name, sealedBytes.Length, sha256, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is CloudBackupException or TuvimaCloudException)
+            {
+                // The new copy is not good: remove it and leave every older copy where it is. Nothing older has been replaced, because that only happens at Confirm.
+                await RemoveDamagedCopyAsync(name).ConfigureAwait(false);
+                throw;
             }
 
+            // Only now does the account replace its oldest (the store keeps the confirmed copy even when another one carries a later date).
+            await store.ConfirmAsync(name, ct).ConfigureAwait(false);
             var after = (await store.ListAsync(ct).ConfigureAwait(false)).Select(item => item.Name).ToHashSet(StringComparer.Ordinal);
             return new SealedSendResult(name, sealedBytes.Length, sha256, [.. before.Select(item => item.Name).Where(old => old != name && !after.Contains(old))]);
         }
@@ -174,6 +166,20 @@ public sealed class TuvimaCloudBackupService(
         }
 
         return name;
+    }
+
+    private async Task RemoveDamagedCopyAsync(string name)
+    {
+        try
+        {
+            // Not tied to the caller's token: the clean-up should still be tried when the backup was cancelled.
+            await store.DeleteAsync(name, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (TuvimaCloudException ex)
+        {
+            // Best effort: the backup already failed and says so; a copy that could not be removed is replaced by the next run under its own name.
+            logger?.LogWarning(ex, "Could not remove the damaged Tuvima Cloud copy {Name}", name);
+        }
     }
 
     private async Task RequirePlanAsync(CancellationToken ct)

@@ -169,7 +169,7 @@ Singleton MediaEngine.Application.Backups.BackupOrchestrator -> MediaEngine.Appl
 Singleton MediaEngine.Application.Backups.BackupScheduleWorker -> MediaEngine.Application.Backups.BackupScheduleWorker
 Singleton MediaEngine.Application.Backups.BackupSettingsAccessor -> MediaEngine.Application.Backups.BackupSettingsAccessor
 Singleton MediaEngine.Application.Backups.BackupSettingsManager -> MediaEngine.Application.Backups.BackupSettingsManager
-Singleton MediaEngine.Application.Backups.CloudBackupKeyStore -> MediaEngine.Application.Backups.CloudBackupKeyStore
+Singleton MediaEngine.Application.Backups.CloudBackupKeyService -> MediaEngine.Application.Backups.CloudBackupKeyService
 Singleton MediaEngine.Application.Backups.ConfiguredBackupDestinations -> MediaEngine.Application.Backups.ConfiguredBackupDestinations
 Singleton MediaEngine.Application.Backups.DatabaseBackupService -> factory in the composition root
 Singleton MediaEngine.Application.Backups.IBackupDestination -> MediaEngine.Application.Backups.LocalFolderBackupDestination

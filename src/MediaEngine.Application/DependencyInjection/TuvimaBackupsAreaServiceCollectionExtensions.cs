@@ -1,5 +1,6 @@
 using MediaEngine.Application.Backups;
 using MediaEngine.Application.ScheduledTasks;
+using MediaEngine.Domain.Services;
 
 namespace MediaEngine.Application.DependencyInjection;
 
@@ -20,12 +21,12 @@ public static class TuvimaBackupsAreaServiceCollectionExtensions
         // and plan features below are STAND-INS chosen by config/tuvima_cloud_backup.json (store "none" means "can't be reached right now"). The shell
         // registers the server key source (it reads the Tuvima ID key store).
         services.AddSingleton<TuvimaCloudBackupConfigurationProvider>();
-        services.AddSingleton<CloudBackupKeyStore>();
+        services.AddSingleton<CloudBackupKeyService>();
         services.AddSingleton<ITuvimaPlanFeatures, StandInTuvimaPlanFeatures>();
-        services.AddSingleton<ITuvimaCloudBackupStore>(sp => new ConfiguredTuvimaCloudBackupStore(
+        services.AddSingleton<ITuvimaCloudBackupStore>(sp => new ConfiguredTuvimaCloudBackupStorage(
             sp.GetRequiredService<TuvimaCloudBackupConfigurationProvider>(),
             sp.GetRequiredService<ITuvimaPlanFeatures>(),
-            () => sp.GetRequiredService<DatabaseBackupService>().BackupDirectory));
+            () => Path.Combine(sp.GetRequiredService<TuvimaDataPaths>().Root, TuvimaCloudBackupService.StandInFolderName)));
         services.AddSingleton<TuvimaCloudBackupService>();
         services.AddSingleton<IBackupDestination, TuvimaCloudBackupDestination>();
         services.AddSingleton<TuvimaCloudBackupManager>();

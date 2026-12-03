@@ -1067,7 +1067,7 @@ PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAd
 PUT	/api/v1/watch-together/announcements/	policy administrator	-
 PUT	/api/v1/watch-together/settings/{profileId:guid}	policy authenticated_user	-
 PUT	/auth/profiles/{profileId:guid}/pin	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
-PUT	/backup/cloud/enabled	policy administrator	-
+PUT	/backup/cloud/enabled	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/backup/cloud/passphrase	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/backup/settings	policy administrator	-
 PUT	/collections/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-

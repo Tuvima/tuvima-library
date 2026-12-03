@@ -6,7 +6,15 @@
 @inject IStringLocalizer<SharedStrings> L
 
 @* Tuvima Cloud backup (spec tuvima-cloud-backup D1 to D6, section 4): its own card, because it is the one destination that is sealed with a passphrase. The plain destinations list stays passphrase-free. *@
-@if (_status is not null)
+@if (_status is null && _loaded)
+{
+    <div class="cloud-backup" data-testid="cloud-backup">
+        <AppSettingsGroup Heading="@L["TuvimaCloudBackupCard_TuvimaCloud"].Value">
+            <AppAlert Tone="AppUiTone.Warning" Dense="true" data-cloud-unavailable>@L["TuvimaCloudBackupCard_Unavailable"]</AppAlert>
+        </AppSettingsGroup>
+    </div>
+}
+else if (_status is not null)
 {
     <div class="cloud-backup" data-testid="cloud-backup">
         <AppSettingsGroup Heading="@L["TuvimaCloudBackupCard_TuvimaCloud"].Value">
@@ -97,6 +105,7 @@
     private bool _editing;
     private bool _understood;
     private bool _busy;
+    private bool _loaded;
     private bool _runOk;
     private string? _failure;
     private string? _runMessage;
@@ -109,15 +118,19 @@
         ? L["TuvimaCloudBackupCard_LastBackupLine", at.ToLocalTime().ToString("MMM d, yyyy · h:mm tt", CultureInfo.CurrentCulture), FormatBytes(_status.LastBackupSizeBytes ?? 0), _status.Backups.Count].Value
         : L["TuvimaCloudBackupCard_NoBackupYet"].Value;
 
-    protected override async Task OnInitializedAsync() => _status = await ApiClient.GetTuvimaCloudBackupAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _status = await ApiClient.GetTuvimaCloudBackupAsync();
+        _loaded = true;
+    }
 
     private async Task SetEnabledAsync(bool on)
     {
         _busy = true;
         _failure = null;
         var saved = await ApiClient.SetTuvimaCloudBackupEnabledAsync(on);
-        if (saved is null) _failure = L["TuvimaCloudBackupCard_CouldNotBeChanged"].Value;
-        else _status = saved;
+        if (saved.Value is null) _failure = saved.Problem ?? L["TuvimaCloudBackupCard_CouldNotBeChanged"].Value;
+        else _status = saved.Value;
         _busy = false;
     }
 
@@ -144,13 +157,13 @@
         _busy = true;
         _failure = null;
         var saved = await ApiClient.SetTuvimaCloudBackupPassphraseAsync(new SetTuvimaCloudPassphraseRequest { Passphrase = _passphrase, UnderstandsNoRecovery = _understood });
-        if (saved is null)
+        if (saved.Value is null)
         {
-            _failure = L["TuvimaCloudBackupCard_PassphraseNotSaved"].Value;
+            _failure = saved.Problem ?? L["TuvimaCloudBackupCard_PassphraseNotSaved"].Value;
         }
         else
         {
-            _status = saved;
+            _status = saved.Value;
             // The passphrase is not kept: only the key made from it stays on this computer.
             ClearPassphrase();
             _editing = false;
@@ -171,14 +184,14 @@
         _failure = null;
         _runMessage = null;
         var run = await ApiClient.RunTuvimaCloudBackupNowAsync();
-        if (run is null)
+        if (run.Value is null)
         {
-            _failure = L["TuvimaCloudBackupCard_BackupNotStarted"].Value;
+            _failure = run.Problem ?? L["TuvimaCloudBackupCard_BackupNotStarted"].Value;
         }
         else
         {
-            var outcome = run.Destinations.FirstOrDefault(item => item.Id == BackupDestinationIds.TuvimaCloud);
-            _runOk = run.AllOk && outcome is not null;
+            var outcome = run.Value.Destinations.FirstOrDefault(item => item.Id == BackupDestinationIds.TuvimaCloud);
+            _runOk = run.Value.AllOk && outcome is not null;
             _runMessage = _runOk ? L["TuvimaCloudBackupCard_BackedUp"].Value : outcome?.Message ?? L["TuvimaCloudBackupCard_CantBeReached"].Value;
             _status = await ApiClient.GetTuvimaCloudBackupAsync() ?? _status;
         }
