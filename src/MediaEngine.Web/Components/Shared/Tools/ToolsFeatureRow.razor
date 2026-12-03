@@ -12,7 +12,18 @@
             <small class="tool-feature__detail">@Detail</small>
         }
     </div>
-    <div class="tool-feature__status"><AppStatusBadge Text="@StatusText" Tone="@StatusTone" /></div>
+    <div class="tool-feature__status">
+        @if (Percent is { } percent)
+        {
+            @* A feature that works through a list (Mobile versions) shows how far it is: a bar and the count in words, never a bare percent. *@
+            <AppProgressBar Value="@Math.Clamp(percent, 0, 100)" Label="@StatusText" />
+            <span class="tool-feature__count" data-testid="tool-feature-count">@StatusText</span>
+        }
+        else
+        {
+            <AppStatusBadge Text="@StatusText" Tone="@StatusTone" />
+        }
+    </div>
     <div class="tool-feature__actions">
         @if (SwitchValue is { } on)
         {
@@ -21,6 +32,11 @@
         @if (!string.IsNullOrWhiteSpace(ManageHref))
         {
             <AppButton Label="@(ManageLabel ?? L["ToolsFeature_Manage"].Value)" Href="@ManageHref" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Outlined" />
+        }
+        else if (OnManage.HasDelegate)
+        {
+            @* Manage that stays on the page (setup opens the hours right under the row) instead of going to another page. *@
+            <AppButton Label="@(ManageLabel ?? L["ToolsFeature_Manage"].Value)" OnClick="OnManage" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Outlined" />
         }
         else
         {
@@ -49,4 +65,10 @@
     /// <summary>Where Manage goes; null draws no button.</summary>
     [Parameter] public string? ManageHref { get; set; }
     [Parameter] public string? ManageLabel { get; set; }
+
+    /// <summary>Raised by Manage when it stays on the page; used instead of <see cref="ManageHref"/> when that is empty.</summary>
+    [Parameter] public EventCallback OnManage { get; set; }
+
+    /// <summary>How far a feature that works through a list has got (0 to 100); when set, the status draws a bar with <see cref="StatusText"/> as its count.</summary>
+    [Parameter] public int? Percent { get; set; }
 }

@@ -21,13 +21,18 @@ public partial class DetailPage
     {
         get
         {
-            var set = SetMenuActions;
-            if (!CanWatchTogether)
+            var extras = new List<DetailAction>(SetMenuActions ?? []);
+            if (MobileVersionMenuAction is { } mobileVersion)
             {
-                return set;
+                extras.Add(mobileVersion);
             }
 
-            return set is null ? [WatchTogetherDetailAction.Action] : [.. set, WatchTogetherDetailAction.Action];
+            if (CanWatchTogether)
+            {
+                extras.Add(WatchTogetherDetailAction.Action);
+            }
+
+            return extras.Count == 0 ? null : extras;
         }
     }
 
