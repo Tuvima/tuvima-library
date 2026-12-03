@@ -26,6 +26,9 @@ public static class TuvimaNetworkingAreaServiceCollectionExtensions
         services.AddSingleton<IRouterPortMapper, NatPmpRouterPortMapper>();
         services.AddSingleton<IRouterPortMapper>(provider => provider.GetRequiredService<UpnpRouterPortMapper>());
         services.AddSingleton<RouterPortMappingCoordinator>();
+        services.AddSingleton<ISecureConnectionProbe, LoopbackSecureConnectionProbe>();
+        services.AddSingleton<ILocalPortChecker, SocketLocalPortChecker>();
+        services.AddSingleton<RouterDoorService>();
         services.AddSingleton<IRemoteConnectivityProvider>(provider => provider.GetRequiredService<TailscaleRemoteConnectivityProvider>());
         return services;
     }

@@ -140,6 +140,7 @@ internal static class RestoreArchiveValidator
         relative.StartsWith("config/secrets/", StringComparison.OrdinalIgnoreCase)
         || relative.StartsWith("config/.secrets/", StringComparison.OrdinalIgnoreCase)
         || relative.StartsWith("config/.keys/", StringComparison.OrdinalIgnoreCase)
+        || relative.Contains("server-certificate/", StringComparison.OrdinalIgnoreCase)
         || relative.EndsWith(".restore-pending.json", StringComparison.OrdinalIgnoreCase)
         || relative.EndsWith(".restore-import.json", StringComparison.OrdinalIgnoreCase)
         || relative.EndsWith(".restore-import-failed.json", StringComparison.OrdinalIgnoreCase);

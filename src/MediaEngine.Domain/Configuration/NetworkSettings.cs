@@ -99,6 +99,21 @@ public sealed class RemoteNetworkSettings
     [JsonPropertyName("tls_termination_port")]
     public int? TlsTerminationPort { get; set; }
 
+    /// <summary>
+    /// True once the owner has turned on the Dashboard's own secure (HTTPS) connection on <see cref="HttpsPort"/> (built-in HTTPS
+    /// and router door spec). Never on by default and never switched on by an install or an update.
+    /// </summary>
+    [JsonPropertyName("built_in_https")]
+    public bool BuiltInHttps { get; set; }
+
+    /// <summary>The port the Dashboard's own secure connection listens on, and that the router door opens. Null means <see cref="OutsideDoor.DefaultPort"/>.</summary>
+    [JsonPropertyName("https_port")]
+    public int? HttpsPort { get; set; }
+
+    /// <summary>The port the secure connection listens on at home: the configured one, or the fixed default.</summary>
+    [JsonIgnore]
+    public int EffectiveHttpsPort => HttpsPort ?? OutsideDoor.DefaultPort;
+
     [JsonPropertyName("public_hostname")]
     public string? PublicHostname { get; set; }
 
@@ -162,4 +177,18 @@ public static class RemoteStreamingQualities
 public static class RemoteStreamConcurrencyModes
 {
     public const string Automatic = "automatic";
+}
+
+/// <summary>Fixed values for the router door (built-in HTTPS and router door spec D1).</summary>
+public static class OutsideDoor
+{
+    /// <summary>
+    /// The default outside port. Chosen below the operating systems' ephemeral ranges (32768 and up on Linux, 49152 and up on
+    /// Windows and macOS) and the Kubernetes node-port range (30000 to 32767), and not assigned to well-known software.
+    /// Shy confirms the number at the build's review (Q183).
+    /// </summary>
+    public const int DefaultPort = 29443;
+
+    /// <summary>How many following ports are tried when the first choice is taken or refused.</summary>
+    public const int NextFreePortAttempts = 10;
 }
