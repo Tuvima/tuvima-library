@@ -536,7 +536,8 @@ builder.Services.AddSingleton<IPendingRestoreImportService>(sp => new PendingRes
     sp.GetRequiredService<IBackupPortableValueCodec>(),
     configDirectory,
     sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<ILogger<PendingRestoreImportService>>()));
+    sp.GetRequiredService<ILogger<PendingRestoreImportService>>(),
+    sp.GetRequiredService<RestoreImportGate>()));
 builder.Services.AddSingleton(sp => new SystemResourcesService(
     sp.GetRequiredService<ResourceMonitorService>(),
     sp.GetRequiredService<IOptions<IngestionOptions>>(),
@@ -599,6 +600,7 @@ catch (DataStoreUpgradeException exception)
 }
 
 // A restored backup is imported into the fresh data store before anything is served; the previous data store was put aside as a pre-restore copy.
+// The import step opens the restore gate when it ends, however it ends; the ingestion engine waits on that gate before its first scan (backup and restore spec D24).
 app.Services.GetRequiredService<IPendingRestoreImportService>().ImportIfPending();
 
 // The file-name cleaning rules (config/filename_cleaning.json) are installed before the first scan reads a name.

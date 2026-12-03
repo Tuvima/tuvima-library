@@ -17933,4 +17933,46 @@
   <data name="TuvimaIdCard_LockedLinkingNote" xml:space="preserve">
     <value>Linking is paused while settings are locked. Unlock settings to carry on; your code is kept.</value>
   </data>
+  <data name="RestoreFolderStep_Heading" xml:space="preserve">
+    <value>Where are your folders now?</value>
+  </data>
+  <data name="RestoreFolderStep_Intro" xml:space="preserve">
+    <value>Your Library rebuilds itself from your folders. These folders are not on this computer under the same path. Choose where each one is now, and the folders inside it move with it. A folder you skip stays offline until you point it somewhere.</value>
+  </data>
+  <data name="RestoreFolderStep_Question" xml:space="preserve">
+    <value>This folder was {0}. Where is it now?</value>
+  </data>
+  <data name="RestoreFolderStep_InLibrary" xml:space="preserve">
+    <value>In {0}</value>
+  </data>
+  <data name="RestoreFolderStep_NowAt" xml:space="preserve">
+    <value>Now: {0}</value>
+  </data>
+  <data name="RestoreFolderStep_StaysOffline" xml:space="preserve">
+    <value>Not chosen yet. It stays offline.</value>
+  </data>
+  <data name="RestoreFolderStep_ChooseFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="RestoreFolderStep_Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="RestoreFolderStep_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="RestoreFolderStep_PickerTitle" xml:space="preserve">
+    <value>Where is this folder now?</value>
+  </data>
+  <data name="RestoreFolderStep_PickerHelp" xml:space="preserve">
+    <value>This folder was {0}. Choose where it is on this computer.</value>
+  </data>
+  <data name="RestoreFolderStep_UseThisFolder" xml:space="preserve">
+    <value>Use this folder</value>
+  </data>
+  <data name="RestoreSummary_Rebuilding" xml:space="preserve">
+    <value>Your Library is rebuilding from your folders.</value>
+  </data>
+  <data name="RestoreSummary_FoldersOffline" xml:space="preserve">
+    <value>{0} of your folders could not be found, so they stay offline until they are back.</value>
+  </data>
 </root>
