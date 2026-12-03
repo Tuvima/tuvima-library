@@ -13862,6 +13862,9 @@
   <data name="NeedsReviewReason_UserFixMatch" xml:space="preserve">
     <value>A new match was asked for and is not settled yet.</value>
   </data>
+  <data name="NeedsReviewReason_KeptFixTargetGone" xml:space="preserve">
+    <value>A fix you made earlier could not be put back on this {0}: what it points to is no longer in your Library.</value>
+  </data>
   <data name="NeedsReviewReason_Unknown" xml:space="preserve">
     <value>Library could not work this out by itself.</value>
   </data>
