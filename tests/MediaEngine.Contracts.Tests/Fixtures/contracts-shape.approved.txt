@@ -12504,6 +12504,8 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.LatestRestoreDto
   FixesApplied: System.Int32 | nullability=not-null | accessors=get,init
   FixesSentToReview: System.Int32 | nullability=not-null | accessors=get,init
   FixesWaiting: System.Int32 | nullability=not-null | accessors=get,init
+  FixesBeingApplied: System.Int32 | nullability=not-null | accessors=get,init
+  FixesKeptCurrent: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.LogExportLevels
 

@@ -41,6 +41,13 @@ public interface IKeptFixRepository
     Task ConsumeAsync(string fingerprint, KeptFixKind kind, CancellationToken ct = default);
 
     /// <summary>
+    /// Drops a show or album fix (<see cref="KeptFixKind.ParentMatch"/>) once it has been applied: it is kept once for each file it is pinned to, and
+    /// every copy goes, so the next file of the show or album finds it done (spec D27). <see cref="ConsumeAsync"/> drops only this file's copy,
+    /// which is what a fix given up on needs (each of its files is sent to Needs Review in turn).
+    /// </summary>
+    Task ConsumeParentFixAsync(string fingerprint, CancellationToken ct = default);
+
+    /// <summary>
     /// Marks a fix as deferred: what it names is not in the Library yet, so it is tried again when the file's hydration has settled instead of
     /// being given up on. A fix already deferred keeps its first date.
     /// </summary>
@@ -68,12 +75,34 @@ public interface IKeptFixRepository
     /// </summary>
     Task<bool> IsLibraryIdentitySettledAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// What a work holds now about its Wikidata match: the id, whether a person locked it, and the ids a person rejected. A restored fix is merged
+    /// with this (rejected ids are added to, never replaced) and is not written at all when the work already holds exactly what it says (spec D31).
+    /// Null when the work is gone.
+    /// </summary>
+    Task<KeptFixMatchState?> GetMatchStateAsync(Guid workId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The original files under a show or album (an episode of a season, a track) that have been through identification before: they have at least
+    /// one identity job. A show or album fix that changes the show's match is followed by one ordinary job for each of them (spec D32).
+    /// </summary>
+    Task<IReadOnlyList<KeptFixIdentifiedFile>> ListIdentifiedFilesUnderAsync(Guid parentWorkId, CancellationToken ct = default);
+
     /// <summary>Adds to the counters of the latest restore (no restore row means nothing to count against, and nothing is written).</summary>
     Task AddRestoreCountsAsync(int applied, int sentToReview, CancellationToken ct = default);
 
     /// <summary>What the restore summary needs about fixes (WP11).</summary>
     Task<KeptFixCounts> GetCountsAsync(CancellationToken ct = default);
 }
+
+/// <summary>A work's match as it stands (see <see cref="IKeptFixRepository.GetMatchStateAsync"/>).</summary>
+/// <param name="Qid">The Wikidata id, or null when it has none.</param>
+/// <param name="Locked">True when a person locked the match.</param>
+/// <param name="RejectedQids">The Wikidata ids a person said are not this title, in the order they were rejected.</param>
+public sealed record KeptFixMatchState(string? Qid, bool Locked, IReadOnlyList<string> RejectedQids);
+
+/// <summary>A file that has been identified before, with the media type its identity job carries.</summary>
+public sealed record KeptFixIdentifiedFile(Guid AssetId, string MediaType);
 
 /// <summary>A fix waiting for its target to appear in the Library, with the file it belongs to.</summary>
 /// <param name="Fix">The fix.</param>
@@ -86,4 +115,6 @@ public sealed record DeferredKeptFix(KeptFix Fix, Guid AssetId, DateTimeOffset D
 /// <param name="Applied">Fixes put back at identification.</param>
 /// <param name="SentToReview">Fixes not applied because their title no longer exists; the file went to Needs Review.</param>
 /// <param name="Waiting">Files with a kept fix whose fingerprint no file in the Library has: the file changed (so it was guessed fresh) or has not returned.</param>
-public sealed record KeptFixCounts(int Applied, int SentToReview, int Waiting);
+/// <param name="BeingApplied">Fixes whose file is already in the Library and that the Engine is still putting back in the background (spec D30, D32).</param>
+/// <param name="KeptCurrent">Fixes left unapplied at the restore because the file already held a different locked choice of its own (spec D31).</param>
+public sealed record KeptFixCounts(int Applied, int SentToReview, int Waiting, int BeingApplied = 0, int KeptCurrent = 0);

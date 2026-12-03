@@ -48,7 +48,10 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
         {
             try
             {
-                valid.Add(KeptFixJson.FromJson(json));
+                var fix = KeptFixJson.FromJson(json);
+
+                // A show or album fix is kept once for each file it is pinned to; the row found is the one for this file, so it reads as this file's.
+                valid.Add(fix.Kind == KeptFixKind.ParentMatch ? fix with { Fingerprint = fingerprint } : fix);
             }
             catch (Exception ex) when (ex is JsonException or InvalidDataException or FormatException or InvalidOperationException or ArgumentException)
             {
@@ -159,6 +162,96 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
     }
 
     /// <inheritdoc/>
+    public Task<KeptFixMatchState?> GetMatchStateAsync(Guid workId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        using var connection = db.CreateConnection();
+        var row = connection.QuerySingleOrDefault<MatchRow>(new CommandDefinition(
+            "SELECT wikidata_qid AS Qid, wikidata_match_locked AS Locked, wikidata_rejected_qids_json AS RejectedJson FROM works WHERE id = @id;",
+            new { id = GuidSql.ToBlob(workId) },
+            cancellationToken: ct));
+        if (row is null)
+        {
+            return Task.FromResult<KeptFixMatchState?>(null);
+        }
+
+        var rejected = new List<string>();
+        if (!string.IsNullOrWhiteSpace(row.RejectedJson))
+        {
+            try
+            {
+                rejected = JsonSerializer.Deserialize<List<string>>(row.RejectedJson) ?? [];
+            }
+            catch (JsonException ex)
+            {
+                // A damaged list holds nothing to keep; the fix's own ids are written over it.
+                _logger.LogWarning(ex, "The rejected matches stored for work {WorkId12} could not be read; they are treated as empty.", workId.ToString("N")[..12]);
+            }
+        }
+
+        return Task.FromResult<KeptFixMatchState?>(new KeptFixMatchState(
+            string.IsNullOrWhiteSpace(row.Qid) ? null : row.Qid,
+            row.Locked == 1,
+            [.. rejected.Where(qid => !string.IsNullOrWhiteSpace(qid))]));
+    }
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<KeptFixIdentifiedFile>> ListIdentifiedFilesUnderAsync(Guid parentWorkId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        using var connection = db.CreateConnection();
+        var rows = connection.Query<(byte[] AssetId, string MediaType)>(new CommandDefinition(
+            """
+            SELECT DISTINCT ma.id AS AssetId, w.media_type AS MediaType
+            FROM media_assets ma
+            JOIN editions e ON e.id = ma.edition_id
+            JOIN works w ON w.id = e.work_id
+            LEFT JOIN works p ON p.id = w.parent_work_id
+            WHERE ma.rendition_purpose = 'Original'
+              AND (w.parent_work_id = @parent OR p.parent_work_id = @parent)
+              AND EXISTS (SELECT 1 FROM identity_jobs j WHERE j.entity_id = ma.id);
+            """,
+            new { parent = GuidSql.ToBlob(parentWorkId) },
+            cancellationToken: ct)).ToList();
+        return Task.FromResult<IReadOnlyList<KeptFixIdentifiedFile>>([.. rows.Select(row => new KeptFixIdentifiedFile(GuidSql.FromDb(row.AssetId), row.MediaType))]);
+    }
+
+    /// <inheritdoc/>
+    public Task ConsumeParentFixAsync(string fingerprint, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(fingerprint);
+        ct.ThrowIfCancellationRequested();
+
+        var key = fingerprint.Trim().ToLowerInvariant();
+        var kind = KeptFixJson.KindName(KeptFixKind.ParentMatch);
+        using var connection = db.CreateConnection();
+        var json = connection.ExecuteScalar<string?>(new CommandDefinition(
+            "SELECT fix_json FROM kept_fixes WHERE fingerprint = @key AND kind = @kind;",
+            new { key, kind },
+            cancellationToken: ct));
+        var files = new List<string> { key };
+        if (json is not null)
+        {
+            try
+            {
+                files.AddRange(KeptFixJson.FromJson(json).ChildFingerprints);
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException or FormatException or InvalidOperationException or ArgumentException)
+            {
+                _logger.LogWarning(ex, "A kept show or album fix for file {Fingerprint} is damaged; only this file's copy is dropped.", key[..Math.Min(12, key.Length)]);
+            }
+        }
+
+        connection.Execute(new CommandDefinition(
+            "DELETE FROM kept_fixes WHERE kind = @kind AND fingerprint IN @files;",
+            new { kind, files = files.Distinct(StringComparer.Ordinal).ToArray() },
+            cancellationToken: ct));
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
     public Task AddRestoreCountsAsync(int applied, int sentToReview, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -181,15 +274,32 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
         ct.ThrowIfCancellationRequested();
 
         using var connection = db.CreateConnection();
-        var restore = connection.QuerySingleOrDefault<(int Applied, int SentToReview)>(new CommandDefinition(
-            "SELECT fixes_applied, fixes_to_review FROM backup_restores ORDER BY restored_at DESC, id LIMIT 1;",
+        var restore = connection.QuerySingleOrDefault<(int Applied, int SentToReview, int KeptCurrent)>(new CommandDefinition(
+            "SELECT fixes_applied, fixes_to_review, fixes_kept_current FROM backup_restores ORDER BY restored_at DESC, id LIMIT 1;",
             cancellationToken: ct));
 
-        // Same test the backup uses to carry a fix on: no file in the Library has the fingerprint.
+        // Same test the backup uses to carry a fix on: no file in the Library has the fingerprint. A show or album fix is kept once for each of its files and counts once, and only while none of them has returned.
         var waiting = connection.ExecuteScalar<int>(new CommandDefinition(
-            "SELECT COUNT(DISTINCT k.fingerprint) FROM kept_fixes k WHERE NOT EXISTS (SELECT 1 FROM media_assets ma WHERE ma.content_hash = k.fingerprint);",
+            """
+            SELECT COUNT(DISTINCT CASE WHEN k.kind = 'parent_match' THEN 'p' || k.fix_json ELSE 'f' || k.fingerprint END)
+            FROM kept_fixes k
+            WHERE NOT EXISTS (SELECT 1 FROM media_assets ma WHERE ma.content_hash = k.fingerprint)
+              AND (k.kind <> 'parent_match' OR NOT EXISTS (
+                    SELECT 1 FROM kept_fixes sibling JOIN media_assets sa ON sa.content_hash = sibling.fingerprint
+                    WHERE sibling.kind = 'parent_match' AND sibling.fix_json = k.fix_json));
+            """,
             cancellationToken: ct));
-        return Task.FromResult(new KeptFixCounts(restore.Applied, restore.SentToReview, waiting));
+
+        // The fixes the Engine is working through in the background (spec D32): put off, with their file already in the Library. A show or album
+        // fix is kept once for each file it is pinned to, so its copies are counted as one.
+        var beingApplied = connection.ExecuteScalar<int>(new CommandDefinition(
+            """
+            SELECT COUNT(DISTINCT CASE WHEN k.kind = 'parent_match' THEN k.kind || k.fix_json ELSE k.fingerprint || k.kind END)
+            FROM kept_fixes k
+            WHERE k.deferred_at IS NOT NULL AND EXISTS (SELECT 1 FROM media_assets ma WHERE ma.content_hash = k.fingerprint);
+            """,
+            cancellationToken: ct));
+        return Task.FromResult(new KeptFixCounts(restore.Applied, restore.SentToReview, waiting, beingApplied, restore.KeptCurrent));
     }
 
     /// <inheritdoc/>
@@ -302,6 +412,13 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
         return Task.FromResult(active == 0);
     }
 
+    private sealed class MatchRow
+    {
+        public string? Qid { get; set; }
+        public long Locked { get; set; }
+        public string? RejectedJson { get; set; }
+    }
+
     private sealed class DeferredRow
     {
         public string Fingerprint { get; set; } = "";
@@ -330,15 +447,21 @@ public sealed class KeptFixRepository(IDatabaseConnection db, ILogger<KeptFixRep
         var keptAt = now.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
         foreach (var fix in fixes)
         {
-            using var command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText =
-                "INSERT OR REPLACE INTO kept_fixes (fingerprint, kind, fix_json, kept_at) VALUES ($fingerprint, $kind, $json, $keptAt)";
-            command.Parameters.AddWithValue("$fingerprint", fix.Fingerprint);
-            command.Parameters.AddWithValue("$kind", KeptFixJson.KindName(fix.Kind));
-            command.Parameters.AddWithValue("$json", KeptFixJson.ToJson(fix));
-            command.Parameters.AddWithValue("$keptAt", keptAt);
-            command.ExecuteNonQuery();
+            // A show or album fix is kept once for each file it is pinned to (D27): whichever of them is identified first finds it.
+            var files = fix.Kind == KeptFixKind.ParentMatch && fix.ChildFingerprints.Count > 0 ? fix.ChildFingerprints : [fix.Fingerprint];
+            var json = KeptFixJson.ToJson(fix);
+            foreach (var file in files)
+            {
+                using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText =
+                    "INSERT OR REPLACE INTO kept_fixes (fingerprint, kind, fix_json, kept_at) VALUES ($fingerprint, $kind, $json, $keptAt)";
+                command.Parameters.AddWithValue("$fingerprint", file);
+                command.Parameters.AddWithValue("$kind", KeptFixJson.KindName(fix.Kind));
+                command.Parameters.AddWithValue("$json", json);
+                command.Parameters.AddWithValue("$keptAt", keptAt);
+                command.ExecuteNonQuery();
+            }
         }
 
         return fixes.Count;

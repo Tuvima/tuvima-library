@@ -81,7 +81,9 @@ public sealed record LatestRestoreDto(
     [property: JsonPropertyName("folders_offline")] int FoldersOffline = 0,
     [property: JsonPropertyName("fixes_applied")] int FixesApplied = 0,
     [property: JsonPropertyName("fixes_to_review")] int FixesSentToReview = 0,
-    [property: JsonPropertyName("fixes_waiting")] int FixesWaiting = 0);
+    [property: JsonPropertyName("fixes_waiting")] int FixesWaiting = 0,
+    [property: JsonPropertyName("fixes_being_applied")] int FixesBeingApplied = 0,
+    [property: JsonPropertyName("fixes_kept_current")] int FixesKeptCurrent = 0);
 
 /// <summary>What the Backup screen needs to know beyond the list of backups: counts only, never a title.</summary>
 public sealed record BackupStateDto(

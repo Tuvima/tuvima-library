@@ -351,7 +351,7 @@ public static class SystemEndpoints
                 : new LatestRestoreDto(
                     latest.RestoredAt, latest.BackupFileName, latest.AppliedRows, latest.AttachedRows, latest.YieldedRows, latest.PurgedRows,
                     rebuild.Rebuilding, rebuild.FoldersScanning, rebuild.FoldersOffline,
-                    fixes.Applied, fixes.SentToReview, fixes.Waiting),
+                    fixes.Applied, fixes.SentToReview, fixes.Waiting, fixes.BeingApplied, fixes.KeptCurrent),
             personalState.CountKeptFixes(ct));
     }
 
