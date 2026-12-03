@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0105 kept_fix_counters).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0106 tuvima_id_changes_and_plan).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2984,6 +2984,26 @@ CREATE TABLE tuvima_id_link (
     linked_at             TEXT,   -- ISO 8601 UTC
     dropped_by_tuvima_id_at TEXT, -- ISO 8601 UTC
     created_at            TEXT    NOT NULL   -- ISO 8601 UTC
+);
+
+CREATE TABLE tuvima_id_person_state (
+    external_login_id     BLOB NOT NULL PRIMARY KEY REFERENCES account_external_logins(id) ON DELETE CASCADE,
+    email_check_needed_at TEXT,
+    lapse_notice_shown_at TEXT
+);
+
+CREATE TABLE tuvima_id_sync (
+    id                         INTEGER NOT NULL PRIMARY KEY CHECK (id = 1) REFERENCES tuvima_id_link(id) ON DELETE CASCADE,
+    changes_cursor             TEXT,
+    changes_checked_at         TEXT,
+    suspended_reason           TEXT,
+    suspended_at               TEXT,
+    plan_proof_keys            TEXT,
+    plan_proof_keys_fetched_at TEXT,
+    plan_checked_at            TEXT,
+    plan_refresh_requested     INTEGER NOT NULL DEFAULT 0,
+    plan_proof_rejected_at     TEXT,
+    latest_time_seen_at        TEXT
 );
 
 CREATE TABLE tv_episode_credits (
