@@ -12634,6 +12634,21 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdLinkStates
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPersonStates
 
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanResponse
+  State: System.String | nullability=not-null | accessors=get,set
+  UnknownReason: System.String | nullability=nullable | accessors=get,set
+  Features: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
+  PaidThrough: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  GraceUntil: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  SuspendedReason: System.String | nullability=nullable | accessors=get,set
+  IdSignInAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  IdSignInPaused: System.Boolean | nullability=not-null | accessors=get,set
+  PeopleNeedingLocalPassword: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanStates
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanUnknownReasons
+
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPollOutcomes
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdRoutes
@@ -12666,6 +12681,7 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStatusResp
   LinkedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
   HasKey: System.Boolean | nullability=not-null | accessors=get,set
   Message: System.String | nullability=nullable | accessors=get,set
+  Plan: MediaEngine.Contracts.TuvimaId.TuvimaIdPlanResponse | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdUnlinkOutcomes
 

@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1680; api=0; web-client=56
+# scopes: contracts=1681; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14887,6 +14887,19 @@
   Message: System.String | json=message | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"outcome":"sample","subscribe_url":"sample","server_limit":7,"message":"sample"}
 
+[contracts] MediaEngine.Contracts.TuvimaId.TuvimaIdPlanResponse
+  kind=class | converter=default | number-handling=default | unmapped=default
+  State: System.String | json=state | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  UnknownReason: System.String | json=unknown_reason | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Features: System.Collections.Generic.List<System.String> | json=features | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  PaidThrough: System.DateTimeOffset? | json=paid_through | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  GraceUntil: System.DateTimeOffset? | json=grace_until | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SuspendedReason: System.String | json=suspended_reason | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  IdSignInAvailable: System.Boolean | json=id_sign_in_available | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  IdSignInPaused: System.Boolean | json=id_sign_in_paused | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  PeopleNeedingLocalPassword: System.Int32 | json=people_needing_local_password | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"state":"sample","unknown_reason":"sample","features":[],"paid_through":"2025-01-02T03:04:05+00:00","grace_until":"2025-01-02T03:04:05+00:00","suspended_reason":"sample","id_sign_in_available":true,"id_sign_in_paused":true,"people_needing_local_password":7}
+
 [contracts] MediaEngine.Contracts.TuvimaId.TuvimaIdStartLinkRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   ServerName: System.String | json=server_name | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -14910,7 +14923,8 @@
   LinkedAt: System.DateTimeOffset? | json=linked_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   HasKey: System.Boolean | json=has_key | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Message: System.String | json=message | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"state":"sample","server_name":"sample","linked_at":"2025-01-02T03:04:05+00:00","has_key":true,"message":"sample"}
+  Plan: MediaEngine.Contracts.TuvimaId.TuvimaIdPlanResponse | json=plan | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"state":"sample","server_name":"sample","linked_at":"2025-01-02T03:04:05+00:00","has_key":true,"message":"sample","plan":null}
 
 [contracts] MediaEngine.Contracts.TuvimaId.TuvimaIdUnlinkResponse
   kind=class | converter=default | number-handling=default | unmapped=default
