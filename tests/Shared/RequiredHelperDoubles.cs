@@ -75,6 +75,14 @@ internal sealed class NothingPinnedMatchGuard : IPinnedMatchGuard
     public Task<bool> IsPinnedAsync(Guid entityId, CancellationToken ct = default) => Task.FromResult(false);
 }
 
+/// <summary>No restore is being imported, so the first scan has nothing to wait for.</summary>
+internal sealed class NoRestoreWaiting : IRestoreImportGate
+{
+    public bool IsOpen => true;
+
+    public Task WaitUntilOpenAsync(CancellationToken ct = default) => Task.CompletedTask;
+}
+
 /// <summary>No file is being moved by the library right now.</summary>
 internal sealed class NoFileMovesInProgress : IFileMoveInProgress
 {

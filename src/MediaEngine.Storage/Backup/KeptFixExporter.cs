@@ -232,18 +232,26 @@ internal sealed class KeptFixExporter
 
     private void ReadPending(List<KeptFix> fixes, CancellationToken ct)
     {
-        // Fixes brought in by a restore whose file is not in the Library yet. Once the file is back, the catalogue itself says what
-        // the fix is (and whether the person has since changed it), so only fixes with no file are carried on.
+        // Fixes brought in by a restore whose file is not in the Library yet, and fixes put off because what they name is not in the Library
+        // yet (deferred_at: WP8 tries them again after the file's hydration). Once the file is back and a fix is applied, the catalogue
+        // itself says what it is (and whether the person has since changed it), so only these two sorts are carried on.
         var rows = _reader.Query(
             """
             SELECT k.fix_json FROM kept_fixes k
-            WHERE NOT EXISTS (SELECT 1 FROM media_assets ma WHERE ma.content_hash = k.fingerprint)
+            WHERE k.deferred_at IS NOT NULL
+               OR NOT EXISTS (SELECT 1 FROM media_assets ma WHERE ma.content_hash = k.fingerprint)
             ORDER BY k.fingerprint, k.kind
             """);
         foreach (var row in rows)
         {
             ct.ThrowIfCancellationRequested();
-            fixes.Add(KeptFixJson.FromJson(TitleRecognitionReader.Text(row[0]) ?? string.Empty));
+            var pending = KeptFixJson.FromJson(TitleRecognitionReader.Text(row[0]) ?? string.Empty);
+
+            // The catalogue's own reading of the same file and kind wins: a backup never names one fix twice.
+            if (!fixes.Any(fix => fix.Fingerprint == pending.Fingerprint && fix.Kind == pending.Kind))
+            {
+                fixes.Add(pending);
+            }
         }
     }
 

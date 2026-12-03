@@ -33,7 +33,7 @@ internal static class BackupTestKit
 
     public static PendingRestoreImportService Importer(
         DatabaseConnection database, string config, IBackupPortableValueCodec? codec = null, ILogger<PendingRestoreImportService>? logger = null, Action<string>? removeStagedFolder = null) =>
-        new(new BackupRestoreRepository(database), codec ?? Codec(), config, TimeProvider.System, logger ?? NullLogger<PendingRestoreImportService>.Instance, removeStagedFolder);
+        new(new BackupRestoreRepository(database), codec ?? Codec(), config, TimeProvider.System, logger ?? NullLogger<PendingRestoreImportService>.Instance, new RestoreImportGate(), removeStagedFolder);
 
     /// <summary>Keeps what is logged, so a test can say what a log line named and what it left out.</summary>
     public sealed class ListLogger<T> : ILogger<T>

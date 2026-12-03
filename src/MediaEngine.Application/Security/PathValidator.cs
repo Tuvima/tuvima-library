@@ -3,7 +3,7 @@ namespace MediaEngine.Application.Security;
 /// <summary>
 /// Validates user-submitted filesystem paths to prevent directory traversal attacks.
 ///
-/// This is a secondary defence — <see cref="AuthorityEndpointExtensions"/> ensures only
+/// This is a secondary defence — <c>AuthorityEndpointExtensions</c> ensures only
 /// Administrators can call folder-related endpoints in the first place.  This class
 /// adds an extra layer of path-level validation as defence-in-depth.
 /// </summary>

@@ -519,7 +519,7 @@ public static class SetupEndpoints
 
             try
             {
-                var result = backups.ConfirmUploadedRestore(operationId, onboarding, body?.KeysPin);
+                var result = backups.ConfirmUploadedRestore(operationId, onboarding, body?.KeysPin, body?.FolderMoves);
                 if (ContainerEnvironment.IsContainer())
                 {
                     _ = Task.Run(async () =>
@@ -528,7 +528,7 @@ public static class SetupEndpoints
                         lifetime.StopApplication();
                     });
                 }
-                return Results.Ok(new SetupRestoreConfirmationDto(result.Scheduled, result.RestartRequired, result.Message));
+                return Results.Ok(new SetupRestoreConfirmationDto(result.Scheduled, result.RestartRequired, result.Message, result.FoldersToScan, result.FoldersOffline));
             }
             catch (FileNotFoundException ex) { return ApiErrors.NotFound(ex.Message); }
             catch (InvalidDataException ex) { return ApiErrors.BadRequest(ex.Message); }
