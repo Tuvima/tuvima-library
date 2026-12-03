@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Dapper;
@@ -85,7 +86,7 @@ public sealed class TuvimaCloudRestoreTests : IDisposable
         // Confirming is the ordinary restore; the plain copy that was made to check the backup (it holds the server's key) goes at once.
         var scheduled = fresh.Backups.ConfirmUploadedRestore(inspection.OperationId, fresh.Onboarding);
         Assert.True(scheduled.Scheduled);
-        Assert.Empty(Directory.GetFiles(fresh.BackupDirectory, "tuvima-backup-cloud-*.zip"));
+        Assert.Empty(CloudCopies(fresh));
 
         fresh.Database.Dispose();
         DatabaseBackupService.ApplyPendingRestore(fresh.Config, fresh.DatabasePath);
@@ -254,7 +255,200 @@ public sealed class TuvimaCloudRestoreTests : IDisposable
         Assert.DoesNotContain(log.Lines, line => line.Message.Contains("locked", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task TheOpenedCopy_IsKeptOnlyInAPrivateFolder_NeverListedRestoredByNameOrDownloadable()
+    {
+        await BackUpMachineAAsync(null);
+        var fresh = NewMachine("b", restoreSignIn: true, plan: true);
+        var (signIn, name) = await SignInAndPickAsync(fresh);
+
+        var opened = await fresh.Restore.OpenAsync(signIn, name, Passphrase, TuvimaCloudRestoreService.SetupClient, fresh.Onboarding, CancellationToken.None);
+
+        Assert.Equal(SetupCloudOpenOutcomes.Opened, opened.Outcome);
+        var copy = Assert.Single(CloudCopies(fresh));
+        Assert.False(Path.GetFileName(copy).StartsWith("tuvima-backup-", StringComparison.Ordinal));
+        Assert.Empty(Directory.GetFiles(fresh.BackupDirectory));
+        Assert.Empty(fresh.Backups.List());
+        Assert.Throws<FileNotFoundException>(() => fresh.Backups.ResolveArchive(Path.GetFileName(copy)));
+    }
+
+    [Fact]
+    public async Task OpeningAnotherBackup_RemovesTheCopyOfTheEarlierOne()
+    {
+        await BackUpMachineAAsync(null);
+        var fresh = NewMachine("b", restoreSignIn: true, plan: true);
+        var (signIn, name) = await SignInAndPickAsync(fresh);
+        await fresh.Restore.OpenAsync(signIn, name, Passphrase, TuvimaCloudRestoreService.SetupClient, fresh.Onboarding, CancellationToken.None);
+        var first = Assert.Single(CloudCopies(fresh));
+
+        await fresh.Restore.OpenAsync(signIn, name, Passphrase, TuvimaCloudRestoreService.SetupClient, fresh.Onboarding, CancellationToken.None);
+
+        var second = Assert.Single(CloudCopies(fresh));
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public async Task WhenSetupEnds_OrTheEngineNextStarts_AnUnconfirmedCopyIsGone()
+    {
+        await BackUpMachineAAsync(null);
+        var fresh = NewMachine("b", restoreSignIn: true, plan: true);
+        var (signIn, name) = await SignInAndPickAsync(fresh);
+        await fresh.Restore.OpenAsync(signIn, name, Passphrase, TuvimaCloudRestoreService.SetupClient, fresh.Onboarding, CancellationToken.None);
+        Assert.Single(CloudCopies(fresh));
+
+        fresh.Backups.DiscardCloudCopies();
+        Assert.Empty(CloudCopies(fresh));
+
+        await fresh.Restore.OpenAsync(signIn, name, Passphrase, TuvimaCloudRestoreService.SetupClient, fresh.Onboarding, CancellationToken.None);
+        Assert.Single(CloudCopies(fresh));
+        DatabaseBackupService.ApplyPendingRestore(fresh.Config, fresh.DatabasePath);
+        Assert.Empty(CloudCopies(fresh));
+    }
+
+    [Fact]
+    public async Task WhenTheSignInExpires_TheCopyItOpenedIsRemoved()
+    {
+        await BackUpMachineAAsync(null);
+        var fresh = NewMachine("b", restoreSignIn: true, plan: true);
+        var (signIn, name) = await SignInAndPickAsync(fresh);
+        await fresh.Restore.OpenAsync(signIn, name, Passphrase, TuvimaCloudRestoreService.SetupClient, fresh.Onboarding, CancellationToken.None);
+        Assert.Single(CloudCopies(fresh));
+
+        _clock.Advance(TimeSpan.FromMinutes(31));
+        var list = await fresh.Restore.ListBackupsAsync(signIn, CancellationToken.None);
+
+        Assert.Equal(SetupCloudBackupListStates.SignInNeeded, list.State);
+        Assert.Empty(CloudCopies(fresh));
+    }
+
+    [Fact]
+    public async Task TwoTriesAtOnce_CannotBothGetPastTheWait()
+    {
+        await BackUpMachineAAsync(null);
+        var fresh = NewMachine("b", restoreSignIn: true, plan: true);
+        var (signIn, name) = await SignInAndPickAsync(fresh);
+
+        var tries = await Task.WhenAll(Enumerable.Range(0, 4).Select(index =>
+            fresh.Restore.OpenAsync(signIn, name, $"wrong {index}", TuvimaCloudRestoreService.SetupClient, fresh.Onboarding, CancellationToken.None)));
+
+        Assert.Equal(1, tries.Count(result => result.Outcome == SetupCloudOpenOutcomes.WrongPassphrase));
+        Assert.Equal(3, tries.Count(result => result.Outcome == SetupCloudOpenOutcomes.TooSoon));
+    }
+
+    [Fact]
+    public async Task AFileThatMerelyHoldsAServerKeyEntry_IsNeverTrustedForAKey_OnlyABackupOpenedFromTuvimaCloudIs()
+    {
+        using var serverKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var fresh = NewMachine("b", restoreSignIn: false, plan: false);
+        var archive = await fresh.Backups.CreateAsync(CancellationToken.None);
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Update))
+        {
+            using var entry = zip.CreateEntry(TuvimaCloudBackupService.ServerKeyEntryName).Open();
+            entry.Write(serverKey.ExportPkcs8PrivateKey());
+        }
+
+        await using var upload = File.OpenRead(archive);
+        var inspection = await fresh.Backups.UploadAndInspectAsync(upload, "a-backup.zip", fresh.Onboarding, CancellationToken.None);
+        fresh.Backups.ConfirmUploadedRestore(inspection.OperationId, fresh.Onboarding);
+        fresh.Database.Dispose();
+        DatabaseBackupService.ApplyPendingRestore(fresh.Config, fresh.DatabasePath);
+        using var restored = BackupTestKit.OpenStore(fresh.DatabasePath);
+        var sink = new SpyServerKey();
+
+        var outcome = new PendingRestoreImportService(
+            new BackupRestoreRepository(restored), BackupTestKit.Codec(), fresh.Config, TimeProvider.System, NullLogger<PendingRestoreImportService>.Instance, sink, new RestoreImportGate()).ImportIfPending();
+
+        Assert.Equal(PendingRestoreImportOutcome.Imported, outcome);
+        Assert.Empty(sink.Installed);
+    }
+
+    [Fact]
+    public async Task WhenTheImportOfACloudRestoreFails_TheStagedCopyWithTheServerKeyIsRemoved_ButAnUploadedOneIsKept()
+    {
+        using var serverKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        await BackUpMachineAAsync(serverKey.ExportPkcs8PrivateKey());
+        var cloud = NewMachine("b", restoreSignIn: true, plan: true);
+        var (signIn, name) = await SignInAndPickAsync(cloud);
+        var opened = await cloud.Restore.OpenAsync(signIn, name, Passphrase, TuvimaCloudRestoreService.SetupClient, cloud.Onboarding, CancellationToken.None);
+        cloud.Backups.ConfirmUploadedRestore(opened.Inspection!.OperationId, cloud.Onboarding);
+
+        var upload = NewMachine("c", restoreSignIn: false, plan: false);
+        var archive = await upload.Backups.CreateAsync(CancellationToken.None);
+        await using (var stream = File.OpenRead(archive))
+        {
+            var inspection = await upload.Backups.UploadAndInspectAsync(stream, "a-backup.zip", upload.Onboarding, CancellationToken.None);
+            upload.Backups.ConfirmUploadedRestore(inspection.OperationId, upload.Onboarding);
+        }
+
+        Assert.Empty(FailTheImport(cloud));
+        Assert.Single(FailTheImport(upload));
+    }
+
+    [Fact]
+    public async Task WhenTheCopyCannotBeStaged_ThePersonIsToldInPlainWords_NotAnError()
+    {
+        await BackUpMachineAAsync(null);
+        var fresh = NewMachine("b", restoreSignIn: true, plan: true);
+        var (signIn, name) = await SignInAndPickAsync(fresh);
+        Directory.CreateDirectory(fresh.BackupDirectory);
+        await File.WriteAllTextAsync(Path.Combine(fresh.BackupDirectory, DatabaseBackupService.CloudStagingFolderName), "in the way");
+
+        var result = await fresh.Restore.OpenAsync(signIn, name, Passphrase, TuvimaCloudRestoreService.SetupClient, fresh.Onboarding, CancellationToken.None);
+
+        Assert.Equal(SetupCloudOpenOutcomes.Refused, result.Outcome);
+        Assert.Contains("could not be staged", result.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("../outside.tvcloud")]
+    [InlineData("..\\outside.tvcloud")]
+    [InlineData("sub/../../outside.tvcloud")]
+    [InlineData("/etc/outside.tvcloud")]
+    [InlineData("C:\\outside.tvcloud")]
+    [InlineData("..")]
+    [InlineData("outside.zip")]
+    [InlineData("")]
+    public async Task TheStandInStore_ReadsAndDeletesOnlyBackupNamesOfItsOwnShape_NeverAPathOutsideItsFolder(string name)
+    {
+        var machine = NewMachine("b", restoreSignIn: true, plan: true);
+        var plan = new StandInTuvimaPlanFeatures(machine.Configuration);
+        var store = new StandInFolderTuvimaCloudBackupStorage(CloudFolder, machine.Configuration, plan);
+        Directory.CreateDirectory(CloudFolder);
+        var outside = Path.Combine(_root, "outside.tvcloud");
+        await File.WriteAllTextAsync(outside, "not yours to read");
+
+        var read = await Assert.ThrowsAsync<TuvimaCloudException>(() => store.GetAsync(name, CancellationToken.None));
+        var delete = await Assert.ThrowsAsync<TuvimaCloudException>(() => store.DeleteAsync(name, CancellationToken.None));
+
+        Assert.Equal(TuvimaCloudFailure.NotFound, read.Failure);
+        Assert.Equal(TuvimaCloudFailure.NotFound, delete.Failure);
+        Assert.True(File.Exists(outside));
+    }
+
     // ---- helpers -------------------------------------------------------------------------------------------------------------------------
+
+    private static string[] CloudCopies(Machine machine)
+    {
+        var folder = Path.Combine(machine.BackupDirectory, DatabaseBackupService.CloudStagingFolderName);
+        return Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
+    }
+
+    /// <summary>Applies the scheduled restore, takes the staged backup file away so the import fails, and returns the staging folders still on disk.</summary>
+    private static string[] FailTheImport(Machine machine)
+    {
+        machine.Database.Dispose();
+        DatabaseBackupService.ApplyPendingRestore(machine.Config, machine.DatabasePath);
+        foreach (var staged in Directory.GetDirectories(machine.BackupDirectory, "pending-*"))
+        {
+            File.Delete(Path.Combine(staged, "backup.zip"));
+        }
+
+        using var restored = BackupTestKit.OpenStore(machine.DatabasePath);
+        var outcome = new PendingRestoreImportService(
+            new BackupRestoreRepository(restored), BackupTestKit.Codec(), machine.Config, TimeProvider.System, NullLogger<PendingRestoreImportService>.Instance, new SpyServerKey(), new RestoreImportGate()).ImportIfPending();
+        Assert.Equal(PendingRestoreImportOutcome.Failed, outcome);
+        return Directory.GetDirectories(machine.BackupDirectory, "pending-*");
+    }
 
     private async Task<(string SignIn, string Name)> SignInAndPickAsync(Machine machine)
     {

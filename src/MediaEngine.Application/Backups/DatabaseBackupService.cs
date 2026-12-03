@@ -20,8 +20,14 @@ public sealed class DatabaseBackupService
     private const long MaxSetupUploadBytes = 2L * 1024 * 1024 * 1024;
     private const string UploadFilePrefix = "tuvima-backup-upload-";
 
-    /// <summary>The start of the name of a plain copy of a backup opened from Tuvima Cloud while it waits to be confirmed. It starts with <c>tuvima-backup-</c> so the restore accepts it.</summary>
-    private const string CloudFilePrefix = "tuvima-backup-cloud-";
+    /// <summary>
+    /// The private folder, inside the backup folder, that holds a backup opened from Tuvima Cloud while it waits to be confirmed. The copy is a plain archive
+    /// that may hold the server's key (D5), so it is kept here and nowhere else: its name does not start with <c>tuvima-backup-</c>, and the folder is not
+    /// the backup folder itself, so the list of backups, the local backup destination, the restore list and the download action never see it.
+    /// </summary>
+    internal const string CloudStagingFolderName = ".restore-cloud";
+
+    private const string CloudFilePrefix = "cloud-";
 
     private const string CloudBackupOriginalName = "tuvima-cloud-backup.zip";
     private readonly PersonalStateBackupRepository _export;
@@ -143,9 +149,11 @@ public sealed class DatabaseBackupService
     }
 
     /// <param name="folderMoves">Where each missing library folder is now (spec D25). They are written into the staged library settings, so the restore applies them with everything else.</param>
-    public ScheduleRestoreResultDto ScheduleRestore(string fileName, string? keysPin = null, IReadOnlyList<RestoreFolderMoveDto>? folderMoves = null)
+    public ScheduleRestoreResultDto ScheduleRestore(string fileName, string? keysPin = null, IReadOnlyList<RestoreFolderMoveDto>? folderMoves = null) =>
+        ScheduleRestoreFromArchive(ResolveArchive(fileName), fromCloud: false, keysPin, folderMoves);
+
+    private ScheduleRestoreResultDto ScheduleRestoreFromArchive(string archivePath, bool fromCloud, string? keysPin, IReadOnlyList<RestoreFolderMoveDto>? folderMoves)
     {
-        var archivePath = ResolveArchive(fileName);
         var stagingDirectory = Path.Combine(_backupDirectory, $"pending-{Guid.NewGuid():N}");
         Directory.CreateDirectory(stagingDirectory);
         try
@@ -166,9 +174,10 @@ public sealed class DatabaseBackupService
 
             File.WriteAllText(markerPath, JsonSerializer.Serialize(new PendingRestore(
                 Path.GetFullPath(stagingDirectory),
-                Path.GetFileName(archivePath),
+                fromCloud ? CloudBackupOriginalName : Path.GetFileName(archivePath),
                 DateTimeOffset.UtcNow,
-                Guid.NewGuid())));
+                Guid.NewGuid(),
+                FromCloud: fromCloud)));
             var keys = RestoreKeys(archivePath, info, keysPin);
             return new ScheduleRestoreResultDto(
                 true,
@@ -229,31 +238,46 @@ public sealed class DatabaseBackupService
             throw new InvalidDataException("Library backups must be ZIP archives.");
         }
 
-        return await StageAndInspectAsync(upload, originalFileName, UploadFilePrefix, onboarding, ct).ConfigureAwait(false);
+        return await StageAndInspectAsync(upload, originalFileName, _backupDirectory, UploadFilePrefix, onboarding, ct).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Checks and stages a backup that was just opened from Tuvima Cloud (CB-WP3), exactly as an uploaded one is, so the same confirmation restores it.
-    /// The file is a plain archive that may hold the server's key (D5), so it is kept only until the restore is confirmed (and an earlier one that was
-    /// never confirmed is removed first).
+    /// The file is a plain archive that may hold the server's key (D5), so it is kept only in <see cref="CloudStagingFolderName"/>, and only until the restore
+    /// is confirmed, another backup is opened, setup finishes or the sign-in expires (<see cref="DiscardCloudCopies"/>), or the Engine next starts.
     /// </summary>
     public Task<SetupBackupInspectionDto> InspectOpenedCloudBackupAsync(Stream opened, OnboardingRepository onboarding, CancellationToken ct)
     {
-        RemoveUnconfirmedCloudCopies();
-        return StageAndInspectAsync(opened, CloudBackupOriginalName, CloudFilePrefix, onboarding, ct);
+        DiscardCloudCopies();
+        return StageAndInspectAsync(opened, CloudBackupOriginalName, CloudStagingDirectory, CloudFilePrefix, onboarding, ct);
     }
+
+    private string CloudStagingDirectory => Path.Combine(_backupDirectory, CloudStagingFolderName);
+
+    /// <summary>Removes every backup copy opened from Tuvima Cloud that is still waiting (none is kept past the restore, a newer one, setup or the sign-in).</summary>
+    public void DiscardCloudCopies() => RemoveCloudStaging(CloudStagingDirectory);
+
+    /// <summary>The start-up sweep: a copy left by a stop in the middle of setup never survives the next start.</summary>
+    internal static void SweepCloudCopies(string backupDirectory) => RemoveCloudStaging(Path.Combine(backupDirectory, CloudStagingFolderName));
+
+    private bool IsCloudCopy(string archivePath) =>
+        string.Equals(
+            Path.GetFullPath(Path.GetDirectoryName(Path.GetFullPath(archivePath)) ?? string.Empty),
+            Path.GetFullPath(CloudStagingDirectory),
+            StringComparison.OrdinalIgnoreCase);
 
     private async Task<SetupBackupInspectionDto> StageAndInspectAsync(
         Stream upload,
         string originalFileName,
+        string directory,
         string filePrefix,
         OnboardingRepository onboarding,
         CancellationToken ct)
     {
-        Directory.CreateDirectory(_backupDirectory);
+        Directory.CreateDirectory(directory);
         var operationId = Guid.NewGuid();
         var archivePath = Path.Combine(
-            _backupDirectory,
+            directory,
             $"{filePrefix}{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{operationId:N}.zip");
         try
         {
@@ -337,41 +361,38 @@ public sealed class DatabaseBackupService
             throw new InvalidOperationException("The backup operation is no longer awaiting confirmation.");
         }
 
-        var fileName = Path.GetFileName(operation.ArchivePath);
-        var result = ScheduleRestore(fileName, keysPin, folderMoves);
+        if (!IsCloudCopy(operation.ArchivePath))
+        {
+            var result = ScheduleRestore(Path.GetFileName(operation.ArchivePath), keysPin, folderMoves);
+            onboarding.MarkRestoreScheduled(operationId);
+            return result;
+        }
+
+        // A copy opened from Tuvima Cloud: the restore records that it came from there (only then is the server key in it put in place), and works from
+        // its own staged copy from now on, so the plain one, which may hold the server's key, goes at once.
+        if (!File.Exists(operation.ArchivePath))
+        {
+            throw new FileNotFoundException("The opened backup is no longer here. Open it again from Tuvima Cloud.");
+        }
+
+        var cloudResult = ScheduleRestoreFromArchive(operation.ArchivePath, fromCloud: true, keysPin, folderMoves);
         onboarding.MarkRestoreScheduled(operationId);
-
-        // The restore now works from its own staged copy. A copy opened from Tuvima Cloud may hold the server's key in plain, so it goes at once.
-        if (fileName.StartsWith(CloudFilePrefix, StringComparison.Ordinal))
-        {
-            RemoveCloudCopy(operation.ArchivePath);
-        }
-
-        return result;
+        DiscardCloudCopies();
+        return cloudResult;
     }
 
-    private void RemoveUnconfirmedCloudCopies()
-    {
-        if (!Directory.Exists(_backupDirectory))
-        {
-            return;
-        }
-
-        foreach (var path in Directory.EnumerateFiles(_backupDirectory, CloudFilePrefix + "*.zip", SearchOption.TopDirectoryOnly))
-        {
-            RemoveCloudCopy(path);
-        }
-    }
-
-    private static void RemoveCloudCopy(string path)
+    private static void RemoveCloudStaging(string directory)
     {
         try
         {
-            File.Delete(path);
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A copy that cannot be removed now (another program holds it) is only disk space; the next cloud restore removes it again.
+            // A copy that cannot be removed now (another program holds it) is only disk space; the next sweep removes it again.
             System.Diagnostics.Trace.TraceWarning($"A temporary copy of a cloud backup could not be removed ({ex.GetType().Name}).");
         }
     }
@@ -434,6 +455,10 @@ public sealed class DatabaseBackupService
         string? backupDirectory = null)
     {
         var fullConfigDirectory = Path.GetFullPath(configDirectory);
+
+        // A backup opened from Tuvima Cloud that nobody confirmed before the last stop is plain and may hold the server's key: it never survives a start.
+        SweepCloudCopies(ResolveBackupDirectory(fullConfigDirectory, backupDirectory));
+
         var markerPath = Path.Combine(fullConfigDirectory, RestoreMarkers.PendingFileName);
         if (!File.Exists(markerPath))
         {
@@ -504,7 +529,7 @@ public sealed class DatabaseBackupService
             // The marker is replaced, not deleted, so a stop before the import still imports it at the next start.
             WriteMarker(
                 Path.Combine(fullConfigDirectory, RestoreMarkers.ImportFileName),
-                JsonSerializer.Serialize(new PendingRestoreImport(stagedArchive, marker.BackupFileName, marker.ScheduledAt, preRestoreCopy, marker.RestoreId)));
+                JsonSerializer.Serialize(new PendingRestoreImport(stagedArchive, marker.BackupFileName, marker.ScheduledAt, preRestoreCopy, marker.RestoreId, marker.FromCloud)));
         }
         catch
         {

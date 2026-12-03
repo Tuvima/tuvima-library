@@ -101,16 +101,23 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
         {
             // The kind of error only: the reason can name a title or a profile, which a log never does.
             _logger.LogError(
-                "Restore import failed ({Type}). Your previous Library data was put aside at {PreRestoreCopy}; the Engine started on a fresh Library. The staged backup was kept.",
+                "Restore import failed ({Type}). Your previous Library data was put aside at {PreRestoreCopy}; the Engine started on a fresh Library. {StagedCopy}",
                 ex.GetType().Name,
-                marker is null ? "(unknown: the restore marker could not be read)" : marker.PreRestoreCopy ?? "(there was none)");
+                marker is null ? "(unknown: the restore marker could not be read)" : marker.PreRestoreCopy ?? "(there was none)",
+                marker is { FromCloud: true } ? "The staged copy of the backup was removed; open it again from Tuvima Cloud." : "The staged backup was kept.");
             KeepMarkerAsFailed(markerPath);
+            if (marker is { FromCloud: true })
+            {
+                RemoveStagedCopy(marker);
+            }
+
             return PendingRestoreImportOutcome.Failed;
         }
 
-        // The import is committed. A Tuvima Cloud backup also carries the server's key: it is put in place now, and only when this start did the import
-        // (an import that committed before an earlier stop must not bring the old key back after it was rotated).
-        if (result is not null)
+        // The import is committed. A backup opened from Tuvima Cloud also carries the server's key: it is put in place now, and only when this start did the
+        // import (an import that committed before an earlier stop must not bring the old key back after it was rotated). A file that merely holds such an
+        // entry, without having been opened from Tuvima Cloud here, is never trusted for a key.
+        if (result is not null && marker.FromCloud)
         {
             InstallServerKey(marker.StagedArchive);
         }
@@ -194,21 +201,42 @@ public sealed class PendingRestoreImportService : IPendingRestoreImportService
 
     private const int MaxServerKeyBytes = 4096;
 
+    /// <summary>Removes the staged copy of a cloud restore whose import failed: it holds the server's key in plain, and the backup is still in Tuvima Cloud.</summary>
+    private void RemoveStagedCopy(PendingRestoreImport marker)
+    {
+        var stagingDirectory = Path.GetDirectoryName(Path.GetFullPath(marker.StagedArchive));
+        try
+        {
+            RemoveStagingFolder(marker, stagingDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(
+                "The staged copy of the cloud backup could not be removed at {StagedPath} ({Type}). It holds the server's key: delete it by hand.",
+                stagingDirectory ?? marker.StagedArchive,
+                ex.GetType().Name);
+        }
+    }
+
+    private void RemoveStagingFolder(PendingRestoreImport marker, string? stagingDirectory)
+    {
+        // Only a staging folder this feature made is removed.
+        if (stagingDirectory is not null
+            && string.Equals(Path.GetFileName(marker.StagedArchive), RestoreMarkers.StagedArchiveFileName, StringComparison.Ordinal)
+            && Path.GetFileName(stagingDirectory).StartsWith("pending-", StringComparison.Ordinal)
+            && Directory.Exists(stagingDirectory))
+        {
+            _removeStagedFolder(stagingDirectory);
+        }
+    }
+
     private void CleanUp(PendingRestoreImport marker, string markerPath)
     {
         var stagingDirectory = Path.GetDirectoryName(Path.GetFullPath(marker.StagedArchive));
         try
         {
             File.Delete(markerPath);
-
-            // Only a staging folder this feature made is removed.
-            if (stagingDirectory is not null
-                && string.Equals(Path.GetFileName(marker.StagedArchive), RestoreMarkers.StagedArchiveFileName, StringComparison.Ordinal)
-                && Path.GetFileName(stagingDirectory).StartsWith("pending-", StringComparison.Ordinal)
-                && Directory.Exists(stagingDirectory))
-            {
-                _removeStagedFolder(stagingDirectory);
-            }
+            RemoveStagingFolder(marker, stagingDirectory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -50,12 +50,23 @@ public sealed class TuvimaIdRestoredKeyRotation(
             throw new CryptographicException("The restored server key is not a P-256 key.");
         }
 
-        await keys.SaveAsync(key, ct).ConfigureAwait(false);
+        // The marker first: a stop between the two writes then leaves a marker with no new key (harmless: the rotation finds nothing to replace and ends),
+        // never a restored key nothing remembers to replace.
         var path = MarkerPath() ?? throw new IOException("There is no configuration folder to keep the rotation marker in.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = path + ".tmp";
         await File.WriteAllTextAsync(temporary, "{\"rotate_after_restore\":true}", ct).ConfigureAwait(false);
         File.Move(temporary, path, overwrite: true);
+        try
+        {
+            await keys.SaveAsync(key, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            // The key was not kept, so there is nothing to replace.
+            ClearMarker();
+            throw;
+        }
     }
 
     public bool IsPending => MarkerPath() is { } path && File.Exists(path);
@@ -91,9 +102,19 @@ public sealed class TuvimaIdRestoredKeyRotation(
                 logger.LogWarning("The restored backup's Tuvima ID key was removed because this server is not linked to Tuvima ID.");
                 return RestoredKeyRotationResult.GaveUp;
 
-            default:
+            case TuvimaIdKeyRotationOutcome.Rejected:
+                // Tuvima ID did not take the new key, so the restored key is still the server's key and the old computer's copy of it still works.
+                // It goes, as when the server is not linked: the server then reads "needs to be linked again" in Settings (the Tuvima ID card's own state
+                // for a linked server without a key), and linking makes a fresh key the old computer never held.
+                await keys.DeleteAsync(ct).ConfigureAwait(false);
                 ClearMarker();
-                logger.LogWarning("The server's restored Tuvima ID key could not be replaced ({Outcome}); link this server to Tuvima ID again from Settings.", outcome);
+                logger.LogError("Tuvima ID refused to replace the server's restored key ({Outcome}), so the restored key was removed; link this server to Tuvima ID again from Settings.", outcome);
+                return RestoredKeyRotationResult.GaveUp;
+
+            default:
+                // Tuvima ID no longer holds this server's link (or the key was already unusable): there is no key here for the old computer to share.
+                ClearMarker();
+                logger.LogWarning("The server's restored Tuvima ID key was not replaced because the server is no longer linked there ({Outcome}); link this server to Tuvima ID again from Settings.", outcome);
                 return RestoredKeyRotationResult.GaveUp;
         }
     }

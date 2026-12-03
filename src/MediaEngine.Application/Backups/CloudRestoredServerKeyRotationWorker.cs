@@ -38,9 +38,10 @@ public sealed class CloudRestoredServerKeyRotationWorker(
         {
             return await restoredKey.RotatePendingAsync(ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            // The marker or the key file could not be used right now: say so (the kind only) and try again later.
+            // Whatever went wrong (the marker or the key file could not be used, the key could not be read, Tuvima ID answered something unexpected), it must never
+            // stop the Engine: say so (the kind only, never anything from the key) and try again later.
             logger.LogError("The restored Tuvima ID key could not be replaced ({Type}); trying again later.", ex.GetType().Name);
             return TimeSpan.FromMinutes(5);
         }
