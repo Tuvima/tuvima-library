@@ -1,7 +1,10 @@
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Metadata;
 using MediaEngine.Api.Services.Plugins.Sources;
 using MediaEngine.Api.Services.Review;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Metadata;
+using MediaEngine.Application.Plugins.Sources;
+using MediaEngine.Application.Review;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
@@ -61,10 +64,9 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddSingleton<ImageEnrichmentService>();
         services.AddSingleton<IImageEnrichmentService>(sp => sp.GetRequiredService<ImageEnrichmentService>());
         services.AddSingleton<IHydrationPipelineService, SynchronousIdentityPipelineService>();
-        services.AddSingleton<IReviewMoveToTvService, ReviewMoveToTvService>();
+        services.AddTuvimaReviewArea();
         services.AddScoped<MediaTypeReclassifyService>();
         services.AddScoped<IReviewChoiceApplier, ReviewChoiceApplier>();
-        services.AddScoped<IReviewChooseService, ReviewChooseService>();
 
         services.AddSingleton<BridgeIdHelper>();
         services.AddSingleton<StageOutcomeFactory>();

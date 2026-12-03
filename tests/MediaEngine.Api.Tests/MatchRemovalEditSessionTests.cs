@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;

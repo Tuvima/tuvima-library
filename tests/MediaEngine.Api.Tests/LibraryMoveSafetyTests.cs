@@ -1,6 +1,6 @@
-using MediaEngine.Api.Services.Libraries.Moves;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Application.ReadModels;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;

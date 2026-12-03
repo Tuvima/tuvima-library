@@ -1,0 +1,145 @@
+@namespace MediaEngine.Web.Components.Navigation
+@using MediaEngine.Contracts.WatchTogether
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.WatchTogether
+@implements IAsyncDisposable
+@inject WatchTogetherState Together
+@inject IEngineApiClient Api
+@inject NavigationManager Nav
+@inject IStringLocalizer<SharedStrings> L
+
+@* An invitation to watch together (watch-together spec D6; mock-up 3): "Maya invited you to watch Dune", Join and Not now. It arrives over the live
+   connection, and the Dashboard also asks the Engine for waiting invitations when it opens and every little while, so one that arrived while the live
+   connection was down is still found. A refusal on Join ("you can't watch this title", "ask a parent") is said here in place, never as a toast. *@
+@if (Together.Invites.Count > 0 || (!Together.InSession && Together.Notice is not null))
+{
+    <aside class="watch-together-invite" role="status" aria-live="polite" data-watch-together-invite>
+        @if (Together.Invites.FirstOrDefault() is { } invite)
+        {
+            <div class="watch-together-invite__copy">
+                <strong>@string.Format(L["WatchTogetherInvite_InvitedYou"].Value, invite.HostDisplayName)</strong>
+                <span>@TitleFor(invite)</span>
+                @if (Together.Notice is { } problem)
+                {
+                    <span class="watch-together-invite__problem" data-watch-together-invite-problem>@problem</span>
+                }
+            </div>
+            <div class="watch-together-invite__actions">
+                <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Size="AppControlSize.Compact" Loading="@_joining" OnClick="@(() => JoinAsync(invite))" data-watch-together-join>@L["WatchTogetherInvite_Join"]</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" Disabled="@_joining" OnClick="@(() => Together.DeclineAsync(invite))" data-watch-together-decline>@L["WatchTogetherInvite_NotNow"]</AppButton>
+            </div>
+        }
+        else if (Together.Notice is { } notice)
+        {
+            <div class="watch-together-invite__copy"><span data-watch-together-ended>@notice</span></div>
+            <div class="watch-together-invite__actions">
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="Together.ClearNotice">@L["WatchTogetherInvite_Close"]</AppButton>
+            </div>
+        }
+    </aside>
+}
+
+@code {
+    private static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(20);
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly Dictionary<Guid, string> _titles = [];
+    private Task? _loop;
+    private bool _joining;
+
+    protected override void OnInitialized()
+    {
+        Together.Changed += HandleChanged;
+        _loop = PollAsync(_lifetime.Token);
+    }
+
+    // Waiting invitations are read at once and then every twenty seconds: an in-memory read on the Engine, and the safety net for a missed push.
+    private async Task PollAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(PollEvery);
+        try
+        {
+            do
+            {
+                await InvokeAsync(() => Together.RefreshInvitesAsync(ct));
+            }
+            while (await timer.WaitForNextTickAsync(ct));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The circuit closed.
+        }
+    }
+
+    private void HandleChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            foreach (var invite in Together.Invites.Where(candidate => candidate.WorkId is not null && !_titles.ContainsKey(candidate.SessionId)))
+            {
+                _titles[invite.SessionId] = await ReadTitleAsync(invite.WorkId!.Value);
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private async Task<string> ReadTitleAsync(Guid workId)
+    {
+        try
+        {
+            return (await Api.GetLibraryItemDetailAsync(workId, _lifetime.Token))?.Title ?? string.Empty;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            return string.Empty;
+        }
+    }
+
+    private string TitleFor(WatchTogetherInviteDto invite) => _titles.TryGetValue(invite.SessionId, out var title) && !string.IsNullOrWhiteSpace(title) ? title : "A film or episode from this Library";
+
+    private async Task JoinAsync(WatchTogetherInviteDto invite)
+    {
+        _joining = true;
+        try
+        {
+            var outcome = await Together.JoinAsync(invite);
+            if (outcome.IsOk && outcome.Value is { } room)
+            {
+                // Join opens the title and drops the person in step with the others (the player follows the room from here).
+                var work = room.WorkId ?? invite.WorkId;
+                if (work is { } id && id != Guid.Empty)
+                {
+                    Nav.NavigateTo($"/watch/player/{id:D}");
+                }
+                else
+                {
+                    Together.Say("You are in the room. Open the title to watch with everyone.");
+                }
+            }
+        }
+        finally
+        {
+            _joining = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Together.Changed -= HandleChanged;
+        _lifetime.Cancel();
+        if (_loop is not null)
+        {
+            try
+            {
+                await _loop;
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopped by the cancel above.
+            }
+        }
+
+        _lifetime.Dispose();
+    }
+}

@@ -2,8 +2,7 @@ using System.Reflection;
 using System.Text;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.ReadServices;
-using MediaEngine.Api.Services.Review;
+using MediaEngine.Application.Review;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
@@ -270,17 +269,17 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         builder.Services.AddSingleton<IReviewChooseService>(_choose);
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new RequestAuthorityResolver(_accounts, _applications));
         // Only here so mapping can infer each route's parameters; the routes under test never ask for them.
-        builder.Services.AddSingleton(typeof(MediaEngine.Api.Services.Vault.VaultAdministrationService), _ => throw new InvalidOperationException("Not used by these routes."));
-        builder.Services.AddSingleton(typeof(MediaEngine.Api.Services.Playback.IUserPlaybackSettingsService), _ => throw new InvalidOperationException("Not used by these routes."));
+        builder.Services.AddSingleton(typeof(MediaEngine.Application.Vault.VaultAdministrationService), _ => throw new InvalidOperationException("Not used by these routes."));
+        builder.Services.AddSingleton(typeof(MediaEngine.Application.Playback.IUserPlaybackSettingsService), _ => throw new InvalidOperationException("Not used by these routes."));
         builder.Services.AddSingleton(typeof(MediaEngine.Api.Services.Security.RecentSignInGuard), _ => throw new InvalidOperationException("Not used by these routes."));
         // The add-a-folder route: its refusals (not an administrator, locked) never reach the service, so a service with nothing behind it fails the test if touched.
-        builder.Services.AddSingleton(new MediaEngine.Api.Services.Vault.VaultFolderAttachmentService(
-            null!, null!, null!, null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Api.Services.Vault.VaultFolderAttachmentService>.Instance));
+        builder.Services.AddSingleton(new MediaEngine.Application.Vault.VaultFolderAttachmentService(
+            null!, null!, null!, null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Application.Vault.VaultFolderAttachmentService>.Instance));
         // The Identify routes (WP12) are mapped by MapVaultEndpoints too; they are only inferred here, never invoked.
         builder.Services.AddSingleton<IVaultMatchRepository>(new VaultMatchRepository(_database));
         builder.Services.AddSingleton<IVaultActivityRepository>(new VaultActivityRepository(_database));
         // The remove-a-library route looks in the recycle bin before it asks the service; an empty bin in an unused folder.
-        builder.Services.AddSingleton(new MediaEngine.Api.Services.Libraries.RecycleBinService(
+        builder.Services.AddSingleton(new MediaEngine.Application.Libraries.RecycleBinService(
             Path.Combine(Path.GetTempPath(), "tuvima_route_bin_" + Guid.NewGuid().ToString("N")),
             Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
         // The browsing routes (WP14) read through their own repository and check the Watch feature on the account.

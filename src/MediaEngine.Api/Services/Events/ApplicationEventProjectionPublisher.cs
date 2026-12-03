@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MediaEngine.Api.Realtime;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;

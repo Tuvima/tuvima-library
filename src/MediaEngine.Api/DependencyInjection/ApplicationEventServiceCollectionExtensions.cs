@@ -1,5 +1,7 @@
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
+using MediaEngine.Application.Vault;
 using MediaEngine.Domain.Events;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;

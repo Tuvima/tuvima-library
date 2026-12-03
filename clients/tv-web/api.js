@@ -24,7 +24,10 @@
     quality: 'tuvima.tv.quality',
     hevc: 'tuvima.tv.hevc',
     profile: 'tuvima.tv.profile',
-    playback: 'tuvima.tv.playback'
+    playback: 'tuvima.tv.playback',
+    density: 'tuvima.tv.density',
+    reduceAnimation: 'tuvima.tv.reduceAnimation',
+    speedProbe: 'tuvima.tv.speedProbe'
   };
 
   /* ---- storage (localStorage only; a blocked store simply behaves as empty) ---- */
@@ -276,6 +279,23 @@
   function qualityValue() { return readStore(KEYS.quality) || 'auto'; }
   function hevcEnabled() { return readStore(KEYS.hevc) === '1'; }
 
+  /* ---- display choices (spec tv-speed-and-remote-navigation D4, D6): kept on this TV only, never sent to the server, and
+   * kept through Sign out because they describe the device, not the person. */
+  function densityValue() {
+    var v = readStore(KEYS.density);
+    return v === 'compact' || v === 'large' ? v : 'normal';
+  }
+  /** 'on' or 'off' once a person chose; null means "not chosen", so the speed probe decides. */
+  function reduceAnimationChoice() {
+    var v = readStore(KEYS.reduceAnimation);
+    return v === 'on' || v === 'off' ? v : null;
+  }
+  /** 'slow' or 'fast' once the start-up speed probe has run on this TV; null before that. */
+  function speedProbeResult() {
+    var v = readStore(KEYS.speedProbe);
+    return v === 'slow' || v === 'fast' ? v : null;
+  }
+
   // The TV declares adaptive HLS only (H.264/AAC, optional HEVC): a browser video element cannot send the bearer token,
   // so the client plays everything through hls.js, which can. An empty container list is what forces HLS on the Engine.
   function capabilities() {
@@ -392,7 +412,8 @@
   /* ---- display, details, playback ---- */
 
   var api = {
-    home: function () { return get('/api/v1/display/home?includeCatalog=false'); },
+    // limit: the smaller first page of cards per row (spec tv-speed-and-remote-navigation D7); a row the server cut says hasMore.
+    home: function (limit) { return get('/api/v1/display/home?includeCatalog=false' + (limit ? '&limit=' + limit : '')); },
     continueWatching: function (limit) { return get('/api/v1/display/continue?limit=' + (limit || 24) + '&includeCatalog=false'); },
     recent: function (limit) { return get('/api/v1/display/recent?type=all&limit=' + (limit || 18)); },
     browse: function (lane) { return get('/api/v1/display/browse?lane=' + enc(lane) + '&offset=0&limit=48&includeCatalog=false'); },
@@ -402,6 +423,10 @@
     search: function (text) { return get('/api/v1/display/search?q=' + enc(text) + '&limit=24'); },
     shelf: function (key, lane, cursor) {
       return get('/api/v1/display/shelves/' + enc(key) + '?limit=24' + (lane ? '&lane=' + enc(lane) : '') + (cursor ? '&cursor=' + enc(cursor) : ''));
+    },
+    // The next cards of one Home row, read by how many the row already holds (the Engine's shelf cursor is that count).
+    shelfPage: function (key, offset, limit) {
+      return get('/api/v1/display/shelves/' + enc(key) + '?offset=' + (offset || 0) + '&limit=' + (limit || 12));
     },
     group: function (id) { return get('/api/v1/display/groups/' + enc(id) + '?includeCatalog=false'); },
     details: function (type, id) { return get('/api/v1/details/' + enc(type) + '/' + enc(id)); },
@@ -582,6 +607,12 @@
       setQuality: function (value) { writeStore(KEYS.quality, value); },
       hevc: hevcEnabled,
       setHevc: function (on) { writeStore(KEYS.hevc, on ? '1' : '0'); },
+      density: densityValue,
+      setDensity: function (value) { writeStore(KEYS.density, value === 'compact' || value === 'large' ? value : 'normal'); },
+      reduceAnimationChoice: reduceAnimationChoice,
+      setReduceAnimation: function (on) { writeStore(KEYS.reduceAnimation, on ? 'on' : 'off'); },
+      speedProbe: speedProbeResult,
+      setSpeedProbe: function (slow) { writeStore(KEYS.speedProbe, slow ? 'slow' : 'fast'); },
       playback: playbackChoices,
       setPlayback: setPlaybackChoices,
       clearPlayback: clearPlaybackChoices

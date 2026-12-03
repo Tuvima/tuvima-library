@@ -145,7 +145,12 @@ public actor TuvimaAPIClient {
     // MARK: App screens (Home, Libraries, View, Collections, profiles)
 
     /// The Home shelves without the full catalogue, which a phone does not need.
-    public func homeShelves() async throws -> DisplayPage { try await get(ClientRoutes.home()) }
+    public func homeShelves(limit: Int? = nil) async throws -> DisplayPage { try await get(ClientRoutes.home(limit: limit)) }
+
+    /// The next page of one Home row that came back with `hasMore` (spec tv-speed-and-remote-navigation D7).
+    public func homeShelfPage(_ key: String, offset: Int, limit: Int = TVRowPaging.pageSize) async throws -> DisplayShelfPage {
+        try await get(ClientRoutes.homeShelfPage(key, offset: offset, limit: limit))
+    }
 
     /// Continue across every lane, most recent first.
     public func continueAll(limit: Int = 24) async throws -> DisplayPage {
@@ -255,7 +260,7 @@ public actor TuvimaAPIClient {
         try await get("/api/v1/playback/\(assetID.uuidString)/manifest?connectionPath=\(connectionPath)")
     }
 
-    public func requestOfflineVariant(assetID: UUID, profileKey: String = "mobile-standard") async throws {
+    public func requestOfflineVariant(assetID: UUID, profileKey: String = OfflineLogic.qualityMobile) async throws {
         let _: EncodeJobResponse = try await post(
             ClientRoutes.encodeJob(assetID),
             json: ["profileKey": profileKey]
@@ -306,6 +311,11 @@ public actor TuvimaAPIClient {
             json: request.jsonObject,
             keys: .convertFromSnakeCase
         )
+    }
+
+    /// A film's smaller copies and where each stands, for the Download sheet (`GET /films/{workId}/versions`).
+    public func filmVersions(workID: UUID) async throws -> FilmVersions {
+        try await get(ClientRoutes.filmVersions(workID), keys: .convertFromSnakeCase)
     }
 
     // MARK: Offline downloads: the device download list, next episodes and offline progress replay

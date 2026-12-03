@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Models;
 using Microsoft.Extensions.Logging.Abstractions;

@@ -62,7 +62,7 @@ public sealed class IngestionNoBatchesOnScreenGuardrailTests
     public void TheAttentionRoutesTheEngineBuilds_NeverCarryARunId()
     {
         var engine = File.ReadAllText(Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "MediaEngine.Api", "Services", "ReadServices", "IngestionPresentationReadService.cs")));
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "MediaEngine.Application", "ReadServices", "IngestionPresentationReadService.cs")));
         var snapshotStart = engine.IndexOf("GetSnapshotAsync(", StringComparison.Ordinal);
         var snapshotEnd = engine.IndexOf("GetCurrentMediaAsync(", snapshotStart, StringComparison.Ordinal);
         var snapshot = engine[snapshotStart..snapshotEnd];

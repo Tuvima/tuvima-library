@@ -2,7 +2,9 @@ using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Dapper;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
+using MediaEngine.Application.Display;
 using MediaEngine.Storage;
 using Xunit.Abstractions;
 
@@ -119,8 +121,8 @@ public sealed partial class AudiobookYearGuardrailTests : IClassFixture<LibraryL
     /// </summary>
     private async Task<int> LoadSeriesPageAsync(SqliteWorkCounter counter, Guid listenerId)
     {
-        var type = typeof(DisplayWorkProjectionReader).Assembly.GetType(
-                "MediaEngine.Api.Services.Details.Internals.DetailCompositionOrchestrator",
+        var type = typeof(MediaEngine.Application.Details.DetailComposerService).Assembly.GetType(
+                "MediaEngine.Application.Details.Internals.DetailCompositionOrchestrator",
                 throwOnError: false)
             ?? throw new InvalidOperationException("DetailCompositionOrchestrator was not found.");
         var orchestrator = RuntimeHelpers.GetUninitializedObject(type);

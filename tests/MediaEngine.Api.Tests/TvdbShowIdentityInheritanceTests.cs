@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 
@@ -99,7 +100,7 @@ public sealed class TvdbShowIdentityInheritanceTests
         _canonicals.Add(_showId, "tvdb_id", "10");
     }
 
-    private Task<string?> Resolve(MetadataEndpoints.EditorScopeResolution scope, IReadOnlyDictionary<string, string> own,
+    private Task<string?> Resolve(EditorScopeResolution scope, IReadOnlyDictionary<string, string> own,
         IReadOnlyDictionary<string, string>? seasonValues = null) =>
         MetadataEndpoints.ResolveInheritedTvdbIdCoreAsync(scope, own, seasonValues ?? own, Scope("series", _showId), _canonicals,
             (_, _) => Task.FromResult<JsonNode?>(JsonNode.Parse(Series)),
@@ -109,7 +110,7 @@ public sealed class TvdbShowIdentityInheritanceTests
     private static IReadOnlyDictionary<string, string> Values(params (string Key, string Value)[] pairs) =>
         pairs.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
 
-    private static MetadataEndpoints.EditorScopeResolution Scope(string scopeId, Guid entityId) =>
+    private static EditorScopeResolution Scope(string scopeId, Guid entityId) =>
         new(scopeId, scopeId, 0, entityId, "Work", null, null, scopeId, null, scopeId, scopeId, null, null,
             true, true, "TV", null, null);
 

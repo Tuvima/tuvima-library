@@ -1,6 +1,7 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Vault;
 using MediaEngine.Identity;
 using Microsoft.AspNetCore.Mvc;

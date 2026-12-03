@@ -16,6 +16,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +27,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -128,6 +130,10 @@ class PlaybackActivity : ComponentActivity() {
     // What is playing.
     private var kind = TvMediaKind.Film
     private var manifest: PlaybackManifest? = null
+
+    /** "Match frame rate and resolution" (spec hdr-and-surround D5): off until turned on in Settings; read once as the screen opens. */
+    private var matchFrameRate = false
+    private lateinit var displayModes: TvDisplayModeSwitcher
     private var mediaPath: String? = null
     private var preferences: PlaybackPreferences = PlaybackPreferences.Default
     private var device = TvDeviceChoices()
@@ -201,6 +207,12 @@ class PlaybackActivity : ComponentActivity() {
         if (assetId.isBlank()) { finish(); return }
         store = TvDeviceStore(this)
         device = store.load()
+        // Reduce animation applies on the player screens too: the choice made in Settings, else the device's own default.
+        val displayStore = (application as TuvimaTvApplication).displayStore
+        val displaySettings = displayStore.load()
+        val tvDisplay = TvDisplay(displaySettings.density, displaySettings.effectiveReduceAnimation(displayStore.deviceIsSlow))
+        matchFrameRate = displaySettings.matchFrameRate
+        displayModes = TvDisplayModeSwitcher(this)
         title = itemName.orEmpty()
         kind = guessKind()
         // The stock controller is off: the app draws its own controls from the contract.
@@ -211,11 +223,13 @@ class PlaybackActivity : ComponentActivity() {
         // The overlay is a second view above the player view, so it always draws over the video surface.
         val overlay = ComposeView(this).apply {
             setContent {
-                MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8852FC))) {
-                    TvPlayerOverlay(
-                        ui.copy(lyrics = lyrics, find = findState, itemName = itemName, languageChoices = findLanguages),
-                        imageLoader,
-                    )
+                CompositionLocalProvider(LocalTvDisplay provides tvDisplay) {
+                    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8852FC))) {
+                        TvPlayerOverlay(
+                            ui.copy(lyrics = lyrics, find = findState, itemName = itemName, languageChoices = findLanguages),
+                            imageLoader,
+                        )
+                    }
                 }
             }
         }
@@ -275,6 +289,12 @@ class PlaybackActivity : ComponentActivity() {
             override fun onTracksChanged(tracks: Tracks) = rebuild()
             override fun onPlaybackStateChanged(playbackState: Int) = onStateChanged()
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = onStateChanged()
+            // A video the television cannot read or decode says so, instead of leaving a black screen.
+            override fun onPlayerError(error: PlaybackException) {
+                Log.w(TAG, "Playback stopped", error)
+                problem = TvPlayerWords.PLAYBACK_FAILED
+                ui = ui.copy(status = problem)
+            }
         })
         playerView.player = player
         tickJob = lifecycleScope.launch {
@@ -320,6 +340,14 @@ class PlaybackActivity : ComponentActivity() {
         kind = TvPlayerLogic.kindOf(next.mediaType, hasShow = showId != null || guessKind() == TvMediaKind.Episode)
         if (LyricsFollow.isMusic(next.mediaType)) kind = TvMediaKind.Music
         if (kind == TvMediaKind.Audiobook) chapters = next.chapters
+        // With the setting on, a film or show asks the television for its own frame rate and size (the Engine's playback facts);
+        // a song or audiobook asks for nothing, and the next title in a row asks again for its own.
+        if (matchFrameRate && kind != TvMediaKind.Music && kind != TvMediaKind.Audiobook) {
+            val facts = next.videoFacts
+            displayModes.match(facts.frameRate, facts.width, facts.height)
+        } else {
+            displayModes.restore()
+        }
         applySubtitleAppearance()
         // The profile's language choices pick the starting subtitles; the Engine's subtitle files come with the media item.
         val choice = PlaybackTrackPicker.pick(
@@ -693,6 +721,22 @@ class PlaybackActivity : ComponentActivity() {
      * the contract's key map decides: see [TvKeyMap] and [TvPanelKeys]. A key the player does not use goes on to the system.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The remote's own Next and Previous keys do what the Next and Previous buttons do (dimmed in place: nothing happens).
+        val transportKey = when (event.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT -> "next"
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "previous"
+            else -> null
+        }
+        if (transportKey != null && findModel == null && ::player.isInitialized && ui.status == null) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val control = ui.transport.firstOrNull { it.key == transportKey }
+                if (control != null) pressControl(control.key, control.dimmed)
+                overlayVisible = true
+                scheduleHide()
+                rebuild()
+            }
+            return true
+        }
         val action = TvRemoteKeys.actionFor(event.keyCode) ?: return super.dispatchKeyEvent(event)
         val down = event.action == KeyEvent.ACTION_DOWN
         val model = findModel
@@ -1263,6 +1307,8 @@ class PlaybackActivity : ComponentActivity() {
         findModel?.close()
         tickJob?.cancel()
         if (::player.isInitialized) player.release()
+        // The screen goes back to the system's own choice, so a film's 24 Hz does not stay on after the player closes.
+        if (::displayModes.isInitialized) displayModes.restore()
         super.onDestroy()
     }
 

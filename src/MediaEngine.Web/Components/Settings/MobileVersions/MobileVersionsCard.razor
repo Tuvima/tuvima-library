@@ -1,0 +1,102 @@
+@namespace MediaEngine.Web.Components.Settings.MobileVersions
+@using MediaEngine.Web.Services.Settings
+@implements IDisposable
+@inject MobileVersionsState State
+@inject IStringLocalizer<SharedStrings> L
+
+@* The shared Mobile versions card (spec mobile-versions-of-films D19, WP12, mock screen 3 part 3 and screen 9): the on/off switch (on by default), the one
+   line that says when ("Nightly, 1:00 AM to 5:00 AM"), Change hours, and "also when nobody is watching". Settings > Playback > Mobile versions and the
+   first-run Tools step draw this same card over the same stored value, so whatever is chosen in setup is exactly the Settings value. Switches save the
+   moment they change. In setup Change hours opens the weekly grid right under the card; on the Settings page the grid is its own group, so Change hours
+   hands the click to the page. *@
+<AppSettingsGroup Heading="@L["MobileVersions_Title"].Value" Helper="@L["MobileVersions_CardHelper"].Value" Class="mv-card" data-testid="mv-card">
+    <Actions>
+        <span data-testid="mv-enabled"><AppSwitchRow Value="@Enabled" ValueChanged="SetEnabledAsync" AriaLabel="@L["MobileVersions_Title"].Value" Disabled="@SwitchesDisabled" /></span>
+    </Actions>
+    <ChildContent>
+        <AppSettingRow Label="@Summary" Class="mv-card__hours" data-testid="mv-summary">
+            <Control>
+                <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Primary" Label="@L["MobileVersions_ChangeHours"].Value" Disabled="@(State.Settings is null)"
+                           OnClick="ChangeHoursAsync" data-testid="mv-change-hours" />
+            </Control>
+        </AppSettingRow>
+        @if (ShowIdleSwitch)
+        {
+            <AppSettingRow Label="@L["MobileVersions_AlsoWhenIdle"].Value" StackOnPhone="true">
+                <Control>
+                    <span data-testid="mv-idle"><AppSwitchRow Value="@(State.Settings?.AlsoWhenIdle == true)" ValueChanged="SetIdleAsync" AriaLabel="@L["MobileVersions_AlsoWhenIdle"].Value"
+                                  Disabled="@SwitchesDisabled" /></span>
+                </Control>
+            </AppSettingRow>
+        }
+        @if (!string.IsNullOrWhiteSpace(State.Error))
+        {
+            <AppAlert Tone="AppUiTone.Error" Dense="true" data-testid="mv-error">@State.Error</AppAlert>
+        }
+        <div class="mv-card__saved"><AppSavedNote @ref="_saved" /></div>
+        @if (InlineHours && _hoursOpen && State.Settings is not null)
+        {
+            <MobileVersionHoursEditor Grid="_grid" Changed="SaveHoursAsync" />
+        }
+    </ChildContent>
+</AppSettingsGroup>
+
+@code {
+    /// <summary>Settings draws "Also when nobody is watching" on this card; the setup row leaves it out.</summary>
+    [Parameter] public bool ShowIdleSwitch { get; set; } = true;
+
+    /// <summary>True in setup: Change hours opens the weekly grid under the card. False on the Settings page, where the page owns the grid.</summary>
+    [Parameter] public bool InlineHours { get; set; }
+
+    /// <summary>Raised by Change hours when the page owns the grid (Settings scrolls to it).</summary>
+    [Parameter] public EventCallback OnChangeHours { get; set; }
+
+    /// <summary>The switches stay greyed until this computer has been measured (mock screen 4); the stored value is shown as it is.</summary>
+    [Parameter] public bool GreyUntilMeasured { get; set; }
+
+    private AppSavedNote? _saved;
+    private bool _hoursOpen;
+    private MobileVersionHoursGrid _grid = new();
+
+    private bool Enabled => State.Settings?.Enabled ?? true;
+
+    private bool SwitchesDisabled => State.Settings is null || (GreyUntilMeasured && State.Status is { NeedsMeasuring: true });
+
+    private string Summary => State.Settings is null ? "Hours are not available just now" : MobileVersionHoursGrid.FromDto(State.Settings.ActiveHours).Summary();
+
+    protected override void OnInitialized() => State.Changed += OnStateChanged;
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SetEnabledAsync(bool value) => await SavedAsync(await State.SetEnabledAsync(value));
+
+    private async Task SetIdleAsync(bool value) => await SavedAsync(await State.SetAlsoWhenIdleAsync(value));
+
+    private async Task SaveHoursAsync(MobileVersionHoursGrid grid) => await SavedAsync(await State.SaveHoursAsync(grid));
+
+    private Task SavedAsync(bool saved)
+    {
+        if (saved)
+        {
+            _saved?.Show();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task ChangeHoursAsync()
+    {
+        if (OnChangeHours.HasDelegate)
+        {
+            await OnChangeHours.InvokeAsync();
+        }
+
+        if (InlineHours)
+        {
+            _hoursOpen = !_hoursOpen;
+            _grid = State.Hours;
+        }
+    }
+}

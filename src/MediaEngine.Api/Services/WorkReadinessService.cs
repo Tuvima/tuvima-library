@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;

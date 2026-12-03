@@ -1,9 +1,12 @@
+using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Artwork;
-using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.Playback.MobileVersions;
+using MediaEngine.Application.PlayerConveniences;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;
@@ -82,6 +85,33 @@ public static class StreamEndpoints
         })
         .WithName("StreamAsset")
         .WithSummary("Stream a media asset with HTTP 206 byte-range support.")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status206PartialContent)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .RequireClientScope(ClientApiScopes.PlaybackRead)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead)
+        .RequireRateLimiting("streaming");
+
+        // A film's own smaller copy (Mobile or High), read as it is. Same access as the film itself; only a ready copy that is on disk is served.
+        group.MapGet("/{assetId:guid}/version/{label}", async (
+            Guid assetId,
+            string label,
+            HttpContext ctx,
+            [FromServices] FilmVersionPlayback filmVersions,
+            IByteStreamer streamer,
+            CancellationToken ct) =>
+        {
+            var path = await filmVersions.OpenVersionFileAsync(assetId, label, ct);
+            if (path is null)
+            {
+                return ApiErrors.NotFound($"The '{label}' version of '{assetId}' is not ready.");
+            }
+
+            await ByteRangeResponder.WriteFileAsync(ctx, streamer, path, MimeMap.GetValueOrDefault(Path.GetExtension(path), "video/mp4"), headOnly: false, ct);
+            return Results.Empty;
+        })
+        .WithName("StreamFilmVersion")
+        .WithSummary("Stream a film's Mobile or High version with HTTP 206 byte-range support.")
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status206PartialContent)
         .ProducesProblem(StatusCodes.Status404NotFound)
@@ -254,7 +284,7 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var ownerEntityId = await ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
+            var ownerEntityId = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
             var preferredVariant = await entityAssetRepo.GetPreferredAsync(ownerEntityId.ToString(), "CoverArt", ct);
             var localArtworkResult = await ServeStableAsync(renditions, preferredVariant, size, ct);
             if (localArtworkResult is not null)
@@ -314,7 +344,9 @@ public static class StreamEndpoints
         group.MapGet("/{assetId:guid}/text-tracks/{trackId:guid}", async (
             Guid assetId,
             Guid trackId,
+            ClaimsPrincipal user,
             ITextTrackRepository textTrackRepo,
+            [FromServices] PlayerConvenienceService conveniences,
             CancellationToken ct) =>
         {
             var track = await textTrackRepo.FindByIdAsync(trackId, ct);
@@ -329,6 +361,13 @@ public static class StreamEndpoints
             }
 
             var bytes = await File.ReadAllBytesAsync(track.LocalPath, ct);
+            if (track.Kind == TextTrackKind.Subtitles)
+            {
+                // This person's timing nudge for the file (spec player-conveniences D3); the file on disk is never changed.
+                bytes = System.Text.Encoding.UTF8.GetBytes(
+                    await conveniences.ApplySubtitleOffsetAsync(ActiveProfileId(user), assetId, System.Text.Encoding.UTF8.GetString(bytes), ct));
+            }
+
             var contentType = track.Kind == TextTrackKind.Lyrics
                 ? "text/plain; charset=utf-8"
                 : "text/vtt; charset=utf-8";
@@ -693,7 +732,9 @@ public static class StreamEndpoints
         group.MapGet("/{assetId:guid}/subtitles", async (
             Guid assetId,
             string? language,
+            ClaimsPrincipal user,
             ITextTrackRepository textTrackRepo,
+            [FromServices] PlayerConvenienceService conveniences,
             CancellationToken ct) =>
         {
             var track = await textTrackRepo.GetPreferredAsync(assetId, TextTrackKind.Subtitles, language, ct);
@@ -702,8 +743,9 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound("No subtitles found for this asset.");
             }
 
-            var bytes = await File.ReadAllBytesAsync(track.LocalPath, ct);
-            return Results.File(bytes, "text/vtt; charset=utf-8", Path.GetFileName(track.LocalPath));
+            // This person's timing nudge for the file (spec player-conveniences D3) is applied to what is served; the file on disk is never changed.
+            var text = await conveniences.ApplySubtitleOffsetAsync(ActiveProfileId(user), assetId, await File.ReadAllTextAsync(track.LocalPath, ct), ct);
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(text), "text/vtt; charset=utf-8", Path.GetFileName(track.LocalPath));
         })
         .WithName("GetAssetSubtitles")
         .WithSummary("Serve the preferred normalized WebVTT subtitles for a media asset.")
@@ -715,8 +757,10 @@ public static class StreamEndpoints
         group.MapGet("/{assetId:guid}/subtitles/embedded/{streamIndex:int}", async (
             Guid assetId,
             int streamIndex,
+            ClaimsPrincipal user,
             IMediaAssetRepository assetRepo,
             [FromServices] IFFmpegService ffmpeg,
+            [FromServices] PlayerConvenienceService conveniences,
             ILoggerFactory loggerFactory,
             CancellationToken ct) =>
         {
@@ -730,7 +774,8 @@ public static class StreamEndpoints
             var path = await EmbeddedSubtitleCache.GetOrExtractAsync(ffmpeg, logger, assetId, asset.FilePathRoot, streamIndex, ct);
             return path is null
                 ? ApiErrors.NotFound("That subtitle track could not be read as text.")
-                : Results.File(await File.ReadAllBytesAsync(path, ct), "text/vtt; charset=utf-8");
+                : Results.File(System.Text.Encoding.UTF8.GetBytes(
+                    await conveniences.ApplySubtitleOffsetAsync(ActiveProfileId(user), assetId, await File.ReadAllTextAsync(path, ct), ct)), "text/vtt; charset=utf-8");
         })
         .WithName("GetAssetEmbeddedSubtitles")
         .WithSummary("Serve one subtitle track that is inside the video file, turned into WebVTT on first use.")
@@ -888,7 +933,7 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var ownerEntityId = await ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
+            var ownerEntityId = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
             var preferredVariant = await entityAssetRepo.GetPreferredAsync(ownerEntityId.ToString(), "CoverArt", ct);
             var localArtworkResult = await ServeStableAsync(renditions, preferredVariant, "s", ct);
             if (localArtworkResult is not null)
@@ -922,7 +967,7 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var ownerEntityId = await ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
+            var ownerEntityId = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
             var preferredVariant = await entityAssetRepo.GetPreferredAsync(ownerEntityId.ToString(), "Background", ct);
             var localArtworkResult = await ServeStableAsync(renditions, preferredVariant, size, ct);
             if (localArtworkResult is not null)
@@ -952,7 +997,7 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            var ownerEntityId = await ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
+            var ownerEntityId = await ArtworkOwnerResolver.ResolveArtworkOwnerEntityIdAsync(assetId, workRepo, ct);
             var preferredVariant = await entityAssetRepo.GetPreferredAsync(ownerEntityId.ToString(), "Logo", ct);
             var localArtworkResult = CreateLocalArtworkResult(preferredVariant?.LocalImagePath);
             if (localArtworkResult is not null)
@@ -1012,6 +1057,9 @@ public static class StreamEndpoints
 
     // The message is the Engine's own wording: a summary the lookup stored, or fixed words. A raw error (which can carry an exception's text)
     // is never sent to the caller.
+    private static Guid? ActiveProfileId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(TuvimaClaimTypes.ActiveProfileId), out var value) && value != Guid.Empty ? value : null;
+
     private static RefreshTextTracksResponse ToTextTrackRefreshResponse(MediaOperation operation, Guid assetId, EnrichmentType type)
     {
         var finished = operation.Status is MediaOperationStatus.Succeeded
@@ -1033,27 +1081,6 @@ public static class StreamEndpoints
             message = finished
                 ? operation.ResultSummary ?? operation.MissingReason ?? "The text-track refresh finished."
                 : "The text-track refresh is still running.",
-        };
-    }
-
-    internal static async Task<Guid> ResolveArtworkOwnerEntityIdAsync(
-        Guid assetId,
-        IWorkRepository workRepo,
-        CancellationToken ct,
-        Guid? fallbackOwnerEntityId = null)
-    {
-        var lineage = await workRepo.GetLineageByAssetAsync(assetId, ct);
-        if (lineage is null)
-        {
-            return fallbackOwnerEntityId ?? assetId;
-        }
-
-        return lineage.MediaType switch
-        {
-            MediaEngine.Domain.Enums.MediaType.Books
-                or MediaEngine.Domain.Enums.MediaType.Audiobooks
-                or MediaEngine.Domain.Enums.MediaType.Comics => lineage.TargetForSelfScope,
-            _ => lineage.TargetForParentScope,
         };
     }
 

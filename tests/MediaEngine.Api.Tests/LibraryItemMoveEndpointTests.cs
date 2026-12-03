@@ -51,7 +51,7 @@ public sealed class LibraryItemMoveEndpointTests : IAsyncLifetime
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IAuthorizationEvaluator>(new DenyingEvaluator());
         // The other routes in the group are mapped but never reached by these requests; their services are only named so the group can be built.
         builder.Services.AddSingleton<IProfileRepository>(new ProfileRepository(_world.Database));
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Libraries.LibraryItemDeletionService>(_ => throw new InvalidOperationException("Not used by these tests."));
+        builder.Services.AddSingleton<MediaEngine.Application.Libraries.LibraryItemDeletionService>(_ => throw new InvalidOperationException("Not used by these tests."));
         builder.Services.AddSingleton<ILibraryItemRepository>(_ => throw new InvalidOperationException("Not used by these tests."));
         builder.Services.AddSingleton<ILibraryItemCurationRepository>(_ => throw new InvalidOperationException("Not used by these tests."));
         _app = builder.Build();

@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 

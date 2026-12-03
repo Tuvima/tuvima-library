@@ -1,0 +1,84 @@
+@namespace MediaEngine.Web.Components.Player
+@using MediaEngine.Contracts.WatchTogether
+@using MediaEngine.Web.Services.WatchTogether
+@implements IDisposable
+@inject WatchTogetherState Together
+@inject WatchTogetherLauncher Launcher
+@inject IStringLocalizer<SharedStrings> L
+
+@* The small "who is here" strip (watch-together spec section 4; mock-up 4 and 5). A "Together" badge, everyone in the room as a small round picture,
+   who just paused or jumped for three seconds, a quiet "Catching up" only when this player is more than three seconds out, the plain note for a
+   connection that cannot keep up, Invite and Leave. It sits at the top right of the picture, and under the header on a phone. The normal
+   controls stay as they are: anyone may pause or skip. *@
+@if (Together.Session is { } room)
+{
+    <aside class="@(BelowHeader ? "watch-together-strip watch-together-strip--below-header" : "watch-together-strip")" aria-label="@L["WatchTogetherStrip_Label"].Value" data-watch-together-strip>
+        <div class="watch-together-strip__row">
+            <span class="watch-together-strip__badge" data-watch-together-badge>
+                <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Person" />
+                <span>@L["WatchTogetherStrip_Together"]</span>
+            </span>
+            <ul class="watch-together-strip__people" aria-label="@L["WatchTogetherStrip_WhoIsHere"].Value">
+                @foreach (var member in room.Members)
+                {
+                    <li class="@(member.IsBehind ? "watch-together-strip__person watch-together-strip__person--behind" : "watch-together-strip__person")"
+                        data-watch-together-member="@member.ProfileId">
+                        <ProfileAvatar DisplayName="@member.DisplayName" Color="@member.AvatarColor" />
+                        <span class="sr-only">@MemberTitle(member)</span>
+                    </li>
+                }
+            </ul>
+            <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="InviteAsync" data-watch-together-invite>@L["WatchTogetherStrip_Invite"]</AppButton>
+            <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="LeaveAsync" data-watch-together-leave>@L["WatchTogetherStrip_Leave"]</AppButton>
+        </div>
+        <div class="watch-together-strip__lines" role="status" aria-live="polite">
+            @if (Together.ActionLabel is { } label)
+            {
+                <span class="watch-together-strip__chip" data-watch-together-action>@label</span>
+            }
+            @if (Together.CatchingUp)
+            {
+                <span class="watch-together-strip__chip" data-watch-together-catching-up>@L["WatchTogetherStrip_CatchingUp"]</span>
+            }
+            @if (Together.SuggestLowerQuality)
+            {
+                <span class="watch-together-strip__chip" data-watch-together-slow>@L["WatchTogetherStrip_SlowConnection"]</span>
+            }
+            @if (Together.Notice is { } notice)
+            {
+                <span class="watch-together-strip__chip" data-watch-together-notice>
+                    @notice
+                    <AppButton ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" OnClick="DismissNotice" data-watch-together-dismiss>@L["WatchTogetherStrip_CloseNote"]</AppButton>
+                </span>
+            }
+        </div>
+    </aside>
+}
+
+@code {
+    /// <summary>True on a phone, where the header takes the top row and the strip starts under it.</summary>
+    [Parameter] public bool BelowHeader { get; set; }
+
+    protected override void OnInitialized() => Together.Changed += HandleChanged;
+
+    private void HandleChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static string MemberTitle(WatchTogetherMemberDto member)
+    {
+        var name = member.IsHost ? $"{member.DisplayName} (host)" : member.DisplayName;
+        if (member.IsBuffering)
+        {
+            return $"{name}, loading";
+        }
+
+        return member.IsBehind ? $"{name}, on a slow connection" : name;
+    }
+
+    private Task InviteAsync() => Launcher.OpenInviteAsync();
+
+    private Task LeaveAsync() => Together.LeaveAsync();
+
+    private void DismissNotice() => Together.ClearNotice();
+
+    public void Dispose() => Together.Changed -= HandleChanged;
+}

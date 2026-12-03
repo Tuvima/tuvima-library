@@ -4,8 +4,9 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.HealthChecks;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Vault;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
@@ -101,7 +102,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     [Fact]
     public async Task VaultAudit_NonVaultDirectories_DropsEveryVaultFolder()
     {
-        var kept = await IngestionEndpoints.NonVaultDirectoriesAsync(
+        var kept = await VaultDirectoryFilter.NonVaultDirectoriesAsync(
             ["/watch/vault", "/watch/movies"], new FolderOnlyClassifier("/watch/vault"), CancellationToken.None);
 
         Assert.Equal(["/watch/movies"], kept);
@@ -250,8 +251,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
                 Sources = [new LibrarySourceConfig { Id = Guid.NewGuid().ToString("D"), Path = folder }],
             };
             var loader = new SavingLibrariesLoader(new LibrariesConfiguration { Libraries = [vault] });
-            var service = new MediaEngine.Api.Services.Settings.ServerFolderBrowserService(
-                loader, Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Api.Services.Settings.ServerFolderBrowserService>.Instance);
+            var service = new MediaEngine.Application.Settings.ServerFolderBrowserService(
+                loader, Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Application.Settings.ServerFolderBrowserService>.Instance);
 
             var result = service.Validate(new MediaEngine.Contracts.Settings.ValidateServerFolderRequest { ManualPath = folder });
 

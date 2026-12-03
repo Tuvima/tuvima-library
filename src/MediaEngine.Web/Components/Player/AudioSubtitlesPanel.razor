@@ -11,7 +11,15 @@
                TriggerClass="@TriggerClass" OpenChanged="OpenChanged" Footer="@MainFooter">
     <TriggerContent><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.AudioSubtitles" /></TriggerContent>
     <ChildContent>
-        <AudioSubtitlesChoicesView Audio="@Audio" Subtitles="@Subtitles" Position="@Position" OnSwitch="OnSwitch" Notice="@Notice" />
+        <AudioSubtitlesChoicesView Audio="@Audio" Subtitles="@Subtitles" Position="@Position" OnSwitch="OnSwitch" Notice="@Notice"
+                                   SubtitlesPreparing="@SubtitlesPreparing" NoSubtitlesLine="@NoSubtitlesLine" />
+        @if (Conveniences is not null)
+        {
+            <AudioSubtitlesConveniences CanUseForShow="@Conveniences.CanUseForShow" ShowChoiceSaved="@Conveniences.ShowChoiceSaved" UseForShowChanged="Conveniences.UseForShowChanged"
+                                        HasSubtitles="@Conveniences.HasSubtitles" OffsetSeconds="@Conveniences.OffsetSeconds" CanSync="@Conveniences.CanSync"
+                                        SyncMessage="@Conveniences.SyncMessage" Busy="@Conveniences.Busy" OnNudge="Conveniences.OnNudge" OnResetNudge="Conveniences.OnResetNudge"
+                                        OnSync="Conveniences.OnSync" RenameTargets="@Conveniences.RenameTargets" OnRename="Conveniences.OnRename" />
+        }
     </ChildContent>
 </PlaybackPanel>
 @if (_findOpen && Find is not null)
@@ -42,9 +50,23 @@
     /// <summary>A line under the lists saying why a choice did not happen (for example, audio could not be switched).</summary>
     [Parameter] public string? Notice { get; set; }
 
+    /// <summary>True while the Engine is still reading the subtitles out of the file.</summary>
+    [Parameter] public bool SubtitlesPreparing { get; set; }
+
+    /// <summary>The line for a video with no subtitles in the profile's language (null when there is nothing to say).</summary>
+    [Parameter] public string? NoSubtitlesLine { get; set; }
+
     /// <summary>The profile's subtitle look and the way to change it (applied to the playing video at once, then saved on the profile).</summary>
     [Parameter] public SubtitleLanguageSettingsDto? Look { get; set; }
     [Parameter] public Func<Action<SubtitleLanguageSettingsDto>, Task>? StyleChanged { get; set; }
+
+    /// <summary>The player conveniences under the lists (use for this show, timing nudge, rename); null draws none.</summary>
+    [Parameter] public AudioSubtitlesConveniencesState? Conveniences { get; set; }
+
+    /// <summary>"This show only" for the subtitle look: whether it is on and the way to change it; a null callback draws no switch.</summary>
+    [Parameter] public bool StyleThisShowOnly { get; set; }
+    [Parameter] public EventCallback<bool> StyleThisShowOnlyChanged { get; set; }
+    [Parameter] public bool CanStyleThisShowOnly { get; set; }
 
     /// <summary>Find subtitles: whether a source is switched on (checked without contacting one), the search state the view shows, and whether this is an episode.</summary>
     [Parameter] public bool NoSubtitleSource { get; set; }
@@ -64,7 +86,8 @@
 
     private RenderFragment MainFooter => @<AudioSubtitlesActions OnAppearance="OpenAppearance" OnFind="OpenFind" />;
 
-    private RenderFragment AppearanceBody => @<SubtitleAppearanceView Look="@Look" StyleChanged="StyleChanged" OnCustom="OpenCustom" />;
+    private RenderFragment AppearanceBody => @<SubtitleAppearanceView Look="@Look" StyleChanged="StyleChanged" OnCustom="OpenCustom"
+                                                             CanThisShowOnly="@CanStyleThisShowOnly" ThisShowOnly="@StyleThisShowOnly" ThisShowOnlyChanged="StyleThisShowOnlyChanged" />;
 
     private RenderFragment CustomBody => @<SubtitleCustomAppearanceView Look="@Look" StyleChanged="StyleChanged" />;
 

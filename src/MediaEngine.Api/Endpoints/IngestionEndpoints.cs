@@ -1,11 +1,12 @@
 using Dapper;
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Unmatched;
+using MediaEngine.Api.Services.Vault;
 using MediaEngine.Application.Services;
+using MediaEngine.Application.Unmatched;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Authorization;
@@ -25,24 +26,6 @@ public static class IngestionEndpoints
 {
     private const string MissingAssetMessage = "The library asset could not be found.";
 
-    /// <summary>The configured folders that are not part of a Vault library, in their configured order.</summary>
-    internal static async Task<IReadOnlyList<string>> NonVaultDirectoriesAsync(
-        IEnumerable<string> directories,
-        IVaultPathClassifier vaultPaths,
-        CancellationToken ct)
-    {
-        var kept = new List<string>();
-        foreach (var directory in directories)
-        {
-            if (!await vaultPaths.IsVaultPathAsync(directory, ct).ConfigureAwait(false))
-            {
-                kept.Add(directory);
-            }
-        }
-
-        return kept;
-    }
-
     public static IEndpointRouteBuilder MapIngestionEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/ingestion")
@@ -60,7 +43,7 @@ public static class IngestionEndpoints
             // The one "need review" number counts what the Needs Review list holds for this caller, files included for an administrator.
             var includeFiles = UnmatchedScope.For(await authorities.ResolveAsync(http, ct)).AllLibraries;
             return Results.Ok(await readService.GetSnapshotAsync(
-                currentLimit ?? MediaEngine.Api.Services.ReadServices.IngestionPresentationReadService.DefaultCurrentLimit,
+                currentLimit ?? MediaEngine.Application.ReadServices.IngestionPresentationReadService.DefaultCurrentLimit,
                 recentDayLimit ?? 3,
                 recentItemsPerDay ?? 9,
                 includeFiles,
@@ -179,7 +162,7 @@ public static class IngestionEndpoints
             CancellationToken ct) =>
         {
             var page = PagedRequest.From(offset, limit, defaultLimit: 100, maxLimit: 500);
-            var watchDir = (await NonVaultDirectoriesAsync(opts.Value.EffectiveWatchDirectories, vaultPaths, ct)).FirstOrDefault();
+            var watchDir = (await VaultDirectoryFilter.NonVaultDirectoriesAsync(opts.Value.EffectiveWatchDirectories, vaultPaths, ct)).FirstOrDefault();
 
             if (string.IsNullOrWhiteSpace(watchDir))
             {
@@ -263,7 +246,7 @@ public static class IngestionEndpoints
             IIngestionEngine engine,
             IOptions<IngestionOptions> opts,
             IVaultPathClassifier vaultPaths,
-            MediaEngine.Api.Services.LocalAssets.ViewSourceIndexingHostedService viewFolders,
+            MediaEngine.Application.LocalAssets.ViewSourceIndexingHostedService viewFolders,
             CancellationToken ct) =>
         {
             var includeSubdirectories = request?.IncludeSubdirectories ?? opts.Value.IncludeSubdirectories;
@@ -294,7 +277,7 @@ public static class IngestionEndpoints
             }
 
             var allWatchDirs = opts.Value.EffectiveWatchDirectories;
-            var watchDirs = await NonVaultDirectoriesAsync(allWatchDirs, vaultPaths, ct);
+            var watchDirs = await VaultDirectoryFilter.NonVaultDirectoriesAsync(allWatchDirs, vaultPaths, ct);
             if (watchDirs.Count == 0 && allWatchDirs.Count == 0)
             {
                 return ApiErrors.BadRequest(

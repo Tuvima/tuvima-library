@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Plugins.Pages;
+using MediaEngine.Application.Plugins.Pages;
 using MediaEngine.Contracts.Plugins;
 using Microsoft.AspNetCore.Mvc;
 

@@ -3,8 +3,8 @@ using MediaEngine.AI.Infrastructure;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Approvals;
-using MediaEngine.Api.Services.LocalAi;
+using MediaEngine.Application.LocalAi;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Ai;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Domain.Authorization;
@@ -297,7 +297,7 @@ internal static class AiEndpoints
     internal static async Task<IResult> GetAiUsageAsync(
         IAiUsageRecordRepository usage,
         [FromServices] PluginAiBudget budget,
-        Services.Plugins.PluginCatalog plugins,
+        PluginCatalog plugins,
         TimeProvider clock,
         CancellationToken ct,
         int days = 7)

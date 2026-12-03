@@ -2,7 +2,6 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
-using MediaEngine.Api.Services;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;

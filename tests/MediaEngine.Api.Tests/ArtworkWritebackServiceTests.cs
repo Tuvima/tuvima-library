@@ -1,6 +1,8 @@
 using Dapper;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.FileWrites;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.FileWrites;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;

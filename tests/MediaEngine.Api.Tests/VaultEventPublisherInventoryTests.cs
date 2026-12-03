@@ -4,6 +4,9 @@ using Dapper;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
@@ -33,12 +36,14 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
             "The one place that sends a live push to a screen (moved out of SignalREventPublisher by the live-update sender packet): it asks IntercomAudienceAuthorizer per recipient, in the background, for every update except those the authorizer lists as free of Vault content, which it checks once per batch.",
         ["src/MediaEngine.Api/Services/Events/ApplicationEventDispatcher.cs"] =
             "Reads only rows already in the application_events outbox, which refuses Vault rows by trigger and in the producer.",
+        ["src/MediaEngine.Api/Services/WatchTogether/WatchTogetherLiveChannel.cs"] =
+            "Watch Together: sends a room only to connections a member of that room subscribed from their own signed-in session, and an invitation only to the invited person's own sessions. A room's title is never a Vault item (CatalogueWatchTogetherTitleAccess refuses the Vault for the host, every joiner and every member when the title changes), and it names no path, count or other library fact.",
     };
 
     private static readonly Dictionary<string, string> OutboxTouchers = new(StringComparer.Ordinal)
     {
         ["src/MediaEngine.Storage/ApplicationEventRepository.cs"] = "The only writer; trg_application_events_no_vault runs on its insert.",
-        ["src/MediaEngine.Api/Services/Plugins/PluginEventDispatcher.cs"] = "Reads the outbox for plugins; it cannot see a row the trigger ignored.",
+        ["src/MediaEngine.Application/Plugins/PluginEventDispatcher.cs"] = "Reads the outbox for plugins; it cannot see a row the trigger ignored.",
         ["src/MediaEngine.Api/DevSupport/DevHarnessResetService.cs"] = "Development reset only; it deletes rows.",
         ["src/MediaEngine.Storage/Backup/BackupTableClassification.cs"] = "Names the table in the backup list only (marked as not backed up); it reads and writes nothing.",
     };
@@ -46,6 +51,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
     private static readonly Dictionary<string, string> DirectProducers = new(StringComparer.Ordinal)
     {
         ["src/MediaEngine.Api/Services/Events/ApplicationEventProjectionPublisher.cs"] = "Drops path events by VaultPathClassifier; id events by the producer and the trigger.",
+        ["src/MediaEngine.Application/WatchTogether/WatchTogetherAnnouncementService.cs"] = "Watch Together announcements: the subject is a session id with no library, and the room's title is never a Vault item (CatalogueWatchTogetherTitleAccess refuses the Vault for the host, every joiner and every title change); a title is added only when the administrator allowed titles after the approval, and chat does not exist.",
         ["src/MediaEngine.Api/Services/Events/ApplicationEventProducer.cs"] = "Drops any draft whose library is a Vault library before it is stored.",
         ["src/MediaEngine.Storage/Playback/PlaybackTelemetryRepository.cs"] = "Playback of a Vault asset records no session and no event (checked by NotVaultAsset first).",
         ["src/MediaEngine.Api/Endpoints/PluginEndpoints.cs"] = "Publishes plugin job events with a fixed subject (a job name), never an item.",
@@ -60,21 +66,23 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
     {
         ["src/MediaEngine.AI/Infrastructure/ModelDownloadManager.cs"] = "AI model downloads; no media.",
         ["src/MediaEngine.AI/Infrastructure/ModelLifecycleManager.cs"] = "AI model loading; no media.",
-        ["src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs"] = "Item edits; events carry ids that the audience and the outbox classify.",
+        ["src/MediaEngine.Application/ItemCanonical/ItemPreferenceService.cs"] = "Item preference edits (moved out of ItemCanonicalEndpoints.cs, WP19); events carry ids that the audience and the outbox classify.",
+        ["src/MediaEngine.Application/ItemCanonical/ItemCanonicalApplyService.cs"] = "Applying a canonical candidate (moved out of ItemCanonicalEndpoints.cs, WP19); events carry ids that the audience and the outbox classify.",
+        ["src/MediaEngine.Application/ItemCanonical/ItemWikidataMatchService.cs"] = "Replacing a Wikidata match (moved out of ItemCanonicalEndpoints.cs, WP19); events carry ids that the audience and the outbox classify.",
         ["src/MediaEngine.Api/Services/Matching/RetailMatchWriter.cs"] = "The retail-match write shared by the editor action and the edit session; its event carries ids that the audience and the outbox classify.",
-        ["src/MediaEngine.Api/Endpoints/MetadataEndpoints.cs"] = "Metadata edits; events carry ids that the audience and the outbox classify.",
+        ["src/MediaEngine.Application/Metadata/MetadataClaimLockService.cs"] = "Locking a metadata field (moved out of MetadataEndpoints.cs, WP19); its event carries ids that the audience and the outbox classify.",
         ["src/MediaEngine.Api/Endpoints/ReviewEndpoints.cs"] = "Review actions; Vault items answer not found before any event.",
         ["src/MediaEngine.Api/Program.cs"] = "Registration only.",
         ["src/MediaEngine.Api/Services/FolderHealthService.cs"] = "Folder health events carry a path; classified by path.",
         ["src/MediaEngine.Api/Services/IngestionQueueProgressService.cs"] = "Counts only; the queue query leaves Vault files out.",
-        ["src/MediaEngine.Api/Services/Libraries/LibraryItemDeletionService.cs"] = "Deletion events carry ids and a path; classified.",
+        ["src/MediaEngine.Application/Libraries/LibraryItemDeletionService.cs"] = "Deletion events carry ids and a path; classified.",
         ["src/MediaEngine.Api/Services/LibraryReconciliationService.cs"] = "Reconciliation cleans Vault assets quietly and never counts them.",
         ["src/MediaEngine.Api/Services/ProviderActivityBroadcastService.cs"] = "Provider activity; no media.",
         ["src/MediaEngine.Api/Services/ProviderHealthMonitorService.cs"] = "Provider health; no media.",
         ["src/MediaEngine.Api/Services/RetagSweepWorker.cs"] = "Retag sweep counts; the sweep candidates leave Vault files out.",
-        ["src/MediaEngine.Api/Services/Review/ReviewMoveToTvService.cs"] = "Review move; Vault items answer not found before it.",
-        ["src/MediaEngine.Api/Services/Review/ReviewChooseService.cs"] = "Review choice; the route answers not found for a Vault item before this runs.",
-        ["src/MediaEngine.Api/Services/Metadata/MediaTypeReclassifyService.cs"] = "The media type change behind the reclassify action and the review choice; its events carry ids that the audience and the outbox classify.",
+        ["src/MediaEngine.Application/Review/ReviewMoveToTvService.cs"] = "Review move; Vault items answer not found before it.",
+        ["src/MediaEngine.Application/Review/ReviewChooseService.cs"] = "Review choice; the route answers not found for a Vault item before this runs.",
+        ["src/MediaEngine.Application/Metadata/MediaTypeReclassifyService.cs"] = "The media type change behind the reclassify action and the review choice; its events carry ids that the audience and the outbox classify.",
         ["src/MediaEngine.Api/Services/SignalREventPublisher.cs"] = "The funnel: it projects to apps first (path and id checks), then hands the live push to LiveUpdateSender.",
         ["src/MediaEngine.Api/Services/UniverseEnrichmentService.cs"] = "Universe enrichment; works through shared records that never include Vault works.",
         ["src/MediaEngine.Api/Services/WorkReadinessService.cs"] = "Readiness events carry work ids that the audience and the outbox classify.",
@@ -176,7 +184,7 @@ public sealed class VaultEventPublisherInventoryTests : IDisposable
     {
         foreach (var file in new[]
         {
-            "src/MediaEngine.Api/Services/Plugins/PluginEventDispatcher.cs",
+            "src/MediaEngine.Application/Plugins/PluginEventDispatcher.cs",
             "src/MediaEngine.Api/Services/Webhooks/ApplicationWebhookDispatcher.cs",
             "src/MediaEngine.Api/Services/Webhooks/WebhookTransport.cs",
         })

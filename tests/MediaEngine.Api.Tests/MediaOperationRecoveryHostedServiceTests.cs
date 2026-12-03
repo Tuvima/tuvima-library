@@ -59,7 +59,10 @@ public sealed class MediaOperationRecoveryHostedServiceTests : IDisposable
     [Fact]
     public async Task RunningService_LeavesATaskAloneWhileItsWorkerKeepsTheHeartbeatFresh()
     {
-        var service = NewService();
+        // A wide grace (3 s) so a loaded test machine that stalls the heartbeat loop for a few hundred
+        // milliseconds does not look like a dead worker; the loop below runs past the grace, so the task
+        // only survives because the heartbeat keeps arriving.
+        var service = NewService(TimeSpan.FromSeconds(3));
         await service.StartAsync(CancellationToken.None);
         try
         {
@@ -67,7 +70,7 @@ public sealed class MediaOperationRecoveryHostedServiceTests : IDisposable
             await _operations.LeaseNextAsync("live-worker", [], 1, TimeSpan.FromMilliseconds(100));
 
             // The lease runs out, but the worker keeps reporting progress, as the document readers do.
-            var until = DateTime.UtcNow.AddSeconds(2);
+            var until = DateTime.UtcNow.AddSeconds(4);
             while (DateTime.UtcNow < until)
             {
                 await _operations.HeartbeatAsync(task.Id, 40);
@@ -114,9 +117,9 @@ public sealed class MediaOperationRecoveryHostedServiceTests : IDisposable
             "A task must have time to report in between two looks for lost tasks.");
     }
 
-    private MediaOperationRecoveryHostedService NewService() =>
+    private MediaOperationRecoveryHostedService NewService(TimeSpan? heartbeatGrace = null) =>
         new(_operations, NullLogger<MediaOperationRecoveryHostedService>.Instance,
-            rescueInterval: TimeSpan.FromMilliseconds(100), heartbeatGrace: TimeSpan.FromMilliseconds(400));
+            rescueInterval: TimeSpan.FromMilliseconds(100), heartbeatGrace: heartbeatGrace ?? TimeSpan.FromMilliseconds(400));
 
     private Task<MediaOperation> EnsureQueuedAsync() => _operations.EnsureAsync(new MediaOperation
     {

@@ -1,7 +1,7 @@
-using MediaEngine.Api.Services.Approvals;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.Sources;
-using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Approvals;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.Sources;
+using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage;

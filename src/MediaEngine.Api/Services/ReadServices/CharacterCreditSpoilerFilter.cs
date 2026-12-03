@@ -1,4 +1,4 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Persons;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
@@ -18,7 +18,7 @@ public sealed class CharacterCreditSpoilerFilter(
     /// <summary>The profile of the current request, or null when there is none.</summary>
     public async Task<Profile?> ViewerAsync(CancellationToken ct = default) =>
         http.HttpContext is { } context
-            ? await CollectionClientEndpoints.ResolveActiveProfileAsync(context, profiles, ct).ConfigureAwait(false)
+            ? await ActiveProfileResolver.ResolveActiveProfileAsync(context, profiles, ct).ConfigureAwait(false)
             : null;
 
     /// <summary>The Character entities among those given that the current viewer has not reached.</summary>

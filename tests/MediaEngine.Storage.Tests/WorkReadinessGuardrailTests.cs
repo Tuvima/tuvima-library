@@ -13,7 +13,7 @@ public sealed class WorkReadinessGuardrailTests
     private static readonly IReadOnlyDictionary<string, string> NotDisplayFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["ArtworkLibraryReadRepository.cs"] = "Artwork workspace for administrators: must reach items whose artwork is still being settled.",
-        ["CatalogueResourceAuthorization.cs"] = "Authorization: works out which works a grant covers, by id, whether or not they are ready.",
+        ["CatalogueResourceReadRepository.cs"] = "Authorization: works out which works a grant covers, by id, whether or not they are ready.",
         ["EditorSuggestionReadRepository.cs"] = "Editor suggestions for one item the administrator already opened.",
         ["HierarchyAlignmentRepository.cs"] = "Maintenance that realigns parents and children for every work, ready or not.",
         ["IngestionPresentationReadRepository.cs"] = "The live ingestion page: it exists to show items that are not ready yet.",
@@ -40,12 +40,18 @@ public sealed class WorkReadinessGuardrailTests
     {
         var repoRoot = FindRepositoryRoot();
         var api = Path.Combine(repoRoot, "src", "MediaEngine.Api");
-        var candidates = new[] { "Services/Display", "Services/ReadServices", "Services/Details", "Security", "Endpoints" }
+        var candidates = new[] { "Services/Display", "Services/ReadServices", "Security", "Endpoints" }
             .SelectMany(folder => SourceFiles(Path.Combine(api, folder)))
+            // The read services (and the display helpers pulled in with them) moved into the Application module (health pass WP23).
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application", "ReadServices")))
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application", "Display")))
+            // The details composer moved into the Application module too (WP23 third area).
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Application", "Details")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage")).Where(IsStorageDisplayCandidate))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "ReadServices")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "Details")))
             .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "Display")))
+            .Concat(SourceFiles(Path.Combine(repoRoot, "src", "MediaEngine.Storage", "Security")))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(path => !NotDisplayFiles.ContainsKey(Path.GetFileName(path)));
 

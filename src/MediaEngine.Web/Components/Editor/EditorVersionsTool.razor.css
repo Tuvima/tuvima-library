@@ -1,0 +1,119 @@
+/* The editor's Versions tab for a film (mock screen 8). Dark only. One column of rows: name and state chip, a quiet line, an optional progress bar,
+   then the buttons (44 px). On a phone the buttons stack so each one is a full-width target. */
+.ev {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tl-space-4);
+}
+
+.ev__intro {
+    margin: 0;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.45;
+}
+
+.ev__empty {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--tl-space-3);
+    padding: var(--tl-space-6) 0;
+    color: var(--tl-text-muted);
+}
+
+.ev__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tl-space-3);
+}
+
+.ev__row,
+.ev__add {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tl-space-2);
+    padding: var(--tl-space-4);
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: 8px;
+    background: var(--tl-bg-surface);
+}
+
+.ev__add {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tl-space-4);
+}
+
+.ev__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tl-space-3);
+}
+
+.ev__name {
+    margin: 0;
+    color: var(--tl-text-primary);
+    font-size: var(--tl-type-body-size);
+    font-weight: 600;
+}
+
+.ev__chip {
+    padding: 2px 10px;
+    border-radius: 3px;
+    background: var(--tl-bg-surface-hover);
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ev__chip[data-state="ready"] {
+    color: var(--tl-text-primary);
+}
+
+.ev__chip[data-state="failed"] {
+    color: var(--tl-text-primary);
+}
+
+.ev__line {
+    margin: 0;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+    line-height: 1.45;
+}
+
+.ev__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-2);
+    padding-top: var(--tl-space-2);
+}
+
+.ev__keep {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tl-space-2);
+    min-height: 44px;
+    margin-left: auto;
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.ev--phone .ev__actions {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.ev--phone .ev__keep {
+    margin-left: 0;
+    justify-content: space-between;
+}
+
+.ev--phone .ev__add {
+    flex-direction: column;
+    align-items: stretch;
+}

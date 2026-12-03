@@ -3,6 +3,7 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Vault;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -66,8 +67,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
                 new PasswordHasher<AccountCredential>(), new PasswordHasher<ProfileCredential>(), TimeProvider.System, new ScanPolicy(),
                 nsfwAccess: new NsfwAccessRepository(_database)));
             builder.Services.AddSingleton<IIdentityRepository>(new IdentityRepository(_database));
-            builder.Services.AddSingleton<MediaEngine.Api.Services.Playback.IUserPlaybackSettingsService>(
-                new MediaEngine.Api.Services.Playback.UserPlaybackSettingsService(_database, new ProfileRepository(_database)));
+            builder.Services.AddSingleton<MediaEngine.Application.Playback.IUserPlaybackSettingsService>(
+                new MediaEngine.Application.Playback.UserPlaybackSettingsService(_database, new ProfileRepository(_database)));
             builder.Services.AddSingleton<RecentSignInGuard>(sp => new RecentSignInGuard(
                 (IFirstPartyIdentityService)sp.GetRequiredService<IProfilePinVerifier>()));
             builder.Services.AddSingleton<VaultAdministrationService>(sp => new VaultAdministrationService(

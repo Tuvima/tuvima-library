@@ -1,8 +1,9 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Dapper;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
@@ -397,7 +398,7 @@ public sealed partial class CollectionClientEndpointsTests
             UniverseClientReadService universes,
             CancellationToken ct) =>
         {
-            var profile = await MediaEngine.Api.Endpoints.CollectionClientEndpoints.ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var link = await universes.GetUniverseLinkAsync(qid, profile, ct);
             var summary = onlyLink == true ? null : await universes.GetMembershipSummaryAsync(qid, profile, ct);
             return Results.Ok(new

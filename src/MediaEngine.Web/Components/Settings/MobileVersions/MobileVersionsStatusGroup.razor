@@ -1,0 +1,73 @@
+@namespace MediaEngine.Web.Components.Settings.MobileVersions
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Settings
+@implements IDisposable
+@inject MobileVersionsState State
+@inject IStringLocalizer<SharedStrings> L
+
+@* "Right now" (mock screen 3 part 1): the state in words, how many films are done and waiting with the pace estimate, and one Pause all button that asks
+   for how long (until I resume, 1, 4 or 8 hours); while paused the button is Resume. Pausing takes effect at the next piece, normally within minutes. *@
+<AppSettingsGroup Heading="@L["MobileVersions_RightNow"].Value" Class="mv-status" data-testid="mv-status">
+    <Actions>
+        @if (Paused)
+        {
+            <AppButton Label="@L["MobileVersions_Resume"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" OnClick="ResumeAsync" data-testid="mv-resume" />
+        }
+        else
+        {
+            if (CanRunNow)
+            {
+                <AppButton Label="@L["MobileVersions_RunNow"].Value" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" OnClick="RunNowAsync" data-testid="mv-run-now" />
+            }
+            <span data-testid="mv-pause">
+                <AppOverflowMenu Label="@L["MobileVersions_PauseAll"].Value" EndIcon="@AppMaterialIcons.Outlined.ExpandMore" Size="AppControlSize.Normal"
+                                 AriaLabel="@L["MobileVersions_PauseAllConversions"].Value" Disabled="@(Status is null || Status.State == "off")">
+                    <AppMenuItem Label="@L["MobileVersions_UntilIResume"].Value" OnClick="@(() => PauseAsync(null))" />
+                    <AppMenuItem Label="@L["MobileVersions_For1Hour"].Value" OnClick="@(() => PauseAsync(1))" />
+                    <AppMenuItem Label="@L["MobileVersions_For4Hours"].Value" OnClick="@(() => PauseAsync(4))" />
+                    <AppMenuItem Label="@L["MobileVersions_For8Hours"].Value" OnClick="@(() => PauseAsync(8))" />
+                </AppOverflowMenu>
+            </span>
+        }
+    </Actions>
+    <ChildContent>
+        @if (Status is not null)
+        {
+            <p class="mv-status__state" data-testid="mv-state-text">@MobileVersionWords.StateSentence(Status)</p>
+            @if (MobileVersionWords.Total(Status) > 0)
+            {
+                <p class="mv-status__counts" data-testid="mv-counts">@MobileVersionWords.CountsLine(Status, State.Hours)</p>
+                <AppProgressBar Value="@MobileVersionWords.Percent(Status)" Label="@L["MobileVersions_FilmsWithAMobileVersion"].Value" />
+            }
+            else
+            {
+                <p class="mv-status__counts" data-testid="mv-counts">@L["MobileVersions_NoFilmsWaiting"]</p>
+            }
+        }
+        else
+        {
+            <p class="mv-status__state">@L["MobileVersions_CouldNotBeRead"]</p>
+        }
+    </ChildContent>
+</AppSettingsGroup>
+
+@code {
+    private MobileVersionStatusDto? Status => State.Status;
+
+    private bool Paused => Status is { State: "paused" } || Status is { PausedUntilResumed: true } || Status?.PausedUntil is { } until && until > DateTimeOffset.UtcNow;
+
+    protected override void OnInitialized() => State.Changed += OnStateChanged;
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Offered when something waits for the active hours and nothing is being made right now outside them.
+    private bool CanRunNow => Status is { RunNowActive: false, WaitingCount: > 0 } && Status.State is "waiting" or "idle";
+
+    private Task RunNowAsync() => State.RunNowAsync();
+
+    private Task PauseAsync(int? hours) => State.PauseAsync(hours);
+
+    private Task ResumeAsync() => State.ResumeAsync();
+}

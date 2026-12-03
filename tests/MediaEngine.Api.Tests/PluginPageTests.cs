@@ -1,6 +1,6 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Approvals;
-using MediaEngine.Api.Services.Plugins.Pages;
+using MediaEngine.Application.Approvals;
+using MediaEngine.Application.Plugins.Pages;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Plugins;
 using Microsoft.Extensions.Logging.Abstractions;

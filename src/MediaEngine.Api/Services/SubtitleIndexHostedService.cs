@@ -1,3 +1,4 @@
+using MediaEngine.Application.Services;
 using MediaEngine.Providers.Services;
 
 namespace MediaEngine.Api.Services;

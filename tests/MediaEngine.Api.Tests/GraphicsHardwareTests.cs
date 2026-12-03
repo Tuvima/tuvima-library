@@ -4,7 +4,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
@@ -57,6 +57,37 @@ public sealed class GraphicsHardwareTests : IDisposable
 
         Assert.Equal(GraphicsHardwareOutcomes.Works, answer.Outcome);
         Assert.Equal("Intel Quick Sync", answer.CardName);
+    }
+
+    [Fact]
+    public void TheAppleVideoEncoderThatWorks_IsNamedByItsOwnNameAndNotAGraphicsCard()
+    {
+        var answer = GraphicsHardwareReport.Build(true,
+            new HardwareCapabilities { HasVideoToolbox = true, GpuName = "Some other card" }, "auto", null, serverIsMac: true);
+
+        Assert.Equal(GraphicsHardwareOutcomes.Works, answer.Outcome);
+        Assert.Equal("Apple video encoder", answer.CardName);
+        Assert.Equal("Apple video encoder", answer.Accelerator);
+        Assert.True(answer.ServerIsMac);
+    }
+
+    [Fact]
+    public void NoEncoderOnAMac_IsNoneAndSaysTheServerIsAMac()
+    {
+        var answer = GraphicsHardwareReport.Build(true, new HardwareCapabilities(), "auto", null, serverIsMac: true);
+
+        Assert.Equal(GraphicsHardwareOutcomes.None, answer.Outcome);
+        Assert.True(answer.ServerIsMac);
+        Assert.False(GraphicsHardwareReport.Build(true, new HardwareCapabilities(), "auto", null).ServerIsMac);
+    }
+
+    [Fact]
+    public void WhereAConversionRan_IsNamedForTheMacsEncoderOrTheCardsName()
+    {
+        var hardware = new HardwareCapabilities { GpuName = "NVIDIA GeForce RTX 5080" };
+
+        Assert.Equal("Apple video encoder", GraphicsHardwareReport.PlaceName("h264_videotoolbox", hardware));
+        Assert.Equal("NVIDIA GeForce RTX 5080", GraphicsHardwareReport.PlaceName("h264_nvenc", hardware));
     }
 
     [Theory]

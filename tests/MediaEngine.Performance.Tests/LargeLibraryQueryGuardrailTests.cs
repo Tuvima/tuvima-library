@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Dapper;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using Microsoft.Data.Sqlite;
 using Xunit.Abstractions;
 

@@ -1,0 +1,248 @@
+@namespace MediaEngine.Web.Components.Player
+@using MediaEngine.Contracts.WatchTogether
+@using MediaEngine.Web.Services.Playback
+@using MediaEngine.Web.Services.WatchTogether
+@implements IAsyncDisposable
+@inject WatchTogetherState Together
+@inject PlaybackSessionController Playback
+@inject NavigationManager Nav
+@inject TimeProvider Clock
+
+@* The video player's side of Watch Together (watch-together spec D5, section 4). It draws nothing. While this person is in a room it looks at the
+   player every half second: it tells the room when the person paused, played, jumped or changed the speed (anyone may), reports the player's place
+   every second and a half, and does what the Engine's answer says to stay within about a second and a half of the room (a small speed nudge, then a
+   jump, or holding while the room is paused or waiting). It also moves the player to the room's title when the room changes it, and tells the room
+   when the person picks another episode. Nothing here relays video: every member streams from this Engine with the ordinary player. *@
+
+@code {
+    private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan ReportEvery = TimeSpan.FromMilliseconds(1500);
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly WatchTogetherLocalActionDetector _detector = new();
+    private Task? _loop;
+    private bool _busy;
+    private Guid? _sessionId;
+    private Guid? _agreedAsset;
+    private Guid? _navigatingTo;
+    private DateTimeOffset _lastReport = DateTimeOffset.MinValue;
+    private double _roomRate = 1d;
+    private bool _attachChecked;
+
+    protected override void OnInitialized() => _loop = RunAsync(_lifetime.Token);
+
+    private async Task RunAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(Tick);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await InvokeAsync(() => TickAsync(ct));
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The page closed; nothing more to report.
+        }
+    }
+
+    private async Task TickAsync(CancellationToken ct)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            Together.EnsureSameProfile();
+            await StepAsync(ct);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task StepAsync(CancellationToken ct)
+    {
+        if (Together.Session is not { } room)
+        {
+            await LeftRoomAsync();
+            return;
+        }
+
+        if (_sessionId != room.SessionId)
+        {
+            _sessionId = room.SessionId;
+            _agreedAsset = null;
+            _navigatingTo = null;
+            _attachChecked = false;
+            _roomRate = room.Rate;
+            _detector.Reset();
+            _lastReport = DateTimeOffset.MinValue;
+        }
+
+        // Only the video player takes part; the page opens it (a title page, an invitation, the room moving to another title).
+        if (!Playback.IsVideoMode || Playback.CurrentItem is not { AssetId: Guid asset } item)
+        {
+            return;
+        }
+
+        if (asset != room.AssetId)
+        {
+            await TitleDiffersAsync(room, asset, item.WorkId, ct);
+            return;
+        }
+
+        _agreedAsset = asset;
+        _navigatingTo = null;
+        var now = Clock.GetUtcNow();
+        var sample = new WatchTogetherPlayerSample(Playback.IsPlaying, Playback.CurrentTimeSeconds, Playback.PlaybackRate, now);
+
+        // The host who just pressed Start is already playing: that is the room's first Play, not something to hold at the beginning.
+        if (!_attachChecked)
+        {
+            _attachChecked = true;
+            if (Together.IsHost && room.State == WatchTogetherPlayStates.Paused && room.LastAction is null && room.Members.Count == 1 && sample.IsPlaying)
+            {
+                await Together.ControlAsync(WatchTogetherControlActions.Seek, positionSeconds: sample.Position, ct: ct);
+                await Together.ControlAsync(WatchTogetherControlActions.Play, ct: ct);
+                _detector.Observe(sample);
+                _lastReport = now;
+                return;
+            }
+        }
+
+        if (_detector.Observe(sample) is { } action)
+        {
+            await Together.ControlAsync(
+                action.Action,
+                positionSeconds: action.Action == WatchTogetherControlActions.Seek ? action.Position : null,
+                rate: action.Action == WatchTogetherControlActions.Speed ? action.Rate : null,
+                ct: ct);
+            _lastReport = now;
+            return;
+        }
+
+        if (now - _lastReport < ReportEvery)
+        {
+            return;
+        }
+
+        _lastReport = now;
+        var advice = await Together.ReportAsync(sample.Position, Playback.Phase == PlaybackPhase.Loading, ct);
+        if (advice is null)
+        {
+            return;
+        }
+
+        _roomRate = advice.Rate;
+        await ApplyAsync(advice, sample, ct);
+    }
+
+    // The player is on something other than the room's title. Either this person just picked another episode (the room hears it), or the room
+    // moved on (the player follows it).
+    private async Task TitleDiffersAsync(WatchTogetherSessionDto room, Guid playing, Guid playingWork, CancellationToken ct)
+    {
+        if (_agreedAsset == room.AssetId)
+        {
+            await Together.ControlAsync(WatchTogetherControlActions.ChangeTitle, assetId: playing, workId: playingWork == Guid.Empty ? null : playingWork, ct: ct);
+            if (Together.Session is { } updated && updated.AssetId == playing)
+            {
+                _agreedAsset = playing;
+                _detector.Reset();
+            }
+
+            return;
+        }
+
+        if (_navigatingTo == room.AssetId)
+        {
+            return;
+        }
+
+        _navigatingTo = room.AssetId;
+        if (room.WorkId is { } work && work != Guid.Empty)
+        {
+            Nav.NavigateTo($"/watch/player/{work:D}");
+        }
+    }
+
+    private async Task ApplyAsync(WatchTogetherSyncAdviceDto advice, WatchTogetherPlayerSample before, CancellationToken ct)
+    {
+        var view = new WatchTogetherPlayerView(before.IsPlaying, before.Position, before.Rate);
+        var steps = WatchTogetherAdvicePlan.Plan(advice, view);
+        if (steps.Count == 0)
+        {
+            return;
+        }
+
+        var playing = view.IsPlaying;
+        var position = view.Position;
+        var rate = view.Rate;
+        foreach (var step in steps)
+        {
+            switch (step.Kind)
+            {
+                case WatchTogetherPlayerStepKind.Pause:
+                    await Playback.DispatchAsync(PlaybackCommand.Pause(), ct);
+                    playing = false;
+                    break;
+                case WatchTogetherPlayerStepKind.Play:
+                    await Playback.DispatchAsync(PlaybackCommand.TogglePlay(), ct);
+                    playing = true;
+                    break;
+                case WatchTogetherPlayerStepKind.Seek:
+                    await Playback.DispatchAsync(PlaybackCommand.Seek(step.Value), ct);
+                    position = step.Value;
+                    break;
+                case WatchTogetherPlayerStepKind.SetRate:
+                    await Playback.DispatchAsync(PlaybackCommand.SetSpeed(step.Value), ct);
+                    rate = step.Value;
+                    break;
+            }
+        }
+
+        // What the room made the player do is not the person's own doing: it is not sent back.
+        _detector.Applied(new WatchTogetherPlayerSample(playing, position, rate, Clock.GetUtcNow()));
+    }
+
+    // The room is over for this person (they left, it ended, they switched profile): the speed goes back to the room's, never left nudged.
+    private async Task LeftRoomAsync()
+    {
+        if (_sessionId is null)
+        {
+            return;
+        }
+
+        _sessionId = null;
+        _agreedAsset = null;
+        _navigatingTo = null;
+        _detector.Reset();
+        if (Playback.IsVideoMode && Math.Abs(Playback.PlaybackRate - _roomRate) > 0.001d)
+        {
+            await Playback.DispatchAsync(PlaybackCommand.SetSpeed(_roomRate));
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _lifetime.Cancel();
+        if (_loop is not null)
+        {
+            try
+            {
+                await _loop;
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopped by the cancel above.
+            }
+        }
+
+        _lifetime.Dispose();
+    }
+}

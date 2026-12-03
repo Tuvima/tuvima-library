@@ -1,0 +1,102 @@
+@page "/watch/live-tv"
+@page "/watch/live-tv/{Tab}"
+@namespace MediaEngine.Web.Components.Pages
+@using MediaEngine.Web.Components.LiveTv
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.LiveTv
+@implements IDisposable
+@inject LiveTvAvailabilityState Availability
+@inject DashboardSessionAccessor Session
+@inject NavigationManager Nav
+@inject IStringLocalizer<SharedStrings> L
+
+<PageTitle>@L["LiveTv_Title"]</PageTitle>
+
+@* Watch > Live TV (spec live-tv-and-dvr D1, section 4): the guide, Recordings and Schedule. It appears in Watch only once a tuner or an IPTV
+   source has been added; an address typed in by hand before that says so in plain words and points an administrator to Settings. Tuner setup is
+   in Settings, not here. *@
+<div class="live-tv-page" data-live-tv-page>
+    <header class="live-tv-page__header">
+        <h1 class="live-tv-page__title">@L["LiveTv_Title"]</h1>
+        <p class="live-tv-page__subtitle">@L["LiveTv_Subtitle"]</p>
+    </header>
+
+    @if (!Availability.Loaded)
+    {
+        <AppSkeleton />
+    }
+    else if (!Availability.HasSources)
+    {
+        <AppEmptyState Title="@L["LiveTv_NotSetUpTitle"].Value"
+                       Message="@(IsAdministrator ? L["LiveTv_NotSetUpAdminMessage"].Value : L["LiveTv_NotSetUpMessage"].Value)"
+                       Icon="@AppMaterialIcons.Outlined.LiveTv">
+            <Action>
+                @if (IsAdministrator)
+                {
+                    <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Href="/settings/live-tv" data-live-tv-add-tuner>@L["LiveTv_AddATuner"]</AppButton>
+                }
+            </Action>
+        </AppEmptyState>
+    }
+    else
+    {
+        <AppCountTabs Tabs="@Tabs" Selected="@ActiveTab" SelectedChanged="OpenAsync" AriaLabel="@L["LiveTv_Sections"].Value" Class="live-tv-page__tabs" />
+        @switch (ActiveTab)
+        {
+            case RecordingsTab:
+                <LiveTvRecordingsPanel />
+                break;
+            case ScheduleTab:
+                <LiveTvSchedulePanel />
+                break;
+            default:
+                <LiveTvGuidePanel />
+                break;
+        }
+    }
+</div>
+
+@code {
+    private const string GuideTab = "guide";
+    private const string RecordingsTab = "recordings";
+    private const string ScheduleTab = "schedule";
+
+    [Parameter] public string? Tab { get; set; }
+
+    private bool IsAdministrator => Session.Authority?.EffectiveAdministrator == true;
+
+    // An unknown tab shows the first one and leaves the address alone (no address forwards anywhere).
+    private string ActiveTab => Tab?.ToLowerInvariant() switch
+    {
+        RecordingsTab => RecordingsTab,
+        ScheduleTab => ScheduleTab,
+        _ => GuideTab,
+    };
+
+    private IReadOnlyList<AppCountTab> Tabs =>
+    [
+        new(GuideTab, L["LiveTv_TabGuide"].Value, null, AppMaterialIcons.Outlined.LiveTv, "/watch/live-tv"),
+        new(RecordingsTab, L["LiveTv_TabRecordings"].Value, null, AppMaterialIcons.Outlined.Videocam, "/watch/live-tv/recordings"),
+        new(ScheduleTab, L["LiveTv_TabSchedule"].Value, null, AppMaterialIcons.Outlined.Schedule, "/watch/live-tv/schedule"),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Availability.Changed += Changed;
+        await Availability.EnsureLoadedAsync();
+    }
+
+    public void Dispose() => Availability.Changed -= Changed;
+
+    private void Changed() => _ = InvokeAsync(StateHasChanged);
+
+    private Task OpenAsync(string key)
+    {
+        if (key != ActiveTab)
+        {
+            Nav.NavigateTo(Tabs.First(tab => tab.Key == key).Href!);
+        }
+
+        return Task.CompletedTask;
+    }
+}

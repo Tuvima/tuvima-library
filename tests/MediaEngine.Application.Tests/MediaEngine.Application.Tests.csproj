@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The Application module and the data store it works on; deliberately no reference to the Api (shell) project. -->
+    <ProjectReference Include="..\..\src\MediaEngine.Application\MediaEngine.Application.csproj" />
+    <ProjectReference Include="..\..\src\MediaEngine.Storage\MediaEngine.Storage.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\PersonalActivityTestKit.cs" Link="Shared\PersonalActivityTestKit.cs" />
+    <Compile Include="..\Shared\ReadyWorks.cs" Link="Shared\ReadyWorks.cs" />
+    <Compile Include="..\Shared\FakeTuvimaId.cs" Link="Shared\FakeTuvimaId.cs" />
+    <Compile Include="..\Shared\RealFfmpeg.cs" Link="Shared\RealFfmpeg.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="MediaEngine.TestSupport" />
+  </ItemGroup>
+
+</Project>

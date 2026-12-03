@@ -1,0 +1,68 @@
+/* Station search and favourites: a search box with its button, then rows with the station, an "Open the stream" link and a heart. */
+.internet-radio__search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--tl-space-2);
+    margin-bottom: var(--tl-space-3);
+}
+
+.internet-radio__note {
+    margin: var(--tl-space-2) 0;
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.internet-radio__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0 0 var(--tl-space-3);
+    padding: 0;
+    list-style: none;
+}
+
+.internet-radio__row {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-3);
+    min-height: 56px;
+    padding: 4px 0;
+}
+
+.internet-radio__row + .internet-radio__row {
+    border-top: 1px solid var(--tl-divider);
+}
+
+.internet-radio__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.internet-radio__name,
+.internet-radio__sub {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.internet-radio__name {
+    color: var(--tl-text-primary);
+    font-weight: 500;
+}
+
+.internet-radio__sub {
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-secondary-size);
+}
+
+.internet-radio__open {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-height: var(--tl-tap-target-min, 44px);
+    color: var(--tl-accent-primary-hover);
+    font-size: var(--tl-type-secondary-size);
+}

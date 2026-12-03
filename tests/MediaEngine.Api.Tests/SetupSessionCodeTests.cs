@@ -3,6 +3,7 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Setup;
 using MediaEngine.Domain.Authorization;

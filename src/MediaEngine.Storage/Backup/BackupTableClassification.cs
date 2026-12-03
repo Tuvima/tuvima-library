@@ -28,6 +28,11 @@ public static partial class BackupTableClassification
         Config("profile_grid_preferences", "How a profile sorts each grid."),
         Config("profile_hero_settings", "How a profile wants the Home hero to behave."),
         Config("profile_hero_plugin_switches", "Which plugins' Home slides a profile switched off."),
+        Config("profile_extras_settings", "A profile's switches for theme music and the weekly digest, and the parent profile that also sees a Kids digest."),
+        Config("profile_radio_settings", "A profile's Familiar, Mixed or Adventurous choice for radio."),
+        Config("internet_radio_settings", "Whether an administrator turned the optional internet radio directory on."),
+        Config("profile_watch_together_settings", "Whether a profile allows Watch Together invites, and whether a parent lets a Kid's profile join."),
+        Config("tuvima_id_link", "Which Tuvima ID server record this installation is linked to, with its random installation id and the last plan proof. The server's private key is not a column: it lives in the encrypted keys store and travels only in the sealed keys bundle (Include keys with a PIN), so a restore without it says the server needs to be linked again."),
         Config("profile_notice_dismissals", "Notices a profile has dismissed, so they do not return."),
         Config("profile_sequence_preferences", "Whether a profile shows missing items in a series or sequence.", refs: [Other("container_key")]),
         Config("profile_view_policies", "What a profile may do in View (access, sharing, documents)."),
@@ -45,6 +50,13 @@ public static partial class BackupTableClassification
         Config("metadata_providers", "The list of metadata providers and whether each is switched on."),
         Config("provider_config", "Provider settings; rows marked secret are left out of a backup.", keepWhere: "is_secret = 0"),
         Config("notification_settings", "Notification channels and rules."),
+        Config("live_tv_sources", "Live TV sources (network tuners and IPTV providers): name, streams at once, refresh schedule. The provider addresses are not rows: they are in the encrypted keys store."),
+        Config("live_tv_source_groups", "Which groups of an IPTV playlist the person ticked."),
+        Config("live_tv_channels", "The channel list with the person's own names, order and hidden choices; the machine-encrypted stream addresses are left out and a refresh fills them again.", excluded: ["stream_url_protected"]),
+        Config("live_tv_recording_settings", "Where Live TV recordings are saved and which TV library they are filed into."),
+        Config("live_tv_recording_permissions", "Which profiles the administrator allowed or stopped from recording Live TV."),
+        Config("live_tv_recording_rules", "The series recording rules people set (new episodes or all, keep last, start early and end late)."),
+        Config("live_tv_recordings", "The list of scheduled and finished recordings, with their notes. The recorded files themselves are ordinary library files and are not rows."),
         Config("backup_settings", "Backup schedule, destination and retention settings; the machine-encrypted destination logins are left out.", excludedJson: [new ExcludedJsonProperty("value_json", "EncryptedSecret")]),
         Config("doc_types", "Document types a person defined."),
         Config("doc_field_definitions", "Custom document fields a person defined."),
@@ -84,6 +96,7 @@ public static partial class BackupTableClassification
         Config("folder_first_checks", "The first check of each newly added folder: a pause waiting for an administrator's choice, and which folders have already passed, so a restore neither releases a paused folder nor starts the check again."),
         Config("backup_restores", "Which backups were restored and when, with counts of what was put back and what is still waiting."),
         Config("waiting_personal_state", "State from a restored backup that is still waiting for its title, kept with the time it started waiting, so a backup taken before it attaches does not lose it or restart its waiting period."),
+        Config("kept_fixes", "Fixes a person made that a rescan cannot work out again (a locked or rejected match, a locked Series placement, which episodes a file covers, an edition moved to another title), kept against the file's fingerprint with the target named by canonical id, never by a row id. A backup writes them as one list (data/fixes.json) from the places they are made, and carries on the ones a restore brought in whose file has not returned."),
 
         // ---------------------------------------------------------------------------------------------------------
         // Personal state: a person's own state tied to a title. Kept, re-attached by recognition data after a rescan.
@@ -92,6 +105,7 @@ public static partial class BackupTableClassification
         Personal("reader_statistics", "user_id", "A person's reading time and speed per book.", refs: [Asset("asset_id")]),
         Personal("audiobook_bookmarks", "profile_id", "Bookmarks a person placed in a film, episode, audiobook or book (Global ones are shared).", refs: [Work("work_id"), Asset("asset_id")]),
         Personal("audiobook_listen_history", "profile_id", "What a person listened to in audiobooks.", refs: [Work("work_id"), Asset("asset_id")]),
+        Personal("internet_radio_favourites", "profile_id", "A person's favourite internet radio stations, kept as the directory described them.", refs: []),
         Personal("music_play_stats", "profile_id", "Play counts and last played time per album or track.", refs: [Work("work_id")]),
         Personal("consumption_history", "profile_id", "What a person watched, read or listened to, with progress.", refs: [Asset("asset_id")]),
         Personal("personal_activity", "profile_id", "A person's own activity feed (what they played and for how long).", refs: [Work("work_id"), Asset("asset_id")], excluded: ["artwork_key"]),
@@ -103,16 +117,21 @@ public static partial class BackupTableClassification
         Personal("profile_taste_overrides", "profile_id", "Genres and tastes a person switched on or off.", refs: []),
         Personal("profile_work_preferences", "profile_id", "A person's own tags and preferences for a title.", refs: [Work("work_id")]),
         Personal("profile_person_preferences", "profile_id", "A person's own tags and preferences for a creator or performer.", refs: [Person("person_id")]),
+        Personal("profile_show_playback_choices", "profile_id", "A person's own audio language, subtitle language and subtitle look for one show.", refs: [Work("show_id")]),
+        Personal("profile_subtitle_offsets", "profile_id", "A person's subtitle timing nudge for one file.", refs: [Asset("asset_id")]),
+        Personal("profile_track_names", "profile_id", "A person's own names for the audio and subtitle tracks of one file.", refs: [Asset("asset_id")]),
         Personal("profile_pinned_playlists", "profile_id", "The playlists a person pinned to the top of their own list.", refs: [Coll("collection_id")]),
 
         // ---------------------------------------------------------------------------------------------------------
         // Catalogue: anything a rescan rebuilds. Not kept, except a person's own choices and corrections on its rows.
         // ---------------------------------------------------------------------------------------------------------
-        Catalogue("works", "Titles; rebuilt by a rescan, but display changes a person typed are kept. Matching and placement choices (locked or rejected matches, a locked series placement) are left to the rescan.", choices: ["display_overrides_json"]),
-        Catalogue("editions", "Editions of a title; rebuilt by a rescan."),
+        Catalogue("works", "Titles; rebuilt by a rescan, but display changes a person typed are kept. Matching and placement choices (a locked or rejected match, a locked series placement) are kept as fixes against the file's fingerprint (kept_fixes, data/fixes.json), not as rows.", choices: ["display_overrides_json"]),
+        Catalogue("editions", "Editions of a title; rebuilt by a rescan, except an edition a person moved to another title, which is kept as a fix against the file's fingerprint (kept_fixes, data/fixes.json)."),
+        Catalogue("live_tv_guide_entries", "The Live TV guide window; rebuilt from the tuner and the guide file on the next refresh."),
         Catalogue("media_assets", "The files themselves; rebuilt by a rescan."),
+        Catalogue("media_versions", "The smaller copies made beside a film (Mobile and High); the files live beside the film and a rescan finds them by name, so these rows are rebuilt."),
         Catalogue("media_asset_chapters", "Chapters read from a file."),
-        Catalogue("media_asset_coverage", "Which part of a work a file covers; rebuilt by a rescan, including coverage a person set by hand (moves are left to the rescan)."),
+        Catalogue("media_asset_coverage", "Which part of a work a file covers; rebuilt by a rescan, except coverage a person set by hand, which is kept as a fix against the file's fingerprint (kept_fixes, data/fixes.json)."),
         Catalogue("media_artwork_writeback", "Artwork write-back state for files."),
         Catalogue("media_inspection_holds", "Inspection holds on files."),
         Catalogue("playback_inspection_cache", "Cached file inspection results."),
@@ -188,6 +207,13 @@ public static partial class BackupTableClassification
         Transient("activity_runs", "The History of imports on the Activity page; rebuilt as new files arrive, so it is not kept in a backup."),
         Transient("activity_run_items", "The items inside each History entry on the Activity page."),
         Transient("auth_sessions", "Sign-in sessions."),
+        Transient("conversion_speed_measurements", "How fast this computer converted a test film; it belongs to this computer, so it is measured again after a restore."),
+        Transient("song_fingerprints", "Each song's small fingerprint (tags, and a sound vector when an analyser exists) used for similar songs and radio; rebuilt from the library in the background."),
+        Transient("household_messages", "Short messages from an administrator to the household; they expire after 30 days, so they are not kept in a backup."),
+        Transient("household_message_recipients", "Which profiles a household message was sent to."),
+        Transient("household_message_dismissals", "Which profiles closed a household message."),
+        Transient("weekly_digests", "Each profile's weekly digest (counts only), rebuilt from local data every week."),
+        Transient("weekly_digest_dismissals", "Which profiles closed a weekly digest card."),
         Transient("client_tokens", "Device and application tokens."),
         Transient("plugin_display_contributions", "Lines and badges plugins publish for the Library's pages; each plugin publishes them again when it next runs."),
         Transient("plugin_outbox", "Messages a plugin queued to send to an outside service; a queued share is worth little after a restore."),
@@ -239,7 +265,7 @@ public static partial class BackupTableClassification
         Transient("plugin_lore_entities", "Lore entities found by plugins."),
         Transient("plugin_lore_relationships", "Lore relationships found by plugins."),
         Transient("media_editor_commits", "Editor save records, kept for repeat requests."),
-        Transient("media_editor_commit_items", "Items of editor save records."),
+        Transient("media_editor_commit_items", "Items of editor save records; the latest move of each file is kept as a fix (kept_fixes, data/fixes.json)."),
         Transient("media_editor_commit_artwork", "Artwork of editor save records."),
         Transient("media_editor_edition_artwork_commits", "Edition artwork save records."),
         Transient("media_editor_preferred_artwork_commits", "Preferred artwork save records."),
@@ -299,6 +325,13 @@ public static partial class BackupTableClassification
     /// for a table that does not exist only if the table is named here.
     /// </summary>
     public static IReadOnlySet<string> RegisteredAhead { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Tables a backup does not write as a table file of their own: they have a dedicated archive entry. <c>kept_fixes</c> is written as
+    /// <c>data/fixes.json</c>, read from the places a fix is made (<c>works</c>, <c>media_asset_coverage</c>, the editor's save record)
+    /// together with the rows still waiting for their file, and put back by the restore into <c>kept_fixes</c>.
+    /// </summary>
+    public static IReadOnlySet<string> WrittenAsOwnEntry { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "kept_fixes" };
 
     /// <summary>Every rule, by table name (case-insensitive).</summary>
     public static IReadOnlyDictionary<string, BackupTableRule> Rules { get; } = BuildRules();

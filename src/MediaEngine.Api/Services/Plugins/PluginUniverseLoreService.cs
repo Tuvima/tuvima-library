@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Plugin.FandomLore;

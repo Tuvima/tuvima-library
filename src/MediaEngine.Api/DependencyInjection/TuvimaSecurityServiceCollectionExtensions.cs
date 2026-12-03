@@ -1,6 +1,7 @@
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Contracts;
 
 namespace MediaEngine.Api.DependencyInjection;
