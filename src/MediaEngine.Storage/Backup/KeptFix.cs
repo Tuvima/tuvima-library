@@ -17,6 +17,12 @@ public enum KeptFixKind
 
     /// <summary>An edition moved to another title: the title it was moved to.</summary>
     EditionMove,
+
+    /// <summary>
+    /// A locked or rejected match on a show or an album (spec D27, D28). A parent has no file of its own, so it is kept by a few of the files
+    /// under it: whichever of them is identified first brings the lock back to the show or album that file belongs to.
+    /// </summary>
+    ParentMatch,
 }
 
 /// <summary>
@@ -69,6 +75,10 @@ public sealed record KeptFixCoverage(KeptFixTarget Episode, int Position, double
 /// <param name="MatchSource">For a match fix: who set the match, as the Library recorded it.</param>
 /// <param name="RejectedQids">For a match fix: the Wikidata ids the person said are not this title.</param>
 /// <param name="Covers">For an episode coverage fix: every episode the file covers, in file order.</param>
+/// <remarks>
+/// A <see cref="KeptFixKind.ParentMatch"/> fix is pinned to the files under the show or album instead: <see cref="Fingerprint"/> is the first of
+/// them and <see cref="ChildFingerprints"/> lists all of them (at most <see cref="MaxChildFiles"/>, the first included).
+/// </remarks>
 public sealed record KeptFix(
     string Fingerprint,
     KeptFixKind Kind,
@@ -78,6 +88,12 @@ public sealed record KeptFix(
     IReadOnlyList<string> RejectedQids,
     IReadOnlyList<KeptFixCoverage> Covers)
 {
+    /// <summary>The most files a show or album fix is pinned to (D27): the first, the middle, the last and two spread between.</summary>
+    public const int MaxChildFiles = 5;
+
+    /// <summary>For a show or album fix: the fingerprints of the files it is kept by, <see cref="Fingerprint"/> first. Empty for every other kind.</summary>
+    public IReadOnlyList<string> ChildFingerprints { get; init; } = [];
+
     /// <summary>A locked or rejected match.</summary>
     public static KeptFix ForMatch(string fingerprint, KeptFixTarget target, bool locked, string? matchSource, IReadOnlyList<string> rejectedQids) =>
         new(fingerprint, KeptFixKind.Match, target, locked, matchSource, rejectedQids, []);
@@ -93,4 +109,14 @@ public sealed record KeptFix(
     /// <summary>An edition moved to another title.</summary>
     public static KeptFix ForEditionMove(string fingerprint, KeptFixTarget target) =>
         new(fingerprint, KeptFixKind.EditionMove, target, false, null, [], []);
+
+    /// <summary>
+    /// A locked or rejected match on a show or album, kept by the files under it. <paramref name="childFingerprints"/> are sorted and de-duplicated;
+    /// the first becomes the fix's own <see cref="Fingerprint"/>.
+    /// </summary>
+    public static KeptFix ForParentMatch(KeptFixTarget target, bool locked, IReadOnlyList<string> rejectedQids, IEnumerable<string> childFingerprints)
+    {
+        var children = childFingerprints.Distinct(StringComparer.Ordinal).OrderBy(hash => hash, StringComparer.Ordinal).Take(MaxChildFiles).ToList();
+        return new KeptFix(children[0], KeptFixKind.ParentMatch, target, locked, null, rejectedQids, []) { ChildFingerprints = children };
+    }
 }

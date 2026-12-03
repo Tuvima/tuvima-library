@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0106 tuvima_id_changes_and_plan).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0107 kept_fix_parent_match).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -417,7 +417,7 @@ CREATE TABLE backup_restores (
     attached_rows     INTEGER NOT NULL DEFAULT 0,
     purged_rows       INTEGER NOT NULL DEFAULT 0,
     yielded_rows      INTEGER NOT NULL DEFAULT 0
-, fixes_applied   INTEGER NOT NULL DEFAULT 0, fixes_to_review INTEGER NOT NULL DEFAULT 0);
+, fixes_applied   INTEGER NOT NULL DEFAULT 0, fixes_to_review INTEGER NOT NULL DEFAULT 0, fixes_kept_current INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE backup_settings (
     setting_key  TEXT NOT NULL PRIMARY KEY,
@@ -1328,11 +1328,14 @@ CREATE TABLE item_extras (
     CHECK (extra_kind IS NULL OR extra_kind IN ('trailer', 'featurette', 'behind_the_scenes', 'deleted_scene', 'interview', 'document', 'pictures', 'other_clip')), place_season INTEGER, place_episode INTEGER, place_track INTEGER, own_title TEXT, own_description TEXT, role TEXT, inferred_role TEXT, group_id BLOB REFERENCES item_extra_groups(id) ON DELETE SET NULL, group_source TEXT
     CHECK (group_source IS NULL OR group_source IN ('folder', 'you')), inferred_group TEXT, scope TEXT, inferred_scope TEXT NOT NULL DEFAULT 'root', alongside TEXT, inferred_alongside TEXT, missing_since TEXT);
 
-CREATE TABLE kept_fixes (
-    fingerprint TEXT NOT NULL CHECK (length(fingerprint) = 64),
-    kind        TEXT NOT NULL CHECK (kind IN ('match', 'series_placement', 'episode_coverage', 'edition_move')),
-    fix_json    TEXT NOT NULL,
-    kept_at     TEXT NOT NULL, deferred_at   TEXT, settled_tries INTEGER NOT NULL DEFAULT 0, last_tried_at TEXT,   -- ISO 8601 UTC, when the fix was brought in
+CREATE TABLE "kept_fixes" (
+    fingerprint   TEXT NOT NULL CHECK (length(fingerprint) = 64),
+    kind          TEXT NOT NULL CHECK (kind IN ('match', 'series_placement', 'episode_coverage', 'edition_move', 'parent_match')),
+    fix_json      TEXT NOT NULL,
+    kept_at       TEXT NOT NULL,   -- ISO 8601 UTC, when the fix was brought in
+    deferred_at   TEXT,
+    settled_tries INTEGER NOT NULL DEFAULT 0,
+    last_tried_at TEXT,
     PRIMARY KEY (fingerprint, kind)
 ) WITHOUT ROWID;
 

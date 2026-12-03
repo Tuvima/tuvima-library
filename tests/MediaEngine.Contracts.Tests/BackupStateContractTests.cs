@@ -19,7 +19,7 @@ public sealed class BackupStateContractTests
         Assert.Equal(
             "{\"file_only_titles\":4,\"waiting_period_days\":90,\"still_waiting\":7,\"latest_restore\":" +
             "{\"restored_at\":\"2026-10-22T08:00:00+00:00\",\"backup_file_name\":\"tuvima-backup-1.zip\",\"applied\":20,\"attached\":12,\"yielded\":1,\"purged\":0," +
-            "\"rebuilding_from_folders\":false,\"folders_scanning\":0,\"folders_offline\":0,\"fixes_applied\":0,\"fixes_to_review\":0,\"fixes_waiting\":0},\"kept_fixes\":0}",
+            "\"rebuilding_from_folders\":false,\"folders_scanning\":0,\"folders_offline\":0,\"fixes_applied\":0,\"fixes_to_review\":0,\"fixes_waiting\":0,\"fixes_being_applied\":0,\"fixes_kept_current\":0},\"kept_fixes\":0}",
             json);
         Assert.Equal(state, roundTrip);
     }
@@ -38,12 +38,12 @@ public sealed class BackupStateContractTests
     [Fact]
     public void TheKeptFixCounts_TravelUnderTheAgreedNames_OnTheStateAndTheLatestRestore()
     {
-        var restore = new LatestRestoreDto(DateTimeOffset.UnixEpoch, "a.zip", 1, 0, 0, 0, FixesApplied: 5, FixesSentToReview: 2, FixesWaiting: 3);
+        var restore = new LatestRestoreDto(DateTimeOffset.UnixEpoch, "a.zip", 1, 0, 0, 0, FixesApplied: 5, FixesSentToReview: 2, FixesWaiting: 3, FixesBeingApplied: 4, FixesKeptCurrent: 1);
         var state = new BackupStateDto(0, 90, 0, restore, KeptFixes: 8);
 
         var json = JsonSerializer.Serialize(state, MediaEngineJson.Web);
 
-        Assert.Contains("\"fixes_applied\":5,\"fixes_to_review\":2,\"fixes_waiting\":3", json, StringComparison.Ordinal);
+        Assert.Contains("\"fixes_applied\":5,\"fixes_to_review\":2,\"fixes_waiting\":3,\"fixes_being_applied\":4,\"fixes_kept_current\":1", json, StringComparison.Ordinal);
         Assert.EndsWith("\"kept_fixes\":8}", json, StringComparison.Ordinal);
         Assert.Equal(state, JsonSerializer.Deserialize<BackupStateDto>(json, MediaEngineJson.Web));
     }

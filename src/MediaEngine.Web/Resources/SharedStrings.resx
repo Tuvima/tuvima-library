@@ -18203,6 +18203,18 @@
   <data name="RestoreSummary_FixesWaiting_Many" xml:space="preserve">
     <value>{0} fixes are waiting for their files.</value>
   </data>
+  <data name="RestoreSummary_FixesBackground_One" xml:space="preserve">
+    <value>1 more is being applied in the background.</value>
+  </data>
+  <data name="RestoreSummary_FixesBackground_Many" xml:space="preserve">
+    <value>{0} more are being applied in the background.</value>
+  </data>
+  <data name="RestoreSummary_FixesKeptCurrent_One" xml:space="preserve">
+    <value>1 file kept the choice you made since the backup.</value>
+  </data>
+  <data name="RestoreSummary_FixesKeptCurrent_Many" xml:space="preserve">
+    <value>{0} files kept the choice you made since the backup.</value>
+  </data>
   <data name="RestoreSummary_KnownDifferences" xml:space="preserve">
     <value>Covers you uploaded yourself and the Recently added order may look different until the rescan finishes.</value>
   </data>

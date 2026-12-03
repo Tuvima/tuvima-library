@@ -670,6 +670,234 @@ public sealed class KeptFixApplierTests : IDisposable
         Assert.Equal(new KeptFixCounts(1, 0, 0), await new KeptFixRepository(target.Connection).GetCountsAsync());
     }
 
+    // ---------------------------------------------------------------------------------------------------------
+    // Show and album fixes (spec D27, D29) and fixes for files already in the Library (D30 to D32)
+    // ---------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task ALockedShow_ReturnsOnAnEmptyLibrary_EvenWhenTheFirstGuessWouldDiffer()
+    {
+        var source = NewLibrary();
+        source.AddShow("Q900", locked: true, episodes: 3, hashSeed: 100);
+        var target = RestoreOntoEmptyLibrary(source);
+        // The names of the files point at another show: this is the guess the pipeline made on its own.
+        var guess = target.AddShow("Q111", locked: false, episodes: 3, hashSeed: 100);
+
+        var outcome = await target.Applier().ApplyAsync(Id(guess.Episodes[1].Asset), Hash(101), CancellationToken.None);
+
+        Assert.Equal(1, outcome.Applied);
+        var show = target.Row("SELECT wikidata_qid AS Qid, wikidata_match_locked AS Locked, wikidata_match_source AS Source, wikidata_status AS Status FROM works WHERE id = @show", new { show = guess.Show });
+        Assert.Equal("Q900", (string)show.Qid);
+        Assert.Equal(1L, (long)show.Locked);
+        Assert.Equal(WorkWikidataMatchSource.User, (string)show.Source);
+        Assert.Equal(WorkWikidataStatus.UserConfirmed, (string)show.Status);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM works WHERE id = @episode AND wikidata_match_locked = 1", new { episode = guess.Episodes[1].Work })); // the lock is on the show, not the episode
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
+    }
+
+    [Fact]
+    public async Task ARejectedAlbum_IsNotOfferedAgain_AndTheGuessIsLeftToThePipeline()
+    {
+        var source = NewLibrary();
+        source.AddShow("Q800", locked: false, episodes: 3, hashSeed: 200, mediaType: "Music", rejected: """["Q801","Q802"]""");
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddShow("Q999", locked: false, episodes: 3, hashSeed: 200, mediaType: "Music");
+
+        var outcome = await target.Applier().ApplyAsync(Id(guess.Episodes[2].Asset), Hash(202), CancellationToken.None);
+
+        Assert.Equal(1, outcome.Applied);
+        var album = target.Row("SELECT wikidata_qid AS Qid, wikidata_match_locked AS Locked, wikidata_rejected_qids_json AS Rejected FROM works WHERE id = @show", new { show = guess.Show });
+        Assert.Equal("Q999", (string)album.Qid); // only the rejected ids went back
+        Assert.Equal(0L, (long)album.Locked);
+        Assert.Equal(["Q801", "Q802"], System.Text.Json.JsonSerializer.Deserialize<List<string>>((string)album.Rejected));
+    }
+
+    [Fact]
+    public async Task TwoEpisodesOfTheSameShowArrivingTogether_ApplyItsFixOnce()
+    {
+        var source = NewLibrary();
+        source.AddShow("Q900", locked: true, episodes: 3, hashSeed: 100);
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddShow("Q111", locked: false, episodes: 3, hashSeed: 100);
+        var applier = target.Applier();
+
+        var outcomes = await Task.WhenAll(
+            Enumerable.Range(0, 3).Select(i => applier.ApplyAsync(Id(guess.Episodes[i].Asset), Hash(100 + i), CancellationToken.None)));
+
+        Assert.Equal(1, outcomes.Sum(outcome => outcome.Applied));
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
+        Assert.Equal(1, applier.Log.Messages.Count(line => line.Contains("Kept fix applied") && line.Contains("ParentMatch")));
+        Assert.Equal(new KeptFixCounts(1, 0, 0), await new KeptFixRepository(target.Connection).GetCountsAsync());
+        Assert.Equal("Q900", target.Text("SELECT wikidata_qid FROM works WHERE id = @show", new { show = guess.Show }));
+    }
+
+    [Fact]
+    public async Task AShowThatNoLongerExists_SendsEachOfItsFilesToNeedsReviewWithOnePlainLine()
+    {
+        var source = NewLibrary();
+        source.AddShow("Q900", locked: true, episodes: 2, hashSeed: 100);
+        var target = RestoreOntoEmptyLibrary(source);
+        // Both files came back, but no show exists above them: there is nothing to put the lock on.
+        var first = target.AddMovie("Episode one", qid: null, hash: Hash(100));
+        var second = target.AddMovie("Episode two", qid: null, hash: Hash(101));
+        target.AddIdentityJob(first.Asset, "Ready");
+        target.AddIdentityJob(second.Asset, "Ready");
+        var applier = target.Applier();
+        await applier.ApplyAsync(Id(first.Asset), Hash(100), CancellationToken.None);
+        await applier.ApplyAsync(Id(second.Asset), Hash(101), CancellationToken.None);
+
+        for (var attempt = 1; attempt < KeptFixApplier.MaxSettledTries; attempt++)
+        {
+            Assert.Equal(new KeptFixOutcome(0, 2, 0), await applier.RetryAsync());
+        }
+
+        var last = await applier.RetryAsync();
+
+        Assert.Equal(new KeptFixOutcome(0, 0, 2), last);
+        foreach (var file in new[] { first, second })
+        {
+            var review = Assert.Single(await new ReviewQueueRepository(target.Connection).GetByEntityAsync(Id(file.Asset)));
+            Assert.Equal(ReviewTrigger.KeptFixTargetGone, review.Trigger);
+            Assert.Equal("The show or album you had fixed is not in your Library, so it needs another look.", review.Detail);
+        }
+
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM works WHERE wikidata_match_locked = 1"));
+    }
+
+    [Fact]
+    public async Task AFileOfAShowThatChanged_FindsNoShowFix_AndIsGuessedFresh()
+    {
+        var source = NewLibrary();
+        source.AddShow("Q900", locked: true, episodes: 3, hashSeed: 100);
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddShow("Q111", locked: false, episodes: 1, hashSeed: 900); // other files, so none of the fingerprints match
+
+        var outcome = await target.Applier().ApplyAsync(Id(guess.Episodes[0].Asset), Hash(900), CancellationToken.None);
+
+        Assert.Equal(KeptFixOutcome.None, outcome);
+        Assert.Equal("Q111", target.Text("SELECT wikidata_qid FROM works WHERE id = @show", new { show = guess.Show }));
+        Assert.Equal(new KeptFixCounts(0, 0, 1), await new KeptFixRepository(target.Connection).GetCountsAsync()); // the show fix is kept once for each of its three files and counts once
+    }
+
+    [Fact]
+    public async Task AFixForAFileAlreadyInTheLibrary_IsAppliedInTheBackground_WithoutARescan_AndTheFileIsIdentifiedAgainThroughTheNormalQueue()
+    {
+        var source = NewLibrary();
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('a'), matchLocked: true, matchSource: "user");
+        var target = NewLibrary();
+        var present = target.AddMovie("Dune Part Two", qid: "Q999", hash: Hash('a'));
+        target.AddIdentityJob(present.Asset, "Ready");
+        var export = new PersonalStateBackupRepository(source.Connection).Export(BackupScope.WholeLibrary);
+
+        var result = new BackupRestoreRepository(target.Connection).Import(export, "backup.zip", null, null, RestoredAt);
+        Assert.Equal(1, result.KeptFixesQueued);
+        Assert.Equal("Q999", target.Text("SELECT wikidata_qid FROM works WHERE id = @work", new { work = present.Work })); // the restore itself changes nothing
+        Assert.Equal(1, (await new KeptFixRepository(target.Connection).GetCountsAsync()).BeingApplied);
+
+        var applier = target.Applier();
+        var outcome = await applier.RetryAsync();
+
+        Assert.Equal(1, outcome.Applied);
+        var work = target.Row("SELECT wikidata_qid AS Qid, wikidata_match_locked AS Locked FROM works WHERE id = @work", new { work = present.Work });
+        Assert.Equal("Q111", (string)work.Qid);
+        Assert.Equal(1L, (long)work.Locked);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
+        // One ordinary Quick job, queued behind everything else: it has no special state or priority.
+        Assert.Equal(1, target.Scalar($"SELECT COUNT(*) FROM identity_jobs WHERE entity_id = @asset AND state = 'Queued' AND pass = 'Quick'", new { asset = present.Asset }));
+        Assert.Equal(new KeptFixCounts(1, 0, 0), await new KeptFixRepository(target.Connection).GetCountsAsync());
+    }
+
+    [Fact]
+    public async Task RejectionsMadeAfterTheBackup_AreKept_WhenAFixIsPutBack()
+    {
+        var source = NewLibrary();
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('a'), matchLocked: true, matchSource: "user", rejected: """["Q222"]""");
+        var target = NewLibrary();
+        var present = target.AddMovie("Dune", qid: null, hash: Hash('a'), rejected: """["Q777","Q222"]""");
+        var export = new PersonalStateBackupRepository(source.Connection).Export(BackupScope.WholeLibrary);
+        new BackupRestoreRepository(target.Connection).Import(export, "backup.zip", null, null, RestoredAt);
+
+        await target.Applier().RetryAsync();
+
+        var state = await new ItemCanonicalRepository(target.Connection, Microsoft.Extensions.Logging.Abstractions.NullLogger<ItemCanonicalRepository>.Instance)
+            .LoadWorkWikidataStateAsync(Id(present.Work));
+        Assert.NotNull(state);
+        Assert.Equal("Q111", state.Qid);
+        Assert.True(state.Locked);
+        Assert.Equal(["Q777", "Q222"], System.Text.Json.JsonSerializer.Deserialize<List<string>>(state.RejectedQidsJson!)); // theirs first, none lost, none doubled
+    }
+
+    [Fact]
+    public async Task ARejectionMadeAfterTheBackup_IsAddedToTheBackupsOnes_ForAnUnlockedFile()
+    {
+        var source = NewLibrary();
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('a'), rejected: """["Q222"]""");
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddMovie("Dune", qid: null, hash: Hash('a'), rejected: """["Q777"]""");
+
+        await target.Applier().ApplyAsync(Id(guess.Asset), Hash('a'), CancellationToken.None);
+
+        Assert.Equal(["Q777", "Q222"], System.Text.Json.JsonSerializer.Deserialize<List<string>>(target.Text("SELECT wikidata_rejected_qids_json FROM works WHERE id = @work", new { work = guess.Work })));
+    }
+
+    [Fact]
+    public async Task AFileAlreadyLockedToTheFixesTarget_IsNotWrittenAgain()
+    {
+        var source = NewLibrary();
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('a'), matchLocked: true, matchSource: "user", rejected: """["Q222"]""");
+        var target = RestoreOntoEmptyLibrary(source);
+        var guess = target.AddMovie("Dune", qid: "Q111", hash: Hash('a'), matchLocked: true, matchSource: "user", rejected: """["Q222"]""");
+        target.Run("UPDATE works SET wikidata_status = 'marker' WHERE id = @work", new { work = guess.Work });
+
+        var outcome = await target.Applier().ApplyAsync(Id(guess.Asset), Hash('a'), CancellationToken.None);
+
+        Assert.Equal(1, outcome.Applied); // dealt with, and the fix is consumed
+        Assert.Equal("marker", target.Text("SELECT wikidata_status FROM works WHERE id = @work", new { work = guess.Work })); // nothing was rewritten
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM kept_fixes"));
+    }
+
+    [Fact]
+    public async Task AShowFixPutBackOnAnIdentifiedLibrary_QueuesTheOrdinaryJobForEveryEpisodeAlreadyIdentified()
+    {
+        var source = NewLibrary();
+        source.AddShow("Q900", locked: true, episodes: 3, hashSeed: 100);
+        var target = NewLibrary();
+        var present = target.AddShow("Q111", locked: false, episodes: 3, hashSeed: 100);
+        foreach (var episode in present.Episodes.Take(2))
+        {
+            target.AddIdentityJob(episode.Asset, "Ready"); // two of the three were identified before; the third never was
+        }
+
+        var export = new PersonalStateBackupRepository(source.Connection).Export(BackupScope.WholeLibrary);
+        new BackupRestoreRepository(target.Connection).Import(export, "backup.zip", null, null, RestoredAt);
+
+        var outcome = await target.Applier().RetryAsync();
+
+        Assert.Equal(1, outcome.Applied);
+        Assert.Equal("Q900", target.Text("SELECT wikidata_qid FROM works WHERE id = @show", new { show = present.Show }));
+        // One ordinary Quick job for each identified episode, none for the file that never had one, and none with any special state.
+        Assert.Equal(2, target.Scalar("SELECT COUNT(*) FROM identity_jobs WHERE state = 'Queued' AND pass = 'Quick'"));
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM identity_jobs WHERE entity_id = @asset AND state = 'Queued'", new { asset = present.Episodes[2].Asset }));
+    }
+
+    [Fact]
+    public async Task AFileThatKeptADifferentLockedChoiceSinceTheBackup_IsNotChangedByTheRetry_AndTheSummaryCountsIt()
+    {
+        var source = NewLibrary();
+        source.AddMovie("Dune", qid: "Q111", hash: Hash('a'), matchLocked: true, matchSource: "user");
+        var target = NewLibrary();
+        var present = target.AddMovie("Dune", qid: "Q555", hash: Hash('a'), matchLocked: true, matchSource: "user");
+        var export = new PersonalStateBackupRepository(source.Connection).Export(BackupScope.WholeLibrary);
+        new BackupRestoreRepository(target.Connection).Import(export, "backup.zip", null, null, RestoredAt);
+
+        var outcome = await target.Applier().RetryAsync();
+
+        Assert.Equal(KeptFixOutcome.None, outcome);
+        Assert.Equal("Q555", target.Text("SELECT wikidata_qid FROM works WHERE id = @work", new { work = present.Work }));
+        Assert.Equal(new KeptFixCounts(0, 0, 0, 0, 1), await new KeptFixRepository(target.Connection).GetCountsAsync());
+    }
+
     [Fact]
     public async Task AFileWithNoKeptFix_IsIdentifiedExactlyAsBefore()
     {
@@ -701,6 +929,8 @@ public sealed class KeptFixApplierTests : IDisposable
     }
 
     private static string Hash(char c) => new(c, 64);
+
+    private static string Hash(int i) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("file-" + i))).ToLowerInvariant();
 
     private static Guid Id(byte[] blob) => GuidSql.FromDb(blob);
 
@@ -745,7 +975,8 @@ public sealed class KeptFixApplierTests : IDisposable
                 new MediaAssetCoverageRepository(Connection),
                 new WorkRepository(Connection),
                 new ReviewQueueRepository(Connection),
-                log);
+                log,
+                new IdentityJobRepository(Connection));
             return new ApplierWithLog(applier, log, new KeptFixRetryService(fixes, applier, Microsoft.Extensions.Logging.Abstractions.NullLogger<KeptFixRetryService>.Instance));
         }
 
@@ -812,6 +1043,26 @@ public sealed class KeptFixApplierTests : IDisposable
                 "INSERT INTO media_assets (id, edition_id, content_hash, file_path_root) VALUES (@asset, @edition, @hash, @path)",
                 new { asset, edition, hash, path });
             return (edition, asset);
+        }
+
+        /// <summary>A show (or album) with one season (or none) of <paramref name="episodes"/> files; file <c>i</c> has fingerprint <c>Hash(hashSeed + i)</c>.</summary>
+        public (byte[] Show, List<(byte[] Work, byte[] Edition, byte[] Asset)> Episodes) AddShow(
+            string qid, bool locked, int episodes, int hashSeed, string mediaType = "TV", string? rejected = null)
+        {
+            var show = AddWork(mediaType, qid, "parent", null, null);
+            Run(
+                "UPDATE works SET wikidata_match_locked = @locked, wikidata_match_source = @source, wikidata_rejected_qids_json = @rejected WHERE id = @show",
+                new { show, locked = locked ? 1 : 0, source = locked ? "user" : null, rejected });
+            var parent = mediaType == "TV" ? AddWork(mediaType, null, "parent", show, 1) : show;
+            var files = new List<(byte[] Work, byte[] Edition, byte[] Asset)>();
+            for (var i = 0; i < episodes; i++)
+            {
+                var work = AddWork(mediaType, null, "child", parent, i + 1);
+                var (edition, asset) = AddFile(work, Hash(hashSeed + i), $"/media/{hashSeed}-{i}.mkv");
+                files.Add((work, edition, asset));
+            }
+
+            return (show, files);
         }
 
         public (byte[] Work, byte[] Edition, byte[] Asset) AddMovie(
