@@ -3,7 +3,6 @@ using MediaEngine.AI.Features;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.Diagnostics;
 using MediaEngine.Application.Enrichment;

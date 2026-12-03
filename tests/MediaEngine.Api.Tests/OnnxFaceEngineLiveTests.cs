@@ -1,4 +1,3 @@
-using MediaEngine.Api.Services.Tools;
 using MediaEngine.Application.Faces;
 using MediaEngine.Application.Tools;
 using MediaEngine.Domain.Configuration;

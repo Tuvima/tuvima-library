@@ -67,21 +67,9 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddHostedService<ViewSharedContributionHostedService>();
         services.AddTuvimaLibrariesArea();
         services.AddSingleton<ServerFolderBrowserService>();
-        services.AddSingleton<ImportFolderApplier>();
+        services.AddTuvimaSettingsArea();
         // What the /settings connection point calls: one service per area, scoped because the sign-in policy takes the scoped secure-account check.
         services.AddScoped<AuthSettingsService>();
-        services.AddScoped<LibrarySettingsReadService>();
-        services.AddScoped<LibrarySettingsWriteService>();
-        services.AddScoped<WriteBackSettingsService>();
-        services.AddScoped<PathProbeService>();
-        services.AddScoped<ProviderSettingsService>();
-        services.AddScoped<ProviderSampleService>();
-        services.AddScoped<ProviderIconService>();
-        services.AddScoped<OrganizationTemplateService>();
-        services.AddScoped<PipelineSettingsService>();
-        services.AddScoped<MediaTypeSettingsService>();
-        services.AddScoped<ServerGeneralSettingsService>();
-        services.AddSingleton<SetupMediaLocationValidationService>();
         services.AddSingleton<IFileHashCacheRepository, FileHashCacheRepository>();
         services.AddSingleton(_ => new TuvimaDataPaths(configuredPath: null));
         services.AddSingleton(sp =>
@@ -155,7 +143,6 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IOutsideSessionEnder>(sp => (FirstPartyIdentityService)sp.GetRequiredService<IFirstPartyIdentityService>());
         services.AddSingleton<MediaEngine.Application.Vault.VaultSiblingLibraryService>();
         services.AddTuvimaSecurity();
-        services.AddSingleton<SetupPreflightService>();
         services.AddSingleton<IProfileWorkPreferencesRepository, ProfileWorkPreferencesRepository>();
         services.AddSingleton<IProfileSequencePreferencesRepository, ProfileSequencePreferencesRepository>();
         services.AddSingleton<IUniverseEnrichmentStatusRepository, UniverseEnrichmentStatusRepository>();
@@ -257,8 +244,7 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<ViewItemFileWriteRepository>();
         services.AddSingleton<MediaEngine.Domain.Contracts.IFileMoveInProgress>(sp => sp.GetRequiredService<MediaFileWriteIntentRepository>());
         services.AddSingleton<MediaEngine.Domain.Contracts.IFilingQueue>(sp => sp.GetRequiredService<MediaFileWriteIntentRepository>());
-        services.AddSingleton<MediaEngine.Domain.Contracts.IFileWriteQueue, MediaEngine.Api.Services.FileWrites.FileWriteQueue>();
-        services.AddSingleton<MediaEngine.Api.Services.FileWrites.RestoredFileWriteQueuer>();
+        services.AddTuvimaFileWritesArea();
         services.AddSingleton<MusicPairingCommitRepository>();
         services.AddSingleton<MediaEditorEditionArtworkRepository>();
         services.AddSingleton<IMediaOperationEventRepository, MediaOperationEventRepository>();
