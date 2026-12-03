@@ -178,7 +178,7 @@ public sealed class WaitingPersonalStateRepository
     /// changing the setting affects rows already waiting. A row already looked at on or after <paramref name="now"/> is skipped, so
     /// running passes with the same time until <see cref="ReattachResult.Checked"/> falls below the batch size looks at each row once.
     /// </summary>
-    public ReattachResult RunPass(DateTimeOffset now, int batchSize, int retentionDays, CancellationToken ct = default)
+    public ReattachResult RunPass(DateTimeOffset now, int batchSize, int retentionDays, CancellationToken ct = default, bool clockPaused = false)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(retentionDays, 1);
@@ -218,7 +218,9 @@ public sealed class WaitingPersonalStateRepository
         }
 
         MarkChecked(stayed, stamp, ct);
-        var purged = Purge(RestoredRowSql.Timestamp(now.AddDays(-retentionDays)), ct);
+
+        // While a library folder is offline the waiting clock does not run (spec D25): nothing is cleared, since the file may be on that folder.
+        var purged = clockPaused ? 0 : Purge(RestoredRowSql.Timestamp(now.AddDays(-retentionDays)), ct);
         var result = new ReattachResult(attached, CountWaiting(includeWithheld: true), purged, batch.Count, yielded, failed, failedTables.ToList());
         if (attached > 0 || yielded > 0 || purged > 0)
         {
@@ -970,6 +972,32 @@ public sealed class WaitingPersonalStateRepository
                 command.Parameters.AddWithValue("$now", stamp);
                 command.Parameters.AddWithValue("$ids", GuidSql.ToJsonHexArray(ids));
                 command.ExecuteNonQuery();
+            },
+            ct).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Moves the start of every waiting row later by <paramref name="by"/>, so the time a library folder spent offline does not count toward
+    /// the waiting period (spec D25). Returns how many rows moved. A zero or negative span moves nothing.
+    /// </summary>
+    public int PostponeClock(TimeSpan by, CancellationToken ct = default)
+    {
+        if (by <= TimeSpan.Zero)
+        {
+            return 0;
+        }
+
+        return _db.ExecuteWriteAsync(
+            (connection, transaction, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                using var update = connection.CreateCommand();
+                update.Transaction = transaction;
+
+                // Written back in the same shape the rows are stamped in (UTC, seven fraction digits, a trailing Z), so they still sort as time.
+                update.CommandText = $"UPDATE {WaitingTable} SET created_at = strftime('%Y-%m-%dT%H:%M:%f', created_at, $shift) || '0000Z'";
+                update.Parameters.AddWithValue("$shift", "+" + by.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " seconds");
+                return update.ExecuteNonQuery();
             },
             ct).GetAwaiter().GetResult();
     }

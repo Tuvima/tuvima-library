@@ -2,6 +2,7 @@ using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Networking;
+using MediaEngine.Application.Networking;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;

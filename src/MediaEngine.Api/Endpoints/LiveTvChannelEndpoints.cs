@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.LiveTv;
+using MediaEngine.Application.LiveTv;
 using MediaEngine.Contracts.LiveTv;
 using MediaEngine.Contracts.Paging;
 using Microsoft.AspNetCore.Mvc;

@@ -18,6 +18,10 @@
 - **D26 (new).** `watch_plus` is registered as a name only. No feature sits behind it yet.
 - **D27 (new).** The away connection (friend reaches the server through Tuvima with no setup) is a separate spec after a feasibility test. Its own switch, never turned on by linking.
 
+## Version 3 amendments of 2026-12-03 (Shy, from the review of Tuvima's contract v1)
+- **D23 (amended).** Library never tells Tuvima Social how long the film is. Every room opens with one fixed time limit (6 hours, the contract's default) and Library closes the room itself when the session ends. A session still going at 6 hours opens a fresh room.
+- **D29 (amended).** The "introduction-only server" message is dropped: with the away connection by open port (WebRTC parked), that state does not exist for Library.
+
 ## Work packets (replace v2 WP9 to WP11)
 WT-WP9 chat UI incl. block, mute, report, reactions laugh/wow/heart/sad, cap notes (Complex). WT-WP10a server side: Social token, room lifecycle, seat tickets, removals (Complex). WT-WP10b each device's Tuvima ID sign-in and Social connection: Dashboard, Android, Apple, TV web (Complex per platform). WT-WP11 kid ticket and parent wording (Standard). WT-WP12 first-use card, lapse card, docs (Standard). All wait for Tuvima Social being testable; sign-in packets ID-WP1 to WP6 go first.
 

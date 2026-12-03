@@ -1,5 +1,5 @@
 using System.Net;
-using MediaEngine.Api.Services.LiveTv;
+using MediaEngine.Application.LiveTv;
 using MediaEngine.Contracts.LiveTv;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -120,7 +120,7 @@ public sealed class LiveTvSourceTests : IDisposable
         Assert.Equal(LiveTvTestKit.GuideAddress, await _kit.SourceSecrets.GetGuideAsync(view.Source.Id, CancellationToken.None));
 
         // Not in what the settings page is told.
-        var wire = System.Text.Json.JsonSerializer.Serialize(Api.Services.LiveTv.LiveTvContractMapper.ToDto(view));
+        var wire = System.Text.Json.JsonSerializer.Serialize(Application.LiveTv.LiveTvContractMapper.ToDto(view));
         Assert.DoesNotContain("hunter2secret", wire, StringComparison.Ordinal);
         Assert.DoesNotContain("provider.example", wire, StringComparison.Ordinal);
         Assert.Equal("address", view.Source.PlaylistLocationKind);
