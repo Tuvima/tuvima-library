@@ -365,6 +365,7 @@ GET	/auth/this-computer	dashboard
 POST	/auth/this-computer	dashboard
 POST	/auth/tuvima/begin	dashboard
 POST	/auth/tuvima/complete	dashboard
+POST	/auth/tuvima/link/begin	dashboard
 POST	/auth/two-step/disable	dashboard
 POST	/auth/two-step/enable	dashboard
 POST	/auth/two-step/setup	dashboard

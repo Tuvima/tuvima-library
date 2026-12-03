@@ -67,9 +67,34 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         var sent = JsonDocument.Parse(Assert.Single(engine.Received, call => call.Path == TuvimaIdSignInRoutes.Begin).Body).RootElement;
         Assert.Equal("sam@example.com", sent.GetProperty("email_check").GetString());
         Assert.Equal("/read", sent.GetProperty("return_path").GetString());
-        Assert.Equal(ExternalIdentityTransactionPurposes.SignIn, sent.GetProperty("purpose").GetString());
+        Assert.False(sent.TryGetProperty("purpose", out _), "The begin request no longer carries a purpose: the action it is sent to decides.");
         Assert.Equal(world.Address.GetLeftPart(UriPartial.Authority), sent.GetProperty("callback_origin").GetString());
         Assert.DoesNotContain("sam", response.Headers.Location.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(engine.Received, call => call.Path == TuvimaIdSignInRoutes.BeginLink);
+    }
+
+    [Fact]
+    public async Task Start_ForALink_GoesToTheEnginesLinkAction_AndNeverToTheSignInAction()
+    {
+        var engine = new FakeEngine();
+        engine.OnBegin = _ => Json(new BeginTuvimaIdSignInResponse
+        {
+            Outcome = TuvimaIdSignInBeginOutcomes.Started,
+            AuthorizationUrl = "https://id.test/connect/authorize?client_id=srv_1&request_uri=urn%3Atwo",
+            BrowserBinding = "link-binding",
+        });
+        await using var world = await StartWorldAsync(engine);
+
+        using var response = await world.PostStartAsync(new Dictionary<string, string>
+        {
+            ["purpose"] = ExternalIdentityTransactionPurposes.Link,
+            ["returnUrl"] = "/settings/overview",
+        });
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var sent = JsonDocument.Parse(Assert.Single(engine.Received, call => call.Path == TuvimaIdSignInRoutes.BeginLink).Body).RootElement;
+        Assert.Equal("/settings/overview", sent.GetProperty("return_path").GetString());
+        Assert.DoesNotContain(engine.Received, call => call.Path == TuvimaIdSignInRoutes.Begin);
     }
 
     [Fact]
@@ -393,7 +418,7 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
 
             var handler = path switch
             {
-                TuvimaIdSignInRoutes.Begin => OnBegin,
+                TuvimaIdSignInRoutes.Begin or TuvimaIdSignInRoutes.BeginLink => OnBegin,
                 TuvimaIdSignInRoutes.Complete => OnComplete,
                 "/auth/external-session" => OnSession,
                 "/auth/external-link" => OnLink,

@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1668; api=0; web-client=56
+# scopes: contracts=1672; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14770,12 +14770,11 @@
 
 [contracts] MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
   kind=class | converter=default | number-handling=default | unmapped=default
-  Purpose: System.String | json=purpose | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   CallbackOrigin: System.String | json=callback_origin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ReturnPath: System.String | json=return_path | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EmailCheck: System.String | json=email_check | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ProfileName: System.String | json=profile_name | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"purpose":"sample","callback_origin":"sample","return_path":"sample","email_check":"sample","profile_name":"sample"}
+  sample={"callback_origin":"sample","return_path":"sample","email_check":"sample","profile_name":"sample"}
 
 [contracts] MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInResponse
   kind=class | converter=default | number-handling=default | unmapped=default
