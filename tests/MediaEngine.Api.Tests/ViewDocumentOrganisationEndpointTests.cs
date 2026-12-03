@@ -750,6 +750,50 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
     }
 
     [Fact]
+    public async Task AnArchivedPhoto_LeavesThePhotosListAndAppearsInTheArchiveList_AndComesBackOnRestore()
+    {
+        var alice = await CreatePerson("StandardUser");
+        var photo = await AddItem(alice, '1', LocalAssetMediaKinds.Image, "Beach");
+        var other = await AddItem(alice, '2', LocalAssetMediaKinds.Image, "Forest");
+        _actor.Current = alice.Authority;
+
+        using var archived = await _client.PostAsync($"/view/items/{photo:D}/archive", null);
+        Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
+        Assert.NotNull(_assets.Find(photo)!.ArchivedAt);
+
+        var active = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=active"))!;
+        Assert.Equal([other], active.Items.Select(item => item.Id));
+        var archive = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=archived"))!;
+        Assert.Equal([photo], archive.Items.Select(item => item.Id));
+
+        using var restored = await _client.PostAsync($"/view/items/{photo:D}/restore", null);
+        Assert.Equal(HttpStatusCode.NoContent, restored.StatusCode);
+        var afterRestore = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=active"))!;
+        Assert.Equal(new HashSet<Guid> { photo, other }, afterRestore.Items.Select(item => item.Id).ToHashSet());
+        Assert.Empty((await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=archived"))!.Items);
+    }
+
+    [Fact]
+    public async Task ArchivedPhotosFromAnyKindOfFolder_LeaveThePhotosListAndAppearInTheArchiveList()
+    {
+        var alice = await CreatePerson("StandardUser");
+        var managed = await AddItem(alice, '1', LocalAssetMediaKinds.Image, "Managed");
+        var linked = await AddLinkedItem(alice, '2', "Linked");
+        var livePhoto = await AddLivePhotoWithOneLinkedFile(alice, '3');
+        _actor.Current = alice.Authority;
+
+        foreach (var id in new[] { managed, linked, livePhoto })
+        {
+            using var archived = await _client.PostAsync($"/view/items/{id:D}/archive", null);
+            Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
+        }
+
+        Assert.Empty((await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=active"))!.Items);
+        var archive = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>("/view/assets?scope=mine&lifecycle=archived"))!;
+        Assert.Equal(new HashSet<Guid> { managed, linked, livePhoto }, archive.Items.Select(item => item.Id).ToHashSet());
+    }
+
+    [Fact]
     public async Task ABulkMoveToTrashSkipsDocumentsInAReadOnlyFolderAndTrashesTheOthers()
     {
         var alice = await CreatePerson("StandardUser");
