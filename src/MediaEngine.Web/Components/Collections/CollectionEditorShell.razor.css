@@ -552,8 +552,19 @@
 .collection-flow__fills { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .collection-flow__fills-copy { display: flex; flex-direction: column; gap: 4px; }
 .collection-flow__fills-copy span { color: var(--tl-text-secondary); font-size: var(--tl-type-secondary-size); }
-.collection-flow__stack { display: grid; place-items: center; min-height: 150px; margin-bottom: 12px; }
-.collection-flow__stack img { max-width: 100%; max-height: 200px; border-radius: 8px; object-fit: contain; }
+/* The cover preview in the name step is a small thumbnail above the upload button. The stacked-cover preview inside it is absolutely
+   positioned to fill its parent, so this box is the positioned, fixed-size parent; without it the stack filled the whole window. */
+.collection-flow__stack {
+    --collection-flow-cover-width: 120px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--collection-flow-cover-width);
+    max-width: 100%;
+    aspect-ratio: 2 / 3;
+    margin: 0 auto 12px;
+}
+.collection-flow__stack img { width: 100%; height: 100%; border-radius: 8px; object-fit: contain; }
 
 @media (max-width: 840px) {
     .collection-flow__cols { grid-template-columns: minmax(0, 1fr); }
