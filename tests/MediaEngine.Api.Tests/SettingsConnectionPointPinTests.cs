@@ -7,7 +7,7 @@ using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.FileWrites;
+using MediaEngine.Application.FileWrites;
 using MediaEngine.Application.ProviderStatus;
 using MediaEngine.Application.Security;
 using MediaEngine.Application.Services;
@@ -679,7 +679,7 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
             new { endpoints = new Dictionary<string, string> { ["graphql"] = "https://elsewhere.example/graphql" } });
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.Equal(MediaEngine.Api.Services.Settings.ProviderEndpointPinning.StashBoxAddressMessage, Detail(body));
+        Assert.Equal(MediaEngine.Application.Settings.ProviderEndpointPinning.StashBoxAddressMessage, Detail(body));
     }
 
     [Fact]
