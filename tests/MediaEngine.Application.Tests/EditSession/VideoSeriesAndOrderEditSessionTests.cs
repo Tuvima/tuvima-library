@@ -45,7 +45,8 @@ public sealed class VideoSeriesAndOrderEditSessionTests : IDisposable
                 new VideoOrderEditSessionChangeHandler(_order, writer),
                 new VideoRenameEditSessionChangeHandler(_order, renamer, activity),
             ],
-            NullLogger<EditSessionService>.Instance);
+            NullLogger<EditSessionService>.Instance,
+            new SilentLiveUpdates());
     }
 
     public void Dispose()

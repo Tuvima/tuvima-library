@@ -63,7 +63,7 @@ public sealed class EditSessionExplicitMarkTests : IDisposable
     public async Task Save_MarksTheVideoExplicit_AsAUserLockedWinningValue_AndUndoRestoresIt()
     {
         var video = SeedWork("Videos");
-        var service = new EditSessionService([_handler], NullLogger<EditSessionService>.Instance);
+        var service = new EditSessionService([_handler], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
 
         var preview = await service.RunAsync(Request(true, Change(video, "true")), NoRefusals);
         Assert.True(preview.Valid);

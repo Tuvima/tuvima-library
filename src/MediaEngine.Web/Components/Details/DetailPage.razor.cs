@@ -95,6 +95,8 @@ public partial class DetailPage
             UniverseLink = () => Model?.UniverseLink is { Qid.Length: > 0 } link ? new EditorUniverseLink(link.Qid, link.Name) : null,
         };
         Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
+        LiveState.ManualMetadataSavedReceived += OnManualMetadataSaved;
+        Editor.Closed += OnEditorClosedForLiveRefresh;
         Editor.Changed += OnEditorChanged;
         UpdateEditingEligibility();
     }
@@ -157,6 +159,8 @@ public partial class DetailPage
     {
         _disposed = true;
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;
+        LiveState.ManualMetadataSavedReceived -= OnManualMetadataSaved;
+        Editor.Closed -= OnEditorClosedForLiveRefresh;
         Editor.Changed -= OnEditorChanged;
 
         // The editor outlives the page. When it is open on this page it goes with it (the leave guards have already asked).

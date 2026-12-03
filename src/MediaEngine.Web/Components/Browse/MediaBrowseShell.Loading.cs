@@ -143,6 +143,15 @@ public partial class MediaBrowseShell
         _ = DebounceMediaAddedReloadAsync(string.Empty, _mediaAddedReloadCts.Token);
     }
 
+    // A manual save made in another window (a renamed title, a new cover): the same silent, debounced reload. Enrichment messages never come here.
+    private void OnManualMetadataSaved(MetadataHarvestedEvent ev)
+    {
+        _mediaAddedReloadCts?.Cancel();
+        _mediaAddedReloadCts?.Dispose();
+        _mediaAddedReloadCts = new CancellationTokenSource();
+        _ = DebounceMediaAddedReloadAsync(string.Empty, _mediaAddedReloadCts.Token);
+    }
+
     private async Task DebounceMediaAddedReloadAsync(string latestTitle, CancellationToken token)
     {
         try

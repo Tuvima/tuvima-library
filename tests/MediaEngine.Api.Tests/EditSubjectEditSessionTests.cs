@@ -675,7 +675,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
     // -- Helpers ---------------------------------------------------------------
 
     private EditSessionService CreateService() =>
-        new([_details, _artworkHandler], NullLogger<EditSessionService>.Instance);
+        new([_details, _artworkHandler], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
 
     private static EditSessionRequest Request(bool previewOnly, params EditSessionChange[] changes) =>
         new() { PreviewOnly = previewOnly, Changes = [.. changes] };

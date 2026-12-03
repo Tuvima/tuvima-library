@@ -1,3 +1,4 @@
+using Dapper;
 using MediaEngine.Api.Services.Events;
 using MediaEngine.Application.Events;
 using MediaEngine.Contracts.Realtime;
@@ -20,7 +21,9 @@ internal static class ManualMetadataSaveEvents
 
     public static async Task<Guid> ProjectAManualSaveAsync(IDatabaseConnection database)
     {
-        var itemId = Guid.NewGuid();
+        // A real title in the data store, sent by its Work id: that is the id every manual save passes, and the real resolver has to
+        // find the library of its file from it.
+        var itemId = AddATitleInTheWatchLibrary(database);
         var producer = new ApplicationEventProducer(
             database,
             new ApplicationEventOutboxWriter(),
@@ -28,7 +31,7 @@ internal static class ManualMetadataSaveEvents
             new VaultLibraryRepository(database));
         var projection = new ApplicationEventProjectionPublisher(
             producer,
-            new ItemInTheWatchLibrary(),
+            new ApplicationEventResourceResolver(database),
             NullLogger<ApplicationEventProjectionPublisher>.Instance,
             new NoVaultPaths());
 
@@ -40,9 +43,28 @@ internal static class ManualMetadataSaveEvents
         return itemId;
     }
 
-    private sealed class ItemInTheWatchLibrary : IApplicationEventResourceResolver
+    private static Guid AddATitleInTheWatchLibrary(IDatabaseConnection database)
     {
-        public Task<ApplicationEventResourceProvenance?> ResolveAsync(Guid assetId, CancellationToken ct = default) =>
-            Task.FromResult<ApplicationEventResourceProvenance?>(new(Guid.NewGuid(), AccountFeatureId.Watch));
+        var workId = Guid.NewGuid();
+        var editionId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        using var connection = database.CreateConnection();
+        connection.Execute(
+            """
+            INSERT INTO works (id, collection_id, media_type, work_kind) VALUES (@workId, NULL, 'Movies', 'standalone');
+            INSERT INTO editions (id, work_id, format_label) VALUES (@editionId, @workId, 'Edition');
+            INSERT INTO media_assets (id, edition_id, content_hash, file_path_root, library_id)
+            VALUES (@assetId, @editionId, @hash, @path, @library);
+            """,
+            new
+            {
+                workId,
+                editionId,
+                assetId,
+                hash = Guid.NewGuid().ToString("N"),
+                path = Path.Combine(Path.GetTempPath(), "manual-save-events", assetId.ToString("N")),
+                library = Guid.NewGuid().ToString("D"),
+            });
+        return workId;
     }
 }

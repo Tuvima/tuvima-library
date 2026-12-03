@@ -7,6 +7,11 @@ namespace MediaEngine.Storage;
 
 public sealed class ApplicationEventResourceResolver(IDatabaseConnection database) : IApplicationEventResourceResolver
 {
+    /// <summary>
+    /// Which library and area an item sits in. Senders pass whichever id they hold: a file's id (a new file) or the title's Work id
+    /// (a manual save, a retail match, a reclassification). A Work answers with the first of its files that has a library; a title kept in
+    /// two libraries is judged by that one, as the audience check and the event's own library field both take a single answer.
+    /// </summary>
     public Task<ApplicationEventResourceProvenance?> ResolveAsync(Guid assetId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -17,6 +22,15 @@ public sealed class ApplicationEventResourceResolver(IDatabaseConnection databas
             JOIN editions e ON e.id=a.edition_id
             JOIN works w ON w.id=e.work_id
             WHERE a.id=@assetId;
+            """, new { assetId })
+            ?? connection.QueryFirstOrDefault<Row>("""
+            SELECT a.library_id AS LibraryId, w.media_type AS MediaType
+            FROM works w
+            JOIN editions e ON e.work_id=w.id
+            JOIN media_assets a ON a.edition_id=e.id
+            WHERE w.id=@assetId AND a.library_id IS NOT NULL
+            ORDER BY a.library_id, a.id
+            LIMIT 1;
             """, new { assetId });
         if (row is null || !Guid.TryParse(row.LibraryId, out var libraryId) || libraryId == Guid.Empty)
         {
