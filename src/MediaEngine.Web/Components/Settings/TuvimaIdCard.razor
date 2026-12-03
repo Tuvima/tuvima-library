@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Settings
 @using MediaEngine.Contracts.TuvimaId
+@using MediaEngine.Web.Services.Integration
 @using MediaEngine.Web.Services.Settings
 @using MediaEngine.Web.Services.Theming
 @implements IDisposable
@@ -7,11 +8,13 @@
 @inject DashboardSessionAccessor Session
 @inject DeviceContextService DeviceContext
 @inject IAppDialogService DialogService
+@inject IAdministratorSurfaceAccessService Access
 @inject IStringLocalizer<SharedStrings> L
 
 @* Settings > Security > Tuvima ID (spec tuvima-id-sign-in, ID-WP3). For a server administrator only: for anyone else this draws nothing
    and asks the Engine nothing. One quiet card that changes with the link: coming soon, not linked, the code to approve, linked, or
-   needing a new link. No banner anywhere else. The plan line (ID-WP5) and the count of people who joined with Tuvima ID (ID-WP6)
+   needing a new link, or locked while the settings PIN has not been entered (every Tuvima ID route on the Engine needs it unlocked).
+   No banner anywhere else. The plan line (ID-WP5) and the count of people who joined with Tuvima ID (ID-WP6)
    are added to the Linked view by those packets. *@
 @if (IsServerAdministrator)
 {
@@ -22,8 +25,16 @@
                 case CardView.Loading:
                     <AppSkeleton Height="96px" aria-label="@L["TuvimaIdCard_Loading"].Value" />
                     break;
+                case CardView.Locked:
+                    <p class="tuvima-id-card__note" data-tuvima-id-locked>@(Link.WaitingForApproval ? L["TuvimaIdCard_LockedLinkingNote"] : L["TuvimaIdCard_LockedNote"])</p>
+                    <div class="tuvima-id-card__actions">
+                        <AppButton Label="@L["AdministratorSurfaceGate_UnlockSettings"].Value" StartIcon="@AppMaterialIcons.Outlined.LockOpen"
+                                   ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="UnlockAsync" data-tuvima-id-unlock />
+                    </div>
+                    break;
                 case CardView.Unreadable:
-                    <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-unreachable>@L["TuvimaIdCard_Unreachable"]</AppAlert>
+                    @* The Engine itself did not answer: not the same as the Engine saying Tuvima ID is unreachable. *@
+                    <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-unreachable>@L["TuvimaIdCard_EngineFailed"]</AppAlert>
                     <div class="tuvima-id-card__actions">
                         <AppButton Label="@L["TuvimaIdCard_TryAgain"].Value" OnClick="ReloadAsync" />
                     </div>
@@ -72,12 +83,13 @@
 }
 
 @code {
-    private enum CardView { Loading, Unreadable, ComingSoon, NotLinked, Problem, Linking, LinkingLost, Linked, NeedsLinkAgain }
+    private enum CardView { Locked, Loading, Unreadable, ComingSoon, NotLinked, Problem, Linking, LinkingLost, Linked, NeedsLinkAgain }
 
     // The rel keeps the new tab from reaching back to this page.
     private static readonly Dictionary<string, object> NewTabAttributes = new() { ["rel"] = "noopener noreferrer" };
 
     private bool _subscribed;
+    private bool _disposed;
 
     // Same test as the Engine's: the signed-in profile is acting as a server administrator. Everyone else sees nothing, and the Engine refuses them anyway.
     private bool IsServerAdministrator => Session.Authority?.EffectiveAdministrator == true;
@@ -86,9 +98,11 @@
     {
         get
         {
+            if (!Link.IsUnlocked) return CardView.Locked;
             if (Link.Loading) return CardView.Loading;
             if (Link.Problem != TuvimaIdLinkProblem.None) return CardView.Problem;
             if (Link.WaitingForApproval) return CardView.Linking;
+            if (Link.StatusUnreadable) return CardView.Unreadable;
             return Link.Status?.State switch
             {
                 null => CardView.Unreadable,
@@ -103,6 +117,7 @@
 
     private string ViewName => Current switch
     {
+        CardView.Locked => "locked",
         CardView.Loading => "loading",
         CardView.Unreadable => "unreachable",
         CardView.ComingSoon => "coming-soon",
@@ -120,7 +135,7 @@
 
     private IReadOnlyList<AppRowMenuItem> MenuItems =>
     [
-        new AppRowMenuItem { Label = L["TuvimaIdCard_UnlinkButton"].Value, Icon = AppMaterialIcons.Outlined.Link, Destructive = true, Disabled = Link.Unlinking, OnClick = EventCallback.Factory.Create(this, UnlinkAsync) },
+        new AppRowMenuItem { Label = L["TuvimaIdCard_UnlinkButton"].Value, Icon = AppMaterialIcons.Outlined.Block, Destructive = true, Disabled = Link.Unlinking, OnClick = EventCallback.Factory.Create(this, UnlinkAsync) },
     ];
 
     private RenderFragment MenuActions => __builder =>
@@ -179,7 +194,7 @@
     {
         @if (Link.UnlinkFailed)
         {
-            <AppAlert Tone="AppUiTone.Error" data-tuvima-id-unlink-failed>@(Link.UnlinkMessage ?? L["TuvimaIdCard_UnlinkFailed"].Value)</AppAlert>
+            <AppAlert Tone="AppUiTone.Error" data-tuvima-id-unlink-failed>@(Link.UnlinkMessage ?? L[Link.UnlinkEngineFailed ? "TuvimaIdCard_UnlinkEngineFailed" : "TuvimaIdCard_UnlinkFailed"].Value)</AppAlert>
         }
     };
 
@@ -209,6 +224,7 @@
     private string ProblemText => Link.Problem switch
     {
         TuvimaIdLinkProblem.Unreachable => L["TuvimaIdCard_Unreachable"].Value,
+        TuvimaIdLinkProblem.EngineFailed => L["TuvimaIdCard_EngineFailed"].Value,
         TuvimaIdLinkProblem.BadName => L["TuvimaIdCard_ProblemBadName"].Value,
         TuvimaIdLinkProblem.Denied => L["TuvimaIdCard_ProblemDenied"].Value,
         TuvimaIdLinkProblem.Unauthorized => Link.ProblemMessage ?? L["TuvimaIdCard_ProblemUnauthorized"].Value,
@@ -229,11 +245,32 @@
         await Link.LoadAsync();
     }
 
-    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+    // A read held back while locked (or after the signed-in person changed) is made as soon as settings are unlocked.
+    private void OnChanged() => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        if (Link.LoadPending && Link.IsUnlocked) await Link.LoadAsync();
+        StateHasChanged();
+    });
 
     private Task ReloadAsync() => Link.LoadAsync();
-    private Task StartAsync() => Link.StartLinkAsync();
-    private Task CancelLinkAsync() => Link.CancelLinkAsync();
+
+    private async Task UnlockAsync() => await Access.EnsureUnlockedAsync();
+
+    // The Engine refuses all four Tuvima ID actions while settings are locked, so each one is asked for the unlock first. Unlinking while
+    // the PIN lapsed mid-link must not lose the code: the card only stops showing it, and the check resumes after the unlock.
+    private async Task StartAsync()
+    {
+        if (!await Access.EnsureUnlockedAsync()) return;
+        await Link.StartLinkAsync();
+    }
+
+    private async Task CancelLinkAsync()
+    {
+        if (!await Access.EnsureUnlockedAsync()) return;
+        await Link.CancelLinkAsync();
+    }
+
     private Task DismissAsync()
     {
         Link.DismissProblem();
@@ -243,6 +280,7 @@
     // One question, in plain words. Nothing else happens until it is answered.
     private async Task UnlinkAsync()
     {
+        if (!await Access.EnsureUnlockedAsync()) return;
         var confirmed = await DialogService.ShowMessageBoxAsync(
             L["TuvimaIdCard_UnlinkTitle"].Value,
             L["TuvimaIdCard_UnlinkMessage"].Value,
@@ -255,6 +293,7 @@
 
     public void Dispose()
     {
+        _disposed = true;
         if (!_subscribed) return;
         Link.Changed -= OnChanged;
         DeviceContext.OnChanged -= OnChanged;

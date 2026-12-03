@@ -29,6 +29,7 @@ public sealed class AccountSecurityRenderTests : AsyncBunitContext
         Services.AddSingleton<IReadOnlyList<RegisteredExternalAuthProvider>>([]);
         Services.AddScoped<MediaEngine.Web.Services.Theming.DeviceContextService>();
         Services.AddScoped<MediaEngine.Web.Services.Settings.TuvimaIdLinkState>();
+        Services.AddScoped<MediaEngine.Web.Services.Integration.IAdministratorSurfaceAccessService, MediaEngine.Web.Services.Integration.AdministratorSurfaceAccessService>();
         Render<AppPopoverHost>();
     }
 

@@ -38,6 +38,10 @@
     {
         <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-check-unreachable>@L["TuvimaIdCard_CheckUnreachable"]</AppAlert>
     }
+    @if (State.CheckEngineFailed)
+    {
+        <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-check-engine-failed>@L["TuvimaIdCard_CheckEngineFailed"]</AppAlert>
+    }
 </section>
 
 @code {

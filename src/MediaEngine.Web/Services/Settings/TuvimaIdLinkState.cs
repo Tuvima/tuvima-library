@@ -8,8 +8,11 @@ public enum TuvimaIdLinkProblem
 {
     None,
 
-    /// <summary>Linking could not start because Tuvima ID could not be reached.</summary>
+    /// <summary>The Engine reported that Tuvima ID could not be reached.</summary>
     Unreachable,
+
+    /// <summary>Library's own Engine did not answer, so nothing is known about Tuvima ID (a different thing from <see cref="Unreachable"/>).</summary>
+    EngineFailed,
 
     /// <summary>The server's name could not be used.</summary>
     BadName,
@@ -40,16 +43,28 @@ public enum TuvimaIdLinkProblem
 /// The Tuvima ID card's state for the signed-in session (spec tuvima-id-sign-in, ID-WP3): the link as the Engine reports it, and the
 /// linking in progress (the code to approve, and the check that runs while the owner approves it on Tuvima ID). Kept for the session so
 /// leaving Settings and coming back does not lose a code that is still waiting. It never holds the server's key, a token or its hidden
-/// Tuvima address: the Engine does not send them.
+/// Tuvima address: the Engine does not send them. Every Engine route behind it needs the settings PIN unlocked where one is set, so nothing
+/// is asked while it is locked, and the check that waits for the owner's approval pauses (and keeps the code) until it is unlocked again.
+/// When the signed-in person changes, everything here is reset so the next administrator never sees the previous code.
 /// </summary>
 public sealed class TuvimaIdLinkState : IDisposable
 {
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(5);
 
     private readonly IEngineApiClient _api;
+    private readonly DashboardSessionAccessor _session;
     private CancellationTokenSource? _polling;
+    private (Guid? Account, Guid? Profile, Guid? Session, bool Administrator) _identity;
+    private int _generation;
+    private bool _pauseAnnounced;
 
-    public TuvimaIdLinkState(IEngineApiClient api) => _api = api;
+    public TuvimaIdLinkState(IEngineApiClient api, DashboardSessionAccessor session)
+    {
+        _api = api;
+        _session = session;
+        _identity = IdentityNow();
+        _session.OnAuthorityChanged += OnAuthorityChanged;
+    }
 
     /// <summary>Raised whenever anything changes, so the card draws again.</summary>
     public event Action? Changed;
@@ -60,8 +75,22 @@ public sealed class TuvimaIdLinkState : IDisposable
     /// <summary>True until the first read of the link has come back.</summary>
     public bool Loading { get; private set; } = true;
 
-    /// <summary>True when the link could not be read at all (the Engine did not answer).</summary>
+    /// <summary>True when the last read of the link failed (the Engine did not answer): the card says so rather than showing what it knew before.</summary>
     public bool StatusUnreadable { get; private set; }
+
+    /// <summary>
+    /// True when the signed-in person is acting as a server administrator with the settings PIN unlocked where one is set: the condition for
+    /// every Tuvima ID route on the Engine. Nothing is asked of the Engine while this is false.
+    /// </summary>
+    public bool IsUnlocked =>
+        _session.Authority is { EffectiveAdministrator: true, AdministratorSurfaceUnlocked: true } authority
+        && (authority.AdministratorUnlockExpiresAt is null || authority.AdministratorUnlockExpiresAt > DateTimeOffset.UtcNow);
+
+    /// <summary>True when a read of the link was held back (locked, or the person changed) and should be made as soon as it is unlocked.</summary>
+    public bool LoadPending { get; private set; } = true;
+
+    /// <summary>True while a code is waiting for approval but settings are locked: the check is paused and the code kept.</summary>
+    public bool Paused => WaitingForApproval && !IsUnlocked;
 
     /// <summary>The link as the Engine reports it, or null before the first read (or when it could not be read).</summary>
     public TuvimaIdStatusResponse? Status { get; private set; }
@@ -81,8 +110,11 @@ public sealed class TuvimaIdLinkState : IDisposable
     /// <summary>When the code runs out.</summary>
     public DateTimeOffset? CodeExpiresAt { get; private set; }
 
-    /// <summary>True while Tuvima ID could not be reached during the check; the check keeps trying while the code lasts.</summary>
+    /// <summary>True while the Engine reported Tuvima ID as unreachable during the check; the check keeps trying while the code lasts.</summary>
     public bool CheckUnreachable { get; private set; }
+
+    /// <summary>True while Library's own Engine did not answer the check; the check keeps trying while the code lasts.</summary>
+    public bool CheckEngineFailed { get; private set; }
 
     public TuvimaIdLinkProblem Problem { get; private set; }
 
@@ -104,20 +136,28 @@ public sealed class TuvimaIdLinkState : IDisposable
     /// <summary>The Engine's own plain sentence for why Unlink changed nothing, or null when it sent none.</summary>
     public string? UnlinkMessage { get; private set; }
 
+    /// <summary>True when the last Unlink failed because the Engine did not answer at all.</summary>
+    public bool UnlinkEngineFailed { get; private set; }
+
     /// <summary>The running check, so a test can wait for it to end.</summary>
     public Task PollingTask { get; private set; } = Task.CompletedTask;
 
-    /// <summary>Reads the link. Quiet after the first time: the card keeps what it shows until the answer arrives.</summary>
+    /// <summary>Reads the link. Quiet after the first time: the card keeps what it shows until the answer arrives. Does nothing while locked; <see cref="LoadPending"/> says a read is owed.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        TuvimaIdStatusResponse? status;
-        try
+        if (!IsUnlocked)
         {
-            status = await _api.GetTuvimaIdStatusAsync(ct);
+            LoadPending = true;
+            Raise();
+            return;
         }
-        catch (OperationCanceledException)
+
+        LoadPending = false;
+        var generation = _generation;
+        var status = await _api.GetTuvimaIdStatusAsync(ct);
+        if (generation != _generation)
         {
-            // The page was left while reading; whoever left it needs nothing drawn.
+            // The signed-in person changed while reading; the answer belongs to someone else.
             return;
         }
 
@@ -134,7 +174,7 @@ public sealed class TuvimaIdLinkState : IDisposable
     /// <summary>Starts linking: asks the Engine for a code and, when it has one, starts the check that waits for the owner's approval.</summary>
     public async Task StartLinkAsync()
     {
-        if (Starting || WaitingForApproval)
+        if (Starting || WaitingForApproval || !IsUnlocked)
         {
             return;
         }
@@ -142,10 +182,10 @@ public sealed class TuvimaIdLinkState : IDisposable
         StopPolling();
         Starting = true;
         ClearProblem();
-        UnlinkFailed = false;
-        UnlinkMessage = null;
+        ClearUnlinkFailure();
         Raise();
 
+        var generation = _generation;
         TuvimaIdStartLinkResponse? answer;
         try
         {
@@ -153,7 +193,15 @@ public sealed class TuvimaIdLinkState : IDisposable
         }
         finally
         {
-            Starting = false;
+            if (generation == _generation)
+            {
+                Starting = false;
+            }
+        }
+
+        if (generation != _generation)
+        {
+            return;
         }
 
         switch (answer?.Outcome)
@@ -164,6 +212,7 @@ public sealed class TuvimaIdLinkState : IDisposable
                 CodeExpiresAt = answer.ExpiresAt;
                 WaitingForApproval = true;
                 CheckUnreachable = false;
+                CheckEngineFailed = false;
                 Raise();
                 BeginPolling(answer.IntervalSeconds, answer.ExpiresAt);
                 return;
@@ -175,7 +224,8 @@ public sealed class TuvimaIdLinkState : IDisposable
                 Problem = TuvimaIdLinkProblem.BadName;
                 break;
             default:
-                Problem = TuvimaIdLinkProblem.Unreachable;
+                // No answer at all is Library's own Engine failing; an answer that says unreachable (or one this Dashboard cannot use) is Tuvima ID.
+                Problem = answer is null ? TuvimaIdLinkProblem.EngineFailed : TuvimaIdLinkProblem.Unreachable;
                 break;
         }
 
@@ -200,11 +250,16 @@ public sealed class TuvimaIdLinkState : IDisposable
             return false;
         }
 
+        if (!IsUnlocked)
+        {
+            return false;
+        }
+
         Unlinking = true;
-        UnlinkFailed = false;
-        UnlinkMessage = null;
+        ClearUnlinkFailure();
         Raise();
 
+        var generation = _generation;
         TuvimaIdUnlinkResponse? answer;
         try
         {
@@ -212,7 +267,15 @@ public sealed class TuvimaIdLinkState : IDisposable
         }
         finally
         {
-            Unlinking = false;
+            if (generation == _generation)
+            {
+                Unlinking = false;
+            }
+        }
+
+        if (generation != _generation)
+        {
+            return false;
         }
 
         if (answer?.Outcome is TuvimaIdUnlinkOutcomes.Unlinked or TuvimaIdUnlinkOutcomes.NotLinked)
@@ -223,6 +286,7 @@ public sealed class TuvimaIdLinkState : IDisposable
         }
 
         UnlinkFailed = true;
+        UnlinkEngineFailed = answer is null;
         UnlinkMessage = string.IsNullOrWhiteSpace(answer?.Message) ? null : answer.Message;
         Raise();
         return false;
@@ -235,7 +299,47 @@ public sealed class TuvimaIdLinkState : IDisposable
         Raise();
     }
 
-    public void Dispose() => StopPolling();
+    public void Dispose()
+    {
+        _session.OnAuthorityChanged -= OnAuthorityChanged;
+        StopPolling();
+    }
+
+    private (Guid? Account, Guid? Profile, Guid? Session, bool Administrator) IdentityNow() =>
+        (_session.AccountId, _session.ActiveProfileId, _session.SessionId, _session.Authority?.EffectiveAdministrator == true);
+
+    // Locking or unlocking settings is also an authority change: it only redraws (and the check pauses or resumes). Only a different
+    // signed-in person, or losing administration, wipes what this holds.
+    private void OnAuthorityChanged()
+    {
+        var identity = IdentityNow();
+        if (identity == _identity)
+        {
+            Raise();
+            return;
+        }
+
+        _identity = identity;
+        _generation++;
+        StopPolling();
+        ResetCode();
+        ClearProblem();
+        ClearUnlinkFailure();
+        Status = null;
+        StatusUnreadable = false;
+        Loading = true;
+        LoadPending = true;
+        Starting = false;
+        Unlinking = false;
+        Raise();
+    }
+
+    private void ClearUnlinkFailure()
+    {
+        UnlinkFailed = false;
+        UnlinkEngineFailed = false;
+        UnlinkMessage = null;
+    }
 
     private void BeginPolling(int? engineIntervalSeconds, DateTimeOffset? expiresAt)
     {
@@ -259,16 +363,23 @@ public sealed class TuvimaIdLinkState : IDisposable
                 return;
             }
 
-            TuvimaIdLinkPollResponse? answer;
-            try
+            if (!IsUnlocked)
             {
-                answer = await _api.CheckTuvimaIdLinkAsync(ct);
+                // Settings were locked while the owner approves: the Engine finishes the link only inside the check, so wait for the unlock
+                // and keep the code. The card says it is paused.
+                if (!_pauseAnnounced)
+                {
+                    _pauseAnnounced = true;
+                    Raise();
+                }
+
+                continue;
             }
-            catch (OperationCanceledException)
-            {
-                // Cancelled while asking; see above.
-                return;
-            }
+
+            _pauseAnnounced = false;
+
+            // The client reports a cancelled or failed call as no answer rather than throwing.
+            var answer = await _api.CheckTuvimaIdLinkAsync(ct);
 
             if (ct.IsCancellationRequested)
             {
@@ -277,6 +388,12 @@ public sealed class TuvimaIdLinkState : IDisposable
 
             if (answer is null)
             {
+                if (!IsUnlocked)
+                {
+                    // Locked while asking: the refusal is not a failure, and the code is still good.
+                    continue;
+                }
+
                 // The Engine did not answer; the code may still be good, so keep trying until it runs out.
                 if (expiresAt is { } end && DateTimeOffset.UtcNow >= end)
                 {
@@ -284,10 +401,12 @@ public sealed class TuvimaIdLinkState : IDisposable
                     return;
                 }
 
-                CheckUnreachable = true;
+                CheckEngineFailed = true;
                 Raise();
                 continue;
             }
+
+            CheckEngineFailed = false;
 
             switch (answer.Outcome)
             {
@@ -348,6 +467,8 @@ public sealed class TuvimaIdLinkState : IDisposable
         VerificationAddress = null;
         CodeExpiresAt = null;
         CheckUnreachable = false;
+        CheckEngineFailed = false;
+        _pauseAnnounced = false;
     }
 
     private void ClearProblem()
