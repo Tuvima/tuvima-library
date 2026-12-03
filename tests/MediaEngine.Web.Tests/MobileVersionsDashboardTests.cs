@@ -256,7 +256,7 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
     [Theory]
     [InlineData(MobileVersionWire.StateReady, MobileVersionWire.QueueReady, 966_367_641L, 0, "Ready · 0.9 GB")]
     [InlineData(MobileVersionWire.StatePreparing, MobileVersionWire.QueuePreparing, 0L, 35, "Preparing · 35%")]
-    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueQueuedForTonight, 0L, 0, "Queued")]
+    [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueQueuedForTonight, 0L, 0, "Waiting for tonight")]
     [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueNotEnoughSpace, 0L, 0, "Not enough space")]
     [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueCheckingComputer, 0L, 0, "Checking this computer")]
     [InlineData(MobileVersionWire.StateWaiting, MobileVersionWire.QueueTryingAgain, 0L, 0, "Trying again")]
