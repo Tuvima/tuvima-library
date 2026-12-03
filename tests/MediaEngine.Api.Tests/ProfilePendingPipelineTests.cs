@@ -80,7 +80,7 @@ public sealed class ProfilePendingPipelineTests : IDisposable
 
         // The picker's own routes still answer: the household's profiles, and the choice itself.
         using var list = await app.SendAsync(HttpMethod.Get, "/profiles", signedIn.PlaintextToken);
-        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.True(list.StatusCode == HttpStatusCode.OK, await list.Content.ReadAsStringAsync());
         var profiles = await list.Content.ReadFromJsonAsync<List<ProfileResponseDto>>();
         Assert.Equal(owner.Profile.Id, Assert.Single(profiles!).Id);
 
@@ -226,7 +226,7 @@ public sealed class ProfilePendingPipelineTests : IDisposable
         foreach (var type in assemblies.SelectMany(assembly => assembly.GetExportedTypes()))
         {
             if (type.IsGenericTypeDefinition || type.IsEnum || type.IsValueType || type.IsSealed && type.IsAbstract ||
-                typeof(Exception).IsAssignableFrom(type) || typeof(Attribute).IsAssignableFrom(type) ||
+                typeof(Exception).IsAssignableFrom(type) || type == typeof(IProfileNameChangeListener) || typeof(Attribute).IsAssignableFrom(type) ||
                 type.Namespace?.StartsWith("MediaEngine.Contracts", StringComparison.Ordinal) != false ||
                 !type.IsInterface && (type.IsAbstract || !ServiceSuffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal))))
             {

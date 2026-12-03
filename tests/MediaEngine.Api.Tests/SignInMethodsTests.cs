@@ -110,7 +110,7 @@ public sealed class SignInMethodsTests
         using var document = JsonDocument.Parse(json);
         var names = document.RootElement.EnumerateObject().Select(property => property.Name).Order().ToArray();
 
-        Assert.Equal(["external_providers", "invitation_code", "passkey", "password"], names);
+        Assert.Equal(["external_providers", "invitation_code", "passkey", "password", "tuvima_id"], names);
         Assert.DoesNotContain("@", json);
         Assert.DoesNotContain("email", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("profile", json, StringComparison.OrdinalIgnoreCase);
