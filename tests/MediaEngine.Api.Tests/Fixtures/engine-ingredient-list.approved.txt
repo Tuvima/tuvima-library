@@ -175,6 +175,7 @@ Singleton MediaEngine.Application.Backups.IBackupDestination -> MediaEngine.Appl
 Singleton MediaEngine.Application.Backups.IBackupHttp -> MediaEngine.Application.Backups.BackupHttp
 Singleton MediaEngine.Application.Backups.ICloudBackupSealer -> MediaEngine.Application.Backups.CloudBackupSealer
 Singleton MediaEngine.Application.Backups.IPendingRestoreImportService -> factory in the composition root
+Singleton MediaEngine.Application.Backups.RestoreImportGate -> MediaEngine.Application.Backups.RestoreImportGate
 Singleton MediaEngine.Application.BatchEdit.ILibraryBatchEditService -> MediaEngine.Application.BatchEdit.LibraryBatchEditService
 Singleton MediaEngine.Application.Canonical.CanonicalCandidateBuilder -> MediaEngine.Application.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Application.Collections.AlbumTrackManifestService -> MediaEngine.Application.Collections.AlbumTrackManifestService
@@ -847,6 +848,7 @@ Singleton MediaEngine.Domain.Contracts.IReconciliationService -> factory in Medi
 Singleton MediaEngine.Domain.Contracts.IRecurringTaskRecorder -> factory in MediaEngine.Api.DependencyInjection.TuvimaScheduledTaskServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IRecursiveFictionalEntityService -> MediaEngine.Providers.Services.RecursiveFictionalEntityService
 Singleton MediaEngine.Domain.Contracts.IRecursiveIdentityService -> MediaEngine.Providers.Services.RecursiveIdentityService
+Singleton MediaEngine.Domain.Contracts.IRestoreImportGate -> factory in MediaEngine.Application.DependencyInjection.TuvimaBackupsAreaServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IRetailCandidateRepository -> MediaEngine.Storage.RetailCandidateRepository
 Singleton MediaEngine.Domain.Contracts.IRetailMatchScoringService -> MediaEngine.Providers.Services.RetailMatchScoringService
 Singleton MediaEngine.Domain.Contracts.IReviewQueueRepository -> MediaEngine.Storage.ReviewQueueRepository
