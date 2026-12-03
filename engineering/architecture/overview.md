@@ -1,6 +1,6 @@
 # How Tuvima is built
 
-> **Status:** Current · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · [Decisions](decisions/README.md) · [Architecture summary (public, deeper)](../../docs/architecture/architecture-summary.md) · [Technical overview (public)](../../docs/architecture/technical-overview.md)
+> **Status:** Current · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · [Decisions](decisions/README.md) · [Architecture summary (public, deeper)](https://docs.tuvima.com/products/library/architecture/) · [Technical overview (public)](https://docs.tuvima.com/products/library/architecture/technical-overview/)
 
 Part 1 is plain language for planning. Part 2 lists the code patterns and paths that work packets refer to.
 
@@ -58,8 +58,8 @@ Tests: one `tests/MediaEngine.<X>.Tests` project per source project, plus `Perfo
 - **Personal activity:** `personal_activity` keeps its own snapshot of each watched, listened, read or My-list item (title, episode, year, a small cover in `personal_activity_artwork`), so history survives deleting the item; it is never pruned automatically and only a PIN-unlocked server administrator can delete it.
 - **Subtitle text index:** `SubtitleIndexHostedService` (`Application/Enrichment/`) runs `SubtitleIndexer` (`Providers/Services/`) in the background, off the ingestion path: stored `text_tracks` (any source) and embedded text streams become time-stamped lines (`SubtitleLineParser`), and `SubtitleNameMatcher` tags windows where Universe entities are named; storage is `SubtitleIndexRepository` (tables `subtitle_*`, `media_asset_chapters`; upgrade step 0024). Data only, no AI.
 - **Configuration:** `config/*.json` loaded by `ConfigurationDirectoryLoader`; provider behaviour is JSON-driven in `config/providers/`; secrets in gitignored `config/secrets/`.
-- **Where Engine logic lives (ADR 0017):** services belong to a named area of the Application module (51 areas, 1,037 files today). Four checks hold the shape: `ApplicationBoundaryGuardrailTests` (no web hosting, no shell), `ShellServicesShrinkGuardrailTests` and its allow-list (`shell-services-baseline.txt`), `ShellSeamsRatchetGuardrailTests`, and `AreaLinkRatchetTests` (126 pairs of areas link today, 245 files; a count only goes down). New Engine services start in an Application area, never in the shell.
-- **Guardrail tests:** 157 `*GuardrailTests.cs` suites (counted 2026-12-03) enforce architecture boundaries, data-store usage, route authorization, wire contracts, UI composition, CSS ownership and breakpoints.
+- **Where Engine logic lives (ADR 0017):** services belong to a named area of the Application module (51 areas, 1,051 files today). Four checks hold the shape: `ApplicationBoundaryGuardrailTests` (no web hosting, no shell), `ShellServicesShrinkGuardrailTests` and its allow-list (`shell-services-baseline.txt`), `ShellSeamsRatchetGuardrailTests`, and `AreaLinkRatchetTests` (126 pairs of areas link today, 245 files; a count only goes down). New Engine services start in an Application area, never in the shell.
+- **Guardrail tests:** 155 `*GuardrailTests.cs` suites (counted 2026-12-03) enforce architecture boundaries, data-store usage, route authorization, wire contracts, UI composition, CSS ownership and breakpoints.
 
 ### Build and run
 
