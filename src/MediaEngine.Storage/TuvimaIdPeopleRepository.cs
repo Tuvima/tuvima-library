@@ -25,24 +25,32 @@ public sealed class TuvimaIdPeopleRepository(IDatabaseConnection db) : ITuvimaId
          WHERE l.provider = @provider
         """;
 
-    public Task<TuvimaIdPersonEndResult> EndPersonAsync(string subject, DateTimeOffset at, CancellationToken ct = default)
+    public Task<TuvimaIdPersonEndResult> EndPersonAsync(string subject, string issuer, DateTimeOffset at, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
+        ArgumentException.ThrowIfNullOrWhiteSpace(issuer);
         return db.ExecuteWriteAsync((connection, transaction, token) =>
         {
             token.ThrowIfCancellationRequested();
             var login = connection.QueryFirstOrDefault<LoginRow>(new CommandDefinition(
-                "SELECT id AS Id, account_id AS AccountId FROM account_external_logins WHERE provider = @provider AND subject = @subject LIMIT 1;",
-                new { provider = TuvimaIdSignIn.Provider, subject }, transaction, cancellationToken: token));
+                "SELECT id AS Id, account_id AS AccountId FROM account_external_logins WHERE provider = @provider AND issuer = @issuer AND subject = @subject LIMIT 1;",
+                new { provider = TuvimaIdSignIn.Provider, issuer, subject }, transaction, cancellationToken: token));
             if (login is null)
             {
                 return new TuvimaIdPersonEndResult(false, 0);
             }
 
+            // A session records the provider that opened it, not the login. While the account still has another Tuvima ID login the sessions cannot be
+            // told apart, so none are ended (the other person's sign-in must not be cut); the last login to go takes them all.
+            var otherLogins = connection.ExecuteScalar<int>(new CommandDefinition(
+                "SELECT COUNT(*) FROM account_external_logins WHERE provider = @provider AND account_id = @accountId AND id <> @id;",
+                new { provider = TuvimaIdSignIn.Provider, accountId = login.AccountId, id = login.Id }, transaction, cancellationToken: token));
             var stamp = "external:" + TuvimaIdSignIn.Provider.ToLowerInvariant();
-            var sessions = connection.Query<Guid>(new CommandDefinition(
-                "SELECT id FROM auth_sessions WHERE account_id = @accountId AND revoked_at IS NULL AND security_stamp = @stamp;",
-                new { accountId = login.AccountId, stamp }, transaction, cancellationToken: token)).ToArray();
+            var sessions = otherLogins > 0
+                ? []
+                : connection.Query<Guid>(new CommandDefinition(
+                    "SELECT id FROM auth_sessions WHERE account_id = @accountId AND revoked_at IS NULL AND security_stamp = @stamp;",
+                    new { accountId = login.AccountId, stamp }, transaction, cancellationToken: token)).ToArray();
             if (sessions.Length > 0)
             {
                 connection.Execute(new CommandDefinition(
@@ -59,15 +67,16 @@ public sealed class TuvimaIdPeopleRepository(IDatabaseConnection db) : ITuvimaId
         }, ct);
     }
 
-    public Task<bool> MarkEmailCheckNeededAsync(string subject, DateTimeOffset at, CancellationToken ct = default)
+    public Task<bool> MarkEmailCheckNeededAsync(string subject, string issuer, DateTimeOffset at, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
+        ArgumentException.ThrowIfNullOrWhiteSpace(issuer);
         return db.ExecuteWriteAsync((connection, transaction, token) =>
         {
             token.ThrowIfCancellationRequested();
             var id = connection.QueryFirstOrDefault<Guid?>(new CommandDefinition(
-                "SELECT id FROM account_external_logins WHERE provider = @provider AND subject = @subject LIMIT 1;",
-                new { provider = TuvimaIdSignIn.Provider, subject }, transaction, cancellationToken: token));
+                "SELECT id FROM account_external_logins WHERE provider = @provider AND issuer = @issuer AND subject = @subject LIMIT 1;",
+                new { provider = TuvimaIdSignIn.Provider, issuer, subject }, transaction, cancellationToken: token));
             if (id is null)
             {
                 return false;
@@ -119,6 +128,15 @@ public sealed class TuvimaIdPeopleRepository(IDatabaseConnection db) : ITuvimaId
                 ON CONFLICT(external_login_id) DO UPDATE SET lapse_notice_shown_at = COALESCE(tuvima_id_person_state.lapse_notice_shown_at, excluded.lapse_notice_shown_at);
                 """,
                 new { at = Text(at), provider = TuvimaIdSignIn.Provider, accountId }, transaction, cancellationToken: token));
+        }, ct);
+
+    public Task ClearLapseNoticesAsync(CancellationToken ct = default) =>
+        db.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            connection.Execute(new CommandDefinition(
+                "UPDATE tuvima_id_person_state SET lapse_notice_shown_at = NULL WHERE lapse_notice_shown_at IS NOT NULL;",
+                transaction: transaction, cancellationToken: token));
         }, ct);
 
     private static TuvimaIdLinkedPerson Map(PersonRow row) =>

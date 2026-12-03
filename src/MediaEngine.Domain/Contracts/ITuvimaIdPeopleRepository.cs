@@ -28,12 +28,14 @@ public interface ITuvimaIdPeopleRepository
 {
     /// <summary>
     /// The person removed this server, or closed their Tuvima ID account: ends the sessions that came from their Tuvima ID sign-in and removes
-    /// that external login. The account, its profiles and its data stay. <paramref name="subject"/> is the person's identifier for this server.
+    /// that external login. The account, its profiles and its data stay. <paramref name="subject"/> is the person's identifier for this server, and
+    /// is only ever looked up under <paramref name="issuer"/> (the address of the Tuvima ID the login was made with). A session carries no mark of which
+    /// login opened it, so sessions end only when this was the account's last Tuvima ID login; while the account has another, its sessions are left alone.
     /// </summary>
-    Task<TuvimaIdPersonEndResult> EndPersonAsync(string subject, DateTimeOffset at, CancellationToken ct = default);
+    Task<TuvimaIdPersonEndResult> EndPersonAsync(string subject, string issuer, DateTimeOffset at, CancellationToken ct = default);
 
     /// <summary>Tuvima ID said the verified email changed: the email link of that login is not trusted until it is checked again. False when no such login exists.</summary>
-    Task<bool> MarkEmailCheckNeededAsync(string subject, DateTimeOffset at, CancellationToken ct = default);
+    Task<bool> MarkEmailCheckNeededAsync(string subject, string issuer, DateTimeOffset at, CancellationToken ct = default);
 
     /// <summary>The login was checked again (or confirmed locally): the email link is trusted once more.</summary>
     Task ClearEmailCheckNeededAsync(Guid externalLoginId, CancellationToken ct = default);
@@ -46,4 +48,7 @@ public interface ITuvimaIdPeopleRepository
 
     /// <summary>Notes that the person was told once about the plan ending or pausing.</summary>
     Task MarkLapseNoticeShownAsync(Guid accountId, DateTimeOffset at, CancellationToken ct = default);
+
+    /// <summary>The plan is active again: forgets who was told, so the next lapse is told once more.</summary>
+    Task ClearLapseNoticesAsync(CancellationToken ct = default);
 }

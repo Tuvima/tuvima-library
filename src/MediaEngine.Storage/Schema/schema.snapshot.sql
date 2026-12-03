@@ -3002,7 +3002,8 @@ CREATE TABLE tuvima_id_sync (
     plan_proof_keys_fetched_at TEXT,
     plan_checked_at            TEXT,
     plan_refresh_requested     INTEGER NOT NULL DEFAULT 0,
-    plan_proof_rejected_at     TEXT
+    plan_proof_rejected_at     TEXT,
+    latest_time_seen_at        TEXT
 );
 
 CREATE TABLE tv_episode_credits (

@@ -171,7 +171,7 @@ public sealed class TuvimaIdSyncScheduleTests
     }
 
     [Fact]
-    public async Task WhenTuvimaIdCannotBeReached_ItIsTriedAgainNoSoonerThanFiveMinutes_WithAGrowingWait_AndNeverATightLoop()
+    public async Task WhenTuvimaIdCannotBeReached_ItIsTriedAgainAfterOneThenTwoThenFiveMinutes_AndNeverMoreThanOnceAMinute()
     {
         using var world = new TuvimaIdWorld();
         await world.LinkWithSignedProofsAsync();
@@ -182,7 +182,7 @@ public sealed class TuvimaIdSyncScheduleTests
             throw new HttpRequestException("down");
         };
 
-        // Attempt 1 is when the feed first comes due; each later attempt waits 5, 10, then 15 minutes (the longest): at minutes 5, 15, 30, 45 after it.
+        // Attempt 1 is when the feed first comes due; each later attempt waits 1, 2, then 5 minutes (the longest): at minutes 1, 3, 8, 13 after it.
         world.Clock.Advance(TimeSpan.FromMinutes(16));
         await world.Sync.RunDueWorkAsync();
         var afterFirst = attempts;
@@ -199,7 +199,7 @@ public sealed class TuvimaIdSyncScheduleTests
         }
 
         Assert.Equal(1, afterFirst);
-        Assert.Equal([5, 15, 30, 45], gaps.Take(4).ToArray());
+        Assert.Equal([1, 3, 8, 13], gaps.Take(4).ToArray());
         Assert.True(world.Sync.Health.Unreachable);
         Assert.True(world.Sync.Health.FailedAttempts >= 3);
     }
@@ -221,6 +221,40 @@ public sealed class TuvimaIdSyncScheduleTests
         Assert.True(run.ChangesPolled);
         Assert.False(world.Sync.Health.Unreachable);
         Assert.Equal(0, world.Sync.Health.FailedAttempts);
+    }
+
+    [Fact]
+    public async Task AClockMovedBackwards_DoesNotStopTheFeedOrTheDailyProofFromComingDue()
+    {
+        using var world = new TuvimaIdWorld();
+        await world.LinkWithSignedProofsAsync();
+        var feedBefore = Count(world, ChangesPath);
+        var proofBefore = Count(world, ProofPath);
+
+        // A day and a half back from the last look: neither the 15-minute feed nor the daily proof would ever come due by "now minus then" alone.
+        world.Clock.Advance(TimeSpan.FromHours(-36));
+        await world.Sync.RunDueWorkAsync();
+
+        Assert.Equal(feedBefore + 1, Count(world, ChangesPath));
+        Assert.Equal(proofBefore + 1, Count(world, ProofPath));
+    }
+
+    [Fact]
+    public async Task AFailureWaitSetBeforeTheClockWasMovedBack_IsNotHeldForHours()
+    {
+        using var world = new TuvimaIdWorld();
+        await world.LinkWithSignedProofsAsync();
+        world.Network.Intercept = _ => throw new HttpRequestException("down");
+        world.Clock.Advance(TimeSpan.FromMinutes(16));
+        await world.Sync.RunDueWorkAsync();
+        Assert.True(world.Sync.Health.Unreachable);
+
+        world.Network.Intercept = null;
+        world.Clock.Advance(TimeSpan.FromHours(-5));
+        var run = await world.Sync.RunDueWorkAsync();
+
+        Assert.True(run.ChangesPolled);
+        Assert.False(world.Sync.Health.Unreachable);
     }
 
     [Fact]

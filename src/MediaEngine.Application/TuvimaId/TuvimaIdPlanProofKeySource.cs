@@ -45,7 +45,7 @@ public sealed class TuvimaIdPlanProofKeySource(
     public async Task<TuvimaIdPlanProofKeyFetch> FetchAsync(CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
-        if (_lastFetchAt is { } last && now - last < MinimumGap)
+        if (_lastFetchAt is { } last && now >= last && now - last < MinimumGap)
         {
             return new TuvimaIdPlanProofKeyFetch(null, TuvimaIdPlanProofKeyFetchFailure.TooSoon);
         }
