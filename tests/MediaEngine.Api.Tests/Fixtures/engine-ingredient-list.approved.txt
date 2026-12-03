@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1335 registrations
+# 1337 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -174,6 +174,7 @@ Singleton MediaEngine.Application.Backups.DatabaseBackupService -> factory in th
 Singleton MediaEngine.Application.Backups.IBackupDestination -> MediaEngine.Application.Backups.LocalFolderBackupDestination
 Singleton MediaEngine.Application.Backups.IBackupHttp -> MediaEngine.Application.Backups.BackupHttp
 Singleton MediaEngine.Application.Backups.IPendingRestoreImportService -> factory in the composition root
+Singleton MediaEngine.Application.Backups.RestoreImportGate -> MediaEngine.Application.Backups.RestoreImportGate
 Singleton MediaEngine.Application.BatchEdit.ILibraryBatchEditService -> MediaEngine.Application.BatchEdit.LibraryBatchEditService
 Singleton MediaEngine.Application.Canonical.CanonicalCandidateBuilder -> MediaEngine.Application.Canonical.CanonicalCandidateBuilder
 Singleton MediaEngine.Application.Collections.AlbumTrackManifestService -> MediaEngine.Application.Collections.AlbumTrackManifestService
@@ -843,6 +844,7 @@ Singleton MediaEngine.Domain.Contracts.IReconciliationService -> factory in Medi
 Singleton MediaEngine.Domain.Contracts.IRecurringTaskRecorder -> factory in MediaEngine.Api.DependencyInjection.TuvimaScheduledTaskServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IRecursiveFictionalEntityService -> MediaEngine.Providers.Services.RecursiveFictionalEntityService
 Singleton MediaEngine.Domain.Contracts.IRecursiveIdentityService -> MediaEngine.Providers.Services.RecursiveIdentityService
+Singleton MediaEngine.Domain.Contracts.IRestoreImportGate -> factory in MediaEngine.Application.DependencyInjection.TuvimaBackupsAreaServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IRetailCandidateRepository -> MediaEngine.Storage.RetailCandidateRepository
 Singleton MediaEngine.Domain.Contracts.IRetailMatchScoringService -> MediaEngine.Providers.Services.RetailMatchScoringService
 Singleton MediaEngine.Domain.Contracts.IReviewQueueRepository -> MediaEngine.Storage.ReviewQueueRepository

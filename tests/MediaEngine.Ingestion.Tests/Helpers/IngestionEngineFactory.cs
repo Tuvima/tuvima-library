@@ -83,7 +83,8 @@ internal static class IngestionEngineFactory
         UnmatchedFileMarker? unmatchedMarker = null,
         IItemExtrasScanner? extrasScanner = null,
         IIdentificationSourceGate? identificationGate = null,
-        IVideoVersionFileObserver? videoVersionObserver = null)
+        IVideoVersionFileObserver? videoVersionObserver = null,
+        IRestoreImportGate? restoreImportGate = null)
     {
         var emptyStore = EmptyDataStore.Connection;
         var monitor = optionsMonitor ?? new OptionsMonitorStub<IngestionOptions>(options.Value);
@@ -174,7 +175,8 @@ internal static class IngestionEngineFactory
             scanner,
             eventIntake,
             pipeline,
-            rereader);
+            rereader,
+            restoreImportGate ?? new NoRestoreWaiting());
         Parts.Add(engine, new EngineParts(lifetime, ops, folders, scanner, eventIntake, pipeline, stages, lockProbe, state, fileMaintenance));
         return engine;
     }

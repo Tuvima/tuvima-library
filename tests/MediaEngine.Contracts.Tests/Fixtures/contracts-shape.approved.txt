@@ -12179,6 +12179,7 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupBackupInspectionDto
   ConfigurationFiles: System.Int32 | nullability=not-null | accessors=get,init
   Warning: System.String | nullability=not-null | accessors=get,init
   Contents: MediaEngine.Contracts.System.BackupContentsDto | nullability=nullable | accessors=get,init
+  MissingFolders: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderDto> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupBeginRefusalDto
   Reason: System.String | nullability=not-null | accessors=get,init
@@ -12238,6 +12239,8 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupRestoreConfirmation
   Scheduled: System.Boolean | nullability=not-null | accessors=get,init
   RestartRequired: System.Boolean | nullability=not-null | accessors=get,init
   Message: System.String | nullability=not-null | accessors=get,init
+  FoldersToScan: System.Int32 | nullability=not-null | accessors=get,init
+  FoldersOffline: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupServerIdentityDto
   ServerName: System.String | nullability=not-null | accessors=get,init
@@ -12357,6 +12360,7 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.BackupStateDto
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ConfirmSetupRestoreRequest
   KeysPin: System.String | nullability=nullable | accessors=get,init
+  FolderMoves: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderMoveDto> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.CreateBackupRequest
   KeysPin: System.String | nullability=nullable | accessors=get,init
@@ -12377,6 +12381,9 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.LatestRestoreDto
   Attached: System.Int32 | nullability=not-null | accessors=get,init
   Yielded: System.Int32 | nullability=not-null | accessors=get,init
   Purged: System.Int32 | nullability=not-null | accessors=get,init
+  RebuildingFromFolders: System.Boolean | nullability=not-null | accessors=get,init
+  FoldersScanning: System.Int32 | nullability=not-null | accessors=get,init
+  FoldersOffline: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.LogExportLevels
 
@@ -12409,6 +12416,14 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.LogRetentionStatusDto
   LogFileCount: System.Int32 | nullability=not-null | accessors=get,init
   LogTotalBytes: System.Int64 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.System.MediaEngine.Contracts.System.RestoreFolderDto
+  Path: System.String | nullability=not-null | accessors=get,init
+  LibraryName: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.System.MediaEngine.Contracts.System.RestoreFolderMoveDto
+  OldPath: System.String | nullability=not-null | accessors=get,init
+  NewPath: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.RestoreValidationResultDto
   Valid: System.Boolean | nullability=not-null | accessors=get,init
   FileName: System.String | nullability=not-null | accessors=get,init
@@ -12419,6 +12434,7 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.RestoreValidationResul
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ScheduleRestoreRequest
   FileName: System.String | nullability=not-null | accessors=get,init
   KeysPin: System.String | nullability=nullable | accessors=get,init
+  FolderMoves: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderMoveDto> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ScheduleRestoreResultDto
   Scheduled: System.Boolean | nullability=not-null | accessors=get,init
@@ -12426,6 +12442,9 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.ScheduleRestoreResultD
   Message: System.String | nullability=not-null | accessors=get,init
   KeysStatus: System.String | nullability=nullable | accessors=get,init
   RestoredKeys: System.Collections.Generic.IReadOnlyList<System.String> | nullability=nullable | accessors=get,init
+  FoldersToScan: System.Int32 | nullability=not-null | accessors=get,init
+  FoldersOffline: System.Int32 | nullability=not-null | accessors=get,init
+  FoldersRepointed: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ScheduledTaskDto
   Key: System.String | nullability=not-null | accessors=get,set
