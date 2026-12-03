@@ -108,6 +108,90 @@ public sealed class MediaOperationRecoveryHostedServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Startup_HandsBackATaskTheDeadEngineHeldEvenThoughItsHeartbeatIsFreshAndItsLeaseValid()
+    {
+        var task = await EnsureQueuedAsync();
+        await _operations.LeaseNextAsync("scrub-worker-of-the-dead-engine", [], 1, TimeSpan.FromHours(2));
+        await _operations.HeartbeatAsync(task.Id, 40);
+        await Task.Delay(50);
+
+        var service = NewService(engineStartedAt: DateTimeOffset.UtcNow);
+        await service.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.True(await WaitForStatusAsync(task.Id, "interrupted", TimeSpan.FromSeconds(10)), "The dead Engine's task was not handed back.");
+            Assert.Null((await _operations.GetByIdAsync(task.Id))!.LeaseOwner);
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Startup_LeavesATaskAloneThatAWorkerClaimedAfterThisEngineStarted()
+    {
+        var task = await EnsureQueuedAsync();
+        await _operations.LeaseNextAsync("live-worker", [], 1, TimeSpan.FromHours(2));
+
+        var service = NewService(heartbeatGrace: TimeSpan.FromSeconds(30), engineStartedAt: DateTimeOffset.UtcNow.AddMinutes(-1));
+        await service.StartAsync(CancellationToken.None);
+        try
+        {
+            await Task.Delay(500);
+
+            var current = (await _operations.GetByIdAsync(task.Id))!;
+            Assert.Equal("leased", current.Status);
+            Assert.Equal("live-worker", current.LeaseOwner);
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData("Ready", "succeeded")]
+    [InlineData("QidNoMatch", "no_result")]
+    public async Task Startup_ResolvesAnInterruptedBridgeTaskWhoseIdentityJobAlreadyFinished(string jobState, string expectedStatus)
+    {
+        var entityId = Guid.NewGuid();
+        await new IdentityJobRepository(_database).CreateAsync(new IdentityJob
+        {
+            Id = Guid.NewGuid(),
+            EntityId = entityId,
+            EntityType = "MediaAsset",
+            MediaType = "Movies",
+            Pass = "Quick",
+            State = jobState,
+        });
+        var bridge = await _operations.EnsureAsync(new MediaOperation
+        {
+            OperationType = MediaOperationType.IdentityWikidataBridge,
+            OperationKind = MediaOperationKind.Identity,
+            EntityId = entityId,
+            EntityKind = "asset",
+            Status = MediaOperationStatus.Running,
+            Stage = MediaOperationStage.ProviderLookup,
+            QueueName = "identity",
+            IdempotencyKey = $"identity:{entityId}:wikidata_bridge:test",
+        });
+        await _operations.UpdateStageAsync(bridge.Id, MediaOperationStage.ProviderLookup, 40);
+        await Task.Delay(50);
+
+        var service = NewService(engineStartedAt: DateTimeOffset.UtcNow);
+        await service.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.True(await WaitForStatusAsync(bridge.Id, expectedStatus, TimeSpan.FromSeconds(10)), "The bridge task stayed stranded.");
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public void RescueInterval_IsAFewMinutes_AndLongerThanTheHeartbeatGrace()
     {
         Assert.InRange(MediaOperationRecoveryHostedService.RescueInterval, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(10));
@@ -117,9 +201,10 @@ public sealed class MediaOperationRecoveryHostedServiceTests : IDisposable
             "A task must have time to report in between two looks for lost tasks.");
     }
 
-    private MediaOperationRecoveryHostedService NewService(TimeSpan? heartbeatGrace = null) =>
+    private MediaOperationRecoveryHostedService NewService(TimeSpan? heartbeatGrace = null, DateTimeOffset? engineStartedAt = null) =>
         new(_operations, NullLogger<MediaOperationRecoveryHostedService>.Instance,
-            rescueInterval: TimeSpan.FromMilliseconds(100), heartbeatGrace: heartbeatGrace ?? TimeSpan.FromMilliseconds(400));
+            rescueInterval: TimeSpan.FromMilliseconds(100), heartbeatGrace: heartbeatGrace ?? TimeSpan.FromMilliseconds(400),
+            engineStartedAt: engineStartedAt);
 
     private Task<MediaOperation> EnsureQueuedAsync() => _operations.EnsureAsync(new MediaOperation
     {

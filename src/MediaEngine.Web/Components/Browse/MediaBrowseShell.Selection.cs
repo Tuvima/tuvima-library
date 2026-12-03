@@ -299,13 +299,17 @@ public partial class MediaBrowseShell
 
     private void OnEditorClosed(EditorClosedEventArgs closed)
     {
-        if (!_awaitingSingleEdit)
+        // A manual save that arrived from another window while the editor was open waits for it to close; the one reload also covers this
+        // list's own edit, so the list is never loaded twice.
+        var savedElsewhere = _reloadWhenEditorCloses;
+        _reloadWhenEditorCloses = false;
+        if (!_awaitingSingleEdit && !savedElsewhere)
         {
             return;
         }
 
         _awaitingSingleEdit = false;
-        if (closed.Changed && !closed.PageRefreshed)
+        if (savedElsewhere || (closed.Changed && !closed.PageRefreshed))
         {
             _ = InvokeAsync(ReloadAfterBulkSaveAsync);
         }

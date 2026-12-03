@@ -147,7 +147,7 @@ public sealed class EditorCurrentMatchIngestedItemTests : IDisposable
             (MetadataFieldConstants.Title, "Arrival"), (BridgeIdKeys.TmdbId, "329865"), (BridgeIdKeys.WikidataQid, "Q20814705"));
         Assert.Equal(EditorCurrentMatchStates.Matched, (await Service().ReadAsync(movie))!.State);
 
-        var removal = new EditSessionService([new MatchRemovalEditSessionChangeHandler(RemovalScopes())], NullLogger<EditSessionService>.Instance);
+        var removal = new EditSessionService([new MatchRemovalEditSessionChangeHandler(RemovalScopes())], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
         var saved = await removal.RunAsync(new EditSessionRequest
         {
             Changes = [new EditSessionChange { Id = "remove", Kind = EditSessionChangeKinds.MatchRemoval, EntityId = movie }],

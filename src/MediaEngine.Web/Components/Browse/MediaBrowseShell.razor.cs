@@ -93,6 +93,7 @@ public partial class MediaBrowseShell
         Nav.LocationChanged += OnLocationChanged;
         StateContainer.MediaAddedReceived += OnMediaAdded;
         Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
+        StateContainer.ManualMetadataSavedReceived += OnManualMetadataSaved;
         Playback.Changed += OnPlaybackChanged;
         Editor.Closed += OnEditorClosed;
     }
@@ -196,6 +197,7 @@ public partial class MediaBrowseShell
         Nav.LocationChanged -= OnLocationChanged;
         StateContainer.MediaAddedReceived -= OnMediaAdded;
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;
+        StateContainer.ManualMetadataSavedReceived -= OnManualMetadataSaved;
         Playback.Changed -= OnPlaybackChanged;
         Editor.Closed -= OnEditorClosed;
         _mediaAddedReloadCts?.Cancel();

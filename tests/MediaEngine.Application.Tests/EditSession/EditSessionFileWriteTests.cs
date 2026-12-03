@@ -108,6 +108,7 @@ public sealed class EditSessionFileWriteTests : IDisposable
         var service = new EditSessionService(
             [new DetailsEditSessionChangeHandler(_items, _activity)],
             NullLogger<EditSessionService>.Instance,
+            new SilentLiveUpdates(),
             failing);
 
         var result = await service.RunAsync(Request(writeIntoFiles: null, DetailsChange("c1", work)), NoRefusals);
@@ -117,7 +118,7 @@ public sealed class EditSessionFileWriteTests : IDisposable
     }
 
     private EditSessionService CreateService(params IEditSessionChangeHandler[] extra) =>
-        new([new DetailsEditSessionChangeHandler(_items, _activity), .. extra], NullLogger<EditSessionService>.Instance, _writes);
+        new([new DetailsEditSessionChangeHandler(_items, _activity), .. extra], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates(), _writes);
 
     private static EditSessionRequest Request(bool? writeIntoFiles, params EditSessionChange[] changes) =>
         Request(writeIntoFiles, changes[0], previewOnly: false, rest: changes[1..]);

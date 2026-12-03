@@ -491,7 +491,7 @@ public sealed class EditSessionMatchHandlerTests : IDisposable
             handlers.Add(extra);
         }
 
-        return new EditSessionService(handlers, _log);
+        return new EditSessionService(handlers, _log, new SilentLiveUpdates());
     }
 
     private readonly CapturingLogger _log = new();

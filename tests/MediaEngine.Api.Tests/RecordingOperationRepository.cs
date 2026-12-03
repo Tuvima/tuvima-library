@@ -209,6 +209,10 @@ internal sealed class RecordingOperationRepository(IMediaOperationRepository inn
 
     public Task<int> ReclaimStuckAsync(TimeSpan stuckThreshold, CancellationToken ct = default) => inner.ReclaimStuckAsync(stuckThreshold, ct);
 
+    public Task<int> ReclaimOrphanedByEarlierEngineAsync(DateTimeOffset engineStartedAt, CancellationToken ct = default) => inner.ReclaimOrphanedByEarlierEngineAsync(engineStartedAt, ct);
+
+    public Task<int> CloseBridgeOperationsOfFinishedJobsAsync(CancellationToken ct = default) => inner.CloseBridgeOperationsOfFinishedJobsAsync(ct);
+
     public Task<int> ReclaimLapsedLeasesAsync(TimeSpan heartbeatGrace, CancellationToken ct = default) => inner.ReclaimLapsedLeasesAsync(heartbeatGrace, ct);
 
     public Task<IReadOnlyDictionary<string, int>> GetSummaryAsync(CancellationToken ct = default) => inner.GetSummaryAsync(ct);

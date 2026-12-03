@@ -1,4 +1,6 @@
 using MediaEngine.Contracts.Editing;
+using MediaEngine.Contracts.Realtime;
+using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 
 namespace MediaEngine.Application.EditSession;
@@ -12,12 +14,16 @@ namespace MediaEngine.Application.EditSession;
 /// <item>File moves and renames run last, one at a time. A move on disk cannot be undone like a data change, so a failed move leaves the data
 /// saved and is reported by name.</item>
 /// </list>
+/// After a save, what was saved is announced once per item through the same message every other manual save sends
+/// ("MetadataHarvested" from "user_manual"), so other windows, webhooks and plugins hear about it. A check, a save that was put back and a
+/// message that cannot be sent change nothing about the save itself.
 /// Once writing starts the loop does not watch the request's cancellation token: a caller that gives up mid-save must not leave
 /// the library half changed.
 /// </summary>
 public sealed class EditSessionService(
     IEnumerable<IEditSessionChangeHandler> handlers,
     ILogger<EditSessionService> logger,
+    IEventPublisher publisher,
     IEditSessionFileWrites? fileWrites = null,
     IItemCanonicalRepository? items = null) : IEditSessionService
 {
@@ -54,7 +60,47 @@ public sealed class EditSessionService(
 
         var applied = await ApplyAsync(request.Changes, follows, ct).ConfigureAwait(false);
         await QueueFilesAsync(request, applied).ConfigureAwait(false);
+        await AnnounceAsync(request, applied).ConfigureAwait(false);
         return applied;
+    }
+
+    // One message per item whose change was really saved (a change that was put back, or never ran, is not saved). The message names the
+    // fields of a details change and the kind of every other change. A thing added to a Universe is the Universe's own, not a title's.
+    private async Task AnnounceAsync(EditSessionRequest request, EditSessionResult applied)
+    {
+        var saved = applied.Changes.Where(result => result.Status == EditSessionChangeStatuses.Ok).Select(result => result.Id).ToHashSet(StringComparer.Ordinal);
+        var fieldsByItem = new Dictionary<Guid, List<string>>();
+        foreach (var change in request.Changes.Where(change => saved.Contains(change.Id) && change.Kind != EditSessionChangeKinds.ThingAdd))
+        {
+            if (!fieldsByItem.TryGetValue(change.EntityId, out var fields))
+            {
+                fieldsByItem[change.EntityId] = fields = [];
+            }
+
+            foreach (var name in change.Kind == EditSessionChangeKinds.Details && change.Fields.Count > 0 ? change.Fields.Select(field => field.Key) : [change.Kind])
+            {
+                if (!fields.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    fields.Add(name);
+                }
+            }
+        }
+
+        foreach (var (itemId, fields) in fieldsByItem)
+        {
+            try
+            {
+                await publisher.PublishAsync(
+                    SignalREvents.MetadataHarvested,
+                    new MetadataHarvestedEvent(itemId, MetadataHarvestedEvent.ManualProviderName, fields),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // The save is already in the library; the others hear about it at their next load.
+                logger.LogWarning(ex, "Edit session saved item {EntityId} but could not announce it.", itemId);
+            }
+        }
     }
 
     // A video can be held by its file's id or by its own, and the handlers accept either, so a series change on one and a match move on the

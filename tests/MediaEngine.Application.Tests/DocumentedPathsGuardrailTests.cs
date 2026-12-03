@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace MediaEngine.Application.Tests;
@@ -119,7 +120,7 @@ public sealed class DocumentedPathsGuardrailTests
                     continue;
                 }
 
-                if (!File.Exists(Path.Combine(SourceTree.Root, path)) && !Directory.Exists(Path.Combine(SourceTree.Root, path)))
+                if (!ExistsInTheRepository(path))
                 {
                     missing.Add((document, path));
                 }
@@ -127,6 +128,56 @@ public sealed class DocumentedPathsGuardrailTests
         }
 
         return missing.Distinct().ToList();
+    }
+
+    // A path exists when the repository has it, not when this machine happens to: a folder the Engine creates at run time
+    // (config/.keys, for one) or any other git-ignored local file must not change the answer. Falls back to the disk
+    // only where git cannot answer (a source archive with no repository).
+    private static bool ExistsInTheRepository(string path)
+    {
+        var tracked = TrackedPaths.Value;
+        if (tracked is null)
+        {
+            return File.Exists(Path.Combine(SourceTree.Root, path)) || Directory.Exists(Path.Combine(SourceTree.Root, path));
+        }
+
+        return tracked.Contains(path) || tracked.GetViewBetween(path + "/", path + "/\uffff").Count > 0;
+    }
+
+    private static readonly Lazy<SortedSet<string>?> TrackedPaths = new(ReadTrackedPaths);
+
+    private static SortedSet<string>? ReadTrackedPaths()
+    {
+        try
+        {
+            var start = new ProcessStartInfo("git", "ls-files -z --cached --others --exclude-standard")
+            {
+                WorkingDirectory = SourceTree.Root,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            using var process = Process.Start(start);
+            if (process is null)
+            {
+                return null;
+            }
+
+            var output = process.StandardOutput.ReadToEnd();
+            process.StandardError.ReadToEnd();
+            if (!process.WaitForExit(30_000) || process.ExitCode != 0)
+            {
+                return null;
+            }
+
+            return new SortedSet<string>(
+                output.Split('\0', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // No git on this machine: the caller reads the disk instead.
+            return null;
+        }
     }
 
     private static List<(string Document, string Path, string Reason)> Allowlist() =>

@@ -59,7 +59,7 @@ public sealed partial class VideoSeriesFileMoveTests : IDisposable
         _world = new MoveFileWorld(_db, _root);
         _placement = PlacementOver(_world.Organizer);
         _handler = new VideoSeriesEditSessionChangeHandler(_series, _activity, _items, _placement, _world.Organizer);
-        _service = new EditSessionService([_handler, new FileMoveEditSessionChangeHandler(null!, null!)], NullLogger<EditSessionService>.Instance);
+        _service = new EditSessionService([_handler, new FileMoveEditSessionChangeHandler(null!, null!)], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
     }
 
     public void Dispose()
@@ -530,7 +530,7 @@ public sealed partial class VideoSeriesFileMoveTests : IDisposable
 
     private EditSessionService ServiceOver(IAutoOrganizeService organizer, IVideoSeriesRepository series) => new(
         [new VideoSeriesEditSessionChangeHandler(series, _activity, _items, PlacementOver(organizer), organizer), new FileMoveEditSessionChangeHandler(null!, null!)],
-        NullLogger<EditSessionService>.Instance);
+        NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
 
     private sealed record Video(Guid Work, Guid Parent, Guid Asset);
 

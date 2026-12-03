@@ -143,6 +143,24 @@ public partial class MediaBrowseShell
         _ = DebounceMediaAddedReloadAsync(string.Empty, _mediaAddedReloadCts.Token);
     }
 
+    // A manual save made in another window (a renamed title, a new cover): the same silent, debounced reload. Enrichment messages never come here.
+    // While an editor window is open the list behind it does not change; the reload waits for the window to close (OnEditorClosed).
+    private bool _reloadWhenEditorCloses;
+
+    private void OnManualMetadataSaved(MetadataHarvestedEvent ev)
+    {
+        if (Editor.IsOpen)
+        {
+            _reloadWhenEditorCloses = true;
+            return;
+        }
+
+        _mediaAddedReloadCts?.Cancel();
+        _mediaAddedReloadCts?.Dispose();
+        _mediaAddedReloadCts = new CancellationTokenSource();
+        _ = DebounceMediaAddedReloadAsync(string.Empty, _mediaAddedReloadCts.Token);
+    }
+
     private async Task DebounceMediaAddedReloadAsync(string latestTitle, CancellationToken token)
     {
         try
