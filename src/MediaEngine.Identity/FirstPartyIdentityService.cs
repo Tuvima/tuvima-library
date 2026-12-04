@@ -36,6 +36,8 @@ public sealed class FirstPartyIdentityService(
     private const int MaxFailedAttempts = ProfileSecretFormat.MaxFailedAttempts;
     private const int MinimumPasswordLength = 12;
     private const int MaximumPasswordLength = 128;
+    /// <summary>The refusal, in plain words, for switching to an administrator profile with no PIN from outside the home.</summary>
+    public const string AdministratorNeedsPinAwayMessage = "This administrator profile has no PIN, so it can only be used at home. Set a PIN on it first.";
     private const string PasswordRuleMessage = "Use at least 12 characters, and avoid common passwords or your sign-in name.";
     private const string CommonPasswordsResourceName = "MediaEngine.Identity.common-passwords.txt";
     private static readonly FrozenSet<string> CommonPasswords = LoadCommonPasswords();
@@ -43,7 +45,54 @@ public sealed class FirstPartyIdentityService(
     private static readonly TimeSpan RecoveryLifetime = TimeSpan.FromDays(365);
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> sessionIssueLocks = new();
     private readonly SemaphoreSlim bootstrapGate = new(1, 1);
+    // A made-up password the unknown-name path checks against, so it costs the same as a wrong password for a real name.
+    private readonly Lazy<AccountCredential> decoyCredential = new(() =>
+    {
+        var decoy = new AccountCredential { Id = Guid.Empty, AccountId = Guid.Empty, Kind = AccountCredentialKind.Password, SecurityStamp = "decoy", CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
+        decoy.SecretHash = accountPasswordHasher.HashPassword(decoy, $"tuvima:{decoy.Kind}:v1\n{RandomToken(24)}");
+        return decoy;
+    }, LazyThreadSafetyMode.ExecutionAndPublication);
     private readonly ConcurrentDictionary<Guid, (int Count, DateTimeOffset BlockedUntil)> homeSecondFactorFailures = new();
+
+    // Wrong tries for sign-in names that no enabled password account has, kept in memory only (a restart forgets them). They are
+    // paused exactly as a real account's are, so a "paused" reply cannot be used to find out which names exist.
+    private const string InvalidNameKey = "\0invalid-name";
+    private const int MaxTrackedUnknownNames = 10_000;
+    private readonly ConcurrentDictionary<string, (int Failures, DateTimeOffset PausedUntil)> unknownNameFailures = new(StringComparer.Ordinal);
+
+    private bool UnknownNameIsPaused(string nameKey, DateTimeOffset now) =>
+        unknownNameFailures.TryGetValue(nameKey, out var entry) && entry.PausedUntil > now;
+
+    /// <summary>Counts one wrong try for an unknown name; true when this try used up the allowance and paused the name.</summary>
+    private bool RecordUnknownNameFailure(string nameKey, DateTimeOffset now)
+    {
+        if (unknownNameFailures.Count >= MaxTrackedUnknownNames)
+        {
+            foreach (var expired in unknownNameFailures.Where(pair => pair.Value.PausedUntil <= now && pair.Value.Failures >= MaxFailedAttempts).Select(pair => pair.Key).ToArray())
+            {
+                unknownNameFailures.TryRemove(expired, out _);
+            }
+
+            if (unknownNameFailures.Count >= MaxTrackedUnknownNames && !unknownNameFailures.ContainsKey(nameKey))
+            {
+                // Full of live entries: a flood of made-up names is not remembered rather than growing without bound.
+                return false;
+            }
+        }
+
+        var paused = false;
+        unknownNameFailures.AddOrUpdate(
+            nameKey,
+            _ => (1, DateTimeOffset.MinValue),
+            (_, current) =>
+            {
+                // Like a real account, the count is not reset when a pause ends: the next wrong try pauses again.
+                var failures = current.Failures + 1;
+                paused = failures >= MaxFailedAttempts;
+                return (failures, paused ? now.Add(LockoutDuration) : DateTimeOffset.MinValue);
+            });
+        return paused;
+    }
 
     public Task<bool> IsAdministratorConfiguredAsync(CancellationToken ct = default) =>
         identities.IsAdministratorBootstrapCompletedAsync(ct);
@@ -174,10 +223,15 @@ public sealed class FirstPartyIdentityService(
     public async Task<AuthenticationAttemptResult> AuthenticatePasswordAsync(string signInName, string password, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote)
     {
         Account? account;
-        try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false); }
+        var nameKey = InvalidNameKey;
+        try
+        {
+            nameKey = SignInNameRules.Normalize(signInName);
+            account = await accounts.GetByNormalizedSignInNameAsync(nameKey, ct).ConfigureAwait(false);
+        }
         catch (ArgumentException) { account = null; }
         var credential = account is null ? null : await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false);
-        return await AuthenticateAccountAsync(account, credential, password, deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
+        return await AuthenticateAccountAsync(account, credential, nameKey, password, deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
     }
 
     public async Task<SessionIssueResult> CreateExternalSessionAsync(Guid accountId, string provider, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote)
@@ -831,6 +885,18 @@ public sealed class FirstPartyIdentityService(
         // Everyone, a server administrator included, switches only inside their own household (checked above by the data store).
         var target = await profiles.GetByIdAsync(targetProfileId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException($"Profile '{targetProfileId}' was not found.");
 
+        // Away from home (spec sign-in-without-email D5), an administrator's profile other than the person's own asks for its PIN: the
+        // password they signed in with proves who they are, not that they may act as someone else. An administrator profile with no PIN
+        // therefore stays at home until a PIN is set on it, instead of being open to anyone else in the household who signs in from outside.
+        // Where the request is comes from the caller (the Dashboard says it for every request); a caller that does not say counts as outside.
+        if (!ClientIngress.IsOnLocalNetwork(currentIngress)
+            && target.Id != current.Account.ProfileId
+            && await accounts.GetActiveProfileAccessAsync(current.Account.Id, target.Id, ct).ConfigureAwait(false) is { IsServerAdministrator: true } or { IsHouseholdAdministrator: true }
+            && !await HasProfilePinAsync(target.Id, ct).ConfigureAwait(false))
+        {
+            throw new UnauthorizedAccessException(AdministratorNeedsPinAwayMessage);
+        }
+
         // Same rule as profile sign-in: only sessions made from outside the home count toward, or are
         // blocked by, the PIN lockout. A session's issuing place is checked on every request by the Dashboard.
         await VerifyProfilePinAsync(target.Id, pin, true, ct).ConfigureAwait(false);
@@ -908,12 +974,27 @@ public sealed class FirstPartyIdentityService(
     public async Task<bool> ValidateServiceCredentialAsync(string plaintextToken, CancellationToken ct = default) =>
         !string.IsNullOrWhiteSpace(plaintextToken) && await identities.GetServiceCredentialByHashAsync(HashToken(plaintextToken), ct).ConfigureAwait(false) is not null;
 
-    private async Task<AuthenticationAttemptResult> AuthenticateAccountAsync(Account? account, AccountCredential? credential, string secret, string deviceId, string deviceName, string client, string ingress, CancellationToken ct)
+    private async Task<AuthenticationAttemptResult> AuthenticateAccountAsync(Account? account, AccountCredential? credential, string nameKey, string secret, string deviceId, string deviceName, string client, string ingress, CancellationToken ct)
     {
         var now = UtcNow;
         // With away-from-home access off, an outside attempt is turned away before the password is looked at, so it tells a guesser nothing.
         if (OutsideAccessIsOffFor(ingress)) { return new(false, false, OutsideSignInRefusedException.AccessOffMessage, null); }
-        if (account is null || !account.IsEnabled || credential is null) { await AuditAsync(account?.Id, null, null, "login_failed", false, "unknown_credential", ct).ConfigureAwait(false); return new(false, false, "Invalid credentials.", null); }
+        if (account is null || !account.IsEnabled || credential is null)
+        {
+            // A name nobody has is paused after the same number of wrong tries as a real one, with the same words, and a wrong password
+            // for it takes as long to refuse: neither the reply nor its time says whether the name exists.
+            if (UnknownNameIsPaused(nameKey, now))
+            {
+                return new(false, true, "Too many attempts. Try again later.", null);
+            }
+
+            Verify(decoyCredential.Value, secret, out _);
+            var pausedNow = RecordUnknownNameFailure(nameKey, now);
+            await AuditAsync(account?.Id, null, null, "login_failed", false, "unknown_credential", ct).ConfigureAwait(false);
+            // The try that uses up the allowance is answered like a real account's: wrong, and now paused.
+            return new(false, pausedNow, "Invalid credentials.", null);
+        }
+
         // Only internet attempts count toward, or are blocked by, the lockout; home and
         // this-computer attempts are throttled per client address by the Dashboard instead.
         var countsTowardLockout = true; // Account lockout applies wherever the attempt comes from.
