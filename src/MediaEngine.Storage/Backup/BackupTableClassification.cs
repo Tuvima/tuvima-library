@@ -34,7 +34,7 @@ public static partial class BackupTableClassification
         Config("profile_watch_together_settings", "Whether a profile allows Watch Together invites, and whether a parent lets a Kid's profile join."),
         Config("tuvima_id_link", "Which Tuvima ID server record this installation is linked to, with its random installation id and the last plan proof. The server's private key is not a column: it lives in the encrypted keys store and travels only in the sealed keys bundle (Include keys with a PIN), so a restore without it says the server needs to be linked again."),
         Config("tuvima_id_sync", "What this server has learned from Tuvima ID since linking: its place in the changes feed, a suspension notice, the plan proof key list and when a plan proof last passed its checks. A restore without the server key says the server needs to be linked again, and linking again starts this clean."),
-        Config("tuvima_id_person_state", "Per Tuvima ID sign-in: whether its email link needs checking again and whether the person was told once that the plan is ending, so neither returns after a restore."),
+        Config("tuvima_id_person_state", "Per Tuvima ID sign-in: whether the person was told once that the plan is ending, so the notice does not return after a restore."),
         Config("profile_notice_dismissals", "Notices a profile has dismissed, so they do not return."),
         Config("profile_sequence_preferences", "Whether a profile shows missing items in a series or sequence.", refs: [Other("container_key")]),
         Config("profile_view_policies", "What a profile may do in View (access, sharing, documents)."),

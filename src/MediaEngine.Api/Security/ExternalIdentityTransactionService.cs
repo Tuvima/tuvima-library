@@ -16,7 +16,6 @@ public sealed record VerifiedExternalIdentity(
     Guid? AccountId,
     Guid? SessionId,
     DateTimeOffset ExpiresAt,
-    bool? TuvimaEmailMatch = null,
     bool TuvimaMfa = false,
     bool EngineVerified = false);
 
@@ -48,12 +47,12 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
             throw new ArgumentException("External identity is invalid.");
         }
 
-        return Store(purpose, request.Provider, request.Issuer, request.Subject, request.Email, request.DisplayName, accountId, sessionId, null, false, engineVerified: false);
+        return Store(purpose, request.Provider, request.Issuer, request.Subject, request.Email, request.DisplayName, accountId, sessionId, false, engineVerified: false);
     }
 
     /// <summary>
-    /// Records an identity the Engine itself verified (a Tuvima ID sign-in), with the two extra facts Tuvima ID states: whether the email the
-    /// server offered matched (null = no answer, ask locally) and whether this sign-in used two-step. The same purpose, expiry and single-use
+    /// Records an identity the Engine itself verified (a Tuvima ID sign-in), with the one extra fact Tuvima ID states: whether this sign-in used
+    /// two-step. (No email is ever offered to Tuvima ID, so there is no email answer to keep.) The same purpose, expiry and single-use
     /// rules as <see cref="Begin"/> apply, and the ticket is consumed by the same <see cref="Consume"/>. The ticket is marked
     /// <see cref="VerifiedExternalIdentity.EngineVerified"/>, which no other way of making a ticket can do: that mark is what lets the Tuvima ID
     /// provider name through (a plain external provider can never carry it).
@@ -64,7 +63,6 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         string issuer,
         string subject,
         string? displayName,
-        bool? tuvimaEmailMatch,
         bool tuvimaMfa,
         Guid? accountId,
         Guid? sessionId)
@@ -80,7 +78,7 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         }
 
         ValidateIdentity(provider, issuer, subject);
-        return Store(purpose, provider, issuer, subject, null, displayName, accountId, sessionId, tuvimaEmailMatch, tuvimaMfa, engineVerified: true);
+        return Store(purpose, provider, issuer, subject, null, displayName, accountId, sessionId, tuvimaMfa, engineVerified: true);
     }
 
     private ExternalIdentityTransactionResponse Store(
@@ -92,7 +90,6 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         string? displayName,
         Guid? accountId,
         Guid? sessionId,
-        bool? tuvimaEmailMatch,
         bool tuvimaMfa,
         bool engineVerified)
     {
@@ -114,7 +111,6 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
             purpose == ExternalIdentityTransactionPurposes.Link ? accountId : null,
             purpose == ExternalIdentityTransactionPurposes.Link ? sessionId : null,
             expiresAt,
-            tuvimaEmailMatch,
             tuvimaMfa,
             engineVerified);
         return new ExternalIdentityTransactionResponse(ticket, expiresAt);

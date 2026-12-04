@@ -61,7 +61,7 @@ public sealed class TuvimaIdChangesFeedTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTheVerifiedEmailChanges_TheLoginIsFlaggedForAFreshCheck_AndNothingElseChanges()
+    public async Task WhenTheVerifiedEmailChanges_NothingIsDoubted_BecauseLibrarySendsNoEmail()
     {
         await LinkedAsync();
         var person = TuvimaIdPeopleSeed.Seed(_world, withLocalPassword: true);
@@ -69,13 +69,11 @@ public sealed class TuvimaIdChangesFeedTests : IDisposable
 
         await NextLookAsync();
 
-        var login = Assert.Single(await _world.People.GetForAccountAsync(person.AccountId));
-        Assert.NotNull(login.EmailCheckNeededAt);
+        // The change is read and set aside: the household's link, its session and its state stay exactly as they were.
+        Assert.Single(await _world.People.GetForAccountAsync(person.AccountId));
         Assert.True(TuvimaIdPeopleSeed.SessionIsActive(_world, person.TuvimaSessionId));
         Assert.Equal(1, TuvimaIdPeopleSeed.ExternalLoginCount(_world, person.AccountId));
-
-        await _world.People.ClearEmailCheckNeededAsync(login.ExternalLoginId);
-        Assert.Null(Assert.Single(await _world.People.GetForAccountAsync(person.AccountId)).EmailCheckNeededAt);
+        Assert.Equal("cur-1-1", (await _world.SyncRepository.GetAsync()).ChangesCursor);
     }
 
     [Fact]
@@ -183,14 +181,14 @@ public sealed class TuvimaIdChangesFeedTests : IDisposable
         var people = Enumerable.Range(0, 5).Select(_ => TuvimaIdPeopleSeed.Seed(_world)).ToList();
         foreach (var person in people)
         {
-            _world.Fake.QueueChange("email_match_changed", sub: person.Subject);
+            _world.Fake.QueueChange("person_removed", sub: person.Subject);
         }
 
         var callsBefore = Count(_world.Fake, ChangesPath);
         await NextLookAsync();
 
         Assert.Equal(callsBefore + 3, Count(_world.Fake, ChangesPath));
-        Assert.All(people, person => Assert.NotNull(Assert.Single(_world.People.GetForAccountAsync(person.AccountId).Result).EmailCheckNeededAt));
+        Assert.All(people, person => Assert.Equal(0, TuvimaIdPeopleSeed.ExternalLoginCount(_world, person.AccountId)));
         Assert.Equal("cur-1-5", (await _world.SyncRepository.GetAsync()).ChangesCursor);
     }
 
@@ -199,23 +197,22 @@ public sealed class TuvimaIdChangesFeedTests : IDisposable
     {
         await LinkedAsync();
         var first = TuvimaIdPeopleSeed.Seed(_world);
-        _world.Fake.QueueChange("email_match_changed", sub: first.Subject);
+        _world.Fake.QueueChange("person_removed", sub: first.Subject);
         await NextLookAsync();
 
         var restarted = new TuvimaIdSyncService(
             _world.Configuration, _world.Store, _world.RestartedClient(), _world.SyncRepository, _world.Repository, _world.People, _world.KeySource,
             _world.Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<TuvimaIdSyncService>.Instance);
         var second = TuvimaIdPeopleSeed.Seed(_world);
-        _world.Fake.QueueChange("email_match_changed", sub: second.Subject);
-        await _world.People.ClearEmailCheckNeededAsync(Assert.Single(await _world.People.GetForAccountAsync(first.AccountId)).ExternalLoginId);
+        _world.Fake.QueueChange("person_removed", sub: second.Subject);
 
         var run = await restarted.RunDueWorkAsync();
 
         Assert.True(run.ChangesPolled);
         var last = _world.Fake.Requests.Last(request => request.Path == ChangesPath);
         Assert.Equal("?after=cur-1-1", last.Query);
-        Assert.Null(Assert.Single(await _world.People.GetForAccountAsync(first.AccountId)).EmailCheckNeededAt);
-        Assert.NotNull(Assert.Single(await _world.People.GetForAccountAsync(second.AccountId)).EmailCheckNeededAt);
+        Assert.Equal(0, TuvimaIdPeopleSeed.ExternalLoginCount(_world, first.AccountId));
+        Assert.Equal(0, TuvimaIdPeopleSeed.ExternalLoginCount(_world, second.AccountId));
     }
 
     [Fact]

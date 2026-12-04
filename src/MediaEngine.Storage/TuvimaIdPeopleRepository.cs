@@ -19,7 +19,7 @@ public sealed class TuvimaIdPeopleRepository(IDatabaseConnection db) : ITuvimaId
         SELECT l.id AS ExternalLoginId, l.account_id AS AccountId,
                CASE WHEN EXISTS (SELECT 1 FROM account_credentials c WHERE c.account_id = l.account_id)
                       OR EXISTS (SELECT 1 FROM account_passkeys k WHERE k.account_id = l.account_id) THEN 0 ELSE 1 END AS NeedsLocalPassword,
-               s.email_check_needed_at AS EmailCheckNeededAt, s.lapse_notice_shown_at AS LapseNoticeShownAt
+               s.lapse_notice_shown_at AS LapseNoticeShownAt
           FROM account_external_logins l
           LEFT JOIN tuvima_id_person_state s ON s.external_login_id = l.id
          WHERE l.provider = @provider
@@ -67,40 +67,6 @@ public sealed class TuvimaIdPeopleRepository(IDatabaseConnection db) : ITuvimaId
         }, ct);
     }
 
-    public Task<bool> MarkEmailCheckNeededAsync(string subject, string issuer, DateTimeOffset at, CancellationToken ct = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(subject);
-        ArgumentException.ThrowIfNullOrWhiteSpace(issuer);
-        return db.ExecuteWriteAsync((connection, transaction, token) =>
-        {
-            token.ThrowIfCancellationRequested();
-            var id = connection.QueryFirstOrDefault<Guid?>(new CommandDefinition(
-                "SELECT id FROM account_external_logins WHERE provider = @provider AND issuer = @issuer AND subject = @subject LIMIT 1;",
-                new { provider = TuvimaIdSignIn.Provider, issuer, subject }, transaction, cancellationToken: token));
-            if (id is null)
-            {
-                return false;
-            }
-
-            connection.Execute(new CommandDefinition(
-                """
-                INSERT INTO tuvima_id_person_state (external_login_id, email_check_needed_at) VALUES (@id, @at)
-                ON CONFLICT(external_login_id) DO UPDATE SET email_check_needed_at = excluded.email_check_needed_at;
-                """,
-                new { id, at = Text(at) }, transaction, cancellationToken: token));
-            return true;
-        }, ct);
-    }
-
-    public Task ClearEmailCheckNeededAsync(Guid externalLoginId, CancellationToken ct = default) =>
-        db.ExecuteWriteAsync((connection, transaction, token) =>
-        {
-            token.ThrowIfCancellationRequested();
-            connection.Execute(new CommandDefinition(
-                "UPDATE tuvima_id_person_state SET email_check_needed_at = NULL WHERE external_login_id = @externalLoginId;",
-                new { externalLoginId }, transaction, cancellationToken: token));
-        }, ct);
-
     public Task<IReadOnlyList<TuvimaIdLinkedPerson>> GetLinkedPeopleAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -140,7 +106,7 @@ public sealed class TuvimaIdPeopleRepository(IDatabaseConnection db) : ITuvimaId
         }, ct);
 
     private static TuvimaIdLinkedPerson Map(PersonRow row) =>
-        new(row.ExternalLoginId, row.AccountId, row.NeedsLocalPassword != 0, Parse(row.EmailCheckNeededAt), Parse(row.LapseNoticeShownAt));
+        new(row.ExternalLoginId, row.AccountId, row.NeedsLocalPassword != 0, Parse(row.LapseNoticeShownAt));
 
     private static string Text(DateTimeOffset value) => value.ToString("O", CultureInfo.InvariantCulture);
 
@@ -158,7 +124,6 @@ public sealed class TuvimaIdPeopleRepository(IDatabaseConnection db) : ITuvimaId
         public Guid ExternalLoginId { get; set; }
         public Guid AccountId { get; set; }
         public long NeedsLocalPassword { get; set; }
-        public string? EmailCheckNeededAt { get; set; }
         public string? LapseNoticeShownAt { get; set; }
     }
 }
