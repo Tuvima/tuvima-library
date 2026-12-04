@@ -98,9 +98,17 @@
                         {
                             var routed = item.Channels.Contains(channel.Id);
                             <span role="cell" class="notifications-page__matrix-cell">
-                                <AppCheckbox Value="routed"
-                                             Disabled="@(_busy || (channel.IsExternal && !channel.IsConfigured))"
-                                             ValueChanged="@(on => SetRouteAsync(item, channel.Id, on))" />
+                                @* Account-security events are never emailed, so they get no email choice. *@
+                                @if (channel.Id == NotificationChannelIds.Email && !item.EmailAllowed)
+                                {
+                                    <span role="img" data-testid="notifications-email-not-offered" aria-label="@L["NotificationsPanel_NeverEmailed"].Value">&ndash;</span>
+                                }
+                                else
+                                {
+                                    <AppCheckbox Value="routed"
+                                                 Disabled="@(_busy || (channel.IsExternal && !channel.IsConfigured))"
+                                                 ValueChanged="@(on => SetRouteAsync(item, channel.Id, on))" />
+                                }
                             </span>
                         }
                     </div>

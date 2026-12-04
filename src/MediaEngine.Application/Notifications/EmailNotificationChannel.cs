@@ -8,8 +8,10 @@ namespace MediaEngine.Application.Notifications;
 
 /// <summary>
 /// Sends notifications through the mail server set up under Settings (General, Notifications). Accounts hold no email address, so
-/// the one message goes to the mail server's own address (the address it sends from). The mail server password is read from the
-/// config folder's key file each time, so a changed setting applies without a restart.
+/// the one message goes to the address the administrator named for alerts, never to the address the mail server sends from. The
+/// channel counts as set up only when that address is given. Account-security events never reach it (see
+/// <see cref="NotificationEventDefinition.EmailAllowed"/>). The mail server password is read from the config folder's key file
+/// each time, so a changed setting applies without a restart.
 /// </summary>
 internal sealed class EmailNotificationChannel(
     IConfigurationLoader configuration,
@@ -19,17 +21,17 @@ internal sealed class EmailNotificationChannel(
 
     public string Name => "Email";
 
-    public bool IsConfigured => SmtpMailSender.IsConfigured(Load());
+    public bool IsConfigured => SmtpMailSender.CanSendAlerts(Load());
 
     public async Task<ChannelSendResult> SendAsync(OutgoingNotification message, CancellationToken ct)
     {
         var settings = Load();
-        if (!SmtpMailSender.IsConfigured(settings))
+        if (!SmtpMailSender.CanSendAlerts(settings))
         {
             return new ChannelSendResult(false, "Email is not set up.");
         }
 
-        var result = await SmtpMailSender.SendAsync(settings, settings.FromAddress, message.Title, message.Body, ct).ConfigureAwait(false);
+        var result = await SmtpMailSender.SendAsync(settings, settings.AlertsToAddress.Trim(), message.Title, message.Body, ct).ConfigureAwait(false);
         return result.Success ? ChannelSendResult.Sent : new ChannelSendResult(false, result.Error ?? "The message could not be sent.");
     }
 
