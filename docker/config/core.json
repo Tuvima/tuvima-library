@@ -34,6 +34,7 @@
       "use_start_tls": true,
       "from_address": "",
       "from_name": "Tuvima Library",
+      "alerts_to_address": "",
       "username": ""
     }
   },

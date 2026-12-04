@@ -5,7 +5,7 @@
 @inject ILogger<NotificationsMailServer> Logger
 @inject IStringLocalizer<SharedStrings> L
 @* Server > General > Notifications: the one mail server the Library sends email through (notifications only; sign-in never needs it). Pick a
-   provider, type an address and an app password, send a test to yourself; Save turns on once a test has worked with exactly what
+   provider, type an address and an app password, send a test to the alerts address; Save turns on once a test has worked with exactly what
    is in the form. The password is written once and never shown again (spec notifications-and-delivery WP1, mock C). *@
 <AppSettingsGroup Heading="@L["NotificationsMailServer_EmailServer"].Value" Helper="@L["NotificationsMailServer_HelperLine"].Value">
     <div class="notifications-mail" data-testid="notifications-mail-server">
@@ -50,6 +50,9 @@
                               ValueChanged="@(v => Edit(() => { _password = v ?? string.Empty; _passwordTouched = true; }))" data-testid="notifications-mail-password" />
                 <AppTextField Label="@L["NotificationsMailServer_SendAsName"].Value" Value="@_fromName" ValueChanged="@(v => Edit(() => _fromName = v ?? string.Empty))" data-testid="notifications-mail-from-name" />
                 <AppTextField Label="@L["NotificationsMailServer_SendAsAddress"].Value" InputType="AppInputType.Email" Value="@_fromAddress" Placeholder="you@example.com" ValueChanged="@(v => Edit(() => _fromAddress = v ?? string.Empty))" data-testid="notifications-mail-from-address" />
+                <AppTextField Label="@L["NotificationsMailServer_SendAlertsTo"].Value" InputType="AppInputType.Email" Value="@_alertsTo" Placeholder="you@example.com"
+                              HelpText="@L["NotificationsMailServer_SendAlertsToHelp"].Value"
+                              ValueChanged="@(v => Edit(() => _alertsTo = v ?? string.Empty))" data-testid="notifications-mail-alerts-to" />
             </div>
 
             @if (_result is not null)
@@ -106,6 +109,7 @@
     private string _password = string.Empty;
     private string _fromName = "Library";
     private string _fromAddress = string.Empty;
+    private string _alertsTo = string.Empty;
     private (bool Success, string Message)? _result;
 
     private IReadOnlyList<AppSelectOption> Providers =>
@@ -117,7 +121,7 @@
         new(OtherProvider, L["NotificationsMailServer_Other"].Value),
     ];
 
-    private bool CanTest => !string.IsNullOrWhiteSpace(_host) && !string.IsNullOrWhiteSpace(_fromAddress);
+    private bool CanTest => !string.IsNullOrWhiteSpace(_host) && !string.IsNullOrWhiteSpace(_fromAddress) && !string.IsNullOrWhiteSpace(_alertsTo);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -155,6 +159,7 @@
         _username = saved.Username;
         _fromName = string.IsNullOrWhiteSpace(saved.FromName) ? "Library" : saved.FromName;
         _fromAddress = saved.FromAddress;
+        _alertsTo = saved.AlertsToAddress;
         _hasSavedPassword = saved.HasPassword;
         _password = string.Empty;
         _passwordTouched = false;
@@ -206,6 +211,7 @@
         Password = _passwordTouched ? _password : null,
         FromAddress = _fromAddress.Trim(),
         FromName = _fromName.Trim(),
+        AlertsToAddress = _alertsTo.Trim(),
     };
 
     private async Task TestAsync()
