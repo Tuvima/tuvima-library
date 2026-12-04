@@ -19,7 +19,7 @@ public sealed partial class SettingsSaveRuleGuardrailTests
     // that does more than save. Key is the file name and the exact label.
     private static readonly Dictionary<string, string> AllowedSaveLabels = new(StringComparer.Ordinal)
     {
-        ["ManagedAccessUsers.razor|Save email"] = "A drawer form with Cancel: changing a sign-in's email is one deliberate step, not a Settings page value.",
+        ["ManagedAccessUsers.razor|Save sign-in name"] = "A drawer form with Cancel: changing a sign-in's name is one deliberate step, not a Settings page value.",
         ["ManagedAccessApplications.razor|Save application"] = "The create and edit form of an application, with Cancel.",
         ["ManagedApplicationWebhooks.razor|Save webhook"] = "The create and edit form of a webhook (a URL and its events together), with Cancel.",
         ["RemoteAccessOwnAddressStep.razor|Save and verify"] = "An action, not a plain save: it saves the public address and then checks that the outside world can reach it.",
@@ -29,7 +29,7 @@ public sealed partial class SettingsSaveRuleGuardrailTests
     // Resource keys whose "Save ..." value is allowed, for the same reasons as above.
     private static readonly HashSet<string> AllowedSaveKeys = new(StringComparer.Ordinal)
     {
-        "ManagedAccessUsers_SaveEmail",
+        "ManagedAccessUsers_SaveSignInName",
         "ManagedApplicationWebhooks_SaveWebhook",
         "RemoteAccessOwnAddressStep_SaveAndVerify",
         "DocumentRuleEditorDialog_SaveRule",

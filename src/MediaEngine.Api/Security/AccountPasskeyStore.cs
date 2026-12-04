@@ -11,16 +11,16 @@ public sealed class AccountPasskeyStore(IAccountRepository accounts, IDatabaseCo
 {
     public void Dispose() { }
     public Task<string> GetUserIdAsync(Account user, CancellationToken ct) => Task.FromResult(user.Id.ToString("D"));
-    public Task<string?> GetUserNameAsync(Account user, CancellationToken ct) => Task.FromResult<string?>(user.Email ?? user.Id.ToString("D"));
+    public Task<string?> GetUserNameAsync(Account user, CancellationToken ct) => Task.FromResult<string?>(user.SignInName);
     public Task SetUserNameAsync(Account user, string? userName, CancellationToken ct) => Task.CompletedTask;
-    public Task<string?> GetNormalizedUserNameAsync(Account user, CancellationToken ct) => Task.FromResult(user.NormalizedEmail);
-    // Tuvima owns normalized_email (it is null until an account has an email), so Identity's own normalising must not write the account id into it.
+    public Task<string?> GetNormalizedUserNameAsync(Account user, CancellationToken ct) => Task.FromResult<string?>(user.NormalizedSignInName);
+    // Tuvima owns normalized_sign_in_name (see SignInNameRules), so Identity's own normalising must not overwrite it.
     public Task SetNormalizedUserNameAsync(Account user, string? normalizedName, CancellationToken ct) => Task.CompletedTask;
     public async Task<IdentityResult> CreateAsync(Account user, CancellationToken ct) { await accounts.InsertAsync(user, ct); return IdentityResult.Success; }
     public async Task<IdentityResult> UpdateAsync(Account user, CancellationToken ct) => await accounts.UpdateAsync(user, ct) ? IdentityResult.Success : IdentityResult.Failed(new IdentityError { Description = "Account was not found." });
     public Task<IdentityResult> DeleteAsync(Account user, CancellationToken ct) => Task.FromResult(IdentityResult.Failed(new IdentityError { Description = "Account deletion is managed by Library." }));
     public async Task<Account?> FindByIdAsync(string userId, CancellationToken ct) => Guid.TryParse(userId, out var id) ? await accounts.GetByIdAsync(id, ct) : null;
-    public Task<Account?> FindByNameAsync(string normalizedUserName, CancellationToken ct) => accounts.GetByNormalizedEmailAsync(normalizedUserName, ct);
+    public Task<Account?> FindByNameAsync(string normalizedUserName, CancellationToken ct) => accounts.GetByNormalizedSignInNameAsync(normalizedUserName, ct);
 
     public Task AddOrUpdatePasskeyAsync(Account user, UserPasskeyInfo passkey, CancellationToken ct)
     {

@@ -70,7 +70,7 @@ public sealed class HouseholdRepository(IDatabaseConnection db) : IHouseholdRepo
         ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var rows = conn.Query<AccountRow>("""
-            SELECT id AS Id, email AS Email, normalized_email AS NormalizedEmail, is_enabled AS IsEnabled,
+            SELECT id AS Id, sign_in_name AS SignInName, normalized_sign_in_name AS NormalizedSignInName, is_enabled AS IsEnabled,
                    authorization_version AS AuthorizationVersion,
                    created_at AS CreatedAt, updated_at AS UpdatedAt,
                    profile_id AS ProfileId
@@ -81,8 +81,8 @@ public sealed class HouseholdRepository(IDatabaseConnection db) : IHouseholdRepo
         var accounts = rows.Select(row => new Account
         {
             Id = row.Id,
-            Email = row.Email,
-            NormalizedEmail = row.NormalizedEmail,
+            SignInName = row.SignInName,
+            NormalizedSignInName = row.NormalizedSignInName,
             IsEnabled = row.IsEnabled,
             AuthorizationVersion = row.AuthorizationVersion,
             CreatedAt = DateTimeOffset.Parse(row.CreatedAt, System.Globalization.CultureInfo.InvariantCulture),
@@ -308,8 +308,8 @@ public sealed class HouseholdRepository(IDatabaseConnection db) : IHouseholdRepo
     private sealed class AccountRow
     {
         public Guid Id { get; set; }
-        public string? Email { get; set; }
-        public string? NormalizedEmail { get; set; }
+        public string SignInName { get; set; } = string.Empty;
+        public string NormalizedSignInName { get; set; } = string.Empty;
         public bool IsEnabled { get; set; }
         public long AuthorizationVersion { get; set; }
         public string CreatedAt { get; set; } = string.Empty;

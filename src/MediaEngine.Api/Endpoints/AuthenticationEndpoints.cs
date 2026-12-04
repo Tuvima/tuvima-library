@@ -48,7 +48,7 @@ public static class AuthenticationEndpoints
             .RequireAuthorization(AuthPolicies.DashboardService);
 
         // Sign in again on the computer that runs Tuvima, without a password, for an account that was started with
-        // just a name and email. Only a visitor on this computer (the Dashboard says so in the ingress header) is
+        // just a name. Only a visitor on this computer (the Dashboard says so in the ingress header) is
         // ever told the account exists; everyone else gets the same plain 404 as when there is no such account.
         group.MapGet("/this-computer", async (HttpRequest request, IFirstPartyIdentityService identity, CancellationToken ct) =>
         {
@@ -86,7 +86,7 @@ public static class AuthenticationEndpoints
         group.MapPost("/login", async (LocalLoginRequest request, IFirstPartyIdentityService identity,
             DashboardAuthorityProjector projector, [FromServices] SignInWatcher? watcher, CancellationToken ct) =>
         {
-            var result = await identity.AuthenticatePasswordAsync(request.Email ?? string.Empty, request.Password ?? string.Empty,
+            var result = await identity.AuthenticatePasswordAsync(request.SignInName ?? string.Empty, request.Password ?? string.Empty,
                 request.DeviceId, request.DeviceName, request.Client, ct, ClientIngress.ParseCurrentKeepingEvidence(request.OriginalClientIngress)).ConfigureAwait(false);
 
             if (OutsideSignInRefusedException.CodeForMessage(result.Error) is { } refusalCode)
@@ -110,7 +110,7 @@ public static class AuthenticationEndpoints
                 return Results.Ok(await ToResponseAsync(result.IssuedSession, projector, ct));
             }
 
-            watcher?.Failed(request.Email);
+            watcher?.Failed(request.SignInName);
             return ApiErrors.Problem(
                 StatusCodes.Status401Unauthorized,
                 "Authentication failed.",
@@ -319,14 +319,11 @@ public static class AuthenticationEndpoints
                     verified.Subject,
                     verified.Email,
                     verified.DisplayName,
-                    ct,
-                    request.Email).ConfigureAwait(false);
+                    ct).ConfigureAwait(false);
                 return Results.Ok(ProfileContractMapper.ToResponse(linked));
             }
             catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
             catch (InvalidOperationException ex) { return ApiErrors.Conflict(ex.Message); }
-            // Another sign-in took the email between the check and the save.
-            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19) { return ApiErrors.Conflict("That email is already used."); }
         }).WithName("LinkExternalIdentity")
           .Produces<AccountExternalLoginDto>()
           .RequireRateLimiting("authentication")
@@ -354,7 +351,7 @@ public static class AuthenticationEndpoints
         {
             // A wrong, used or expired code all look the same, so a guess learns nothing.
             return await identity.PreviewInvitationAsync(request.Code, ct).ConfigureAwait(false) is { } preview
-                ? Results.Ok(new AccountInvitationPreviewResponse(preview.Email, preview.ExpiresAt))
+                ? Results.Ok(new AccountInvitationPreviewResponse(preview.SignInName, preview.ExpiresAt))
                 : ApiErrors.NotFound("That invitation is invalid, expired, or already used.");
         }).WithName("PreviewAccountInvitation").Produces<AccountInvitationPreviewResponse>().RequireRateLimiting("authentication")
           .AdmitClient<PreviewAccountInvitationRequest>(IsPasswordSignInAdmitted, () => Results.Unauthorized()).RequireAuthorization(AuthPolicies.DashboardService);
@@ -554,7 +551,7 @@ public static class AuthenticationEndpoints
 
             try
             {
-                var codes = await identity.ResetPasswordWithRecoveryCodeAsync(request.Email, request.RecoveryCode, request.NewPassword, ct).ConfigureAwait(false);
+                var codes = await identity.ResetPasswordWithRecoveryCodeAsync(request.SignInName, request.RecoveryCode, request.NewPassword, ct).ConfigureAwait(false);
                 return Results.Ok(new RecoveryCodesResponse(codes));
             }
             catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
@@ -571,7 +568,7 @@ public static class AuthenticationEndpoints
                 return Results.Accepted(value: new BeginPasswordResetResponse(null));
             }
 
-            var token = await identity.BeginPasswordResetAsync(request.Email, ct).ConfigureAwait(false);
+            var token = await identity.BeginPasswordResetAsync(request.SignInName, ct).ConfigureAwait(false);
             return Results.Accepted(value: new BeginPasswordResetResponse(token));
         }).WithName("BeginPasswordReset").Produces<BeginPasswordResetResponse>(StatusCodes.Status202Accepted).RequireRateLimiting("authentication").RequireAuthorization(AuthPolicies.DashboardService);
 
@@ -594,9 +591,9 @@ public static class AuthenticationEndpoints
             IAccountRepository accounts, IPasskeyHandler<Account> passkeys, CancellationToken ct) =>
         {
             Account? account = null;
-            if (!string.IsNullOrWhiteSpace(request.Email))
+            if (!string.IsNullOrWhiteSpace(request.SignInName))
             {
-                try { account = await accounts.GetByNormalizedEmailAsync(new MailAddress(request.Email.Trim()).Address.ToUpperInvariant(), ct).ConfigureAwait(false); } catch (FormatException) { }
+                try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(request.SignInName), ct).ConfigureAwait(false); } catch (ArgumentException) { account = null; }
             }
             var result = await passkeys.MakeRequestOptionsAsync(account!, context).ConfigureAwait(false);
             return Results.Ok(new PasskeyOptionsResponse(result.RequestOptionsJson, result.AssertionState ?? string.Empty));
@@ -647,7 +644,7 @@ public static class AuthenticationEndpoints
             }
 
             var account = await accounts.GetByIdAsync(RequiredGuidClaim(user, TuvimaClaimTypes.AccountId), ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException();
-            var entity = new PasskeyUserEntity { Id = account.Id.ToString("D"), Name = account.Email ?? account.Id.ToString("D"), DisplayName = account.Email ?? "Library account" };
+            var entity = new PasskeyUserEntity { Id = account.Id.ToString("D"), Name = account.SignInName, DisplayName = account.SignInName };
             var result = await passkeys.MakeCreationOptionsAsync(entity, context).ConfigureAwait(false);
             return Results.Ok(new PasskeyOptionsResponse(result.CreationOptionsJson, result.AttestationState ?? string.Empty));
         }).Produces<PasskeyOptionsResponse>().RequireAuthorization(AuthPolicies.HumanSelfService);
@@ -857,7 +854,7 @@ public static class AuthenticationEndpoints
             // Refuse a weak password before the passkey is saved, so nothing is left behind.
             try
             {
-                await identity.ValidateSecureThisComputerAccountAsync(accountId, request.Password, ct, request.Email).ConfigureAwait(false);
+                await identity.ValidateSecureThisComputerAccountAsync(accountId, request.Password, ct).ConfigureAwait(false);
             }
             catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
             catch (InvalidOperationException ex) { return ApiErrors.Conflict(ex.Message); }
@@ -885,13 +882,11 @@ public static class AuthenticationEndpoints
             try
             {
                 issued = await identity.SecureThisComputerAccountAsync(accountId, request.Password, hasPasskey,
-                    request.DeviceId, request.DeviceName, request.Client, ct, request.Email).ConfigureAwait(false);
+                    request.DeviceId, request.DeviceName, request.Client, ct).ConfigureAwait(false);
             }
             catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
             catch (InvalidOperationException ex) { return ApiErrors.Conflict(ex.Message); }
             catch (KeyNotFoundException ex) { return ApiErrors.NotFound(ex.Message); }
-            // Another sign-in took the email between the check and the save; nothing else was written yet.
-            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19) { return ApiErrors.Conflict("That email is already used."); }
 
             return Results.Ok(await ToResponseAsync(issued, projector, ct));
         }).WithName("SecureThisComputerAccount").Produces<AuthSessionResponse>()
@@ -1080,12 +1075,12 @@ public static class AuthenticationEndpoints
             AllowsClient(network, originalClientIngress, originalClientIsHttps, true));
 
     /// <summary>
-    /// The email and password form is only offered while some enabled account can use one: an account that has an email and
-    /// is not the this-computer-only account (which has no password). An install with only a passwordless owner shows no
+    /// The name and password form is only offered while some enabled account can use one: an account that is not the
+    /// this-computer-only account (which has no password). An install with only a passwordless owner shows no
     /// password form at all; the owner continues with the this-computer button, or straight in.
     /// </summary>
     internal static SignInMethodsResponse WithPasswordAvailability(SignInMethodsResponse methods, IEnumerable<Account> accounts) =>
-        methods.Password && !accounts.Any(account => account.IsEnabled && !account.IsThisComputerOnly && account.HasEmail)
+        methods.Password && !accounts.Any(account => account.IsEnabled && !account.IsThisComputerOnly)
             ? methods with { Password = false }
             : methods;
 

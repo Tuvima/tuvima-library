@@ -34,7 +34,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
     // ----- the list -----
 
     [Fact]
-    public void EachRow_ShowsTheEmailTheProfileItOpensAndTheHousehold()
+    public void EachRow_ShowsTheSignInNameTheProfileItOpensAndTheHousehold()
     {
         var cut = RenderUsers();
 
@@ -68,7 +68,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         cut.Find("button[aria-label='Actions for owner@example.test']").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(
-            ["Change email", "Set temporary password", "Delete sign-in"],
+            ["Change sign-in name", "Set temporary password", "Delete sign-in"],
             cut.FindAll("[role='menuitem']").Select(item => item.TextContent.Trim())));
         Assert.DoesNotContain("Edit permissions", cut.Markup);
         Assert.DoesNotContain("Profile access", cut.Markup);
@@ -100,7 +100,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         OpenInvite(cut);
 
         cut.Find("select[aria-label='Profile without a sign-in']").Change(_handler.KidProfileId.ToString());
-        TypeInto(cut, "Email", "kid@example.test");
+        TypeInto(cut, "Sign-in name", "kid@example.test");
         Click(cut, "Add sign-in");
 
         cut.WaitForAssertion(() =>
@@ -111,7 +111,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
             Assert.Contains("<svg", cut.Find(".access-invitation").InnerHtml);
         });
         var body = Created();
-        Assert.Equal("kid@example.test", body.Email);
+        Assert.Equal("kid@example.test", body.SignInName);
         Assert.Equal("invitation", body.Method);
         Assert.Equal(_handler.KidProfileId, body.ProfileId);
         Assert.Null(body.NewProfile);
@@ -130,7 +130,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         Assert.False(KidsTick(cut).HasAttribute("checked"));
         TypeInto(cut, "Name", "Pat");
         cut.Find("select[aria-label='Household']").Change(_handler.HouseholdId.ToString());
-        TypeInto(cut, "Email", "pat@example.test");
+        TypeInto(cut, "Sign-in name", "pat@example.test");
         Click(cut, "Add sign-in");
 
         cut.WaitForAssertion(() => Assert.Contains(UsersHandler.InvitationCode, cut.Markup));
@@ -153,7 +153,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         cut.Find("select[aria-label='Household']").Change("new-household");
         TypeInto(cut, "New household name", "Household 2");
         KidsTick(cut).Change(true);
-        TypeInto(cut, "Email", "sam@example.test");
+        TypeInto(cut, "Sign-in name", "sam@example.test");
         Click(cut, "Add sign-in");
 
         cut.WaitForAssertion(() => Assert.Contains(UsersHandler.InvitationCode, cut.Markup));
@@ -170,7 +170,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         var cut = RenderUsers();
         OpenInvite(cut);
         cut.Find("select[aria-label='Profile without a sign-in']").Change(_handler.KidProfileId.ToString());
-        TypeInto(cut, "Email", "kid@example.test");
+        TypeInto(cut, "Sign-in name", "kid@example.test");
         Click(cut, "Set a temporary password");
         Click(cut, "Generate");
 
@@ -210,13 +210,13 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         TypeInto(cut, "Name", "Sam");
         cut.Find("select[aria-label='Household']").Change("new-household");
         TypeInto(cut, "New household name", "Household 2");
-        TypeInto(cut, "Email", "sam@example.test");
+        TypeInto(cut, "Sign-in name", "sam@example.test");
 
         Click(cut, "Add sign-in");
 
         cut.WaitForAssertion(() => Assert.Equal(_handler.CreateDetail, cut.Find("[data-user-invite-error]").TextContent.Trim()));
         var setPassword = cut.Find("[data-user-invite-set-password] button");
-        Assert.Equal("Set an email and password", setPassword.TextContent.Trim());
+        Assert.Equal("Set a password", setPassword.TextContent.Trim());
 
         setPassword.Click();
 
@@ -227,14 +227,14 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
     public void AddASignIn_WhenTheEngineRefuses_ShowsItsSentenceAsItIsAndKeepsTheForm()
     {
         _handler.CreateStatus = HttpStatusCode.Conflict;
-        _handler.CreateDetail = "Set an email and password for your own sign-in first. A Library with several households must not be open to anyone who reaches it.";
+        _handler.CreateDetail = "Set a password for your own sign-in first. A Library with several households must not be open to anyone who reaches it.";
         var cut = RenderUsers();
         OpenInvite(cut);
         Click(cut, "A new person");
         TypeInto(cut, "Name", "Sam");
         cut.Find("select[aria-label='Household']").Change("new-household");
         TypeInto(cut, "New household name", "Household 2");
-        TypeInto(cut, "Email", "sam@example.test");
+        TypeInto(cut, "Sign-in name", "sam@example.test");
 
         Click(cut, "Add sign-in");
 
@@ -244,16 +244,16 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         Assert.DoesNotContain(UsersHandler.InvitationCode, cut.Markup);
     }
 
-    // ----- change email -----
+    // ----- change sign-in name -----
 
     [Fact]
-    public void ChangeEmail_SavesTheNewEmail_AndSaysTheProfileIsUnchanged()
+    public void ChangeSignInName_SavesTheNewName_AndSaysTheProfileIsUnchanged()
     {
         var cut = RenderUsers();
-        OpenAction(cut, "Change email");
+        OpenAction(cut, "Change sign-in name");
 
-        TypeInto(cut, "Email", "owner@new.example");
-        Click(cut, "Save email");
+        TypeInto(cut, "Sign-in name", "owner@new.example");
+        Click(cut, "Save sign-in name");
 
         cut.WaitForAssertion(() =>
         {
@@ -261,33 +261,33 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
             Assert.Contains("owner@new.example", cut.Find(".access-users__row").TextContent);
         });
         var request = Assert.Single(_handler.Requests, request => request.Method == HttpMethod.Put);
-        Assert.Equal($"/access/users/{_handler.UserId:D}/email", request.Path);
-        Assert.Equal("owner@new.example", JsonSerializer.Deserialize<ChangeAccountEmailRequest>(request.Body, JsonOptions)!.Email);
+        Assert.Equal($"/access/users/{_handler.UserId:D}/sign-in-name", request.Path);
+        Assert.Equal("owner@new.example", JsonSerializer.Deserialize<ChangeAccountSignInNameRequest>(request.Body, JsonOptions)!.SignInName);
     }
 
     [Fact]
-    public void ChangeEmail_WhenTheEmailIsInUse_ShowsTheEnginesSentenceAndKeepsTheOldEmail()
+    public void ChangeSignInName_WhenTheNameIsInUse_ShowsTheEnginesSentenceAndKeepsTheOldName()
     {
-        _handler.EmailStatus = HttpStatusCode.Conflict;
-        _handler.EmailDetail = "That email is already used by another sign-in.";
+        _handler.SignInNameStatus = HttpStatusCode.Conflict;
+        _handler.SignInNameDetail = "That sign-in name is already used.";
         var cut = RenderUsers();
-        OpenAction(cut, "Change email");
-        TypeInto(cut, "Email", "taken@example.test");
+        OpenAction(cut, "Change sign-in name");
+        TypeInto(cut, "Sign-in name", "taken@example.test");
 
-        Click(cut, "Save email");
+        Click(cut, "Save sign-in name");
 
-        cut.WaitForAssertion(() => Assert.Equal("That email is already used by another sign-in.", cut.Find("[data-testid='access-error']").TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.Equal("That sign-in name is already used.", cut.Find("[data-testid='access-error']").TextContent.Trim()));
         Assert.DoesNotContain("are unchanged", cut.Markup);
         Assert.Contains("owner@example.test", cut.Find(".access-users__row").TextContent);
     }
 
     [Fact]
-    public void ChangeEmail_CannotBeSavedUntilTheEmailIsDifferent()
+    public void ChangeSignInName_CannotBeSavedUntilTheNameIsDifferent()
     {
         var cut = RenderUsers();
-        OpenAction(cut, "Change email");
+        OpenAction(cut, "Change sign-in name");
 
-        Assert.True(cut.FindAll("button").Single(button => button.TextContent.Trim() == "Save email").HasAttribute("disabled"));
+        Assert.True(cut.FindAll("button").Single(button => button.TextContent.Trim() == "Save sign-in name").HasAttribute("disabled"));
     }
 
     // ----- temporary password -----
@@ -522,10 +522,10 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         Services.AddScoped(_ => device);
     }
 
-    private IRenderedComponent<ManagedAccessUsers> RenderUsers(string expectedEmail = "owner@example.test")
+    private IRenderedComponent<ManagedAccessUsers> RenderUsers(string expectedSignInName = "owner@example.test")
     {
         var cut = Render<ManagedAccessUsers>();
-        cut.WaitForAssertion(() => Assert.Contains(expectedEmail, cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains(expectedSignInName, cut.Markup));
         return cut;
     }
 
@@ -593,7 +593,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         public Guid OwnerProfileId { get; } = Guid.NewGuid();
         public Guid KidProfileId { get; } = Guid.NewGuid();
         public Guid HouseholdId { get; } = Guid.NewGuid();
-        public string Email { get; set; } = "owner@example.test";
+        public string SignInName { get; set; } = "owner@example.test";
         public bool HasPassword { get; set; } = true;
         public bool HasTwoStep { get; set; }
         public bool KidHasSignIn { get; set; }
@@ -602,8 +602,8 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         public HttpStatusCode CreateStatus { get; set; } = HttpStatusCode.Created;
         public string? CreateDetail { get; set; }
         public string? CreateCode { get; set; }
-        public HttpStatusCode EmailStatus { get; set; } = HttpStatusCode.OK;
-        public string? EmailDetail { get; set; }
+        public HttpStatusCode SignInNameStatus { get; set; } = HttpStatusCode.OK;
+        public string? SignInNameDetail { get; set; }
         public HttpStatusCode PasswordStatus { get; set; } = HttpStatusCode.OK;
         public string? PasswordDetail { get; set; }
 
@@ -644,7 +644,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
                 return Json(new[]
                 {
                     new ManagedProfileResponse(OwnerProfileId, OwnerProfileName, "#7C4DFF", null, DateTimeOffset.UtcNow, HouseholdId,
-                        User: new ManagedProfileUserDto(UserId, Email)),
+                        User: new ManagedProfileUserDto(UserId, SignInName)),
                     new ManagedProfileResponse(KidProfileId, "Kid", "#7C4DFF", null, DateTimeOffset.UtcNow, HouseholdId, IsKids: true,
                         User: KidHasSignIn ? new ManagedProfileUserDto(Guid.NewGuid(), "kid@example.test") : null),
                 });
@@ -663,21 +663,21 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
                 }
 
                 var created = JsonSerializer.Deserialize<CreateUserRequest>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
-                var summary = new UserSummaryResponse(Guid.NewGuid(), created.Email, created.ProfileId ?? Guid.NewGuid(), "Kid", HouseholdId, HouseholdName, true, false, true, false);
+                var summary = new UserSummaryResponse(Guid.NewGuid(), created.SignInName, created.ProfileId ?? Guid.NewGuid(), "Kid", HouseholdId, HouseholdName, true, false, true, false);
                 var invitation = created.Method == "invitation"
                     ? new AccountInvitationResponse(summary.Id, InvitationCode, DateTimeOffset.UtcNow.AddDays(1), "https://tuvima.example")
                     : null;
                 return Json(new CreateUserResponse(summary, invitation, invitation is null ? DateTimeOffset.UtcNow.AddDays(7) : null), HttpStatusCode.Created);
             }
 
-            if (request.Method == HttpMethod.Put && path == $"/access/users/{UserId:D}/email")
+            if (request.Method == HttpMethod.Put && path == $"/access/users/{UserId:D}/sign-in-name")
             {
-                if (EmailStatus != HttpStatusCode.OK)
+                if (SignInNameStatus != HttpStatusCode.OK)
                 {
-                    return Problem(EmailStatus, EmailDetail);
+                    return Problem(SignInNameStatus, SignInNameDetail);
                 }
 
-                Email = JsonSerializer.Deserialize<ChangeAccountEmailRequest>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web))!.Email;
+                SignInName = JsonSerializer.Deserialize<ChangeAccountSignInNameRequest>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web))!.SignInName;
                 return Json(User());
             }
 
@@ -709,13 +709,13 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         }
 
         private UserSummaryResponse User() =>
-            new(UserId, Email, OwnerProfileId, OwnerProfileName, HouseholdId, HouseholdName, HasPassword, HasTwoStep, true, false);
+            new(UserId, SignInName, OwnerProfileId, OwnerProfileName, HouseholdId, HouseholdName, HasPassword, HasTwoStep, true, false);
 
         private UserDeletionPreviewResponse NewPreview()
         {
             PreviewIds.Clear();
             PreviewIds.AddRange(_householdProfiles.Select(_ => Guid.NewGuid()));
-            return new UserDeletionPreviewResponse(UserId, Email, OwnerProfileName, _removedHousehold is not null, _removedHousehold,
+            return new UserDeletionPreviewResponse(UserId, SignInName, OwnerProfileName, _removedHousehold is not null, _removedHousehold,
                 _householdProfiles.Select((name, index) => new AccountDeletionProfileDto(PreviewIds[index], name)).ToList(),
                 PreviewRefusal, PreviewHasPhotos, PreviewHasSharedPhotos);
         }

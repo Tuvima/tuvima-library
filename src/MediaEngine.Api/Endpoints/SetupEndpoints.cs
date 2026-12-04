@@ -238,19 +238,19 @@ public static class SetupEndpoints
                         return ApiErrors.BadRequest("Leave the password empty to start without one.");
                     }
 
-                    // Only a name: an email is asked for later, when the account is secured for use away from this computer.
+                    // Only a name: it is the profile's name and the sign-in name. A password is added later, when the account is secured.
                     if (string.IsNullOrWhiteSpace(request.DisplayName))
                     {
                         return ApiErrors.BadRequest("Enter a name.");
                     }
 
                     issued = await identity.BootstrapThisComputerAdministratorAsync(
-                        null, request.DisplayName, request.DeviceId, request.DeviceName, "Library Setup", ct, request.Pin).ConfigureAwait(false);
+                        request.DisplayName, request.DisplayName, request.DeviceId, request.DeviceName, "Library Setup", ct, request.Pin).ConfigureAwait(false);
                 }
                 else
                 {
                     issued = await identity.BootstrapAdministratorAsync(
-                        request.Email, request.Password, request.DisplayName,
+                        request.DisplayName, request.Password, request.DisplayName,
                         request.DeviceId, request.DeviceName, "Library Setup", ct, request.Pin).ConfigureAwait(false);
                 }
 

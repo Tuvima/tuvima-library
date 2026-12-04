@@ -57,7 +57,7 @@ public sealed class ProfileHeldAccessContractStepTests : IDisposable
 
         Assert.Equal(1, connection.ExecuteScalar<int>("SELECT \"notnull\" FROM pragma_table_info('accounts') WHERE name = 'profile_id';"));
         Assert.Throws<SqliteException>(() => connection.Execute(
-            "INSERT INTO accounts(id,email,normalized_email,created_at,updated_at) VALUES(@id,'a@example.com','A@EXAMPLE.COM',@now,@now);",
+            "INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,created_at,updated_at) VALUES(@id,'a','A',@now,@now);",
             new { id = Guid.NewGuid(), now = _now }));
 
         InsertUser(connection, Profile.SeedProfileId, "owner@example.com");
@@ -99,7 +99,7 @@ public sealed class ProfileHeldAccessContractStepTests : IDisposable
             "INSERT INTO profiles(id,display_name,avatar_color,role,created_at) VALUES(@profileId,'Sam','#7C4DFF','StandardUser',@now);",
             new { profileId, now = _now });
         connection.Execute(
-            "INSERT INTO accounts(id,email,normalized_email,created_at,updated_at,profile_id) VALUES(@userId,'sam@example.com','SAM@EXAMPLE.COM',@now,@now,@profileId);",
+            "INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,created_at,updated_at,profile_id) VALUES(@userId,'sam','SAM',@now,@now,@profileId);",
             new { userId, now = _now, profileId });
         connection.Execute(
             "INSERT INTO account_credentials(id,account_id,credential_kind,secret_hash,hash_scheme,hash_version,security_stamp,created_at,updated_at) VALUES(@id,@userId,'Password','h','s',1,'stamp',@now,@now);",
@@ -120,7 +120,7 @@ public sealed class ProfileHeldAccessContractStepTests : IDisposable
     }
 
     private void InsertUser(SqliteConnection connection, Guid profileId, string email) => connection.Execute(
-        "INSERT INTO accounts(id,email,normalized_email,created_at,updated_at,profile_id) VALUES(@id,@email,@normalized,@now,@now,@profileId);",
+        "INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,created_at,updated_at,profile_id) VALUES(@id,@email,@normalized,@now,@now,@profileId);",
         new { id = Guid.NewGuid(), email, normalized = email.ToUpperInvariant(), now = _now, profileId });
 
     private static List<string> Columns(SqliteConnection connection, string table) =>

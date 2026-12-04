@@ -376,8 +376,8 @@ public sealed class IntercomAudienceVaultEventsTests : IDisposable
             new Account
             {
                 Id = _accountId,
-                Email = "viewer@example.com",
-                NormalizedEmail = "VIEWER@EXAMPLE.COM",
+                SignInName = "viewer@example.com",
+                NormalizedSignInName = "VIEWER@EXAMPLE.COM",
                 IsEnabled = true,
                 CreatedAt = now,
                 UpdatedAt = now,

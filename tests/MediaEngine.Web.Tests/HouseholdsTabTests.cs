@@ -16,7 +16,7 @@ namespace MediaEngine.Web.Tests;
 /// <summary>Settings &gt; Profiles &gt; Households: a server administrator adds, renames and removes households; the Engine's refusal is shown as it is.</summary>
 public sealed class HouseholdsTabTests : AsyncBunitContext
 {
-    private const string PasswordSentence = "Set an email and password for your own sign-in first. A Library with several households must not be open to anyone who reaches it.";
+    private const string PasswordSentence = "Set a password for your own sign-in first. A Library with several households must not be open to anyone who reaches it.";
     private const string EngineRefusal = "This household still has people or sign-ins, so it can't be removed. Nothing was changed.";
 
     private static readonly Guid HomeId = Guid.NewGuid();
@@ -213,7 +213,7 @@ public sealed class HouseholdsTabTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.Equal(PasswordSentence, cut.Find("[data-households-error]").TextContent));
         Assert.Equal(2, cut.FindAll(".households-tab__item").Count);
         var setPassword = cut.Find("[data-households-set-password] button");
-        Assert.Equal("Set an email and password", setPassword.TextContent.Trim());
+        Assert.Equal("Set a password", setPassword.TextContent.Trim());
 
         setPassword.Click();
 
@@ -234,7 +234,7 @@ public sealed class HouseholdsTabTests : AsyncBunitContext
         cut.FindAll("[data-households-add] button").Single(button => button.TextContent.Trim() == "Add").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(_passwordDetail, cut.Find("[data-households-error]").TextContent));
-        Assert.Equal("Set an email and password", cut.Find("[data-households-set-password] button").TextContent.Trim());
+        Assert.Equal("Set a password", cut.Find("[data-households-set-password] button").TextContent.Trim());
     }
 
     [Fact]

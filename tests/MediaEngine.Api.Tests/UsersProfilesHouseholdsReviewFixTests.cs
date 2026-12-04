@@ -235,13 +235,13 @@ public sealed class UsersProfilesHouseholdsReviewFixTests
     {
         await using var world = await World.CreateAsync();
         var householdsBefore = (await world.Households.ListSummariesAsync()).Count;
-        var taken = world.Kim.Email!;
+        var taken = world.Kim.SignInName;
         var now = DateTimeOffset.UtcNow;
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = taken,
-            NormalizedEmail = taken.ToUpperInvariant(),
+            SignInName = taken,
+            NormalizedSignInName = taken.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = now,

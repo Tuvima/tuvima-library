@@ -57,8 +57,8 @@ public sealed class CollectionGroupNarrowingRouteTests : IDisposable
             new Account
             {
                 Id = _account,
-                Email = $"{_account:N}@example.com",
-                NormalizedEmail = $"{_account:N}@EXAMPLE.COM",
+                SignInName = $"{_account:N}@example.com",
+                NormalizedSignInName = $"{_account:N}@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = DateTimeOffset.UtcNow,

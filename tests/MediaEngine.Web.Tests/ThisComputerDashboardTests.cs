@@ -29,7 +29,7 @@ public sealed class ThisComputerDashboardTests : AsyncBunitContext
         var choices = RenderStage(available: true, mode: string.Empty);
 
         Assert.Contains("Just my name", choices.Markup);
-        Assert.Contains("Email and password", choices.Markup);
+        Assert.Contains("Name and password", choices.Markup);
         Assert.Equal("true", choices.FindAll("button.app-choice-row").First(row => row.TextContent.Contains("Just my name")).GetAttribute("aria-pressed"));
         Assert.DoesNotContain("Confirm password", choices.Markup);
 
@@ -64,12 +64,12 @@ public sealed class ThisComputerDashboardTests : AsyncBunitContext
         var form = RenderStage(available: true, mode: SetupSignInModes.Password);
 
         Assert.Contains("Confirm password", form.Markup);
-        Assert.Contains("Email", form.Markup);
-        Assert.Equal("true", form.FindAll("button.app-choice-row").First(row => row.TextContent.Contains("Email and password")).GetAttribute("aria-pressed"));
+        Assert.DoesNotContain("Email", form.Markup);
+        Assert.Equal("true", form.FindAll("button.app-choice-row").First(row => row.TextContent.Contains("Name and password")).GetAttribute("aria-pressed"));
     }
 
     [Fact]
-    public void Setup_ThePinIsAnExpandingLinkOnTheEmailAndPasswordChoice()
+    public void Setup_ThePinIsAnExpandingLinkOnTheNameAndPasswordChoice()
     {
         var form = RenderStage(available: true, mode: SetupSignInModes.Password);
 
@@ -129,13 +129,13 @@ public sealed class ThisComputerDashboardTests : AsyncBunitContext
     }
 
     [Fact]
-    public void LoginPage_WhenPasswordSignInIsOffAndTheOwnerCanGoBackIn_ShowsNoEmailOrPasswordForm()
+    public void LoginPage_WhenPasswordSignInIsOffAndTheOwnerCanGoBackIn_ShowsNoNameOrPasswordForm()
     {
         var page = LoginPage("Sam", password: false);
 
         Assert.Contains("Go back in as Sam", page);
         Assert.DoesNotContain("name=\"password\"", page);
-        Assert.DoesNotContain("name=\"email\"", page);
+        Assert.DoesNotContain("name=\"signInName\"", page);
         Assert.DoesNotContain("Forgot your password?", page);
         Assert.DoesNotContain("Password sign-in isn't available", page);
     }

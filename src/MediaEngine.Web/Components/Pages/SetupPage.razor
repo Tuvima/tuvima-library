@@ -88,7 +88,6 @@
                     break;
                 case "profile":
                     <SetupProfileStage DisplayName="@_displayName" DisplayNameChanged="@((string? value) => _displayName = value ?? string.Empty)"
-                                             Email="@_email" EmailChanged="@((string? value) => _email = value ?? string.Empty)"
                                              Password="@_password" PasswordChanged="@((string? value) => _password = value ?? string.Empty)"
                                              PasswordConfirmation="@_passwordConfirmation" PasswordConfirmationChanged="@((string? value) => _passwordConfirmation = value ?? string.Empty)"
                                              Pin="@_pin" PinChanged="@((string? value) => _pin = value ?? string.Empty)"
@@ -149,7 +148,6 @@
     private SetupReadinessDto? _readiness;
     private bool _readinessFailed;
     private string? _setupSession;
-    private string _email = string.Empty;
     private string _password = string.Empty;
     private string _pin = string.Empty, _pinConfirmation = string.Empty;
     private string _passwordConfirmation = string.Empty;
@@ -661,7 +659,7 @@
         {
             SignIn = UsesThisComputer ? SetupSignInModes.ThisComputer : SetupSignInModes.Password,
             OriginalClientIngress = ClientForwarded ? ClientIngressValues.Outside : (ClientIngress ?? ClientIngressValues.Remote),
-            Email = _email, Password = UsesThisComputer ? string.Empty : _password,
+            Password = UsesThisComputer ? string.Empty : _password,
             Pin = UsesThisComputer || string.IsNullOrEmpty(_pin) ? null : _pin,
             DisplayName = _displayName, DeviceId = Guid.NewGuid().ToString("D"), DeviceName = "Setup browser",
         }, _setupSession);

@@ -22,7 +22,6 @@ internal sealed class NotificationService(
     IEnumerable<INotificationChannelSource> channelSources,
     IEnumerable<IAsyncNotificationChannelSource> addedChannelSources,
     ChannelTypeCatalogue channelTypes,
-    IAccountRepository accounts,
     IApplicationEventProducer events,
     NotificationSummaryService summary,
     TimeProvider clock,
@@ -34,7 +33,7 @@ internal sealed class NotificationService(
     public static readonly TimeSpan GroupWindow = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan MinimumSendInterval = TimeSpan.FromMinutes(1);
 
-    private const string EmailWhatLeaves = "The alert goes to the administrators' mail accounts through your mail server and whatever relays it on the way.";
+    private const string EmailWhatLeaves = "The alert goes to the mail server's own address through your mail server and whatever relays it on the way.";
 
     private readonly IReadOnlyList<INotificationChannel> _builtInChannels = builtInChannels.ToList();
     private readonly IReadOnlyList<IAsyncNotificationChannelSource> _addedChannelSources = addedChannelSources.ToList();
@@ -88,8 +87,6 @@ internal sealed class NotificationService(
             return;
         }
 
-        // Only email needs an administrator with an address; a channel with one destination of its own (a phone topic, a Discord channel) sends without one.
-        var recipients = definition.AdminOnly ? await AdministratorRecipientsAsync(ct).ConfigureAwait(false) : [];
         var channels = await ChannelsAsync(ct).ConfigureAwait(false);
         foreach (var channelId in external)
         {
@@ -101,7 +98,7 @@ internal sealed class NotificationService(
             }
 
             var channel = channels.FirstOrDefault(candidate => string.Equals(candidate.Id, channelId, StringComparison.Ordinal));
-            if (channel is null || !channel.IsConfigured || (channel.NeedsRecipients && recipients.Count == 0))
+            if (channel is null || !channel.IsConfigured)
             {
                 continue;
             }
@@ -119,7 +116,7 @@ internal sealed class NotificationService(
             }
 
             var outgoing = Outgoing(definition, body, request.DetailMayLeave || settings.DetailsFor(channel.Id), claim.HeldBack);
-            var sent = await SendAndRecordAsync(channel, outgoing, channel.NeedsRecipients ? recipients : [], ct).ConfigureAwait(false);
+            var sent = await SendAndRecordAsync(channel, outgoing, ct).ConfigureAwait(false);
             if (sent.Success && claim.HeldBack > 0)
             {
                 await repository.ConfirmSendAsync(channel.Id, definition.Id, ct).ConfigureAwait(false);
@@ -153,11 +150,10 @@ internal sealed class NotificationService(
         }
 
         var channels = await ChannelsAsync(ct).ConfigureAwait(false);
-        var recipients = await AdministratorRecipientsAsync(ct).ConfigureAwait(false);
         foreach (var group in pending.GroupBy(item => item.ChannelId, StringComparer.Ordinal))
         {
             var channel = channels.FirstOrDefault(candidate => string.Equals(candidate.Id, group.Key, StringComparison.Ordinal));
-            if (channel is null || !channel.IsConfigured || (channel.NeedsRecipients && recipients.Count == 0))
+            if (channel is null || !channel.IsConfigured)
             {
                 continue;
             }
@@ -172,12 +168,12 @@ internal sealed class NotificationService(
             var text = settings.DetailsFor(channel.Id)
                 ? string.Join("\n", lines.Select(line => "- " + line))
                 : string.Create(CultureInfo.InvariantCulture, $"{lines.Count} quiet update(s) are waiting. Open your Library to see them.");
-            await SendAndRecordAsync(channel, new OutgoingNotification("summary.daily", "Your Library today", text), channel.NeedsRecipients ? recipients : [], ct).ConfigureAwait(false);
+            await SendAndRecordAsync(channel, new OutgoingNotification("summary.daily", "Your Library today", text), ct).ConfigureAwait(false);
         }
     }
 
     /// <summary>Sends a test message straight to one channel, ignoring routing, quiet hours and the rate limit.</summary>
-    public async Task<NotificationTestResponse> SendTestAsync(string channelId, NotificationRecipient recipient, CancellationToken ct)
+    public async Task<NotificationTestResponse> SendTestAsync(string channelId, CancellationToken ct)
     {
         if (string.Equals(channelId, NotificationChannelIds.Dashboard, StringComparison.Ordinal))
         {
@@ -199,7 +195,6 @@ internal sealed class NotificationService(
         var result = await SendAndRecordAsync(
             channel,
             new OutgoingNotification(NotificationEventIds.SystemTest, NotificationEventCatalogue.TestTitle, "This is a test message from your Library. Nothing is wrong."),
-            [recipient],
             ct).ConfigureAwait(false);
         if (result.Success)
         {
@@ -210,7 +205,7 @@ internal sealed class NotificationService(
         {
             Success = result.Success,
             Message = result.Success
-                ? channel.NeedsRecipients ? $"A test message was sent to {recipient.Email}." : $"A test message was sent through {channel.Name}."
+                ? $"A test message was sent through {channel.Name}."
                 : result.Error ?? "The test message could not be sent.",
         };
     }
@@ -380,12 +375,12 @@ internal sealed class NotificationService(
         }
     }
 
-    private async Task<ChannelSendResult> SendAndRecordAsync(INotificationChannel channel, OutgoingNotification message, IReadOnlyList<NotificationRecipient> recipients, CancellationToken ct)
+    private async Task<ChannelSendResult> SendAndRecordAsync(INotificationChannel channel, OutgoingNotification message, CancellationToken ct)
     {
         ChannelSendResult result;
         try
         {
-            result = await channel.SendAsync(message, recipients, ct).ConfigureAwait(false);
+            result = await channel.SendAsync(message, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -415,15 +410,6 @@ internal sealed class NotificationService(
         }
 
         return new OutgoingNotification(definition.Id, definition.Title, text);
-    }
-
-    private async Task<IReadOnlyList<NotificationRecipient>> AdministratorRecipientsAsync(CancellationToken ct)
-    {
-        var all = await accounts.GetEnabledServerAdministratorsAsync(ct).ConfigureAwait(false);
-        return all
-            .Where(account => account.HasEmail)
-            .Select(account => new NotificationRecipient(account.Id, account.Email!))
-            .ToList();
     }
 
     private static string StateLabel(INotificationChannel channel, StoredChannelState? state)

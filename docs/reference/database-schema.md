@@ -959,13 +959,13 @@ API keys for Engine authentication.
 
 ### accounts
 
-One row per person who signs in. A sign-in that works away from this computer has an email. The only account without one is a this-computer account made at setup (`this_computer_only = 1`); it gets an email when it is secured. There are no email-less "local-only" accounts. `email` and `normalized_email` allow NULL, and the baseline step creates `accounts` that way.
+One row per person who signs in. Every account has a sign-in name, a plain name (not an email address) that is unique ignoring case and spacing; email is no one's sign-in identity. A this-computer account made at setup (`this_computer_only = 1`) has a sign-in name too, and gets a password or passkey when it is secured. There are no "local-only" accounts.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | BLOB | GUID, primary key |
-| `email` | TEXT | Sign-in email as entered. Null only for a this-computer account that has not been secured yet. |
-| `normalized_email` | TEXT | Upper-cased form used for lookups. Unique; many rows may be null. |
+| `sign_in_name` | TEXT | The sign-in name as shown (trimmed, runs of spaces made one, up to 64 characters). Required. |
+| `normalized_sign_in_name` | TEXT | Upper-cased form used for lookups. Required and unique. |
 | `is_enabled` | INTEGER | 1 when the account can sign in |
 | `authorization_version` | INTEGER | Bumped whenever access changes, so open sessions re-check |
 | `created_at`, `updated_at` | TEXT | Timestamps |

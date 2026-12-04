@@ -262,8 +262,8 @@ public sealed class ProfileAccessRepositoryTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = "shy@tuvima.com",
-            NormalizedEmail = "SHY@TUVIMA.COM",
+            SignInName = "shy@tuvima.com",
+            NormalizedSignInName = "SHY@TUVIMA.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _now,
@@ -295,8 +295,8 @@ public sealed class ProfileAccessRepositoryTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = "shy@tuvima.com",
-            NormalizedEmail = "SHY@TUVIMA.COM",
+            SignInName = "shy@tuvima.com",
+            NormalizedSignInName = "SHY@TUVIMA.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _now,
@@ -328,7 +328,7 @@ public sealed class ProfileAccessRepositoryTests : IDisposable
         var id = Guid.NewGuid();
         using var connection = _database.CreateConnection();
         connection.Execute(
-            "INSERT INTO accounts(id,email,normalized_email,is_enabled,authorization_version,created_at,updated_at,profile_id) VALUES(@id,@email,@normalized,1,1,@now,@now,@profileId);",
+            "INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,is_enabled,authorization_version,created_at,updated_at,profile_id) VALUES(@id,@email,@normalized,1,1,@now,@now,@profileId);",
             new { id, email, normalized = email.ToUpperInvariant(), now = _now.ToString("O"), profileId });
         return id;
     }
@@ -341,7 +341,7 @@ public sealed class ProfileAccessRepositoryTests : IDisposable
         connection.Execute(
             """
             INSERT INTO profiles(id,display_name,avatar_color,role,created_at) VALUES(@ownerProfileId,'Session owner','#7C4DFF','StandardUser',@now);
-            INSERT INTO accounts(id,email,normalized_email,is_enabled,authorization_version,created_at,updated_at,profile_id)
+            INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,is_enabled,authorization_version,created_at,updated_at,profile_id)
             VALUES(@accountId,@email,@normalized,1,1,@now,@now,@ownerProfileId);
             INSERT INTO auth_sessions(id,account_id,active_profile_id,token_hash,device_id,device_name,client,authentication_method,security_stamp,created_at,last_seen_at,expires_at)
             VALUES(@sessionId,@accountId,@profileId,@hash,'device','Device','Dashboard','password','stamp',@now,@now,@later);

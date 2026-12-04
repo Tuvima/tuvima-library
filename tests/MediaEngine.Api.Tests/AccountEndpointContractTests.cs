@@ -41,7 +41,7 @@ public sealed class AccountEndpointContractTests
         AssertPolicy(endpoints, "/access/users/", "GET", ApplicationPermissionIds.IdentityUsersRead);
         AssertPolicy(endpoints, "/access/users/", "POST", ApplicationPermissionIds.IdentityUsersWrite);
         AssertPolicy(endpoints, "/access/users/{userId:guid}", "DELETE", ApplicationPermissionIds.IdentityUsersWrite);
-        AssertPolicy(endpoints, "/access/users/{userId:guid}/email", "PUT", ApplicationPermissionIds.IdentityUsersWrite);
+        AssertPolicy(endpoints, "/access/users/{userId:guid}/sign-in-name", "PUT", ApplicationPermissionIds.IdentityUsersWrite);
         AssertPolicy(endpoints, "/access/libraries", "GET", ApplicationPermissionIds.IdentityUsersRead);
         AssertPolicy(endpoints, "/access/accounts/{accountId:guid}/temporary-password", "POST", ApplicationPermissionIds.IdentityUsersWrite);
         AssertPolicy(endpoints, "/access/profiles/{profileId:guid}/admin-protection", "GET", ApplicationPermissionIds.IdentityUsersRead);
@@ -64,7 +64,7 @@ public sealed class AccountEndpointContractTests
         {
             ("/access/users/", "GET", ApplicationPermissionIds.IdentityUsersRead),
             ("/access/users/", "POST", ApplicationPermissionIds.IdentityUsersWrite),
-            ("/access/users/{userId:guid}/email", "PUT", ApplicationPermissionIds.IdentityUsersWrite),
+            ("/access/users/{userId:guid}/sign-in-name", "PUT", ApplicationPermissionIds.IdentityUsersWrite),
             ("/access/users/{userId:guid}/deletion-preview", "GET", ApplicationPermissionIds.IdentityUsersWrite),
             ("/access/users/{userId:guid}", "DELETE", ApplicationPermissionIds.IdentityUsersWrite),
         };

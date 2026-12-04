@@ -92,7 +92,7 @@ public sealed class AccountPasskeyStoreTests : IDisposable
     {
         var now = DateTimeOffset.UtcNow;
         var id = Guid.NewGuid();
-        var account = new Account { Id = id, IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now };
+        var account = new Account { Id = id, SignInName = $"passkey-{id:N}", NormalizedSignInName = $"PASSKEY-{id:N}".ToUpperInvariant(), IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now };
         account.MarkThisComputerOnly();
         await _accounts.CreateAccountAsync(account,
             new TestGrant(id, MediaEngine.Domain.Aggregates.Profile.SeedProfileId, IsDefault: true, AdminEnabled: false));

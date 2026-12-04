@@ -254,8 +254,8 @@ public sealed class ManagedClientDeviceServiceTests : IDisposable
             new Account
             {
                 Id = id,
-                Email = email,
-                NormalizedEmail = email.ToUpperInvariant(),
+                SignInName = email,
+                NormalizedSignInName = email.ToUpperInvariant(),
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = DateTimeOffset.UtcNow,
