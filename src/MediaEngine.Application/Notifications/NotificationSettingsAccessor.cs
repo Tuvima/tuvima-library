@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using MediaEngine.Contracts.Notifications;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 
@@ -34,8 +35,12 @@ internal sealed class NotificationSettingsDocument
 
     public bool DetailsFor(string channelId) => ChannelDetails.TryGetValue(channelId, out var include) && include;
 
-    public IReadOnlyList<string> RouteFor(NotificationEventDefinition definition) =>
-        Routes.TryGetValue(definition.Id, out var channels) ? channels : definition.DefaultChannels;
+    /// <summary>Where an event goes. An event that is never emailed drops the email channel here, so old saved routes cannot send it.</summary>
+    public IReadOnlyList<string> RouteFor(NotificationEventDefinition definition)
+    {
+        var channels = Routes.TryGetValue(definition.Id, out var saved) ? saved : definition.DefaultChannels;
+        return definition.EmailAllowed ? channels : [.. channels.Where(id => !string.Equals(id, NotificationChannelIds.Email, StringComparison.Ordinal))];
+    }
 
     public bool IsQuiet(DateTimeOffset localNow)
     {

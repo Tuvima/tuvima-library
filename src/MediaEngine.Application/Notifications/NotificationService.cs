@@ -33,7 +33,7 @@ internal sealed class NotificationService(
     public static readonly TimeSpan GroupWindow = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan MinimumSendInterval = TimeSpan.FromMinutes(1);
 
-    private const string EmailWhatLeaves = "The alert goes to the mail server's own address through your mail server and whatever relays it on the way.";
+    private const string EmailWhatLeaves = "The message goes to the address you chose for alerts, through your mail server and whatever relays it on the way. Sign-in and other account-security alerts are never emailed.";
 
     private readonly IReadOnlyList<INotificationChannel> _builtInChannels = builtInChannels.ToList();
     private readonly IReadOnlyList<IAsyncNotificationChannelSource> _addedChannelSources = addedChannelSources.ToList();
@@ -247,6 +247,7 @@ internal sealed class NotificationService(
                 Description = definition.Description,
                 Channels = [.. settings.RouteFor(definition)],
                 Quiet = definition.Quiet,
+                EmailAllowed = definition.EmailAllowed,
             });
         }
 
@@ -298,6 +299,11 @@ internal sealed class NotificationService(
             if (routed.Any(id => !knownChannels.Contains(id)))
             {
                 return "One of the channels does not exist.";
+            }
+
+            if (NotificationEventCatalogue.Find(eventId) is { EmailAllowed: false } && routed.Contains(NotificationChannelIds.Email, StringComparer.Ordinal))
+            {
+                return "Sign-in and other account-security alerts are never sent by email.";
             }
         }
 

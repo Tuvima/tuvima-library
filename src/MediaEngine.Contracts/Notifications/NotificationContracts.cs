@@ -78,6 +78,10 @@ public sealed class NotificationEventDto
     /// <summary>A calm kind of event the daily summary may batch into one message.</summary>
     [JsonPropertyName("quiet")]
     public bool Quiet { get; set; }
+
+    /// <summary>False for account-security events (a new device, failed sign-ins, an invitation): they never go by email, so the settings page offers no email choice for them.</summary>
+    [JsonPropertyName("email_allowed")]
+    public bool EmailAllowed { get; set; } = true;
 }
 
 /// <summary>A way a message can leave the Library, and how it is doing: <c>healthy</c>, <c>needs_attention</c> or <c>off</c>.</summary>
