@@ -614,6 +614,8 @@ public static class AuthenticationEndpoints
 
             var account = await accounts.GetByIdAsync(RequiredGuidClaim(user, TuvimaClaimTypes.AccountId), ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException();
             var entity = new PasskeyUserEntity { Id = account.Id.ToString("D"), Name = account.SignInName, DisplayName = account.SignInName };
+            // New passkeys are discoverable (resident key required, see PublicAddressPasskeyOptions), because sign-in options are name-less.
+            // A passkey registered before this was not necessarily discoverable and must be registered again (pre-beta).
             var result = await passkeys.MakeCreationOptionsAsync(entity, context).ConfigureAwait(false);
             return Results.Ok(new PasskeyOptionsResponse(result.CreationOptionsJson, result.AttestationState ?? string.Empty));
         }).Produces<PasskeyOptionsResponse>().RequireAuthorization(AuthPolicies.HumanSelfService);

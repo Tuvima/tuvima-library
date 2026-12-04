@@ -10,7 +10,10 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
     /// <summary>Said when the identity is already linked somewhere else, without saying where.</summary>
     public const string AlreadyLinkedMessage = "That external sign-in account is already linked.";
 
-    public const string HouseholdAlreadyLinkedMessage = "This household already has a Tuvima ID linked. Remove it before linking another.";
+    public const string HouseholdAlreadyLinkedMessage = "This household already has a Tuvima ID linked. Remove it before linking another. The person who linked it, or an administrator, can do that.";
+
+    /// <summary>Said when moving the household's Tuvima ID to another person would leave the person who holds it with no way to sign in away.</summary>
+    public const string HolderNeedsAnotherSignInMessage = "The person who linked this Tuvima ID has no password or passkey of their own, so it can't be moved to another person yet. Ask them to add one, or ask an administrator to remove the link first.";
 
     public const string KidsCannotLinkMessage = "A Kids profile can't link Tuvima ID for the household. Ask an adult in the household to do it.";
 
@@ -112,12 +115,19 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
                 => result.Login ?? login,
             HouseholdLoginLinkOutcome.HouseholdHasAnotherLink => throw new InvalidOperationException(HouseholdAlreadyLinkedMessage),
             HouseholdLoginLinkOutcome.IdentityInAnotherHousehold => throw new InvalidOperationException(AlreadyLinkedMessage),
+            HouseholdLoginLinkOutcome.PreviousHolderWouldHaveNoSignIn => throw new InvalidOperationException(HolderNeedsAnotherSignInMessage),
             _ => throw new InvalidOperationException($"Account '{login.AccountId}' has no household."),
         };
     }
 
     public Task<bool> UnlinkAsync(Guid id, CancellationToken ct = default) =>
         _loginRepository.DeleteAsync(id, ct);
+
+    public Task<AccountExternalLogin?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        _loginRepository.GetByIdAsync(id, ct);
+
+    public Task<bool> RemoveHouseholdLinkAsync(Guid id, CancellationToken ct = default) =>
+        _loginRepository.RemoveHouseholdLinkAsync(id, ct);
 
     public Task<bool> RecordLoginAsync(Guid id, CancellationToken ct = default) =>
         _loginRepository.TouchLastLoginAsync(id, DateTimeOffset.UtcNow, ct);

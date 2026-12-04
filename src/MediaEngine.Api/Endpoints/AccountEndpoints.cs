@@ -31,6 +31,7 @@ public static class AccountEndpoints
         MapManagedProfiles(access);
         MapManagedDevices(access);
         MapManagedSessions(access);
+        MapManagedTuvimaIdLink(access);
         return app;
     }
 
@@ -206,6 +207,35 @@ public static class AccountEndpoints
             .WithName("RevokeManagedAccountSession")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>
+    /// A household's one Tuvima ID link can be held by any member. A server administrator, or a household administrator of that household,
+    /// removes it when the member who linked it is not the one asking, so "remove it before linking another" can always be done by someone.
+    /// </summary>
+    private static void MapManagedTuvimaIdLink(RouteGroupBuilder access)
+    {
+        access.MapDelete("/household-tuvima-id/{loginId:guid}", async (Guid loginId, HttpContext http,
+            IRequestAuthorityResolver resolver, [FromServices] ManagedTuvimaIdLinkService service,
+            [FromServices] RecentSignInGuard recentSignIn, CancellationToken ct) => await ExecuteAsync(async () =>
+        {
+            if (await recentSignIn.RefuseHumanIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
+            {
+                return stale;
+            }
+
+            return await service.RemoveAsync(await resolver.ResolveAsync(http, ct), loginId, ct) switch
+            {
+                ManagedTuvimaIdLinkRemoveOutcome.Removed => Results.NoContent(),
+                ManagedTuvimaIdLinkRemoveOutcome.Forbidden => ApiErrors.Forbidden("That link belongs to someone you do not look after."),
+                _ => ApiErrors.NotFound("That link was not found."),
+            };
+        }))
+            .RequireEffectiveAdministratorOrHouseholdAdministrator()
+            .WithName("RemoveHouseholdTuvimaIdLink")
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
