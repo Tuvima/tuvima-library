@@ -16209,7 +16209,7 @@
     <value>Email server</value>
   </data>
   <data name="NotificationsMailServer_HelperLine" xml:space="preserve">
-    <value>The mail server Library sends notification email through. Sign-in never needs it.</value>
+    <value>The mail server Library sends notification email through, and where it goes. Sign-in never needs it, and sign-in and other account-security alerts are never emailed.</value>
   </data>
   <data name="NotificationsMailServer_Loading" xml:space="preserve">
     <value>Loading email settings</value>
@@ -16264,6 +16264,15 @@
   </data>
   <data name="NotificationsMailServer_SendAsAddress" xml:space="preserve">
     <value>Send as (address)</value>
+  </data>
+  <data name="NotificationsMailServer_SendAlertsTo" xml:space="preserve">
+    <value>Send alerts to (address)</value>
+  </data>
+  <data name="NotificationsMailServer_SendAlertsToHelp" xml:space="preserve">
+    <value>The address that receives notification email. It can be your own.</value>
+  </data>
+  <data name="NotificationsPanel_NeverEmailed" xml:space="preserve">
+    <value>Sign-in and other account-security alerts are never sent by email.</value>
   </data>
   <data name="NotificationsMailServer_SendTestToMe" xml:space="preserve">
     <value>Send test to me</value>

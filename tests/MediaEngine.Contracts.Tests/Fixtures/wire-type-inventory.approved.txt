@@ -8941,7 +8941,8 @@
   Password: System.String | json=password | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   FromAddress: System.String | json=from_address | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   FromName: System.String | json=from_name | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"host":"sample","port":7,"encrypted":true,"username":"sample","password":"sample","from_address":"sample","from_name":"sample"}
+  AlertsToAddress: System.String | json=alerts_to_address | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"host":"sample","port":7,"encrypted":true,"username":"sample","password":"sample","from_address":"sample","from_name":"sample","alerts_to_address":"sample"}
 
 [contracts] MediaEngine.Contracts.Notifications.MailServerSettingsDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -8953,7 +8954,8 @@
   FromAddress: System.String | json=from_address | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   FromName: System.String | json=from_name | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   HasPassword: System.Boolean | json=has_password | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"configured":true,"host":"sample","port":7,"encrypted":true,"username":"sample","from_address":"sample","from_name":"sample","has_password":true}
+  AlertsToAddress: System.String | json=alerts_to_address | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"configured":true,"host":"sample","port":7,"encrypted":true,"username":"sample","from_address":"sample","from_name":"sample","has_password":true,"alerts_to_address":"sample"}
 
 [contracts] MediaEngine.Contracts.Notifications.MarkNotificationsReadRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -9028,7 +9030,8 @@
   Description: System.String | json=description | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Channels: System.Collections.Generic.List<System.String> | json=channels | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Quiet: System.Boolean | json=quiet | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"id":"sample","title":"sample","description":"sample","channels":[],"quiet":true}
+  EmailAllowed: System.Boolean | json=email_allowed | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"id":"sample","title":"sample","description":"sample","channels":[],"quiet":true,"email_allowed":true}
 
 [contracts] MediaEngine.Contracts.Notifications.NotificationItemDto
   kind=class | converter=default | number-handling=default | unmapped=default

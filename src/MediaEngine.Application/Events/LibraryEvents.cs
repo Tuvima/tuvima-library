@@ -7,7 +7,8 @@ namespace MediaEngine.Application.Events;
 
 /// <summary>How an event is offered as a notification: the generic line, what the routing setting is for, and where it goes until changed.</summary>
 /// <param name="Quiet">A calm, nothing-is-wrong kind of event that the optional daily summary may batch into one message.</param>
-internal sealed record LibraryEventNotification(string Title, string Description, bool AdminOnly, IReadOnlyList<string> DefaultChannels, bool Quiet = false);
+/// <param name="NoEmail">An account-security event (a new device, failed sign-ins, an invitation). It never goes by email, whatever is routed.</param>
+internal sealed record LibraryEventNotification(string Title, string Description, bool AdminOnly, IReadOnlyList<string> DefaultChannels, bool Quiet = false, bool NoEmail = false);
 
 /// <summary>
 /// One event the Library can tell the outside about. <see cref="Notification"/> is set when administrators can also route it as
@@ -88,9 +89,9 @@ internal static class LibraryEvents
         new(NotificationEventIds.RecycleBinLeavingSoon, ApplicationPermissionIds.SystemStatusRead, false,
             Notification: new("Items are about to leave the Recycle bin", "Some deleted items will be removed for good within days unless they are put back.", true, InboxOnly, Quiet: true), PublishedByNotifications: true),
         new(NotificationEventIds.AccountNewDevice, ApplicationPermissionIds.SystemStatusRead, false,
-            Notification: new("A new device signed in", "Someone signed in to an account from a device that account had not used before.", true, InboxOnly), PublishedByNotifications: true),
+            Notification: new("A new device signed in", "Someone signed in to an account from a device that account had not used before.", true, InboxOnly, NoEmail: true), PublishedByNotifications: true),
         new(NotificationEventIds.SecurityFailedSignIns, ApplicationPermissionIds.SystemStatusRead, false,
-            Notification: new("Several sign-ins failed in a row", "A run of failed sign-in attempts, which may be a mistyped password or someone guessing.", true, InboxOnly), PublishedByNotifications: true),
+            Notification: new("Several sign-ins failed in a row", "A run of failed sign-in attempts, which may be a mistyped password or someone guessing.", true, InboxOnly, NoEmail: true), PublishedByNotifications: true),
         new(NotificationEventIds.LibraryDriveOffline, ApplicationPermissionIds.SystemStatusRead, false,
             Notification: new("A library drive went offline", "A folder the Library reads from stopped answering, such as an unplugged or sleeping drive.", true, InboxOnly), PublishedByNotifications: true),
         new(NotificationEventIds.LibraryUpdateAvailable, ApplicationPermissionIds.SystemStatusRead, false,
@@ -100,7 +101,7 @@ internal static class LibraryEvents
         new(NotificationEventIds.MobileVersionsCleanupWarning, ApplicationPermissionIds.SystemStatusRead, false,
             Notification: new("Extra versions will be removed soon", "Storage for mobile versions is nearly full, so unused extra versions are listed for removal.", true, InboxOnly), PublishedByNotifications: true),
         new(NotificationEventIds.AccountInvited, ApplicationPermissionIds.SystemStatusRead, false,
-            Notification: new("Someone was invited", "An invitation to join this Library was created.", true, Nowhere), PublishedByNotifications: true),
+            Notification: new("Someone was invited", "An invitation to join this Library was created.", true, Nowhere, NoEmail: true), PublishedByNotifications: true),
     ];
 
     public static LibraryEventEntry? Find(string eventType) =>
