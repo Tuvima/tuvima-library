@@ -26,7 +26,8 @@ public sealed class SystemHostRecoveryAuthorizer(
         if (!privilegeProbe.HasAdministrativeHostAccess())
         {
             throw new UnauthorizedAccessException(
-                "Host recovery requires an elevated Windows administrator terminal, root on Linux/macOS, or root inside the Engine container.");
+                "This command must run on the computer that hosts Library, as its administrator: an elevated terminal on Windows, root (for example with sudo) on Linux or macOS, "
+                + "or inside the container with 'docker exec -it <container> tuvima-admin ...'. Nothing was changed.");
         }
     }
 }

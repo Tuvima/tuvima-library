@@ -125,8 +125,6 @@ public sealed class AuthenticationPolicyTests
 
         var dto = AuthSettingsMapper.ToDto(auth, Network("http://library.example"), restartRequired: true);
 
-        Assert.True(dto.PasswordReset.Configured);
-        Assert.False(dto.PasswordReset.Ready);
         Assert.False(dto.PasskeyReady);
         Assert.True(dto.ExternalProviders.Single().Configured);
         Assert.False(dto.ExternalProviders.Single().Ready);

@@ -13,8 +13,8 @@ public sealed record MailSendResult(bool Success, string? Error)
 }
 
 /// <summary>
-/// Sends one plain-text email through the Library's configured mail server. Shared by password reset (from the Dashboard) and
-/// the notification service (from the Engine), so there is one place that knows how to talk to the mail server.
+/// Sends one plain-text email through the Library's configured mail server. Used by the notification service, so there is
+/// one place that knows how to talk to the mail server. Sign-in does not send email.
 /// </summary>
 public static class SmtpMailSender
 {
