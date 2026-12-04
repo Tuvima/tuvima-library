@@ -60,6 +60,25 @@ public sealed class MailServerSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Save_WithoutAnAlertsAddress_IsRefusedAndTheMailServerIsNotTreatedAsSetUp()
+    {
+        var problem = await _service.SaveAsync(Request(alertsTo: string.Empty), CancellationToken.None);
+
+        Assert.NotNull(problem);
+        Assert.False(_service.Get().Configured);
+    }
+
+    [Fact]
+    public async Task Save_KeepsTheAlertsAddressSeparateFromTheFromAddress()
+    {
+        await _service.SaveAsync(Request(), CancellationToken.None);
+
+        var saved = _service.Get();
+        Assert.Equal("alerts@example.test", saved.AlertsToAddress);
+        Assert.Equal("library@example.test", saved.FromAddress);
+    }
+
+    [Fact]
     public async Task Test_WithoutAFromAddress_SaysSoAndSendsNothing()
     {
         var result = await _service.TestAsync(Request(from: string.Empty), CancellationToken.None);
@@ -81,7 +100,8 @@ public sealed class MailServerSettingsServiceTests : IDisposable
         var transcript = await conversation;
 
         Assert.True(result.Success, result.Message);
-        Assert.Contains("RCPT TO:<library@example.test>", transcript, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("RCPT TO:<alerts@example.test>", transcript, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("RCPT TO:<library@example.test>", transcript, StringComparison.OrdinalIgnoreCase);
         Assert.False(_service.Get().Configured);
     }
 
@@ -99,7 +119,7 @@ public sealed class MailServerSettingsServiceTests : IDisposable
         Assert.DoesNotContain("127.0.0.1", result.Message, StringComparison.Ordinal);
     }
 
-    private static MailServerRequest Request(string? password = null, string host = "smtp.example.test", int port = 587, string from = "library@example.test", bool encrypted = true) => new()
+    private static MailServerRequest Request(string? password = null, string host = "smtp.example.test", int port = 587, string from = "library@example.test", bool encrypted = true, string alertsTo = "alerts@example.test") => new()
     {
         Host = host,
         Port = port,
@@ -108,6 +128,7 @@ public sealed class MailServerSettingsServiceTests : IDisposable
         Password = password,
         FromAddress = from,
         FromName = "Library",
+        AlertsToAddress = alertsTo,
     };
 
     private static async Task<string> ReceiveOneMessageAsync(TcpListener listener, CancellationToken ct)

@@ -36,7 +36,7 @@ public sealed class AuthenticationSettingsInteractionTests : AsyncBunitContext
         {
             stub.SetHandler(nameof(IEngineApiClient.GetAuthSettingsAsync), _ => Task.FromResult<AuthSettingsDto?>(_settings));
             stub.SetHandler(nameof(IEngineApiClient.GetMailServerAsync), _ => Task.FromResult<MediaEngine.Contracts.Notifications.MailServerSettingsDto?>(
-                new() { Configured = true, Host = "smtp.gmail.com", Port = 587, FromAddress = "library@example.test", HasPassword = true }));
+                new() { Configured = true, Host = "smtp.gmail.com", Port = 587, FromAddress = "library@example.test", AlertsToAddress = "admin@example.test", HasPassword = true }));
             stub.SetHandler(nameof(IEngineApiClient.TestMailServerAsync), _ => Task.FromResult<MediaEngine.Contracts.Notifications.NotificationTestResponse?>(
                 new() { Success = true, Message = "A test message was sent." }));
             stub.SetHandler(nameof(IEngineApiClient.UpdateAuthSettingsAsync), args =>
@@ -136,6 +136,17 @@ public sealed class AuthenticationSettingsInteractionTests : AsyncBunitContext
 
         cut.Find("[data-testid='notifications-mail-from-address']").Input("other@example.test");
         Assert.True(cut.Find("[data-testid='notifications-mail-save']").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void GeneralNotifications_MailServerForm_NeedsAnAlertsAddressBeforeItCanBeTested()
+    {
+        var cut = Render<NotificationsMailServer>();
+        cut.WaitForElement("[data-testid='notifications-mail-alerts-to']");
+
+        Assert.Equal("admin@example.test", cut.Find("[data-testid='notifications-mail-alerts-to']").GetAttribute("value"));
+        cut.Find("[data-testid='notifications-mail-alerts-to']").Input(string.Empty);
+        Assert.True(cut.Find("[data-testid='notifications-mail-test']").HasAttribute("disabled"));
     }
 
     [Fact]

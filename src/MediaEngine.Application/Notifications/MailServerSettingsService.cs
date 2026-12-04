@@ -23,13 +23,14 @@ internal sealed class MailServerSettingsService(IConfigurationLoader configurati
         var settings = LoadSaved();
         return new MailServerSettingsDto
         {
-            Configured = SmtpMailSender.IsConfigured(settings),
+            Configured = SmtpMailSender.CanSendAlerts(settings),
             Host = settings.SmtpHost,
             Port = settings.SmtpPort,
             Encrypted = settings.UseStartTls,
             Username = settings.Username,
             FromAddress = settings.FromAddress,
             FromName = settings.FromName,
+            AlertsToAddress = settings.AlertsToAddress,
             HasPassword = !string.IsNullOrEmpty(settings.Password),
         };
     }
@@ -52,10 +53,15 @@ internal sealed class MailServerSettingsService(IConfigurationLoader configurati
             return "Enter the email address the messages should come from.";
         }
 
+        if (!IsAddress(request.AlertsToAddress))
+        {
+            return "Enter the email address notifications should be sent to.";
+        }
+
         return null;
     }
 
-    /// <summary>Sends one message to the form's own "from" address with the form's values, without saving anything.</summary>
+    /// <summary>Sends one message to the form's "send alerts to" address with the form's values, without saving anything.</summary>
     public async Task<NotificationTestResponse> TestAsync(MailServerRequest request, CancellationToken ct)
     {
         if (Validate(request) is { } problem)
@@ -63,7 +69,7 @@ internal sealed class MailServerSettingsService(IConfigurationLoader configurati
             return new NotificationTestResponse { Success = false, Message = problem };
         }
 
-        var recipientEmail = request.FromAddress.Trim();
+        var recipientEmail = request.AlertsToAddress.Trim();
         var settings = ToSettings(request, LoadSaved().Password);
         var result = await SmtpMailSender.SendAsync(
             settings, recipientEmail, NotificationEventCatalogue.TestTitle, "This is a test message from your Library. Nothing is wrong.", ct).ConfigureAwait(false);
@@ -94,6 +100,7 @@ internal sealed class MailServerSettingsService(IConfigurationLoader configurati
             core.Auth.PasswordReset.Username = saved.Username;
             core.Auth.PasswordReset.FromAddress = saved.FromAddress;
             core.Auth.PasswordReset.FromName = saved.FromName;
+            core.Auth.PasswordReset.AlertsToAddress = saved.AlertsToAddress;
             if (request.Password is not null)
             {
                 await WritePasswordAsync(request.Password, ct).ConfigureAwait(false);
@@ -118,6 +125,7 @@ internal sealed class MailServerSettingsService(IConfigurationLoader configurati
         Password = request.Password ?? savedPassword,
         FromAddress = request.FromAddress.Trim(),
         FromName = string.IsNullOrWhiteSpace(request.FromName) ? "Library" : request.FromName.Trim(),
+        AlertsToAddress = request.AlertsToAddress.Trim(),
     };
 
     private PasswordResetDeliverySettings LoadSaved()
