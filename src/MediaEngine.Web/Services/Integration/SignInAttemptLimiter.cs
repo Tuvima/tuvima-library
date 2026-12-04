@@ -46,6 +46,7 @@ public sealed class SignInAttemptLimiter
     private readonly ILogger<SignInAttemptLimiter>? _logger;
     private readonly object _gate = new();
     private DateTimeOffset _lastSweep;
+    private int _proxyMistakeLogged;
 
     public SignInAttemptLimiter(IngressClassifier classifier, TimeProvider? clock = null, ILogger<SignInAttemptLimiter>? logger = null)
     {
@@ -65,7 +66,22 @@ public sealed class SignInAttemptLimiter
     /// The reason a request cannot sign in at all from where it is (no usable address, or a reverse proxy pointed at the
     /// main port), or null when it can. Logs the proxy mistake once per process so the owner can fix it.
     /// </summary>
-    public string? PlaceRefusal(HttpContext context) => null;
+    public string? PlaceRefusal(HttpContext context)
+    {
+        var address = context.Connection.RemoteIpAddress;
+        if (_classifier.IsProxyOnMainPort(address, context.Connection.LocalPort))
+        {
+            if (Interlocked.Exchange(ref _proxyMistakeLogged, 1) == 0)
+            {
+                _logger?.LogWarning(
+                    "A reverse proxy is connecting to the Dashboard's main port, so every visitor shows the proxy's address and sign-in is refused. Point the proxy at the proxy port (remote.proxy_port).");
+            }
+
+            return UseProxyPortMessage;
+        }
+
+        return address is null && _classifier.Classify(context) == IngressKind.Remote ? AddressUnknownMessage : null;
+    }
 
     /// <summary>Counts one attempt for the request's connection address.</summary>
     public bool TryAcquire(HttpContext context, out TimeSpan retryAfter) =>
@@ -74,8 +90,14 @@ public sealed class SignInAttemptLimiter
     /// <summary>Counts one attempt for the request's connection address and says why it was refused, if it was.</summary>
     public SignInAttemptResult Acquire(HttpContext context, out TimeSpan retryAfter)
     {
-        retryAfter = TimeSpan.Zero;
-        return SignInAttemptResult.Allowed;
+        if (_classifier.IsProxyOnMainPort(context.Connection.RemoteIpAddress, context.Connection.LocalPort))
+        {
+            PlaceRefusal(context);
+            retryAfter = TimeSpan.Zero;
+            return SignInAttemptResult.UseProxyPort;
+        }
+
+        return Acquire(context.Connection.RemoteIpAddress, _classifier.Classify(context), out retryAfter);
     }
 
     /// <summary>Counts one attempt for a known address and place. Refused attempts are reported as <c>false</c>.</summary>
@@ -88,9 +110,19 @@ public sealed class SignInAttemptLimiter
     /// </summary>
     public SignInAttemptResult Acquire(IPAddress? address, IngressKind kind, out TimeSpan retryAfter)
     {
-        // Per-address sign-in limits are off: where a visitor connects from is no longer checked.
-        retryAfter = TimeSpan.Zero;
-        return SignInAttemptResult.Allowed;
+        // Always on, with no switch: outside traffic is counted per address whatever the settings say (spec sign-in-without-email D4).
+        var isRemote = kind == IngressKind.Remote;
+        if (address is null)
+        {
+            retryAfter = TimeSpan.Zero;
+            return isRemote ? SignInAttemptResult.AddressUnknown : SignInAttemptResult.Allowed;
+        }
+
+        var key = (isRemote ? "remote:" : "home:") + KeyFor(address, isRemote);
+        var allowed = isRemote
+            ? TryAcquireCore(key, RemotePerMinute, RemoteTotalKey, out retryAfter)
+            : TryAcquireCore(key, HomePerMinute, null, out retryAfter);
+        return allowed ? SignInAttemptResult.Allowed : SignInAttemptResult.TooManyAttempts;
     }
 
     /// <summary>Counts one attempt against an arbitrary key, such as a profile whose PIN is being guessed.</summary>

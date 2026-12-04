@@ -79,7 +79,7 @@ else
                         <ProfilePinRow ProfileId="@_profile.Id" HasPin="@_profile.HasPin" CanChange="@CanChangePin" OnChanged="PinChangedAsync" />
                     </li>
                     <li class="overview-page__signin-item">
-                        <SettingsNavRow Key="password-email" Icon="@AppMaterialIcons.Outlined.Key" Title="@L["OverviewPage_Password"].Value"
+                        <SettingsNavRow Key="password" Icon="@AppMaterialIcons.Outlined.Key" Title="@L["OverviewPage_Password"].Value"
                                         Status="@PasswordStatus" Href="/settings/security" />
                     </li>
                     <li class="overview-page__signin-item">
@@ -185,7 +185,7 @@ else
     private bool AccountIsThisProfile => _account is not null && _profile is not null && _account.DefaultProfileId == _profile.Id;
 
     private string PasswordStatus => !AccountIsThisProfile || _account?.SecurityCapabilities is not { } capabilities
-        ? L["OverviewPage_PasswordAndEmailStatus"].Value
+        ? L["OverviewPage_PasswordStatus"].Value
         : (capabilities.HasPassword ? L["OverviewPage_PasswordSet"].Value : L["OverviewPage_PasswordNotSet"].Value)
           + (string.IsNullOrWhiteSpace(_account.SignInName) ? string.Empty : " · " + _account.SignInName);
 

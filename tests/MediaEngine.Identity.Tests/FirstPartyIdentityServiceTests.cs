@@ -713,6 +713,121 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task HostAdministratorPasswordReset_GivesAPasskeyOnlyAdministratorAPassword()
+    {
+        var owner = await _service.BootstrapThisComputerAdministratorAsync("owner", "Owner", "browser-1", "Server", "Dashboard");
+        // The administrator then secured the account with a passkey alone, so it has no password.
+        await _service.SecureThisComputerAccountAsync(owner.Account.Id, null, hasPasskey: true, "browser-1", "Server", "Dashboard");
+        var before = await _service.AuthenticatePasswordAsync("owner", "a newer correct horse battery staple", "browser-2", "Office", "Dashboard");
+        Assert.False(before.Succeeded);
+
+        var codes = await _service.ResetAdministratorPasswordFromHostAsync("Owner", "a newer correct horse battery staple");
+
+        Assert.Equal(10, codes.Count);
+        Assert.True((await _service.AuthenticatePasswordAsync(
+            "owner", "a newer correct horse battery staple", "browser-3", "Office", "Dashboard")).Succeeded);
+    }
+
+    [Fact]
+    public async Task HostAdministratorPasswordReset_RefusesAnAdministratorWhoWorksOnlyOnThisComputer_AndSaysSo()
+    {
+        await _service.BootstrapThisComputerAdministratorAsync("owner", "Owner", "browser-1", "Server", "Dashboard");
+
+        var refused = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.ResetAdministratorPasswordFromHostAsync("owner", "a newer correct horse battery staple"));
+
+        Assert.Contains("works only on this computer", refused.Message, StringComparison.Ordinal);
+        Assert.False((await _service.AuthenticatePasswordAsync(
+            "owner", "a newer correct horse battery staple", "browser-2", "Office", "Dashboard")).Succeeded);
+    }
+
+    [Fact]
+    public async Task AnUnknownName_AndAWrongPasswordForARealName_AreRefusedWithTheSameAnswer()
+    {
+        await _service.BootstrapAdministratorAsync(
+            "owner", "correct horse battery staple", "Owner", "browser-1", "Server", "Dashboard");
+
+        var unknown = await _service.AuthenticatePasswordAsync("nobody-here", "correct horse battery staple", "b", "Phone", "Dashboard", ingress: ClientIngress.Remote);
+        var wrong = await _service.AuthenticatePasswordAsync("owner", "not the password at all", "b", "Phone", "Dashboard", ingress: ClientIngress.Remote);
+
+        Assert.False(unknown.Succeeded);
+        Assert.Equal((wrong.Succeeded, wrong.LockedOut, wrong.Error, wrong.TwoStepRequired), (unknown.Succeeded, unknown.LockedOut, unknown.Error, unknown.TwoStepRequired));
+    }
+
+    [Fact]
+    public async Task AnUnknownName_IsPausedAfterTheSameWrongTriesAsARealOne_WithTheSameAnswers()
+    {
+        await _service.BootstrapAdministratorAsync(
+            "owner", "correct horse battery staple", "Owner", "browser-1", "Server", "Dashboard");
+
+        async Task<List<(bool LockedOut, string? Error)>> TryUntilPausedAsync(string name)
+        {
+            var answers = new List<(bool, string?)>();
+            for (var attempt = 0; attempt < 8; attempt++)
+            {
+                var answer = await _service.AuthenticatePasswordAsync(name, "wrong password " + attempt, "b", "Phone", "Dashboard", ingress: ClientIngress.Remote);
+                answers.Add((answer.LockedOut, answer.Error));
+            }
+
+            return answers;
+        }
+
+        var real = await TryUntilPausedAsync("owner");
+        var unknown = await TryUntilPausedAsync("nobody-here");
+
+        Assert.Equal(real, unknown);
+        Assert.Contains(real, answer => answer.LockedOut);
+        // A name that is only spelled differently (case, spacing) shares the pause, as the name itself does.
+        Assert.True((await _service.AuthenticatePasswordAsync("  NOBODY-here ", "x", "b", "Phone", "Dashboard")).LockedOut);
+    }
+
+    [Fact]
+    public async Task AwayFromHome_AnAdministratorProfileOtherThanYourOwn_NeedsItsPin_AndWithoutOneStaysAtHome()
+    {
+        var owner = await _service.BootstrapAdministratorAsync(
+            "owner", "correct horse battery staple", "Owner", "browser-1", "Server", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        var mum = new Profile { Id = Guid.NewGuid(), DisplayName = "Mum", AvatarColor = "#7C4DFF", Role = ProfileRole.StandardUser, CreatedAt = _clock.GetUtcNow() };
+        await InsertProfileAsync(mum);
+        await JoinHouseholdOfAsync(owner.Account.Id, mum.Id);
+        using (var connection = _database.CreateConnection())
+        {
+            // A household administrator with no sign-in of her own (the role is the profile's), set straight in the data store.
+            connection.Execute("UPDATE profiles SET is_household_admin = 1 WHERE id = @id;", new { id = mum.Id });
+        }
+
+        var away = (await _service.AuthenticatePasswordAsync("owner", "correct horse battery staple", "phone", "Phone", "Dashboard", ingress: ClientIngress.Remote)).IssuedSession!;
+        var home = (await _service.AuthenticatePasswordAsync("owner", "correct horse battery staple", "tv", "TV", "Dashboard", ingress: ClientIngress.HomeNetwork)).IssuedSession!;
+
+        // No PIN on the administrator profile: not from outside, whichever way the place is known, but fine at home.
+        var refused = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.SwitchActiveProfileAsync(away.PlaintextToken, mum.Id, null));
+        Assert.Equal(FirstPartyIdentityService.AdministratorNeedsPinAwayMessage, refused.Message);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.SwitchActiveProfileAsync(home.PlaintextToken, mum.Id, null, currentIngress: ClientIngress.Outside));
+        await _service.SwitchActiveProfileAsync(home.PlaintextToken, mum.Id, null, currentIngress: ClientIngress.HomeNetwork);
+
+        // With a PIN: asked for, and let in with it.
+        await _service.SetProfilePinAsync(mum.Id, "2468");
+        await Assert.ThrowsAsync<ProfilePinRequiredException>(() => _service.SwitchActiveProfileAsync(away.PlaintextToken, mum.Id, null));
+        Assert.Equal(mum.Id, (await _service.SwitchActiveProfileAsync(away.PlaintextToken, mum.Id, "2468")).ActiveProfile.Id);
+
+        // The person's own profile needs nothing more than the password they signed in with.
+        Assert.Equal(owner.Profile.Id, (await _service.SwitchActiveProfileAsync(away.PlaintextToken, owner.Profile.Id, null)).ActiveProfile.Id);
+    }
+
+    [Fact]
+    public async Task AwayFromHome_AProfileThatIsNotAnAdministrator_StillNeedsNoPinToSwitchTo()
+    {
+        var owner = await _service.BootstrapAdministratorAsync(
+            "owner", "correct horse battery staple", "Owner", "browser-1", "Server", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        var kid = new Profile { Id = Guid.NewGuid(), DisplayName = "Kid", AvatarColor = "#7C4DFF", Role = ProfileRole.RestrictedProfile, CreatedAt = _clock.GetUtcNow() };
+        await InsertProfileAsync(kid);
+        await JoinHouseholdOfAsync(owner.Account.Id, kid.Id);
+        var away = (await _service.AuthenticatePasswordAsync("owner", "correct horse battery staple", "phone", "Phone", "Dashboard", ingress: ClientIngress.Remote)).IssuedSession!;
+
+        Assert.Equal(kid.Id, (await _service.SwitchActiveProfileAsync(away.PlaintextToken, kid.Id, null)).ActiveProfile.Id);
+    }
+
+    [Fact]
     public async Task TheHousehold_ControlsSwitchingAndSwitchingClearsTheAdminUnlock()
     {
         var bootstrap = await _service.BootstrapAdministratorAsync(

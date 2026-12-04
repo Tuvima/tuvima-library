@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Web.Services.Configuration;
 using MediaEngine.Web.Services.Settings;
@@ -136,13 +137,16 @@ public static class DashboardAuthenticationEndpoints
             var issued = attempt.Session;
             if (issued is null)
             {
-                // Only one reason is worth saying out loud: a temporary password that has run out (said by the
-                // Engine only after the password itself was right). Every other failure stays generic.
+                // Two reasons are worth saying out loud: a temporary password that has run out (said by the Engine only after
+                // the password itself was right) and tries that are paused (the Engine pauses an unknown name too, so this
+                // never shows which names exist). Every other failure stays generic.
                 var failure = continueOnThisComputer
                     ? "This computer can't continue without a password right now. Sign in with your name and password instead."
                     : attempt.Detail == TemporaryPasswords.ExpiredMessage
                         ? TemporaryPasswords.ExpiredMessage
-                        : "That name or password isn't right.";
+                        : attempt.Detail == SignInLockout.Detail
+                            ? SignInLockout.PageMessage
+                            : "That name or password isn't right.";
                 return Results.Content(LoginFailurePage(failure), "text/html", Encoding.UTF8, StatusCodes.Status401Unauthorized);
             }
 

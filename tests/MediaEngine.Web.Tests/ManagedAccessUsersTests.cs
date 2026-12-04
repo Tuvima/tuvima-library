@@ -290,6 +290,23 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         Assert.True(cut.FindAll("button").Single(button => button.TextContent.Trim() == "Save sign-in name").HasAttribute("disabled"));
     }
 
+    [Fact]
+    public void ChangeSignInName_ChangingOnlyTheCapitalisation_CanBeSaved()
+    {
+        var cut = RenderUsers();
+        OpenAction(cut, "Change sign-in name");
+
+        TypeInto(cut, "Sign-in name", "OWNER@example.test");
+
+        cut.WaitForAssertion(() => Assert.False(
+            cut.FindAll("button").Single(button => button.TextContent.Trim() == "Save sign-in name").HasAttribute("disabled")));
+        Click(cut, "Save sign-in name");
+        cut.WaitForAssertion(() => Assert.Equal(
+            "OWNER@example.test",
+            JsonSerializer.Deserialize<ChangeAccountSignInNameRequest>(
+                Assert.Single(_handler.Requests, request => request.Method == HttpMethod.Put).Body, JsonOptions)!.SignInName));
+    }
+
     // ----- temporary password -----
 
     [Fact]
