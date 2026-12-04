@@ -24,6 +24,10 @@ public static class SmtpMailSender
         && settings.SmtpPort is > 0 and <= 65535
         && !string.IsNullOrWhiteSpace(settings.FromAddress);
 
+    /// <summary>True when the mail server is set up and the administrator has named the address notification email goes to.</summary>
+    public static bool CanSendAlerts(PasswordResetDeliverySettings settings) =>
+        IsConfigured(settings) && !string.IsNullOrWhiteSpace(settings.AlertsToAddress);
+
     public static async Task<MailSendResult> SendAsync(
         PasswordResetDeliverySettings settings,
         string toAddress,

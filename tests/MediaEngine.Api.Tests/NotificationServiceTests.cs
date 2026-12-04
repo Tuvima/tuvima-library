@@ -173,6 +173,46 @@ public sealed class NotificationServiceTests : IDisposable
         Assert.Equal(definition!.Title, inbox[0].Title);
     }
 
+    [Theory]
+    [InlineData(NotificationEventIds.AccountNewDevice)]
+    [InlineData(NotificationEventIds.SecurityFailedSignIns)]
+    [InlineData(NotificationEventIds.AccountInvited)]
+    public async Task AccountSecurityEvents_CannotBeRoutedToEmail_AndNothingIsSaved(string eventId)
+    {
+        var problem = await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest { Routes = { [eventId] = [NotificationChannelIds.Dashboard, NotificationChannelIds.Email] } }, CancellationToken.None);
+
+        Assert.NotNull(problem);
+        Assert.Null(await _repository.GetSettingAsync("settings"));
+    }
+
+    [Theory]
+    [InlineData(NotificationEventIds.AccountNewDevice)]
+    [InlineData(NotificationEventIds.SecurityFailedSignIns)]
+    public async Task AccountSecurityEvents_NeverReachEmail_EvenWhenAnOldSavedRouteNamesIt_ButStillReachThePhoneAndTheInbox(string eventId)
+    {
+        var settings = new NotificationSettingsDocument();
+        settings.Routes[eventId] = [NotificationChannelIds.Dashboard, NotificationChannelIds.Email, "channel:phone"];
+        await _settings.SaveAsync(settings, CancellationToken.None);
+
+        await _service.DispatchAsync(new NotificationRequest(eventId, "x", "Something happened."), CancellationToken.None);
+
+        Assert.Empty(_email.Sent);
+        Assert.Equal(0, _email.Attempts);
+        Assert.Single(_phone.Sent);
+        Assert.Single(await _repository.ListAsync(10));
+    }
+
+    [Fact]
+    public async Task TheSettingsPage_OffersNoEmailChoiceForAccountSecurityEvents_ButDoesForTheRest()
+    {
+        var response = await _service.GetSettingsAsync(CancellationToken.None);
+
+        Assert.False(response.Events.Single(e => e.Id == NotificationEventIds.AccountNewDevice).EmailAllowed);
+        Assert.False(response.Events.Single(e => e.Id == NotificationEventIds.SecurityFailedSignIns).EmailAllowed);
+        Assert.True(response.Events.Single(e => e.Id == NotificationEventIds.BackupFailed).EmailAllowed);
+        Assert.DoesNotContain(NotificationChannelIds.Email, response.Events.Single(e => e.Id == NotificationEventIds.AccountNewDevice).Channels);
+    }
+
     [Fact]
     public async Task TheDailySummary_HoldsCalmEventsAndSendsOneMessageOnceADay()
     {
