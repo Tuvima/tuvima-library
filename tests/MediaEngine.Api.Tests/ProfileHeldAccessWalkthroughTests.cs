@@ -61,7 +61,7 @@ public sealed class ProfileHeldAccessWalkthroughTests : IDisposable
         Assert.Equal(world.MomProfile.Id, mom.ActiveProfile.Id);
         Assert.False((await AuthorityAsync(mom.Session, world.Mom)).IsEffectiveAdministrator);
 
-        var onShy = await _service.SwitchActiveProfileAsync(mom.PlaintextToken, world.Shy.Profile.Id, null);
+        var onShy = await _service.SwitchActiveProfileAsync(mom.PlaintextToken, world.Shy.Profile.Id, null, currentIngress: ClientIngress.HomeNetwork);
         Assert.Equal(world.Shy.Profile.Id, onShy.ActiveProfile.Id);
         Assert.True((await AuthorityAsync(onShy.Session, world.Mom)).IsEffectiveAdministrator);
 
@@ -145,7 +145,7 @@ public sealed class ProfileHeldAccessWalkthroughTests : IDisposable
         Assert.False((await _decisions.EvaluateLibraryAsync(asKid2, _libraryB)).IsAllowed);
 
         // On the server administrator's profile the administrator bypass applies, as before.
-        var onShy = await _service.SwitchActiveProfileAsync(mom.PlaintextToken, world.Shy.Profile.Id, null);
+        var onShy = await _service.SwitchActiveProfileAsync(mom.PlaintextToken, world.Shy.Profile.Id, null, currentIngress: ClientIngress.HomeNetwork);
         var asShy = await AuthorityAsync(onShy.Session, world.Mom);
         Assert.True((await _decisions.EvaluateFeatureAsync(asShy, AccountFeatureId.Listen)).IsAllowed);
         Assert.True((await _decisions.EvaluateLibraryAsync(asShy, _libraryB)).IsAllowed);
