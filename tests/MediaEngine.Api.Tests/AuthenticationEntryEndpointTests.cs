@@ -22,11 +22,12 @@ namespace MediaEngine.Api.Tests;
 public sealed class AuthenticationEntryEndpointTests
 {
     [Fact]
-    public void LoginRequest_CarriesOnlyAnEmailAndPassword()
+    public void LoginRequest_CarriesOnlyASignInNameAndPassword()
     {
         var names = typeof(LocalLoginRequest).GetProperties().Select(property => property.Name).ToHashSet();
 
-        Assert.Contains("Email", names);
+        Assert.Contains("SignInName", names);
+        Assert.DoesNotContain("Email", names);
         Assert.Contains("Password", names);
         Assert.DoesNotContain("ProfileId", names);
         Assert.DoesNotContain("Pin", names);
@@ -167,8 +168,6 @@ public sealed class AuthenticationEntryEndpointTests
     {
         public int AcceptInvitationCalls { get; private set; }
         public int RecoveryCodeResetCalls { get; private set; }
-        public int BeginPasswordResetCalls { get; private set; }
-        public int TokenResetCalls { get; private set; }
         public int PasswordLoginCalls { get; private set; }
 
         public Task<InvitationPreview?> PreviewInvitationAsync(string code, CancellationToken ct = default) => throw new NotSupportedException();
@@ -191,21 +190,9 @@ public sealed class AuthenticationEntryEndpointTests
             throw new InvalidOperationException("Denied requests must not reach password mutation.");
         }
 
-        public Task<string?> BeginPasswordResetAsync(string email, CancellationToken ct = default)
-        {
-            BeginPasswordResetCalls++;
-            throw new InvalidOperationException("Denied requests must not create reset tokens.");
-        }
-
-        public Task ResetPasswordWithTokenAsync(string token, string newPassword, CancellationToken ct = default)
-        {
-            TokenResetCalls++;
-            throw new InvalidOperationException("Denied requests must not reach password mutation.");
-        }
-
         public Task<bool> IsAdministratorConfiguredAsync(CancellationToken ct = default) => throw NotSupported();
-        public Task<SessionIssueResult> BootstrapAdministratorAsync(string email, string password, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null, string ingress = ClientIngress.HomeNetwork) => throw NotSupported();
-        public Task<SessionIssueResult> BootstrapThisComputerAdministratorAsync(string? email, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null) => throw NotSupported();
+        public Task<SessionIssueResult> BootstrapAdministratorAsync(string signInName, string password, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null, string ingress = ClientIngress.HomeNetwork) => throw NotSupported();
+        public Task<SessionIssueResult> BootstrapThisComputerAdministratorAsync(string signInName, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null) => throw NotSupported();
         public Task<SessionIssueResult?> SignInThisComputerAccountAsync(string deviceId, string deviceName, string client, string? clientIngress = null, CancellationToken ct = default) => throw NotSupported();
         public Task<string?> GetThisComputerAccountNameAsync(CancellationToken ct = default) => throw NotSupported();
         public Task<AuthenticationAttemptResult> AuthenticatePasswordAsync(string email, string password, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.HomeNetwork)
@@ -221,8 +208,8 @@ public sealed class AuthenticationEntryEndpointTests
         public Task<int> RevokeOtherSessionsAsync(Guid accountId, Guid currentSessionId, string reason, CancellationToken ct = default) => throw NotSupported();
         public Task ChangePasswordAsync(Guid accountId, string newPassword, Guid? currentSessionId = null, CancellationToken ct = default) => throw NotSupported();
         public Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(Guid accountId, CancellationToken ct = default) => throw NotSupported();
-        public Task ValidateSecureThisComputerAccountAsync(Guid accountId, string? password, CancellationToken ct = default, string? email = null) => throw NotSupported();
-        public Task<SessionIssueResult> SecureThisComputerAccountAsync(Guid accountId, string? password, bool hasPasskey, string deviceId, string deviceName, string client, CancellationToken ct = default, string? email = null) => throw NotSupported();
+        public Task ValidateSecureThisComputerAccountAsync(Guid accountId, string? password, CancellationToken ct = default) => throw NotSupported();
+        public Task<SessionIssueResult> SecureThisComputerAccountAsync(Guid accountId, string? password, bool hasPasskey, string deviceId, string deviceName, string client, CancellationToken ct = default) => throw NotSupported();
         public Task<bool> IsRecentlyAuthenticatedAsync(Guid sessionId, CancellationToken ct = default) => throw NotSupported();
         public Task<bool> ConfirmWithPasswordAsync(Guid accountId, Guid sessionId, string password, CancellationToken ct = default, string? twoStepCode = null) => throw NotSupported();
         public Task<bool> IsTwoStepEnabledAsync(Guid accountId, CancellationToken ct = default) => throw NotSupported();

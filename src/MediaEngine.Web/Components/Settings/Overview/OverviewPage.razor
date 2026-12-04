@@ -17,7 +17,7 @@
 @inject ILogger<OverviewPage> Logger
 @inject IStringLocalizer<SharedStrings> L
 @* My profile > Profile (specs: Profile Overview, Taste and Activity; profile-and-household D5): you, with "Edit name and picture", the
-   Sign-in and safety rows (Profile PIN, Password and email, Devices), a few friendly numbers, what you are in the middle of,
+   Sign-in and safety rows (Profile PIN, Password, Devices), a few friendly numbers, what you are in the middle of,
    what you did lately, your taste and the last 30 days. It is your own page, so it reads only the signed-in profile. Everything is
    worked out from your own history; anything the Engine cannot supply is left out, never faked. *@
 @if (_loading)
@@ -72,14 +72,14 @@ else
 
         @if (!IsKids)
         {
-            @* The PIN is visible here without opening anything; password, email and devices open Security & Devices, which stays as it is. *@
+            @* The PIN is visible here without opening anything; password and devices open Security & Devices, which stays as it is. *@
             <SettingsSectionPanel Title="@L["OverviewPage_SignInAndSafety"].Value" Class="overview-page__signin">
                 <ul class="overview-page__signin-list" role="list" data-overview-signin>
                     <li class="overview-page__signin-item">
                         <ProfilePinRow ProfileId="@_profile.Id" HasPin="@_profile.HasPin" CanChange="@CanChangePin" OnChanged="PinChangedAsync" />
                     </li>
                     <li class="overview-page__signin-item">
-                        <SettingsNavRow Key="password-email" Icon="@AppMaterialIcons.Outlined.Key" Title="@L["OverviewPage_PasswordAndEmail"].Value"
+                        <SettingsNavRow Key="password-email" Icon="@AppMaterialIcons.Outlined.Key" Title="@L["OverviewPage_Password"].Value"
                                         Status="@PasswordStatus" Href="/settings/security" />
                     </li>
                     <li class="overview-page__signin-item">
@@ -181,13 +181,13 @@ else
     private AccountSelfServiceResponse? _account;
     private int? _signedInCount;
 
-    // The password, email and device count belong to the signed-in account, so they are shown only on that account's own profile.
+    // The password and device count belong to the signed-in account, so they are shown only on that account's own profile.
     private bool AccountIsThisProfile => _account is not null && _profile is not null && _account.DefaultProfileId == _profile.Id;
 
     private string PasswordStatus => !AccountIsThisProfile || _account?.SecurityCapabilities is not { } capabilities
         ? L["OverviewPage_PasswordAndEmailStatus"].Value
         : (capabilities.HasPassword ? L["OverviewPage_PasswordSet"].Value : L["OverviewPage_PasswordNotSet"].Value)
-          + (string.IsNullOrWhiteSpace(_account.Email) ? string.Empty : " · " + _account.Email);
+          + (string.IsNullOrWhiteSpace(_account.SignInName) ? string.Empty : " · " + _account.SignInName);
 
     private string DevicesStatus => !AccountIsThisProfile ? L["OverviewPage_DevicesStatus"].Value : _signedInCount switch
     {

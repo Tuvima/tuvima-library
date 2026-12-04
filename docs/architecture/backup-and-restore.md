@@ -300,7 +300,6 @@ None of these are kept.
 | `service_credentials` | Service credentials; they are issued again. |
 | `account_invitations` | One-time invitation tokens. |
 | `password_recovery_codes` | One-time recovery codes. |
-| `password_reset_challenges` | One-time reset links. |
 | `two_step_challenges` | One-time sign-in challenges. |
 | `setup_codes` | One-time setup codes. |
 | `grant_admin_unlocks` | Temporary administrator unlocks. |

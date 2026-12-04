@@ -32,7 +32,7 @@ public sealed class NotificationChannelServiceTests : IDisposable
         _store = new SavedChannelService(_repository, new ReversibleSecrets(), clock);
         var settings = new NotificationSettingsAccessor(_repository, clock);
         var source = new AddedChannelSource(_store, _types, new HandlerFactory(_http), NullLogger<AddedChannelSource>.Instance);
-        _notifications = new NotificationService(_repository, settings, [], [], [source], _types, new AccountRepository(_db), new NoEvents(), new NotificationSummaryService(_repository, clock), clock, NullLogger<NotificationService>.Instance);
+        _notifications = new NotificationService(_repository, settings, [], [], [source], _types, new NoEvents(), new NotificationSummaryService(_repository, clock), clock, NullLogger<NotificationService>.Instance);
         _channels = new NotificationChannelService(_store, _types, _notifications);
     }
 
@@ -60,7 +60,7 @@ public sealed class NotificationChannelServiceTests : IDisposable
         var settings = await _notifications.GetSettingsAsync(CancellationToken.None);
         Assert.Equal(["Family", "Friends"], settings.Channels.Where(channel => channel.Type == "discord").Select(channel => channel.Name).Order());
 
-        var test = await _notifications.SendTestAsync(second, new NotificationRecipient(Guid.Empty, string.Empty), CancellationToken.None);
+        var test = await _notifications.SendTestAsync(second, CancellationToken.None);
 
         Assert.True(test.Success, test.Message);
         var request = Assert.Single(_http.Requests);
@@ -137,7 +137,7 @@ public sealed class NotificationChannelServiceTests : IDisposable
         _http.Status = System.Net.HttpStatusCode.Unauthorized;
         var id = await Create("webhook", "Hook", ("url", "https://example.com/hooks/very-secret-token"));
 
-        var test = await _notifications.SendTestAsync(id, new NotificationRecipient(Guid.Empty, string.Empty), CancellationToken.None);
+        var test = await _notifications.SendTestAsync(id, CancellationToken.None);
 
         Assert.False(test.Success);
         Assert.Contains("401", test.Message, StringComparison.Ordinal);

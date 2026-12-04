@@ -81,7 +81,7 @@ public sealed class AccessContractTests
         var explicitOff = JsonSerializer.Deserialize<SetTemporaryPasswordRequest>(
             "{\"temporary_password\":\"a long password here\",\"must_change_password\":false}")!;
         Assert.False(explicitOff.MustChangePassword);
-        Assert.Equal("{\"email\":\"new@home.test\"}", JsonSerializer.Serialize(new ChangeAccountEmailRequest("new@home.test")));
+        Assert.Equal("{\"sign_in_name\":\"new-name\"}", JsonSerializer.Serialize(new ChangeAccountSignInNameRequest("new-name")));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class AccessContractTests
         using var document = JsonDocument.Parse(JsonSerializer.Serialize(profile));
         var user = document.RootElement.GetProperty("user");
         Assert.Equal(userId, user.GetProperty("id").GetGuid());
-        Assert.Equal("sam@home.test", user.GetProperty("email").GetString());
+        Assert.Equal("sam@home.test", user.GetProperty("sign_in_name").GetString());
         Assert.False(document.RootElement.TryGetProperty("own_sign_in", out _));
         Assert.DoesNotContain(typeof(ManagedProfileUserDto).GetProperties(), property =>
             property.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) && property.PropertyType == typeof(string));
@@ -212,7 +212,7 @@ public sealed class AccessContractTests
             id, "mom@home.test", profile, "Mom", household, "Household 1", true, false, true, false));
 
         Assert.Equal(
-            "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"email\":\"mom@home.test\"," +
+            "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"sign_in_name\":\"mom@home.test\"," +
             "\"profile_id\":\"22222222-2222-2222-2222-222222222222\",\"profile_name\":\"Mom\"," +
             "\"household_id\":\"33333333-3333-3333-3333-333333333333\",\"household_name\":\"Household 1\"," +
             "\"has_password\":true,\"has_two_step\":false,\"is_enabled\":true,\"this_computer_only\":false}",
@@ -224,7 +224,7 @@ public sealed class AccessContractTests
     public void CreateUserRequest_ReadsTheNewProfileChoices_AndKidsIsOffByDefault()
     {
         var request = JsonSerializer.Deserialize<CreateUserRequest>(
-            "{\"email\":\"pat@home.test\",\"method\":\"invitation\",\"new_profile\":{\"name\":\"Pat\",\"new_household_name\":\"Household 2\"}}")!;
+            "{\"sign_in_name\":\"pat@home.test\",\"method\":\"invitation\",\"new_profile\":{\"name\":\"Pat\",\"new_household_name\":\"Household 2\"}}")!;
 
         Assert.Equal("invitation", request.Method);
         Assert.Null(request.ProfileId);
@@ -258,7 +258,7 @@ public sealed class AccessContractTests
             user, "pat@home.test", "Pat", true, "Household 2", [new AccountDeletionProfileDto(pat, "Pat")], null, true, true));
 
         Assert.Equal(
-            "{\"user_id\":\"11111111-1111-1111-1111-111111111111\",\"email\":\"pat@home.test\",\"profile_name\":\"Pat\"," +
+            "{\"user_id\":\"11111111-1111-1111-1111-111111111111\",\"sign_in_name\":\"pat@home.test\",\"profile_name\":\"Pat\"," +
             "\"removes_household\":true,\"household_name\":\"Household 2\"," +
             "\"household_profiles\":[{\"id\":\"22222222-2222-2222-2222-222222222222\",\"display_name\":\"Pat\"}]," +
             "\"refused_reason\":null,\"has_personal_photos\":true,\"has_shared_photos\":true}",
@@ -284,7 +284,7 @@ public sealed class AccessContractTests
         });
 
         Assert.Contains("\"is_server_admin\":true,\"is_household_admin\":true," +
-            "\"user\":{\"id\":\"22222222-2222-2222-2222-222222222222\",\"email\":\"sam@home.test\"}", json, StringComparison.Ordinal);
+            "\"user\":{\"id\":\"22222222-2222-2222-2222-222222222222\",\"sign_in_name\":\"sam@home.test\"}", json, StringComparison.Ordinal);
     }
 
     [Fact]

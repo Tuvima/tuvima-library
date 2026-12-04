@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1376 registrations
+# 1377 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -457,6 +457,7 @@ Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionJobContr
 Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionMeasurementRunner -> factory in MediaEngine.Application.DependencyInjection.TuvimaMobileVersionServiceCollectionExtensions
 Singleton MediaEngine.Application.Playback.MobileVersions.IMobileVersionSettingsStore -> MediaEngine.Application.Playback.MobileVersions.MobileVersionSettingsService
 Singleton MediaEngine.Application.Playback.MobileVersions.IOriginalKeyframeAlignment -> MediaEngine.Application.Playback.MobileVersions.UnknownOriginalKeyframeAlignment
+Singleton MediaEngine.Application.Playback.MobileVersions.IRunningProcessControl -> MediaEngine.Application.Playback.MobileVersions.SystemRunningProcessControl
 Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionActivity -> MediaEngine.Application.Playback.MobileVersions.MobileVersionActivity
 Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionCleanupReader -> MediaEngine.Application.Playback.MobileVersions.MobileVersionCleanupReader
 Singleton MediaEngine.Application.Playback.MobileVersions.MobileVersionConversionService -> MediaEngine.Application.Playback.MobileVersions.MobileVersionConversionService

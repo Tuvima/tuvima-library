@@ -172,7 +172,7 @@ public sealed class ProfileHeldAccessWalkthroughTests : IDisposable
     [Fact]
     public async Task APasswordlessFirstStart_IsAServerAdministratorOnItsOwnProfile()
     {
-        var owner = await _service.BootstrapThisComputerAdministratorAsync(null, "Owner", "setup-device", "Setup", "Dashboard");
+        var owner = await _service.BootstrapThisComputerAdministratorAsync("Owner", "Owner", "setup-device", "Setup", "Dashboard");
 
         var authority = await AuthorityAsync(owner.Session, owner.Account);
 
@@ -218,8 +218,8 @@ public sealed class ProfileHeldAccessWalkthroughTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = now,

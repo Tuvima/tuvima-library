@@ -20,8 +20,8 @@ internal sealed record NotificationEventDefinition(
     bool Quiet = false);
 
 /// <summary>
-/// Every event the notification service knows (Developer tools spec WP23). Password reset is deliberately not here: it is
-/// a one-off message to the person who asked, not a notification, and it never goes through the routing table.
+/// Every event the notification service knows (Developer tools spec WP23). Sign-in sends no email (reset by email was removed), so
+/// nothing about signing in is here.
 /// </summary>
 internal static class NotificationEventCatalogue
 {

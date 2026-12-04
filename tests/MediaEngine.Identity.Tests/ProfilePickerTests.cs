@@ -242,8 +242,8 @@ public sealed class ProfilePickerTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = $"{name.ToLowerInvariant()}@example.com",
-            NormalizedEmail = $"{name.ToUpperInvariant()}@EXAMPLE.COM",
+            SignInName = $"{name.ToLowerInvariant()}@example.com",
+            NormalizedSignInName = $"{name.ToUpperInvariant()}@EXAMPLE.COM",
             IsEnabled = true,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,

@@ -270,7 +270,7 @@
                     Error="@_editorError"
                     CanDelete="@CanDelete"
                     HasSignIn="@(_managedPerson is null ? null : _managedPerson.User is not null)"
-                    SignInEmail="@_managedPerson?.User?.Email"
+                    SignInName="@_managedPerson?.User?.SignInName"
                     StartInDelete="@_startInDelete"
                     OnSave="SaveEditorAsync"
                     OnDelete="DeleteAsync"
@@ -343,8 +343,8 @@
     private ProfileEditingWorkflow Workflow => _workflow ??= new ProfileEditingWorkflow(Identity, Confirmed);
 
     // The sign-in is the user attached to this profile; it is shown here and changed in Users & Households.
-    private string SignInStatus => _managedPerson?.User?.Email is { Length: > 0 } email
-        ? email
+    private string SignInStatus => _managedPerson?.User?.SignInName is { Length: > 0 } signInName
+        ? signInName
         : IsSelf ? "Managed in Security" : "No sign-in";
 
     private const string UsersRoute = "/settings/access/users";

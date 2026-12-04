@@ -47,8 +47,8 @@ public sealed class RepositoryTests : IDisposable
         await accountRepo.InsertAsync(new Account
         {
             Id = Account.SeedAccountId,
-            Email = "owner@example.com",
-            NormalizedEmail = "OWNER@EXAMPLE.COM",
+            SignInName = "owner@example.com",
+            NormalizedSignInName = "OWNER@EXAMPLE.COM",
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
             ProfileId = Profile.SeedProfileId,
@@ -100,8 +100,8 @@ public sealed class RepositoryTests : IDisposable
         var secondAccount = new Account
         {
             Id = Guid.NewGuid(),
-            Email = "other@example.com",
-            NormalizedEmail = "OTHER@EXAMPLE.COM",
+            SignInName = "other@example.com",
+            NormalizedSignInName = "OTHER@EXAMPLE.COM",
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
             ProfileId = secondProfile,

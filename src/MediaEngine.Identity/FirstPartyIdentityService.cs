@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
-using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using MediaEngine.Domain.Aggregates;
@@ -37,12 +36,11 @@ public sealed class FirstPartyIdentityService(
     private const int MaxFailedAttempts = ProfileSecretFormat.MaxFailedAttempts;
     private const int MinimumPasswordLength = 12;
     private const int MaximumPasswordLength = 128;
-    private const string PasswordRuleMessage = "Use at least 12 characters, and avoid common passwords or your email address.";
+    private const string PasswordRuleMessage = "Use at least 12 characters, and avoid common passwords or your sign-in name.";
     private const string CommonPasswordsResourceName = "MediaEngine.Identity.common-passwords.txt";
     private static readonly FrozenSet<string> CommonPasswords = LoadCommonPasswords();
     private static readonly TimeSpan LockoutDuration = ProfileSecretFormat.LockoutDuration;
     private static readonly TimeSpan RecoveryLifetime = TimeSpan.FromDays(365);
-    private static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> sessionIssueLocks = new();
     private readonly SemaphoreSlim bootstrapGate = new(1, 1);
     private readonly ConcurrentDictionary<Guid, (int Count, DateTimeOffset BlockedUntil)> homeSecondFactorFailures = new();
@@ -50,15 +48,15 @@ public sealed class FirstPartyIdentityService(
     public Task<bool> IsAdministratorConfiguredAsync(CancellationToken ct = default) =>
         identities.IsAdministratorBootstrapCompletedAsync(ct);
 
-    public Task<SessionIssueResult> BootstrapAdministratorAsync(string email, string password, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null, string ingress = ClientIngress.Remote) =>
-        BootstrapCoreAsync(email, password, displayName, deviceId, deviceName, client, pin, ingress, ct);
+    public Task<SessionIssueResult> BootstrapAdministratorAsync(string signInName, string password, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null, string ingress = ClientIngress.Remote) =>
+        BootstrapCoreAsync(signInName, password, displayName, deviceId, deviceName, client, pin, ingress, ct);
 
     /// <summary>
-    /// Desktop "use on this computer" start: the administrator has a name but no password and no email, so the
-    /// account works only on this computer until it is secured. The session is issued from this computer.
+    /// Desktop "use on this computer" start: the administrator has a name but no password, so the account works only on
+    /// this computer until it is secured. The session is issued from this computer.
     /// </summary>
-    public Task<SessionIssueResult> BootstrapThisComputerAdministratorAsync(string? email, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null) =>
-        BootstrapCoreAsync(email, null, displayName, deviceId, deviceName, client, pin, ClientIngress.ThisComputer, ct);
+    public Task<SessionIssueResult> BootstrapThisComputerAdministratorAsync(string signInName, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null) =>
+        BootstrapCoreAsync(signInName, null, displayName, deviceId, deviceName, client, pin, ClientIngress.ThisComputer, ct);
 
     public async Task<SessionIssueResult?> SignInThisComputerAccountAsync(string deviceId, string deviceName, string client, string? clientIngress = null, CancellationToken ct = default)
     {
@@ -98,7 +96,7 @@ public sealed class FirstPartyIdentityService(
             .OrderBy(account => account.CreatedAt)
             .FirstOrDefault();
 
-    private async Task<SessionIssueResult> BootstrapCoreAsync(string? email, string? password, string displayName, string deviceId, string deviceName, string client, string? pin, string ingress, CancellationToken ct)
+    private async Task<SessionIssueResult> BootstrapCoreAsync(string signInName, string? password, string displayName, string deviceId, string deviceName, string client, string? pin, string ingress, CancellationToken ct)
     {
         var withPassword = password is not null;
         await bootstrapGate.WaitAsync(ct).ConfigureAwait(false);
@@ -119,12 +117,12 @@ public sealed class FirstPartyIdentityService(
                 ValidatePin(pin);
             }
 
-            // A password account signs in by email, so it needs one. A this-computer account needs none until it is secured.
-            var hasEmail = !string.IsNullOrWhiteSpace(email);
-            var normalizedEmail = withPassword || hasEmail ? NormalizeEmail(email!) : null;
+            // Every sign-in has a name (the one typed in setup); a this-computer account has no password until it is secured.
+            var cleanName = SignInNameRules.Clean(signInName);
+            var normalizedName = SignInNameRules.Normalize(cleanName);
             if (withPassword)
             {
-                RejectPasswordMatchingIdentity(password!, email, displayName);
+                RejectPasswordMatchingIdentity(password!, cleanName, displayName);
             }
 
             var profile = await profiles.GetByIdAsync(Profile.SeedProfileId, ct).ConfigureAwait(false)
@@ -136,7 +134,7 @@ public sealed class FirstPartyIdentityService(
             }
 
             var now = UtcNow;
-            var account = new Account { Id = Account.SeedAccountId, Email = hasEmail ? email!.Trim() : null, NormalizedEmail = normalizedEmail, IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now, ProfileId = profile.Id };
+            var account = new Account { Id = Account.SeedAccountId, SignInName = cleanName, NormalizedSignInName = normalizedName, IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now, ProfileId = profile.Id };
             if (!withPassword)
             {
                 account.MarkThisComputerOnly();
@@ -173,10 +171,10 @@ public sealed class FirstPartyIdentityService(
         }
     }
 
-    public async Task<AuthenticationAttemptResult> AuthenticatePasswordAsync(string email, string password, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote)
+    public async Task<AuthenticationAttemptResult> AuthenticatePasswordAsync(string signInName, string password, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote)
     {
         Account? account;
-        try { account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false); }
+        try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false); }
         catch (ArgumentException) { account = null; }
         var credential = account is null ? null : await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false);
         return await AuthenticateAccountAsync(account, credential, password, deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
@@ -208,13 +206,13 @@ public sealed class FirstPartyIdentityService(
 
         var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalized), UtcNow, ct).ConfigureAwait(false);
         var account = invitation is null ? null : await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false);
-        if (invitation is null || account is null || !account.IsEnabled || string.IsNullOrWhiteSpace(account.Email)
+        if (invitation is null || account is null || !account.IsEnabled || string.IsNullOrWhiteSpace(account.SignInName)
             || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
         {
             return null;
         }
 
-        return new InvitationPreview(account.Email, invitation.ExpiresAt);
+        return new InvitationPreview(account.SignInName, invitation.ExpiresAt);
     }
 
     public async Task SetTemporaryPasswordAsync(Guid accountId, string password, DateTimeOffset expiresAt, bool mustChange = true, CancellationToken ct = default)
@@ -239,7 +237,6 @@ public sealed class FirstPartyIdentityService(
 
         await identities.UpsertAccountCredentialAsync(credential, ct).ConfigureAwait(false);
         await accounts.SetTemporaryPasswordStateAsync(accountId, mustChange, mustChange ? expiresAt : null, UtcNow, ct).ConfigureAwait(false);
-        await identities.InvalidatePasswordResetChallengesAsync(accountId, ct).ConfigureAwait(false);
         var eventType = mustChange ? "temporary_password_set" : "password_set_by_administrator";
         await identities.RevokeAccountSessionsAsync(accountId, UtcNow, eventType, null, ct).ConfigureAwait(false);
         await AuditAsync(accountId, null, null, eventType, true, null, ct).ConfigureAwait(false);
@@ -445,16 +442,16 @@ public sealed class FirstPartyIdentityService(
         await AuditAsync(accountId, null, currentSessionId, "password_changed", true, null, ct).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyList<string>> ResetPasswordWithRecoveryCodeAsync(string email, string recoveryCode, string newPassword, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> ResetPasswordWithRecoveryCodeAsync(string signInName, string recoveryCode, string newPassword, CancellationToken ct = default)
     {
         ValidatePassword(newPassword);
-        // A blank email cannot have recovery codes (an account without an email has no email recovery): same answer as any wrong email.
-        if (string.IsNullOrWhiteSpace(email))
+        // A blank or unknown name gets the same answer as a wrong recovery code.
+        if (string.IsNullOrWhiteSpace(signInName))
         {
             throw InvalidRecovery();
         }
 
-        var account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false) ?? throw InvalidRecovery();
+        var account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false) ?? throw InvalidRecovery();
         var credential = await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
         await RejectPasswordMatchingAccountAsync(account.Id, newPassword, ct).ConfigureAwait(false);
         var code = await identities.GetActiveRecoveryCodeAsync(account.Id, HashToken(NormalizeRecoveryCode(recoveryCode)), UtcNow, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
@@ -467,56 +464,31 @@ public sealed class FirstPartyIdentityService(
         return await ReplaceRecoveryCodesAsync(account.Id, ct).ConfigureAwait(false);
     }
 
-    public async Task<string?> BeginPasswordResetAsync(string email, CancellationToken ct = default)
-    {
-        Account? account;
-        try { account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false); }
-        catch (ArgumentException) { return null; }
-        if (account is null || !account.IsEnabled || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is null)
-        {
-            return null;
-        }
-
-        var token = RandomToken(32); var now = UtcNow;
-        await identities.InvalidatePasswordResetChallengesAsync(account.Id, ct).ConfigureAwait(false);
-        await identities.InsertPasswordResetChallengeAsync(new PasswordResetChallenge { Id = Guid.NewGuid(), AccountId = account.Id, TokenHash = HashToken(token), CreatedAt = now, ExpiresAt = now.Add(PasswordResetLifetime) }, ct).ConfigureAwait(false);
-        await AuditAsync(account.Id, null, null, "password_reset_requested", true, null, ct).ConfigureAwait(false);
-        return token;
-    }
-
-    public async Task ResetPasswordWithTokenAsync(string token, string newPassword, CancellationToken ct = default)
-    {
-        ValidatePassword(newPassword);
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            throw InvalidRecovery();
-        }
-
-        var challenge = await identities.GetActivePasswordResetChallengeAsync(HashToken(token), UtcNow, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
-        await RejectPasswordMatchingAccountAsync(challenge.AccountId, newPassword, ct).ConfigureAwait(false);
-        if (!await identities.ConsumePasswordResetChallengeAsync(challenge.Id, UtcNow, ct).ConfigureAwait(false))
-        {
-            throw InvalidRecovery();
-        }
-
-        var credential = await identities.GetAccountCredentialAsync(challenge.AccountId, AccountCredentialKind.Password, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
-        await ReplacePasswordAsync(challenge.AccountId, credential, newPassword, "password_reset", ct).ConfigureAwait(false);
-        await identities.InvalidatePasswordResetChallengesAsync(challenge.AccountId, ct).ConfigureAwait(false);
-    }
-
-    public async Task<IReadOnlyList<string>> ResetAdministratorPasswordFromHostAsync(string email, string newPassword, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> ResetAdministratorPasswordFromHostAsync(string signInName, string newPassword, CancellationToken ct = default)
     {
         ValidatePassword(newPassword);
         Account? account;
-        try { account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false); }
+        try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false); }
         catch (ArgumentException) { account = null; }
-        var credential = account is null ? null : await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false);
-        if (account is null || credential is null
-            || await profiles.GetByIdAsync(account.ProfileId, ct).ConfigureAwait(false) is not { IsServerAdministrator: true })
+        // The caller holds administrator access to the computer that hosts Library, so the reason a reset is refused can be said plainly.
+        if (account is null)
         {
-            throw new UnauthorizedAccessException("The local administrator information is invalid.");
+            throw new UnauthorizedAccessException("No account has that sign-in name. Check the spelling; capital letters and extra spaces do not matter.");
         }
 
+        if (await profiles.GetByIdAsync(account.ProfileId, ct).ConfigureAwait(false) is not { IsServerAdministrator: true })
+        {
+            throw new UnauthorizedAccessException("That account is not a server administrator. Reset its password from Settings > Security as an administrator.");
+        }
+
+        if (account.IsThisComputerOnly)
+        {
+            throw new UnauthorizedAccessException("That administrator works only on this computer and has no password to reset. Add a password from Settings > Security.");
+        }
+
+        // An administrator who signs in with a passkey only and lost it has no password yet; this gives the account one.
+        var credential = await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false)
+            ?? NewAccountCredential(account.Id, newPassword);
         await RejectPasswordMatchingAccountAsync(account.Id, newPassword, ct).ConfigureAwait(false);
         await ReplacePasswordAsync(account.Id, credential, newPassword, "host_administrator_password_reset", ct).ConfigureAwait(false);
         return await ReplaceRecoveryCodesAsync(account.Id, ct).ConfigureAwait(false);
@@ -532,7 +504,7 @@ public sealed class FirstPartyIdentityService(
         return codes;
     }
 
-    public async Task ValidateSecureThisComputerAccountAsync(Guid accountId, string? password, CancellationToken ct = default, string? email = null)
+    public async Task ValidateSecureThisComputerAccountAsync(Guid accountId, string? password, CancellationToken ct = default)
     {
         var account = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException("Account was not found.");
         if (!account.IsThisComputerOnly)
@@ -540,42 +512,14 @@ public sealed class FirstPartyIdentityService(
             throw new InvalidOperationException("This account is already secured.");
         }
 
-        var newEmail = await ResolveEmailForSecuringAsync(account, email, ct).ConfigureAwait(false);
         if (!string.IsNullOrEmpty(password))
         {
             ValidatePassword(password);
             await RejectPasswordMatchingAccountAsync(accountId, password, ct).ConfigureAwait(false);
-            RejectPasswordMatchingIdentity(password, newEmail?.Display, null);
         }
     }
 
-    /// <summary>
-    /// A sign-in that works away from this computer needs an email. An account that already has one keeps it (nothing
-    /// is asked); an account made without one must be given one now. Null when the account already has an email.
-    /// </summary>
-    private async Task<(string Display, string Normalized)?> ResolveEmailForSecuringAsync(Account account, string? email, CancellationToken ct)
-    {
-        if (account.HasEmail)
-        {
-            return null;
-        }
-
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            throw new ArgumentException("Add an email to secure this account.");
-        }
-
-        var normalized = NormalizeEmail(email);
-        var existing = await accounts.GetByNormalizedEmailAsync(normalized, ct).ConfigureAwait(false);
-        if (existing is not null && existing.Id != account.Id)
-        {
-            throw new InvalidOperationException("That email is already used.");
-        }
-
-        return (new MailAddress(email.Trim()).Address, normalized);
-    }
-
-    public async Task<SessionIssueResult> SecureThisComputerAccountAsync(Guid accountId, string? password, bool hasPasskey, string deviceId, string deviceName, string client, CancellationToken ct = default, string? email = null)
+    public async Task<SessionIssueResult> SecureThisComputerAccountAsync(Guid accountId, string? password, bool hasPasskey, string deviceId, string deviceName, string client, CancellationToken ct = default)
     {
         var withPassword = !string.IsNullOrEmpty(password);
         if (!withPassword && !hasPasskey)
@@ -584,22 +528,8 @@ public sealed class FirstPartyIdentityService(
         }
 
         // Everything that can be refused is checked before anything is changed.
-        await ValidateSecureThisComputerAccountAsync(accountId, password, ct, email).ConfigureAwait(false);
+        await ValidateSecureThisComputerAccountAsync(accountId, password, ct).ConfigureAwait(false);
         var account = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException("Account was not found.");
-        var newEmail = await ResolveEmailForSecuringAsync(account, email, ct).ConfigureAwait(false);
-
-        // The email goes in first: if another sign-in took it in the meantime the unique index refuses it here,
-        // before a password or recovery codes are written, and the account is left as it was.
-        if (newEmail is { } added)
-        {
-            account.Email = added.Display;
-            account.NormalizedEmail = added.Normalized;
-            account.UpdatedAt = UtcNow;
-            if (!await accounts.UpdateAsync(account, ct).ConfigureAwait(false))
-            {
-                throw new InvalidOperationException("The account could not be updated.");
-            }
-        }
 
         var profile = await OwnProfileAsync(accountId, ct).ConfigureAwait(false);
         AccountCredential? credential = null;
@@ -732,7 +662,7 @@ public sealed class FirstPartyIdentityService(
             throw new InvalidOperationException("Two-step codes are already on.");
         }
 
-        return new TwoStepEnrollment(secret, TotpGenerator.BuildUri(TwoStepIssuer, account.Email ?? accountId.ToString("D"), secret));
+        return new TwoStepEnrollment(secret, TotpGenerator.BuildUri(TwoStepIssuer, account.SignInName, secret));
     }
 
     public async Task<IReadOnlyList<string>> EnableTwoStepAsync(Guid accountId, string code, CancellationToken ct = default)
@@ -798,13 +728,13 @@ public sealed class FirstPartyIdentityService(
         return had;
     }
 
-    public async Task<bool> ResetTwoStepFromHostAsync(string email, CancellationToken ct = default)
+    public async Task<bool> ResetTwoStepFromHostAsync(string signInName, CancellationToken ct = default)
     {
         Account? account;
-        try { account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false); }
+        try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false); }
         catch (ArgumentException) { account = null; }
         return account is null
-            ? throw new UnauthorizedAccessException("No account has that email address.")
+            ? throw new UnauthorizedAccessException("No account has that sign-in name.")
             : await ResetTwoStepAsync(account.Id, "host_two_step_reset", ct).ConfigureAwait(false);
     }
 
@@ -1381,7 +1311,6 @@ public sealed class FirstPartyIdentityService(
     private bool Verify(ProfileCredential c, string secret, out bool rehash) { var r = profileSecretHasher.VerifyHashedPassword(c, c.SecretHash, ProfileSecretFormat.Format(c.Kind, secret)); rehash = r == PasswordVerificationResult.SuccessRehashNeeded; return r is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded; }
     private Task AuditAsync(Guid? accountId, Guid? profileId, Guid? sessionId, string type, bool ok, string? detail, CancellationToken ct) => identities.WriteAuditEventAsync(accountId, profileId, sessionId, type, ok, detail, UtcNow, ct);
     private DateTimeOffset UtcNow => timeProvider.GetUtcNow();
-    private static string NormalizeEmail(string value) { if (string.IsNullOrWhiteSpace(value)) { throw new ArgumentException("Email is required."); } try { return new MailAddress(value.Trim()).Address.ToUpperInvariant(); } catch (FormatException) { throw new ArgumentException("Enter a valid email address.", nameof(value)); } }
     private static bool StampMatches(string? actual, string expected) => actual is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(actual), Encoding.UTF8.GetBytes(expected));
     private static string NewSecurityStamp() => RandomToken(24);
     private static string RandomToken(int bytes) => Convert.ToBase64String(RandomNumberGenerator.GetBytes(bytes)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
@@ -1402,9 +1331,9 @@ public sealed class FirstPartyIdentityService(
             throw new ArgumentException(PasswordRuleMessage);
         }
     }
-    private static void RejectPasswordMatchingIdentity(string password, string? email, string? displayName)
+    private static void RejectPasswordMatchingIdentity(string password, string? signInName, string? displayName)
     {
-        if ((!string.IsNullOrWhiteSpace(email) && string.Equals(password, email.Trim(), StringComparison.OrdinalIgnoreCase))
+        if ((!string.IsNullOrWhiteSpace(signInName) && string.Equals(password, signInName.Trim(), StringComparison.OrdinalIgnoreCase))
             || (!string.IsNullOrWhiteSpace(displayName) && string.Equals(password, displayName.Trim(), StringComparison.OrdinalIgnoreCase)))
         {
             throw new ArgumentException(PasswordRuleMessage);
@@ -1414,7 +1343,7 @@ public sealed class FirstPartyIdentityService(
     {
         var account = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException("Account was not found.");
         var profile = await OwnProfileAsync(accountId, ct).ConfigureAwait(false);
-        RejectPasswordMatchingIdentity(password, account.Email, profile.DisplayName);
+        RejectPasswordMatchingIdentity(password, account.SignInName, profile.DisplayName);
     }
     private static FrozenSet<string> LoadCommonPasswords()
     {

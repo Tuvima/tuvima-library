@@ -14,11 +14,12 @@ internal static class StorageEpochGuard
     // set up before profile-held access has no administrator profile, so it is reset instead of running with nobody in charge.
     // v13 removes the sign-in-held roles, grants and household owner (users, profiles and households spec, contract wave); a data store from
     // before is reset (D11).
+    // v14 replaces the sign-in's email with a unique sign-in name (sign in without email spec, packet NE1); a data store from before is reset.
     /// <summary>
     /// The epoch this build creates and accepts. When you change it, add an upgrade step that updates
     /// <c>storage_metadata.storage_epoch</c> to the same value (the baseline step sets the first one).
     /// </summary>
-    public const string CurrentEpoch = "guid-blob-v13-profile-held-contract";
+    public const string CurrentEpoch = "guid-blob-v14-sign-in-name";
     public const string ResetEnvironmentVariable = "TUVIMA_STORAGE_RESET";
 
     public static void EnsureCurrentOrReset(string databasePath)

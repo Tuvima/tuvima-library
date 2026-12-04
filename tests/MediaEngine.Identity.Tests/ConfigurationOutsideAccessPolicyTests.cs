@@ -30,27 +30,46 @@ public sealed class ConfigurationOutsideAccessPolicyTests
     {
         Network.Mode = mode;
 
-        Assert.Equal(expected, new ConfigurationOutsideAccessPolicy(_loader, _clock).IsOutsideAccessOn());
+        Assert.Equal(expected, new ConfigurationOutsideAccessPolicy(_loader, new LinkStub(false), _clock).IsOutsideAccessOn());
     }
 
     [Theory]
-    [InlineData(NetworkConnectionModes.DirectOnly, true, true)]
-    [InlineData(NetworkConnectionModes.DirectOnly, false, false)]
-    [InlineData(NetworkConnectionModes.Tailscale, false, false)]
-    [InlineData(NetworkConnectionModes.LocalOnly, true, false)]
-    public void TuvimaIdIsRequiredFromOutside_OnlyWhileTheTuvimaAddressIsInUse(string mode, bool builtInHttps, bool expected)
+    [InlineData(NetworkConnectionModes.DirectOnly, true, true, true)]
+    [InlineData(NetworkConnectionModes.DirectOnly, true, false, false)] // an owner who is not linked to Tuvima ID keeps name and password sign-in
+    [InlineData(NetworkConnectionModes.DirectOnly, false, true, false)]
+    [InlineData(NetworkConnectionModes.Tailscale, false, true, false)]
+    [InlineData(NetworkConnectionModes.LocalOnly, true, true, false)]
+    public void TuvimaIdIsRequiredFromOutside_OnlyWhileTheTuvimaAddressIsInUseAndTheServerIsLinked(string mode, bool builtInHttps, bool linked, bool expected)
     {
         Network.Mode = mode;
         Network.BuiltInHttps = builtInHttps;
 
-        Assert.Equal(expected, new ConfigurationOutsideAccessPolicy(_loader, _clock).RequiresTuvimaIdFromOutside());
+        Assert.Equal(expected, new ConfigurationOutsideAccessPolicy(_loader, new LinkStub(linked), _clock).RequiresTuvimaIdFromOutside());
+    }
+
+    private sealed class LinkStub(bool linked) : ITuvimaIdLinkRepository
+    {
+        public Task<TuvimaIdLinkRecord?> GetAsync(CancellationToken ct = default) =>
+            Task.FromResult<TuvimaIdLinkRecord?>(new TuvimaIdLinkRecord("i", linked ? "s" : null, linked ? "c" : null, null, null, null, null, null, null, null, DateTimeOffset.UnixEpoch));
+
+        public Task<TuvimaIdLinkRecord> EnsureInstallationAsync(string installationId, DateTimeOffset now, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task SaveLinkAsync(TuvimaIdLinkDetails details, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task SavePlanProofAsync(string planProof, DateTimeOffset fetchedAt, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task SaveKeyThumbprintAsync(string keyThumbprint, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task MarkDroppedByTuvimaIdAsync(DateTimeOffset at, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task ClearAsync(CancellationToken ct = default) => throw new NotSupportedException();
     }
 
     [Fact]
     public void TheAnswer_IsKeptForAFewSeconds_ThenReadAgain()
     {
         Network.Mode = NetworkConnectionModes.Tailscale;
-        var policy = new ConfigurationOutsideAccessPolicy(_loader, _clock);
+        var policy = new ConfigurationOutsideAccessPolicy(_loader, new LinkStub(false), _clock);
         Assert.True(policy.IsOutsideAccessOn());
 
         Network.Mode = NetworkConnectionModes.LocalOnly; // changed behind the policy's back
@@ -71,7 +90,7 @@ public sealed class ConfigurationOutsideAccessPolicyTests
     public void Invalidating_AppliesASavedChangeAtOnce()
     {
         Network.Mode = NetworkConnectionModes.Tailscale;
-        var policy = new ConfigurationOutsideAccessPolicy(_loader, _clock);
+        var policy = new ConfigurationOutsideAccessPolicy(_loader, new LinkStub(false), _clock);
         Assert.True(policy.IsOutsideAccessOn());
 
         Network.Mode = NetworkConnectionModes.LocalOnly;

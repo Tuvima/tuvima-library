@@ -30,7 +30,7 @@ public static class LegacyAccessSettingsCheck
                 && !string.IsNullOrWhiteSpace(legacyAddress.GetString())
                 && !HasPublicHostname(network))
             {
-                warnings.Add("core.json still has auth.password_reset.public_base_url, which is ignored. Set the public address under Settings > Network (remote.public_hostname); passkeys, linked sign-in and reset emails stay off until you do.");
+                warnings.Add("core.json still has auth.password_reset.public_base_url, which is ignored. Set the public address under Settings > Network (remote.public_hostname); passkeys and linked sign-in stay off until you do.");
             }
 
             foreach (var key in new[] { "allow_remote_sign_in", "require_https_remote" })

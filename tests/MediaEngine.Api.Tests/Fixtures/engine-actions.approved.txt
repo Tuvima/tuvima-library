@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1194 actions
+# 1192 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -743,8 +743,6 @@ POST	/auth/password/change	policy human_self_service	authentication
 POST	/auth/password/change-temporary	policy human_self_service	authentication
 POST	/auth/password/recover	policy dashboard_service	authentication
 POST	/auth/password/recovery-codes	policy human_self_service	authentication
-POST	/auth/password/reset/begin	policy dashboard_service	authentication
-POST	/auth/password/reset/complete	policy dashboard_service	authentication
 POST	/auth/session/switch-profile	policy human_self_service	authentication-session
 POST	/auth/session/validate	policy dashboard_service	-
 POST	/auth/this-computer	policy dashboard_service	authentication
@@ -1046,7 +1044,7 @@ PUT	/access/households/{householdId:guid}/people/order	DenyAnonymousAuthorizatio
 PUT	/access/profiles/{profileId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
 PUT	/access/profiles/{profileId:guid}/admin-protection	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
 PUT	/access/profiles/{profileId:guid}/roles	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
-PUT	/access/users/{userId:guid}/email	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+PUT	/access/users/{userId:guid}/sign-in-name	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
 PUT	/ai/config	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
 PUT	/api/v1/companion/session/follow	policy authenticated_user	-
 PUT	/api/v1/companion/session/manual	policy authenticated_user	-

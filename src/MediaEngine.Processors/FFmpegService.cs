@@ -159,6 +159,18 @@ public sealed class FFmpegService : IFFmpegService
         return await RunProcessAsync(installation.FfmpegPath!, arguments, ct, ProcessPriorityClass.BelowNormal).ConfigureAwait(false);
     }
 
+    public async Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
+        string arguments, Action<BackgroundProcessStart> started, CancellationToken ct)
+    {
+        var installation = Current;
+        if (!installation.IsAvailable)
+        {
+            throw new InvalidOperationException("FFmpeg is not available. Check tools/ffmpeg/ or system PATH.");
+        }
+
+        return await RunProcessAsync(installation.FfmpegPath!, arguments, ct, ProcessPriorityClass.BelowNormal, started).ConfigureAwait(false);
+    }
+
     // ── Private helpers ───────────────────────────────────────────────────────
 
     /// <summary>
@@ -414,7 +426,8 @@ public sealed class FFmpegService : IFFmpegService
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunProcessAsync(
-        string binary, string arguments, CancellationToken ct, ProcessPriorityClass? priority = null)
+        string binary, string arguments, CancellationToken ct, ProcessPriorityClass? priority = null,
+        Action<BackgroundProcessStart>? started = null)
     {
         var psi = new ProcessStartInfo(binary, arguments)
         {
@@ -426,6 +439,34 @@ public sealed class FFmpegService : IFFmpegService
 
         using var process = new Process { StartInfo = psi };
         process.Start();
+        if (priority is not null)
+        {
+            // Background work is tied to the Engine's life where the system allows it, so an Engine that is killed does not leave it running.
+            WindowsKillOnCloseJob.TryAdd(process);
+        }
+
+        try
+        {
+            ReportStart(process, started);
+        }
+        catch (Exception)
+        {
+            // The caller's note of the process failed: it must not be left running with nobody keeping track of it.
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // It finished on its own between the check and the kill.
+            }
+
+            throw;
+        }
+
         if (priority is { } wanted)
         {
             try
@@ -465,6 +506,25 @@ public sealed class FFmpegService : IFFmpegService
         }
 
         return (process.ExitCode, await stdoutTask, await stderrTask);
+    }
+
+    /// <summary>Tells the caller which process was started, so it can be found again after a crash. A process that already ended has nothing to report.</summary>
+    private static void ReportStart(Process process, Action<BackgroundProcessStart>? started)
+    {
+        if (started is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var path = process.MainModule?.FileName ?? process.StartInfo.FileName;
+            started(new BackgroundProcessStart(process.Id, new DateTimeOffset(process.StartTime.ToUniversalTime()), path));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            // The process ended before it could be read, or the system does not let this one be read: nothing is noted and a restart simply has no leftover to look for.
+        }
     }
 
     private static bool ListsCapability(string output, string name) => output

@@ -26,6 +26,7 @@ public static class TuvimaMobileVersionServiceCollectionExtensions
         // Making the copies (spec WP3, WP4, WP8): films are queued as they are identified, converted in pieces beside the film in a Managed
         // folder, and a copy that is already beside a film is attached by the scanner's hand-over instead of being made again.
         services.AddSingleton<MobileVersionFolderPolicy>();
+        services.AddSingleton<IRunningProcessControl, SystemRunningProcessControl>();
         services.AddSingleton<MobileVersionActivity>();
         services.AddSingleton<IMobileVersionActivity>(sp => sp.GetRequiredService<MobileVersionActivity>());
         services.AddSingleton<IKnownDevicePlayback, KnownDevicePlayback>();

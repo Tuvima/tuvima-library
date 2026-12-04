@@ -496,8 +496,8 @@ public sealed class ProfileHeldAccessTests : IDisposable
     private Account NewAccount(string email) => new()
     {
         Id = Guid.NewGuid(),
-        Email = email,
-        NormalizedEmail = email.ToUpperInvariant(),
+        SignInName = email,
+        NormalizedSignInName = email.ToUpperInvariant(),
         IsEnabled = true,
         AuthorizationVersion = 1,
         CreatedAt = _now,

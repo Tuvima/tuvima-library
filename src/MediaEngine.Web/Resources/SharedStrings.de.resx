@@ -832,9 +832,6 @@
   <data name="Common_Skip" xml:space="preserve">
     <value>Überspringen</value>
   </data>
-  <data name="Common_Email" xml:space="preserve">
-    <value>E-Mail</value>
-  </data>
   <data name="Common_Review" xml:space="preserve">
     <value>Prüfen</value>
   </data>

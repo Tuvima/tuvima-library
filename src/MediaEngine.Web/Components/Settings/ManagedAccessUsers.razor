@@ -120,16 +120,16 @@
                 }
                 <div class="access-form-actions"><AppButton Label="@L["Common_Done"].Value" OnClick="Close" /></div>
             }
-            else if (_mode == UserDrawerMode.Email && _editing is not null)
+            else if (_mode == UserDrawerMode.SignInName && _editing is not null)
             {
                 <section class="access-form-section">
-                    <p class="tl-typography tl-typography-subtitle1">@L["ManagedAccessUsers_ChangeEmail"]</p>
-                    <small>@L["ManagedAccessUsers_ThisIsTheEmailSigns", UserLabel(_editing)]</small>
-                    <AppTextField @bind-Value="_email" Label="@L["Common_Email"].Value" FullWidth="true" />
+                    <p class="tl-typography tl-typography-subtitle1">@L["ManagedAccessUsers_ChangeSignInName"]</p>
+                    <small>@L["ManagedAccessUsers_ThisIsTheSignInName", UserLabel(_editing)]</small>
+                    <AppTextField @bind-Value="_signInName" Label="@L["Common_SignInName"].Value" FullWidth="true" />
                 </section>
                 <div class="access-form-actions">
                     <AppButton Label="@L["Search_Cancel"].Value" OnClick="Close" />
-                    <AppButton Label="@L["ManagedAccessUsers_SaveEmail"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" Disabled="@(_saving || !CanSaveEmail)" OnClick="SaveEmail" />
+                    <AppButton Label="@L["ManagedAccessUsers_SaveSignInName"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" Disabled="@(_saving || !CanSaveSignInName)" OnClick="SaveSignInName" />
                 </div>
             }
             else if (_mode == UserDrawerMode.TemporaryPassword && _editing is not null)
@@ -157,7 +157,7 @@
             {
                 @if (_preview is not null)
                 {
-                    <SignInDeletionConfirmation Preview="_preview" Email="@UserLabel(_editing)" Household="@_editing.HouseholdName"
+                    <SignInDeletionConfirmation Preview="_preview" SignInName="@UserLabel(_editing)" Household="@_editing.HouseholdName"
                                               Busy="@_saving" Error="@_deleteError" />
                 }
                 <div class="access-form-actions">
@@ -185,8 +185,8 @@
     {
         var items = new List<AppRowMenuItem>
         {
-            new() { Label = L["ManagedAccessUsers_ChangeEmail"].Value, Icon = AppMaterialIcons.Outlined.Mail, OnClick = EventCallback.Factory.Create(this, () => OpenEmail(user)) },
-            new() { Label = L["ManagedAccessUsers_SetTemporaryPassword"].Value, Icon = AppMaterialIcons.Outlined.Key, OnClick = EventCallback.Factory.Create(this, () => OpenTemporaryPassword(user)) },
+            new() { Label = L["ManagedAccessUsers_ChangeSignInName"].Value, Icon = AppMaterialIcons.Outlined.Edit, OnClick = EventCallback.Factory.Create(this, () => OpenSignInName(user)) },
+            new() { Label = L["ManagedAccessUsers_ResetPassword"].Value, Icon = AppMaterialIcons.Outlined.Key, OnClick = EventCallback.Factory.Create(this, () => OpenTemporaryPassword(user)) },
         };
         if (user.HasTwoStep)
             items.Add(new() { Label = L["ManagedAccessUsers_TurnOffTwoStepCodes"].Value, Icon = AppMaterialIcons.Outlined.Lock, OnClick = EventCallback.Factory.Create(this, () => ResetTwoStep(user)) });
@@ -197,7 +197,7 @@
     private bool _loading = true;
     private bool _open;
     private bool _saving;
-    private string _email = string.Empty;
+    private string _signInName = string.Empty;
     private string _error = string.Empty;
     private string _deleteError = string.Empty;
     private string _notice = string.Empty;
@@ -213,9 +213,9 @@
     // Management is for the server administrator, on any screen; every handler asks, not only the buttons.
     private bool CanAct => CanManage;
 
-    private bool CanSaveEmail => _editing is not null
-        && !string.IsNullOrWhiteSpace(_email)
-        && !string.Equals(_email.Trim(), _editing.Email, StringComparison.OrdinalIgnoreCase);
+    private bool CanSaveSignInName => _editing is not null
+        && !string.IsNullOrWhiteSpace(_signInName)
+        && !string.Equals(_signInName.Trim(), _editing.SignInName, StringComparison.OrdinalIgnoreCase);
 
     // A refusal from the Engine (the Library's only server administrator, a household that must keep an administrator) leaves nothing to confirm.
     private bool CanDelete => _preview is not null && string.IsNullOrWhiteSpace(_preview.RefusedReason);
@@ -224,7 +224,7 @@
     {
         UserDrawerMode.Invite => "Add a sign-in",
         UserDrawerMode.Created => "Sign-in added",
-        UserDrawerMode.Email when _editing is not null => $"Change email · {UserLabel(_editing)}",
+        UserDrawerMode.SignInName when _editing is not null => $"Change sign-in name · {UserLabel(_editing)}",
         UserDrawerMode.TemporaryPassword when _editing is not null => $"Temporary password · {UserLabel(_editing)}",
         UserDrawerMode.Delete when _editing is not null => $"Delete sign-in · {UserLabel(_editing)}",
         _ => "Users and Sign-in",
@@ -244,12 +244,12 @@
         _open = true;
     }
 
-    private void OpenEmail(UserSummaryResponse user)
+    private void OpenSignInName(UserSummaryResponse user)
     {
         if (!CanAct) return;
-        ResetDrawer(UserDrawerMode.Email);
+        ResetDrawer(UserDrawerMode.SignInName);
         _editing = user;
-        _email = user.Email ?? string.Empty;
+        _signInName = user.SignInName ?? string.Empty;
         _open = true;
     }
 
@@ -299,25 +299,25 @@
         _preview = null;
         _temporaryPassword = _issuedTemporaryPassword = string.Empty;
         _issuedTemporaryPasswordExpiresAt = null;
-        _email = _error = _deleteError = string.Empty;
+        _signInName = _error = _deleteError = string.Empty;
     }
 
-    private async Task SaveEmail()
+    private async Task SaveSignInName()
     {
-        if (_editing is null || !CanSaveEmail || !TryBeginMutation(out var generation))
+        if (_editing is null || !CanSaveSignInName || !TryBeginMutation(out var generation))
             return;
         try
         {
             _error = string.Empty;
             var userId = _editing.Id;
-            var email = _email.Trim();
-            var result = await Confirmed.RunAsync(() => Identity.ChangeUserEmailResultAsync(userId, email));
+            var signInName = _signInName.Trim();
+            var result = await Confirmed.RunAsync(() => Identity.ChangeUserSignInNameResultAsync(userId, signInName));
             if (!IsCurrentMutation(generation))
                 return;
             if (result.Succeeded && result.Value is not null)
             {
                 ReplaceUser(result.Value);
-                _notice = $"{UserLabel(result.Value)} is now the email for {result.Value.ProfileName ?? "this sign-in"}. Their profile and everything in it are unchanged.";
+                _notice = $"{UserLabel(result.Value)} is now the sign-in name for {result.Value.ProfileName ?? "this sign-in"}. Their profile and everything in it are unchanged.";
                 Close();
             }
             else
@@ -352,7 +352,7 @@
             else
             {
                 _error = result.Failure == DashboardAccessMutationFailure.Validation && string.IsNullOrWhiteSpace(result.Message)
-                    ? "That password isn't allowed. Use at least 12 characters, avoid common passwords, and don't use their email address."
+                    ? "That password isn't allowed. Use at least 12 characters, avoid common passwords, and don't use their sign-in name."
                     : ManagedUserMessages.For(result.Failure, result.Message);
             }
         }
@@ -446,7 +446,7 @@
     }
 
 
-    private static string UserLabel(UserSummaryResponse user) => string.IsNullOrWhiteSpace(user.Email) ? "No email" : user.Email;
+    private static string UserLabel(UserSummaryResponse user) => user.SignInName ?? string.Empty;
 
     private static bool HasBadges(UserSummaryResponse user) => !user.HasPassword || user.HasTwoStep || !user.IsEnabled;
 
@@ -519,7 +519,7 @@
     {
         Invite,
         Created,
-        Email,
+        SignInName,
         TemporaryPassword,
         Delete,
     }

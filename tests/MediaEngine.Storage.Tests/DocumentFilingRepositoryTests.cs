@@ -660,8 +660,8 @@ public sealed class DocumentFilingRepositoryTests : IDisposable
         var account = Guid.NewGuid();
         using var connection = _database.CreateConnection();
         connection.Execute("""
-            INSERT INTO accounts (id, is_enabled, authorization_version, created_at, updated_at, profile_id)
-            VALUES (@account, 1, 1, @now, @now, @profileId);
+            INSERT INTO accounts (id, sign_in_name, normalized_sign_in_name, is_enabled, authorization_version, created_at, updated_at, profile_id)
+            VALUES (@account, hex(@account), hex(@account), 1, 1, @now, @now, @profileId);
             UPDATE profiles SET is_household_admin = @householdAdmin WHERE id = @profileId;
             """, new { account, profileId, householdAdmin = householdAdmin ? 1 : 0, now = DateTimeOffset.UtcNow });
         return account;

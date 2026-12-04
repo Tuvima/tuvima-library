@@ -3,12 +3,12 @@ using System.Text.Json.Serialization;
 namespace MediaEngine.Contracts.Authentication;
 
 /// <summary>
-/// One user (a sign-in) as the server administrator's Users and Sign-in list shows it: the email, the profile it opens and that
+/// One user (a sign-in) as the server administrator's Users and Sign-in list shows it: the sign-in name, the profile it opens and that
 /// profile's household. Never carries a password, a code or a token.
 /// </summary>
 public sealed record UserSummaryResponse(
     [property: JsonPropertyName("id")] Guid Id,
-    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("sign_in_name")] string? SignInName,
     [property: JsonPropertyName("profile_id")] Guid? ProfileId,
     [property: JsonPropertyName("profile_name")] string? ProfileName,
     [property: JsonPropertyName("household_id")] Guid? HouseholdId,
@@ -30,11 +30,11 @@ public sealed record NewUserProfileRequest(
 
 /// <summary>
 /// Makes a new user (server administrator only): attach a sign-in to an existing profile that has none (<c>profile_id</c>) or make it
-/// with a new profile (<c>new_profile</c>). <c>method</c> is <c>invitation</c> (a link and QR code for the person to choose their own
-/// password) or <c>temporary_password</c> (send <c>temporary_password</c> too). Roles and access are set on the profile, not here.
+/// with a new profile (<c>new_profile</c>). <c>sign_in_name</c> is the name the person signs in with (the profile's name when left out).
+/// <c>method</c> is <c>invitation</c> (a link, code and QR code for the person to choose their own password) or <c>temporary_password</c> (send <c>temporary_password</c> too). Roles and access are set on the profile, not here.
 /// </summary>
 public sealed record CreateUserRequest(
-    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("sign_in_name")] string? SignInName,
     [property: JsonPropertyName("method")] string Method,
     [property: JsonPropertyName("profile_id")] Guid? ProfileId = null,
     [property: JsonPropertyName("new_profile")] NewUserProfileRequest? NewProfile = null,
@@ -57,7 +57,7 @@ public sealed record CreateUserResponse(
 /// </summary>
 public sealed record UserDeletionPreviewResponse(
     [property: JsonPropertyName("user_id")] Guid UserId,
-    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("sign_in_name")] string? SignInName,
     [property: JsonPropertyName("profile_name")] string? ProfileName,
     [property: JsonPropertyName("removes_household")] bool RemovesHousehold,
     [property: JsonPropertyName("household_name")] string? HouseholdName,
@@ -69,7 +69,7 @@ public sealed record UserDeletionPreviewResponse(
 /// <summary>The user a profile opens, as the profile list shows it.</summary>
 public sealed record ManagedProfileUserDto(
     [property: JsonPropertyName("id")] Guid Id,
-    [property: JsonPropertyName("email")] string? Email);
+    [property: JsonPropertyName("sign_in_name")] string? SignInName);
 
 /// <summary>
 /// Sets a profile's roles. Both values are the wanted state. A household administrator may change <c>is_household_admin</c>

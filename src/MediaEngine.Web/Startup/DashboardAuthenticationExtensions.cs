@@ -19,7 +19,6 @@ public static class DashboardAuthenticationExtensions
         DashboardConfigurationReader dashboardConfig)
     {
         var authSettings = dashboardConfig.LoadCore().Auth;
-        collection.AddSingleton<PasswordResetEmailSender>();
         var externalSignInAllowed =
             !string.Equals(authSettings.Mode, "Local", StringComparison.OrdinalIgnoreCase);
         var configuredExternalProviders = externalSignInAllowed

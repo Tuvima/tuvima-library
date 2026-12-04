@@ -15,7 +15,7 @@ Where these differ from Version 1, these win. Version 1's body is not rewritten.
 - **C7. WebRTC and wave 5.** Contract sections 9 and 13 (WP8 doorbell and WebRTC) are not part of Library's plan (Q182A). Away sign-in works from Tuvima's wave 4 in direct mode; wave 5 is not needed. Tuvima is asked to hold wave 5 spend until the L6 data is in.
 - **C8. Review gate.** Shy still reviews WP1, WP2 and WP5 before merge (Q181A).
 - **C9. No home HTTPS from Tuvima (Q187).** The certificate is part of the paid plan and covers the outside address only. Library gives no HTTPS name for the home network; people who want it at home use their own route (tunnel, reverse proxy, Tailscale). Plain local addresses work exactly as today.
-- **C10. Away from home, Tuvima ID is the only way in (Shy, 2026-12-03).** While the built-in secure connection (the Tuvima address) is on, a sign-in from clearly outside is accepted only when it comes through Tuvima ID. Local passwords and passkeys are refused from outside (home and this computer are unchanged), so there is nothing to guess and the per-visitor guessing limit is not needed. Own tunnels, proxies and Tailscale keep the password rule.
+- **C10. Away from home, Tuvima ID is the only way in (Shy, 2026-12-03).** While the built-in secure connection (the Tuvima address) is on and the server is linked to Tuvima ID, a sign-in from clearly outside is accepted only when it comes through Tuvima ID. Local passwords and passkeys are refused from outside (home and this computer are unchanged), so there is nothing to guess and the per-visitor guessing limit is not needed. Own ports, tunnels, proxies, Tailscale and servers not linked to Tuvima ID keep sign-in name plus password or passkey (spec sign-in-without-email).
 
 ## 1. Goal
 

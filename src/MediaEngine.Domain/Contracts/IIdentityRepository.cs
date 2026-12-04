@@ -53,11 +53,6 @@ public interface IIdentityRepository
     Task<bool> ConsumeRecoveryCodeAsync(Guid codeId, DateTimeOffset consumedAt, CancellationToken ct = default);
     Task DeleteRecoveryCodesAsync(Guid accountId, CancellationToken ct = default);
 
-    Task InsertPasswordResetChallengeAsync(PasswordResetChallenge challenge, CancellationToken ct = default);
-    Task<PasswordResetChallenge?> GetActivePasswordResetChallengeAsync(string tokenHash, DateTimeOffset now, CancellationToken ct = default);
-    Task<bool> ConsumePasswordResetChallengeAsync(Guid challengeId, DateTimeOffset consumedAt, CancellationToken ct = default);
-    Task InvalidatePasswordResetChallengesAsync(Guid accountId, CancellationToken ct = default);
-
     /// <summary>The account's authenticator key row (pending or enabled); <c>null</c> when it never started setting one up.</summary>
     Task<AccountTwoStep?> GetAccountTwoStepAsync(Guid accountId, CancellationToken ct = default);
     /// <summary>Stores a new, not yet confirmed authenticator key, replacing any earlier unconfirmed one. Never replaces an enabled one.</summary>

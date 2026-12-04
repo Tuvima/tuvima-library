@@ -6,7 +6,7 @@ namespace MediaEngine.Identity.Contracts;
 /// </summary>
 public interface IHostTwoStepRecoveryService
 {
-    /// <summary>Turns two-step codes off for the account with this email, with no code. False when it had none.</summary>
-    /// <exception cref="UnauthorizedAccessException">No account has this email.</exception>
-    Task<bool> ResetTwoStepFromHostAsync(string email, CancellationToken ct = default);
+    /// <summary>Turns two-step codes off for the account with this sign-in name, with no code. False when it had none.</summary>
+    /// <exception cref="UnauthorizedAccessException">No account has this sign-in name.</exception>
+    Task<bool> ResetTwoStepFromHostAsync(string signInName, CancellationToken ct = default);
 }

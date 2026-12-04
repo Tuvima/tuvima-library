@@ -6,8 +6,9 @@ namespace MediaEngine.Storage.Backup;
 /// <summary>
 /// Reads the kept fixes of a Library (backup and restore spec D21, D22): the structural fixes a person made, each keyed by the
 /// file's fingerprint (<c>media_assets.content_hash</c>) and naming its target by canonical id, never by a catalogue row id. It
-/// reads four places: a locked or rejected match and a locked Series placement on a work, the episodes a file covers
-/// (<c>media_asset_coverage</c> rows a person set by hand) and an edition moved to another title (the editor's save record). Only
+/// reads five places: a locked or rejected match and a locked Series placement on a work, the episodes a file covers
+/// (<c>media_asset_coverage</c> rows a person set by hand), an edition moved to another title (the editor's save record) and a locked or
+/// rejected match on a show or album, which has no file of its own and so is kept by a few of the files under it (D27, D28). Only
 /// original files are kept, and never a file in a Vault library. A fix that cannot be named without a row id (its target has no id)
 /// is counted as left out rather than written. Fixes that came in with a restore and whose file has not returned are carried on, so
 /// a backup taken before they apply does not lose them.
@@ -41,6 +42,7 @@ internal sealed class KeptFixExporter
         ReadSeriesPlacements(fixes, ct);
         ReadCoverage(fixes, ct);
         ReadEditionMoves(fixes, ct);
+        ReadParentMatches(fixes, ct);
         ReadPending(fixes, ct);
         return [.. fixes.OrderBy(fix => fix.Fingerprint, StringComparer.Ordinal).ThenBy(fix => fix.Kind)];
     }
@@ -228,6 +230,109 @@ internal sealed class KeptFixExporter
 
             fixes.Add(KeptFix.ForEditionMove(fingerprint, destination));
         }
+    }
+
+    /// <summary>
+    /// A show or album (a top work with works under it) whose match a person locked or whose rejected ids they kept. It has no file of its own,
+    /// so it is kept by up to <see cref="KeptFix.MaxChildFiles"/> of the files under it, spread from the first to the last in their order (D27).
+    /// Only the Wikidata id is kept as the target: that id is what the lock chose. Placement and covers are not kept at this level (D28).
+    /// </summary>
+    private void ReadParentMatches(List<KeptFix> fixes, CancellationToken ct)
+    {
+        var parents = _reader.Query(
+            """
+            SELECT w.id, w.wikidata_qid, w.wikidata_match_locked, w.wikidata_rejected_qids_json
+            FROM works w
+            WHERE w.parent_work_id IS NULL
+              AND EXISTS (SELECT 1 FROM works child WHERE child.parent_work_id = w.id)
+              AND (w.wikidata_match_locked = 1
+                   OR COALESCE(TRIM(w.wikidata_rejected_qids_json), '') NOT IN ('', '[]', 'null'))
+            ORDER BY w.id
+            """);
+        foreach (var parent in parents)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (parent[0] is not byte[] parentId)
+            {
+                continue;
+            }
+
+            var rejected = ParseRejected(TitleRecognitionReader.Text(parent[3]));
+            if (rejected is null)
+            {
+                _leftOut++;
+                continue;
+            }
+
+            var isLocked = parent[2] is long lockedFlag && lockedFlag == 1;
+            if (!isLocked && rejected.Count == 0)
+            {
+                continue;
+            }
+
+            var files = ReadFilesUnder(parentId);
+            if (files.Count == 0 || _reader.IsWithheld(CatalogueTarget.Work, parentId))
+            {
+                // No file to pin the fix to, or a Vault title: a show or album is never named without a file in a backup.
+                _leftOut++;
+                continue;
+            }
+
+            var qid = TitleRecognitionReader.NullIfBlank(TitleRecognitionReader.Text(parent[1]));
+            var ids = qid is not null && KeptFixJson.IsQid(qid)
+                ? new Dictionary<string, string>(StringComparer.Ordinal) { [KeptFixTarget.WikidataIdType] = qid }
+                : new Dictionary<string, string>(StringComparer.Ordinal);
+            fixes.Add(KeptFix.ForParentMatch(KeptFixTarget.FromIds(ids), isLocked, rejected, Spread(files)));
+        }
+    }
+
+    /// <summary>
+    /// The fingerprints of the original files under a show or album (an episode of a season of a show, a track of an album), in the order a person
+    /// reads them: season, then number. A file in a Vault library, or with no valid fingerprint, is left out.
+    /// </summary>
+    private List<string> ReadFilesUnder(byte[] parentId)
+    {
+        var rows = _reader.Query(
+            """
+            SELECT ma.content_hash, ma.id
+            FROM media_assets ma
+            JOIN editions e ON e.id = ma.edition_id
+            JOIN works w ON w.id = e.work_id
+            LEFT JOIN works p ON p.id = w.parent_work_id
+            WHERE ma.rendition_purpose = 'Original'
+              AND (w.parent_work_id = $parent OR p.parent_work_id = $parent)
+            ORDER BY CASE WHEN p.parent_work_id = $parent THEN COALESCE(p.ordinal, 0) ELSE 0 END, COALESCE(w.ordinal, 0), ma.content_hash
+            """,
+            ("$parent", parentId));
+        var files = new List<string>();
+        foreach (var row in rows)
+        {
+            var fingerprint = (TitleRecognitionReader.Text(row[0]) ?? string.Empty).ToLowerInvariant();
+            if (KeptFixJson.IsFingerprint(fingerprint)
+                && row[1] is byte[] assetId
+                && !_reader.IsWithheld(CatalogueTarget.MediaAsset, assetId)
+                && !files.Contains(fingerprint, StringComparer.Ordinal))
+            {
+                files.Add(fingerprint);
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>Up to five files spread over the list: the first, the middle, the last, and one between each, so one lost or changed file rarely loses the fix.</summary>
+    private static IEnumerable<string> Spread(List<string> files)
+    {
+        if (files.Count <= KeptFix.MaxChildFiles)
+        {
+            return files;
+        }
+
+        var last = files.Count - 1;
+        return Enumerable.Range(0, KeptFix.MaxChildFiles)
+            .Select(slot => (int)Math.Round(slot * last / (double)(KeptFix.MaxChildFiles - 1), MidpointRounding.AwayFromZero))
+            .Distinct()
+            .Select(index => files[index]);
     }
 
     private void ReadPending(List<KeptFix> fixes, CancellationToken ct)

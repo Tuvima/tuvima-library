@@ -23,7 +23,7 @@ internal static class TuvimaIdPeopleSeed
         using var connection = world.Database.CreateConnection();
         connection.Execute(
             "INSERT INTO profiles (id, display_name, avatar_color, role, created_at) VALUES (@profileId, 'Person', '#000000', 'StandardUser', @text);" +
-            "INSERT INTO accounts (id, created_at, updated_at, profile_id) VALUES (@accountId, @text, @text, @profileId);" +
+            "INSERT INTO accounts (id, sign_in_name, normalized_sign_in_name, created_at, updated_at, profile_id) VALUES (@accountId, hex(@accountId), hex(@accountId), @text, @text, @profileId);" +
             "INSERT INTO account_external_logins (id, account_id, provider, issuer, subject, linked_at) VALUES (@loginId, @accountId, @provider, @issuer, @subject, @text);",
             new { profileId, accountId, loginId, provider, issuer = FakeTuvimaId.Issuer.AbsoluteUri, subject, text });
         InsertSession(connection, tuvimaSession, accountId, profileId, "Oidc", "external:" + provider.ToLowerInvariant(), text, now);

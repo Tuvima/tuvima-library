@@ -187,8 +187,8 @@ public sealed class AccessRepositoryTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = "invited@example.com",
-            NormalizedEmail = "INVITED@EXAMPLE.COM",
+            SignInName = "invited@example.com",
+            NormalizedSignInName = "INVITED@EXAMPLE.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _now,
@@ -224,8 +224,8 @@ public sealed class AccessRepositoryTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = "external@example.com",
-            NormalizedEmail = "EXTERNAL@EXAMPLE.COM",
+            SignInName = "external@example.com",
+            NormalizedSignInName = "EXTERNAL@EXAMPLE.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _now,
@@ -255,8 +255,8 @@ public sealed class AccessRepositoryTests : IDisposable
         var target = new Account
         {
             Id = Guid.NewGuid(),
-            Email = "target@example.test",
-            NormalizedEmail = "TARGET@EXAMPLE.TEST",
+            SignInName = "target@example.test",
+            NormalizedSignInName = "TARGET@EXAMPLE.TEST",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _now,
@@ -285,8 +285,8 @@ public sealed class AccessRepositoryTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _now,
@@ -427,8 +427,8 @@ public sealed class AccessRepositoryTests : IDisposable
     private Account NewAdministrator(string email) => new()
     {
         Id = Guid.NewGuid(),
-        Email = email,
-        NormalizedEmail = email.ToUpperInvariant(),
+        SignInName = email,
+        NormalizedSignInName = email.ToUpperInvariant(),
         IsEnabled = true,
         AuthorizationVersion = 1,
         CreatedAt = _now,

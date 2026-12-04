@@ -6,14 +6,14 @@ using MediaEngine.TestSupport;
 
 namespace MediaEngine.Api.Tests;
 
-/// <summary>Passkey registration updates the account through Identity; it must never invent an email for an account that has none.</summary>
-public sealed class AccountPasskeyStoreEmailTests : IDisposable
+/// <summary>Passkey registration updates the account through Identity; Identity's own name normalising must never replace the sign-in name Tuvima keeps.</summary>
+public sealed class AccountPasskeyStoreSignInNameTests : IDisposable
 {
-    private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"tuvima_passkey_email_{Guid.NewGuid():N}.db");
+    private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"tuvima_passkey_sign_in_name_{Guid.NewGuid():N}.db");
     private readonly DatabaseConnection _database;
     private readonly AccountRepository _accounts;
 
-    public AccountPasskeyStoreEmailTests()
+    public AccountPasskeyStoreSignInNameTests()
     {
         _database = new DatabaseConnection(_databasePath);
         _database.InitializeSchema();
@@ -22,11 +22,11 @@ public sealed class AccountPasskeyStoreEmailTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdatingAnAccountWithNoEmail_LeavesTheEmailColumnsNull()
+    public async Task UpdatingAnAccount_KeepsItsSignInNameAndNormalizedName()
     {
         var now = DateTimeOffset.UtcNow;
         var id = Guid.NewGuid();
-        var account = new Account { Id = id, IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now };
+        var account = new Account { Id = id, SignInName = "Owner Name", NormalizedSignInName = "OWNER NAME", IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now };
         account.MarkThisComputerOnly();
         await _accounts.CreateAccountAsync(account,
             new TestGrant(id, MediaEngine.Domain.Aggregates.Profile.SeedProfileId, IsDefault: true, AdminEnabled: false));
@@ -38,9 +38,8 @@ public sealed class AccountPasskeyStoreEmailTests : IDisposable
         await store.UpdateAsync(loaded, CancellationToken.None);
 
         var stored = (await _accounts.GetByIdAsync(id))!;
-        Assert.Null(stored.Email);
-        Assert.Null(stored.NormalizedEmail);
-        Assert.False(stored.HasEmail);
+        Assert.Equal("Owner Name", stored.SignInName);
+        Assert.Equal("OWNER NAME", stored.NormalizedSignInName);
         Assert.True(stored.IsThisComputerOnly);
     }
 

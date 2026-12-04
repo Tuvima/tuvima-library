@@ -4205,8 +4205,8 @@
   <data name="Common_AddHousehold" xml:space="preserve">
     <value>Add household</value>
   </data>
-  <data name="Common_SetAnEmailAndPassword" xml:space="preserve">
-    <value>Set an email and password</value>
+  <data name="Common_SetAPassword" xml:space="preserve">
+    <value>Set a password</value>
   </data>
   <data name="HouseholdsTab_HouseholdName" xml:space="preserve">
     <value>Household name</value>
@@ -5315,8 +5315,11 @@
   <data name="ManagedAccessUserInvite_KidsProfile" xml:space="preserve">
     <value>Kids profile</value>
   </data>
-  <data name="Common_Email" xml:space="preserve">
-    <value>Email</value>
+  <data name="Common_SignInName" xml:space="preserve">
+    <value>Sign-in name</value>
+  </data>
+  <data name="ManagedAccessUserInvite_SignInNameHelp" xml:space="preserve">
+    <value>Leave blank to use their profile name.</value>
   </data>
   <data name="ManagedAccessUserInvite_HowWillTheySignIn" xml:space="preserve">
     <value>How will they sign in?</value>
@@ -5345,11 +5348,11 @@
   <data name="ManagedAccessUsers_UsersAndSignIn" xml:space="preserve">
     <value>Users and sign-in</value>
   </data>
-  <data name="ManagedAccessUsers_ChangeEmail" xml:space="preserve">
-    <value>Change email</value>
+  <data name="ManagedAccessUsers_ChangeSignInName" xml:space="preserve">
+    <value>Change sign-in name</value>
   </data>
-  <data name="ManagedAccessUsers_ThisIsTheEmailSigns" xml:space="preserve">
-    <value>This is the email {0} signs in with. Their profile and everything in it stay exactly as they are.</value>
+  <data name="ManagedAccessUsers_ThisIsTheSignInName" xml:space="preserve">
+    <value>This is the name {0} signs in with. Their profile and everything in it stay exactly as they are.</value>
   </data>
   <data name="ManagedAccessUsers_SetATemporaryPassword" xml:space="preserve">
     <value>Set a temporary password</value>
@@ -5372,8 +5375,11 @@
   <data name="ManagedAccessUsers_CloseUserDrawer" xml:space="preserve">
     <value>Close user drawer</value>
   </data>
-  <data name="ManagedAccessUsers_SaveEmail" xml:space="preserve">
-    <value>Save email</value>
+  <data name="ManagedAccessUsers_SaveSignInName" xml:space="preserve">
+    <value>Save sign-in name</value>
+  </data>
+  <data name="ManagedAccessUsers_ResetPassword" xml:space="preserve">
+    <value>Reset password</value>
   </data>
   <data name="ManagedAccessUsers_SetTemporaryPassword" xml:space="preserve">
     <value>Set temporary password</value>
@@ -5861,11 +5867,11 @@
   <data name="OverviewPage_SignInAndSafety" xml:space="preserve">
     <value>Sign-in and safety</value>
   </data>
-  <data name="OverviewPage_PasswordAndEmail" xml:space="preserve">
-    <value>Password and email</value>
+  <data name="OverviewPage_Password" xml:space="preserve">
+    <value>Password</value>
   </data>
   <data name="OverviewPage_PasswordAndEmailStatus" xml:space="preserve">
-    <value>Your password, email and extra protection, in Security &amp; Devices</value>
+    <value>Your password and extra protection, in Security &amp; Devices</value>
   </data>
   <data name="OverviewPage_Devices" xml:space="preserve">
     <value>Devices</value>
@@ -6629,8 +6635,11 @@
   <data name="SetupProfileStage_JustMyName" xml:space="preserve">
     <value>Just my name</value>
   </data>
-  <data name="SetupProfileStage_EmailAndPassword" xml:space="preserve">
-    <value>Email and password</value>
+  <data name="SetupProfileStage_NameAndPassword" xml:space="preserve">
+    <value>Name and password</value>
+  </data>
+  <data name="SetupProfileStage_NameIsSignInName" xml:space="preserve">
+    <value>Also the name you sign in with.</value>
   </data>
   <data name="SetupProfileStage_UseLibraryOnYourOther" xml:space="preserve">
     <value>Use Library on your other devices from the start.</value>
@@ -7943,11 +7952,8 @@
   <data name="ReadingSettingsPage_ReadingSettingsCouldNotBe2" xml:space="preserve">
     <value>Reading settings could not be saved.</value>
   </data>
-  <data name="SecuritySettingsPage_EnterAValidEmailAddress" xml:space="preserve">
-    <value>Enter a valid email address.</value>
-  </data>
   <data name="SecuritySettingsPage_UseAtLeast12Characters" xml:space="preserve">
-    <value>Use at least 12 characters, and avoid common passwords or your email address.</value>
+    <value>Use at least 12 characters, and avoid common passwords or your sign-in name.</value>
   </data>
   <data name="SecuritySettingsPage_SessionsCouldNotBeLoaded" xml:space="preserve">
     <value>Sessions could not be loaded. The rest of your security settings are still available.</value>
@@ -15422,21 +15428,6 @@
   <data name="ManagedAccessApplications_OpenDevices" xml:space="preserve">
     <value>Devices</value>
   </data>
-  <data name="SecurityTab_PasswordRecoveryEmail" xml:space="preserve">
-    <value>Password recovery email</value>
-  </data>
-  <data name="SecurityTab_SetUpInNotificationsChannelsEmail" xml:space="preserve">
-    <value>Set up in Notifications, Channels, Email</value>
-  </data>
-  <data name="SecurityTab_EmailNotConfigured" xml:space="preserve">
-    <value>Not configured.</value>
-  </data>
-  <data name="SecurityTab_EmailConfigured" xml:space="preserve">
-    <value>Configured.</value>
-  </data>
-  <data name="SecurityTab_EmailConfiguredNeedsAddress" xml:space="preserve">
-    <value>Configured. Reset links also need the public address above.</value>
-  </data>
   <data name="RemoteAccessCheckStep_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
@@ -15585,7 +15576,7 @@
     <value>Yes</value>
   </data>
   <data name="RemoteAccessOwnAddressStep_AddressHelp" xml:space="preserve">
-    <value>Used for passkeys, linked sign-in and reset links.</value>
+    <value>Used for passkeys and linked sign-in.</value>
   </data>
   <data name="RemoteAccessOwnAddressStep_HowReach" xml:space="preserve">
     <value>How will the internet reach this server?</value>
@@ -15600,7 +15591,7 @@
     <value>Your public web address</value>
   </data>
   <data name="RemoteAccessOwnAddressStep_PublicAddressText" xml:space="preserve">
-    <value>Passkeys and reset links need it. It must start with https and have a trusted certificate that reaches this Dashboard.</value>
+    <value>Passkeys need it. It must start with https and have a trusted certificate that reaches this Dashboard.</value>
   </data>
   <data name="RemoteAccessOwnAddressStep_PublicHttpsAddress" xml:space="preserve">
     <value>Public HTTPS address</value>
@@ -16175,11 +16166,11 @@
   <data name="RemoteAccessInvite_Name" xml:space="preserve">
     <value>Their name</value>
   </data>
-  <data name="RemoteAccessInvite_Email" xml:space="preserve">
-    <value>Their email</value>
+  <data name="RemoteAccessInvite_SignInName" xml:space="preserve">
+    <value>Their sign-in name</value>
   </data>
-  <data name="RemoteAccessInvite_EmailHelp" xml:space="preserve">
-    <value>Identifies the invitation. Library does not send email by itself.</value>
+  <data name="RemoteAccessInvite_SignInNameHelp" xml:space="preserve">
+    <value>Leave blank to use their name. They sign in with it and a password of their own.</value>
   </data>
   <data name="RemoteAccessInvite_NewHousehold" xml:space="preserve">
     <value>A new household for friends</value>
@@ -16202,15 +16193,6 @@
   <data name="RemoteAccessInvite_Failed" xml:space="preserve">
     <value>Library could not make the invitation. Try again.</value>
   </data>
-  <data name="RemoteAccessInvite_SendByEmail" xml:space="preserve">
-    <value>Send by email</value>
-  </data>
-  <data name="RemoteAccessInvite_MailSubject" xml:space="preserve">
-    <value>Your invitation to my Library</value>
-  </data>
-  <data name="RemoteAccessInvite_MailBody" xml:space="preserve">
-    <value>I invited you to my Library. Open this link to get started: {0}</value>
-  </data>
   <data name="RemoteAccessInvite_Cancel" xml:space="preserve">
     <value>To cancel it before it is used, remove the sign-in under Users.</value>
   </data>
@@ -16221,7 +16203,7 @@
     <value>Email server</value>
   </data>
   <data name="NotificationsMailServer_HelperLine" xml:space="preserve">
-    <value>The mail server Library sends email through. Alerts and password reset both use it.</value>
+    <value>The mail server Library sends notification email through. Sign-in never needs it.</value>
   </data>
   <data name="NotificationsMailServer_Loading" xml:space="preserve">
     <value>Loading email settings</value>
@@ -16305,10 +16287,10 @@
     <value>Email</value>
   </data>
   <data name="NotificationChannelPicker_EmailSummary" xml:space="preserve">
-    <value>Free · any mail account · password reset uses it too</value>
+    <value>Free · any mail account</value>
   </data>
   <data name="NotificationChannelPicker_EmailIsSetUpUnderEmail" xml:space="preserve">
-    <value>Email is set up under Email server on this page. Alerts and password reset share it.</value>
+    <value>Email is set up under Email server on this page.</value>
   </data>
   <data name="NotificationChannelPicker_More" xml:space="preserve">
     <value>More</value>
@@ -18202,6 +18184,18 @@
   </data>
   <data name="RestoreSummary_FixesWaiting_Many" xml:space="preserve">
     <value>{0} fixes are waiting for their files.</value>
+  </data>
+  <data name="RestoreSummary_FixesBackground_One" xml:space="preserve">
+    <value>1 more is being applied in the background.</value>
+  </data>
+  <data name="RestoreSummary_FixesBackground_Many" xml:space="preserve">
+    <value>{0} more are being applied in the background.</value>
+  </data>
+  <data name="RestoreSummary_FixesKeptCurrent_One" xml:space="preserve">
+    <value>1 file kept the choice you made since the backup.</value>
+  </data>
+  <data name="RestoreSummary_FixesKeptCurrent_Many" xml:space="preserve">
+    <value>{0} files kept the choice you made since the backup.</value>
   </data>
   <data name="RestoreSummary_KnownDifferences" xml:space="preserve">
     <value>Covers you uploaded yourself and the Recently added order may look different until the rescan finishes.</value>

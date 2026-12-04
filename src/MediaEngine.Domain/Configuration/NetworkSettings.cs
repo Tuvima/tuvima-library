@@ -14,7 +14,7 @@ public sealed class NetworkSettings
 
     /// <summary>
     /// True when <c>remote.public_hostname</c> is a usable public address (see <see cref="PublicAddress"/>).
-    /// Passkeys, linked sign-in and reset links need it.
+    /// Passkeys and linked sign-in need it.
     /// </summary>
     public bool HasValidPublicAddress() => PublicAddress.IsValid(Remote.PublicHostname);
 

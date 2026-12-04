@@ -69,11 +69,11 @@ public sealed class UsersProfilesHouseholdsActionTests
             new CreateUserCommand("another@example.com", world.KimProfile.Id, null, NewUserSignInMethod.Invitation)));
 
         Assert.Equal("That profile already has a sign-in.", refused.Message);
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("ANOTHER@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("ANOTHER@EXAMPLE.COM"));
     }
 
     [Fact]
-    public async Task AnEmailThatAlreadyHasASignIn_IsRefused_InAnyCase()
+    public async Task ASignInNameAnotherUserHas_IsRefused_InAnyCaseOrSpacing()
     {
         await using var world = await World.CreateAsync();
 
@@ -81,18 +81,16 @@ public sealed class UsersProfilesHouseholdsActionTests
             new CreateUserCommand("KIM@Example.com", null, new NewUserProfileCommand("Zoe", null, world.Household.Id, null),
                 NewUserSignInMethod.Invitation)));
 
-        Assert.Equal("That email already has a sign-in.", refused.Message);
+        Assert.Equal("That sign-in name is already used.", refused.Message);
         Assert.DoesNotContain(await world.Profiles.GetAllAsync(), profile => profile.DisplayName == "Zoe");
     }
 
     [Fact]
-    public async Task MakingAUser_NeedsAnEmail_ExactlyOneProfileChoice_AndAStartingPasswordWhenThatIsTheMethod()
+    public async Task MakingAUser_NeedsExactlyOneProfileChoice_AndAStartingPasswordWhenThatIsTheMethod()
     {
         await using var world = await World.CreateAsync();
         var newProfile = new NewUserProfileCommand("Zoe", null, world.Household.Id, null);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => world.Mutations.CreateUserAsync(world.ServerAdmin,
-            new CreateUserCommand(null, null, newProfile, NewUserSignInMethod.Invitation)));
         await Assert.ThrowsAsync<ArgumentException>(() => world.Mutations.CreateUserAsync(world.ServerAdmin,
             new CreateUserCommand("zoe@example.com", null, null, NewUserSignInMethod.Invitation)));
         await Assert.ThrowsAsync<ArgumentException>(() => world.Mutations.CreateUserAsync(world.ServerAdmin,
@@ -110,8 +108,24 @@ public sealed class UsersProfilesHouseholdsActionTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() => world.Mutations.CreateUserAsync(world.ServerAdmin,
             new CreateUserCommand("zoe@example.com", null, new NewUserProfileCommand("Zoe", null, Guid.NewGuid(), null), NewUserSignInMethod.Invitation)));
 
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("ZOE@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("ZOE@EXAMPLE.COM"));
         Assert.DoesNotContain(await world.Profiles.GetAllAsync(), profile => profile.DisplayName == "Zoe");
+    }
+
+    [Fact]
+    public async Task ANewUserWithNoSignInNameGiven_SignsInWithTheirProfileName_AndTheNameIsUnique()
+    {
+        await using var world = await World.CreateAsync();
+
+        var created = await world.Mutations.CreateUserAsync(world.ServerAdmin, new CreateUserCommand(
+            null, null, new NewUserProfileCommand("Zoe Lake", null, world.Household.Id, null), NewUserSignInMethod.Invitation));
+
+        Assert.Equal("Zoe Lake", created.User.SignInName);
+        Assert.Equal("ZOE LAKE", created.User.NormalizedSignInName);
+        var taken = await Assert.ThrowsAsync<InvalidOperationException>(() => world.Mutations.CreateUserAsync(world.ServerAdmin,
+            new CreateUserCommand("  zoe   LAKE ", null, new NewUserProfileCommand("Another Zoe", null, world.Household.Id, null), NewUserSignInMethod.Invitation)));
+        Assert.Equal("That sign-in name is already used.", taken.Message);
+        Assert.DoesNotContain(await world.Profiles.GetAllAsync(), profile => profile.DisplayName == "Another Zoe");
     }
 
     [Fact]
@@ -191,7 +205,7 @@ public sealed class UsersProfilesHouseholdsActionTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => world.Mutations.CreateUserAsync(world.AlexAuthority, command));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => world.Mutations.CreateUserAsync(world.KimAuthority, command));
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("ZOE@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("ZOE@EXAMPLE.COM"));
 
         var application = world.ServerAdmin with
         {
@@ -216,8 +230,8 @@ public sealed class UsersProfilesHouseholdsActionTests
         await Assert.ThrowsAsync<ArgumentException>(() => world.Mutations.CreateUserAsync(world.ServerAdmin, new CreateUserCommand(
             "zoe@example.com", null, new NewUserProfileCommand("Zoe", null, world.Household.Id, null), NewUserSignInMethod.TemporaryPassword, "short")));
 
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("PAT@EXAMPLE.COM"));
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("ZOE@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("PAT@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("ZOE@EXAMPLE.COM"));
         Assert.Equal(householdsBefore, (await world.Households.ListSummariesAsync()).Count);
         Assert.Equal(profilesBefore, (await world.Profiles.GetAllAsync()).Count);
     }
@@ -225,7 +239,7 @@ public sealed class UsersProfilesHouseholdsActionTests
     // ---- Passwords before a second household (D10) ----
 
     [Fact]
-    public async Task AddingAHousehold_IsRefusedUntilTheServerAdministratorHasAnEmailAndPassword_ThenAllowed()
+    public async Task AddingAHousehold_IsRefusedUntilTheServerAdministratorHasAPasswordOrPasskey_ThenAllowed()
     {
         await using var world = await World.CreateAsync();
         world.StripServerAdministratorPassword();
@@ -236,11 +250,11 @@ public sealed class UsersProfilesHouseholdsActionTests
             new CreateUserCommand("pat@example.com", null, new NewUserProfileCommand("Pat", null, null, "Household 3"), NewUserSignInMethod.Invitation)));
         var viaHousehold = await Assert.ThrowsAsync<SecureAdministratorsFirstException>(() => world.Management.CreateAsync(world.ServerAdmin, "Household 3"));
 
-        const string Sentence = "Set an email and password for your own sign-in first. A Library with several households must not be open to anyone who reaches it.";
+        const string Sentence = "Set a password or passkey for your own sign-in first. A Library with several households must not be open to anyone who reaches it.";
         Assert.All(new[] { viaUser, viaHousehold }, refused => Assert.Equal(Sentence, refused.Message));
         Assert.Equal(householdsBefore, (await world.Households.ListSummariesAsync()).Count);
         Assert.Equal(profilesBefore, (await world.Profiles.GetAllAsync()).Count);
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("PAT@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("PAT@EXAMPLE.COM"));
 
         // Once Shy sets a password, the same actions go through.
         await world.SecureServerAdministratorAsync();
@@ -283,8 +297,8 @@ public sealed class UsersProfilesHouseholdsActionTests
 
         Assert.All(new[] { viaInvitation, viaPassword, viaPerson }, refused => Assert.Equal("A household can have up to 8 people.", refused.Message));
         Assert.Equal(8, (await world.Households.ListProfilesAsync(world.Household.Id)).Count);
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("NINE@EXAMPLE.COM"));
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("TEN@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("NINE@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("TEN@EXAMPLE.COM"));
     }
 
     // ---- Changing the email keeps everything (D2) ----
@@ -297,9 +311,9 @@ public sealed class UsersProfilesHouseholdsActionTests
         var features = (await world.Access.GetAreasAsync(world.SamProfile.Id)).Select(feature => feature.Value).Order().ToArray();
         var profile = (await world.Profiles.GetByIdAsync(world.SamProfile.Id))!;
 
-        var changed = await world.Mutations.ChangeEmailAsync(world.ServerAdmin, world.Sam.Id, "sam@new.example.com");
+        var changed = await world.Mutations.ChangeSignInNameAsync(world.ServerAdmin, world.Sam.Id, "sam@new.example.com");
 
-        Assert.Equal("sam@new.example.com", changed.Email);
+        Assert.Equal("sam@new.example.com", changed.SignInName);
         Assert.Equal(world.SamProfile.Id, changed.ProfileId);
         var after = (await world.Access.GetAdminFlagsAsync(world.SamProfile.Id))!;
         Assert.True(after.IsHouseholdAdministrator);
@@ -307,10 +321,10 @@ public sealed class UsersProfilesHouseholdsActionTests
         Assert.Equal(features, (await world.Access.GetAreasAsync(world.SamProfile.Id)).Select(feature => feature.Value).Order().ToArray());
         Assert.Equal(profile.DisplayName, (await world.Profiles.GetByIdAsync(world.SamProfile.Id))!.DisplayName);
         Assert.Equal(world.Household.Id, (await world.Profiles.GetByIdAsync(world.SamProfile.Id))!.HouseholdId);
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("SAM@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("SAM@EXAMPLE.COM"));
         var taken = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => world.Mutations.ChangeEmailAsync(world.ServerAdmin, world.Sam.Id, "alex@example.com"));
-        Assert.Equal("That email already has a sign-in.", taken.Message);
+            () => world.Mutations.ChangeSignInNameAsync(world.ServerAdmin, world.Sam.Id, "alex@example.com"));
+        Assert.Equal("That sign-in name is already used.", taken.Message);
     }
 
     // ---- Roles (D15, D17) ----

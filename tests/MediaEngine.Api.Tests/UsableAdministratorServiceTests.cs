@@ -124,12 +124,12 @@ public sealed class UsableAdministratorServiceTests
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = $"{Guid.NewGuid():N}@example.com",
+            SignInName = $"{Guid.NewGuid():N}@example.com",
             IsEnabled = isEnabled,
             CreatedAt = Now,
             UpdatedAt = Now,
         };
-        account.NormalizedEmail = account.Email!.ToUpperInvariant();
+        account.NormalizedSignInName = account.SignInName.ToUpperInvariant();
         var profileId = Guid.NewGuid();
         await accounts.CreateAccountAsync(account, new TestGrant(account.Id, profileId, IsDefault: true, AdminEnabled: true), CancellationToken.None, new Profile
         {

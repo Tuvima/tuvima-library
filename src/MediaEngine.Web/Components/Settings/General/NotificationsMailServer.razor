@@ -4,7 +4,7 @@
 @inject IEngineApiClient ApiClient
 @inject ILogger<NotificationsMailServer> Logger
 @inject IStringLocalizer<SharedStrings> L
-@* Server > General > Notifications: the one mail server the Library sends email through (notifications and password reset). Pick a
+@* Server > General > Notifications: the one mail server the Library sends email through (notifications only; sign-in never needs it). Pick a
    provider, type an address and an app password, send a test to yourself; Save turns on once a test has worked with exactly what
    is in the form. The password is written once and never shown again (spec notifications-and-delivery WP1, mock C). *@
 <AppSettingsGroup Heading="@L["NotificationsMailServer_EmailServer"].Value" Helper="@L["NotificationsMailServer_HelperLine"].Value">

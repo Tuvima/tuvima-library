@@ -106,8 +106,8 @@ public sealed class SetupAdministratorRequest
     [JsonPropertyName("sign_in")] public string SignIn { get; init; } = SetupSignInModes.Password;
     [JsonPropertyName("original_client_ingress")] public string OriginalClientIngress { get; init; } = ClientIngressValues.Remote;
     [JsonPropertyName("pin")] public string? Pin { get; init; }
-    [JsonPropertyName("email")] public string Email { get; init; } = string.Empty;
     [JsonPropertyName("password")] public string Password { get; init; } = string.Empty;
+    /// <summary>The administrator's name: shown on the profile and also the name they sign in with. No email is asked.</summary>
     [JsonPropertyName("display_name")] public string DisplayName { get; init; } = "Administrator";
     [JsonPropertyName("device_id")] public string DeviceId { get; init; } = string.Empty;
     [JsonPropertyName("device_name")] public string DeviceName { get; init; } = string.Empty;
