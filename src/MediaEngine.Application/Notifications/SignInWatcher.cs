@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Identity.Contracts;
 
@@ -18,14 +19,20 @@ public sealed class SignInWatcher(
     public const int FailuresBeforeAlert = 5;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
 
-    private readonly ConcurrentDictionary<string, Queue<DateTimeOffset>> _failures = new(StringComparer.OrdinalIgnoreCase);
+    private const int MaxTrackedNames = 5000;
+
+    private readonly ConcurrentDictionary<string, Queue<DateTimeOffset>> _failures = new(StringComparer.Ordinal);
 
     /// <summary>A sign-in that worked: reports the device when it is the first time this account has used it.</summary>
     public async Task SucceededAsync(SessionIssueResult issued, CancellationToken ct)
     {
         try
         {
-            _failures.TryRemove(issued.Account.SignInName, out _);
+            if (SignInNameRules.IsValid(issued.Account.SignInName))
+            {
+                _failures.TryRemove(SignInNameRules.Normalize(issued.Account.SignInName), out _);
+            }
+
             var session = issued.Session;
             var sessions = await identity.GetSessionsAsync(session.AccountId, ct).ConfigureAwait(false);
 
@@ -57,13 +64,36 @@ public sealed class SignInWatcher(
     /// <summary>A sign-in that failed: reports once when several fail close together for the same address.</summary>
     public void Failed(string? signInName)
     {
-        if (string.IsNullOrWhiteSpace(signInName))
+        // Counted by the same name the sign-in compares (case, spacing and look-alikes folded), so "Sam" and " sam " are one person.
+        // A name that could not be an account's (blank, too long, invisible characters) is not counted: nobody is being guessed at.
+        string display;
+        string key;
+        try
+        {
+            display = SignInNameRules.Clean(signInName);
+            key = SignInNameRules.Normalize(signInName);
+        }
+        catch (ArgumentException)
         {
             return;
         }
 
         var now = clock.GetUtcNow();
-        var queue = _failures.GetOrAdd(signInName.Trim(), _ => new Queue<DateTimeOffset>());
+        if (_failures.Count >= MaxTrackedNames && !_failures.ContainsKey(key))
+        {
+            // Made-up names must not grow this without bound; drop the ones that have gone quiet, and skip a new one if still full.
+            foreach (var quiet in _failures.Where(pair => IsQuiet(pair.Value, now)).Select(pair => pair.Key).ToArray())
+            {
+                _failures.TryRemove(quiet, out _);
+            }
+
+            if (_failures.Count >= MaxTrackedNames)
+            {
+                return;
+            }
+        }
+
+        var queue = _failures.GetOrAdd(key, _ => new Queue<DateTimeOffset>());
         var alert = false;
         lock (queue)
         {
@@ -84,8 +114,16 @@ public sealed class SignInWatcher(
         {
             notifications.Publish(new NotificationRequest(
                 NotificationEventIds.SecurityFailedSignIns,
-                signInName.Trim().ToLowerInvariant(),
-                $"{FailuresBeforeAlert} sign-in attempts failed in a row for {signInName.Trim()}. It may be a mistyped password or someone guessing."));
+                key,
+                $"{FailuresBeforeAlert} sign-in attempts failed in a row for {display}. It may be a mistyped password or someone guessing."));
+        }
+    }
+
+    private static bool IsQuiet(Queue<DateTimeOffset> queue, DateTimeOffset now)
+    {
+        lock (queue)
+        {
+            return queue.Count == 0 || now - queue.Last() > Window;
         }
     }
 }

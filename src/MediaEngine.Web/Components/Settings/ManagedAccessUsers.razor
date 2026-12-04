@@ -213,9 +213,10 @@
     // Management is for the server administrator, on any screen; every handler asks, not only the buttons.
     private bool CanAct => CanManage;
 
+    // Case counts here: changing only the capitalisation of a name ("sam" to "Sam") is a change the person may save.
     private bool CanSaveSignInName => _editing is not null
         && !string.IsNullOrWhiteSpace(_signInName)
-        && !string.Equals(_signInName.Trim(), _editing.SignInName, StringComparison.OrdinalIgnoreCase);
+        && !string.Equals(_signInName.Trim(), _editing.SignInName, StringComparison.Ordinal);
 
     // A refusal from the Engine (the Library's only server administrator, a household that must keep an administrator) leaves nothing to confirm.
     private bool CanDelete => _preview is not null && string.IsNullOrWhiteSpace(_preview.RefusedReason);
