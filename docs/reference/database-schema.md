@@ -1072,10 +1072,6 @@ Linked sign-ins: an account at an outside provider, linked under **Settings > Se
 
 The saved one-time recovery codes for an account, made under **Settings > Security > Extra protection > Recovery codes**. `id`, `account_id`, `code_hash` (unique per account), `created_at`, `expires_at` and `consumed_at`. Only a hash is stored, and each code works once.
 
-### password_reset_challenges
-
-Email password-reset links, used only when email recovery is set up. `id`, `account_id`, `token_hash` (unique), `created_at`, `expires_at` (30 minutes) and `consumed_at`. Only a hash is stored, and each link works once.
-
 ### account_invitations
 
 Invitation codes made by an administrator (**Users and Sign-in > Users**). `id`, `account_id`, `token_hash` (unique; only a fingerprint of the code is stored), `created_at`, `expires_at` (seven days) and `consumed_at`.

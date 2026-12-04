@@ -160,6 +160,14 @@ public sealed class DashboardFirstRunExperienceTests
         Assert.Contains("cannot be invoked through an externally exposed Dashboard", dashboard, StringComparison.Ordinal);
         Assert.Contains("Use one of the one-time recovery codes", dashboard, StringComparison.Ordinal);
         Assert.Contains("Reset with recovery code", dashboard, StringComparison.Ordinal);
+        // Reset by email is gone: no email action on the recovery page, no reset-link route, no client call, no Engine action.
+        Assert.DoesNotContain("email-reset", dashboard, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"/auth/reset\"", dashboard, StringComparison.Ordinal);
+        Assert.DoesNotContain("reset link", dashboard, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("PasswordReset", client, StringComparison.Ordinal);
+        Assert.DoesNotContain("/password/reset", engine, StringComparison.Ordinal);
+        Assert.DoesNotContain("PasswordReset", publicIdentityContract, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResetPasswordWithTokenAsync", identity, StringComparison.Ordinal);
         Assert.Contains("ResetAdministratorPasswordFromHostAsync", hostRecoveryContract, StringComparison.Ordinal);
         Assert.Contains("IsServerAdministrator: true", identity, StringComparison.Ordinal);
         Assert.DoesNotContain("ProfileRole.Administrator", identity, StringComparison.Ordinal);

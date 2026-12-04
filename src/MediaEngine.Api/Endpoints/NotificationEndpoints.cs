@@ -101,7 +101,7 @@ public static class NotificationEndpoints
             return problem is null ? Results.Ok(mailServer.Get()) : ApiErrors.BadRequest(problem);
         })
         .WithName("UpdateMailServer")
-        .WithSummary("Saves the mail server. Notifications and password reset both send through it. A null password keeps the saved one.")
+        .WithSummary("Saves the mail server. Notifications send through it. A null password keeps the saved one.")
         .Produces<MailServerSettingsDto>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 

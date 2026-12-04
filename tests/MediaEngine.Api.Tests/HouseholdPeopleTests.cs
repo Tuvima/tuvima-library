@@ -306,32 +306,6 @@ public sealed class HouseholdPeopleTests
         Assert.Equal("MARY.NEW@example.com", (await accounts.GetByIdAsync(given.Id))!.SignInName);
     }
 
-    [Theory]
-    [InlineData("email")]
-    [InlineData("password")]
-    public async Task ChangingTheSignInNameOrPassword_EndsPasswordResetLinksAlreadySent(string change)
-    {
-        await using var fixture = await Fixture.CreateAsync();
-        var (mutations, actor) = (fixture.Mutations, fixture.Actor);
-        var given = await fixture.CreateSignedInPersonAsync("Mary", "mary@example.com");
-        var token = await fixture.Identity.BeginPasswordResetAsync("mary@example.com");
-        Assert.NotNull(token);
-
-        if (change == "email")
-        {
-            await mutations.ChangeSignInNameAsync(actor, given.Id, "mary.new@example.com");
-        }
-        else
-        {
-            await mutations.SetTemporaryPasswordAsync(actor, given.Id, "another long password", mustChangePassword: false);
-        }
-
-        // A link mailed to the old address (or issued before the password was set) must not still work.
-        var refused = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            fixture.Identity.ResetPasswordWithTokenAsync(token, "a thief chosen password"));
-        Assert.Equal("The recovery information is invalid.", refused.Message);
-    }
-
     [Fact]
     public async Task ChangeSignInName_IsNeverSelfService()
     {
@@ -344,13 +318,11 @@ public sealed class HouseholdPeopleTests
     }
 
     [Fact]
-    public async Task ChangeSignInName_EndsPasswordResetLinksAndTwoStepChallengesAlreadySent()
+    public async Task ChangeSignInName_EndsTwoStepChallengesAlreadySent()
     {
         await using var fixture = await Fixture.CreateAsync();
         var (mutations, accounts, actor) = (fixture.Mutations, fixture.Accounts, fixture.Actor);
         var given = await fixture.CreateSignedInPersonAsync("Mary", "mary@example.com");
-        var token = await fixture.Identity.BeginPasswordResetAsync("mary@example.com");
-        Assert.NotNull(token);
         await fixture.Identities.InsertTwoStepChallengeAsync(new TwoStepChallenge
         {
             Id = Guid.NewGuid(),
@@ -367,10 +339,7 @@ public sealed class HouseholdPeopleTests
 
         Assert.Equal("Mary.New@Example.com", updated.SignInName);
         Assert.Equal(given.Id, (await accounts.GetByNormalizedSignInNameAsync("MARY.NEW@EXAMPLE.COM"))!.Id);
-        // A link mailed to the old address, and a sign-in step started for it, must not still work.
-        var refused = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            fixture.Identity.ResetPasswordWithTokenAsync(token, "a thief chosen password"));
-        Assert.Equal("The recovery information is invalid.", refused.Message);
+        // A sign-in step started under the old name must not still work.
         Assert.Null(await fixture.Identities.GetActiveTwoStepChallengeAsync("two-step-hash", DateTimeOffset.UtcNow));
     }
 

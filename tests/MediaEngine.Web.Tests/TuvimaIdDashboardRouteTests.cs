@@ -354,7 +354,6 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         builder.Services.AddAuthentication().AddCookie();
         builder.Services.AddAuthorization();
         builder.Services.AddSingleton(new MediaEngine.Domain.Configuration.PasswordResetDeliverySettings());
-        builder.Services.AddSingleton<PasswordResetEmailSender>();
         builder.Services.AddHttpClient();
         builder.Services.AddSingleton(new SignInAttemptLimiter(new IngressClassifier(proxyPort: null, trustedLocalNetworks: null)));
         builder.Services.AddScoped(sp => new DashboardIdentityClient(sp.GetRequiredService<IHttpClientFactory>()));

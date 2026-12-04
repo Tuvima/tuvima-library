@@ -1,8 +1,8 @@
 namespace MediaEngine.Domain.Configuration;
 
 /// <summary>
-/// Rules for the single public address (<c>network.remote.public_hostname</c>) that passkeys,
-/// linked sign-in and password-reset links are built from.
+/// Rules for the single public address (<c>network.remote.public_hostname</c>) that passkeys and
+/// linked sign-in links are built from.
 /// </summary>
 public static class PublicAddress
 {

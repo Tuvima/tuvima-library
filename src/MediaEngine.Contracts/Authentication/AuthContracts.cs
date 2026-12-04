@@ -221,17 +221,6 @@ public sealed class ConfirmItsYouRequest
 public sealed record RevokeOtherSessionsResponse(
     [property: JsonPropertyName("revoked_count")] int RevokedCount);
 
-public sealed record BeginPasswordResetRequest(
-    [property: JsonPropertyName("sign_in_name")] string SignInName,
-    [property: JsonPropertyName("original_client_ingress")] string OriginalClientIngress = ClientIngressValues.Remote,
-    [property: JsonPropertyName("original_client_is_https")] bool OriginalClientIsHttps = false);
-public sealed record BeginPasswordResetResponse([property: JsonPropertyName("token")] string? Token);
-public sealed record ResetPasswordTokenRequest(
-    [property: JsonPropertyName("token")] string Token,
-    [property: JsonPropertyName("new_password")] string NewPassword,
-    [property: JsonPropertyName("original_client_ingress")] string OriginalClientIngress = ClientIngressValues.Remote,
-    [property: JsonPropertyName("original_client_is_https")] bool OriginalClientIsHttps = false);
-
 public sealed record PasskeyOptionsResponse(
     [property: JsonPropertyName("options_json")] string OptionsJson,
     [property: JsonPropertyName("state")] string State);

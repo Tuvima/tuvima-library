@@ -558,35 +558,6 @@ public static class AuthenticationEndpoints
             catch (UnauthorizedAccessException) { return Results.Unauthorized(); }
         }).WithName("RecoverPassword").Produces<RecoveryCodesResponse>().RequireRateLimiting("authentication").RequireAuthorization(AuthPolicies.DashboardService);
 
-        group.MapPost("/password/reset/begin", async (BeginPasswordResetRequest request,
-            IConfigurationLoader configuration, IFirstPartyIdentityService identity, CancellationToken ct) =>
-        {
-            var policy = configuration.LoadCore().Auth;
-            if (!AllowsClient(configuration.LoadNetwork(), request.OriginalClientIngress, request.OriginalClientIsHttps,
-                policy.PasswordSignInEnabled))
-            {
-                return Results.Accepted(value: new BeginPasswordResetResponse(null));
-            }
-
-            var token = await identity.BeginPasswordResetAsync(request.SignInName, ct).ConfigureAwait(false);
-            return Results.Accepted(value: new BeginPasswordResetResponse(token));
-        }).WithName("BeginPasswordReset").Produces<BeginPasswordResetResponse>(StatusCodes.Status202Accepted).RequireRateLimiting("authentication").RequireAuthorization(AuthPolicies.DashboardService);
-
-        group.MapPost("/password/reset/complete", async (ResetPasswordTokenRequest request,
-            IConfigurationLoader configuration, IFirstPartyIdentityService identity, CancellationToken ct) =>
-        {
-            var policy = configuration.LoadCore().Auth;
-            if (!AllowsClient(configuration.LoadNetwork(), request.OriginalClientIngress, request.OriginalClientIsHttps,
-                policy.PasswordSignInEnabled))
-            {
-                return Results.Unauthorized();
-            }
-
-            try { await identity.ResetPasswordWithTokenAsync(request.Token, request.NewPassword, ct).ConfigureAwait(false); return Results.NoContent(); }
-            catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
-            catch (UnauthorizedAccessException) { return Results.Unauthorized(); }
-        }).WithName("CompletePasswordReset").Produces(StatusCodes.Status204NoContent).RequireRateLimiting("authentication").RequireAuthorization(AuthPolicies.DashboardService);
-
         group.MapPost("/passkeys/login/options", async (BeginPasskeyLoginRequest request, HttpContext context,
             IAccountRepository accounts, IPasskeyHandler<Account> passkeys, CancellationToken ct) =>
         {

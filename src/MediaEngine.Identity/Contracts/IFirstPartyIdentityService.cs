@@ -67,8 +67,6 @@ public interface IFirstPartyIdentityService
     /// <summary>Changes the password. The caller has already checked that the person signed in or confirmed recently.</summary>
     Task ChangePasswordAsync(Guid accountId, string newPassword, Guid? currentSessionId = null, CancellationToken ct = default);
     Task<IReadOnlyList<string>> ResetPasswordWithRecoveryCodeAsync(string signInName, string recoveryCode, string newPassword, CancellationToken ct = default);
-    Task<string?> BeginPasswordResetAsync(string signInName, CancellationToken ct = default);
-    Task ResetPasswordWithTokenAsync(string token, string newPassword, CancellationToken ct = default);
     /// <summary>Replaces the recovery codes. The caller has already checked that the person signed in or confirmed recently.</summary>
     Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(Guid accountId, CancellationToken ct = default);
     /// <summary>

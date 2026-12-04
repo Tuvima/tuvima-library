@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace MediaEngine.Contracts.Notifications;
 
 /// <summary>
-/// The outgoing mail server the Library sends email through (notifications and password reset share it). The password is never
+/// The outgoing mail server the Library sends email through (for notifications only; sign-in does not use it). The password is never
 /// sent back: <see cref="HasPassword"/> only says whether one is saved.
 /// </summary>
 public sealed class MailServerSettingsDto

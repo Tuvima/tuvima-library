@@ -340,15 +340,6 @@ public sealed partial class DashboardIdentityClient(
         return result?.RecoveryCodes;
     }
 
-    public async Task<string?> BeginPasswordResetAsync(BeginPasswordResetRequest request, CancellationToken ct = default)
-    {
-        using var response = await Client.PostAsJsonAsync("/auth/password/reset/begin", request, ct).ConfigureAwait(false);
-        return response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<BeginPasswordResetResponse>(cancellationToken: ct).ConfigureAwait(false))?.Token : null;
-    }
-
-    public async Task<bool> CompletePasswordResetAsync(ResetPasswordTokenRequest request, CancellationToken ct = default) =>
-        (await Client.PostAsJsonAsync("/auth/password/reset/complete", request, ct).ConfigureAwait(false)).IsSuccessStatusCode;
-
     public async Task<AccountSelfServiceResponse?> GetAccountAsync(CancellationToken ct = default) =>
         await GetAsync<AccountSelfServiceResponse>(SelfServicePath(), ct).ConfigureAwait(false);
 

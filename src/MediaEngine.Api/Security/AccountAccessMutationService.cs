@@ -338,7 +338,6 @@ public sealed class AccountAccessMutationService(
     // A two-step challenge started under the old name must not outlive the change.
     private async Task InvalidateChallengesForOldSignInNameAsync(Guid accountId, CancellationToken ct)
     {
-        await identities.InvalidatePasswordResetChallengesAsync(accountId, ct).ConfigureAwait(false);
         await identities.InvalidateTwoStepChallengesAsync(accountId, ct).ConfigureAwait(false);
     }
 

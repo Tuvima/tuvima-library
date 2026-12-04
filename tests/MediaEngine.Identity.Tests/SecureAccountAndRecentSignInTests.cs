@@ -157,7 +157,6 @@ public sealed class SecureAccountAndRecentSignInTests : IDisposable
             _service.ResetPasswordWithRecoveryCodeAsync("", "AAAAA-BBBBB-CCCCC-DDDDD", "a brand new password"));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             _service.ResetPasswordWithRecoveryCodeAsync("  ", "AAAAA-BBBBB-CCCCC-DDDDD", "a brand new password"));
-        Assert.Null(await _service.BeginPasswordResetAsync(""));
     }
 
     [Fact]
