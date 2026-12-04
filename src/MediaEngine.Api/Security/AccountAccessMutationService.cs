@@ -155,10 +155,20 @@ public sealed class AccountAccessMutationService(
 
         // The user, its profile (with the access a new person starts with) and any new household are saved in one transaction, so a
         // failure here leaves nothing behind.
-        await accounts.CreateUserAsync(
-            account,
-            new NewUserPlacement(newProfile, householdId, newHouseholdName),
-            invitation, ct).ConfigureAwait(false);
+        try
+        {
+            await accounts.CreateUserAsync(
+                account,
+                new NewUserPlacement(newProfile, householdId, newHouseholdName),
+                invitation, ct).ConfigureAwait(false);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19
+            && ex.Message.Contains("normalized_sign_in_name", StringComparison.Ordinal))
+        {
+            // Someone else took the name between the check above and this write: the unique index decides, and it is a plain
+            // "already used" (409), not an unexpected error. The transaction left nothing behind.
+            throw new InvalidOperationException(SignInNameRules.TakenMessage);
+        }
 
         try
         {

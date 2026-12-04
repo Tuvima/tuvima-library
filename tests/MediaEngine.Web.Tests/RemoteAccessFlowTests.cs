@@ -620,6 +620,35 @@ public sealed class RemoteAccessFlowTests : AsyncBunitContext
         Assert.True(cut.Find("[data-remote-action='continue']").HasAttribute("disabled"));
     }
 
+    [Fact]
+    public void PasswordsStep_RecommendsHttpsAndStrongPasswords_WhetherOrNotTheAnswerWasRead()
+    {
+        foreach (var result in new RemoteCheckResultDto?[] { null, Check(RemoteCheckSuggestions.Tailscale, TailscaleReady()) })
+        {
+            var cut = RenderStandalonePasswords(result);
+
+            var advice = cut.Find("[data-remote-card='strong-passwords']").TextContent;
+            Assert.Contains("long, strong password", advice, StringComparison.Ordinal);
+            Assert.Contains("https", advice, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void OwnAddressStep_RecommendsHttpsAndStrongPasswords()
+    {
+        // The step needs the Engine client to draw, so this reads its markup and the wording it points at.
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var markup = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Components", "Settings", "RemoteAccess", "RemoteAccessOwnAddressStep.razor"));
+        var strings = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Resources", "SharedStrings.resx"));
+
+        Assert.Contains("Key=\"https-advice\"", markup, StringComparison.Ordinal);
+        Assert.Contains("RemoteAccessOwnAddressStep_HttpsAdvice", markup, StringComparison.Ordinal);
+        var advice = System.Text.RegularExpressions.Regex.Match(
+            strings, "name=\"RemoteAccessOwnAddressStep_HttpsAdvice\"[^>]*>\\s*<value>(?<text>[^<]*)</value>").Groups["text"].Value;
+        Assert.Contains("https", advice, StringComparison.Ordinal);
+        Assert.Contains("long, strong password", advice, StringComparison.Ordinal);
+    }
+
     private IRenderedComponent<RemoteAccessPasswordsStep> RenderStandalonePasswords(RemoteCheckResultDto? result) =>
         Render<RemoteAccessPasswordsStep>(parameters => parameters.Add(p => p.Result, result));
 
