@@ -186,7 +186,7 @@
         var items = new List<AppRowMenuItem>
         {
             new() { Label = L["ManagedAccessUsers_ChangeSignInName"].Value, Icon = AppMaterialIcons.Outlined.Edit, OnClick = EventCallback.Factory.Create(this, () => OpenSignInName(user)) },
-            new() { Label = L["ManagedAccessUsers_SetTemporaryPassword"].Value, Icon = AppMaterialIcons.Outlined.Key, OnClick = EventCallback.Factory.Create(this, () => OpenTemporaryPassword(user)) },
+            new() { Label = L["ManagedAccessUsers_ResetPassword"].Value, Icon = AppMaterialIcons.Outlined.Key, OnClick = EventCallback.Factory.Create(this, () => OpenTemporaryPassword(user)) },
         };
         if (user.HasTwoStep)
             items.Add(new() { Label = L["ManagedAccessUsers_TurnOffTwoStepCodes"].Value, Icon = AppMaterialIcons.Outlined.Lock, OnClick = EventCallback.Factory.Create(this, () => ResetTwoStep(user)) });

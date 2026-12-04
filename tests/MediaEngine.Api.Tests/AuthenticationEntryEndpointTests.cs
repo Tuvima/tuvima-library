@@ -168,8 +168,6 @@ public sealed class AuthenticationEntryEndpointTests
     {
         public int AcceptInvitationCalls { get; private set; }
         public int RecoveryCodeResetCalls { get; private set; }
-        public int BeginPasswordResetCalls { get; private set; }
-        public int TokenResetCalls { get; private set; }
         public int PasswordLoginCalls { get; private set; }
 
         public Task<InvitationPreview?> PreviewInvitationAsync(string code, CancellationToken ct = default) => throw new NotSupportedException();
@@ -189,18 +187,6 @@ public sealed class AuthenticationEntryEndpointTests
             string newPassword, CancellationToken ct = default)
         {
             RecoveryCodeResetCalls++;
-            throw new InvalidOperationException("Denied requests must not reach password mutation.");
-        }
-
-        public Task<string?> BeginPasswordResetAsync(string email, CancellationToken ct = default)
-        {
-            BeginPasswordResetCalls++;
-            throw new InvalidOperationException("Denied requests must not create reset tokens.");
-        }
-
-        public Task ResetPasswordWithTokenAsync(string token, string newPassword, CancellationToken ct = default)
-        {
-            TokenResetCalls++;
             throw new InvalidOperationException("Denied requests must not reach password mutation.");
         }
 

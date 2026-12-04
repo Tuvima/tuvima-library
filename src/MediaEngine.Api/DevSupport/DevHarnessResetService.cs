@@ -77,7 +77,6 @@ public sealed class DevHarnessResetService
         "application_permission_grants",
         "application_client_bindings",
         "account_passkeys",
-        "password_reset_challenges",
         "client_devices",
         "device_pairing_requests",
         "client_tokens",

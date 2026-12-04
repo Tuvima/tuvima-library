@@ -15,7 +15,6 @@ public sealed partial class SuccessResponseGuardrailTests
         "SaveCollectionDisplayOverrides",
         "CancelEncodeJob",
         "CancelMediaOperation",
-        "CompletePasswordReset",
         "DeleteAudiobookBookmark",
         "DeleteAudiobookChapterTitleOverride",
         "DeleteBookmark",

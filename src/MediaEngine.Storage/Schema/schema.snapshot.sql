@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0108 account_sign_in_name).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0109 remove_password_reset_challenges).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2043,15 +2043,6 @@ CREATE TABLE password_recovery_codes (
     expires_at  TEXT NOT NULL,
     consumed_at TEXT,
     UNIQUE(account_id, code_hash)
-);
-
-CREATE TABLE password_reset_challenges (
-    id         BLOB NOT NULL PRIMARY KEY,
-    account_id BLOB NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-    token_hash TEXT NOT NULL UNIQUE,
-    created_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL,
-    consumed_at TEXT
 );
 
 CREATE TABLE person_aliases (

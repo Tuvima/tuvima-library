@@ -38,16 +38,12 @@ public sealed class GeneralPageTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.GetMailServerAsync),
                 _ => Task.FromResult<MediaEngine.Contracts.Notifications.MailServerSettingsDto?>(new() { Configured = true, Host = "smtp.example.test", Port = 587, FromAddress = "library@example.test" }));
             stub.SetHandler(nameof(IEngineApiClient.GetAuthSettingsAsync),
-                _ => Task.FromResult<AuthSettingsDto?>(new AuthSettingsDto
-                {
-                    PasswordReset = new PasswordResetDeliveryDto { Mode = "Smtp", SmtpHost = "smtp.example.test", SmtpPort = 587, FromAddress = "library@example.test", Configured = true, Ready = true },
-                }));
+                _ => Task.FromResult<AuthSettingsDto?>(new AuthSettingsDto()));
         }));
         Services.AddScoped<DashboardIdentityClient>();
         Services.AddSingleton<IHttpClientFactory>(new StaticClientFactory());
         Services.AddSingleton(new MediaEngine.Domain.Configuration.PasswordResetDeliverySettings { Mode = "Disabled" });
         Services.AddSingleton(new DashboardConfigurationReader(Path.Combine(Path.GetTempPath(), $"tuvima-no-config-{Guid.NewGuid():N}")));
-        Services.AddSingleton<PasswordResetEmailSender>();
         Services.AddSingleton(new UniverseStateContainer());
         Services.AddSingleton<ShellActivityState>();
         Services.AddSingleton<PlayingNowState>();
