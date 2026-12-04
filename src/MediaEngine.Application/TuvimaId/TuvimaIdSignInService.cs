@@ -8,19 +8,18 @@ using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Application.TuvimaId;
 
-/// <summary>What the Engine knows when it starts a Tuvima ID sign-in. The email and the profile name go only into the pushed request and are not kept.</summary>
+/// <summary>What the Engine knows when it starts a Tuvima ID sign-in. The profile name goes only into the pushed request and is not kept. No email is ever sent (spec sign-in-without-email D3).</summary>
 public sealed record TuvimaIdSignInStart(
     string Purpose,
     string CallbackOrigin,
     string? ReturnPath,
-    string? EmailCheck,
     string? ProfileName,
     Guid? AccountId,
     Guid? SessionId);
 
 /// <summary>
 /// A person Tuvima ID vouched for. <see cref="Subject"/> is the person's private id for this server (never log it or show it); the issuer is
-/// Tuvima ID's own. <see cref="EmailMatch"/> is null when Tuvima ID gave no answer ("ask locally").
+/// Tuvima ID's own. The id stands for a household, not a profile (spec sign-in-without-email D3).
 /// </summary>
 public sealed record TuvimaIdVerifiedSignIn(
     string Purpose,
@@ -29,7 +28,6 @@ public sealed record TuvimaIdVerifiedSignIn(
     string Issuer,
     string Subject,
     string? DisplayName,
-    bool? EmailMatch,
     bool Mfa,
     string? ReturnPath);
 
@@ -39,7 +37,6 @@ public sealed record TuvimaIdSignInCompletion(string Outcome, string? Message = 
 public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
 {
     private const int MaxPending = 200;
-    private const int MaxEmailLength = 254;
     private const int MaxProfileNameLength = 40;
     private const int MaxReturnPathLength = 300;
     private static readonly TimeSpan PendingLife = TimeSpan.FromMinutes(10);
@@ -182,13 +179,8 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
             ["nonce"] = nonce,
         };
 
-        // The email and the profile name are honoured only inside the server's own pushed, signed request (contract 4.1). They go nowhere else
-        // and are not kept.
-        if (Clean(start.EmailCheck) is { } email)
-        {
-            fields["tuvima_email_check"] = email;
-        }
-
+        // The profile name is honoured only inside the server's own pushed, signed request (contract 4.1). It goes nowhere else and is not kept.
+        // Library never sends an email to Tuvima ID: a household is linked by a local sign-in, not by an email match.
         if (Clean(start.ProfileName) is { } profileName)
         {
             fields["tuvima_profile_name"] = profileName;
@@ -337,7 +329,7 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
             null,
             new TuvimaIdVerifiedSignIn(
                 pending.Purpose, pending.AccountId, pending.SessionId, endpoints.Issuer.AbsoluteUri, claims.Subject,
-                claims.Name, claims.EmailMatch, claims.Mfa, pending.ReturnPath));
+                claims.Name, claims.Mfa, pending.ReturnPath));
     }
 
     // ---- shared pieces ----------------------------------------------------------------------------------------------------------------
@@ -452,11 +444,6 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
                 || path.StartsWith("/\\", StringComparison.Ordinal) || path.Any(char.IsControl)))
         {
             return "The page to return to is not valid.";
-        }
-
-        if (Clean(start.EmailCheck) is { } email && (email.Length > MaxEmailLength || !email.Contains('@') || email.Any(char.IsControl)))
-        {
-            return "The email address is not valid.";
         }
 
         if (Clean(start.ProfileName) is { } name && (name.Length > MaxProfileNameLength || name.Any(char.IsControl)))

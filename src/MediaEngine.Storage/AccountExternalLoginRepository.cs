@@ -67,12 +67,78 @@ public sealed class AccountExternalLoginRepository : IAccountExternalLoginReposi
         return Task.FromResult(row is null ? null : MapRow(row));
     }
 
+    public Task<HouseholdLoginLinkResult> LinkToHouseholdAsync(AccountExternalLogin login, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(login);
+
+        return _db.ExecuteWriteAsync((conn, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            var household = HouseholdOf(conn, transaction, login.AccountId);
+            if (household is null)
+            {
+                return new HouseholdLoginLinkResult(HouseholdLoginLinkOutcome.AccountHasNoHousehold, null);
+            }
+
+            var same = conn.QueryFirstOrDefault<AccountExternalLoginRow>("""
+                SELECT id AS Id, account_id AS AccountId, provider AS Provider, issuer AS Issuer, subject AS Subject,
+                       email AS Email, display_name AS DisplayName, linked_at AS LinkedAt, last_login_at AS LastLoginAt
+                FROM account_external_logins
+                WHERE provider = @provider AND issuer = @issuer AND subject = @subject
+                LIMIT 1;
+                """, new { provider = login.Provider, issuer = login.Issuer, subject = login.Subject }, transaction);
+            if (same is not null)
+            {
+                if (HouseholdOf(conn, transaction, same.AccountId) != household)
+                {
+                    return new HouseholdLoginLinkResult(HouseholdLoginLinkOutcome.IdentityInAnotherHousehold, null);
+                }
+
+                if (same.AccountId == login.AccountId)
+                {
+                    return new HouseholdLoginLinkResult(HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount, MapRow(same));
+                }
+
+                conn.Execute(
+                    "UPDATE account_external_logins SET account_id = @accountId WHERE id = @id;",
+                    new { accountId = login.AccountId, id = same.Id }, transaction);
+                same.AccountId = login.AccountId;
+                return new HouseholdLoginLinkResult(HouseholdLoginLinkOutcome.MovedToLinkingAccount, MapRow(same));
+            }
+
+            var other = conn.ExecuteScalar<int>("""
+                SELECT COUNT(*)
+                FROM account_external_logins l
+                JOIN accounts a ON a.id = l.account_id
+                JOIN profiles p ON p.id = a.profile_id
+                WHERE l.provider = @provider AND p.household_id = @household;
+                """, new { provider = login.Provider, household }, transaction);
+            if (other > 0)
+            {
+                return new HouseholdLoginLinkResult(HouseholdLoginLinkOutcome.HouseholdHasAnotherLink, null);
+            }
+
+            InsertRow(conn, login, transaction);
+            return new HouseholdLoginLinkResult(HouseholdLoginLinkOutcome.Linked, login);
+        }, ct);
+    }
+
+    private static Guid? HouseholdOf(System.Data.IDbConnection conn, System.Data.IDbTransaction transaction, Guid accountId) =>
+        conn.QueryFirstOrDefault<Guid?>(
+            "SELECT p.household_id FROM accounts a JOIN profiles p ON p.id = a.profile_id WHERE a.id = @accountId;",
+            new { accountId }, transaction);
+
     public Task InsertAsync(AccountExternalLogin login, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(login);
 
         using var conn = _db.CreateConnection();
+        InsertRow(conn, login, transaction: null);
+        return Task.CompletedTask;
+    }
+
+    private static void InsertRow(System.Data.IDbConnection conn, AccountExternalLogin login, System.Data.IDbTransaction? transaction) =>
         conn.Execute("""
             INSERT INTO account_external_logins
                 (id, account_id, provider, issuer, subject, email, display_name, linked_at, last_login_at)
@@ -89,10 +155,7 @@ public sealed class AccountExternalLoginRepository : IAccountExternalLoginReposi
             displayName = login.DisplayName,
             linkedAt = login.LinkedAt.ToString("O"),
             lastLoginAt = login.LastLoginAt?.ToString("O"),
-        });
-
-        return Task.CompletedTask;
-    }
+        }, transaction);
 
     public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {

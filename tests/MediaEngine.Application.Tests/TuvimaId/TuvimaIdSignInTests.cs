@@ -22,8 +22,8 @@ public sealed class TuvimaIdSignInTests : IDisposable
     private FakeTuvimaId Fake => _world.Fake;
 
     private static TuvimaIdSignInStart Start(
-        string? email = Email, string? name = "Sam", string origin = TuvimaIdWorld.HomeOrigin, string purpose = "sign_in", string? returnPath = "/read", Guid? account = null, Guid? session = null) =>
-        new(purpose, origin, returnPath, email, name, account, session);
+        string? name = "Sam", string origin = TuvimaIdWorld.HomeOrigin, string purpose = "sign_in", string? returnPath = "/read", Guid? account = null, Guid? session = null) =>
+        new(purpose, origin, returnPath, name, account, session);
 
     private async Task<BeginTuvimaIdSignInResponse> BeginLinkedAsync(TuvimaIdSignInStart? start = null)
     {
@@ -50,16 +50,16 @@ public sealed class TuvimaIdSignInTests : IDisposable
     // ---- the pushed request ------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TheEmailAndTheProfileName_TravelOnlyInsideThePushedRequest()
+    public async Task TheProfileName_TravelsOnlyInsideThePushedRequest_AndNoEmailIsEverSent()
     {
         var (begun, completed) = await SignInAsync();
 
         var pushed = Assert.Single(Fake.PushedRequests);
-        Assert.Equal(Email, pushed["tuvima_email_check"]);
         Assert.Equal("Sam", pushed["tuvima_profile_name"]);
-        Assert.DoesNotContain(Email, begun.AuthorizationUrl!, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("tuvima_email_check", pushed.Keys);
         Assert.DoesNotContain("Sam", begun.AuthorizationUrl!, StringComparison.Ordinal);
-        Assert.DoesNotContain(Fake.Requests.Where(request => request.Path != "/connect/par"), request => request.Form.ContainsKey("tuvima_email_check") || request.Form.ContainsKey("tuvima_profile_name"));
+        Assert.DoesNotContain(Fake.Requests.Where(request => request.Path != "/connect/par"), request => request.Form.ContainsKey("tuvima_profile_name"));
+        Assert.DoesNotContain(Fake.Requests, request => request.Form.ContainsKey("tuvima_email_check") || request.Form.Values.Any(value => value.Contains('@')));
         Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, completed.Outcome);
     }
 
@@ -76,9 +76,9 @@ public sealed class TuvimaIdSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task WithNoEmailOrName_NeitherFieldIsSent()
+    public async Task WithNoName_NoProfileNameIsSent_AndStillNoEmail()
     {
-        await SignInAsync(start: Start(email: null, name: null));
+        await SignInAsync(start: Start(name: null));
 
         var pushed = Assert.Single(Fake.PushedRequests);
         Assert.DoesNotContain("tuvima_email_check", pushed.Keys);
@@ -142,7 +142,7 @@ public sealed class TuvimaIdSignInTests : IDisposable
     // ---- the callback and the ID token -------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task ACheckedToken_GivesThePersonsPrivateId_Name_EmailMatch_AndMfa()
+    public async Task ACheckedToken_GivesThePersonsPrivateId_Name_AndMfa()
     {
         var (_, completed) = await SignInAsync(new FakeTuvimaId.FakePerson("p1", "SAM@example.com ", Mfa: true));
 
@@ -150,30 +150,21 @@ public sealed class TuvimaIdSignInTests : IDisposable
         Assert.Equal(FakeTuvimaId.SubjectFor(Fake.LastRegisteredClientId!, "p1"), verified.Subject);
         Assert.Equal(FakeTuvimaId.Issuer.AbsoluteUri, verified.Issuer);
         Assert.Equal("Sam", verified.DisplayName);
-        Assert.True(verified.EmailMatch);
         Assert.True(verified.Mfa);
         Assert.Equal("sign_in", verified.Purpose);
         Assert.Equal("/read", verified.ReturnPath);
     }
 
     [Fact]
-    public async Task AnEmailThatDoesNotMatch_IsFalse_NotMissing()
+    public async Task AnEmailMatchClaimInTheToken_IsNotRead_TheSignInIsTheSameWithOrWithoutIt()
     {
-        var (_, completed) = await SignInAsync(new FakeTuvimaId.FakePerson("p1", "someone-else@example.com"));
+        Fake.ShapeNextIdToken = (_, payload) => payload["tuvima_email_match"] = true;
 
-        Assert.False(completed.Verified!.EmailMatch);
-        Assert.False(completed.Verified.Mfa);
-    }
+        var (_, completed) = await SignInAsync(new FakeTuvimaId.FakePerson("p1", Email, Mfa: false));
 
-    [Fact]
-    public async Task AMissingEmailMatchClaim_MeansAskLocally_WhetherNoEmailWasOfferedOrTheLimitWasReached()
-    {
-        var noEmail = await SignInAsync(start: Start(email: null));
-        Fake.EmailChecksExhausted = true;
-        var exhausted = await SignInAsync();
-
-        Assert.Null(noEmail.Completed.Verified!.EmailMatch);
-        Assert.Null(exhausted.Completed.Verified!.EmailMatch);
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, completed.Outcome);
+        Assert.False(completed.Verified!.Mfa);
+        Assert.Equal("Sam", completed.Verified.DisplayName);
     }
 
     [Fact]
@@ -596,14 +587,12 @@ public sealed class TuvimaIdSignInTests : IDisposable
         var before = Fake.Requests.Count;
 
         var badPath = await _world.SignIn.BeginAsync(Start(returnPath: "//evil.example"));
-        var badEmail = await _world.SignIn.BeginAsync(Start(email: "not-an-email"));
-        var longEmail = await _world.SignIn.BeginAsync(Start(email: new string('a', 250) + "@example.com"));
         var longName = await _world.SignIn.BeginAsync(Start(name: new string('n', 41)));
         var linkWithoutSession = await _world.SignIn.BeginAsync(Start(purpose: "link"));
         var oddPurpose = await _world.SignIn.BeginAsync(Start(purpose: "admin"));
 
         Assert.All(
-            new[] { badPath, badEmail, longEmail, longName, linkWithoutSession, oddPurpose },
+            new[] { badPath, longName, linkWithoutSession, oddPurpose },
             answer => Assert.Equal(TuvimaIdSignInBeginOutcomes.BadRequest, answer.Outcome));
         Assert.Equal(before, Fake.Requests.Count);
     }

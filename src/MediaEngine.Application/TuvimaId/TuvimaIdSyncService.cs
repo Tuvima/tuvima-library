@@ -304,11 +304,7 @@ public sealed class TuvimaIdSyncService(
                 break;
 
             case "email_match_changed":
-                if (Subject(change) is { } changed)
-                {
-                    await people.MarkEmailCheckNeededAsync(changed, issuer, now, ct).ConfigureAwait(false);
-                }
-
+                // Library sends no email to Tuvima ID any more (spec sign-in-without-email D3), so there is no email link to doubt. Ignored on purpose.
                 break;
 
             case "plan_changed":

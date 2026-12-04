@@ -40,7 +40,7 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
     // ---- start -------------------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task Start_SendsTheBrowserToTuvimaId_KeepsAPrivateBindingCookie_AndPutsTheEmailInTheBodyNotTheAddress()
+    public async Task Start_SendsTheBrowserToTuvimaId_KeepsAPrivateBindingCookie_AndNeverPassesAnEmailOn()
     {
         var engine = new FakeEngine();
         engine.OnBegin = _ => Json(new BeginTuvimaIdSignInResponse
@@ -65,7 +65,8 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("path=/auth/tuvima", cookie, StringComparison.OrdinalIgnoreCase);
         var sent = JsonDocument.Parse(Assert.Single(engine.Received, call => call.Path == TuvimaIdSignInRoutes.Begin).Body).RootElement;
-        Assert.Equal("sam@example.com", sent.GetProperty("email_check").GetString());
+        Assert.False(sent.TryGetProperty("email_check", out _), "Library never sends an email to Tuvima ID: a household is linked by a local sign-in.");
+        Assert.DoesNotContain("sam@example.com", sent.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal("/read", sent.GetProperty("return_path").GetString());
         Assert.False(sent.TryGetProperty("purpose", out _), "The begin request no longer carries a purpose: the action it is sent to decides.");
         Assert.Equal(world.Address.GetLeftPart(UriPartial.Authority), sent.GetProperty("callback_origin").GetString());

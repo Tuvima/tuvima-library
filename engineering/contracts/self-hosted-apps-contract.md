@@ -223,6 +223,8 @@ Library offers an email it already holds, and Tuvima ID only says whether it is 
 
 Once linked, later sign-ins skip all of this: the server recognises the person by `sub`. If the person later changes or loses their verified email, the changes feed sends `email_match_changed` (section 5) so Library can ask again.
 
+> **Library note, 2026-12-04 (spec `sign-in-without-email` D3, packet NE3).** Library no longer uses the three email routes above. It never sends `tuvima_email_check`, never reads `tuvima_email_match` and ignores `email_match_changed`. One Tuvima ID `sub` links to a **household**, not a profile: the signed-in person links it from their own profile with a one-time local sign-in (a recent sign-in is the proof), that profile is the one a sign-in with it opens on, and the household's profile choice follows. A household keeps one link, a Kids profile cannot make it, and a `sub` linked in one household is refused in any other. **Waiting on Tuvima:** their confirmation that household-level linking and dropping the email check are acceptable on their side (what a household's shared Tuvima ID shows in its Connected apps list, the `tuvima_profile_name` meaning "the person who linked", and whether the daily email-check limit and the `email_match_changed` change can be retired). The email-invitation route (7.2, `tuvima_invite`) is not built in Library and is unchanged here.
+
 ### 4.4 First sign-in consent page
 
 The first time a person signs in to a server, Tuvima ID shows "Sign in to <server name>?" with the owner line, what the server gets (a private id, the name it shows for you, and "matches / doesn't match" for an email it already holds) and what it never gets (your email, personas, communities). After that, sign-in goes straight through.

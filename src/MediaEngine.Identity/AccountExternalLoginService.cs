@@ -1,11 +1,19 @@
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
 using MediaEngine.Identity.Contracts;
 
 namespace MediaEngine.Identity;
 
 public sealed class AccountExternalLoginService : IAccountExternalLoginService
 {
+    /// <summary>Said when the identity is already linked somewhere else, without saying where.</summary>
+    public const string AlreadyLinkedMessage = "That external sign-in account is already linked.";
+
+    public const string HouseholdAlreadyLinkedMessage = "This household already has a Tuvima ID linked. Remove it before linking another.";
+
+    public const string KidsCannotLinkMessage = "A Kids profile can't link Tuvima ID for the household. Ask an adult in the household to do it.";
+
     private readonly IAccountExternalLoginRepository _loginRepository;
     private readonly IAccountRepository _accountRepository;
 
@@ -49,14 +57,6 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
         var normalizedProvider = provider.Trim();
         var normalizedIssuer = NormalizeIssuer(issuer);
         var normalizedSubject = subject.Trim();
-        var existing = await _loginRepository
-            .GetByProviderSubjectAsync(normalizedProvider, normalizedIssuer, normalizedSubject, ct)
-            .ConfigureAwait(false);
-        if (existing is not null)
-        {
-            throw new InvalidOperationException("That external sign-in account is already linked.");
-        }
-
         var login = new AccountExternalLogin
         {
             Id = Guid.NewGuid(),
@@ -69,8 +69,51 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
             LinkedAt = DateTimeOffset.UtcNow,
         };
 
+        if (normalizedProvider == TuvimaIdSignIn.Provider)
+        {
+            return await LinkHouseholdAsync(login, ct).ConfigureAwait(false);
+        }
+
+        var existing = await _loginRepository
+            .GetByProviderSubjectAsync(normalizedProvider, normalizedIssuer, normalizedSubject, ct)
+            .ConfigureAwait(false);
+        if (existing is not null)
+        {
+            throw new InvalidOperationException(AlreadyLinkedMessage);
+        }
+
         await _loginRepository.InsertAsync(login, ct).ConfigureAwait(false);
         return login;
+    }
+
+    // A Tuvima ID stands for the whole household. The profile of whoever links is the one a sign-in with it starts on; everyone else in the
+    // household reaches theirs from the household's profile choice. Only the household's own people can reach this: the account is the live
+    // session's, and the household is that account's profile's.
+    private async Task<AccountExternalLogin> LinkHouseholdAsync(AccountExternalLogin login, CancellationToken ct)
+    {
+        var profileId = await _accountRepository.GetDefaultProfileIdAsync(login.AccountId, ct).ConfigureAwait(false);
+        var access = profileId is { } id
+            ? await _accountRepository.GetActiveProfileAccessAsync(login.AccountId, id, ct).ConfigureAwait(false)
+            : null;
+        if (access is null)
+        {
+            throw new InvalidOperationException($"Account '{login.AccountId}' has no household.");
+        }
+
+        if (access.Role == ProfileRole.RestrictedProfile)
+        {
+            throw new InvalidOperationException(KidsCannotLinkMessage);
+        }
+
+        var result = await _loginRepository.LinkToHouseholdAsync(login, ct).ConfigureAwait(false);
+        return result.Outcome switch
+        {
+            HouseholdLoginLinkOutcome.Linked or HouseholdLoginLinkOutcome.MovedToLinkingAccount or HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount
+                => result.Login ?? login,
+            HouseholdLoginLinkOutcome.HouseholdHasAnotherLink => throw new InvalidOperationException(HouseholdAlreadyLinkedMessage),
+            HouseholdLoginLinkOutcome.IdentityInAnotherHousehold => throw new InvalidOperationException(AlreadyLinkedMessage),
+            _ => throw new InvalidOperationException($"Account '{login.AccountId}' has no household."),
+        };
     }
 
     public Task<bool> UnlinkAsync(Guid id, CancellationToken ct = default) =>

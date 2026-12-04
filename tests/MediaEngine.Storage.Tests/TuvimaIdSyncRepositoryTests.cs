@@ -154,7 +154,6 @@ public sealed class TuvimaIdSyncRepositoryTests : IDisposable
         var person = SeedPerson("sub-same", "tuvima_id", "Oidc", "external:tuvima_id");
 
         Assert.Equal(new TuvimaIdPersonEndResult(false, 0), await _people.EndPersonAsync("sub-same", "https://other-id.test/", Now));
-        Assert.False(await _people.MarkEmailCheckNeededAsync("sub-same", "https://other-id.test/", Now));
         Assert.Equal(1, LoginCount(person.Account));
         Assert.Equal(1, ActiveSessions(person.Account));
     }
@@ -229,13 +228,10 @@ public sealed class TuvimaIdSyncRepositoryTests : IDisposable
     public async Task APersonsStateGoesWithTheirLogin_AndTheLapseNoticeIsKeptOnce()
     {
         var person = SeedPerson("sub-a", "tuvima_id", "Oidc", "external:tuvima_id");
-        Assert.True(await _people.MarkEmailCheckNeededAsync("sub-a", Issuer, Now));
-        Assert.False(await _people.MarkEmailCheckNeededAsync("sub-unknown", Issuer, Now));
         await _people.MarkLapseNoticeShownAsync(person.Account, Now);
         await _people.MarkLapseNoticeShownAsync(person.Account, Now.AddDays(1));
 
         var held = Assert.Single(await _people.GetForAccountAsync(person.Account));
-        Assert.Equal(Now, held.EmailCheckNeededAt);
         Assert.Equal(Now, held.LapseNoticeShownAt);
         Assert.True(held.NeedsLocalPassword);
 
