@@ -68,7 +68,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         cut.Find("button[aria-label='Actions for owner@example.test']").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(
-            ["Change sign-in name", "Set temporary password", "Delete sign-in"],
+            ["Change sign-in name", "Reset password", "Delete sign-in"],
             cut.FindAll("[role='menuitem']").Select(item => item.TextContent.Trim())));
         Assert.DoesNotContain("Edit permissions", cut.Markup);
         Assert.DoesNotContain("Profile access", cut.Markup);
@@ -296,7 +296,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
     public void TemporaryPassword_ForAUser_ShowsThePasswordOnce()
     {
         var cut = RenderUsers();
-        OpenAction(cut, "Set temporary password");
+        OpenAction(cut, "Reset password");
 
         Click(cut, "Generate");
         cut.FindAll("button").Single(button => button.TextContent.Trim() == "Set temporary password").Click();
@@ -317,7 +317,7 @@ public sealed class ManagedAccessUsersTests : AsyncBunitContext
         _handler.PasswordStatus = HttpStatusCode.BadRequest;
         _handler.PasswordDetail = "That password is on the list of common passwords.";
         var cut = RenderUsers();
-        OpenAction(cut, "Set temporary password");
+        OpenAction(cut, "Reset password");
 
         Click(cut, "Generate");
         cut.FindAll("button").Single(button => button.TextContent.Trim() == "Set temporary password").Click();

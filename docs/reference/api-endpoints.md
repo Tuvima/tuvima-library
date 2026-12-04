@@ -944,7 +944,6 @@ These routes belong to the Access replacement under final integration. Inbound c
 | POST | `/auth/password/change` | Signed-in person, recent sign-in required. Body: `current_password`, `new_password`. Rate limited. |
 | POST | `/auth/password/recovery-codes` | Signed-in person, recent sign-in required. Creates a new set of recovery codes, returned once; the earlier set is replaced. |
 | POST | `/auth/password/recover` | Dashboard-only (service credential, rate limited). Recovers the account with a saved one-time recovery code and returns a new set of recovery codes. |
-| POST | `/auth/password/reset/begin`, `/auth/password/reset/complete` | Dashboard-only (service credential, rate limited). Email password reset. Begin answers `202` whether or not the address has an account; complete sets the new password from the emailed link. |
 | GET | `/auth/passkeys` | Signed-in person. Lists the passkeys on their own account. |
 | DELETE | `/auth/passkeys/{credentialId}` | Signed-in person, recent sign-in required. Removes one passkey. The last usable sign-in method cannot be removed. |
 | POST | `/auth/passkeys/registration/options`, `/auth/passkeys/registration/complete` | Signed-in person, recent sign-in required. Adds a passkey: start, then finish with the browser's credential. |

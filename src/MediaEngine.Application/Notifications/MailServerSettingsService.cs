@@ -11,7 +11,7 @@ namespace MediaEngine.Application.Notifications;
 /// <summary>
 /// Reads, tests and saves the one mail server the Library sends through (Notifications and delivery spec WP1). The settings live
 /// in the <c>auth.password_reset</c> section of the core config and the password in the config folder's key file, which is where
-/// the Dashboard's password reset already reads them, so one form feeds both.
+/// notification email reads them.
 /// </summary>
 internal sealed class MailServerSettingsService(IConfigurationLoader configuration, ILogger<MailServerSettingsService> logger)
 {

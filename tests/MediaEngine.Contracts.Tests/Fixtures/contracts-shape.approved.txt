@@ -787,14 +787,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginP
   OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
   OriginalClientIsHttps: System.Boolean | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginPasswordResetRequest
-  SignInName: System.String | nullability=not-null | accessors=get,init
-  OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
-  OriginalClientIsHttps: System.Boolean | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginPasswordResetResponse
-  Token: System.String | nullability=nullable | accessors=get,init
-
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ChangeAccountSignInNameRequest
   SignInName: System.String | nullability=not-null | accessors=get,init
 
@@ -1170,12 +1162,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Reorde
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReplaceHouseholdLibrariesRequest
   HiddenLibraryIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ResetPasswordTokenRequest
-  Token: System.String | nullability=not-null | accessors=get,init
-  NewPassword: System.String | nullability=not-null | accessors=get,init
-  OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
-  OriginalClientIsHttps: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.RevokeOtherSessionsResponse
   RevokedCount: System.Int32 | nullability=not-null | accessors=get,init
@@ -11001,10 +10987,8 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AuthSettingsDto
   PublicAddress: System.String | nullability=not-null | accessors=get,init
   CanonicalOriginReady: System.Boolean | nullability=not-null | accessors=get,init
   PasskeyReady: System.Boolean | nullability=not-null | accessors=get,init
-  RecoveryDeliveryReady: System.Boolean | nullability=not-null | accessors=get,init
   RestartRequired: System.Boolean | nullability=not-null | accessors=get,init
   ExternalProviders: System.Collections.Generic.List<MediaEngine.Contracts.Settings.ExternalAuthProviderDto> | nullability=not-null | accessors=get,init
-  PasswordReset: MediaEngine.Contracts.Settings.PasswordResetDeliveryDto | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.BrowseServerFoldersRequest
   StorageLocationId: System.String | nullability=not-null | accessors=get,init
@@ -11515,14 +11499,6 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.OutsideSignInDto
   RefusalReason: System.String | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.OutsideSignInMethods
-
-MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.PasswordResetDeliveryDto
-  Mode: System.String | nullability=not-null | accessors=get,init
-  SmtpHost: System.String | nullability=not-null | accessors=get,init
-  SmtpPort: System.Int32 | nullability=not-null | accessors=get,init
-  FromAddress: System.String | nullability=not-null | accessors=get,init
-  Configured: System.Boolean | nullability=not-null | accessors=get,init
-  Ready: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.PathTestResultDto
   Path: System.String | nullability=not-null | accessors=get,init

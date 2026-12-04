@@ -32,11 +32,11 @@ public sealed class ResetAdministratorPasswordCommandTests
             recovery,
             console);
 
-        var exitCode = await command.ExecuteAsync("administrator@example.com");
+        var exitCode = await command.ExecuteAsync("Administrator");
 
         Assert.Equal(3, exitCode);
         Assert.Equal(0, console.SecretReadCount);
-        Assert.Null(recovery.Email);
+        Assert.Null(recovery.SignInName);
         Assert.Contains(console.Errors, message => message.Contains("elevated", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -50,10 +50,10 @@ public sealed class ResetAdministratorPasswordCommandTests
             recovery,
             console);
 
-        var exitCode = await command.ExecuteAsync("administrator@example.com");
+        var exitCode = await command.ExecuteAsync("Administrator");
 
         Assert.Equal(2, exitCode);
-        Assert.Null(recovery.Email);
+        Assert.Null(recovery.SignInName);
         Assert.Contains(console.Errors, message => message.Contains("do not match", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -70,14 +70,59 @@ public sealed class ResetAdministratorPasswordCommandTests
             recovery,
             console);
 
-        var exitCode = await command.ExecuteAsync("administrator@example.com");
+        var exitCode = await command.ExecuteAsync("Administrator");
 
         Assert.Equal(0, exitCode);
-        Assert.Equal("administrator@example.com", recovery.Email);
+        Assert.Equal("Administrator", recovery.SignInName);
         Assert.Equal("new password", recovery.Password);
         Assert.Contains(console.Output, message => message.Contains("Every existing session has been revoked", StringComparison.Ordinal));
         Assert.Contains("alpha-bravo", console.Output);
         Assert.Contains("charlie-delta", console.Output);
+    }
+
+    [Fact]
+    public async Task WithoutAName_TheAdministratorIsAskedForIt_AndABlankAnswerIsRefusedClearly()
+    {
+        var recovery = new RecordingRecoveryService { RecoveryCodes = ["alpha-bravo"] };
+        var asked = new RecordingConsole(["Owner"], ["new password", "new password"]);
+        var refused = new RecordingConsole([""], []);
+
+        var askedExit = await new ResetAdministratorPasswordCommand(new AllowedAuthorizer(), recovery, asked).ExecuteAsync(null);
+        var refusedExit = await new ResetAdministratorPasswordCommand(new AllowedAuthorizer(), recovery, refused).ExecuteAsync(null);
+
+        Assert.Equal(0, askedExit);
+        Assert.Equal("Owner", recovery.SignInName);
+        Assert.Equal(2, refusedExit);
+        Assert.Contains(refused.Errors, message => message.Contains("--name", StringComparison.Ordinal) && message.Contains("Nothing was changed", StringComparison.Ordinal));
+        Assert.Equal(0, refused.SecretReadCount);
+    }
+
+    [Fact]
+    public async Task ARefusedReset_SaysWhyAndChangesNothing()
+    {
+        var recovery = new RecordingRecoveryService { Refusal = "That account is not a server administrator." };
+        var console = new RecordingConsole([], ["new password", "new password"]);
+
+        var exitCode = await new ResetAdministratorPasswordCommand(new AllowedAuthorizer(), recovery, console).ExecuteAsync("Mary");
+
+        Assert.Equal(3, exitCode);
+        Assert.Contains("That account is not a server administrator.", console.Errors);
+        Assert.Empty(console.Output);
+    }
+
+    [Fact]
+    public void ResetPassword_TakesANameNotAnEmail_AndTheHelpDescribesTheLockedOutAdministratorPath()
+    {
+        Assert.False(TuvimaAdminApplication.AdminCommandOptions.TryParse(["auth", "reset-password", "--email", "a@b.c"], out _, out var error));
+        Assert.Contains("--email", error, StringComparison.Ordinal);
+
+        var console = new RecordingConsole([], []);
+        TuvimaAdminApplication.WriteHelp(console);
+        var help = string.Join("\n", console.Output);
+        Assert.Contains("auth reset-password [--name <sign-in name>]", help, StringComparison.Ordinal);
+        Assert.Contains("locked out", help, StringComparison.Ordinal);
+        Assert.Contains("docker exec -it <container> tuvima-admin", help, StringComparison.Ordinal);
+        Assert.DoesNotContain("email", help, StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class AllowedAuthorizer : IHostRecoveryAuthorizer
@@ -100,17 +145,23 @@ public sealed class ResetAdministratorPasswordCommandTests
 
     private sealed class RecordingRecoveryService : IHostAdministratorRecoveryService
     {
-        public string? Email { get; private set; }
+        public string? SignInName { get; private set; }
         public string? Password { get; private set; }
         public IReadOnlyList<string> RecoveryCodes { get; init; } = [];
+        public string? Refusal { get; init; }
 
         public Task<IReadOnlyList<string>> ResetAdministratorPasswordFromHostAsync(
-            string email,
+            string signInName,
             string newPassword,
             CancellationToken ct = default)
         {
-            Email = email;
+            SignInName = signInName;
             Password = newPassword;
+            if (Refusal is not null)
+            {
+                throw new UnauthorizedAccessException(Refusal);
+            }
+
             return Task.FromResult(RecoveryCodes);
         }
     }

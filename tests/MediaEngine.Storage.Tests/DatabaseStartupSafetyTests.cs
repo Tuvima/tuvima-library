@@ -645,8 +645,6 @@ public sealed class DatabaseStartupSafetyTests
             ("authorization_audit_events", "actor_account_id"),
             ("authorization_audit_events", "actor_profile_id"),
             ("authorization_audit_events", "actor_application_id"),
-            ("password_reset_challenges", "id"),
-            ("password_reset_challenges", "account_id"),
             ("audiobook_bookmarks", "id"),
             ("audiobook_bookmarks", "profile_id"),
             ("audiobook_bookmarks", "work_id"),

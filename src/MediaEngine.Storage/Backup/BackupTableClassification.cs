@@ -223,7 +223,6 @@ public static partial class BackupTableClassification
         Transient("service_credentials", "Service credentials; they are issued again."),
         Transient("account_invitations", "One-time invitation tokens."),
         Transient("password_recovery_codes", "One-time recovery codes."),
-        Transient("password_reset_challenges", "One-time reset links."),
         Transient("two_step_challenges", "One-time sign-in challenges."),
         Transient("setup_codes", "One-time setup codes."),
         Transient("profile_admin_unlocks", "Temporary administrator unlocks on a profile."),

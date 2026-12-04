@@ -17,7 +17,7 @@ public sealed class ResetAdministratorPasswordCommand(
                 : suppliedName;
             if (string.IsNullOrWhiteSpace(signInName))
             {
-                console.WriteError("Administrator sign-in name is required.");
+                console.WriteError("A sign-in name is required. Pass it with --name \"<sign-in name>\" or type it when asked. Nothing was changed.");
                 return 2;
             }
 

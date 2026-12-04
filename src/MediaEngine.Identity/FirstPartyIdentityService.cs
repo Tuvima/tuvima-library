@@ -41,7 +41,6 @@ public sealed class FirstPartyIdentityService(
     private static readonly FrozenSet<string> CommonPasswords = LoadCommonPasswords();
     private static readonly TimeSpan LockoutDuration = ProfileSecretFormat.LockoutDuration;
     private static readonly TimeSpan RecoveryLifetime = TimeSpan.FromDays(365);
-    private static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> sessionIssueLocks = new();
     private readonly SemaphoreSlim bootstrapGate = new(1, 1);
     private readonly ConcurrentDictionary<Guid, (int Count, DateTimeOffset BlockedUntil)> homeSecondFactorFailures = new();
@@ -238,7 +237,6 @@ public sealed class FirstPartyIdentityService(
 
         await identities.UpsertAccountCredentialAsync(credential, ct).ConfigureAwait(false);
         await accounts.SetTemporaryPasswordStateAsync(accountId, mustChange, mustChange ? expiresAt : null, UtcNow, ct).ConfigureAwait(false);
-        await identities.InvalidatePasswordResetChallengesAsync(accountId, ct).ConfigureAwait(false);
         var eventType = mustChange ? "temporary_password_set" : "password_set_by_administrator";
         await identities.RevokeAccountSessionsAsync(accountId, UtcNow, eventType, null, ct).ConfigureAwait(false);
         await AuditAsync(accountId, null, null, eventType, true, null, ct).ConfigureAwait(false);
@@ -466,56 +464,31 @@ public sealed class FirstPartyIdentityService(
         return await ReplaceRecoveryCodesAsync(account.Id, ct).ConfigureAwait(false);
     }
 
-    public async Task<string?> BeginPasswordResetAsync(string signInName, CancellationToken ct = default)
-    {
-        Account? account;
-        try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false); }
-        catch (ArgumentException) { return null; }
-        if (account is null || !account.IsEnabled || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is null)
-        {
-            return null;
-        }
-
-        var token = RandomToken(32); var now = UtcNow;
-        await identities.InvalidatePasswordResetChallengesAsync(account.Id, ct).ConfigureAwait(false);
-        await identities.InsertPasswordResetChallengeAsync(new PasswordResetChallenge { Id = Guid.NewGuid(), AccountId = account.Id, TokenHash = HashToken(token), CreatedAt = now, ExpiresAt = now.Add(PasswordResetLifetime) }, ct).ConfigureAwait(false);
-        await AuditAsync(account.Id, null, null, "password_reset_requested", true, null, ct).ConfigureAwait(false);
-        return token;
-    }
-
-    public async Task ResetPasswordWithTokenAsync(string token, string newPassword, CancellationToken ct = default)
-    {
-        ValidatePassword(newPassword);
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            throw InvalidRecovery();
-        }
-
-        var challenge = await identities.GetActivePasswordResetChallengeAsync(HashToken(token), UtcNow, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
-        await RejectPasswordMatchingAccountAsync(challenge.AccountId, newPassword, ct).ConfigureAwait(false);
-        if (!await identities.ConsumePasswordResetChallengeAsync(challenge.Id, UtcNow, ct).ConfigureAwait(false))
-        {
-            throw InvalidRecovery();
-        }
-
-        var credential = await identities.GetAccountCredentialAsync(challenge.AccountId, AccountCredentialKind.Password, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
-        await ReplacePasswordAsync(challenge.AccountId, credential, newPassword, "password_reset", ct).ConfigureAwait(false);
-        await identities.InvalidatePasswordResetChallengesAsync(challenge.AccountId, ct).ConfigureAwait(false);
-    }
-
     public async Task<IReadOnlyList<string>> ResetAdministratorPasswordFromHostAsync(string signInName, string newPassword, CancellationToken ct = default)
     {
         ValidatePassword(newPassword);
         Account? account;
         try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false); }
         catch (ArgumentException) { account = null; }
-        var credential = account is null ? null : await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false);
-        if (account is null || credential is null
-            || await profiles.GetByIdAsync(account.ProfileId, ct).ConfigureAwait(false) is not { IsServerAdministrator: true })
+        // The caller holds administrator access to the computer that hosts Library, so the reason a reset is refused can be said plainly.
+        if (account is null)
         {
-            throw new UnauthorizedAccessException("The local administrator information is invalid.");
+            throw new UnauthorizedAccessException("No account has that sign-in name. Check the spelling; capital letters and extra spaces do not matter.");
         }
 
+        if (await profiles.GetByIdAsync(account.ProfileId, ct).ConfigureAwait(false) is not { IsServerAdministrator: true })
+        {
+            throw new UnauthorizedAccessException("That account is not a server administrator. Reset its password from Settings > Security as an administrator.");
+        }
+
+        if (account.IsThisComputerOnly)
+        {
+            throw new UnauthorizedAccessException("That administrator works only on this computer and has no password to reset. Add a password from Settings > Security.");
+        }
+
+        // An administrator who signs in with a passkey only and lost it has no password yet; this gives the account one.
+        var credential = await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false)
+            ?? NewAccountCredential(account.Id, newPassword);
         await RejectPasswordMatchingAccountAsync(account.Id, newPassword, ct).ConfigureAwait(false);
         await ReplacePasswordAsync(account.Id, credential, newPassword, "host_administrator_password_reset", ct).ConfigureAwait(false);
         return await ReplaceRecoveryCodesAsync(account.Id, ct).ConfigureAwait(false);

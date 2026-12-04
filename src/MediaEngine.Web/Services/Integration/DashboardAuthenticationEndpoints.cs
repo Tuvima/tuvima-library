@@ -226,7 +226,7 @@ public static class DashboardAuthenticationEndpoints
             return await FinishSignInAsync(context, issued, returnUrl).ConfigureAwait(false);
         }).AllowAnonymous();
 
-        app.MapGet("/auth/recover", (HttpContext context, PasswordResetEmailSender emailSender, IAntiforgery antiforgery) =>
+        app.MapGet("/auth/recover", (HttpContext context, IAntiforgery antiforgery) =>
         {
             if (context.User.Identity?.IsAuthenticated == true)
             {
@@ -235,13 +235,12 @@ public static class DashboardAuthenticationEndpoints
 
             var token = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
             return Results.Content(
-                PasswordRecoveryPage(token, emailSender.IsConfigured),
+                PasswordRecoveryPage(token),
                 "text/html",
                 Encoding.UTF8);
         }).AllowAnonymous();
 
-        app.MapPost("/auth/recover", async (HttpContext context, DashboardIdentityClient identity,
-            DashboardConfigurationReader configuration, PasswordResetEmailSender emailSender, IAntiforgery antiforgery) =>
+        app.MapPost("/auth/recover", async (HttpContext context, DashboardIdentityClient identity, IAntiforgery antiforgery) =>
         {
             if (RejectIfTooManyAttempts(context) is { } limited)
             {
@@ -251,21 +250,6 @@ public static class DashboardAuthenticationEndpoints
             await antiforgery.ValidateRequestAsync(context).ConfigureAwait(false);
             var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
             var action = form["action"].ToString();
-
-            if (action.Equals("email-reset", StringComparison.OrdinalIgnoreCase))
-            {
-                var email = form["email"].ToString();
-                var resetToken = await identity.BeginPasswordResetAsync(new BeginPasswordResetRequest(
-                    email,
-                    context.ClientIngress(),
-                    context.Request.IsHttps), context.RequestAborted).ConfigureAwait(false);
-                if (resetToken is not null)
-                {
-                    await emailSender.SendAsync(email, resetToken, context.RequestAborted).ConfigureAwait(false);
-                }
-
-                return Results.Content(Shell("<h1>Check your email</h1><p>If that address belongs to an eligible account, a password reset link has been sent. The link expires in 30 minutes.</p><p><a href=\"/auth/login\">Return to sign in</a></p>"), "text/html", Encoding.UTF8);
-            }
 
             if (action.Equals("recover", StringComparison.OrdinalIgnoreCase))
             {
@@ -294,32 +278,6 @@ public static class DashboardAuthenticationEndpoints
             }
 
             return Results.Redirect("/auth/recover");
-        }).AllowAnonymous();
-
-        app.MapGet("/auth/reset", (HttpContext context, IAntiforgery antiforgery, string? token) =>
-        {
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                return Results.Redirect("/auth/login");
-            }
-
-            var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
-            return Results.Content(Shell($"<h1>Choose a new password</h1><form method=\"post\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(anti)}\"><input type=\"hidden\" name=\"token\" value=\"{H(token)}\"><label>New password<input type=\"password\" name=\"newPassword\" minlength=\"12\" autocomplete=\"new-password\" required><small>Use at least 12 characters, and avoid common passwords or your sign-in name.</small></label><button>Reset password</button></form>"), "text/html", Encoding.UTF8);
-        }).AllowAnonymous();
-
-        app.MapPost("/auth/reset", async (HttpContext context, DashboardConfigurationReader configuration,
-            DashboardIdentityClient identity, IAntiforgery antiforgery) =>
-        {
-            if (RejectIfTooManyAttempts(context) is { } limited)
-            {
-                return limited;
-            }
-
-            await antiforgery.ValidateRequestAsync(context).ConfigureAwait(false); var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
-            var ok = await identity.CompletePasswordResetAsync(new ResetPasswordTokenRequest(
-                form["token"].ToString(), form["newPassword"].ToString(),
-                context.ClientIngress(), context.Request.IsHttps), context.RequestAborted).ConfigureAwait(false);
-            return Results.Content(ok ? Shell("<h1>Password changed</h1><p><a class=\"button\" href=\"/auth/login\">Sign in</a></p>") : LoginFailurePage("That reset link is invalid or expired."), "text/html", Encoding.UTF8, ok ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest);
         }).AllowAnonymous();
 
         app.MapGet("/auth/invite", async (HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration, string? code) =>
@@ -806,22 +764,17 @@ public static class DashboardAuthenticationEndpoints
             <p><a href="/auth/login">Start over</a></p>
             """);
 
-    private static string PasswordRecoveryPage(string token, bool emailResetEnabled)
+    private static string PasswordRecoveryPage(string token)
     {
-        var emailReset = emailResetEnabled
-            ? $"<h2>Email reset link</h2><p class=\"supporting\">We will send a time-limited reset link if the address belongs to an eligible account.</p><form method=\"post\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(token)}\"><input type=\"hidden\" name=\"action\" value=\"email-reset\"><label>Email<input type=\"email\" name=\"email\" autocomplete=\"username\" required autofocus></label><button>Email reset link</button></form>"
-            : "<h2>Email reset link</h2><p class=\"supporting\">Email delivery is not configured. Use a saved recovery code, or ask the server administrator to run the local recovery command below.</p>";
-
         return Shell($$"""
             <p class="eyebrow">Library</p>
             <h1>Recover your account</h1>
             <p><a href="/auth/login">Back to sign in</a></p>
-            {{emailReset}}
             <h2>Use a recovery code</h2>
             <p class="supporting">Use one of the one-time recovery codes saved when the account was created.</p>
             <form method="post"><input type="hidden" name="__RequestVerificationToken" value="{{H(token)}}"><input type="hidden" name="action" value="recover"><label>Sign-in name<input type="text" name="signInName" autocomplete="username" maxlength="64" required></label><label>Recovery code<input name="recoveryCode" autocomplete="off" spellcheck="false" required></label><label>New password<input type="password" name="newPassword" minlength="12" autocomplete="new-password" required><small>Use at least 12 characters, and avoid common passwords or your sign-in name.</small></label><button>Reset with recovery code</button></form>
             <h2>Local administrator recovery</h2>
-            <p class="supporting">No recovery code or email access? Open an elevated terminal on the computer running Library and run <code>tuvima-admin auth reset-password --name "Your sign-in name"</code>. From a source checkout, run <code>dotnet run --project src/MediaEngine.Admin -- auth reset-password --name "Your sign-in name"</code>.</p>
+            <p class="supporting">No recovery code? Ask an administrator to reset your password in Settings &gt; Security, or, if every administrator is locked out, open an elevated terminal on the computer running Library and run <code>tuvima-admin auth reset-password --name "Your sign-in name"</code>. From a source checkout, run <code>dotnet run --project src/MediaEngine.Admin -- auth reset-password --name "Your sign-in name"</code>.</p>
             <p class="supporting">This recovery command is local-only: it is not an HTTP endpoint and cannot be invoked through an externally exposed Dashboard. It revokes all sessions and replaces the recovery codes.</p>
             """);
     }

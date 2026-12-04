@@ -10,11 +10,6 @@ internal static class AuthSettingsMapper
     internal static AuthSettingsDto ToDto(AuthSettings auth, NetworkSettings network, bool restartRequired)
     {
         var canonicalOriginReady = AuthenticationReadiness.IsCanonicalOriginReady(network);
-        var smtpConfigured = auth.PasswordReset.Mode.Equals("Smtp", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(auth.PasswordReset.SmtpHost)
-            && auth.PasswordReset.SmtpPort is > 0 and <= 65535
-            && !string.IsNullOrWhiteSpace(auth.PasswordReset.FromAddress);
-        var recoveryReady = smtpConfigured && canonicalOriginReady;
         return new AuthSettingsDto
         {
             Mode = auth.Mode,
@@ -28,17 +23,7 @@ internal static class AuthSettingsMapper
             PublicAddress = network.Remote.PublicHostname ?? string.Empty,
             CanonicalOriginReady = canonicalOriginReady,
             PasskeyReady = auth.PasskeySignInEnabled && canonicalOriginReady,
-            RecoveryDeliveryReady = recoveryReady,
             RestartRequired = restartRequired,
-            PasswordReset = new MediaEngine.Contracts.Settings.PasswordResetDeliveryDto
-            {
-                Mode = auth.PasswordReset.Mode,
-                SmtpHost = auth.PasswordReset.SmtpHost,
-                SmtpPort = auth.PasswordReset.SmtpPort,
-                FromAddress = auth.PasswordReset.FromAddress,
-                Configured = smtpConfigured,
-                Ready = recoveryReady,
-            },
             ExternalProviders = auth.ExternalProviders.Select(provider =>
             {
                 var configured = !string.IsNullOrWhiteSpace(provider.Id)
