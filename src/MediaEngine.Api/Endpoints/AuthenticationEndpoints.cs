@@ -114,7 +114,7 @@ public static class AuthenticationEndpoints
             return ApiErrors.Problem(
                 StatusCodes.Status401Unauthorized,
                 "Authentication failed.",
-                result.LockedOut ? "The credential is temporarily locked." : result.Error ?? "Invalid credentials.");
+                result.LockedOut ? SignInLockout.Detail : result.Error ?? "Invalid credentials.");
         })
         .Produces<AuthSessionResponse>()
         .Produces<TwoStepRequiredResponse>(StatusCodes.Status202Accepted)
@@ -152,7 +152,7 @@ public static class AuthenticationEndpoints
             return ApiErrors.Problem(
                 StatusCodes.Status401Unauthorized,
                 "Authentication failed.",
-                result.LockedOut ? "The credential is temporarily locked." : result.Error ?? "Invalid code.");
+                result.LockedOut ? SignInLockout.Detail : result.Error ?? "Invalid code.");
         })
         .WithName("CompleteTwoStepSignIn")
         .Produces<AuthSessionResponse>()
@@ -559,14 +559,12 @@ public static class AuthenticationEndpoints
         }).WithName("RecoverPassword").Produces<RecoveryCodesResponse>().RequireRateLimiting("authentication").RequireAuthorization(AuthPolicies.DashboardService);
 
         group.MapPost("/passkeys/login/options", async (BeginPasskeyLoginRequest request, HttpContext context,
-            IAccountRepository accounts, IPasskeyHandler<Account> passkeys, CancellationToken ct) =>
+            IPasskeyHandler<Account> passkeys, CancellationToken ct) =>
         {
-            Account? account = null;
-            if (!string.IsNullOrWhiteSpace(request.SignInName))
-            {
-                try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(request.SignInName), ct).ConfigureAwait(false); } catch (ArgumentException) { account = null; }
-            }
-            var result = await passkeys.MakeRequestOptionsAsync(account!, context).ConfigureAwait(false);
+            // The options never depend on the name typed: asking for a known person's passkeys would list them (and an unknown name
+            // would not), which tells a stranger who has an account. Everyone gets the same username-less request and the passkey
+            // itself says who is signing in when it is checked in /passkeys/login/complete.
+            var result = await passkeys.MakeRequestOptionsAsync(null!, context).ConfigureAwait(false);
             return Results.Ok(new PasskeyOptionsResponse(result.RequestOptionsJson, result.AssertionState ?? string.Empty));
         }).Produces<PasskeyOptionsResponse>()
           .AdmitClient<BeginPasskeyLoginRequest>(

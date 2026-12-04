@@ -5870,7 +5870,7 @@
   <data name="OverviewPage_Password" xml:space="preserve">
     <value>Password</value>
   </data>
-  <data name="OverviewPage_PasswordAndEmailStatus" xml:space="preserve">
+  <data name="OverviewPage_PasswordStatus" xml:space="preserve">
     <value>Your password and extra protection, in Security &amp; Devices</value>
   </data>
   <data name="OverviewPage_Devices" xml:space="preserve">
@@ -15581,6 +15581,9 @@
   <data name="RemoteAccessOwnAddressStep_HowReach" xml:space="preserve">
     <value>How will the internet reach this server?</value>
   </data>
+  <data name="RemoteAccessOwnAddressStep_HttpsAdvice" xml:space="preserve">
+    <value>Use an https address so passwords are never sent in the open, and give everyone who signs in from outside a long, strong password.</value>
+  </data>
   <data name="RemoteAccessOwnAddressStep_MayNotWork" xml:space="preserve">
     <value>May not work</value>
   </data>
@@ -15640,6 +15643,9 @@
   </data>
   <data name="RemoteAccessPasswordsStep_SetPassword" xml:space="preserve">
     <value>Set a password</value>
+  </data>
+  <data name="RemoteAccessPasswordsStep_StrongAdvice" xml:space="preserve">
+    <value>Anyone who can reach this address can try to sign in. Give everyone a long, strong password (a few random words works well) and use an https address. Library slows down repeated wrong tries from one place, but a strong password is what really keeps people out.</value>
   </data>
   <data name="RemoteAccessStartPage_AlreadyHaveProxy" xml:space="preserve">
     <value>I already have a proxy or tunnel</value>
