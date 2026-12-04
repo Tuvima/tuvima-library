@@ -32,6 +32,10 @@ public sealed class MailServerSettingsDto
 
     [JsonPropertyName("has_password")]
     public bool HasPassword { get; set; }
+
+    /// <summary>The address notification email goes to, chosen by the administrator. Never the from address by default.</summary>
+    [JsonPropertyName("alerts_to_address")]
+    public string AlertsToAddress { get; set; } = "";
 }
 
 /// <summary>
@@ -60,4 +64,8 @@ public sealed class MailServerRequest
 
     [JsonPropertyName("from_name")]
     public string FromName { get; set; } = "Library";
+
+    /// <summary>The address notification email goes to. Required to test or save.</summary>
+    [JsonPropertyName("alerts_to_address")]
+    public string AlertsToAddress { get; set; } = "";
 }
