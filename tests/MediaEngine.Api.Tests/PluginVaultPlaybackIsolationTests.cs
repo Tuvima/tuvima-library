@@ -86,7 +86,7 @@ public sealed class PluginVaultPlaybackIsolationTests : IDisposable
         connection.Execute(
             """
             INSERT INTO profiles(id,display_name,avatar_color,role,created_at) VALUES(@profile,'Viewer','#000000','StandardUser',@now);
-            INSERT INTO accounts(id,email,normalized_email,is_enabled,authorization_version,created_at,updated_at,profile_id)
+            INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,is_enabled,authorization_version,created_at,updated_at,profile_id)
             VALUES(@account,@email,@normalized,1,1,@now,@now,@profile);
             """,
             new { profile = _profile, account = _account, email = $"{_account:N}@example.test", normalized = $"{_account:N}@EXAMPLE.TEST", now = _now.ToString("O") });

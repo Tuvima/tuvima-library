@@ -530,8 +530,8 @@ public sealed class WatchTogetherPermissionTests : IDisposable
         var account = new Account
         {
             Id = id,
-            Email = $"{id:N}@example.com",
-            NormalizedEmail = $"{id:N}@EXAMPLE.COM",
+            SignInName = $"{id:N}@example.com",
+            NormalizedSignInName = $"{id:N}@EXAMPLE.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = Now,

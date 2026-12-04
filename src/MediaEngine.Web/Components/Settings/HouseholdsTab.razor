@@ -43,9 +43,9 @@ else
             }
             @if (_needsPassword)
             {
-                @* D10: a second household needs the server administrator's own sign-in to have an email and password first. *@
+                @* D10: a second household needs the server administrator's own sign-in to have a password or passkey first. *@
                 <div class="households-tab__set-password" data-households-set-password>
-                    <AppButton Label="@L["Common_SetAnEmailAndPassword"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled"
+                    <AppButton Label="@L["Common_SetAPassword"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled"
                                OnClick="OpenSecurity" />
                 </div>
             }

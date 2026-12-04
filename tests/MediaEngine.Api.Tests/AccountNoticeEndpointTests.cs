@@ -180,7 +180,7 @@ public sealed class AccountNoticeEndpointTests : IAsyncLifetime
         conn.Execute(
             """
             INSERT INTO profiles (id, display_name, created_at) VALUES (@profile, 'Notice reader', @now);
-            INSERT INTO accounts (id, created_at, updated_at, profile_id) VALUES (@id, @now, @now, @profile);
+            INSERT INTO accounts (id, sign_in_name, normalized_sign_in_name, created_at, updated_at, profile_id) VALUES (@id, hex(@id), hex(@id), @now, @now, @profile);
             """,
             new { id, profile = Guid.NewGuid(), now = DateTimeOffset.UtcNow.ToString("O") });
         return id;

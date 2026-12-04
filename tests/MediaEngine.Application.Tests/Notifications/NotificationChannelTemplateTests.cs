@@ -117,7 +117,7 @@ public sealed class NotificationChannelTemplateTests
         var handler = new FailingHandler();
         var channel = new TemplatedNotificationChannel($"channel:{typeId}", type.Name, type, values, new SingleClientFactory(handler), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
 
-        var result = await channel.SendAsync(Message, [], CancellationToken.None);
+        var result = await channel.SendAsync(Message, CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.NotNull(result.Error);

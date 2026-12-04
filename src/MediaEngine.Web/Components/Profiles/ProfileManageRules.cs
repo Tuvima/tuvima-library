@@ -21,14 +21,14 @@ public static class ProfileManageRules
     /// </summary>
     /// <param name="isAdministrator">A household or server administrator.</param>
     /// <param name="isKids">A Kids profile.</param>
-    /// <param name="signInEmail">The email of the sign-in that opens this person, or null when there is none.</param>
+    /// <param name="signInName">The sign-in name of the sign-in that opens this person, or null when there is none.</param>
     /// <param name="hasPin">Whether the person has a profile PIN.</param>
-    public static string PersonLine(bool isAdministrator, bool isKids, string? signInEmail, bool hasPin)
+    public static string PersonLine(bool isAdministrator, bool isKids, string? signInName, bool hasPin)
     {
         var parts = new List<string> { isKids ? "Kids" : isAdministrator ? "Administrator" : "Member" };
         if (!isKids)
         {
-            parts.Add(string.IsNullOrWhiteSpace(signInEmail) ? "no sign-in" : signInEmail);
+            parts.Add(string.IsNullOrWhiteSpace(signInName) ? "no sign-in" : signInName);
         }
 
         if (hasPin)

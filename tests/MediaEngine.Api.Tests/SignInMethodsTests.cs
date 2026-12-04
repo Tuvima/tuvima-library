@@ -96,8 +96,8 @@ public sealed class SignInMethodsTests
     private static Account PasswordAccount(bool enabled = true) => new()
     {
         Id = Guid.NewGuid(),
-        Email = "sam@example.com",
-        NormalizedEmail = "SAM@EXAMPLE.COM",
+        SignInName = "sam@example.com",
+        NormalizedSignInName = "SAM@EXAMPLE.COM",
         IsEnabled = enabled,
     };
 

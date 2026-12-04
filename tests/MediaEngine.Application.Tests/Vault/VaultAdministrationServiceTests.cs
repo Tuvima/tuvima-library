@@ -652,7 +652,7 @@ public sealed class VaultAdministrationServiceTests : IDisposable
         connection.Execute(
             """
             INSERT INTO profiles(id,display_name,created_at) VALUES(@ownProfile,'Session holder',@now);
-            INSERT INTO accounts(id,email,normalized_email,is_enabled,authorization_version,created_at,updated_at,profile_id)
+            INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,is_enabled,authorization_version,created_at,updated_at,profile_id)
             VALUES(@accountId,@email,@normalized,1,1,@now,@now,@ownProfile);
             INSERT INTO auth_sessions(id,account_id,active_profile_id,token_hash,device_id,device_name,client,authentication_method,security_stamp,created_at,last_seen_at,expires_at)
             VALUES(@sessionId,@accountId,@profileId,@hash,'device','Device','Dashboard','password','stamp',@now,@now,@later);

@@ -351,8 +351,8 @@ public sealed class HlsAccessGrantServiceTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = $"{Guid.NewGuid():N}@example.com",
-            NormalizedEmail = $"{Guid.NewGuid():N}@EXAMPLE.COM",
+            SignInName = $"{Guid.NewGuid():N}@example.com",
+            NormalizedSignInName = $"{Guid.NewGuid():N}@EXAMPLE.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _clock.GetUtcNow(),

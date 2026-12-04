@@ -138,8 +138,8 @@ public sealed class ApplicationEventNativeAuthorityTests : IDisposable
             new Account
             {
                 Id = _accountId,
-                Email = "events@example.com",
-                NormalizedEmail = "EVENTS@EXAMPLE.COM",
+                SignInName = "events@example.com",
+                NormalizedSignInName = "EVENTS@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = now,

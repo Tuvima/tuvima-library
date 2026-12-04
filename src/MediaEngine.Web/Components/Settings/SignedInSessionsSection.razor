@@ -121,8 +121,6 @@
 <AdministratorUnlockDialog Open="@_needsUnlock" Busy="@_unlocking" Error="@_unlockError" OnUnlock="UnlockAsync" OnCancel="CancelUnlock" />
 
 @code {
-    private const string NoEmail = "No email";
-
     /// <summary>What an administrator narrowed the page to; the Engine has already limited the list to what they may see.</summary>
     [Parameter] public DevicesFilter Filter { get; set; } = DevicesFilter.All;
 
@@ -161,16 +159,11 @@
     private static string PersonName(ManagedAccountSessionsResponse person) =>
         !string.IsNullOrWhiteSpace(person.ProfileDisplayName) ? person.ProfileDisplayName! : person.AccountLabel;
 
-    // The line under the name: the email, or "No email" when the sign-in has none (unless the name already says so).
-    private static string? PersonDetail(ManagedAccountSessionsResponse person)
-    {
-        if (!string.IsNullOrWhiteSpace(person.Email))
-        {
-            return string.Equals(person.Email, PersonName(person), StringComparison.OrdinalIgnoreCase) ? null : person.Email;
-        }
-
-        return string.Equals(PersonName(person), NoEmail, StringComparison.Ordinal) ? null : NoEmail;
-    }
+    // The line under the name: the sign-in name (unless the name already says so).
+    private static string? PersonDetail(ManagedAccountSessionsResponse person) =>
+        string.IsNullOrWhiteSpace(person.SignInName) || string.Equals(person.SignInName, PersonName(person), StringComparison.OrdinalIgnoreCase)
+            ? null
+            : person.SignInName;
 
     private async Task LoadAsync()
     {

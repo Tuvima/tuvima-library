@@ -1725,8 +1725,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests : IDispo
             new Account
             {
                 Id = accountId,
-                Email = $"{accountId:N}@example.com",
-                NormalizedEmail = $"{accountId:N}@EXAMPLE.COM",
+                SignInName = $"{accountId:N}@example.com",
+                NormalizedSignInName = $"{accountId:N}@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = DateTimeOffset.UtcNow,

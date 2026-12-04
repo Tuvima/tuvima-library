@@ -275,7 +275,7 @@ public sealed class TuvimaIdSyncRepositoryTests : IDisposable
         using var connection = _database.CreateConnection();
         connection.Execute(
             "INSERT INTO profiles (id, display_name, avatar_color, role, created_at) VALUES (@profile, 'Person', '#000000', 'StandardUser', @now);" +
-            "INSERT INTO accounts (id, created_at, updated_at, profile_id) VALUES (@account, @now, @now, @profile);" +
+            "INSERT INTO accounts (id, sign_in_name, normalized_sign_in_name, created_at, updated_at, profile_id) VALUES (@account, hex(@account), hex(@account), @now, @now, @profile);" +
             "INSERT INTO account_external_logins (id, account_id, provider, issuer, subject, linked_at) VALUES (@login, @account, @provider, 'https://id.test/', @subject, @now);",
             new { profile, account, login = Guid.NewGuid(), provider, subject, now = Now.ToString("O") });
         SeedSession(account, profile, method, stamp);

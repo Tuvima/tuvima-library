@@ -136,7 +136,7 @@ public sealed class FriendInviteTests : AsyncBunitContext
 
         cut.Find("[data-remote-action='invite-open']").Click();
         cut.Find("[data-invite-field='name'] input, input[data-invite-field='name']").Input("Sam");
-        cut.Find("[data-invite-field='email'] input, input[data-invite-field='email']").Input("sam@example.com");
+        cut.Find("[data-invite-field='sign-in-name'] input, input[data-invite-field='sign-in-name']").Input("sam@example.com");
         Assert.Equal(2, cut.FindAll("[data-invite-libraries] input[type='checkbox']").Count);
         Assert.All(cut.FindAll("[data-invite-libraries] input[type='checkbox']"), box => Assert.True(box.HasAttribute("checked")));
         cut.Find($"[data-library-id='{KidsLibrary}'] input, input[data-library-id='{KidsLibrary}']").Change(false);
@@ -149,7 +149,8 @@ public sealed class FriendInviteTests : AsyncBunitContext
         var shown = cut.Find("[data-invite-result]");
         Assert.Contains("https://library.example.com/auth/invite?code=ABCDE-FGHIJ", shown.TextContent, StringComparison.Ordinal);
         Assert.Contains("<svg", shown.QuerySelector(".invitation-qr")!.InnerHtml, StringComparison.Ordinal);
-        Assert.StartsWith("mailto:sam%40example.com", cut.Find("[data-remote-action='invite-email']").GetAttribute("href"), StringComparison.Ordinal);
+        Assert.Equal("sam@example.com", request.SignInName);
+        Assert.Empty(cut.FindAll("[data-remote-action='invite-email']"));
     }
 
     [Fact]
@@ -159,17 +160,17 @@ public sealed class FriendInviteTests : AsyncBunitContext
         {
             CanInvite = true,
             Options = new FriendInviteOptions("https://library.example.com", [new HouseholdResponse(FriendsHousehold, "Friends", 0, 0, DateTimeOffset.UtcNow)], [], false),
-            Answer = _ => FriendInviteResult.Failed("That email already has a sign-in."),
+            Answer = _ => FriendInviteResult.Failed("That sign-in name is already used."),
         };
         Services.AddSingleton<IFriendInviteService>(spy);
         var cut = Render<RemoteAccessInviteCard>();
         cut.Find("[data-remote-action='invite-open']").Click();
         cut.Find("[data-invite-field='name'] input, input[data-invite-field='name']").Input("Sam");
-        cut.Find("[data-invite-field='email'] input, input[data-invite-field='email']").Input("sam@example.com");
+        cut.Find("[data-invite-field='sign-in-name'] input, input[data-invite-field='sign-in-name']").Input("sam@example.com");
 
         cut.Find("[data-remote-action='invite-create']").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("already has a sign-in", cut.Find("[data-invite-error]").TextContent, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("already used", cut.Find("[data-invite-error]").TextContent, StringComparison.Ordinal));
         Assert.Empty(cut.FindAll("[data-invite-result]"));
         Assert.Equal(FriendsHousehold, Assert.Single(spy.Requests).HouseholdId);
     }

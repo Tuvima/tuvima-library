@@ -99,9 +99,7 @@ internal sealed class TemplatedNotificationChannel(
 
     public bool IsConfigured => type.Fields.Where(input => input.Required).All(input => values.TryGetValue(input.Key, out var value) && !string.IsNullOrWhiteSpace(value));
 
-    public bool NeedsRecipients => false;
-
-    public async Task<ChannelSendResult> SendAsync(OutgoingNotification message, IReadOnlyList<NotificationRecipient> recipients, CancellationToken ct)
+    public async Task<ChannelSendResult> SendAsync(OutgoingNotification message, CancellationToken ct)
     {
         try
         {

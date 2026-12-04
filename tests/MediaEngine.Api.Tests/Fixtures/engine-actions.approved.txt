@@ -1043,7 +1043,7 @@ PUT	/access/households/{householdId:guid}/people/order	DenyAnonymousAuthorizatio
 PUT	/access/profiles/{profileId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
 PUT	/access/profiles/{profileId:guid}/admin-protection	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
 PUT	/access/profiles/{profileId:guid}/roles	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
-PUT	/access/users/{userId:guid}/email	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
+PUT	/access/users/{userId:guid}/sign-in-name	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
 PUT	/ai/config	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
 PUT	/api/v1/companion/session/follow	policy authenticated_user	-
 PUT	/api/v1/companion/session/manual	policy authenticated_user	-

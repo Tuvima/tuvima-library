@@ -27,8 +27,8 @@ public sealed class OutsideInvitationViewDefaultTests
             var account = new Account
             {
                 Id = Guid.NewGuid(),
-                Email = "visitor@example.test",
-                NormalizedEmail = "VISITOR@EXAMPLE.TEST",
+                SignInName = "visitor@example.test",
+                NormalizedSignInName = "VISITOR@EXAMPLE.TEST",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = now,

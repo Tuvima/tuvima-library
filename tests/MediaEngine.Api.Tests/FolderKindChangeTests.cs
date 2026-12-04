@@ -1581,8 +1581,8 @@ public sealed class FolderKindChangeTests : IDisposable
             var account = new Account
             {
                 Id = Guid.NewGuid(),
-                Email = email,
-                NormalizedEmail = email.ToUpperInvariant(),
+                SignInName = email,
+                NormalizedSignInName = email.ToUpperInvariant(),
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = Now,

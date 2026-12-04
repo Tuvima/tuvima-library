@@ -205,7 +205,7 @@ internal sealed partial class PersonalActivityWorld : IAsyncDisposable
         var now = DateTimeOffset.UtcNow.ToString("O");
         connection.Execute("""
             INSERT INTO profiles (id, display_name, created_at, household_id) VALUES (@profile, @name, @now, @household);
-            INSERT INTO accounts(id,email,normalized_email,is_enabled,authorization_version,created_at,updated_at,profile_id)
+            INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,is_enabled,authorization_version,created_at,updated_at,profile_id)
             VALUES(@account,@email,@normalized,1,1,@now,@now,@profile);
             """, new
         {

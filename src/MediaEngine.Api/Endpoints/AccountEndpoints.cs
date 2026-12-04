@@ -258,7 +258,7 @@ public static class AccountEndpoints
                 availableProviders.Count > 0,
                 availableProviders,
                 await identities.GetAccountTwoStepAsync(account.Id, ct) is { IsEnabled: true });
-            return Results.Ok(new AccountSelfServiceResponse(account.Id, account.Email,
+            return Results.Ok(new AccountSelfServiceResponse(account.Id, account.SignInName,
                 authority.ActiveProfileId.GetValueOrDefault(), defaultId, grants, methods, capabilities));
         }).Produces<AccountSelfServiceResponse>();
 
@@ -399,7 +399,7 @@ public static class AccountEndpoints
 
     /// <summary>
     /// Actions on a user (sign-in) that the Users and Sign-in list calls by user id: a starting password, and turning two-step codes off.
-    /// Making, finding, changing the email of and deleting users are under <c>/access/users</c>; roles and access are the profile's.
+    /// Making, finding, changing the sign-in name of and deleting users are under <c>/access/users</c>; roles and access are the profile's.
     /// </summary>
     private static void MapManagedAccounts(RouteGroupBuilder access)
     {
@@ -453,7 +453,7 @@ public static class AccountEndpoints
 
     /// <summary>
     /// Users (sign-ins) under users, profiles and households: only a server administrator (or an application trusted with
-    /// identity.users.write) lists, makes, changes the email of and deletes them (D4). Access and roles are the profile's, not here.
+    /// identity.users.write) lists, makes, changes the sign-in name of and deletes them (D4). Access and roles are the profile's, not here.
     /// </summary>
     private static void MapManagedUsers(RouteGroupBuilder access)
     {
@@ -491,7 +491,7 @@ public static class AccountEndpoints
                 _ => throw new ArgumentException("method must be 'invitation' or 'temporary_password'."),
             };
             var created = await mutations.CreateUserAsync(await resolver.ResolveAsync(http, ct),
-                new CreateUserCommand(request.Email, request.ProfileId,
+                new CreateUserCommand(request.SignInName, request.ProfileId,
                     request.NewProfile is null ? null : new NewUserProfileCommand(
                         request.NewProfile.Name, null, request.NewProfile.HouseholdId,
                         request.NewProfile.NewHouseholdName, request.NewProfile.IsKids),
@@ -511,8 +511,8 @@ public static class AccountEndpoints
            .WithName("CreateUser")
            .Produces<CreateUserResponse>(StatusCodes.Status201Created);
 
-        // The email a person signs in with. Their profile, roles, access and everything in it stay exactly as they were (D2).
-        group.MapPut("/{userId:guid}/email", async (Guid userId, ChangeAccountEmailRequest request, HttpContext http,
+        // The sign-in name a person signs in with. Their profile, roles, access and everything in it stay exactly as they were (D2).
+        group.MapPut("/{userId:guid}/sign-in-name", async (Guid userId, ChangeAccountSignInNameRequest request, HttpContext http,
             IRequestAuthorityResolver resolver, IAccountAccessMutationService mutations, IIdentityRepository identities,
             IProfileRepository profiles, [FromServices] IHouseholdRepository households,
             [FromServices] RecentSignInGuard recentSignIn, CancellationToken ct) => await ExecuteAsync(async () =>
@@ -522,11 +522,11 @@ public static class AccountEndpoints
                 return stale;
             }
 
-            var changed = await mutations.ChangeEmailAsync(await resolver.ResolveAsync(http, ct), userId, request.Email, ct);
+            var changed = await mutations.ChangeSignInNameAsync(await resolver.ResolveAsync(http, ct), userId, request.SignInName, ct);
             return Results.Ok(await MapUser(changed, identities, profiles, households, ct));
         })).RequireSecuredAccount()
            .RequireAdministratorOrApplication(ApplicationPermissionIds.IdentityUsersWrite)
-           .WithName("ChangeUserEmail")
+           .WithName("ChangeUserSignInName")
            .Produces<UserSummaryResponse>();
 
         // What deleting the user does, so the confirmation can say it. Changes nothing.
@@ -536,7 +536,7 @@ public static class AccountEndpoints
         {
             var preview = await mutations.PreviewDeleteUserAsync(await resolver.ResolveAsync(http, ct), userId, ct);
             return Results.Ok(new UserDeletionPreviewResponse(
-                preview.Plan.UserId, preview.Plan.Email, preview.Plan.ProfileName, preview.Plan.RemovesHousehold,
+                preview.Plan.UserId, preview.Plan.SignInName, preview.Plan.ProfileName, preview.Plan.RemovesHousehold,
                 preview.Plan.RemovesHousehold ? preview.Plan.HouseholdName : null,
                 preview.Plan.HouseholdProfiles.Select(profile => new AccountDeletionProfileDto(profile.Id, profile.DisplayName)).ToList(),
                 preview.RefusedReason, preview.HouseholdHasPersonalPhotos, preview.HouseholdHasSharedPhotos));
@@ -572,7 +572,7 @@ public static class AccountEndpoints
     {
         var profile = user.ProfileId is { } profileId ? await profiles.GetByIdAsync(profileId, ct) : null;
         var household = profile?.HouseholdId is { } householdId ? await households.GetByIdAsync(householdId, ct) : null;
-        return new UserSummaryResponse(user.Id, user.Email, profile?.Id, profile?.DisplayName, profile?.HouseholdId, household?.Name,
+        return new UserSummaryResponse(user.Id, user.SignInName, profile?.Id, profile?.DisplayName, profile?.HouseholdId, household?.Name,
             await identities.GetAccountCredentialAsync(user.Id, AccountCredentialKind.Password, ct) is not null,
             await identities.GetAccountTwoStepAsync(user.Id, ct) is { IsEnabled: true },
             user.IsEnabled, user.IsThisComputerOnly);
@@ -926,7 +926,7 @@ public static class AccountEndpoints
     private static ManagedProfileResponse MapProfileDetail(MediaEngine.Domain.Aggregates.Profile profile, Account? user) =>
         MapProfile(profile) with
         {
-            User = user is null ? null : new ManagedProfileUserDto(user.Id, user.Email),
+            User = user is null ? null : new ManagedProfileUserDto(user.Id, user.SignInName),
         };
 
     private static ValueTask WriteAuditAsync(IAuthorizationAuditWriter audit, TimeProvider clock,

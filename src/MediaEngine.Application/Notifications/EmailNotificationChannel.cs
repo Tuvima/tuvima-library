@@ -7,9 +7,9 @@ using MediaEngine.Domain.Services;
 namespace MediaEngine.Application.Notifications;
 
 /// <summary>
-/// Sends notifications through the mail server the Library already uses for password reset (Settings, Sign-in). One message goes
-/// to each administrator who has an email address. The mail server password is read from the config folder's key file each
-/// time, so a changed setting applies without a restart.
+/// Sends notifications through the mail server set up under Settings (General, Notifications). Accounts hold no email address, so
+/// the one message goes to the mail server's own address (the address it sends from). The mail server password is read from the
+/// config folder's key file each time, so a changed setting applies without a restart.
 /// </summary>
 internal sealed class EmailNotificationChannel(
     IConfigurationLoader configuration,
@@ -21,7 +21,7 @@ internal sealed class EmailNotificationChannel(
 
     public bool IsConfigured => SmtpMailSender.IsConfigured(Load());
 
-    public async Task<ChannelSendResult> SendAsync(OutgoingNotification message, IReadOnlyList<NotificationRecipient> recipients, CancellationToken ct)
+    public async Task<ChannelSendResult> SendAsync(OutgoingNotification message, CancellationToken ct)
     {
         var settings = Load();
         if (!SmtpMailSender.IsConfigured(settings))
@@ -29,23 +29,8 @@ internal sealed class EmailNotificationChannel(
             return new ChannelSendResult(false, "Email is not set up.");
         }
 
-        string? firstError = null;
-        var sent = 0;
-        foreach (var recipient in recipients)
-        {
-            var result = await SmtpMailSender.SendAsync(settings, recipient.Email, message.Title, message.Body, ct).ConfigureAwait(false);
-            if (result.Success)
-            {
-                sent++;
-            }
-            else
-            {
-                firstError ??= result.Error;
-            }
-        }
-
-        // One administrator getting it counts as delivered; the channel is only failing when nobody could be reached.
-        return sent > 0 ? ChannelSendResult.Sent : new ChannelSendResult(false, firstError ?? "The message could not be sent.");
+        var result = await SmtpMailSender.SendAsync(settings, settings.FromAddress, message.Title, message.Body, ct).ConfigureAwait(false);
+        return result.Success ? ChannelSendResult.Sent : new ChannelSendResult(false, result.Error ?? "The message could not be sent.");
     }
 
     private PasswordResetDeliverySettings Load()

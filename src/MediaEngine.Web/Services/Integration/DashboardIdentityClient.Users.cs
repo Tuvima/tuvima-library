@@ -20,10 +20,10 @@ public sealed partial class DashboardIdentityClient
     public Task<DashboardAccessMutationResult<CreateUserResponse>> CreateUserResultAsync(CreateUserRequest request, CancellationToken ct = default) =>
         SendUserMutationAsync<CreateUserRequest, CreateUserResponse>(HttpMethod.Post, "/access/users", request, ct);
 
-    /// <summary>Changes the email a person signs in with. Their profile and everything in it stay as they were.</summary>
-    public Task<DashboardAccessMutationResult<UserSummaryResponse>> ChangeUserEmailResultAsync(Guid userId, string email, CancellationToken ct = default) =>
-        SendUserMutationAsync<ChangeAccountEmailRequest, UserSummaryResponse>(
-            HttpMethod.Put, $"/access/users/{userId:D}/email", new ChangeAccountEmailRequest(email), ct);
+    /// <summary>Changes the sign-in name a person signs in with. Their profile and everything in it stay as they were.</summary>
+    public Task<DashboardAccessMutationResult<UserSummaryResponse>> ChangeUserSignInNameResultAsync(Guid userId, string signInName, CancellationToken ct = default) =>
+        SendUserMutationAsync<ChangeAccountSignInNameRequest, UserSummaryResponse>(
+            HttpMethod.Put, $"/access/users/{userId:D}/sign-in-name", new ChangeAccountSignInNameRequest(signInName), ct);
 
     /// <summary>
     /// What deleting the user does, for the confirmation. Nothing changes. The answer says whether a household would go with it

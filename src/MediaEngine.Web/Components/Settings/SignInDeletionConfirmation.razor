@@ -10,7 +10,7 @@
     }
     else
     {
-        <AppAlert Severity="@(Preview.RemovesHousehold ? AppSeverity.Warning : AppSeverity.Info)">@SignInDeletionText.Confirmation(Email, Preview.ProfileName, Household, Preview)</AppAlert>
+        <AppAlert Severity="@(Preview.RemovesHousehold ? AppSeverity.Warning : AppSeverity.Info)">@SignInDeletionText.Confirmation(SignInName, Preview.ProfileName, Household, Preview)</AppAlert>
     }
     @if (!string.IsNullOrWhiteSpace(Error))
     {
@@ -22,8 +22,8 @@
     /// <summary>What the Engine says deleting the user would do.</summary>
     [Parameter, EditorRequired] public UserDeletionPreviewResponse Preview { get; set; } = default!;
 
-    /// <summary>The sign-in's email, as the Users list shows it.</summary>
-    [Parameter, EditorRequired] public string Email { get; set; } = string.Empty;
+    /// <summary>The sign-in's name, as the Users list shows it.</summary>
+    [Parameter, EditorRequired] public string SignInName { get; set; } = string.Empty;
 
     /// <summary>The household the Users list shows for the user (the preview names it only when it would be removed).</summary>
     [Parameter] public string? Household { get; set; }
