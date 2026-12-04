@@ -29,7 +29,7 @@ public sealed class RemoteSignInReadinessReader(IAccountRepository accounts, IPr
             }
 
             var profile = await profiles.GetByIdAsync(account.ProfileId, ct).ConfigureAwait(false);
-            homeOnly.Add((account.Id, profile?.DisplayName ?? account.Email ?? "Unnamed person"));
+            homeOnly.Add((account.Id, profile?.DisplayName ?? account.SignInName));
         }
 
         // When no administrator has a password that is its own finding, so the administrators are not listed twice.

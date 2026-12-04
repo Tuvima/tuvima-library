@@ -159,14 +159,14 @@ public sealed class PairingAndPasskeyEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task InviteLink_WithAValidCode_OpensThePasswordFormWithTheEmailReadOnly()
+    public async Task InviteLink_WithAValidCode_OpensThePasswordFormWithTheSignInNameReadOnly()
     {
         string? previewBody = null;
         await using var engine = await StartAsync(app => app.Run(async context =>
         {
             previewBody = await new StreamReader(context.Request.Body).ReadToEndAsync();
             context.Response.ContentType = "application/json";
-            await context.Response.WriteAsync("{\"email\":\"friend@example.test\",\"expires_at\":\"2026-10-16T12:00:00+00:00\"}");
+            await context.Response.WriteAsync("{\"sign_in_name\":\"friend\",\"expires_at\":\"2026-10-16T12:00:00+00:00\"}");
         }));
         await using var dashboard = await StartAsync(_ => { }, engine.Address, withAuthEndpoints: true);
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
@@ -177,7 +177,7 @@ public sealed class PairingAndPasskeyEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("KQ7M4-XH2TA", previewBody);
         Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
-        Assert.Contains("value=\"friend@example.test\" readonly", html);
+        Assert.Contains("value=\"friend\" readonly", html);
         Assert.Contains("name=\"code\" value=\"KQ7M4-XH2TA\"", html);
         Assert.Contains("name=\"password\"", html);
     }

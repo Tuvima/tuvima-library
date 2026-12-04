@@ -69,7 +69,7 @@ GET	/access/users/	dashboard,tool
 POST	/access/users/	dashboard,tool
 DELETE	/access/users/{userId:guid}	dashboard
 GET	/access/users/{userId:guid}/deletion-preview	dashboard
-PUT	/access/users/{userId:guid}/email	dashboard
+PUT	/access/users/{userId:guid}/sign-in-name	dashboard
 POST	/access/visibility-after-move	dashboard
 GET	/activity/by-types	dashboard
 GET	/activity/log	dashboard

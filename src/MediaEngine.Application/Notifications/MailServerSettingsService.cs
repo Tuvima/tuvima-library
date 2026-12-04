@@ -55,19 +55,15 @@ internal sealed class MailServerSettingsService(IConfigurationLoader configurati
         return null;
     }
 
-    /// <summary>Sends one message to the signed-in administrator with the form's values, without saving anything.</summary>
-    public async Task<NotificationTestResponse> TestAsync(MailServerRequest request, string recipientEmail, CancellationToken ct)
+    /// <summary>Sends one message to the form's own "from" address with the form's values, without saving anything.</summary>
+    public async Task<NotificationTestResponse> TestAsync(MailServerRequest request, CancellationToken ct)
     {
         if (Validate(request) is { } problem)
         {
             return new NotificationTestResponse { Success = false, Message = problem };
         }
 
-        if (!IsAddress(recipientEmail))
-        {
-            return new NotificationTestResponse { Success = false, Message = "Your account has no email address to send the test to." };
-        }
-
+        var recipientEmail = request.FromAddress.Trim();
         var settings = ToSettings(request, LoadSaved().Password);
         var result = await SmtpMailSender.SendAsync(
             settings, recipientEmail, NotificationEventCatalogue.TestTitle, "This is a test message from your Library. Nothing is wrong.", ct).ConfigureAwait(false);

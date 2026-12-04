@@ -431,7 +431,7 @@
   response | shape=9c874bc07a29baedd4e7f6b1c28695dc71c31642b98a2ba09c133cf91e9d289b
 
 [method] CreateSetupAdministratorAsync
-  input request | default=required | shape=5c0cfeba122bf7ec9fb375d594fe272be8519df0ec9055912d53a0836e45b1e7
+  input request | default=required | shape=03fb0098d038b2788d24eddc9ccfe293d2f05b96ce14d253c132bd317d1d8cf0
   input setupSession | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
   response | shape=967442f3d16d4c23d28afc6717747e7f11cf63e6d410d0147af9ffb0ccadf05b
 
@@ -4571,6 +4571,17 @@ property=removed_containers | nullability=not-null | accessors=get,init | requir
 
 [shape] 03f798430e4f1f84374bc0b09781d8e222abda162824fe7f0ec7313d1853c40d
 direction=read | kind=array | item=84981ac4687fea9f5e1f2871e425a97210e26319514f87402d74a26444a817a7
+
+[shape] 03fb0098d038b2788d24eddc9ccfe293d2f05b96ce14d253c132bd317d1d8cf0
+direction=write | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=sign_in | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+property=original_client_ingress | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+property=pin | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+property=password | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+property=display_name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+property=device_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+property=device_name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
+sample={"sign_in":"sample","original_client_ingress":"sample","pin":"sample","password":"sample","display_name":"sample","device_id":"sample","device_name":"sample"}
 
 [shape] 041c955f4beb00dd5165ce68b8e399e55831ed2984969a6d8db3bcdeb44f8f45
 direction=write | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
@@ -10156,18 +10167,6 @@ property=shelf | nullability=nullable | accessors=get,init | required=no | order
 property=overrides | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=d253dc3313273597043aecd0ad7eaa12dae212b4cf52afe96205be60cac8d48b
 property=profileId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=1cc7cad302ebf04503481215740acd66365a6458785e51466ebcca79d1b00b6c
 sample={"fileName":"sample","contentBase64":"sample","text":"sample","shelf":"sample","overrides":[],"profileId":"11111111-2222-3333-4444-555555555555"}
-
-[shape] 5c0cfeba122bf7ec9fb375d594fe272be8519df0ec9055912d53a0836e45b1e7
-direction=write | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
-property=sign_in | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-property=original_client_ingress | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-property=pin | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-property=email | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-property=password | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-property=display_name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-property=device_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-property=device_name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
-sample={"sign_in":"sample","original_client_ingress":"sample","pin":"sample","email":"sample","password":"sample","display_name":"sample","device_id":"sample","device_name":"sample"}
 
 [shape] 5c29ca3b93ab2230a369a0dceb605d620b3dcf7c85afac7d316f0ababfcbe02d
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none

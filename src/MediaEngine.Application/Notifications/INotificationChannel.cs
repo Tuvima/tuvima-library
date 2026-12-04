@@ -3,9 +3,6 @@ namespace MediaEngine.Application.Notifications;
 /// <summary>What a channel is asked to send.</summary>
 internal sealed record OutgoingNotification(string EventId, string Title, string Body);
 
-/// <summary>An administrator a message is for.</summary>
-internal sealed record NotificationRecipient(Guid AccountId, string Email);
-
 /// <summary>The result of one send. <see cref="Error"/> is plain words, never a secret or a server address.</summary>
 internal sealed record ChannelSendResult(bool Success, string? Error)
 {
@@ -26,13 +23,8 @@ internal interface INotificationChannel
     /// <summary>False until the person has set the channel up. A channel that is not configured is skipped, not counted as failing.</summary>
     bool IsConfigured { get; }
 
-    /// <summary>
-    /// True for a channel that sends to the administrators' own addresses (email). A channel that has one destination of its own
-    /// (a Discord channel, a phone topic) sends even when no administrator has an email address.
-    /// </summary>
-    bool NeedsRecipients => true;
-
-    Task<ChannelSendResult> SendAsync(OutgoingNotification message, IReadOnlyList<NotificationRecipient> recipients, CancellationToken ct);
+    /// <summary>Sends one message to the channel's own destination (the mail server's address, a Discord channel, a phone topic). People's accounts hold no email, so no channel is addressed to a person.</summary>
+    Task<ChannelSendResult> SendAsync(OutgoingNotification message, CancellationToken ct);
 }
 
 /// <summary>Offers the channels people added, built fresh from the store so adding or removing one needs no restart.</summary>

@@ -1,7 +1,7 @@
 namespace MediaEngine.Domain.Entities;
 
 /// <summary>
-/// A user: a sign-in (email, credentials, passkeys, two-step codes, outside sign-ins) attached to exactly one profile. The profile
+/// A user: a sign-in (sign-in name, credentials, passkeys, two-step codes, outside sign-ins) attached to exactly one profile. The profile
 /// holds the person and what the person may see and do (roles, Read/Watch/Listen/View, libraries); the household of a user is its
 /// profile's household.
 /// </summary>
@@ -10,11 +10,12 @@ public sealed class Account
     public static readonly Guid SeedAccountId = new("00000000-0000-0000-0000-000000000002");
 
     public Guid Id { get; set; }
-    public string? Email { get; set; }
-    public string? NormalizedEmail { get; set; }
 
-    /// <summary>True when the account has an email to sign in with. Only a this-computer account made without one is false.</summary>
-    public bool HasEmail => !string.IsNullOrWhiteSpace(Email) && !string.IsNullOrWhiteSpace(NormalizedEmail);
+    /// <summary>The name this sign-in is known by (not an email address): typed to sign in with a password or passkey. Unique in the Library.</summary>
+    public string SignInName { get; set; } = string.Empty;
+
+    /// <summary>The compared form of <see cref="SignInName"/> (see <c>SignInNameRules.Normalize</c>); unique in the Library.</summary>
+    public string NormalizedSignInName { get; set; } = string.Empty;
     public bool IsEnabled { get; set; } = true;
 
     public long AuthorizationVersion { get; set; } = 1;

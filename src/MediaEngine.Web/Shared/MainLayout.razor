@@ -905,7 +905,7 @@
         {
             var account = await Identity.GetAccountAsync(_authorityRefreshCancellation.Token);
             if (_disposed) return;
-            _accountLabel = string.IsNullOrWhiteSpace(account?.Email) ? null : account.Email.Trim();
+            _accountLabel = string.IsNullOrWhiteSpace(account?.SignInName) ? null : account.SignInName.Trim();
         }
         catch (OperationCanceledException) when (_authorityRefreshCancellation.IsCancellationRequested)
         {

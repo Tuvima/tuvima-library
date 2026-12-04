@@ -25,7 +25,7 @@ public sealed class SignInWatcher(
     {
         try
         {
-            _failures.TryRemove(issued.Account.Email ?? string.Empty, out _);
+            _failures.TryRemove(issued.Account.SignInName, out _);
             var session = issued.Session;
             var sessions = await identity.GetSessionsAsync(session.AccountId, ct).ConfigureAwait(false);
 
@@ -45,7 +45,7 @@ public sealed class SignInWatcher(
             notifications.Publish(new NotificationRequest(
                 NotificationEventIds.AccountNewDevice,
                 session.DeviceId,
-                $"{issued.Account.Email} signed in from {name}. If that was not them, sign other devices out under their account."));
+                $"{issued.Account.SignInName} signed in from {name}. If that was not them, sign other devices out under their account."));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -55,15 +55,15 @@ public sealed class SignInWatcher(
     }
 
     /// <summary>A sign-in that failed: reports once when several fail close together for the same address.</summary>
-    public void Failed(string? email)
+    public void Failed(string? signInName)
     {
-        if (string.IsNullOrWhiteSpace(email))
+        if (string.IsNullOrWhiteSpace(signInName))
         {
             return;
         }
 
         var now = clock.GetUtcNow();
-        var queue = _failures.GetOrAdd(email.Trim(), _ => new Queue<DateTimeOffset>());
+        var queue = _failures.GetOrAdd(signInName.Trim(), _ => new Queue<DateTimeOffset>());
         var alert = false;
         lock (queue)
         {
@@ -84,8 +84,8 @@ public sealed class SignInWatcher(
         {
             notifications.Publish(new NotificationRequest(
                 NotificationEventIds.SecurityFailedSignIns,
-                email.Trim().ToLowerInvariant(),
-                $"{FailuresBeforeAlert} sign-in attempts failed in a row for {email.Trim()}. It may be a mistyped password or someone guessing."));
+                signInName.Trim().ToLowerInvariant(),
+                $"{FailuresBeforeAlert} sign-in attempts failed in a row for {signInName.Trim()}. It may be a mistyped password or someone guessing."));
         }
     }
 }

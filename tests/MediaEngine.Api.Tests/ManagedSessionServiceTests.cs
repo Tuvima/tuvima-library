@@ -29,14 +29,14 @@ public sealed class ManagedSessionServiceTests
             listed.Select(person => person.AccountId).OrderBy(id => id));
         var owner = listed.Single(person => person.AccountId == world.Owner.Id);
         Assert.Equal("owner@example.com", owner.AccountLabel);
-        Assert.Equal("owner@example.com", owner.Email);
+        Assert.Equal("owner@example.com", owner.SignInName);
         Assert.Equal("Owner", owner.ProfileDisplayName);
         Assert.Equal(2, owner.Sessions.Count);
 
         // A user is named by the person it opens.
         var mary = listed.Single(person => person.AccountId == world.Mary.Id);
         Assert.Equal("Mary", mary.ProfileDisplayName);
-        Assert.Equal("mary@example.com", mary.Email);
+        Assert.Equal("mary@example.com", mary.SignInName);
     }
 
     [Fact]
@@ -278,8 +278,8 @@ public sealed class ManagedSessionServiceTests
             var peer = new Account
             {
                 Id = Guid.NewGuid(),
-                Email = "peer@example.com",
-                NormalizedEmail = "PEER@EXAMPLE.COM",
+                SignInName = "peer@example.com",
+                NormalizedSignInName = "PEER@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = now,

@@ -599,7 +599,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         var cut = RenderFor(SamId);
 
         cut.WaitForAssertion(() => Assert.True(RoleSwitch(cut, "server-administrator").HasAttribute("disabled")));
-        Assert.Contains("needs a sign-in with an email and password", cut.Find("[data-role-switch='server-administrator']").TextContent, StringComparison.Ordinal);
+        Assert.Contains("needs a sign-in with a password or passkey", cut.Find("[data-role-switch='server-administrator']").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]

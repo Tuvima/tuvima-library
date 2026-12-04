@@ -94,15 +94,15 @@ public sealed class LastAdministratorGuardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ChangingAnAdministratorsEmail_IsNotBlockedByTheRule_EvenForTheOnlyAdministrator()
+    public async Task ChangingAnAdministratorsSignInName_IsNotBlockedByTheRule_EvenForTheOnlyAdministrator()
     {
         var only = await CreateAdministratorAsync();
 
         // Same user, still enabled and still an administrator: nothing is lost, so nothing is refused here.
-        await _mutations.ChangeEmailAsync(_actor, only.Id, "renamed@example.com");
+        await _mutations.ChangeSignInNameAsync(_actor, only.Id, "renamed@example.com");
 
         Assert.True((await _access.GetAdminFlagsAsync(only.ProfileId))!.IsServerAdministrator);
-        Assert.Equal("renamed@example.com", (await _accounts.GetByIdAsync(only.Id))!.Email);
+        Assert.Equal("renamed@example.com", (await _accounts.GetByIdAsync(only.Id))!.SignInName);
     }
 
     [Fact]

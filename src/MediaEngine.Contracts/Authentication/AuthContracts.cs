@@ -6,7 +6,7 @@ public sealed record AuthBootstrapStatusResponse(
     [property: JsonPropertyName("administrator_configured")] bool AdministratorConfigured);
 
 /// <summary>
-/// What a visitor can use to sign in from where they are right now. Deliberately holds no account, email or
+/// What a visitor can use to sign in from where they are right now. Deliberately holds no account, sign-in name or
 /// profile information: it is answered before anyone has signed in.
 /// </summary>
 public sealed record SignInMethodsResponse(
@@ -29,7 +29,7 @@ public sealed record ThisComputerAccountResponse(
 
 public sealed class LocalLoginRequest
 {
-    [JsonPropertyName("email")] public string? Email { get; init; }
+    [JsonPropertyName("sign_in_name")] public string? SignInName { get; init; }
     [JsonPropertyName("password")] public string? Password { get; init; }
     [JsonPropertyName("device_id")] public string DeviceId { get; init; } = string.Empty;
     [JsonPropertyName("device_name")] public string DeviceName { get; init; } = string.Empty;
@@ -177,7 +177,7 @@ public static class TemporaryPasswords
 
 public sealed class RecoverPasswordRequest
 {
-    [JsonPropertyName("email")] public string Email { get; init; } = string.Empty;
+    [JsonPropertyName("sign_in_name")] public string SignInName { get; init; } = string.Empty;
     [JsonPropertyName("recovery_code")] public string RecoveryCode { get; init; } = string.Empty;
     [JsonPropertyName("new_password")] public string NewPassword { get; init; } = string.Empty;
     [JsonPropertyName("original_client_ingress")] public string OriginalClientIngress { get; init; } = ClientIngressValues.Remote;
@@ -195,8 +195,6 @@ public sealed class SetProfilePinRequest
 /// </summary>
 public sealed class SecureAccountRequest
 {
-    /// <summary>The email to sign in with away from this computer. Required when the account has none; ignored when it has one.</summary>
-    [JsonPropertyName("email")] public string? Email { get; init; }
     [JsonPropertyName("password")] public string? Password { get; init; }
     [JsonPropertyName("passkey_credential_json")] public string? PasskeyCredentialJson { get; init; }
     [JsonPropertyName("passkey_state")] public string? PasskeyState { get; init; }
@@ -224,7 +222,7 @@ public sealed record RevokeOtherSessionsResponse(
     [property: JsonPropertyName("revoked_count")] int RevokedCount);
 
 public sealed record BeginPasswordResetRequest(
-    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("sign_in_name")] string SignInName,
     [property: JsonPropertyName("original_client_ingress")] string OriginalClientIngress = ClientIngressValues.Remote,
     [property: JsonPropertyName("original_client_is_https")] bool OriginalClientIsHttps = false);
 public sealed record BeginPasswordResetResponse([property: JsonPropertyName("token")] string? Token);
@@ -238,7 +236,7 @@ public sealed record PasskeyOptionsResponse(
     [property: JsonPropertyName("options_json")] string OptionsJson,
     [property: JsonPropertyName("state")] string State);
 public sealed record BeginPasskeyLoginRequest(
-    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("sign_in_name")] string? SignInName,
     [property: JsonPropertyName("original_client_ingress")] string OriginalClientIngress = ClientIngressValues.Remote,
     [property: JsonPropertyName("original_client_is_https")] bool OriginalClientIsHttps = false);
 public sealed record BeginPasskeyRegistrationRequest(
@@ -279,9 +277,9 @@ public sealed record PreviewAccountInvitationRequest(
     [property: JsonPropertyName("original_client_ingress")] string OriginalClientIngress = ClientIngressValues.Remote,
     [property: JsonPropertyName("original_client_is_https")] bool OriginalClientIsHttps = false);
 
-/// <summary>What the person sees before setting a password: whose sign-in they are about to create.</summary>
+/// <summary>What the person sees before setting a password: whose sign-in they are about to create (its sign-in name).</summary>
 public sealed record AccountInvitationPreviewResponse(
-    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("sign_in_name")] string SignInName,
     [property: JsonPropertyName("expires_at")] DateTimeOffset ExpiresAt);
 
 public sealed record AcceptAccountInvitationRequest(
@@ -295,8 +293,6 @@ public sealed record AcceptAccountInvitationRequest(
 public sealed class LinkAccountExternalLoginRequest
 {
     [JsonPropertyName("transaction_ticket")] public string TransactionTicket { get; init; } = string.Empty;
-    /// <summary>The email for an account that has none, used when the outside sign-in does not supply a usable one.</summary>
-    [JsonPropertyName("email")] public string? Email { get; init; }
 }
 
 public sealed class AccountExternalLoginDto

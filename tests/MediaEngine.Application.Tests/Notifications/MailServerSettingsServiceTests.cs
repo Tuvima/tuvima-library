@@ -60,12 +60,12 @@ public sealed class MailServerSettingsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Test_WithoutAnAdministratorAddress_SaysSoAndSendsNothing()
+    public async Task Test_WithoutAFromAddress_SaysSoAndSendsNothing()
     {
-        var result = await _service.TestAsync(Request(), string.Empty, CancellationToken.None);
+        var result = await _service.TestAsync(Request(from: string.Empty), CancellationToken.None);
 
         Assert.False(result.Success);
-        Assert.Contains("no email address", result.Message, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrWhiteSpace(result.Message));
     }
 
     [Fact]
@@ -77,11 +77,11 @@ public sealed class MailServerSettingsServiceTests : IDisposable
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var conversation = ReceiveOneMessageAsync(listener, timeout.Token);
 
-        var result = await _service.TestAsync(Request(host: "127.0.0.1", port: port, encrypted: false), "owner@example.test", timeout.Token);
+        var result = await _service.TestAsync(Request(host: "127.0.0.1", port: port, encrypted: false), timeout.Token);
         var transcript = await conversation;
 
         Assert.True(result.Success, result.Message);
-        Assert.Contains("RCPT TO:<owner@example.test>", transcript, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("RCPT TO:<library@example.test>", transcript, StringComparison.OrdinalIgnoreCase);
         Assert.False(_service.Get().Configured);
     }
 
@@ -93,7 +93,7 @@ public sealed class MailServerSettingsServiceTests : IDisposable
         var port = ((IPEndPoint)closed.LocalEndpoint).Port;
         closed.Stop();
 
-        var result = await _service.TestAsync(Request(host: "127.0.0.1", port: port, encrypted: false), "owner@example.test", CancellationToken.None);
+        var result = await _service.TestAsync(Request(host: "127.0.0.1", port: port, encrypted: false), CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.DoesNotContain("127.0.0.1", result.Message, StringComparison.Ordinal);

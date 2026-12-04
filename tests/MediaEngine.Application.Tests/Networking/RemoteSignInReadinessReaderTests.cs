@@ -53,7 +53,7 @@ public sealed class RemoteSignInReadinessReaderTests : IDisposable
     [Fact]
     public async Task AnAdministratorThatWorksOnlyOnThisComputer_HasNoPassword()
     {
-        await _identity.BootstrapThisComputerAdministratorAsync(null, "Owner", "device-1", "Desktop", "Dashboard");
+        await _identity.BootstrapThisComputerAdministratorAsync("Owner", "Owner", "device-1", "Desktop", "Dashboard");
 
         var readiness = await Reader().ReadAsync(CancellationToken.None);
 

@@ -22,9 +22,9 @@ else
     }
     @if (_needsPassword)
     {
-        @* D10: a second household needs the server administrator's own sign-in to have an email and password first. *@
+        @* D10: a second household needs the server administrator's own sign-in to have a password or passkey first. *@
         <div data-user-invite-set-password>
-            <AppButton Label="@L["Common_SetAnEmailAndPassword"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" OnClick="OpenSecurity" />
+            <AppButton Label="@L["Common_SetAPassword"].Value" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" OnClick="OpenSecurity" />
         </div>
     }
     <section class="invite-form__section">
@@ -65,7 +65,7 @@ else
     </section>
     <section class="invite-form__section">
         <p class="tl-typography tl-typography-subtitle1">@L["ManagedAccessUserInvite_TheirSignIn"]</p>
-        <AppTextField @bind-Value="_email" Label="@L["Common_Email"].Value" FullWidth="true" />
+        <AppTextField @bind-Value="_signInName" Label="@L["Common_SignInName"].Value" HelpText="@L["ManagedAccessUserInvite_SignInNameHelp"].Value" FullWidth="true" />
         <AppSegmentedControl Options="@MethodChoices" Value="@_method" ValueChanged="SetMethod" AriaLabel="@L["ManagedAccessUserInvite_HowWillTheySignIn"].Value" />
         @if (_method == TemporaryPasswordMethod)
         {
@@ -110,7 +110,7 @@ else
     private string _household = string.Empty;
     private string _newHouseholdName = string.Empty;
     private bool _isKids;
-    private string _email = string.Empty;
+    private string _signInName = string.Empty;
     private string _method = InvitationMethod;
     private string _temporaryPassword = string.Empty;
     private string _error = string.Empty;
@@ -146,8 +146,7 @@ else
 
     private string Target => Profiles.Count == 0 ? NewPerson : _target ?? ExistingProfile;
 
-    private bool CanSubmit => !string.IsNullOrWhiteSpace(_email)
-        && (_method != TemporaryPasswordMethod || !string.IsNullOrWhiteSpace(_temporaryPassword))
+    private bool CanSubmit => (_method != TemporaryPasswordMethod || !string.IsNullOrWhiteSpace(_temporaryPassword))
         && (Target == ExistingProfile
             ? Guid.TryParse(_profileId, out _)
             : !string.IsNullOrWhiteSpace(_name)
@@ -180,8 +179,8 @@ else
             var useTemporaryPassword = _method == TemporaryPasswordMethod;
             var password = useTemporaryPassword ? _temporaryPassword : null;
             var request = Target == ExistingProfile
-                ? new CreateUserRequest(_email.Trim(), _method, ProfileId: Guid.Parse(_profileId), TemporaryPassword: password)
-                : new CreateUserRequest(_email.Trim(), _method, TemporaryPassword: password, NewProfile: new NewUserProfileRequest(
+                ? new CreateUserRequest(string.IsNullOrWhiteSpace(_signInName) ? null : _signInName.Trim(), _method, ProfileId: Guid.Parse(_profileId), TemporaryPassword: password)
+                : new CreateUserRequest(string.IsNullOrWhiteSpace(_signInName) ? null : _signInName.Trim(), _method, TemporaryPassword: password, NewProfile: new NewUserProfileRequest(
                     _name.Trim(),
                     _household == NewHousehold ? null : Guid.Parse(_household),
                     _household == NewHousehold ? _newHouseholdName.Trim() : null,

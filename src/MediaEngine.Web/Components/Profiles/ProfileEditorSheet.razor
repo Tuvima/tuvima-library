@@ -170,13 +170,13 @@
     /// <summary>Whether the profile has a sign-in that is removed with it; null when the page does not know.</summary>
     [Parameter] public bool? HasSignIn { get; set; }
 
-    /// <summary>The email of that sign-in, when it has one.</summary>
-    [Parameter] public string? SignInEmail { get; set; }
+    /// <summary>The sign-in name of that sign-in, when it has one.</summary>
+    [Parameter] public string? SignInName { get; set; }
 
     // The sign-in goes with the person (a sign-in without a profile cannot exist), so the confirmation says so.
     private string SignInSentence => HasSignIn switch
     {
-        true => string.IsNullOrWhiteSpace(SignInEmail) ? " Their sign-in is removed too." : $" Their sign-in ({SignInEmail}) is removed too.",
+        true => string.IsNullOrWhiteSpace(SignInName) ? " Their sign-in is removed too." : $" Their sign-in ({SignInName}) is removed too.",
         null => " If they have a sign-in, it is removed too.",
         false => string.Empty,
     };

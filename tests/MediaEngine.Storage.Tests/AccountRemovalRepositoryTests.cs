@@ -394,14 +394,11 @@ public sealed class AccountRemovalRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task AServerAdministratorWithoutAnEmail_IsNotSecured_EvenWithAPassword()
+    public async Task AServerAdministratorWithASignInNameButNoPassword_IsNotSecured()
     {
         var admin = NewAccount("admin@example.com");
-        admin.Email = null;
-        admin.NormalizedEmail = null;
         var profile = NewProfile("Admin");
         await _accounts.CreateAccountAsync(admin, Grant(admin.Id, profile.Id, isDefault: true, administrator: true), newProfile: profile);
-        AddPassword(admin.Id);
 
         Assert.False(await _accounts.AreServerAdministratorsSecuredAsync());
         Assert.False(await _accounts.IsUserSecuredAsync(admin.Id));
@@ -603,8 +600,8 @@ public sealed class AccountRemovalRepositoryTests : IDisposable
     private Account NewAccount(string email) => new()
     {
         Id = Guid.NewGuid(),
-        Email = email,
-        NormalizedEmail = email.ToUpperInvariant(),
+        SignInName = email,
+        NormalizedSignInName = email.ToUpperInvariant(),
         IsEnabled = true,
         AuthorizationVersion = 1,
         CreatedAt = _now.AddSeconds(++_counter),

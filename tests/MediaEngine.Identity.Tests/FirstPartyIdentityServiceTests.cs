@@ -165,14 +165,14 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
         var bootstrap = await _service.BootstrapAdministratorAsync(
             "owner@example.com", "correct horse battery staple", "Owner", "browser-1", "Living room", "Dashboard");
 
-        var account = await _accounts.GetByNormalizedEmailAsync("OWNER@EXAMPLE.COM");
+        var account = await _accounts.GetByNormalizedSignInNameAsync("OWNER@EXAMPLE.COM");
         var credential = await _identities.GetAccountCredentialAsync(account!.Id, AccountCredentialKind.Password);
         Assert.NotNull(credential);
         Assert.Equal("aspnet-pbkdf2-v3", credential.HashScheme);
         Assert.DoesNotContain("correct horse battery staple", credential.SecretHash, StringComparison.Ordinal);
         Assert.NotEqual(64, credential.SecretHash.Length);
         Assert.Equal(10, bootstrap.RecoveryCodes.Count);
-        Assert.Equal("owner@example.com", account.Email);
+        Assert.Equal("owner@example.com", account.SignInName);
         Assert.Equal("Owner", bootstrap.Profile.DisplayName);
 
         var login = await _service.AuthenticatePasswordAsync(
@@ -533,7 +533,7 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
             _service.BootstrapAdministratorAsync(
             "administrator@example.com", "mossy-anvi1", "Administrator", "browser-1", "Server", "Dashboard"));
 
-        Assert.Contains("Use at least 12 characters, and avoid common passwords or your email address.", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Use at least 12 characters, and avoid common passwords or your sign-in name.", exception.Message, StringComparison.Ordinal);
         Assert.False(await _service.IsAdministratorConfiguredAsync());
     }
 
@@ -548,13 +548,13 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task LocalPassword_RejectsEmailAddressAsPassword()
+    public async Task LocalPassword_RejectsSignInNameAsPassword()
     {
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
             _service.BootstrapAdministratorAsync(
             "administrator@example.com", "Administrator@Example.com", "Administrator", "browser-1", "Server", "Dashboard"));
 
-        Assert.Contains("your email address", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("your sign-in name", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -613,7 +613,7 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
     {
         await _service.BootstrapAdministratorAsync(
             "owner@example.com", "correct horse battery staple", "Owner", "browser-1", "Server", "Dashboard");
-        var account = await _accounts.GetByNormalizedEmailAsync("OWNER@EXAMPLE.COM");
+        var account = await _accounts.GetByNormalizedSignInNameAsync("OWNER@EXAMPLE.COM");
         var credential = await _identities.GetAccountCredentialAsync(account!.Id, AccountCredentialKind.Password);
         Assert.NotNull(credential);
 
@@ -777,8 +777,8 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
         var invited = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _clock.GetUtcNow(),
@@ -808,7 +808,7 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
         });
 
         var preview = await _service.PreviewInvitationAsync(InvitationCode.Format(code).ToLowerInvariant());
-        Assert.Equal("typed@example.com", preview!.Email);
+        Assert.Equal("typed@example.com", preview!.SignInName);
 
         var accepted = await _service.AcceptInvitationAsync(
             " " + InvitationCode.Format(code).ToLowerInvariant() + " ", "family password", "remote-browser", "Laptop", "Dashboard");

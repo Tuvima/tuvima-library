@@ -24,7 +24,6 @@ public sealed class SetupAndLivePresentationTests : AsyncBunitContext
     {
         var cut = Render<SetupProfileStage>(p => p
             .Add(x => x.DisplayName, "Owner")
-            .Add(x => x.Email, "owner@example.com")
             .Add(x => x.Password, "seven77")
             .Add(x => x.PasswordConfirmation, "seven77"));
         Assert.NotEmpty(cut.FindAll(".tl-input-error"));

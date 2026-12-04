@@ -22,7 +22,7 @@ public sealed record DashboardAccessMutationResult(
 {
     public bool Succeeded => Failure == DashboardAccessMutationFailure.None;
 
-    /// <summary>The Engine refused a second household because a server administrator has no email and password yet (<c>secure_administrators_first</c>).</summary>
+    /// <summary>The Engine refused a second household because a server administrator has no password or passkey yet (<c>secure_administrators_first</c>).</summary>
     public bool NeedsSecuredAdministrators => Failure == DashboardAccessMutationFailure.Conflict && Code == SecureAdministratorsFirstCode;
 
     /// <summary>The stable <c>code</c> in the Engine's 409 problem body (<c>HouseholdRules.SecureAdministratorsFirstCode</c>).</summary>
@@ -51,7 +51,7 @@ public sealed record DashboardAccessMutationResult<T>(
 {
     public bool Succeeded => Failure == DashboardAccessMutationFailure.None;
 
-    /// <summary>The Engine refused a second household because a server administrator has no email and password yet (<c>secure_administrators_first</c>).</summary>
+    /// <summary>The Engine refused a second household because a server administrator has no password or passkey yet (<c>secure_administrators_first</c>).</summary>
     public bool NeedsSecuredAdministrators => Failure == DashboardAccessMutationFailure.Conflict && Code == DashboardAccessMutationResult.SecureAdministratorsFirstCode;
 
     public static DashboardAccessMutationResult<T> Success(T value) => new(value);

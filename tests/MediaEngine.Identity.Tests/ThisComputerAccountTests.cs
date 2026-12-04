@@ -43,7 +43,7 @@ public sealed class ThisComputerAccountTests : IDisposable
         var account = Assert.Single(await _accounts.GetAllAsync());
         Assert.True(account.IsThisComputerOnly);
         Assert.True((await new ProfileRepository(_database).GetByIdAsync(account.ProfileId))!.IsServerAdministrator);
-        Assert.Equal("owner@example.com", account.Email);
+        Assert.Equal("owner@example.com", account.SignInName);
         Assert.NotNull((await new HouseholdRepository(_database).GetForAccountAsync(account.Id))?.Id);
         Assert.Null(await _identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password));
         Assert.Empty(issued.RecoveryCodes);
@@ -164,23 +164,23 @@ public sealed class ThisComputerAccountTests : IDisposable
     }
 
     [Fact]
-    public async Task Setup_WithoutAnEmail_CreatesAThisComputerAccountWithNone()
+    public async Task Setup_WithJustAName_CreatesAThisComputerAccountNamedByIt()
     {
         await _service.BootstrapThisComputerAdministratorAsync(
-            "", "Owner", "device", "Browser", "Dashboard");
+            "Owner", "Owner", "device", "Browser", "Dashboard");
 
         Assert.True(await _service.IsAdministratorConfiguredAsync());
         var account = Assert.Single(await _accounts.GetAllAsync());
         Assert.True(account.IsThisComputerOnly);
-        Assert.Null(account.Email);
-        Assert.Null(account.NormalizedEmail);
+        Assert.Equal("Owner", account.SignInName);
+        Assert.Equal("OWNER", account.NormalizedSignInName);
     }
 
     [Fact]
-    public async Task Setup_WithAnEmailThatIsNotAnEmail_IsRefusedAndCreatesNothing()
+    public async Task Setup_WithABlankName_IsRefusedAndCreatesNothing()
     {
         await Assert.ThrowsAsync<ArgumentException>(() => _service.BootstrapThisComputerAdministratorAsync(
-            "not an email", "Owner", "device", "Browser", "Dashboard"));
+            "  ", "Owner", "device", "Browser", "Dashboard"));
 
         Assert.False(await _service.IsAdministratorConfiguredAsync());
     }

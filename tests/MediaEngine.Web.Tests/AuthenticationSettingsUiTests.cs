@@ -62,7 +62,7 @@ public sealed class AuthenticationSettingsUiTests
         var endpoints = Read("src/MediaEngine.Web/Services/Integration/DashboardAuthenticationEndpoints.cs");
 
         Assert.Contains("Key=\"password\"", account, StringComparison.Ordinal);
-        Assert.Contains("Key=\"email\"", account, StringComparison.Ordinal);
+        Assert.Contains("Key=\"sign-in-name\"", account, StringComparison.Ordinal);
         Assert.Contains("Key=\"extra-protection\"", account, StringComparison.Ordinal);
         Assert.Contains("Key=\"sign-out-others\"", account, StringComparison.Ordinal);
         // Devices is a child of Security in the Settings menu, not a row on this page.

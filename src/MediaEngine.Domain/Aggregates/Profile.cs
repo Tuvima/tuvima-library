@@ -69,7 +69,7 @@ public sealed class Profile
 
     /// <summary>
     /// True when this profile may look after the whole Library (settings, users, households). Held by the profile, not
-    /// the sign-in. Only profiles in the default household with a user that has an email and password qualify; changed
+    /// the sign-in. Only profiles in the default household with a user that has a password or passkey qualify; changed
     /// only through the profile access repository.
     /// </summary>
     public bool IsServerAdministrator { get; set; }

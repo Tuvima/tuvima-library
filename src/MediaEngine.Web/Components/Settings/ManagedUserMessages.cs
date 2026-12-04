@@ -7,7 +7,7 @@ internal static class ManagedUserMessages
 {
     /// <summary>
     /// The Engine's own sentence for a refusal (a second household without a password, eight profiles in a household, a profile that
-    /// already has a sign-in, an email already in use) is shown as it is; the generic lines are only for failures that came without one.
+    /// already has a sign-in, a sign-in name already in use) is shown as it is; the generic lines are only for failures that came without one.
     /// </summary>
     public static string For(DashboardAccessMutationFailure failure, string? engineMessage = null)
     {
