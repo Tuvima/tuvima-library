@@ -230,7 +230,7 @@ public sealed class OverviewPageTests : AsyncBunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Equal("Password set · test@example.com", cut.Find("[data-nav-row='password-email'] .settings-nav-row__status").TextContent);
+            Assert.Equal("Password set · test@example.com", cut.Find("[data-nav-row='password'] .settings-nav-row__status").TextContent);
             Assert.Equal("2 devices signed in", cut.Find("[data-nav-row='devices'] .settings-nav-row__status").TextContent);
         });
     }
@@ -262,7 +262,7 @@ public sealed class OverviewPageTests : AsyncBunitContext
 
         var cut = RenderPage();
 
-        cut.WaitForAssertion(() => Assert.Equal("No password set", cut.Find("[data-nav-row='password-email'] .settings-nav-row__status").TextContent));
+        cut.WaitForAssertion(() => Assert.Equal("No password set", cut.Find("[data-nav-row='password'] .settings-nav-row__status").TextContent));
         // No answer about sessions: the Devices row keeps what it said before.
         Assert.Equal("Phones, TVs and browsers signed in to Library", cut.Find("[data-nav-row='devices'] .settings-nav-row__status").TextContent);
     }
@@ -681,7 +681,7 @@ public sealed class OverviewPageTests : AsyncBunitContext
         Assert.Contains("Sign-in and safety", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Profile PIN", panel.TextContent, StringComparison.Ordinal);
         Assert.Contains("Not set", cut.Find("[data-pin-status]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("/settings/security", cut.Find("[data-nav-row='password-email']").GetAttribute("href"));
+        Assert.Equal("/settings/security", cut.Find("[data-nav-row='password']").GetAttribute("href"));
         Assert.Equal("/settings/security/devices", cut.Find("[data-nav-row='devices']").GetAttribute("href"));
     }
 

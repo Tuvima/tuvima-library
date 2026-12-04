@@ -274,6 +274,34 @@ public sealed class NotificationServiceTests : IDisposable
         Assert.Equal(NotificationEventIds.SecurityFailedSignIns, published[0].EventId);
     }
 
+    [Fact]
+    public void FailedSignIns_AreCountedPerNameWhateverTheCaseOrSpacing_AndImpossibleNamesAreNotCounted()
+    {
+        var published = new List<NotificationRequest>();
+        var watcher = new SignInWatcher(null!, new CapturingPublisher(published), _clock, NullLogger<SignInWatcher>.Instance);
+
+        // The same name typed five ways is one person being guessed at.
+        foreach (var typed in new[] { "Sam Smith", "sam smith", "  SAM   SMITH ", "Sam  Smith", "sAm sMiTh" })
+        {
+            watcher.Failed(typed);
+        }
+
+        var alert = Assert.Single(published);
+        Assert.Contains("sam smith", alert.Detail, StringComparison.OrdinalIgnoreCase);
+
+        // A name no account could have (blank, too long, invisible characters) is ignored and never throws.
+        published.Clear();
+        for (var i = 0; i < SignInWatcher.FailuresBeforeAlert * 2; i++)
+        {
+            watcher.Failed(new string('a', 500));
+            watcher.Failed("ow​ner");
+            watcher.Failed("   ");
+            watcher.Failed(null);
+        }
+
+        Assert.Empty(published);
+    }
+
     private sealed class CapturingPublisher(List<NotificationRequest> sink) : INotificationPublisher
     {
         public void Publish(NotificationRequest request) => sink.Add(request);
