@@ -43,6 +43,8 @@ public sealed class PasswordResetDeliverySettings
     [JsonPropertyName("use_start_tls")] public bool UseStartTls { get; set; } = true;
     [JsonPropertyName("from_address")] public string FromAddress { get; set; } = string.Empty;
     [JsonPropertyName("from_name")] public string FromName { get; set; } = "Library";
+    /// <summary>Where notification email goes. Chosen by the administrator; accounts hold no email address, and the From address is never used as a recipient.</summary>
+    [JsonPropertyName("alerts_to_address")] public string AlertsToAddress { get; set; } = string.Empty;
     [JsonPropertyName("username")] public string Username { get; set; } = string.Empty;
     [JsonIgnore] public string Password { get; set; } = string.Empty;
 }
