@@ -33,7 +33,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     private static readonly int[] UnlistedFileChain = [1599];
 
     // Connection points that still hold their own queries or open their own connection (IDatabaseConnection, CreateConnection, Dapper, SQLite).
-    private static readonly int[] FilesHoldingTheirOwnConnectionChain = [2];
+    private static readonly int[] FilesHoldingTheirOwnConnectionChain = [2, 1];
 
     // Connection points that import the data store module at all (repositories and read services included).
     private static readonly int[] FilesImportingTheDataStoreModuleChain = [45, 44, 43, 42, 41];
