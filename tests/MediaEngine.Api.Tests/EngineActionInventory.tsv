@@ -39,6 +39,7 @@ PUT	/access/devices/{deviceId:guid}/backup-profile	dashboard
 DELETE	/access/devices/{deviceId:guid}/learned-limits	dashboard
 GET	/access/devices/{deviceId:guid}/video-options	dashboard
 PUT	/access/devices/{deviceId:guid}/video-options	dashboard
+DELETE	/access/household-tuvima-id/{loginId:guid}	dashboard
 GET	/access/households	dashboard
 POST	/access/households	dashboard
 DELETE	/access/households/{householdId:guid}	dashboard

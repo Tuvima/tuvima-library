@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1189 actions
+# 1190 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -16,6 +16,7 @@ DELETE	/access/applications/{applicationId:guid}/credentials/{credentialId:guid}
 DELETE	/access/applications/{applicationId:guid}/webhooks/{webhookId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
 DELETE	/access/devices/{deviceId:guid}	policy human_self_service	-
 DELETE	/access/devices/{deviceId:guid}/learned-limits	policy human_self_service	-
+DELETE	/access/household-tuvima-id/{loginId:guid}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 DELETE	/access/households/{householdId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.users.write)	-
 DELETE	/access/profiles/{profileId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-
 DELETE	/access/profiles/{profileId:guid}/avatar	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=True, Permission=identity.users.write)	-

@@ -73,6 +73,22 @@ public sealed class F1HardeningTests
     }
 
     [Fact]
+    public void NewPasskeys_MustBeDiscoverable_BecauseSignInNeverAsksForAName()
+    {
+        using var scope = new TempConfig();
+        var configure = new PublicAddressPasskeyOptions(scope.Loader);
+
+        var withoutAddress = new IdentityPasskeyOptions();
+        configure.Configure(withoutAddress);
+        Assert.Equal("required", withoutAddress.ResidentKeyRequirement);
+
+        scope.SetPublicAddress("https://tuvima.example.com");
+        var withAddress = new IdentityPasskeyOptions();
+        configure.Configure(withAddress);
+        Assert.Equal("required", withAddress.ResidentKeyRequirement);
+    }
+
+    [Fact]
     public void PairingOrigin_IgnoresForwardedHeaders_AndPrefersPublicAddress()
     {
         var context = new DefaultHttpContext();

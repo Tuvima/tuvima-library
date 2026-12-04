@@ -23,6 +23,14 @@ public interface IAccountExternalLoginService
         string? displayName,
         CancellationToken ct = default);
 
+    Task<AccountExternalLogin?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Removes a household's Tuvima ID link held by any member and ends the Tuvima ID sign-ins its holder had open. Who may do this is decided by the
+    /// caller (an administrator in scope); false when there is no such Tuvima ID link.
+    /// </summary>
+    Task<bool> RemoveHouseholdLinkAsync(Guid id, CancellationToken ct = default);
+
     Task<bool> UnlinkAsync(Guid id, CancellationToken ct = default);
 
     Task<bool> RecordLoginAsync(Guid id, CancellationToken ct = default);

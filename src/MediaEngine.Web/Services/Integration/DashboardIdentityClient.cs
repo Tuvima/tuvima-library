@@ -465,6 +465,13 @@ public sealed partial class DashboardIdentityClient(
         return result;
     }
 
+    /// <summary>
+    /// Removes the household's Tuvima ID link when another member holds it (a server administrator, or a household administrator of that
+    /// household). The Engine ends the Tuvima ID sign-ins its holder had open; a refusal keeps the Engine's plain reason in the failure.
+    /// </summary>
+    public Task<DashboardAccessMutationResult> RemoveHouseholdTuvimaIdLinkAsync(Guid loginId, CancellationToken ct = default) =>
+        SendMutationAsync(HttpMethod.Delete, $"/access/household-tuvima-id/{loginId:D}", ct);
+
     public async Task<List<ManagedProfileResponse>> GetManagedProfilesAsync(CancellationToken ct = default) =>
         await GetAsync<List<ManagedProfileResponse>>("/access/profiles", ct).ConfigureAwait(false) ?? [];
 

@@ -477,6 +477,8 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     public async Task AHouseholdKeepsOneTuvimaId_AndWhoeverLinksTheSameOneAgainBecomesTheProfileItOpens()
     {
         var world = await WorldAsync();
+        // Mom can still sign in away without the household's Tuvima ID, so it may move to Shy.
+        await _identity.SetTemporaryPasswordAsync(world.Mom.Id, ShyPassword, DateTimeOffset.UtcNow.AddDays(1), mustChange: false);
         await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Mom");
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -490,6 +492,40 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         Assert.Equal(world.Shy.Account.Id, (await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "household-id"))!.AccountId);
         Assert.Empty(await _externalLogins.GetByAccountAsync(world.Mom.Id));
         Assert.Single(await _externalLogins.GetByAccountAsync(world.Shy.Account.Id));
+    }
+
+    [Fact]
+    public async Task MovingTheHouseholdsTuvimaId_IsRefused_WhenItsHolderHasNoOtherWayToSignInAway()
+    {
+        var world = await WorldAsync();
+        var linked = await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Mom");
+        var momSession = await _identity.CreateExternalSessionAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, "phone", "Phone", "Dashboard", ingress: ClientIngress.HomeNetwork);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Shy"));
+
+        Assert.Equal(AccountExternalLoginService.HolderNeedsAnotherSignInMessage, refused.Message);
+        Assert.Equal(linked.Id, (await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "household-id"))!.Id);
+        Assert.Equal(world.Mom.Id, (await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "household-id"))!.AccountId);
+        Assert.Null((await new IdentityRepository(_database).GetSessionByIdAsync(momSession.Session.Id))!.RevokedAt);
+    }
+
+    [Fact]
+    public async Task MovingTheHouseholdsTuvimaId_EndsThePreviousHoldersTuvimaIdSignIns_AndNoOthers()
+    {
+        var world = await WorldAsync();
+        await _identity.SetTemporaryPasswordAsync(world.Mom.Id, ShyPassword, DateTimeOffset.UtcNow.AddDays(1), mustChange: false);
+        await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Mom");
+        var viaTuvimaId = await _identity.CreateExternalSessionAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, "phone", "Phone", "Dashboard", ingress: ClientIngress.Remote);
+        var viaOtherProvider = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "tablet", "Tablet", "Dashboard", ingress: ClientIngress.HomeNetwork);
+
+        await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Shy");
+
+        var sessions = new IdentityRepository(_database);
+        var ended = (await sessions.GetSessionByIdAsync(viaTuvimaId.Session.Id))!;
+        Assert.NotNull(ended.RevokedAt);
+        Assert.Equal(AccountExternalLoginRepository.LinkMovedSessionReason, ended.RevokedReason);
+        Assert.Null((await sessions.GetSessionByIdAsync(viaOtherProvider.Session.Id))!.RevokedAt);
     }
 
     [Fact]

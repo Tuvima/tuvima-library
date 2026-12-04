@@ -22,6 +22,12 @@ public enum HouseholdLoginLinkOutcome
 
     /// <summary>The account has no household to link for.</summary>
     AccountHasNoHousehold,
+
+    /// <summary>
+    /// The household already held this very identity under another account, and moving it would leave that person with no other way to sign in
+    /// away (no password, passkey or other outside sign-in). Nothing changed.
+    /// </summary>
+    PreviousHolderWouldHaveNoSignIn,
 }
 
 public sealed record HouseholdLoginLinkResult(HouseholdLoginLinkOutcome Outcome, AccountExternalLogin? Login);
@@ -31,9 +37,18 @@ public interface IAccountExternalLoginRepository
     /// <summary>
     /// Links an outside identity that stands for a whole household (a Tuvima ID, spec sign-in-without-email D3): a household holds at most one
     /// link of the login's provider, kept on the account of the person who linked it (that account's profile is the one they are). The checks and
-    /// the write happen in one transaction, so two people linking at once cannot both succeed.
+    /// the write happen in one transaction, so two people linking at once cannot both succeed. Moving the link from one person to another also
+    /// ends, in that transaction, the Tuvima ID sign-ins the previous holder had open.
     /// </summary>
     Task<HouseholdLoginLinkResult> LinkToHouseholdAsync(AccountExternalLogin login, CancellationToken ct = default);
+
+    /// <summary>
+    /// Removes a household's Tuvima ID link wherever it is held and ends the Tuvima ID sign-ins its holder had open, in one transaction. False when
+    /// there is no such link or it is not a Tuvima ID one.
+    /// </summary>
+    Task<bool> RemoveHouseholdLinkAsync(Guid id, CancellationToken ct = default);
+
+    Task<AccountExternalLogin?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     Task<IReadOnlyList<AccountExternalLogin>> GetByAccountAsync(Guid accountId, CancellationToken ct = default);
 
