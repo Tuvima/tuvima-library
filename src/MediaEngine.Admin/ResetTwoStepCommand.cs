@@ -12,21 +12,21 @@ public sealed class ResetTwoStepCommand(
     IHostTwoStepRecoveryService recovery,
     IAdminConsole console)
 {
-    public async Task<int> ExecuteAsync(string? suppliedEmail, CancellationToken ct = default)
+    public async Task<int> ExecuteAsync(string? suppliedName, CancellationToken ct = default)
     {
         try
         {
             authorizer.EnsureAuthorized();
-            var email = string.IsNullOrWhiteSpace(suppliedEmail)
-                ? console.ReadLine("Account email: ")
-                : suppliedEmail;
-            if (string.IsNullOrWhiteSpace(email))
+            var signInName = string.IsNullOrWhiteSpace(suppliedName)
+                ? console.ReadLine("Account sign-in name: ")
+                : suppliedName;
+            if (string.IsNullOrWhiteSpace(signInName))
             {
-                console.WriteError("The account email is required.");
+                console.WriteError("The account sign-in name is required.");
                 return 2;
             }
 
-            var hadTwoStep = await recovery.ResetTwoStepFromHostAsync(email, ct).ConfigureAwait(false);
+            var hadTwoStep = await recovery.ResetTwoStepFromHostAsync(signInName, ct).ConfigureAwait(false);
             console.WriteLine(hadTwoStep
                 ? "Two-step codes are now off for this account. They can turn them back on from Account > Security."
                 : "This account did not have two-step codes on. No changes were made.");

@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0107 kept_fix_parent_match).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0108 account_sign_in_name).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -67,8 +67,8 @@ CREATE TABLE account_two_step (
 
 CREATE TABLE "accounts" (
     id               BLOB NOT NULL PRIMARY KEY,
-    email            TEXT,
-    normalized_email TEXT,
+    sign_in_name     TEXT NOT NULL CHECK (length(trim(sign_in_name)) > 0),
+    normalized_sign_in_name TEXT NOT NULL CHECK (length(trim(normalized_sign_in_name)) > 0),
     is_enabled       INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
     authorization_version INTEGER NOT NULL DEFAULT 1 CHECK (authorization_version > 0),
     created_at       TEXT NOT NULL,
@@ -4464,8 +4464,8 @@ CREATE INDEX ix_view_sources_space_activity
 
 CREATE INDEX ix_view_tidy_jobs_source ON view_tidy_jobs(source_id, state);
 
-CREATE UNIQUE INDEX ux_accounts_normalized_email
-    ON accounts(normalized_email);
+CREATE UNIQUE INDEX ux_accounts_normalized_sign_in_name
+    ON accounts(normalized_sign_in_name);
 
 CREATE UNIQUE INDEX ux_accounts_profile ON accounts(profile_id);
 

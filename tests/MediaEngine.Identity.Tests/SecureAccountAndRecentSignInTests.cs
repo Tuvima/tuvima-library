@@ -126,20 +126,20 @@ public sealed class SecureAccountAndRecentSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task ThisComputerAccount_CanBeMadeWithoutAnEmail_AndStillSignsInOnThisComputer()
+    public async Task ThisComputerAccount_HasASignInName_AndStillSignsInOnThisComputer()
     {
-        var issued = await _service.BootstrapThisComputerAdministratorAsync(null, "Owner", "device", "Browser", "Dashboard");
+        var issued = await _service.BootstrapThisComputerAdministratorAsync("Owner", "Owner", "device", "Browser", "Dashboard");
 
         var account = Assert.Single(await _accounts.GetAllAsync());
-        Assert.Null(account.Email);
-        Assert.Null(account.NormalizedEmail);
+        Assert.Equal("Owner", account.SignInName);
+        Assert.Equal("OWNER", account.NormalizedSignInName);
         Assert.True(account.IsThisComputerOnly);
         Assert.NotNull(await _service.ValidateSessionAsync(issued.PlaintextToken, touch: false, currentIngress: ClientIngress.ThisComputer));
         Assert.NotNull(await _service.SignInThisComputerAccountAsync("device-2", "Other tab", "Dashboard"));
     }
 
     [Fact]
-    public async Task APasswordAdministrator_StillNeedsAnEmail()
+    public async Task APasswordAdministrator_StillNeedsASignInName()
     {
         await Assert.ThrowsAsync<ArgumentException>(() => _service.BootstrapAdministratorAsync(
             " ", Password, "Owner", "device", "Browser", "Dashboard"));
@@ -147,9 +147,9 @@ public sealed class SecureAccountAndRecentSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task AccountWithoutAnEmail_CannotUseEmailSignInOrRecovery()
+    public async Task ABlankOrUnknownName_CannotSignInOrRecover()
     {
-        await _service.BootstrapThisComputerAdministratorAsync(null, "Owner", "device", "Browser", "Dashboard");
+        await _service.BootstrapThisComputerAdministratorAsync("Owner", "Owner", "device", "Browser", "Dashboard");
 
         var password = await _service.AuthenticatePasswordAsync("", Password, "tv", "TV", "Dashboard", ingress: ClientIngress.HomeNetwork);
         Assert.False(password.Succeeded);
@@ -161,69 +161,29 @@ public sealed class SecureAccountAndRecentSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task Secure_AnAccountWithNoEmail_NeedsOne_WhateverSignInIsAdded()
+    public async Task Secure_KeepsTheSignInName_AndThatNameSignsInWhateverTheCaseOrSpacing()
     {
-        var issued = await _service.BootstrapThisComputerAdministratorAsync(null, "Owner", "device", "Browser", "Dashboard");
-        var id = issued.Account.Id;
+        var issued = await _service.BootstrapThisComputerAdministratorAsync("Owner Name", "Owner Name", "device", "Browser", "Dashboard");
 
-        var withPassword = await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.SecureThisComputerAccountAsync(id, Password, hasPasskey: false, "device", "Browser", "Dashboard"));
-        Assert.Equal("Add an email to secure this account.", withPassword.Message);
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.SecureThisComputerAccountAsync(id, null, hasPasskey: true, "device", "Browser", "Dashboard", email: "  "));
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.SecureThisComputerAccountAsync(id, Password, hasPasskey: false, "device", "Browser", "Dashboard", email: "not an email"));
-
-        var account = (await _accounts.GetByIdAsync(id))!;
-        Assert.True(account.IsThisComputerOnly);
-        Assert.Null(account.Email);
-        Assert.Null(await _identities.GetAccountCredentialAsync(id, AccountCredentialKind.Password));
-    }
-
-    [Fact]
-    public async Task Secure_AnAccountWithNoEmail_StoresTheNormalisedEmail_AndThatEmailSignsIn()
-    {
-        var issued = await _service.BootstrapThisComputerAdministratorAsync(null, "Owner", "device", "Browser", "Dashboard");
-
-        await _service.SecureThisComputerAccountAsync(issued.Account.Id, Password, hasPasskey: false, "device", "Browser", "Dashboard", email: " Owner@Example.com ");
+        await _service.SecureThisComputerAccountAsync(issued.Account.Id, Password, hasPasskey: false, "device", "Browser", "Dashboard");
 
         var account = (await _accounts.GetByIdAsync(issued.Account.Id))!;
-        Assert.Equal("Owner@Example.com", account.Email);
-        Assert.Equal("OWNER@EXAMPLE.COM", account.NormalizedEmail);
+        Assert.Equal("Owner Name", account.SignInName);
+        Assert.Equal("OWNER NAME", account.NormalizedSignInName);
         Assert.False(account.IsThisComputerOnly);
-        var signIn = await _service.AuthenticatePasswordAsync("owner@example.com", Password, "tv", "TV", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        var signIn = await _service.AuthenticatePasswordAsync("  owner   NAME ", Password, "tv", "TV", "Dashboard", ingress: ClientIngress.HomeNetwork);
         Assert.True(signIn.Succeeded);
     }
 
     [Fact]
-    public async Task Secure_RefusesAnEmailTheAdministratorAlreadyUses_AndAPasswordThatIsTheEmail()
+    public async Task Secure_RefusesAPasswordThatIsTheSignInName()
     {
-        var issued = await _service.BootstrapThisComputerAdministratorAsync(null, "Owner", "device", "Browser", "Dashboard");
-        var now = DateTimeOffset.UtcNow;
-        var otherId = Guid.NewGuid();
-        var otherProfile = new MediaEngine.Domain.Aggregates.Profile { Id = Guid.NewGuid(), DisplayName = "Other", CreatedAt = now };
-        await _accounts.CreateAccountAsync(
-            new Account { Id = otherId, Email = "taken@example.com", NormalizedEmail = "TAKEN@EXAMPLE.COM", IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now },
-            new TestGrant(otherId, otherProfile.Id, IsDefault: true), newProfile: otherProfile);
+        var issued = await _service.BootstrapThisComputerAdministratorAsync("new.owner.name", "Owner", "device", "Browser", "Dashboard");
 
-        var taken = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _service.SecureThisComputerAccountAsync(issued.Account.Id, Password, hasPasskey: false, "device", "Browser", "Dashboard", email: "TAKEN@example.com"));
-        Assert.Equal("That email is already used.", taken.Message);
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.SecureThisComputerAccountAsync(issued.Account.Id, "new.owner@example.com", hasPasskey: false, "device", "Browser", "Dashboard", email: "new.owner@example.com"));
+            _service.SecureThisComputerAccountAsync(issued.Account.Id, "new.owner.name", hasPasskey: false, "device", "Browser", "Dashboard"));
 
-        Assert.Null((await _accounts.GetByIdAsync(issued.Account.Id))!.Email);
         Assert.True((await _accounts.GetByIdAsync(issued.Account.Id))!.IsThisComputerOnly);
-    }
-
-    [Fact]
-    public async Task Secure_AnAccountThatAlreadyHasAnEmail_KeepsIt()
-    {
-        var issued = await _service.BootstrapThisComputerAdministratorAsync("owner@example.com", "Owner", "device", "Browser", "Dashboard");
-
-        await _service.SecureThisComputerAccountAsync(issued.Account.Id, Password, hasPasskey: false, "device", "Browser", "Dashboard", email: "someone.else@example.com");
-
-        Assert.Equal("owner@example.com", (await _accounts.GetByIdAsync(issued.Account.Id))!.Email);
     }
 
     [Fact]

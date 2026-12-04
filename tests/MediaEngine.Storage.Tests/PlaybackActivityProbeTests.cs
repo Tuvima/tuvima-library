@@ -88,7 +88,7 @@ public sealed class PlaybackActivityProbeTests : IDisposable
         connection.Execute("""
             INSERT INTO profiles(id,display_name,avatar_color,role,created_at)
             VALUES(@profile,'Viewer','#000000','RestrictedProfile',@now);
-            INSERT INTO accounts(id,email,normalized_email,is_enabled,authorization_version,created_at,updated_at,profile_id)
+            INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,is_enabled,authorization_version,created_at,updated_at,profile_id)
             VALUES(@account,@email,@normalized,1,1,@now,@now,@profile);
             INSERT INTO works(id,media_type,work_kind,is_catalog_only,ownership)
             VALUES(@work,'Movies','standalone',0,'Owned');

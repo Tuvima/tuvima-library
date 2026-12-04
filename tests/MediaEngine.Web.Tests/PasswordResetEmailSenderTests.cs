@@ -12,37 +12,6 @@ namespace MediaEngine.Web.Tests;
 public sealed class PasswordResetEmailSenderTests
 {
     [Fact]
-    public async Task UserTriggeredTestEmail_UsesConfiguredSmtpWithoutExternalDelivery()
-    {
-        using var configDirectory = new TempDirectory();
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var conversation = ReceiveOneMessageAsync(listener, timeout.Token);
-        var sender = new PasswordResetEmailSender(Reader(configDirectory, "https://library.example.test", new PasswordResetDeliverySettings
-        {
-            Mode = "Smtp",
-            SmtpHost = "127.0.0.1",
-            SmtpPort = port,
-            FromAddress = "library@example.test",
-            FromName = "Library",
-            UseStartTls = false,
-        }), NullLogger<PasswordResetEmailSender>.Instance);
-
-        var identity = new DashboardIdentityClient(new AccountClientFactory("owner@example.test"));
-        var sent = await DashboardAuthenticationEndpoints.SendCurrentAccountTestEmailAsync(
-            identity, sender, timeout.Token);
-        // The body is quoted-printable, so a long line can be soft-wrapped ("=" at the line end) anywhere.
-        var transcript = (await conversation).Replace("=\n", string.Empty);
-
-        Assert.True(sent);
-        Assert.Contains("RCPT TO:<owner@example.test>", transcript, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Subject: Library email test", transcript, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("No action is required", transcript, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task ResetLinks_UseThePublicAddress()
     {
         using var configDirectory = new TempDirectory();
@@ -147,29 +116,6 @@ public sealed class PasswordResetEmailSenderTests
             {
                 Directory.Delete(Path, recursive: true);
             }
-        }
-    }
-
-    private sealed class AccountClientFactory(string email) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(new AccountHandler(email))
-        {
-            BaseAddress = new Uri("https://engine.example.test"),
-        };
-    }
-
-    private sealed class AccountHandler(string email) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Assert.Equal("/access/self-service", request.RequestUri?.AbsolutePath);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new AccountSelfServiceResponse(
-                    Guid.NewGuid(), email, Guid.NewGuid(), Guid.NewGuid(), [], ["password"],
-                    new AccountSecurityCapabilitiesResponse(
-                        true, false, false, true, true, true, false, []))),
-            });
         }
     }
 

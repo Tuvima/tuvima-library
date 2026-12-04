@@ -446,8 +446,8 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = "mom@example.com",
-            NormalizedEmail = "MOM@EXAMPLE.COM",
+            SignInName = "mom@example.com",
+            NormalizedSignInName = "MOM@EXAMPLE.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = now,

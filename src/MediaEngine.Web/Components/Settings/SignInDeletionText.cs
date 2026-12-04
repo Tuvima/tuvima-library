@@ -11,7 +11,7 @@ internal static class SignInDeletionText
     /// household goes too and the sentence lists its profiles. <paramref name="household"/> is the household the list shows for
     /// the user (the preview only names it when it would be removed).
     /// </summary>
-    public static string Confirmation(string email, string? profileName, string? household, UserDeletionPreviewResponse preview)
+    public static string Confirmation(string signInName, string? profileName, string? household, UserDeletionPreviewResponse preview)
     {
         if (preview.RemovesHousehold)
         {
@@ -24,13 +24,13 @@ internal static class SignInDeletionText
         }
 
         var person = string.IsNullOrWhiteSpace(profileName) ? "Their" : $"{profileName}'s";
-        return $"Delete the sign-in {email}? {person} profile and everything in it stay in {household ?? "their household"}. "
+        return $"Delete the sign-in {signInName}? {person} profile and everything in it stay in {household ?? "their household"}. "
             + "You can attach a new sign-in to it later.";
     }
 
     /// <summary>The line shown after the delete went through.</summary>
-    public static string Done(string email, string? profileName, UserDeletionPreviewResponse? preview) =>
+    public static string Done(string signInName, string? profileName, UserDeletionPreviewResponse? preview) =>
         preview is { RemovesHousehold: true }
-            ? $"The sign-in {email} was deleted, and {preview.HouseholdName ?? "the household"} and its profiles were removed."
-            : $"The sign-in {email} was deleted. {(string.IsNullOrWhiteSpace(profileName) ? "Their" : $"{profileName}'s")} profile was kept.";
+            ? $"The sign-in {signInName} was deleted, and {preview.HouseholdName ?? "the household"} and its profiles were removed."
+            : $"The sign-in {signInName} was deleted. {(string.IsNullOrWhiteSpace(profileName) ? "Their" : $"{profileName}'s")} profile was kept.";
 }

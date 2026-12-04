@@ -66,9 +66,9 @@ public sealed class HouseholdAdministratorTests
             world.AdminOfA, world.ServerAdminAccount.Id, "another long temporary password"));
 
         // Their email is off limits too.
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => mutations.ChangeEmailAsync(
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => mutations.ChangeSignInNameAsync(
             world.AdminOfA, peer.User.Id, "taken.over@example.com"));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => mutations.ChangeEmailAsync(
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => mutations.ChangeSignInNameAsync(
             world.AdminOfA, world.ServerAdminAccount.Id, "taken.over@example.com"));
 
         // Making a user is for a server administrator, so a household administrator cannot sidestep a person's sign-in.
@@ -244,8 +244,8 @@ public sealed class HouseholdAdministratorTests
 
         Assert.Equal(sentence, password.Message);
         Assert.Equal(sentence, invite.Message);
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("AGAIN@EXAMPLE.COM"));
-        Assert.Null(await world.Accounts.GetByNormalizedEmailAsync("AGAIN.TOO@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("AGAIN@EXAMPLE.COM"));
+        Assert.Null(await world.Accounts.GetByNormalizedSignInNameAsync("AGAIN.TOO@EXAMPLE.COM"));
     }
 
     [Fact]
@@ -875,7 +875,7 @@ public sealed class HouseholdAdministratorTests
             new("set a temporary password", (actor, place) =>
                 Mutations.SetTemporaryPasswordAsync(actor, place.OwnSignIn.Id, "another long temporary password")),
             new("reset two-step codes", (actor, place) => Mutations.ResetTwoStepAsync(actor, place.OwnSignIn.Id)),
-            new("change a sign-in's email", (actor, place) => Mutations.ChangeEmailAsync(actor, place.OwnSignIn.Id, $"changed{Next()}@example.com")),
+            new("change a sign-in's name", (actor, place) => Mutations.ChangeSignInNameAsync(actor, place.OwnSignIn.Id, $"changed{Next()}")),
             new("set an ordinary password", (actor, place) =>
                 Mutations.SetTemporaryPasswordAsync(actor, place.OwnSignIn.Id, "another long ordinary password", mustChangePassword: false)),
         ];

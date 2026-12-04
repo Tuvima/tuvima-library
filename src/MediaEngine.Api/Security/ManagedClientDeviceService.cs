@@ -66,7 +66,7 @@ public sealed class ManagedClientDeviceService(
             if (!accountNames.TryGetValue(device.AccountId, out var accountName))
             {
                 var account = await accounts.GetByIdAsync(device.AccountId, ct).ConfigureAwait(false);
-                accountName = account is null ? "Unknown account" : string.IsNullOrWhiteSpace(account.Email) ? "No email" : account.Email;
+                accountName = account is null ? "Unknown account" : account.SignInName;
                 accountNames[device.AccountId] = accountName;
                 accountProfiles[device.AccountId] = account is null
                     ? null

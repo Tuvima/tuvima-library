@@ -17,7 +17,7 @@ public sealed record FriendInviteOptions(
 /// <param name="HiddenLibraryIds">For a new household only: the libraries left out of it. An existing household keeps its own libraries.</param>
 public sealed record FriendInviteRequest(
     string Name,
-    string Email,
+    string SignInName,
     Guid? HouseholdId,
     string? NewHouseholdName,
     IReadOnlyList<Guid> HiddenLibraryIds);
@@ -122,7 +122,7 @@ public sealed class FriendInviteService(
         // Always an invitation (the friend chooses a password themselves), always a new ordinary profile: never an existing profile,
         // never a Kids switch, never a role. The Engine adds nothing else.
         var create = new CreateUserRequest(
-            request.Email.Trim(), "invitation", NewProfile: new NewUserProfileRequest(request.Name.Trim(), household, null, false));
+            string.IsNullOrWhiteSpace(request.SignInName) ? null : request.SignInName.Trim(), "invitation", NewProfile: new NewUserProfileRequest(request.Name.Trim(), household, null, false));
         var created = await confirmed.RunAsync(() => identity.CreateUserResultAsync(create, ct)).ConfigureAwait(false);
         if (!created.Succeeded || created.Value?.Invitation is not { } invitation)
         {

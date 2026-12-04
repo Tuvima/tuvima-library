@@ -150,8 +150,8 @@ public sealed class DashboardMetadataCapabilityTests : IDisposable
             new Account
             {
                 Id = accountId,
-                Email = $"{accountId:N}@example.com",
-                NormalizedEmail = $"{accountId:N}@EXAMPLE.COM",
+                SignInName = $"{accountId:N}@example.com",
+                NormalizedSignInName = $"{accountId:N}@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = _clock.GetUtcNow(),

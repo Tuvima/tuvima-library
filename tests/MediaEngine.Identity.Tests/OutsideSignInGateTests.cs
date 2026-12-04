@@ -393,8 +393,8 @@ public sealed class OutsideSignInGateTests : IDisposable
         var invited = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _now,

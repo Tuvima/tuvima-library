@@ -181,7 +181,7 @@ public sealed record NewUserProfileCommand(
 /// (<paramref name="NewProfile"/>); exactly one of the two. Roles and access are not set here.
 /// </summary>
 public sealed record CreateUserCommand(
-    string? Email,
+    string? SignInName,
     Guid? ProfileId,
     NewUserProfileCommand? NewProfile,
     NewUserSignInMethod Method,
@@ -205,14 +205,14 @@ public interface IAccountAccessMutationService
     /// sign-in; with <paramref name="mustChangePassword"/> off it is an ordinary password.
     /// </summary>
     Task SetTemporaryPasswordAsync(RequestAuthority actor, Guid accountId, string temporaryPassword, bool mustChangePassword = true, CancellationToken ct = default);
-    /// <summary>Changes the email a person signs in with. A server administrator, or the household administrator of the account's household. Audited.</summary>
-    Task<Account> ChangeEmailAsync(RequestAuthority actor, Guid accountId, string email, CancellationToken ct = default);
+    /// <summary>Changes the sign-in name a person signs in with. A server administrator, or the household administrator of the account's household. Audited.</summary>
+    Task<Account> ChangeSignInNameAsync(RequestAuthority actor, Guid accountId, string signInName, CancellationToken ct = default);
     /// <summary>Turns two-step codes off for someone who lost their authenticator app and recovery codes. Audited.</summary>
     Task ResetTwoStepAsync(RequestAuthority actor, Guid accountId, CancellationToken ct = default);
     /// <summary>
     /// Makes a new user (a sign-in), only for a server administrator (or an application trusted with identity.users.write). It
     /// opens an existing profile that has no sign-in yet, or a new profile made with it (a new profile is an ordinary member, Kids
-    /// only when asked). Starting a household for the new profile is refused until every server administrator has an email and a
+    /// only when asked). Starting a household for the new profile is refused until every server administrator has a
     /// password or passkey (D10).
     /// </summary>
     Task<CreatedUser> CreateUserAsync(RequestAuthority actor, CreateUserCommand command, CancellationToken ct = default);

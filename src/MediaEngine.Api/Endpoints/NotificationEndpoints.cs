@@ -74,26 +74,11 @@ public static class NotificationEndpoints
 
         group.MapPost("/channels/{channelId}/test", async (
             string channelId,
-            HttpContext context,
-            [FromServices] IRequestAuthorityResolver authorityResolver,
-            [FromServices] MediaEngine.Domain.Contracts.IAccountRepository accounts,
             [FromServices] NotificationService service,
             CancellationToken ct) =>
-        {
-            var authority = await authorityResolver.ResolveAsync(context, ct).ConfigureAwait(false);
-            var account = authority.AccountId is { } accountId
-                ? await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false)
-                : null;
-            var recipient = new NotificationRecipient(account?.Id ?? Guid.Empty, account?.Email ?? string.Empty);
-            if (channelId == NotificationChannelIds.Email && string.IsNullOrWhiteSpace(recipient.Email))
-            {
-                return Results.Ok(new NotificationTestResponse { Success = false, Message = "Your account has no email address to send the test to." });
-            }
-
-            return Results.Ok(await service.SendTestAsync(channelId, recipient, ct).ConfigureAwait(false));
-        })
+            Results.Ok(await service.SendTestAsync(channelId, ct).ConfigureAwait(false)))
         .WithName("SendNotificationTest")
-        .WithSummary("Sends a test message through one channel to the signed-in administrator. A working test also turns a switched-off channel back on.")
+        .WithSummary("Sends a test message through one channel. A working test also turns a switched-off channel back on.")
         .Produces<NotificationTestResponse>(StatusCodes.Status200OK);
 
         group.MapPost("/channels/{channelId}/enable", async (string channelId, [FromServices] NotificationService service, CancellationToken ct) =>
@@ -122,20 +107,11 @@ public static class NotificationEndpoints
 
         group.MapPost("/mail-server/test", async (
             MailServerRequest request,
-            HttpContext context,
-            [FromServices] IRequestAuthorityResolver authorityResolver,
-            [FromServices] MediaEngine.Domain.Contracts.IAccountRepository accounts,
             [FromServices] MailServerSettingsService mailServer,
             CancellationToken ct) =>
-        {
-            var authority = await authorityResolver.ResolveAsync(context, ct).ConfigureAwait(false);
-            var account = authority.AccountId is { } accountId
-                ? await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false)
-                : null;
-            return Results.Ok(await mailServer.TestAsync(request, account?.Email ?? string.Empty, ct).ConfigureAwait(false));
-        })
+            Results.Ok(await mailServer.TestAsync(request, ct).ConfigureAwait(false)))
         .WithName("TestMailServer")
-        .WithSummary("Sends one test email to the signed-in administrator with the values in the form, without saving them.")
+        .WithSummary("Sends one test email to the form's own from-address with the values in the form, without saving them.")
         .Produces<NotificationTestResponse>(StatusCodes.Status200OK);
 
         group.MapGet("/channel-types", ([FromServices] NotificationChannelService channels) => Results.Ok(channels.GetTypes()))

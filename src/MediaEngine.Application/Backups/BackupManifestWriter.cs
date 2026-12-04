@@ -7,7 +7,7 @@ namespace MediaEngine.Application.Backups;
 internal static class BackupManifestWriter
 {
     /// <summary>The data store epoch this build writes (DatabaseEpoch, which is internal to Storage); a test keeps the two equal.</summary>
-    internal const string DatabaseEpoch = "guid-blob-v13-profile-held-contract";
+    internal const string DatabaseEpoch = "guid-blob-v14-sign-in-name";
 
     public static void Write(ZipArchiveEntry entry, BackupExportContents contents, bool includesKeys = false)
     {

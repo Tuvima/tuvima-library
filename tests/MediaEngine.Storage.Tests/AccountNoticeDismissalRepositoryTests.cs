@@ -80,7 +80,7 @@ public sealed class AccountNoticeDismissalRepositoryTests : IDisposable
         using var conn = _db.CreateConnection();
         conn.Execute(
             "INSERT INTO profiles (id, display_name, avatar_color, role, created_at) VALUES (@profile, 'Person', '#000000', 'StandardUser', @now); " +
-            "INSERT INTO accounts (id, created_at, updated_at, profile_id) VALUES (@id, @now, @now, @profile);",
+            "INSERT INTO accounts (id, sign_in_name, normalized_sign_in_name, created_at, updated_at, profile_id) VALUES (@id, hex(@id), hex(@id), @now, @now, @profile);",
             new { id, profile = Guid.NewGuid(), now = DateTimeOffset.UtcNow.ToString("O") });
         return id;
     }

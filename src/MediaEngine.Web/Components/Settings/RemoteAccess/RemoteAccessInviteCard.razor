@@ -17,9 +17,6 @@
             {
                 <div data-invite-result>
                     <InvitationShare Code="@_code" ExpiresAt="@_expires" PublicAddress="@_options.AwayAddress" />
-                    <div class="ra-invite__buttons">
-                        <a class="ra-invite__mail" href="@MailAddress" data-remote-action="invite-email">@L["RemoteAccessInvite_SendByEmail"]</a>
-                    </div>
                 </div>
                 <RemoteAccessRow Key="invite-household" Title="@L["RemoteAccessInvite_Household"].Value" Detail="@_summaryHousehold" />
                 <RemoteAccessRow Key="invite-libraries" Title="@L["RemoteAccessInvite_Libraries"].Value" Detail="@_summaryLibraries" />
@@ -38,7 +35,7 @@
             {
                 <div class="ra-invite__form" data-invite-form>
                     <AppTextField @bind-Value="_name" Label="@L["RemoteAccessInvite_Name"].Value" data-invite-field="name" />
-                    <AppTextField @bind-Value="_email" Label="@L["RemoteAccessInvite_Email"].Value" HelpText="@L["RemoteAccessInvite_EmailHelp"].Value" data-invite-field="email" />
+                    <AppTextField @bind-Value="_signInName" Label="@L["RemoteAccessInvite_SignInName"].Value" HelpText="@L["RemoteAccessInvite_SignInNameHelp"].Value" data-invite-field="sign-in-name" />
                     <AppSelect Native="true" Value="@_household" ValueChanged="@(value => SetHousehold(value))" aria-label="@L["Common_Household"].Value">
                         @foreach (var household in _options.Households)
                         {
@@ -98,7 +95,7 @@
     private bool _open;
     private bool _saving;
     private string _name = string.Empty;
-    private string _email = string.Empty;
+    private string _signInName = string.Empty;
     private string _household = NewHousehold;
     private string _newHouseholdName = "Friends";
     private readonly HashSet<Guid> _hidden = [];
@@ -109,11 +106,8 @@
     private string _summaryHousehold = string.Empty;
     private string _summaryLibraries = string.Empty;
 
-    private bool CanCreate => !string.IsNullOrWhiteSpace(_name) && !string.IsNullOrWhiteSpace(_email) && _options.AwayAddress is not null
+    private bool CanCreate => !string.IsNullOrWhiteSpace(_name) && _options.AwayAddress is not null
         && (_household == NewHousehold ? !string.IsNullOrWhiteSpace(_newHouseholdName) && !_options.LibrariesUnavailable : Guid.TryParse(_household, out _));
-
-    private string MailAddress =>
-        $"mailto:{Uri.EscapeDataString(_email.Trim())}?subject={Uri.EscapeDataString(L["RemoteAccessInvite_MailSubject"].Value)}&body={Uri.EscapeDataString(string.Format(L["RemoteAccessInvite_MailBody"].Value, _link))}";
 
     // The same grouping and order as the household's own library picker: libraries under their area, the Vault never listed.
     private IReadOnlyList<AreaGroup> Areas => AccessAreas.All
@@ -150,7 +144,7 @@
         _link = null;
         _code = null;
         _name = string.Empty;
-        _email = string.Empty;
+        _signInName = string.Empty;
         _open = true;
     }
 
@@ -200,7 +194,7 @@
         {
             var existing = _household != NewHousehold && Guid.TryParse(_household, out var id) ? id : (Guid?)null;
             var result = await Invites.CreateAsync(new FriendInviteRequest(
-                _name, _email, existing, existing is null ? _newHouseholdName : null, existing is null ? _hidden.Order().ToList() : []));
+                _name, _signInName, existing, existing is null ? _newHouseholdName : null, existing is null ? _hidden.Order().ToList() : []));
             if (!result.Succeeded || result.Link is null)
             {
                 _error = result.Message ?? L["RemoteAccessInvite_Failed"].Value;

@@ -94,9 +94,9 @@ public sealed record SetTemporaryPasswordRequest(
     [property: JsonPropertyName("temporary_password")] string TemporaryPassword,
     [property: JsonPropertyName("must_change_password")] bool MustChangePassword = true);
 
-/// <summary>An administrator changes the email a person signs in with.</summary>
-public sealed record ChangeAccountEmailRequest(
-    [property: JsonPropertyName("email")] string Email);
+/// <summary>An administrator changes the sign-in name a person signs in with.</summary>
+public sealed record ChangeAccountSignInNameRequest(
+    [property: JsonPropertyName("sign_in_name")] string SignInName);
 
 public sealed record GrantAdminUnlockRequest(
     [property: JsonPropertyName("pin")] string Pin);
@@ -108,7 +108,7 @@ public sealed record GrantAdminUnlockResponse(
 
 public sealed record AccountSelfServiceResponse(
     [property: JsonPropertyName("account_id")] Guid AccountId,
-    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("sign_in_name")] string? SignInName,
     [property: JsonPropertyName("active_profile_id")] Guid ActiveProfileId,
     [property: JsonPropertyName("default_profile_id")] Guid DefaultProfileId,
     [property: JsonPropertyName("profiles")] IReadOnlyList<AccountProfileGrantDto> Profiles,
@@ -143,13 +143,12 @@ public sealed record AccountExternalProviderResponse(
     [property: JsonPropertyName("display_name")] string DisplayName);
 
 /// <summary>
-/// One person's signed-in sessions as the Devices page shows them to an administrator. <c>account_label</c> is the email,
-/// or the person's name when the sign-in has no email; <c>profile_display_name</c> is the person the user opens.
+/// One person's signed-in sessions as the Devices page shows them to an administrator. <c>account_label</c> is the sign-in name; <c>profile_display_name</c> is the person the user opens.
 /// </summary>
 public sealed record ManagedAccountSessionsResponse(
     [property: JsonPropertyName("account_id")] Guid AccountId,
     [property: JsonPropertyName("account_label")] string AccountLabel,
-    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("sign_in_name")] string? SignInName,
     [property: JsonPropertyName("household_id")] Guid? HouseholdId,
     [property: JsonPropertyName("profile_display_name")] string? ProfileDisplayName,
     [property: JsonPropertyName("sessions")] IReadOnlyList<DeviceSessionResponse> Sessions);

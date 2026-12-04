@@ -80,14 +80,14 @@ public static class TuvimaAdminApplication
         if (options.Command == AdminCommand.ResetTwoStep)
         {
             return await new ResetTwoStepCommand(authorizer, identity, console)
-                .ExecuteAsync(options.Email, ct).ConfigureAwait(false);
+                .ExecuteAsync(options.SignInName, ct).ConfigureAwait(false);
         }
 
         var command = new ResetAdministratorPasswordCommand(
             authorizer,
             identity,
             console);
-        return await command.ExecuteAsync(options.Email, ct).ConfigureAwait(false);
+        return await command.ExecuteAsync(options.SignInName, ct).ConfigureAwait(false);
     }
 
     private static void WriteHelp(IAdminConsole console)
@@ -95,8 +95,8 @@ public static class TuvimaAdminApplication
         console.WriteLine("Library host administration");
         console.WriteLine(string.Empty);
         console.WriteLine("Usage:");
-        console.WriteLine("  tuvima-admin auth reset-password [--email <address>] [--config-dir <path>]");
-        console.WriteLine("  tuvima-admin auth reset-two-step [--email <address>] [--config-dir <path>]");
+        console.WriteLine("  tuvima-admin auth reset-password [--name <sign-in name>] [--config-dir <path>]");
+        console.WriteLine("  tuvima-admin auth reset-two-step [--name <sign-in name>] [--config-dir <path>]");
         console.WriteLine("  tuvima-admin setup code [--config-dir <path>]");
         console.WriteLine(string.Empty);
         console.WriteLine("The command requires elevated host privileges and prompts securely for the new password.");
@@ -118,7 +118,7 @@ public static class TuvimaAdminApplication
 
     internal sealed record AdminCommandOptions(
         bool ShowHelp,
-        string? Email,
+        string? SignInName,
         string? ConfigDirectory,
         AdminCommand Command = AdminCommand.ResetPassword)
     {
@@ -156,13 +156,13 @@ public static class TuvimaAdminApplication
                 return false;
             }
 
-            string? email = null;
+            string? signInName = null;
             string? configDirectory = null;
             for (var index = 2; index < args.Count; index++)
             {
                 if (args[index] is "--help" or "-h")
                 {
-                    options = new(true, email, configDirectory, command);
+                    options = new(true, signInName, configDirectory, command);
                     return true;
                 }
 
@@ -173,9 +173,9 @@ public static class TuvimaAdminApplication
                 }
 
                 var value = args[++index];
-                if (args[index - 1].Equals("--email", StringComparison.OrdinalIgnoreCase))
+                if (args[index - 1].Equals("--name", StringComparison.OrdinalIgnoreCase))
                 {
-                    email = value;
+                    signInName = value;
                 }
                 else if (args[index - 1].Equals("--config-dir", StringComparison.OrdinalIgnoreCase))
                 {
@@ -188,13 +188,13 @@ public static class TuvimaAdminApplication
                 }
             }
 
-            if (command == AdminCommand.SetupCode && email is not null)
+            if (command == AdminCommand.SetupCode && signInName is not null)
             {
-                error = "'setup code' does not take --email.";
+                error = "'setup code' does not take --name.";
                 return false;
             }
 
-            options = new(false, email, configDirectory, command);
+            options = new(false, signInName, configDirectory, command);
             return true;
         }
     }
