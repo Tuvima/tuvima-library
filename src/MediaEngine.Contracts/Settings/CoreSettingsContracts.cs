@@ -17,24 +17,10 @@ public sealed class AuthSettingsDto
     [JsonPropertyName("public_address")] public string PublicAddress { get; init; } = string.Empty;
     [JsonPropertyName("canonical_origin_ready")] public bool CanonicalOriginReady { get; init; }
     [JsonPropertyName("passkey_ready")] public bool PasskeyReady { get; init; }
-    [JsonPropertyName("recovery_delivery_ready")] public bool RecoveryDeliveryReady { get; init; }
     [JsonPropertyName("restart_required")] public bool RestartRequired { get; init; }
 
     [JsonPropertyName("external_providers")]
     public List<ExternalAuthProviderDto> ExternalProviders { get; init; } = [];
-
-    [JsonPropertyName("password_reset")]
-    public PasswordResetDeliveryDto PasswordReset { get; init; } = new();
-}
-
-public sealed class PasswordResetDeliveryDto
-{
-    [JsonPropertyName("mode")] public string Mode { get; init; } = "Disabled";
-    [JsonPropertyName("smtp_host")] public string SmtpHost { get; init; } = string.Empty;
-    [JsonPropertyName("smtp_port")] public int SmtpPort { get; init; }
-    [JsonPropertyName("from_address")] public string FromAddress { get; init; } = string.Empty;
-    [JsonPropertyName("configured")] public bool Configured { get; init; }
-    [JsonPropertyName("ready")] public bool Ready { get; init; }
 }
 
 public sealed class ExternalAuthProviderDto

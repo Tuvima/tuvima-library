@@ -53,7 +53,7 @@ public sealed class HouseholdManagementService(
     {
         await RequireServerWriteAsync(actor, ct).ConfigureAwait(false);
         var normalized = NormalizeName(name);
-        // D10: a second household is added only once every server administrator has an email and a password (or passkey).
+        // D10: a second household is added only once every server administrator has a password (or passkey).
         if (!await accounts.AreServerAdministratorsSecuredAsync(ct).ConfigureAwait(false))
         {
             throw new SecureAdministratorsFirstException();

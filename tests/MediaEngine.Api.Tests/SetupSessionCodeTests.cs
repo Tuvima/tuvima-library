@@ -213,8 +213,8 @@ public sealed class SetupSessionCodeTests : IDisposable
     private sealed class NoAdministratorIdentity(bool administratorConfigured = false) : IFirstPartyIdentityService
     {
         public Task<bool> IsAdministratorConfiguredAsync(CancellationToken ct = default) => Task.FromResult(administratorConfigured);
-        public Task<SessionIssueResult> BootstrapAdministratorAsync(string email, string password, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null, string ingress = ClientIngress.HomeNetwork) => throw new NotSupportedException();
-        public Task<SessionIssueResult> BootstrapThisComputerAdministratorAsync(string? email, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null) => throw new NotSupportedException();
+        public Task<SessionIssueResult> BootstrapAdministratorAsync(string signInName, string password, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null, string ingress = ClientIngress.HomeNetwork) => throw new NotSupportedException();
+        public Task<SessionIssueResult> BootstrapThisComputerAdministratorAsync(string signInName, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null) => throw new NotSupportedException();
         public Task<SessionIssueResult?> SignInThisComputerAccountAsync(string deviceId, string deviceName, string client, string? clientIngress = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<string?> GetThisComputerAccountNameAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<AuthenticationAttemptResult> AuthenticatePasswordAsync(string email, string password, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.HomeNetwork) => throw new NotSupportedException();
@@ -230,11 +230,9 @@ public sealed class SetupSessionCodeTests : IDisposable
         public Task<int> RevokeOtherSessionsAsync(Guid accountId, Guid currentSessionId, string reason, CancellationToken ct = default) => throw new NotSupportedException();
         public Task ChangePasswordAsync(Guid accountId, string newPassword, Guid? currentSessionId = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<string>> ResetPasswordWithRecoveryCodeAsync(string email, string recoveryCode, string newPassword, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<string?> BeginPasswordResetAsync(string email, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task ResetPasswordWithTokenAsync(string token, string newPassword, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(Guid accountId, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task ValidateSecureThisComputerAccountAsync(Guid accountId, string? password, CancellationToken ct = default, string? email = null) => throw new NotSupportedException();
-        public Task<SessionIssueResult> SecureThisComputerAccountAsync(Guid accountId, string? password, bool hasPasskey, string deviceId, string deviceName, string client, CancellationToken ct = default, string? email = null) => throw new NotSupportedException();
+        public Task ValidateSecureThisComputerAccountAsync(Guid accountId, string? password, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<SessionIssueResult> SecureThisComputerAccountAsync(Guid accountId, string? password, bool hasPasskey, string deviceId, string deviceName, string client, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> IsRecentlyAuthenticatedAsync(Guid sessionId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> ConfirmWithPasswordAsync(Guid accountId, Guid sessionId, string password, CancellationToken ct = default, string? twoStepCode = null) => throw new NotSupportedException();
         public Task<bool> IsTwoStepEnabledAsync(Guid accountId, CancellationToken ct = default) => throw new NotSupportedException();

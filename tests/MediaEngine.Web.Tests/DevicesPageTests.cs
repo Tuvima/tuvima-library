@@ -291,7 +291,7 @@ public sealed class DevicesPageTests : AsyncBunitContext
         Assert.Contains("owner@example.test", owner.TextContent, StringComparison.Ordinal);
         Assert.Equal(2, owner.QuerySelectorAll("[data-session-row]").Length);
         Assert.Single(owner.QuerySelectorAll("[data-session-tag='this-device']"));
-        Assert.Contains("No email", cut.Find($"[data-session-person='{_handler.MaryAccount}']").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Mary", cut.Find($"[data-session-person='{_handler.MaryAccount}']").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]

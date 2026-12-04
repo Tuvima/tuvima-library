@@ -49,7 +49,7 @@ public sealed class PeopleBackupRoundTripTests : IDisposable
             // Every user signs in to their own profile, with the same password.
             Assert.Equal(profile, await accounts.GetDefaultProfileIdAsync(user));
             using var connection = fresh.CreateConnection();
-            Assert.Equal(email, connection.ExecuteScalar<string>("SELECT email FROM accounts WHERE id = @user", new { user = GuidSql.ToBlob(user) }));
+            Assert.Equal(email, connection.ExecuteScalar<string>("SELECT sign_in_name FROM accounts WHERE id = @user", new { user = GuidSql.ToBlob(user) }));
             Assert.Equal("HASH-" + email, connection.ExecuteScalar<string>("SELECT secret_hash FROM account_credentials WHERE account_id = @user", new { user = GuidSql.ToBlob(user) }));
         }
 
@@ -235,7 +235,7 @@ public sealed class PeopleBackupRoundTripTests : IDisposable
         private static void AddUser(Microsoft.Data.Sqlite.SqliteConnection c, Guid id, Guid profile, string email)
         {
             c.Execute(
-                "INSERT INTO accounts(id,email,normalized_email,created_at,updated_at,profile_id) VALUES(@id,@email,@normalized,@now,@now,@profile)",
+                "INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,created_at,updated_at,profile_id) VALUES(@id,@email,@normalized,@now,@now,@profile)",
                 new { id = GuidSql.ToBlob(id), email, normalized = email.ToUpperInvariant(), now = Stamp, profile = GuidSql.ToBlob(profile) });
             c.Execute(
                 """

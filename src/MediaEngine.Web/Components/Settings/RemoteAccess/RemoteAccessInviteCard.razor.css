@@ -39,25 +39,13 @@
     margin-top: var(--tl-space-2, 8px);
 }
 
-.ra-invite__mail {
-    display: inline-flex;
-    min-height: var(--tl-tap-target-min, 44px);
-    align-items: center;
-    padding: 0 18px;
-    border: 1px solid var(--tl-border-default);
-    border-radius: 3px;
-    color: var(--tl-text-primary);
-    text-decoration: none;
-}
-
 @media (max-width: 600px) {
     .ra-invite__buttons {
         flex-direction: column;
         align-items: stretch;
     }
 
-    .ra-invite__buttons .app-button,
-    .ra-invite__mail {
+    .ra-invite__buttons .app-button {
         width: 100%;
         justify-content: center;
     }

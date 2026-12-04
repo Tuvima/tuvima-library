@@ -11,7 +11,7 @@ namespace MediaEngine.Domain.Contracts;
 /// </summary>
 public sealed record UserRemovalPlan(
     Guid UserId,
-    string? Email,
+    string? SignInName,
     Guid? ProfileId,
     string? ProfileName,
     Guid? HouseholdId,

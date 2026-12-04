@@ -340,15 +340,6 @@ public sealed partial class DashboardIdentityClient(
         return result?.RecoveryCodes;
     }
 
-    public async Task<string?> BeginPasswordResetAsync(BeginPasswordResetRequest request, CancellationToken ct = default)
-    {
-        using var response = await Client.PostAsJsonAsync("/auth/password/reset/begin", request, ct).ConfigureAwait(false);
-        return response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<BeginPasswordResetResponse>(cancellationToken: ct).ConfigureAwait(false))?.Token : null;
-    }
-
-    public async Task<bool> CompletePasswordResetAsync(ResetPasswordTokenRequest request, CancellationToken ct = default) =>
-        (await Client.PostAsJsonAsync("/auth/password/reset/complete", request, ct).ConfigureAwait(false)).IsSuccessStatusCode;
-
     public async Task<AccountSelfServiceResponse?> GetAccountAsync(CancellationToken ct = default) =>
         await GetAsync<AccountSelfServiceResponse>(SelfServicePath(), ct).ConfigureAwait(false);
 
@@ -735,7 +726,7 @@ public sealed partial class DashboardIdentityClient(
         return await ReadSessionAttemptAsync(response, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Sign in with email and password; keeps the Engine's reason so an expired temporary password can be explained.</summary>
+    /// <summary>Sign in with a sign-in name and password; keeps the Engine's reason so an expired temporary password can be explained.</summary>
     public async Task<DashboardSessionAttempt> LoginDetailedAsync(LocalLoginRequest request, CancellationToken ct = default)
     {
         using var response = await Client.PostAsJsonAsync("/auth/login", request, ct).ConfigureAwait(false);
@@ -882,8 +873,8 @@ public sealed partial class DashboardIdentityClient(
     public Task<DashboardAccessMutationResult> UnlinkExternalLoginResultAsync(Guid id, CancellationToken ct = default) =>
         SendMutationAsync(HttpMethod.Delete, $"/access/self-service/external-logins/{id:D}", ct);
 
-    public Task<PasskeyOptionsResponse?> GetPasskeyLoginOptionsAsync(string? email, string clientIngress, bool isHttps, CancellationToken ct = default) =>
-        SendPasskeyAsync<BeginPasskeyLoginRequest, PasskeyOptionsResponse>("/auth/passkeys/login/options", new(email, clientIngress, isHttps), ct);
+    public Task<PasskeyOptionsResponse?> GetPasskeyLoginOptionsAsync(string? signInName, string clientIngress, bool isHttps, CancellationToken ct = default) =>
+        SendPasskeyAsync<BeginPasskeyLoginRequest, PasskeyOptionsResponse>("/auth/passkeys/login/options", new(signInName, clientIngress, isHttps), ct);
     public Task<AuthSessionResponse?> CompletePasskeyLoginAsync(CompletePasskeyLoginRequest body, CancellationToken ct = default) =>
         SendPasskeyAsync<CompletePasskeyLoginRequest, AuthSessionResponse>("/auth/passkeys/login/complete", body, ct);
     public async Task<PasskeyOptionsResponse?> GetPasskeyRegistrationOptionsAsync(CancellationToken ct = default) =>

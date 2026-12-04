@@ -116,7 +116,7 @@ public static class DashboardAuthenticationEndpoints
                     null)
                 : await identity.LoginDetailedAsync(new LocalLoginRequest
                 {
-                    Email = form["email"].ToString(),
+                    SignInName = form["signInName"].ToString(),
                     Password = form["password"].ToString(),
                     DeviceId = deviceId,
                     DeviceName = deviceName,
@@ -139,10 +139,10 @@ public static class DashboardAuthenticationEndpoints
                 // Only one reason is worth saying out loud: a temporary password that has run out (said by the
                 // Engine only after the password itself was right). Every other failure stays generic.
                 var failure = continueOnThisComputer
-                    ? "This computer can't continue without a password right now. Sign in with your email and password instead."
+                    ? "This computer can't continue without a password right now. Sign in with your name and password instead."
                     : attempt.Detail == TemporaryPasswords.ExpiredMessage
                         ? TemporaryPasswords.ExpiredMessage
-                        : "Sign in failed. Check your credentials and try again.";
+                        : "That name or password isn't right.";
                 return Results.Content(LoginFailurePage(failure), "text/html", Encoding.UTF8, StatusCodes.Status401Unauthorized);
             }
 
@@ -226,7 +226,7 @@ public static class DashboardAuthenticationEndpoints
             return await FinishSignInAsync(context, issued, returnUrl).ConfigureAwait(false);
         }).AllowAnonymous();
 
-        app.MapGet("/auth/recover", (HttpContext context, PasswordResetEmailSender emailSender, IAntiforgery antiforgery) =>
+        app.MapGet("/auth/recover", (HttpContext context, IAntiforgery antiforgery) =>
         {
             if (context.User.Identity?.IsAuthenticated == true)
             {
@@ -235,13 +235,12 @@ public static class DashboardAuthenticationEndpoints
 
             var token = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
             return Results.Content(
-                PasswordRecoveryPage(token, emailSender.IsConfigured),
+                PasswordRecoveryPage(token),
                 "text/html",
                 Encoding.UTF8);
         }).AllowAnonymous();
 
-        app.MapPost("/auth/recover", async (HttpContext context, DashboardIdentityClient identity,
-            DashboardConfigurationReader configuration, PasswordResetEmailSender emailSender, IAntiforgery antiforgery) =>
+        app.MapPost("/auth/recover", async (HttpContext context, DashboardIdentityClient identity, IAntiforgery antiforgery) =>
         {
             if (RejectIfTooManyAttempts(context) is { } limited)
             {
@@ -252,26 +251,11 @@ public static class DashboardAuthenticationEndpoints
             var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
             var action = form["action"].ToString();
 
-            if (action.Equals("email-reset", StringComparison.OrdinalIgnoreCase))
-            {
-                var email = form["email"].ToString();
-                var resetToken = await identity.BeginPasswordResetAsync(new BeginPasswordResetRequest(
-                    email,
-                    context.ClientIngress(),
-                    context.Request.IsHttps), context.RequestAborted).ConfigureAwait(false);
-                if (resetToken is not null)
-                {
-                    await emailSender.SendAsync(email, resetToken, context.RequestAborted).ConfigureAwait(false);
-                }
-
-                return Results.Content(Shell("<h1>Check your email</h1><p>If that address belongs to an eligible account, a password reset link has been sent. The link expires in 30 minutes.</p><p><a href=\"/auth/login\">Return to sign in</a></p>"), "text/html", Encoding.UTF8);
-            }
-
             if (action.Equals("recover", StringComparison.OrdinalIgnoreCase))
             {
                 var codes = await identity.RecoverAsync(new RecoverPasswordRequest
                 {
-                    Email = form["email"].ToString(),
+                    SignInName = form["signInName"].ToString(),
                     RecoveryCode = form["recoveryCode"].ToString(),
                     NewPassword = form["newPassword"].ToString(),
                     OriginalClientIngress = context.ClientIngress(),
@@ -280,7 +264,7 @@ public static class DashboardAuthenticationEndpoints
                 if (codes is null)
                 {
                     return Results.Content(
-                        PasswordRecoveryFailurePage("Recovery failed. Check the email, code, and new password."),
+                        PasswordRecoveryFailurePage("Recovery failed. Check the sign-in name, code, and new password."),
                         "text/html",
                         Encoding.UTF8,
                         StatusCodes.Status400BadRequest);
@@ -294,32 +278,6 @@ public static class DashboardAuthenticationEndpoints
             }
 
             return Results.Redirect("/auth/recover");
-        }).AllowAnonymous();
-
-        app.MapGet("/auth/reset", (HttpContext context, IAntiforgery antiforgery, string? token) =>
-        {
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                return Results.Redirect("/auth/login");
-            }
-
-            var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
-            return Results.Content(Shell($"<h1>Choose a new password</h1><form method=\"post\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(anti)}\"><input type=\"hidden\" name=\"token\" value=\"{H(token)}\"><label>New password<input type=\"password\" name=\"newPassword\" minlength=\"12\" autocomplete=\"new-password\" required><small>Use at least 12 characters, and avoid common passwords or your email address.</small></label><button>Reset password</button></form>"), "text/html", Encoding.UTF8);
-        }).AllowAnonymous();
-
-        app.MapPost("/auth/reset", async (HttpContext context, DashboardConfigurationReader configuration,
-            DashboardIdentityClient identity, IAntiforgery antiforgery) =>
-        {
-            if (RejectIfTooManyAttempts(context) is { } limited)
-            {
-                return limited;
-            }
-
-            await antiforgery.ValidateRequestAsync(context).ConfigureAwait(false); var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
-            var ok = await identity.CompletePasswordResetAsync(new ResetPasswordTokenRequest(
-                form["token"].ToString(), form["newPassword"].ToString(),
-                context.ClientIngress(), context.Request.IsHttps), context.RequestAborted).ConfigureAwait(false);
-            return Results.Content(ok ? Shell("<h1>Password changed</h1><p><a class=\"button\" href=\"/auth/login\">Sign in</a></p>") : LoginFailurePage("That reset link is invalid or expired."), "text/html", Encoding.UTF8, ok ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest);
         }).AllowAnonymous();
 
         app.MapGet("/auth/invite", async (HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration, string? code) =>
@@ -348,7 +306,7 @@ public static class DashboardAuthenticationEndpoints
             var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
             // The page is served from the address the friend was given, so that address is the one the app is told to use.
             var handoff = InviteAppHandoff.Render($"{context.Request.Scheme}://{context.Request.Host}", code.Trim(), context.Request.Headers.UserAgent.ToString(), configuration.LoadAppStoreLinks());
-            return Results.Content(Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.Email, null)), "text/html", Encoding.UTF8);
+            return Results.Content(Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.SignInName, null)), "text/html", Encoding.UTF8);
         }).AllowAnonymous();
         app.MapPost("/auth/invite", async (HttpContext context, DashboardConfigurationReader configuration,
             DashboardIdentityClient identity, IAntiforgery antiforgery) =>
@@ -374,7 +332,7 @@ public static class DashboardAuthenticationEndpoints
                 {
                     // The code is still good; only the password was refused. Say why and let them try again.
                     var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
-                    return Results.Content(Shell(InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.Email, attempt.Detail)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
+                    return Results.Content(Shell(InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.SignInName, attempt.Detail)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
                 }
 
                 return Results.Content(LoginFailurePage(InvalidInvitationMessage), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
@@ -448,7 +406,7 @@ public static class DashboardAuthenticationEndpoints
                 return Results.BadRequest();
             }
 
-            return await identity.GetPasskeyLoginOptionsAsync(request.Email, context.ClientIngress(), context.Request.IsHttps, ct).ConfigureAwait(false) is { } result ? Results.Ok(result) : Results.BadRequest();
+            return await identity.GetPasskeyLoginOptionsAsync(request.SignInName, context.ClientIngress(), context.Request.IsHttps, ct).ConfigureAwait(false) is { } result ? Results.Ok(result) : Results.BadRequest();
         }).AllowAnonymous();
 
         app.MapPost("/auth/passkeys/login/complete", async (CompletePasskeyLoginRequest request, HttpContext context,
@@ -517,7 +475,6 @@ public static class DashboardAuthenticationEndpoints
 
             var result = await identity.SecureAccountAsync(new SecureAccountRequest
             {
-                Email = form["email"].ToString(),
                 Password = password,
                 DeviceId = EnsureDeviceCookie(context),
                 DeviceName = SanitizeDeviceName(context.Request.Headers.UserAgent.ToString()),
@@ -529,9 +486,9 @@ public static class DashboardAuthenticationEndpoints
                     SecureAccountFailurePage(result.Failure switch
                     {
                         DashboardAccessMutationFailure.Validation =>
-                            "Check the email address, and use at least 12 characters for the password, avoiding common passwords or your email address.",
+                            "Use at least 12 characters for the password, avoiding common passwords or your sign-in name.",
                         DashboardAccessMutationFailure.Conflict =>
-                            "That email is already used, or this account is already secured. Nothing has changed.",
+                            "This account is already secured. Nothing has changed.",
                         _ => "Your account could not be secured. Nothing has changed. Try again.",
                     }),
                     "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
@@ -554,17 +511,11 @@ public static class DashboardAuthenticationEndpoints
                 "text/html", Encoding.UTF8);
         });
 
-        app.MapPost("/account/security", async (HttpContext context, DashboardIdentityClient identity, PasswordResetEmailSender emailSender, IAntiforgery antiforgery) =>
+        app.MapPost("/account/security", async (HttpContext context, DashboardIdentityClient identity, IAntiforgery antiforgery) =>
         {
             await antiforgery.ValidateRequestAsync(context).ConfigureAwait(false);
             var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
             var action = form["action"].ToString();
-            if (action == "test-email")
-            {
-                var sent = await SendCurrentAccountTestEmailAsync(
-                    identity, emailSender, context.RequestAborted).ConfigureAwait(false);
-                return Results.Redirect($"/settings/security?emailTest={(sent ? "sent" : "failed")}");
-            }
             if (action == "recovery-codes")
             {
                 var codes = await identity.RegenerateRecoveryCodesAsync(context.RequestAborted).ConfigureAwait(false);
@@ -667,12 +618,12 @@ public static class DashboardAuthenticationEndpoints
                 $"<p><a class=\"button\" href=\"/auth/external/{Uri.EscapeDataString(provider.Id)}?returnUrl={Uri.EscapeDataString(returnUrl)}\">Continue with {H(provider.DisplayName)}</a></p>"));
         var passkeyScript = $$$"""
               <script>
-              document.getElementById('passkey-login').addEventListener('click',async()=>{const message=document.getElementById('passkey-message');try{if(!window.PublicKeyCredential||!PublicKeyCredential.parseRequestOptionsFromJSON)throw new Error('This browser does not support passkeys.');const start=await fetch('/auth/passkeys/login/options',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:(document.getElementById('signin-email')?.value)||null})});if(start.status===429)throw new Error('Too many attempts. Try again in a minute.');if(!start.ok)throw new Error('Passkey sign-in is unavailable.');const data=await start.json();const credential=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(JSON.parse(data.options_json))});const finish=await fetch('/auth/passkeys/login/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential_json:JSON.stringify(credential.toJSON()),state:data.state,device_id:{{{JsonSerializer.Serialize(deviceId)}}},device_name:navigator.userAgent})});if(finish.status===429)throw new Error('Too many attempts. Try again in a minute.');if(!finish.ok)throw new Error('Passkey sign-in failed.');const signedIn=await finish.json();const next={{{JsonSerializer.Serialize(returnUrl)}}};location.href=signedIn.choose_profile?'/who'+(next==='/'?'':'?returnUrl='+encodeURIComponent(next)):next;}catch(error){message.textContent=error.message;}});
+              document.getElementById('passkey-login').addEventListener('click',async()=>{const message=document.getElementById('passkey-message');try{if(!window.PublicKeyCredential||!PublicKeyCredential.parseRequestOptionsFromJSON)throw new Error('This browser does not support passkeys.');const start=await fetch('/auth/passkeys/login/options',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sign_in_name:(document.getElementById('signin-name')?.value)||null})});if(start.status===429)throw new Error('Too many attempts. Try again in a minute.');if(!start.ok)throw new Error('Passkey sign-in is unavailable.');const data=await start.json();const credential=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(JSON.parse(data.options_json))});const finish=await fetch('/auth/passkeys/login/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential_json:JSON.stringify(credential.toJSON()),state:data.state,device_id:{{{JsonSerializer.Serialize(deviceId)}}},device_name:navigator.userAgent})});if(finish.status===429)throw new Error('Too many attempts. Try again in a minute.');if(!finish.ok)throw new Error('Passkey sign-in failed.');const signedIn=await finish.json();const next={{{JsonSerializer.Serialize(returnUrl)}}};location.href=signedIn.choose_profile?'/who'+(next==='/'?'':'?returnUrl='+encodeURIComponent(next)):next;}catch(error){message.textContent=error.message;}});
               </script>
               """;
         var passwordForm = $"""
               <form method="post"><input type="hidden" name="__RequestVerificationToken" value="{H(token)}"><input type="hidden" name="action" value="login"><input type="hidden" name="returnUrl" value="{H(returnUrl)}">
-              <label>Email<input id="signin-email" type="email" name="email" autocomplete="username" required autofocus></label>
+              <label>Sign-in name<input id="signin-name" type="text" name="signInName" autocomplete="username" maxlength="64" required autofocus></label>
               <label>Password<input type="password" name="password" autocomplete="current-password" required></label><button>Sign in</button></form>
               <p><a href="/auth/recover">Forgot your password?</a></p>
               """;
@@ -684,7 +635,7 @@ public static class DashboardAuthenticationEndpoints
               <p class="supporting">On your home network. Add a password to use Library away from home.</p>
               {(continueAutomatically ? ContinueAutomaticallyScript : string.Empty)}
               """;
-        // Nothing to type when the only account has no password: the email and password form (and the note that it is
+        // Nothing to type when the only account has no password: the name and password form (and the note that it is
         // unavailable) are left out, so the person sees just the way back in.
         var passwordSection = methods.Password
             ? passwordForm
@@ -813,22 +764,17 @@ public static class DashboardAuthenticationEndpoints
             <p><a href="/auth/login">Start over</a></p>
             """);
 
-    private static string PasswordRecoveryPage(string token, bool emailResetEnabled)
+    private static string PasswordRecoveryPage(string token)
     {
-        var emailReset = emailResetEnabled
-            ? $"<h2>Email reset link</h2><p class=\"supporting\">We will send a time-limited reset link if the address belongs to an eligible account.</p><form method=\"post\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(token)}\"><input type=\"hidden\" name=\"action\" value=\"email-reset\"><label>Email<input type=\"email\" name=\"email\" autocomplete=\"username\" required autofocus></label><button>Email reset link</button></form>"
-            : "<h2>Email reset link</h2><p class=\"supporting\">Email delivery is not configured. Use a saved recovery code, or ask the server administrator to run the local recovery command below.</p>";
-
         return Shell($$"""
             <p class="eyebrow">Library</p>
             <h1>Recover your account</h1>
             <p><a href="/auth/login">Back to sign in</a></p>
-            {{emailReset}}
             <h2>Use a recovery code</h2>
             <p class="supporting">Use one of the one-time recovery codes saved when the account was created.</p>
-            <form method="post"><input type="hidden" name="__RequestVerificationToken" value="{{H(token)}}"><input type="hidden" name="action" value="recover"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Recovery code<input name="recoveryCode" autocomplete="off" spellcheck="false" required></label><label>New password<input type="password" name="newPassword" minlength="12" autocomplete="new-password" required><small>Use at least 12 characters, and avoid common passwords or your email address.</small></label><button>Reset with recovery code</button></form>
+            <form method="post"><input type="hidden" name="__RequestVerificationToken" value="{{H(token)}}"><input type="hidden" name="action" value="recover"><label>Sign-in name<input type="text" name="signInName" autocomplete="username" maxlength="64" required></label><label>Recovery code<input name="recoveryCode" autocomplete="off" spellcheck="false" required></label><label>New password<input type="password" name="newPassword" minlength="12" autocomplete="new-password" required><small>Use at least 12 characters, and avoid common passwords or your sign-in name.</small></label><button>Reset with recovery code</button></form>
             <h2>Local administrator recovery</h2>
-            <p class="supporting">No recovery code or email access? Open an elevated terminal on the computer running Library and run <code>tuvima-admin auth reset-password --email you@example.com</code>. From a source checkout, run <code>dotnet run --project src/MediaEngine.Admin -- auth reset-password --email you@example.com</code>.</p>
+            <p class="supporting">No recovery code? Ask an administrator to reset your password in Settings &gt; Security, or, if every administrator is locked out, open an elevated terminal on the computer running Library and run <code>tuvima-admin auth reset-password --name "Your sign-in name"</code>. From a source checkout, run <code>dotnet run --project src/MediaEngine.Admin -- auth reset-password --name "Your sign-in name"</code>.</p>
             <p class="supporting">This recovery command is local-only: it is not an HTTP endpoint and cannot be invoked through an externally exposed Dashboard. It revokes all sessions and replaces the recovery codes.</p>
             """);
     }
@@ -846,15 +792,6 @@ public static class DashboardAuthenticationEndpoints
         string? note = null) =>
         Shell($"<h1>Save your recovery codes</h1>{(note is null ? string.Empty : $"<p>{H(note)}</p>")}<p>Each code works once. Store them somewhere safe before continuing.</p><pre>{H(string.Join(Environment.NewLine, codes))}</pre><p><a class=\"button\" href=\"{H(continueHref)}\">{H(continueLabel)}</a></p>");
 
-    internal static async Task<bool> SendCurrentAccountTestEmailAsync(
-        DashboardIdentityClient identity,
-        PasswordResetEmailSender emailSender,
-        CancellationToken ct)
-    {
-        var account = await identity.GetAccountAsync(ct).ConfigureAwait(false);
-        return account?.Email is { Length: > 0 } email
-            && await emailSender.SendTestAsync(email, ct).ConfigureAwait(false);
-    }
     /// <summary>
     /// Counts one anonymous sign-in attempt for the caller's address. Returns the 429 response (with
     /// <c>Retry-After</c> and a plain message) when that address has used up its allowance for the minute.
@@ -903,19 +840,19 @@ public static class DashboardAuthenticationEndpoints
         + (string.IsNullOrWhiteSpace(error) ? string.Empty : $"<p class=\"notice\" role=\"alert\">{H(error)}</p>")
         + "<form method=\"get\" action=\"/auth/invite\"><label>Invitation code<input name=\"code\" autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\" placeholder=\"XXXXX-XXXXX\" required autofocus></label><button>Continue</button></form><p><a href=\"/auth/login\">Back to sign in</a></p>";
 
-    private static string InvitePasswordBody(string antiforgeryToken, string deviceId, string code, string email, string? error) =>
+    private static string InvitePasswordBody(string antiforgeryToken, string deviceId, string code, string signInName, string? error) =>
         "<p class=\"eyebrow\">Library invitation</p><h1>Create your sign-in</h1><p class=\"supporting\">This invitation grants access only to the profiles chosen by the server administrator.</p>"
         + (string.IsNullOrWhiteSpace(error) ? string.Empty : $"<p class=\"notice\" role=\"alert\">{H(error)}</p>")
         + $"<form method=\"post\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"code\" value=\"{H(code)}\"><input type=\"hidden\" name=\"deviceId\" value=\"{H(deviceId)}\">"
-        + $"<label>Email<input type=\"email\" value=\"{H(email)}\" readonly aria-readonly=\"true\"></label>"
-        + "<label>Choose a password<input type=\"password\" name=\"password\" minlength=\"12\" autocomplete=\"new-password\" required autofocus><small>Use at least 12 characters, and avoid common passwords or your email address.</small></label><button>Create my sign-in</button></form>";
+        + $"<label>Sign-in name<input type=\"text\" value=\"{H(signInName)}\" readonly aria-readonly=\"true\"></label>"
+        + "<label>Choose a password<input type=\"password\" name=\"password\" minlength=\"12\" autocomplete=\"new-password\" required autofocus><small>Use at least 12 characters, and avoid common passwords or your sign-in name.</small></label><button>Create my sign-in</button></form>";
 
     private static string ChangePasswordBody(string antiforgeryToken, string? error) =>
         "<p class=\"eyebrow\">Library</p><h1>Choose a new password</h1><p class=\"supporting\">Your administrator gave you a temporary password. Choose a password of your own to continue.</p>"
         + (string.IsNullOrWhiteSpace(error) ? string.Empty : $"<p class=\"notice\" role=\"alert\">{H(error)}</p>")
         + $"<form method=\"post\" action=\"/auth/change-password\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\">"
         + "<label>Temporary password<input type=\"password\" name=\"currentPassword\" autocomplete=\"current-password\" required></label>"
-        + "<label>New password<input type=\"password\" name=\"newPassword\" minlength=\"12\" autocomplete=\"new-password\" required><small>Use at least 12 characters, and avoid common passwords or your email address.</small></label>"
+        + "<label>New password<input type=\"password\" name=\"newPassword\" minlength=\"12\" autocomplete=\"new-password\" required><small>Use at least 12 characters, and avoid common passwords or your sign-in name.</small></label>"
         + "<label>Type the new password again<input type=\"password\" name=\"confirmPassword\" minlength=\"12\" autocomplete=\"new-password\" required></label><button>Save my password</button></form>"
         + $"<form method=\"post\" action=\"/auth/logout\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><button class=\"link-button\">Sign out</button></form>";
 

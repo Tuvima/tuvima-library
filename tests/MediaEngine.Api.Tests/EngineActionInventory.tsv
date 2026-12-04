@@ -69,7 +69,7 @@ GET	/access/users/	dashboard,tool
 POST	/access/users/	dashboard,tool
 DELETE	/access/users/{userId:guid}	dashboard
 GET	/access/users/{userId:guid}/deletion-preview	dashboard
-PUT	/access/users/{userId:guid}/email	dashboard
+PUT	/access/users/{userId:guid}/sign-in-name	dashboard
 POST	/access/visibility-after-move	dashboard
 GET	/activity/by-types	dashboard
 GET	/activity/log	dashboard
@@ -353,8 +353,6 @@ POST	/auth/password/change	dashboard
 POST	/auth/password/change-temporary	dashboard
 POST	/auth/password/recover	dashboard
 POST	/auth/password/recovery-codes	dashboard
-POST	/auth/password/reset/begin	dashboard
-POST	/auth/password/reset/complete	dashboard
 PUT	/auth/profiles/{profileId:guid}/pin	dashboard
 POST	/auth/session/switch-profile	dashboard
 POST	/auth/session/validate	dashboard,tool

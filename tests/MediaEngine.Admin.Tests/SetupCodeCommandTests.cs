@@ -104,9 +104,9 @@ public sealed class SetupCodeCommandTests : IDisposable
     [Fact]
     public void ResetPassword_StillParses()
     {
-        Assert.True(TuvimaAdminApplication.AdminCommandOptions.TryParse(["auth", "reset-password", "--email", "a@b.c"], out var options, out _));
+        Assert.True(TuvimaAdminApplication.AdminCommandOptions.TryParse(["auth", "reset-password", "--name", "Owner Name"], out var options, out _));
         Assert.Equal(TuvimaAdminApplication.AdminCommand.ResetPassword, options.Command);
-        Assert.Equal("a@b.c", options.Email);
+        Assert.Equal("Owner Name", options.SignInName);
     }
 
     private SetupCodeCommand Command(CapturingConsole console, bool administratorExists) =>

@@ -2,7 +2,7 @@
 @using MediaEngine.Contracts.Setup
 @inject IStringLocalizer<SharedStrings> L
 
-@* "Who are you, and how do you want to sign in?" One screen: your name, then two single-choice rows (Just my name / Email and password) with the
+@* "Who are you, and how do you want to sign in?" One screen: your name, then two single-choice rows (Just my name / Name and password) with the
    chosen row's fields under it. A profile PIN is a small link that opens its two boxes. Create profile signs the person in on this same page, so the
    recovery codes (when a password was set) and the next step appear without a sign-in page. *@
 <div class="setup-stage-content">
@@ -29,7 +29,7 @@
     else
     {
         <div class="setup-form-grid">
-            <AppTextField Label="@L["SetupProfileStage_YourName"].Value" Value="@DisplayName" ValueChanged="DisplayNameChanged" />
+            <AppTextField Label="@L["SetupProfileStage_YourName"].Value" Value="@DisplayName" ValueChanged="DisplayNameChanged" HelpText="@L["SetupProfileStage_NameIsSignInName"].Value" />
         </div>
         <div class="setup-form-grid" role="group" aria-label="@L["SetupProfileStage_HowWillYouSignIn"].Value">
             @if (ThisComputerAvailable)
@@ -37,7 +37,7 @@
                 <AppChoiceRow Title="@L["SetupProfileStage_JustMyName"].Value" Description="Recommended at home. Phones, TVs and other devices on your home network go straight in. You can add a password later; you'll need one before adding another household."
                               Selected="@ThisComputerOnly" OnClick="@(() => SignInModeChanged.InvokeAsync(SetupSignInModes.ThisComputer))" />
             }
-            <AppChoiceRow Title="@L["SetupProfileStage_EmailAndPassword"].Value" Description="@L["SetupProfileStage_UseLibraryOnYourOther"].Value"
+            <AppChoiceRow Title="@L["SetupProfileStage_NameAndPassword"].Value" Description="@L["SetupProfileStage_UseLibraryOnYourOther"].Value"
                           Selected="@(!ThisComputerOnly)" OnClick="@(() => SignInModeChanged.InvokeAsync(SetupSignInModes.Password))" />
         </div>
         @if (ThisComputerOnly)
@@ -48,7 +48,6 @@
         @if (!ThisComputerOnly)
         {
             <div class="setup-form-grid setup-form-grid--stack">
-                <AppTextField Label="@L["Common_Email"].Value" Value="@Email" ValueChanged="EmailChanged" />
                 <AppTextField Label="@L["Common_Password"].Value" InputType="@(_showPassword ? AppInputType.Text : AppInputType.Password)" Value="@Password" ValueChanged="PasswordChanged"
                               Adornment="AppAdornment.End" AdornmentIcon="@(_showPassword ? AppMaterialIcons.Outlined.VisibilityOff : AppMaterialIcons.Outlined.Visibility)" OnAdornmentClick="@(_ => _showPassword = !_showPassword)" AdornmentAriaLabel="@(_showPassword ? "Hide password" : "Show password")"
                               Validation="@(new Func<string?, string?>(ValidatePassword))" Error="@(Password.Length > 0 && ValidatePassword(Password) is not null)" ErrorText="@PasswordRuleText" HelpText="@(ValidatePassword(Password) is null ? PasswordRuleText : null)" />
@@ -89,12 +88,10 @@
     [Parameter] public EventCallback<string?> PinConfirmationChanged { get; set; }
     private bool PinValid => IsValidPin(Pin);
     private static bool IsValidPin(string? value) => string.IsNullOrEmpty(value) || (value.Length is >= 4 and <= 12 && value.All(char.IsAsciiDigit));
-    private const string PasswordRuleText = "Use at least 12 characters, and avoid common passwords or your email address.";
+    private const string PasswordRuleText = "Use at least 12 characters, and avoid common passwords or your sign-in name.";
     private static string? ValidatePassword(string? value) => !string.IsNullOrEmpty(value) && value.Length is < 12 or > 128 ? PasswordRuleText : null;
     [Parameter] public string DisplayName { get; set; } = string.Empty;
     [Parameter] public EventCallback<string?> DisplayNameChanged { get; set; }
-    [Parameter] public string Email { get; set; } = string.Empty;
-    [Parameter] public EventCallback<string?> EmailChanged { get; set; }
     [Parameter] public string Password { get; set; } = string.Empty;
     [Parameter] public EventCallback<string?> PasswordChanged { get; set; }
     [Parameter] public string PasswordConfirmation { get; set; } = string.Empty;
@@ -114,7 +111,7 @@
     /// <summary>"Just my name" is the default on this computer (recommended); anywhere else the password choice is the only one.</summary>
     private bool ThisComputerOnly => ThisComputerAvailable && SignInMode != SetupSignInModes.Password;
     private bool CanCreate => !string.IsNullOrWhiteSpace(DisplayName) && (ThisComputerOnly
-        || (!string.IsNullOrWhiteSpace(Email) && ValidatePassword(Password) is null && Password.Length > 0 && PasswordsMatch && PinValid && Pin == PinConfirmation));
+        || (ValidatePassword(Password) is null && Password.Length > 0 && PasswordsMatch && PinValid && Pin == PinConfirmation));
     [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback CreateAdministrator { get; set; }
     /// <summary>Moves on to the next step once the recovery codes were saved; the sign-in itself already happened when the profile was created.</summary>

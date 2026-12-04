@@ -54,7 +54,7 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         _accountState.ThisComputerOnly = true;
         var cut = Render<SecuritySettingsPage>();
 
-        cut.WaitForAssertion(() => Assert.Equal(["add-password", "password", "email", "sign-out-others", "photo-views"], RowKeys(cut)));
+        cut.WaitForAssertion(() => Assert.Equal(["add-password", "password", "sign-in-name", "sign-out-others", "photo-views"], RowKeys(cut)));
         Assert.Contains("Needed to sign in away from home", cut.Find("[data-nav-row='add-password']").TextContent, StringComparison.Ordinal);
     }
 
@@ -123,7 +123,7 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         _session.Set("session", _handler.Account, _handler.Profile, _handler.CurrentSession, _handler.MemberAuthority());
         var cut = Render<SecuritySettingsPage>();
 
-        cut.WaitForAssertion(() => Assert.Equal(["password", "email", "extra-protection", "sign-out-others", "photo-views"], RowKeys(cut)));
+        cut.WaitForAssertion(() => Assert.Equal(["password", "sign-in-name", "extra-protection", "sign-out-others", "photo-views"], RowKeys(cut)));
     }
 
     [Fact]
@@ -142,14 +142,14 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public void WithoutAPassword_PasswordEmailAndSignOutEverywhereElseRowsRender()
+    public void WithoutAPassword_PasswordSignInNameAndSignOutEverywhereElseRowsRender()
     {
         _handler.HasPassword = false;
         var cut = Render<SecuritySettingsPage>();
 
-        cut.WaitForAssertion(() => Assert.Equal(["password", "email", "sign-out-others", "photo-views"], RowKeys(cut)));
+        cut.WaitForAssertion(() => Assert.Equal(["password", "sign-in-name", "sign-out-others", "photo-views"], RowKeys(cut)));
         Assert.Contains("Not set", cut.Find("[data-nav-row='password']").TextContent, StringComparison.Ordinal);
-        Assert.Contains("owner@example.test", cut.Find("[data-nav-row='email']").TextContent, StringComparison.Ordinal);
+        Assert.Contains("owner@example.test", cut.Find("[data-nav-row='sign-in-name']").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         _session.Set("session", _handler.Account, _handler.Profile, _handler.CurrentSession, _handler.MemberAuthority());
         var cut = Render<SecuritySettingsPage>();
 
-        cut.WaitForAssertion(() => Assert.Equal(["password", "email", "extra-protection", "sign-out-others", "photo-views"], RowKeys(cut)));
+        cut.WaitForAssertion(() => Assert.Equal(["password", "sign-in-name", "extra-protection", "sign-out-others", "photo-views"], RowKeys(cut)));
         Assert.Contains("Off", cut.Find("[data-nav-row='extra-protection']").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-nav-row='devices']"));
         Assert.Empty(cut.FindAll("[role='dialog']"));
@@ -257,12 +257,12 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task EmailRow_ShowsTheAddressReadOnlyWithAnAdministratorHint()
+    public async Task SignInNameRow_ShowsTheNameReadOnlyWithAnAdministratorHint()
     {
         var cut = Render<SecuritySettingsPage>();
-        cut.WaitForElement("[data-nav-row='email']");
+        cut.WaitForElement("[data-nav-row='sign-in-name']");
 
-        await cut.InvokeAsync(() => cut.Find("[data-nav-row='email']").Click());
+        await cut.InvokeAsync(() => cut.Find("[data-nav-row='sign-in-name']").Click());
 
         var sheet = cut.Find("[role='dialog']");
         Assert.Contains("owner@example.test", sheet.TextContent, StringComparison.Ordinal);
@@ -271,38 +271,21 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task SecureSheet_AsksForAnEmail_WhenTheAccountHasNone()
+    public async Task SecureSheet_AsksOnlyForAPassword_AndNeverForAnEmailOrAName()
     {
         _handler.HasPassword = false;
-        _handler.Email = null;
         var cut = Render<SecuritySettingsPage>();
         cut.WaitForElement("[data-nav-row='password']");
-        Assert.Contains("None", cut.Find("[data-nav-row='email']").TextContent, StringComparison.Ordinal);
 
         await cut.InvokeAsync(() => cut.Find("[data-nav-row='password']").Click());
 
         var form = cut.Find("[role='dialog'] form[action='/account/secure']");
-        Assert.NotNull(form.QuerySelector("input[name='email']"));
-        var submit = form.QuerySelector("button[type='submit']")!;
-        Assert.True(submit.HasAttribute("disabled"));
-        cut.Find("input[name='email']").Input("not an email");
+        Assert.Null(form.QuerySelector("input[name='email']"));
+        Assert.Null(form.QuerySelector("input[name='signInName']"));
+        Assert.True(form.QuerySelector("button[type='submit']")!.HasAttribute("disabled"));
         cut.Find("input[name='password']").Input("a-long-test-password");
         cut.Find("input[name='confirmPassword']").Input("a-long-test-password");
-        Assert.True(cut.Find("[role='dialog'] button[type='submit']").HasAttribute("disabled"));
-        cut.Find("input[name='email']").Input("owner@example.test");
         Assert.False(cut.Find("[role='dialog'] button[type='submit']").HasAttribute("disabled"));
-    }
-
-    [Fact]
-    public async Task SecureSheet_DoesNotAskForAnEmail_WhenTheAccountAlreadyHasOne()
-    {
-        _handler.HasPassword = false;
-        var cut = Render<SecuritySettingsPage>();
-        cut.WaitForElement("[data-nav-row='password']");
-
-        await cut.InvokeAsync(() => cut.Find("[data-nav-row='password']").Click());
-
-        Assert.Null(cut.Find("[role='dialog'] form[action='/account/secure']").QuerySelector("input[name='email']"));
     }
 
     [Fact]
@@ -313,7 +296,7 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         var dialogs = Render<AppDialogHost>();
         var cut = Render<SecuritySettingsPage>();
 
-        cut.WaitForAssertion(() => Assert.Equal(["password", "email", "extra-protection", "sign-out-others", "photo-views"], RowKeys(cut)));
+        cut.WaitForAssertion(() => Assert.Equal(["password", "sign-in-name", "extra-protection", "sign-out-others", "photo-views"], RowKeys(cut)));
         cut.WaitForAssertion(() => Assert.Contains("1 other session", cut.Find("[data-nav-row='sign-out-others']").TextContent, StringComparison.Ordinal));
         // Paired phones and TVs live on the Devices page (a child of Security in the menu); this page no longer lists or loads them.
         Assert.DoesNotContain("Paired devices", cut.Markup, StringComparison.Ordinal);
@@ -335,7 +318,7 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         _session.Set("session", _handler.Account, _handler.Profile, _handler.CurrentSession, _handler.HouseholdAdminAuthority());
         var cut = Render<SecuritySettingsPage>();
 
-        cut.WaitForAssertion(() => Assert.Equal(["password", "email", "extra-protection", "sign-out-others", "photo-views"], RowKeys(cut)));
+        cut.WaitForAssertion(() => Assert.Equal(["password", "sign-in-name", "extra-protection", "sign-out-others", "photo-views"], RowKeys(cut)));
         Assert.Empty(cut.FindAll("[data-nav-row='devices']"));
     }
 
@@ -487,7 +470,7 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
         public Guid CurrentSession { get; } = Guid.NewGuid();
         public bool HasPassword { get; set; }
         public string[] DismissedNotices { get; set; } = [];
-        public string? Email { get; set; } = "owner@example.test";
+        public string SignInName { get; set; } = "owner@example.test";
         public int Revokes { get; private set; }
         public bool RevokeFails { get; set; }
 
@@ -525,7 +508,7 @@ public sealed class SecuritySettingsPageTests : AsyncBunitContext
             var response = path switch
             {
                 "/access/self-service" => Json(new AccountSelfServiceResponse(
-                    Account, Email, Profile, Profile, [], [],
+                    Account, SignInName, Profile, Profile, [], [],
                     new AccountSecurityCapabilitiesResponse(HasPassword, false, false, HasPassword, false, false, false, []))),
                 "/access/self-service/notices" => Json(new AccountNoticesResponse(DismissedNotices)),
                 "/auth/sessions" => Json(Sessions()),

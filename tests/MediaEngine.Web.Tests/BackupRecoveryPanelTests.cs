@@ -423,6 +423,34 @@ public sealed class BackupRecoveryPanelTests : AsyncBunitContext
     }
 
     [Fact]
+    public void TheRestoreSummary_SaysHowManyMoreAreBeingAppliedInTheBackground_AndHowManyFilesKeptTheirNewerChoice()
+    {
+        _state = new BackupStateDto(0, 90, 0, Restore(attached: 0, DateTimeOffset.UtcNow.AddHours(-1)) with { FixesApplied = 2, FixesBeingApplied = 40, FixesKeptCurrent = 3 });
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.Equal("40 more are being applied in the background.", cut.Find("[data-testid='restore-fixes-background']").TextContent));
+        Assert.Equal("3 files kept the choice you made since the backup.", cut.Find("[data-testid='restore-fixes-kept-current']").TextContent);
+    }
+
+    [Fact]
+    public void TheRestoreSummary_SaysOneMoreAndOneKeptFileInTheSingular_AndOmitsBothWhenThereIsNone()
+    {
+        _state = new BackupStateDto(0, 90, 0, Restore(attached: 0, DateTimeOffset.UtcNow.AddHours(-1)) with { FixesBeingApplied = 1, FixesKeptCurrent = 1 });
+
+        var cut = Render<BackupRecoveryPanel>();
+
+        cut.WaitForAssertion(() => Assert.Equal("1 more is being applied in the background.", cut.Find("[data-testid='restore-fixes-background']").TextContent));
+        Assert.Equal("1 file kept the choice you made since the backup.", cut.Find("[data-testid='restore-fixes-kept-current']").TextContent);
+
+        _state = new BackupStateDto(0, 90, 0, Restore(attached: 0, DateTimeOffset.UtcNow.AddHours(-1)) with { FixesApplied = 4 });
+        var none = Render<BackupRecoveryPanel>();
+        none.WaitForAssertion(() => Assert.NotEmpty(none.FindAll("[data-testid='restore-fixes-applied']")));
+        Assert.Empty(none.FindAll("[data-testid='restore-fixes-background']"));
+        Assert.Empty(none.FindAll("[data-testid='restore-fixes-kept-current']"));
+    }
+
+    [Fact]
     public void TheRestoreSummary_SaysOneFixInTheSingular_AndOmitsLinesWithNothingToSay()
     {
         _state = new BackupStateDto(0, 90, 0, Restore(attached: 0, DateTimeOffset.UtcNow.AddHours(-1)) with { FixesApplied = 1, FixesSentToReview = 1 });

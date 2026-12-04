@@ -2,6 +2,8 @@
 
 > **Status:** Built, awaiting your Local checks (Locked by Shy 2026-10-23) · **Version:** 6 · **Last updated:** 2026-10-29 · **Related docs:** [Library access v3](library-access.md) · [Product overview](../product/overview.md) · [Security model](../../docs/architecture/security.md) · [ADR 0007 Accounts own access; profiles own experience](../architecture/decisions/0007-accounts-and-profiles-access.md) (replaced by this spec) · [Backup and restore](backup-and-restore.md) D19, D20 · [Open from the start](archive/open-from-the-start.md) · [Profiles and setup redesign](archive/profiles-setup-redesign.md)
 
+> **Pointer (2026-12-04):** the Locked spec [Sign in without email](sign-in-without-email.md) supersedes everything here that makes an email a sign-in: a user is now a sign-in name with a password or passkey, and email invitations, reset-by-email and the per-account email are gone. This spec's body is unchanged.
+
 > Version 6 (2026-10-29) records what the Locked [library-access v3](library-access.md) spec (Shy, 2026-10-29) changes here: hidden libraries stay on the profile but inheritance from the primary profile is replaced by an explicit household list (`household_library_hidden`), and export and import of people are removed (Backup remains).
 
 ## 1. Goal

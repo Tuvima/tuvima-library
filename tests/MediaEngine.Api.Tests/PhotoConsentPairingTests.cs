@@ -75,8 +75,8 @@ public sealed class PhotoConsentPairingTests : IAsyncLifetime
             new Account
             {
                 Id = Account.SeedAccountId,
-                Email = "owner@example.com",
-                NormalizedEmail = "OWNER@EXAMPLE.COM",
+                SignInName = "owner@example.com",
+                NormalizedSignInName = "OWNER@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = DateTimeOffset.UtcNow,

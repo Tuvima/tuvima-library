@@ -16,8 +16,8 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
 {
     public Task<Account?> GetByIdAsync(Guid id, CancellationToken ct = default) => GetOneAsync("id = @value", GuidSql.ToBlob(id), ct);
 
-    public Task<Account?> GetByNormalizedEmailAsync(string normalizedEmail, CancellationToken ct = default) =>
-        GetOneAsync("normalized_email = @value", normalizedEmail, ct);
+    public Task<Account?> GetByNormalizedSignInNameAsync(string normalizedSignInName, CancellationToken ct = default) =>
+        GetOneAsync("normalized_sign_in_name = @value", normalizedSignInName, ct);
 
     public Task<IReadOnlyList<Account>> GetAllAsync(CancellationToken ct = default)
     {
@@ -53,7 +53,7 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
             // The sign-in's own columns only. Administrator roles live on the profile and are changed through the profile access
             // repository, so saving a sign-in read a moment ago can never put back a role that was just changed.
             return conn.Execute("""
-                UPDATE accounts SET email = @Email, normalized_email = @NormalizedEmail,
+                UPDATE accounts SET sign_in_name = @SignInName, normalized_sign_in_name = @NormalizedSignInName,
                     is_enabled = @IsEnabled,
                     this_computer_only = @ThisComputerOnly,
                     authorization_version = authorization_version + 1, updated_at = @UpdatedAt
@@ -110,7 +110,7 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
     {
         ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
-        // A server administrator profile is unsecured when it has no user, or its user has no email, or no password and no passkey.
+        // A server administrator profile is unsecured when it has no user, or its user has no password and no passkey.
         var unsecured = conn.ExecuteScalar<int>($"""
             SELECT COUNT(*) FROM profiles p
             WHERE p.is_server_admin=1
@@ -127,10 +127,9 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
             $"SELECT COUNT(*) FROM accounts a WHERE a.id=@userId AND {SecuredUserSql};", new { userId }) > 0);
     }
 
-    /// <summary>"The user <c>a</c> has an email and a password or passkey", for use in a query over <c>accounts a</c>.</summary>
+    /// <summary>"The user <c>a</c> has a sign-in name and a password or passkey", for use in a query over <c>accounts a</c>.</summary>
     internal const string SecuredUserSql = """
-        a.email IS NOT NULL AND TRIM(a.email)<>''
-        AND a.normalized_email IS NOT NULL AND TRIM(a.normalized_email)<>''
+        a.normalized_sign_in_name IS NOT NULL AND TRIM(a.normalized_sign_in_name)<>''
         AND (EXISTS(SELECT 1 FROM account_credentials c WHERE c.account_id=a.id)
              OR EXISTS(SELECT 1 FROM account_passkeys k WHERE k.account_id=a.id))
         """;
@@ -164,7 +163,7 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
 
     // The household of a user is its own profile's household (the same source authority uses); the roles are the profile's.
     private const string Select = """
-        SELECT id AS Id, email AS Email, normalized_email AS NormalizedEmail,
+        SELECT id AS Id, sign_in_name AS SignInName, normalized_sign_in_name AS NormalizedSignInName,
                is_enabled AS IsEnabled,
                COALESCE((SELECT p.is_server_admin FROM profiles p WHERE p.id = accounts.profile_id), 0) AS IsServerAdministrator,
                authorization_version AS AuthorizationVersion,
@@ -179,8 +178,8 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
     private static object Parameters(Account account) => new
     {
         account.Id,
-        account.Email,
-        account.NormalizedEmail,
+        account.SignInName,
+        account.NormalizedSignInName,
         IsEnabled = account.IsEnabled ? 1 : 0,
         account.AuthorizationVersion,
         CreatedAt = account.CreatedAt.ToString("O"),
@@ -196,8 +195,8 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
         var account = new Account
         {
             Id = row.Id,
-            Email = row.Email,
-            NormalizedEmail = row.NormalizedEmail,
+            SignInName = row.SignInName,
+            NormalizedSignInName = row.NormalizedSignInName,
             IsEnabled = row.IsEnabled,
             AuthorizationVersion = row.AuthorizationVersion,
             CreatedAt = DateTimeOffset.Parse(row.CreatedAt),
@@ -219,8 +218,8 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
     private sealed class AccountRow
     {
         public Guid Id { get; set; }
-        public string? Email { get; set; }
-        public string? NormalizedEmail { get; set; }
+        public string SignInName { get; set; } = string.Empty;
+        public string NormalizedSignInName { get; set; } = string.Empty;
         public bool IsEnabled { get; set; }
         public bool IsServerAdministrator { get; set; }
         public long AuthorizationVersion { get; set; }
@@ -277,7 +276,7 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
             throw new InvalidOperationException("The final effective administrator account cannot be disabled or demoted.");
         }
 
-        conn.Execute("UPDATE accounts SET email=@Email,normalized_email=@NormalizedEmail,is_enabled=@IsEnabled,authorization_version=authorization_version+1,updated_at=@UpdatedAt WHERE id=@Id;", Parameters(account), tx);
+        conn.Execute("UPDATE accounts SET sign_in_name=@SignInName,normalized_sign_in_name=@NormalizedSignInName,is_enabled=@IsEnabled,authorization_version=authorization_version+1,updated_at=@UpdatedAt WHERE id=@Id;", Parameters(account), tx);
     }, ct);
 
     public Task DeleteAccountAsync(Guid accountId, CancellationToken ct = default) =>
@@ -671,7 +670,7 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
             """, new { profileId = user.ProfileId }, transaction);
         if (profile.HouseholdId is not { } householdId)
         {
-            return new UserRemovalPlan(user.Id, user.Email, profile.Id, profile.DisplayName, null, null, false,
+            return new UserRemovalPlan(user.Id, user.SignInName, profile.Id, profile.DisplayName, null, null, false,
                 profile.IsServerAdministrator, profile.IsHouseholdAdministrator, false, [], false);
         }
 
@@ -700,7 +699,7 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
                     CreatedAt = DateTimeOffset.Parse(row.CreatedAt, System.Globalization.CultureInfo.InvariantCulture),
                 }).ToList()
             : [];
-        return new UserRemovalPlan(user.Id, user.Email, profile.Id, profile.DisplayName, householdId, household.Name, household.IsDefault,
+        return new UserRemovalPlan(user.Id, user.SignInName, profile.Id, profile.DisplayName, householdId, household.Name, household.IsDefault,
             profile.IsServerAdministrator, profile.IsHouseholdAdministrator, removesHousehold, householdProfiles,
             removesHousehold && HouseholdRepository.HoldsSharedItems(connection, transaction, householdId));
     }
@@ -788,7 +787,7 @@ public sealed class AccountRepository(IDatabaseConnection db) : IAccountReposito
             "DELETE FROM profile_admin_unlocks WHERE session_id=@sessionId;",
             new { sessionId }, transaction), ct);
 
-    private static void InsertAccount(System.Data.IDbConnection c, System.Data.IDbTransaction tx, Account a) => c.Execute("INSERT INTO accounts(id,email,normalized_email,is_enabled,authorization_version,created_at,updated_at,this_computer_only,must_change_password,temporary_password_expires_at,profile_id) VALUES(@Id,@Email,@NormalizedEmail,@IsEnabled,@AuthorizationVersion,@CreatedAt,@UpdatedAt,@ThisComputerOnly,@MustChangePassword,@TemporaryPasswordExpiresAt,@ProfileId);", Parameters(a), tx);
+    private static void InsertAccount(System.Data.IDbConnection c, System.Data.IDbTransaction tx, Account a) => c.Execute("INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,is_enabled,authorization_version,created_at,updated_at,this_computer_only,must_change_password,temporary_password_expires_at,profile_id) VALUES(@Id,@SignInName,@NormalizedSignInName,@IsEnabled,@AuthorizationVersion,@CreatedAt,@UpdatedAt,@ThisComputerOnly,@MustChangePassword,@TemporaryPasswordExpiresAt,@ProfileId);", Parameters(a), tx);
     private static void InsertProfileRow(
         System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, Profile profile, Guid householdId)
     {

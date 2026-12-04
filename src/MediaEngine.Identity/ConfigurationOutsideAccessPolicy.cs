@@ -10,7 +10,7 @@ namespace MediaEngine.Identity;
 /// is kept for a few seconds so an outside request does not read the file each time; saving the network settings or switching
 /// outside access off clears it at once.
 /// </summary>
-public sealed class ConfigurationOutsideAccessPolicy(IConfigurationLoader configuration, TimeProvider? time = null) : IOutsideAccessPolicy
+public sealed class ConfigurationOutsideAccessPolicy(IConfigurationLoader configuration, ITuvimaIdLinkRepository tuvimaIdLink, TimeProvider? time = null) : IOutsideAccessPolicy
 {
     /// <summary>How long a read of the network settings is reused.</summary>
     public static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(5);
@@ -56,7 +56,8 @@ public sealed class ConfigurationOutsideAccessPolicy(IConfigurationLoader config
         var remote = configuration.LoadNetwork().Remote;
         var on = IsKnownOutsideMode(remote.ConnectionMode);
         // The Tuvima address is in use only while the built-in secure connection is on; a person's own tunnel or Tailscale is not brokered by Tuvima ID.
-        var tuvimaIdOnly = on && remote.BuiltInHttps;
+        // It also needs the server to be linked to Tuvima ID: an owner who opens their own port without Tuvima ID signs in with a name and password (spec sign-in-without-email).
+        var tuvimaIdOnly = on && remote.BuiltInHttps && IsLinkedToTuvimaId();
         lock (_gate)
         {
             _cachedOn = on;
@@ -74,6 +75,19 @@ public sealed class ConfigurationOutsideAccessPolicy(IConfigurationLoader config
         lock (_gate)
         {
             _hasCache = false;
+        }
+    }
+
+    // Read at most once per CacheLifetime, and only for outside requests. A failed read counts as not linked, so a store problem never locks the owner out.
+    private bool IsLinkedToTuvimaId()
+    {
+        try
+        {
+            return tuvimaIdLink.GetAsync().GetAwaiter().GetResult() is { IsLinked: true };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return false; // Best effort: the password rules still protect outside sign-ins.
         }
     }
 

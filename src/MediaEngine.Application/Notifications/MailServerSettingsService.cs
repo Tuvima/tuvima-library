@@ -11,7 +11,7 @@ namespace MediaEngine.Application.Notifications;
 /// <summary>
 /// Reads, tests and saves the one mail server the Library sends through (Notifications and delivery spec WP1). The settings live
 /// in the <c>auth.password_reset</c> section of the core config and the password in the config folder's key file, which is where
-/// the Dashboard's password reset already reads them, so one form feeds both.
+/// notification email reads them.
 /// </summary>
 internal sealed class MailServerSettingsService(IConfigurationLoader configuration, ILogger<MailServerSettingsService> logger)
 {
@@ -55,19 +55,15 @@ internal sealed class MailServerSettingsService(IConfigurationLoader configurati
         return null;
     }
 
-    /// <summary>Sends one message to the signed-in administrator with the form's values, without saving anything.</summary>
-    public async Task<NotificationTestResponse> TestAsync(MailServerRequest request, string recipientEmail, CancellationToken ct)
+    /// <summary>Sends one message to the form's own "from" address with the form's values, without saving anything.</summary>
+    public async Task<NotificationTestResponse> TestAsync(MailServerRequest request, CancellationToken ct)
     {
         if (Validate(request) is { } problem)
         {
             return new NotificationTestResponse { Success = false, Message = problem };
         }
 
-        if (!IsAddress(recipientEmail))
-        {
-            return new NotificationTestResponse { Success = false, Message = "Your account has no email address to send the test to." };
-        }
-
+        var recipientEmail = request.FromAddress.Trim();
         var settings = ToSettings(request, LoadSaved().Password);
         var result = await SmtpMailSender.SendAsync(
             settings, recipientEmail, NotificationEventCatalogue.TestTitle, "This is a test message from your Library. Nothing is wrong.", ct).ConfigureAwait(false);

@@ -59,11 +59,10 @@ public sealed class ManagedSessionService(
             }
 
             var profileName = profile?.DisplayName;
-            var email = account.HasEmail ? account.Email : null;
             result.Add(new ManagedAccountSessionsResponse(
                 account.Id,
-                email ?? profileName ?? "No email",
-                email,
+                account.SignInName,
+                account.SignInName,
                 profile?.HouseholdId,
                 profileName,
                 AuthenticationEndpoints.ToActiveSessionResponses(active, now)));

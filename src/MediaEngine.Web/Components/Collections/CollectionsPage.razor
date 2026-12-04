@@ -10,6 +10,8 @@
 
 @inject IEngineApiClient ApiClient
 @inject UIOrchestratorService Orchestrator
+@inject UniverseStateContainer StateContainer
+@inject EditorHost Editor
 @inject DashboardSessionAccessor Session
 @inject CollectionEditorLauncherService CollectionEditorLauncher
 @inject DeviceContextService DeviceContext
@@ -670,7 +672,12 @@
             };
 
     private string MembershipFilterLabel => _membership == "manual" ? "Hand-picked" : "Rule-driven";
-    protected override void OnInitialized() => Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
+    protected override void OnInitialized()
+    {
+        Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
+        StateContainer.ManualMetadataSavedReceived += OnManualMetadataSaved;
+        Editor.Closed += OnEditorClosed;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -720,6 +727,72 @@
     private void OnLibraryItemsRemoved(MediaEngine.Contracts.Realtime.LibraryItemsRemovedEvent ev) =>
         _ = InvokeAsync(() => _loaded && !_pageCts.IsCancellationRequested ? ReloadAsync() : Task.CompletedTask);
 
+    // A manual save made in an editor window (a renamed collection, a new cover): the same quiet reload, with the tiles kept on screen and
+    // no notice. A burst of saves is one reload. While an editor window is open the list behind it does not change; the reload waits for
+    // the window to close (OnEditorClosed).
+    private bool _reloadWhenEditorCloses;
+    private CancellationTokenSource? _manualSaveReloadCts;
+
+    // The live message and the editor's Closed event arrive on other threads; the flags and the reload token are touched only on the page's own.
+    private void OnManualMetadataSaved(MediaEngine.Contracts.Realtime.MetadataHarvestedEvent ev) =>
+        _ = InvokeAsync(StartReloadAfterManualSave);
+
+    private void OnEditorClosed(EditorClosedEventArgs closed) =>
+        _ = InvokeAsync(() =>
+        {
+            if (_reloadWhenEditorCloses)
+            {
+                _reloadWhenEditorCloses = false;
+                StartReloadAfterManualSave();
+            }
+        });
+
+    private void StartReloadAfterManualSave()
+    {
+        if (_pageCts.IsCancellationRequested)
+            return;
+
+        if (Editor.IsOpen)
+        {
+            _reloadWhenEditorCloses = true;
+            return;
+        }
+
+        var previous = _manualSaveReloadCts;
+        var next = CancellationTokenSource.CreateLinkedTokenSource(_pageCts.Token);
+        _manualSaveReloadCts = next;
+        previous?.Cancel();
+        previous?.Dispose();
+        _ = ReloadQuietlyAfterManualSaveAsync(next);
+    }
+
+    private async Task ReloadQuietlyAfterManualSaveAsync(CancellationTokenSource reload)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500), reload.Token);
+            await InvokeAsync(async () =>
+            {
+                if (reload.IsCancellationRequested || !_loaded)
+                    return;
+
+                // An editor opened during the wait: the list behind it does not change until it closes.
+                if (Editor.IsOpen)
+                {
+                    _reloadWhenEditorCloses = true;
+                    return;
+                }
+
+                await ReloadCollectionsQuietlyAsync();
+                StateHasChanged();
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer save or the page was left; the newer reload (if any) owns the list.
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_peopleObserver is not null)
@@ -729,10 +802,33 @@
     public void Dispose()
     {
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;
+        StateContainer.ManualMetadataSavedReceived -= OnManualMetadataSaved;
+        Editor.Closed -= OnEditorClosed;
         _pageCts.Cancel();
+        _manualSaveReloadCts?.Dispose();
         _peopleCts?.Dispose();
         _loadCts?.Dispose();
         _pageCts.Dispose();
+    }
+
+    // A quiet refresh behind a list that is already showing (a manual save made in an editor window): collections and shelves only, so a
+    // scrolled People list and a running load-more are left alone; the tiles stay on screen (no Loading state, no cleared ready flags), and
+    // a failure leaves the list as it was.
+    private async Task ReloadCollectionsQuietlyAsync()
+    {
+        var ct = BeginLoadRequest().Token;
+        try
+        {
+            var profile = _activeProfile ?? await Orchestrator.GetActiveProfileAsync();
+            await ApplyCollectionsAsync(
+                ApiClient.GetCollectionCatalogAsync(profile?.Id, ct),
+                ApiClient.GetContentGroupsAsync(ct),
+                ct);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The Collections list could not be refreshed after a save; it keeps showing what it had.");
+        }
     }
 
     private async Task LoadAsync()

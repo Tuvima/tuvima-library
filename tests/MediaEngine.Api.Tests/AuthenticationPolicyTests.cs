@@ -125,8 +125,6 @@ public sealed class AuthenticationPolicyTests
 
         var dto = AuthSettingsMapper.ToDto(auth, Network("http://library.example"), restartRequired: true);
 
-        Assert.True(dto.PasswordReset.Configured);
-        Assert.False(dto.PasswordReset.Ready);
         Assert.False(dto.PasskeyReady);
         Assert.True(dto.ExternalProviders.Single().Configured);
         Assert.False(dto.ExternalProviders.Single().Ready);
@@ -504,12 +502,12 @@ public sealed class AuthenticationPolicyTests
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = $"{Guid.NewGuid():N}@example.com",
+            SignInName = $"{Guid.NewGuid():N}@example.com",
             IsEnabled = true,
             CreatedAt = now,
             UpdatedAt = now,
         };
-        account.NormalizedEmail = account.Email.ToUpperInvariant();
+        account.NormalizedSignInName = account.SignInName.ToUpperInvariant();
         var profileId = Guid.NewGuid();
         await accounts.CreateAccountAsync(account, new TestGrant(account.Id, profileId, IsDefault: true, AdminEnabled: adminGrant), CancellationToken.None, new Profile
         {

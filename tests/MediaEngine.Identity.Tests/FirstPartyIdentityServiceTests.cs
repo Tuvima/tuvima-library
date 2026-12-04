@@ -165,14 +165,14 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
         var bootstrap = await _service.BootstrapAdministratorAsync(
             "owner@example.com", "correct horse battery staple", "Owner", "browser-1", "Living room", "Dashboard");
 
-        var account = await _accounts.GetByNormalizedEmailAsync("OWNER@EXAMPLE.COM");
+        var account = await _accounts.GetByNormalizedSignInNameAsync("OWNER@EXAMPLE.COM");
         var credential = await _identities.GetAccountCredentialAsync(account!.Id, AccountCredentialKind.Password);
         Assert.NotNull(credential);
         Assert.Equal("aspnet-pbkdf2-v3", credential.HashScheme);
         Assert.DoesNotContain("correct horse battery staple", credential.SecretHash, StringComparison.Ordinal);
         Assert.NotEqual(64, credential.SecretHash.Length);
         Assert.Equal(10, bootstrap.RecoveryCodes.Count);
-        Assert.Equal("owner@example.com", account.Email);
+        Assert.Equal("owner@example.com", account.SignInName);
         Assert.Equal("Owner", bootstrap.Profile.DisplayName);
 
         var login = await _service.AuthenticatePasswordAsync(
@@ -533,7 +533,7 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
             _service.BootstrapAdministratorAsync(
             "administrator@example.com", "mossy-anvi1", "Administrator", "browser-1", "Server", "Dashboard"));
 
-        Assert.Contains("Use at least 12 characters, and avoid common passwords or your email address.", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Use at least 12 characters, and avoid common passwords or your sign-in name.", exception.Message, StringComparison.Ordinal);
         Assert.False(await _service.IsAdministratorConfiguredAsync());
     }
 
@@ -548,13 +548,13 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task LocalPassword_RejectsEmailAddressAsPassword()
+    public async Task LocalPassword_RejectsSignInNameAsPassword()
     {
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
             _service.BootstrapAdministratorAsync(
             "administrator@example.com", "Administrator@Example.com", "Administrator", "browser-1", "Server", "Dashboard"));
 
-        Assert.Contains("your email address", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("your sign-in name", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -613,7 +613,7 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
     {
         await _service.BootstrapAdministratorAsync(
             "owner@example.com", "correct horse battery staple", "Owner", "browser-1", "Server", "Dashboard");
-        var account = await _accounts.GetByNormalizedEmailAsync("OWNER@EXAMPLE.COM");
+        var account = await _accounts.GetByNormalizedSignInNameAsync("OWNER@EXAMPLE.COM");
         var credential = await _identities.GetAccountCredentialAsync(account!.Id, AccountCredentialKind.Password);
         Assert.NotNull(credential);
 
@@ -675,6 +675,44 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task HostAdministratorPasswordReset_LiftsASignInLockout()
+    {
+        await _service.BootstrapAdministratorAsync(
+            "administrator@example.com", "correct horse battery staple", "Administrator", "browser-1", "Server", "Dashboard");
+        var lockedOut = false;
+        for (var attempt = 0; attempt < 20 && !lockedOut; attempt++)
+        {
+            lockedOut = (await _service.AuthenticatePasswordAsync(
+                "administrator@example.com", "wrong password " + attempt, "browser-x", "Office", "Dashboard")).LockedOut;
+        }
+
+        Assert.True(lockedOut);
+        Assert.False((await _service.AuthenticatePasswordAsync(
+            "administrator@example.com", "correct horse battery staple", "browser-y", "Office", "Dashboard")).Succeeded);
+
+        await _service.ResetAdministratorPasswordFromHostAsync("Administrator@Example.com", "a newer correct horse battery staple");
+
+        Assert.True((await _service.AuthenticatePasswordAsync(
+            "administrator@example.com", "a newer correct horse battery staple", "browser-z", "Office", "Dashboard")).Succeeded);
+    }
+
+    [Fact]
+    public async Task HostAdministratorPasswordReset_RefusesAnAccountThatIsNotAnAdministrator_AndSaysSo()
+    {
+        var bootstrap = await _service.BootstrapAdministratorAsync(
+            "administrator@example.com", "correct horse battery staple", "Administrator", "browser-1", "Server", "Dashboard");
+        var (member, _) = await InsertInvitedAccountAsync("family@example.com", bootstrap.Profile.Id);
+
+        var notFound = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.ResetAdministratorPasswordFromHostAsync("nobody", "a newer correct horse battery staple"));
+        var notAdministrator = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.ResetAdministratorPasswordFromHostAsync(member.SignInName, "a newer correct horse battery staple"));
+
+        Assert.Contains("No account has that sign-in name", notFound.Message, StringComparison.Ordinal);
+        Assert.Contains("not a server administrator", notAdministrator.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task TheHousehold_ControlsSwitchingAndSwitchingClearsTheAdminUnlock()
     {
         var bootstrap = await _service.BootstrapAdministratorAsync(
@@ -718,20 +756,38 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task PasswordResetToken_IsSingleUseAndRevokesExistingSessions()
+    public async Task RecoveryCodeReset_ChangesThePasswordByNameAndRevokesExistingSessions()
     {
         var bootstrap = await _service.BootstrapAdministratorAsync(
             "owner@example.com", "correct horse battery staple", "Owner", "browser-1", "Server", "Dashboard");
-        var token = await _service.BeginPasswordResetAsync("OWNER@example.com");
-        Assert.NotNull(token);
-        Assert.Null(await _service.BeginPasswordResetAsync("unknown@example.com"));
 
-        await _service.ResetPasswordWithTokenAsync(token!, "replacement password");
+        var replacementCodes = await _service.ResetPasswordWithRecoveryCodeAsync(
+            "  OWNER@example.com ", bootstrap.RecoveryCodes[0], "replacement password");
+
+        Assert.Equal(10, replacementCodes.Count);
         Assert.Null(await _service.ValidateSessionAsync(bootstrap.PlaintextToken));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            _service.ResetPasswordWithTokenAsync(token!, "another replacement"));
+        Assert.False((await _service.AuthenticatePasswordAsync(
+            "owner@example.com", "correct horse battery staple", "browser-2", "Office", "Dashboard")).Succeeded);
         Assert.True((await _service.AuthenticatePasswordAsync(
-            "owner@example.com", "replacement password", "browser-2", "Office", "Dashboard")).Succeeded);
+            "owner@example.com", "replacement password", "browser-3", "Office", "Dashboard")).Succeeded);
+    }
+
+    [Fact]
+    public async Task RecoveryCodeReset_CodeWorksOnceAndOnlyForItsOwnName()
+    {
+        var bootstrap = await _service.BootstrapAdministratorAsync(
+            "owner@example.com", "correct horse battery staple", "Owner", "browser-1", "Server", "Dashboard");
+        var code = bootstrap.RecoveryCodes[0];
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.ResetPasswordWithRecoveryCodeAsync("somebody-else", code, "replacement password"));
+        await _service.ResetPasswordWithRecoveryCodeAsync("owner@example.com", code, "replacement password");
+
+        // Using the same code again, or a code from the replaced set, is refused.
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.ResetPasswordWithRecoveryCodeAsync("owner@example.com", code, "another replacement"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.ResetPasswordWithRecoveryCodeAsync("owner@example.com", bootstrap.RecoveryCodes[1], "another replacement"));
     }
 
     [Fact]
@@ -777,8 +833,8 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
         var invited = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _clock.GetUtcNow(),
@@ -808,7 +864,7 @@ public sealed class FirstPartyIdentityServiceTests : IDisposable
         });
 
         var preview = await _service.PreviewInvitationAsync(InvitationCode.Format(code).ToLowerInvariant());
-        Assert.Equal("typed@example.com", preview!.Email);
+        Assert.Equal("typed@example.com", preview!.SignInName);
 
         var accepted = await _service.AcceptInvitationAsync(
             " " + InvitationCode.Format(code).ToLowerInvariant() + " ", "family password", "remote-browser", "Laptop", "Dashboard");

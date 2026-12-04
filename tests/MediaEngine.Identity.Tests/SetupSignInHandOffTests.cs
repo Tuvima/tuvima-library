@@ -54,7 +54,7 @@ public sealed class SetupSignInHandOffTests : IDisposable
     [Fact]
     public async Task ThisComputerSignIn_DuringSetup_WithOneProfile_DoesNotAskWhoIsUsingLibrary()
     {
-        await _service.BootstrapThisComputerAdministratorAsync(null, "Dad", "setup-device", "Setup", "Dashboard");
+        await _service.BootstrapThisComputerAdministratorAsync("Dad", "Dad", "setup-device", "Setup", "Dashboard");
 
         var signedIn = await _service.SignInThisComputerAccountAsync("laptop", "Laptop", "Dashboard", ClientIngress.ThisComputer);
 

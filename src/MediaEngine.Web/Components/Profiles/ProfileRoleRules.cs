@@ -23,7 +23,7 @@ public static class ProfileRoleRules
     public const string ServerAdministratorOnlyReason = "Only a server administrator can change a server administrator's roles.";
     public const string LastHouseholdAdministratorReason = "A household always keeps one household administrator.";
     public const string KidsServerReason = "A Kids profile can't be a server administrator.";
-    public const string ServerNoSignInReason = "A server administrator needs a sign-in with an email and password. Attach one in Users & Households first.";
+    public const string ServerNoSignInReason = "A server administrator needs a sign-in with a password or passkey. Attach one in Users & Households first.";
     public const string LastServerAdministratorReason = "The Library always keeps one server administrator.";
 
     /// <summary>The "Household administrator" switch for <paramref name="person"/>, given the people of their household.</summary>
