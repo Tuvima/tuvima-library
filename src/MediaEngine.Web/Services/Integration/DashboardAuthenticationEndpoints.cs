@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Web.Services.Configuration;
@@ -284,33 +285,26 @@ public static class DashboardAuthenticationEndpoints
             return Results.Redirect("/auth/recover");
         }).AllowAnonymous();
 
-        app.MapGet("/auth/invite", async (HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration, string? code) =>
+        app.MapGet("/auth/invite", async (HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration,
+            string? code, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "tuvima_invite")] string? inviteRef) =>
         {
-            // The invitation code is in this address, so no link on the page may carry it to another site as a referrer.
-            context.Response.Headers["Referrer-Policy"] = "no-referrer";
-            if (string.IsNullOrWhiteSpace(code))
-            {
-                // Someone who was handed a code rather than a link: ask for it, then continue with the same page.
-                return Results.Content(Shell(InviteCodeEntryBody(null)), "text/html", Encoding.UTF8);
-            }
-
-            if (RejectIfTooManyAttempts(context) is { } limited)
+            if (!string.IsNullOrWhiteSpace(code) && RejectIfTooManyAttempts(context) is { } limited)
             {
                 return limited;
             }
 
-            var preview = await identity.PreviewInvitationAsync(
-                new PreviewAccountInvitationRequest(code.Trim(), context.ClientIngress(), context.Request.IsHttps),
-                context.RequestAborted).ConfigureAwait(false);
-            if (preview is null)
+            return await InvitePageAsync(context, antiforgery, identity, configuration, code, inviteRef).ConfigureAwait(false);
+        }).AllowAnonymous();
+        // The address an invitation emailed through Tuvima ID returns to (contract 7.2): the same page, whichever way the code arrived.
+        app.MapGet("/invite/{code}", async (HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration,
+            string? code, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "tuvima_invite")] string? inviteRef) =>
+        {
+            if (!string.IsNullOrWhiteSpace(code) && RejectIfTooManyAttempts(context) is { } limited)
             {
-                return Results.Content(Shell(InviteCodeEntryBody(InvalidInvitationMessage)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
+                return limited;
             }
 
-            var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
-            // The page is served from the address the friend was given, so that address is the one the app is told to use.
-            var handoff = InviteAppHandoff.Render($"{context.Request.Scheme}://{context.Request.Host}", code.Trim(), context.Request.Headers.UserAgent.ToString(), configuration.LoadAppStoreLinks());
-            return Results.Content(Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.SignInName, null)), "text/html", Encoding.UTF8);
+            return await InvitePageAsync(context, antiforgery, identity, configuration, code, inviteRef).ConfigureAwait(false);
         }).AllowAnonymous();
         app.MapPost("/auth/invite", async (HttpContext context, DashboardConfigurationReader configuration,
             DashboardIdentityClient identity, IAntiforgery antiforgery) =>
@@ -336,7 +330,7 @@ public static class DashboardAuthenticationEndpoints
                 {
                     // The code is still good; only the password was refused. Say why and let them try again.
                     var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
-                    return Results.Content(Shell(InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.SignInName, attempt.Detail)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
+                    return Results.Content(Shell(InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.SignInName, attempt.Detail, await TuvimaIdAvailabilityAsync(identity, context.RequestAborted).ConfigureAwait(false), null)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
                 }
 
                 return Results.Content(LoginFailurePage(InvalidInvitationMessage), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
@@ -654,11 +648,39 @@ public static class DashboardAuthenticationEndpoints
               {passwordSection}
               {(showPasskey ? "<button type=\"button\" id=\"passkey-login\">Sign in with a passkey</button><p id=\"passkey-message\" class=\"supporting\"></p>" : string.Empty)}
               {externalButtons}
+              {TuvimaIdSignInSection(methods.TuvimaId, token, returnUrl)}
               {(methods.InvitationCode ? "<p class=\"supporting\"><a href=\"/auth/invite\">Have an invitation code?</a></p>" : string.Empty)}
               {(showPasskey ? passkeyScript : string.Empty)}
               """;
 
         return Shell(form);
+    }
+
+    /// <summary>
+    /// The "Sign in with Tuvima ID" choice (spec tuvima-id-sign-in, ID-WP6). Nothing at all unless the Engine says Tuvima ID sign-in is available (linked, and the
+    /// plan allows it). When the Engine says Tuvima ID could not be reached it is drawn switched off with the plain reason, so the person is not left guessing.
+    /// There is nothing to type: one Tuvima ID covers a household and no email is asked or sent (spec sign-in-without-email D3).
+    /// </summary>
+    internal static string TuvimaIdSignInSection(TuvimaIdSignInAvailability? availability, string token, string returnUrl)
+    {
+        if (availability is not { Available: true })
+        {
+            return string.Empty;
+        }
+
+        if (availability.Notice == TuvimaIdAvailabilityNotices.Unreachable)
+        {
+            return $"""
+              <div class="tuvima-id" data-tuvima-id="unreachable"><button type="button" disabled aria-describedby="tuvima-id-unreachable">Sign in with Tuvima ID</button>
+              <p id="tuvima-id-unreachable" class="supporting" role="status">{H(TuvimaIdMessages.Unreachable)}</p>
+              <p><a href="/auth/login?returnUrl={Uri.EscapeDataString(returnUrl)}">Try again</a></p></div>
+              """;
+        }
+
+        return $"""
+              <form class="tuvima-id" data-tuvima-id="available" method="post" action="/auth/tuvima/start"><input type="hidden" name="__RequestVerificationToken" value="{H(token)}"><input type="hidden" name="returnUrl" value="{H(returnUrl)}">
+              <button>Sign in with Tuvima ID</button></form>
+              """;
     }
 
     /// <summary>
@@ -839,17 +861,82 @@ public static class DashboardAuthenticationEndpoints
 
     private const string InvalidInvitationMessage = "That invitation code is not valid, has expired, or was already used.";
 
+    /// <summary>
+    /// The invitation page: the code in <c>/auth/invite?code=</c>, or in <c>/invite/{code}</c>, the address an invitation emailed through Tuvima ID returns to
+    /// (contract 7.2, which then adds <c>?tuvima_invite=</c> and the invitation's reference). Both show the same page, and its forms always post to <c>/auth/invite</c>
+    /// or <c>/auth/tuvima/start</c>. The routes count the visitor's attempt before calling this.
+    /// </summary>
+    private static async Task<IResult> InvitePageAsync(
+        HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration,
+        string? code, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "tuvima_invite")] string? inviteRef)
+    {
+        // The invitation code is in this address, so no link on the page may carry it to another site as a referrer.
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            // Someone who was handed a code rather than a link: ask for it, then continue with the same page.
+            return Results.Content(Shell(InviteCodeEntryBody(null)), "text/html", Encoding.UTF8);
+        }
+
+        var preview = await identity.PreviewInvitationAsync(
+            new PreviewAccountInvitationRequest(code.Trim(), context.ClientIngress(), context.Request.IsHttps),
+            context.RequestAborted).ConfigureAwait(false);
+        if (preview is null)
+        {
+            return Results.Content(Shell(InviteCodeEntryBody(InvalidInvitationMessage)), "text/html", Encoding.UTF8, StatusCodes.Status400BadRequest);
+        }
+
+        var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
+        // The page is served from the address the friend was given, so that address is the one the app is told to use.
+        var handoff = InviteAppHandoff.Render($"{context.Request.Scheme}://{context.Request.Host}", code.Trim(), context.Request.Headers.UserAgent.ToString(), configuration.LoadAppStoreLinks());
+        return Results.Content(
+            Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.SignInName, null,
+                await TuvimaIdAvailabilityAsync(identity, context.RequestAborted).ConfigureAwait(false), inviteRef)),
+            "text/html", Encoding.UTF8);
+    }
+
+    /// <summary>Whether the invitation page may offer Tuvima ID (spec ID-WP6). Null when the Engine could not say, which offers nothing.</summary>
+    private static async Task<TuvimaIdSignInAvailability?> TuvimaIdAvailabilityAsync(DashboardIdentityClient identity, CancellationToken ct) =>
+        (await identity.GetSignInMethodsAsync(ct).ConfigureAwait(false))?.TuvimaId;
+
+    /// <summary>
+    /// The Tuvima ID route on the invitation page (contract 4.3, route 1): the invitation names the profile and is Library's own proof, so the person only signs
+    /// in to Tuvima ID. Offered beside the password, never instead of it. A reference from an emailed invitation travels along so Tuvima ID can check it.
+    /// </summary>
+    internal static string InviteTuvimaIdSection(TuvimaIdSignInAvailability? availability, string antiforgeryToken, string code, string? inviteRef)
+    {
+        if (availability is not { Available: true })
+        {
+            return string.Empty;
+        }
+
+        if (availability.Notice == TuvimaIdAvailabilityNotices.Unreachable)
+        {
+            return $"<div class=\"tuvima-id\" data-tuvima-id=\"unreachable\"><button type=\"button\" disabled aria-describedby=\"tuvima-id-unreachable\">Use Tuvima ID</button><p id=\"tuvima-id-unreachable\" class=\"supporting\" role=\"status\">{H(TuvimaIdMessages.Unreachable)}</p></div>";
+        }
+
+        var reference = IsPlainInviteReference(inviteRef)
+            ? $"<input type=\"hidden\" name=\"inviteRef\" value=\"{H(inviteRef!)}\">"
+            : string.Empty;
+        return $"<div class=\"tuvima-id\" data-tuvima-id=\"invitation\"><p class=\"supporting\">Or use Tuvima ID: one Tuvima ID covers your whole household, and Library sends it no email.</p><form method=\"post\" action=\"/auth/tuvima/start\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"purpose\" value=\"{ExternalIdentityTransactionPurposes.Invitation}\"><input type=\"hidden\" name=\"code\" value=\"{H(code)}\"><input type=\"hidden\" name=\"returnUrl\" value=\"/\">{reference}<button>Use Tuvima ID</button></form></div>";
+    }
+
+    // Only plain url-safe text is ever put back into a page or sent on; the Engine and Tuvima ID check the rest.
+    private static bool IsPlainInviteReference(string? value) =>
+        !string.IsNullOrEmpty(value) && value.Length <= 100 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+
     private static string InviteCodeEntryBody(string? error) =>
         "<p class=\"eyebrow\">Library invitation</p><h1>Enter your invitation code</h1>"
         + (string.IsNullOrWhiteSpace(error) ? string.Empty : $"<p class=\"notice\" role=\"alert\">{H(error)}</p>")
         + "<form method=\"get\" action=\"/auth/invite\"><label>Invitation code<input name=\"code\" autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\" placeholder=\"XXXXX-XXXXX\" required autofocus></label><button>Continue</button></form><p><a href=\"/auth/login\">Back to sign in</a></p>";
 
-    private static string InvitePasswordBody(string antiforgeryToken, string deviceId, string code, string signInName, string? error) =>
+    private static string InvitePasswordBody(string antiforgeryToken, string deviceId, string code, string signInName, string? error, TuvimaIdSignInAvailability? tuvimaId = null, string? inviteRef = null) =>
         "<p class=\"eyebrow\">Library invitation</p><h1>Create your sign-in</h1><p class=\"supporting\">This invitation grants access only to the profiles chosen by the server administrator.</p>"
         + (string.IsNullOrWhiteSpace(error) ? string.Empty : $"<p class=\"notice\" role=\"alert\">{H(error)}</p>")
-        + $"<form method=\"post\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"code\" value=\"{H(code)}\"><input type=\"hidden\" name=\"deviceId\" value=\"{H(deviceId)}\">"
+        + $"<form method=\"post\" action=\"/auth/invite\"><input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"{H(antiforgeryToken)}\"><input type=\"hidden\" name=\"code\" value=\"{H(code)}\"><input type=\"hidden\" name=\"deviceId\" value=\"{H(deviceId)}\">"
         + $"<label>Sign-in name<input type=\"text\" value=\"{H(signInName)}\" readonly aria-readonly=\"true\"></label>"
-        + "<label>Choose a password<input type=\"password\" name=\"password\" minlength=\"12\" autocomplete=\"new-password\" required autofocus><small>Use at least 12 characters, and avoid common passwords or your sign-in name.</small></label><button>Create my sign-in</button></form>";
+        + "<label>Choose a password<input type=\"password\" name=\"password\" minlength=\"12\" autocomplete=\"new-password\" required autofocus><small>Use at least 12 characters, and avoid common passwords or your sign-in name.</small></label><button>Create my sign-in</button></form>"
+        + InviteTuvimaIdSection(tuvimaId, antiforgeryToken, code, inviteRef);
 
     private static string ChangePasswordBody(string antiforgeryToken, string? error) =>
         "<p class=\"eyebrow\">Library</p><h1>Choose a new password</h1><p class=\"supporting\">Your administrator gave you a temporary password. Choose a password of your own to continue.</p>"
@@ -914,6 +1001,8 @@ public static class DashboardAuthenticationEndpoints
             button:focus-visible, .button:focus-visible, summary:focus-visible, a:focus-visible { outline: .2rem solid rgba(181, 150, 255, .75); outline-offset: .15rem; }
             a { color: #c6aaff; }
             details { margin: 1.25rem 0; }
+            button:disabled { opacity: .55; cursor: not-allowed; }
+            .tuvima-id { margin: 1.25rem 0; }
             summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; touch-action: manipulation; }
             table { width: 100%; border-collapse: collapse; }
             td, th { padding: .65rem; border-bottom: 1px solid #392b4c; text-align: left; }

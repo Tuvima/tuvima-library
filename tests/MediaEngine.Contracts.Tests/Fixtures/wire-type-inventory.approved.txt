@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1689; api=0; web-client=56
+# scopes: contracts=1692; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -1030,12 +1030,15 @@
   ProfileId: System.Guid? | json=profile_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   NewProfile: MediaEngine.Contracts.Authentication.NewUserProfileRequest | json=new_profile | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   TemporaryPassword: System.String | json=temporary_password | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  EmailInvitationThroughTuvimaId: System.Boolean | json=email_invitation_through_tuvima_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  InvitationEmail: System.String | json=invitation_email | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Authentication.CreateUserResponse
   kind=class | converter=default | number-handling=default | unmapped=default
   User: MediaEngine.Contracts.Authentication.UserSummaryResponse | json=user | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Invitation: MediaEngine.Contracts.Authentication.AccountInvitationResponse | json=invitation | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   TemporaryPasswordExpiresAt: System.DateTimeOffset? | json=temporary_password_expires_at | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  TuvimaIdInvitation: MediaEngine.Contracts.TuvimaId.TuvimaIdInvitationResult | json=tuvima_id_invitation | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Authentication.DashboardAuthorityResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -1446,6 +1449,7 @@
   Passkey: System.Boolean | json=passkey | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ExternalProviders: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.AccountExternalProviderResponse> | json=external_providers | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   InvitationCode: System.Boolean | json=invitation_code | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  TuvimaId: MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability | json=tuvima_id | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Authentication.SwitchDeviceProfileRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -14908,6 +14912,14 @@
   Suggestions: MediaEngine.Contracts.Taste.TasteSuggestionsDto | json=suggestions | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"scope":"sample","includes_others":true,"people":[],"suggestions":null}
 
+[contracts] MediaEngine.Contracts.TuvimaId.BeginTuvimaIdInvitationRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Code: System.String | json=code | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  CallbackOrigin: System.String | json=callback_origin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReturnPath: System.String | json=return_path | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  InviteRef: System.String | json=invite_ref | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"code":"sample","callback_origin":"sample","return_path":"sample","invite_ref":"sample"}
+
 [contracts] MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   CallbackOrigin: System.String | json=callback_origin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -14945,6 +14957,15 @@
   Message: System.String | json=message | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"outcome":"sample","transaction_ticket":"sample","expires_at":"2025-01-02T03:04:05+00:00","purpose":"sample","person":"sample","mfa":true,"return_path":"sample","message":"sample"}
 
+[contracts] MediaEngine.Contracts.TuvimaId.TuvimaIdInvitationResult
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Outcome: System.String | json=outcome | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  MaskedEmail: System.String | json=masked_email | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ExpiresAt: System.DateTimeOffset? | json=expires_at | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  RetryAfterSeconds: System.Int32? | json=retry_after_seconds | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Message: System.String | json=message | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"outcome":"sample","masked_email":"sample","expires_at":"2025-01-02T03:04:05+00:00","retry_after_seconds":7,"message":"sample"}
+
 [contracts] MediaEngine.Contracts.TuvimaId.TuvimaIdLinkPollResponse
   kind=class | converter=default | number-handling=default | unmapped=default
   Outcome: System.String | json=outcome | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -14964,7 +14985,14 @@
   IdSignInAvailable: System.Boolean | json=id_sign_in_available | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   IdSignInPaused: System.Boolean | json=id_sign_in_paused | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   PeopleNeedingLocalPassword: System.Int32 | json=people_needing_local_password | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"state":"sample","unknown_reason":"sample","features":[],"paid_through":"2025-01-02T03:04:05+00:00","grace_until":"2025-01-02T03:04:05+00:00","suspended_reason":"sample","id_sign_in_available":true,"id_sign_in_paused":true,"people_needing_local_password":7}
+  HouseholdsCount: System.Int32 | json=households_count | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"state":"sample","unknown_reason":"sample","features":[],"paid_through":"2025-01-02T03:04:05+00:00","grace_until":"2025-01-02T03:04:05+00:00","suspended_reason":"sample","id_sign_in_available":true,"id_sign_in_paused":true,"people_needing_local_password":7,"households_count":7}
+
+[contracts] MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Available: System.Boolean | json=available | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Notice: System.String | json=notice | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"available":true,"notice":"sample"}
 
 [contracts] MediaEngine.Contracts.TuvimaId.TuvimaIdStartLinkRequest
   kind=class | converter=default | number-handling=default | unmapped=default

@@ -18263,4 +18263,82 @@
   <data name="RemoteAccessAwayCard_CertificateExpired" xml:space="preserve">
     <value>Not reachable: certificate expired. Library will keep trying to get a new one.</value>
   </data>
+  <data name="TuvimaIdCard_PlanActive" xml:space="preserve">
+    <value>Plan: Tuvima ID sign-in is on.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanActiveThrough" xml:space="preserve">
+    <value>Plan: Tuvima ID sign-in is on. Paid through {0}.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanEnding" xml:space="preserve">
+    <value>Plan: ending soon. Tuvima ID sign-in still works for now.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanPausedLine" xml:space="preserve">
+    <value>Plan: Tuvima ID sign-in is paused.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanSuspendedLine" xml:space="preserve">
+    <value>Plan: Tuvima ID sign-in is stopped.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanUnknown" xml:space="preserve">
+    <value>Plan: can't check your plan right now.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanGrace" xml:space="preserve">
+    <value>Your plan ended on {0}. Tuvima ID sign-in pauses on {1}. Nothing is deleted; renewing keeps it going.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanGraceNoDates" xml:space="preserve">
+    <value>Your plan has ended and Tuvima ID sign-in will pause soon. Nothing is deleted; renewing keeps it going.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanPaused" xml:space="preserve">
+    <value>Tuvima ID sign-in is paused because the plan ended. Nothing is deleted; renewing brings it back with the same people.</value>
+  </data>
+  <data name="TuvimaIdCard_PlanSuspended" xml:space="preserve">
+    <value>Tuvima suspended this server's Tuvima ID.</value>
+  </data>
+  <data name="TuvimaIdCard_HouseholdsNone" xml:space="preserve">
+    <value>Nobody has joined with Tuvima ID yet.</value>
+  </data>
+  <data name="TuvimaIdCard_HouseholdsOne" xml:space="preserve">
+    <value>{0} household uses a Tuvima ID.</value>
+  </data>
+  <data name="TuvimaIdCard_HouseholdsMany" xml:space="preserve">
+    <value>{0} households use a Tuvima ID.</value>
+  </data>
+  <data name="TuvimaIdCard_NeedPasswordOne" xml:space="preserve">
+    <value>{0} person signs in only with Tuvima ID. They need a password here before the plan stops.</value>
+  </data>
+  <data name="TuvimaIdCard_NeedPasswordMany" xml:space="preserve">
+    <value>{0} people sign in only with Tuvima ID. They need a password here before the plan stops.</value>
+  </data>
+  <data name="ManagedAccessUserInvite_EmailThroughTuvimaId" xml:space="preserve">
+    <value>Also email this invitation through Tuvima ID</value>
+  </data>
+  <data name="ManagedAccessUserInvite_InvitationEmail" xml:space="preserve">
+    <value>Their email address</value>
+  </data>
+  <data name="ManagedAccessUserInvite_TuvimaIdCardLine" xml:space="preserve">
+    <value>We'll ask Tuvima ID to email this invitation. Tuvima ID uses the address only to send it, then keeps only a scrambled fingerprint for 30 days to limit repeat invitations.</value>
+  </data>
+  <data name="ManagedAccessUserInvite_TuvimaIdLinkLine" xml:space="preserve">
+    <value>The invitation link goes to Tuvima ID so it can be mailed. Library does not keep the address.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdSent" xml:space="preserve">
+    <value>Tuvima ID is emailing this invitation to {0}.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdSentNoAddress" xml:space="preserve">
+    <value>Tuvima ID is emailing this invitation.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdEmailEndsSooner" xml:space="preserve">
+    <value>The emailed copy stops working on {0}, sooner than the link and code below.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdLimitReached" xml:space="preserve">
+    <value>Tuvima ID has sent enough invitations to this address for now. Share the link or code instead.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdUnreachable" xml:space="preserve">
+    <value>Library couldn't reach Tuvima ID to send the email. Share the link or code instead.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdRejected" xml:space="preserve">
+    <value>Tuvima ID couldn't send the email. Share the link or code instead.</value>
+  </data>
+  <data name="ManagedAccessUsers_TuvimaIdNotSent" xml:space="preserve">
+    <value>The email wasn't sent. Share the link or code instead.</value>
+  </data>
 </root>

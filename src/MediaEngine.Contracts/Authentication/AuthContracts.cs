@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MediaEngine.Contracts.TuvimaId;
 
 namespace MediaEngine.Contracts.Authentication;
 
@@ -13,7 +14,8 @@ public sealed record SignInMethodsResponse(
     [property: JsonPropertyName("password")] bool Password,
     [property: JsonPropertyName("passkey")] bool Passkey,
     [property: JsonPropertyName("external_providers")] IReadOnlyList<AccountExternalProviderResponse> ExternalProviders,
-    [property: JsonPropertyName("invitation_code")] bool InvitationCode);
+    [property: JsonPropertyName("invitation_code")] bool InvitationCode,
+    [property: JsonPropertyName("tuvima_id")] TuvimaIdSignInAvailability? TuvimaId = null);
 
 /// <summary>Asks the Engine to sign in the account that works only on this computer (no password).</summary>
 public sealed class ThisComputerSignInRequest
@@ -85,6 +87,9 @@ public static class ExternalIdentityTransactionPurposes
 {
     public const string SignIn = "sign_in";
     public const string Link = "link";
+
+    /// <summary>A Tuvima ID sign-in started from an invitation (spec tuvima-id-sign-in, ID-WP4): consumed only by <c>/auth/tuvima/invitation/accept</c>.</summary>
+    public const string Invitation = "invitation";
 }
 
 public sealed class BeginExternalIdentityTransactionRequest

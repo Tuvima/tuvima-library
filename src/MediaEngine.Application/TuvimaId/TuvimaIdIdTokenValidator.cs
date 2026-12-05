@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace MediaEngine.Application.TuvimaId;
 
 /// <summary>What a checked Tuvima ID token said. <see cref="Subject"/> is the person's private id for this server: never log it or show it.</summary>
-internal sealed record TuvimaIdTokenClaims(string Subject, string? Name, bool Mfa);
+internal sealed record TuvimaIdTokenClaims(string Subject, string? Name, bool Mfa, string? InviteRef = null);
 
 /// <summary>The result of checking an ID token. <see cref="Reason"/> is a short code for logs and tests (never a claim value).</summary>
 internal sealed record TuvimaIdTokenCheck(TuvimaIdTokenClaims? Claims, string? Reason)
@@ -151,7 +151,10 @@ internal sealed class TuvimaIdIdTokenValidator(IHttpClientFactory httpClients, T
 
         // tuvima_email_match is never read: Library sends no email, so there is nothing to match (spec sign-in-without-email D3).
         var mfa = payload.TryGetProperty("tuvima_mfa", out var factor) && factor.ValueKind == JsonValueKind.True;
-        return new TuvimaIdTokenCheck(new TuvimaIdTokenClaims(subject, name, mfa), null);
+        // The invitation claim (contract 4.2) is present only for an emailed invitation that is this server's, open, and made for the signed-in person's
+        // verified email. It is only ever compared with the reference this server sent; it is not a person's identity and nothing is kept from it.
+        var inviteRef = Text(payload, "tuvima_invite") is { Length: > 0 and <= 200 } given ? given : null;
+        return new TuvimaIdTokenCheck(new TuvimaIdTokenClaims(subject, name, mfa, inviteRef), null);
     }
 
     private static bool TryFromUnix(long seconds, out DateTimeOffset value)

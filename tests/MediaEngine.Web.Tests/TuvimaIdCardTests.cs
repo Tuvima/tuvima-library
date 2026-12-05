@@ -524,6 +524,103 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
         Assert.StartsWith("Library couldn't do that right now", cut.Find("[data-tuvima-id-unlink-failed]").TextContent.Trim(), StringComparison.Ordinal);
     }
 
+    // ---- the plan line, the amber notice and the household count (spec tuvima-id-sign-in, ID-WP5 and ID-WP6) -------------------------------------
+
+    private static TuvimaIdStatusResponse LinkedWithPlan(Action<TuvimaIdPlanResponse> shape)
+    {
+        var plan = new TuvimaIdPlanResponse { State = TuvimaIdPlanStates.Active, IdSignInAvailable = true };
+        shape(plan);
+        var status = Linked();
+        status.Plan = plan;
+        return status;
+    }
+
+    [Fact]
+    public void LinkedWithAnActivePlan_SaysSo_WithTheEndDate_AndNoAmberNotice()
+    {
+        _status = LinkedWithPlan(plan => plan.PaidThrough = new DateTimeOffset(2027, 3, 4, 0, 0, 0, TimeSpan.Zero));
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Contains("Tuvima ID sign-in is on", cut.Find("[data-tuvima-id-plan-line]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("2027", cut.Find("[data-tuvima-id-plan-line]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-tuvima-id-plan-notice]"));
+    }
+
+    [Fact]
+    public void DuringGrace_AnAmberLineSaysWhenThePlanEndedAndWhenSignInPauses_AndThatNothingIsDeleted()
+    {
+        _status = LinkedWithPlan(plan =>
+        {
+            plan.State = TuvimaIdPlanStates.Grace;
+            plan.PaidThrough = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+            plan.GraceUntil = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
+        });
+
+        var cut = RenderLoaded("linked");
+
+        var notice = cut.Find("[data-tuvima-id-plan-notice='grace']");
+        Assert.Contains("Dec 1, 2026", notice.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Dec 8, 2026", notice.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Nothing is deleted", notice.TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(TuvimaIdPlanStates.Paused, "paused")]
+    [InlineData(TuvimaIdPlanStates.Suspended, "suspended")]
+    public void WhenThePlanIsPausedOrSuspended_TheCardSaysSoInAmber(string state, string expected)
+    {
+        _status = LinkedWithPlan(plan =>
+        {
+            plan.State = state;
+            plan.IdSignInAvailable = false;
+            plan.IdSignInPaused = true;
+            plan.SuspendedReason = state == TuvimaIdPlanStates.Suspended ? "Please contact Tuvima." : null;
+        });
+
+        var cut = RenderLoaded("linked");
+
+        var notice = cut.Find($"[data-tuvima-id-plan-notice='{state}']");
+        Assert.Contains(expected, notice.TextContent, StringComparison.OrdinalIgnoreCase);
+        if (state == TuvimaIdPlanStates.Suspended)
+        {
+            Assert.Contains("Please contact Tuvima.", notice.TextContent, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, "Nobody has joined with Tuvima ID yet.")]
+    [InlineData(1, "1 household uses a Tuvima ID.")]
+    [InlineData(3, "3 households use a Tuvima ID.")]
+    public void TheCardCountsHouseholds_NeverNamesThem(int households, string expected)
+    {
+        _status = LinkedWithPlan(plan => plan.HouseholdsCount = households);
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Equal(expected, cut.Find("[data-tuvima-id-households]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void PeopleWhoSignInOnlyWithTuvimaId_AreCounted_SoTheOwnerCanGiveThemAPassword()
+    {
+        _status = LinkedWithPlan(plan => plan.PeopleNeedingLocalPassword = 2);
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Contains("2 people sign in only with Tuvima ID", cut.Find("[data-tuvima-id-needing-password]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithNobodyNeedingAPassword_NoPasswordLineIsDrawn()
+    {
+        _status = LinkedWithPlan(plan => plan.PeopleNeedingLocalPassword = 0);
+
+        var cut = RenderLoaded("linked");
+
+        Assert.Empty(cut.FindAll("[data-tuvima-id-needing-password]"));
+    }
+
     private IRenderedComponent<TuvimaIdCard> RenderLoaded(string view)
     {
         var cut = Render<TuvimaIdCard>();

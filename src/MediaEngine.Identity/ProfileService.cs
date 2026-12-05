@@ -16,11 +16,13 @@ namespace MediaEngine.Identity;
 public sealed class ProfileService : IProfileService
 {
     private readonly IProfileRepository _repo;
+    private readonly IReadOnlyList<IProfileNameChangeListener> _nameListeners;
 
-    public ProfileService(IProfileRepository repo)
+    public ProfileService(IProfileRepository repo, IEnumerable<IProfileNameChangeListener>? nameListeners = null)
     {
         ArgumentNullException.ThrowIfNull(repo);
         _repo = repo;
+        _nameListeners = nameListeners?.ToArray() ?? [];
     }
 
     /// <inheritdoc/>
@@ -48,6 +50,20 @@ public sealed class ProfileService : IProfileService
         }
 
         profile.Role = current.Role;
-        return await _repo.UpdateAsync(profile, ct);
+        var nameChanged = !string.Equals(current.DisplayName, profile.DisplayName, StringComparison.Ordinal);
+        if (!await _repo.UpdateAsync(profile, ct))
+        {
+            return false;
+        }
+
+        if (nameChanged)
+        {
+            foreach (var listener in _nameListeners)
+            {
+                await listener.ProfileNameChangedAsync(profile.Id, ct);
+            }
+        }
+
+        return true;
     }
 }
