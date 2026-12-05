@@ -813,6 +813,11 @@ public sealed class FirstPartyIdentityService(
             return new AuthenticationAttemptResult(false, false, OutsideSignInRefusedException.AccessOffMessage, null);
         }
 
+        if (TuvimaIdOnlyFor(ingress))
+        {
+            return new AuthenticationAttemptResult(false, false, OutsideSignInRefusedException.TuvimaIdOnlyMessage, null);
+        }
+
         // Compare the place as it really is (this computer, home network or not home), not the folded one that treats
         // every non-local place as home: a code started at home must not finish from outside, or the other way round.
         var currentIngress = ClientIngress.ParseCurrent(ingress);
@@ -979,6 +984,7 @@ public sealed class FirstPartyIdentityService(
         var now = UtcNow;
         // With away-from-home access off, an outside attempt is turned away before the password is looked at, so it tells a guesser nothing.
         if (OutsideAccessIsOffFor(ingress)) { return new(false, false, OutsideSignInRefusedException.AccessOffMessage, null); }
+        if (TuvimaIdOnlyFor(ingress)) { return new(false, false, OutsideSignInRefusedException.TuvimaIdOnlyMessage, null); }
         if (account is null || !account.IsEnabled || credential is null)
         {
             // A name nobody has is paused after the same number of wrong tries as a real one, with the same words, and a wrong password
@@ -1197,6 +1203,12 @@ public sealed class FirstPartyIdentityService(
             throw OutsideSignInRefusedException.AccessOff();
         }
 
+        // The Tuvima address is brokered by Tuvima ID: from clearly outside only a Tuvima ID sign-in opens a session. First-run setup is exempt.
+        if (clearlyOutside && !duringSetup && method != "Oidc" && outsideAccess?.RequiresTuvimaIdFromOutside() == true)
+        {
+            throw OutsideSignInRefusedException.TuvimaIdOnly();
+        }
+
         if (outside && (account.IsThisComputerOnly || !await accounts.IsUserSecuredAsync(account.Id, ct).ConfigureAwait(false)))
         {
             await identities.WriteOutsideSignInAsync(account.Id, profile.Id, null, false, ClientIngress.ParseCurrent(ingress), method, UtcNow, ct).ConfigureAwait(false);
@@ -1294,6 +1306,9 @@ public sealed class FirstPartyIdentityService(
     // The off switch turns away only a request that is clearly from outside (ClientIngress.IsClearlyOutside); the password rule for
     // outside sign-ins is separate and still applies to every place that is not this computer or the home network.
     private bool OutsideAccessIsOffFor(string ingress) => ClientIngress.IsClearlyOutside(ingress) && !IsOutsideAccessOn();
+
+    // While the Tuvima address is in use, a password attempt from clearly outside is turned away before the password is looked at.
+    private bool TuvimaIdOnlyFor(string ingress) => ClientIngress.IsClearlyOutside(ingress) && outsideAccess?.RequiresTuvimaIdFromOutside() == true;
 
     private void RefuseOutsideWhileOff(string ingress)
     {

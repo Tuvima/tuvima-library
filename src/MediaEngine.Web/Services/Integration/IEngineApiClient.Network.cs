@@ -33,6 +33,12 @@ public partial interface IEngineApiClient
     /// <summary>POST /network/door/port - opens the door on another port that is free on this computer.</summary>
     Task<RouterDoorStatusDto?> MoveRouterDoorPortAsync(int port, CancellationToken ct = default);
 
+    /// <summary>GET /network/away - where the away connection by Tuvima address stands (administrators only). Null when the Engine could not be asked.</summary>
+    Task<AwayConnectionStatusDto?> GetAwayConnectionAsync(CancellationToken ct = default);
+
+    /// <summary>POST /network/away/check - turns remote access on at Tuvima ID and asks for the outside check (the owner's own act, administrators only).</summary>
+    Task<AwayConnectionStatusDto?> CheckAwayConnectionAsync(CancellationToken ct = default);
+
     /// <summary>POST /network/remote-off - switches away-from-home access off at once; home access is untouched. Null when the Engine could not be asked.</summary>
     Task<RemoteOffResultDto?> TurnRemoteOffAsync(CancellationToken ct = default);
 

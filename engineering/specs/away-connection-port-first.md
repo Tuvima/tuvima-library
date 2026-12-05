@@ -1,6 +1,6 @@
 # Spec: Away connection by open port and Tuvima address
 
-> **Status:** Locked · **Version:** 1 · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · remote-access.md · tuvima-id-sign-in.md (Version 3) · away-connection-spike.md · contracts/self-hosted-apps-contract.md (sections 8, 9.4) · spike findings (`away-connection-spike/findings.md`)
+> **Status:** Built, awaiting Local checks · **Version:** 2 · **Last updated:** 2026-12-03 · **Related docs:** [Product overview](../product/overview.md) · remote-access.md · tuvima-id-sign-in.md (Version 3) · away-connection-spike.md · contracts/self-hosted-apps-contract.md (sections 8, 9.4) · spike findings (`away-connection-spike/findings.md`)
 
 Locked by Shy 2026-12-03 ("lock it and build it"; answers 177A to 182A). Questions used range 177 to 182 (Remote access range 170 to 179 and Tuvima ID 190 to 199 are the neighbours). **Build order (Q179A):** WP1 and WP3 are built first as their own spec, `built-in-https-and-router-door.md`; this spec's WP1 and WP3 are done when that spec is Built. Tuvima's address service is wave 4 of their build and does not exist yet, so the Tuvima-dependent packets are built against a fake and switch on when it ships.
 
@@ -15,6 +15,7 @@ Where these differ from Version 1, these win. Version 1's body is not rewritten.
 - **C7. WebRTC and wave 5.** Contract sections 9 and 13 (WP8 doorbell and WebRTC) are not part of Library's plan (Q182A). Away sign-in works from Tuvima's wave 4 in direct mode; wave 5 is not needed. Tuvima is asked to hold wave 5 spend until the L6 data is in.
 - **C8. Review gate.** Shy still reviews WP1, WP2 and WP5 before merge (Q181A).
 - **C9. No home HTTPS from Tuvima (Q187).** The certificate is part of the paid plan and covers the outside address only. Library gives no HTTPS name for the home network; people who want it at home use their own route (tunnel, reverse proxy, Tailscale). Plain local addresses work exactly as today.
+- **C10. Away from home, Tuvima ID is the only way in (Shy, 2026-12-03).** While the built-in secure connection (the Tuvima address) is on and the server is linked to Tuvima ID, a sign-in from clearly outside is accepted only when it comes through Tuvima ID. Local passwords and passkeys are refused from outside (home and this computer are unchanged), so there is nothing to guess and the per-visitor guessing limit is not needed. Own ports, tunnels, proxies, Tailscale and servers not linked to Tuvima ID keep sign-in name plus password or passkey (spec sign-in-without-email).
 
 ## 1. Goal
 
