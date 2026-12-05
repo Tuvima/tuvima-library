@@ -2,7 +2,7 @@
 
 > **Status:** Locked (Shy, 2026-12-02: admin via ID A, kids chat if they can watch, watch_plus name only, away connection test first, order A) · **Version:** 3 (amends Version 2; v1 and v2 bodies stay as locked) · **Related docs:** watch-together-v2.md · tuvima-id-sign-in.md (Version 3 planned) · the Tuvima team's reply v1.2 · 2026-12-01 hand-off
 
-> **Pointer (2026-12-05):** Tuvima's final reply (ADR-0432) removes kid seats and the `kid` flag: every profile that can access the title gets its own chat seat with its own name and the household's shared Tuvima ID, as the contract's 14.3 now reads (see [Sign in without email](sign-in-without-email.md) section 9). Where D18 says a kid uses a kid seat ticket with no Tuvima ID, read it as that profile's seat under the household's ID; the parent's switch rule is unchanged. This spec's body is unchanged.
+> **Pointer (2026-12-05):** Tuvima's final reply (ADR-0432) removes kid seats and the `kid` flag: every profile that can access the title gets its own chat seat with its own name and the household's shared Tuvima ID, as the contract's 14.3 now reads (see [Sign in without email](archive/sign-in-without-email.md) section 9). Where D18 says a kid uses a kid seat ticket with no Tuvima ID, read it as that profile's seat under the household's ID; the parent's switch rule is unchanged. This spec's body is unchanged.
 
 ## Decisions (change v2 as follows)
 - **D12 (amended).** Chat and reactions stay powered only by Tuvima Social. Library's server never carries chat text: it signs a short seat ticket for each person and the app talks to Social directly.
