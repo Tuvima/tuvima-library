@@ -48,6 +48,7 @@ internal static class DashboardTuvimaIdSignInEndpoints
                         CallbackOrigin = begin.CallbackOrigin,
                         ReturnPath = begin.ReturnPath,
                         InviteRef = string.IsNullOrWhiteSpace(form["inviteRef"].ToString()) ? null : form["inviteRef"].ToString().Trim(),
+                        OriginalClientIngress = context.ClientIngress(),
                     }, context.RequestAborted).ConfigureAwait(false)
                     : await identity.BeginTuvimaIdSignInAsync(begin, context.RequestAborted).ConfigureAwait(false);
 

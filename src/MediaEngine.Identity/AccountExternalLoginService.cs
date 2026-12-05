@@ -47,7 +47,8 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
         string subject,
         string? email,
         string? displayName,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool requireNewLink = false)
     {
         ValidateIdentity(provider, issuer, subject);
 
@@ -74,7 +75,7 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
 
         if (normalizedProvider == TuvimaIdSignIn.Provider)
         {
-            return await LinkHouseholdAsync(login, ct).ConfigureAwait(false);
+            return await LinkHouseholdAsync(login, requireNewLink, ct).ConfigureAwait(false);
         }
 
         var existing = await _loginRepository
@@ -92,7 +93,7 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
     // A Tuvima ID stands for the whole household. The profile of whoever links is the one a sign-in with it starts on; everyone else in the
     // household reaches theirs from the household's profile choice. Only the household's own people can reach this: the account is the live
     // session's, and the household is that account's profile's.
-    private async Task<AccountExternalLogin> LinkHouseholdAsync(AccountExternalLogin login, CancellationToken ct)
+    private async Task<AccountExternalLogin> LinkHouseholdAsync(AccountExternalLogin login, bool requireNewLink, CancellationToken ct)
     {
         var profileId = await _accountRepository.GetDefaultProfileIdAsync(login.AccountId, ct).ConfigureAwait(false);
         var access = profileId is { } id
@@ -108,11 +109,14 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
             throw new InvalidOperationException(KidsCannotLinkMessage);
         }
 
-        var result = await _loginRepository.LinkToHouseholdAsync(login, ct).ConfigureAwait(false);
+        var result = await _loginRepository.LinkToHouseholdAsync(login, allowMove: !requireNewLink, ct).ConfigureAwait(false);
         return result.Outcome switch
         {
-            HouseholdLoginLinkOutcome.Linked or HouseholdLoginLinkOutcome.MovedToLinkingAccount or HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount
+            HouseholdLoginLinkOutcome.Linked => result.Login ?? login,
+            HouseholdLoginLinkOutcome.MovedToLinkingAccount or HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount when !requireNewLink
                 => result.Login ?? login,
+            HouseholdLoginLinkOutcome.MovedToLinkingAccount or HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount or HouseholdLoginLinkOutcome.HeldByAnotherAccount
+                => throw new InvalidOperationException(AlreadyLinkedMessage),
             HouseholdLoginLinkOutcome.HouseholdHasAnotherLink => throw new InvalidOperationException(HouseholdAlreadyLinkedMessage),
             HouseholdLoginLinkOutcome.IdentityInAnotherHousehold => throw new InvalidOperationException(AlreadyLinkedMessage),
             HouseholdLoginLinkOutcome.PreviousHolderWouldHaveNoSignIn => throw new InvalidOperationException(HolderNeedsAnotherSignInMessage),

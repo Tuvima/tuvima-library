@@ -82,8 +82,15 @@ internal static class TuvimaIdSignInEndpoints
                 [FromServices] IExternalInvitationAcceptance invitations,
                 [FromServices] TuvimaIdProfileHints hints,
                 [FromServices] ITuvimaIdSignInService signIn,
+                [FromServices] IConfigurationLoader configuration,
                 CancellationToken ct) =>
             {
+                // Away from home with away-from-home access off, an invitation is turned away at the start, as the preview and the accept step do.
+                if (!AuthenticationEndpoints.AllowsInvitationFrom(configuration.LoadNetwork(), request.OriginalClientIngress))
+                {
+                    return Results.Unauthorized();
+                }
+
                 if (await invitations.FindInvitationAsync(request.Code, ct).ConfigureAwait(false) is not { } target
                     || InvitationCode.Normalize(request.Code) is not { } code)
                 {
@@ -238,8 +245,10 @@ internal static class TuvimaIdSignInEndpoints
                     var issued = await invitations.AcceptInvitationExternallyAsync(
                         verified.InvitationCode,
                         verified.Provider,
+                        // Only a link this request newly makes counts: an identity the household already holds (this account's or another's) is refused
+                        // without moving it, so the undo below can only ever remove the link made here.
                         async (accountId, token) => (await externalLogins.LinkAsync(
-                            accountId, verified.Provider, verified.Issuer, verified.Subject, null, verified.DisplayName, token).ConfigureAwait(false)).Id,
+                            accountId, verified.Provider, verified.Issuer, verified.Subject, null, verified.DisplayName, token, requireNewLink: true).ConfigureAwait(false)).Id,
                         (linkId, token) => externalLogins.UnlinkAsync(linkId, token),
                         request.DeviceId,
                         request.DeviceName,
@@ -262,6 +271,7 @@ internal static class TuvimaIdSignInEndpoints
                 }
                 catch (OutsideSignInRefusedException refused) { return ApiErrors.Forbidden(refused.ReasonCode, refused.Message); }
                 catch (UnauthorizedAccessException) { return Results.Unauthorized(); }
+                catch (KeyNotFoundException) { return ApiErrors.NotFound("That invitation can no longer be used."); }
                 catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
                 catch (InvalidOperationException ex) { return ApiErrors.Conflict(ex.Message); }
             })

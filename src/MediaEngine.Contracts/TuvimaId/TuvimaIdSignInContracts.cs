@@ -151,6 +151,10 @@ public sealed class BeginTuvimaIdInvitationRequest
     /// </summary>
     [JsonPropertyName("invite_ref")]
     public string? InviteRef { get; init; }
+
+    /// <summary>Where the browser's own request came from (home network or not), set by the Dashboard; the Engine turns an outside invitation away while away-from-home access is off.</summary>
+    [JsonPropertyName("original_client_ingress")]
+    public string OriginalClientIngress { get; init; } = MediaEngine.Contracts.Authentication.ClientIngressValues.Remote;
 }
 
 /// <summary>What Tuvima ID sent to the callback, plus this browser's binding secret.</summary>

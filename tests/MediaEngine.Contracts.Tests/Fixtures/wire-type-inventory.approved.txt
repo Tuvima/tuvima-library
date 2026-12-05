@@ -14918,7 +14918,8 @@
   CallbackOrigin: System.String | json=callback_origin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ReturnPath: System.String | json=return_path | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   InviteRef: System.String | json=invite_ref | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"code":"sample","callback_origin":"sample","return_path":"sample","invite_ref":"sample"}
+  OriginalClientIngress: System.String | json=original_client_ingress | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"code":"sample","callback_origin":"sample","return_path":"sample","invite_ref":"sample","original_client_ingress":"sample"}
 
 [contracts] MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
   kind=class | converter=default | number-handling=default | unmapped=default

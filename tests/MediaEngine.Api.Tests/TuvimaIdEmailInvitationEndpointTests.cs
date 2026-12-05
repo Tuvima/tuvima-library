@@ -133,6 +133,24 @@ public sealed class TuvimaIdEmailInvitationEndpointTests
         Assert.Equal(90, emailed.GetProperty("retry_after_seconds").GetInt32());
     }
 
+    [Fact]
+    public async Task WhenSendingTheEmailFailsUnexpectedly_TheUserAndTheirLinkAndCodeAreStillGiven_AsUnreachable_WithoutTheAddress()
+    {
+        await using var world = await World.CreateAsync();
+        var spy = new SpySender { Throws = new InvalidOperationException("boom for partner.mail@example.com") };
+        await using var host = Host.Create(world, spy);
+        var person = await NewPersonAsync(world, "Partner");
+
+        var created = await host.PostAsync(Body("partner@example.com", person, viaTuvimaId: true, address: "partner.mail@example.com"));
+
+        Assert.Equal(StatusCodes.Status201Created, created.Status);
+        using var document = JsonDocument.Parse(created.Body);
+        Assert.NotEmpty(document.RootElement.GetProperty("invitation").GetProperty("code").GetString()!);
+        var emailed = document.RootElement.GetProperty("tuvima_id_invitation");
+        Assert.Equal(TuvimaIdInvitationOutcomes.Unreachable, emailed.GetProperty("outcome").GetString());
+        Assert.DoesNotContain("partner.mail", created.Body, StringComparison.OrdinalIgnoreCase);
+    }
+
     // ---- helpers -----------------------------------------------------------------------------------------------------------------------
 
     private static async Task<Guid> NewPersonAsync(World world, string name)
@@ -162,9 +180,16 @@ public sealed class TuvimaIdEmailInvitationEndpointTests
 
         public TuvimaIdInvitationResult? Answer { get; set; }
 
+        public Exception? Throws { get; set; }
+
         public Task<TuvimaIdInvitationResult> SendAsync(string email, string returnPath, DateTimeOffset expiresAt, CancellationToken ct = default)
         {
             Sent.Add((email, returnPath, expiresAt));
+            if (Throws is not null)
+            {
+                throw Throws;
+            }
+
             return Task.FromResult(Answer ?? new TuvimaIdInvitationResult
             {
                 Outcome = TuvimaIdInvitationOutcomes.Sent,
