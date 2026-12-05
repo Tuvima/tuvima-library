@@ -157,6 +157,77 @@ public sealed class ManagedSessionServiceTests
         Assert.Equal(ManagedSessionRevokeOutcome.Forbidden, await world.Service.RevokeAsync(world.HouseholdAdmin, world.OtherOwnerPhone.Id));
     }
 
+    [Fact]
+    public async Task ServerAdministrator_CanRemoveTheHouseholdsTuvimaId_HeldByAnotherMember_AndItIsAudited()
+    {
+        await using var world = await World.CreateAsync();
+        var link = await world.LinkTuvimaIdAsync(world.Mary);
+        var tuvimaIdSession = await world.AddSessionAsync(world.Mary, "Mary via Tuvima ID", securityStamp: "external:tuvima_id");
+
+        var outcome = await world.LinkService.RemoveAsync(world.ServerAdmin, link.Id);
+
+        Assert.Equal(ManagedTuvimaIdLinkRemoveOutcome.Removed, outcome);
+        Assert.Null(await world.Links.GetByIdAsync(link.Id));
+        var ended = (await world.Identities.GetSessionByIdAsync(tuvimaIdSession.Id))!;
+        Assert.NotNull(ended.RevokedAt);
+        Assert.Equal(AccountExternalLoginRepository.LinkRemovedSessionReason, ended.RevokedReason);
+        // Mary's other sign-ins are not touched.
+        Assert.Null((await world.Identities.GetSessionByIdAsync(world.MarySession.Id))!.RevokedAt);
+        var audited = Assert.Single(world.Audit.Events, entry => entry.EventType == "account.external_login_unlinked_by_administrator");
+        Assert.Equal(world.ServerAdmin.AccountId, audited.ActorAccountId);
+        Assert.Equal(link.Id.ToString("D"), audited.SubjectId);
+    }
+
+    [Fact]
+    public async Task HouseholdAdministrator_CanRemoveTheirOwnHouseholdsTuvimaId_HeldByAnotherMember()
+    {
+        await using var world = await World.CreateAsync();
+        var link = await world.LinkTuvimaIdAsync(world.Mary);
+
+        Assert.Equal(ManagedTuvimaIdLinkRemoveOutcome.Removed, await world.LinkService.RemoveAsync(world.HouseholdAdmin, link.Id));
+        Assert.Null(await world.Links.GetByIdAsync(link.Id));
+    }
+
+    [Fact]
+    public async Task HouseholdAdministrator_CannotRemoveAnotherHouseholdsTuvimaId_OrOneHeldByAnotherAdministrator()
+    {
+        await using var world = await World.CreateAsync();
+        var other = await world.LinkTuvimaIdAsync(world.OtherOwner);
+        var peer = await world.AddHouseholdAdministratorPeerAsync();
+        var peers = await world.LinkTuvimaIdAsync(peer);
+
+        Assert.Equal(ManagedTuvimaIdLinkRemoveOutcome.Forbidden, await world.LinkService.RemoveAsync(world.HouseholdAdmin, other.Id));
+        Assert.Equal(ManagedTuvimaIdLinkRemoveOutcome.Forbidden, await world.LinkService.RemoveAsync(world.HouseholdAdmin, peers.Id));
+        Assert.NotNull(await world.Links.GetByIdAsync(other.Id));
+        Assert.NotNull(await world.Links.GetByIdAsync(peers.Id));
+        Assert.DoesNotContain(world.Audit.Events, entry => entry.EventType == "account.external_login_unlinked_by_administrator");
+
+        // A server administrator still can.
+        Assert.Equal(ManagedTuvimaIdLinkRemoveOutcome.Removed, await world.LinkService.RemoveAsync(world.ServerAdmin, peers.Id));
+    }
+
+    [Fact]
+    public async Task OrdinaryMembers_AndApps_CannotRemoveATuvimaIdLink()
+    {
+        await using var world = await World.CreateAsync();
+        var link = await world.LinkTuvimaIdAsync(world.Owner);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => world.LinkService.RemoveAsync(world.Member, link.Id));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => world.LinkService.RemoveAsync(world.Application, link.Id));
+        Assert.NotNull(await world.Links.GetByIdAsync(link.Id));
+    }
+
+    [Fact]
+    public async Task AnotherKindOfOutsideSignIn_AndAMissingLink_AreNotFoundHere()
+    {
+        await using var world = await World.CreateAsync();
+        var google = await world.LinkTuvimaIdAsync(world.Mary, provider: "google");
+
+        Assert.Equal(ManagedTuvimaIdLinkRemoveOutcome.NotFound, await world.LinkService.RemoveAsync(world.ServerAdmin, google.Id));
+        Assert.Equal(ManagedTuvimaIdLinkRemoveOutcome.NotFound, await world.LinkService.RemoveAsync(world.ServerAdmin, Guid.NewGuid()));
+        Assert.NotNull(await world.Links.GetByIdAsync(google.Id));
+    }
+
     private sealed class World : IAsyncDisposable
     {
         private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"tuvima-managed-sessions-{Guid.NewGuid():N}.db");
@@ -172,6 +243,8 @@ public sealed class ManagedSessionServiceTests
         public IdentityRepository Identities { get; private set; } = null!;
         public ManagedSessionService Service { get; private set; } = null!;
         public RecordingAudit Audit { get; } = new();
+        public AccountExternalLoginRepository Links { get; private set; } = null!;
+        public ManagedTuvimaIdLinkService LinkService { get; private set; } = null!;
 
         public Account Owner { get; private set; } = null!;
         public Account Mary { get; private set; } = null!;
@@ -216,6 +289,11 @@ public sealed class ManagedSessionServiceTests
                 world._accounts, world.Identities, world._profiles, new ScopedDecisions(),
                 world._identity, world.Audit, TimeProvider.System);
 
+            world.Links = new AccountExternalLoginRepository(world._database);
+            world.LinkService = new ManagedTuvimaIdLinkService(
+                world._accounts, world._profiles, new ScopedDecisions(),
+                new AccountExternalLoginService(world.Links, world._accounts), world.Audit, TimeProvider.System);
+
             world.Owner = await world.CreateMainAsync("owner@example.com", "Owner", isAdministrator: false);
             var household = (await households.GetForAccountAsync(world.Owner.Id))!;
             // A Kids profile can't look after a household, so the main sign-in's person is a standard one before being promoted.
@@ -246,7 +324,22 @@ public sealed class ManagedSessionServiceTests
             return world;
         }
 
-        public async Task<AuthSession> AddSessionAsync(Account account, string deviceName, DateTimeOffset? expiresAt = null)
+        public async Task<AccountExternalLogin> LinkTuvimaIdAsync(Account holder, string provider = TuvimaIdSignIn.Provider)
+        {
+            var login = new AccountExternalLogin
+            {
+                Id = Guid.NewGuid(),
+                AccountId = holder.Id,
+                Provider = provider,
+                Issuer = "https://id.test/",
+                Subject = Guid.NewGuid().ToString("N"),
+                LinkedAt = DateTimeOffset.UtcNow,
+            };
+            await Links.InsertAsync(login);
+            return login;
+        }
+
+        public async Task<AuthSession> AddSessionAsync(Account account, string deviceName, DateTimeOffset? expiresAt = null, string securityStamp = "stamp")
         {
             var now = DateTimeOffset.UtcNow;
             var session = new AuthSession
@@ -259,7 +352,7 @@ public sealed class ManagedSessionServiceTests
                 DeviceName = deviceName,
                 Client = "Test",
                 AuthenticationMethod = "password",
-                SecurityStamp = "stamp",
+                SecurityStamp = securityStamp,
                 CreatedAt = now.AddHours(-1),
                 LastSeenAt = now.AddMinutes(-Math.Max(1, Random.Shared.Next(1, 50))),
                 ExpiresAt = expiresAt ?? now.AddDays(30),

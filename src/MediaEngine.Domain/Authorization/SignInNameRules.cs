@@ -44,9 +44,11 @@ public static class SignInNameRules
 
         var builder = new StringBuilder(folded.Length);
         var lastWasSpace = false;
-        foreach (var character in folded.Trim().EnumerateRunes())
+        var runes = folded.Trim().EnumerateRunes().ToArray();
+        for (var index = 0; index < runes.Length; index++)
         {
-            if (Rune.IsControl(character) || IsInvisible(character))
+            var character = runes[index];
+            if (Rune.IsControl(character) || IsInvisible(character) && !IsJoinerBetweenLettersOrMarks(runes, index))
             {
                 throw new ArgumentException(InvalidMessage, nameof(value));
             }
@@ -78,6 +80,18 @@ public static class SignInNameRules
     // "private use" categories) draw nothing, so a name holding one would look like another person's name.
     private static bool IsInvisible(Rune character) =>
         Rune.GetUnicodeCategory(character) is UnicodeCategory.Format or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned;
+
+    // The zero-width non-joiner and joiner are part of how Persian, Indic and some other names are spelled, so they are allowed, but only
+    // between two letters or marks (never first, last, next to a space or another invisible character), where they change how the name looks.
+    private static bool IsJoinerBetweenLettersOrMarks(Rune[] runes, int index) =>
+        (runes[index].Value is 0x200C or 0x200D)
+        && index > 0 && index < runes.Length - 1
+        && IsLetterOrMark(runes[index - 1]) && IsLetterOrMark(runes[index + 1]);
+
+    private static bool IsLetterOrMark(Rune character) =>
+        Rune.GetUnicodeCategory(character) is UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter
+            or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter
+            or UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
 
     /// <summary>The form two names are compared in (cleaned, then upper case in the invariant culture). Unique per Library.</summary>
     public static string Normalize(string? value) => Clean(value).ToUpper(CultureInfo.InvariantCulture);

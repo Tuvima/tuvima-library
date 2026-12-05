@@ -115,7 +115,8 @@ public sealed class DashboardMetadataCapabilityTests : IDisposable
         new ProfileRepository(_database),
         new ProfileAccessRepository(_database),
         Unlocks(),
-        Decisions());
+        Decisions(),
+        new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database)));
 
     private GrantAdminUnlockService Unlocks() => new(new ProfileAccessRepository(_database), _pins, _clock);
 

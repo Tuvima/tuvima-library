@@ -309,9 +309,9 @@ public static class AuthenticationEndpoints
 
             try
             {
-                // TODO(ID-WP4): a Tuvima ID link does not yet read the ticket's tuvima_email_match (spec A4, contract 4.5 rule 2): the signed-in
-                // person's recent sign-in is the proof for now. WP4 adds the "match links, otherwise a one-time local confirmation" rule here.
-                // Linking never creates an administrator in either case (A2).
+                // A Tuvima ID links the signed-in person's whole household, by this one local sign-in (a recent one is the proof, as for every
+                // link): there is no email match (spec sign-in-without-email D3). The household keeps one link, the person linking is the
+                // profile it opens on, and a Kids profile cannot link it. Linking never creates an administrator (A2).
                 var linked = await externalLogins.LinkAsync(
                     accountId,
                     verified.Provider,
@@ -614,6 +614,8 @@ public static class AuthenticationEndpoints
 
             var account = await accounts.GetByIdAsync(RequiredGuidClaim(user, TuvimaClaimTypes.AccountId), ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException();
             var entity = new PasskeyUserEntity { Id = account.Id.ToString("D"), Name = account.SignInName, DisplayName = account.SignInName };
+            // New passkeys are discoverable (resident key required, see PublicAddressPasskeyOptions), because sign-in options are name-less.
+            // A passkey registered before this was not necessarily discoverable and must be registered again (pre-beta).
             var result = await passkeys.MakeCreationOptionsAsync(entity, context).ConfigureAwait(false);
             return Results.Ok(new PasskeyOptionsResponse(result.CreationOptionsJson, result.AttestationState ?? string.Empty));
         }).Produces<PasskeyOptionsResponse>().RequireAuthorization(AuthPolicies.HumanSelfService);

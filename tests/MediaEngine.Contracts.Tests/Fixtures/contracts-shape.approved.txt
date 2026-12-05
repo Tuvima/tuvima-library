@@ -597,6 +597,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Accoun
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AccountNoticesResponse
   Dismissed: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  LocalPasswordOffer: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AccountProfileGrantDto
   AccountId: System.Guid | nullability=not-null | accessors=get,init
@@ -12668,7 +12669,6 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TasteViewDto
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
   CallbackOrigin: System.String | nullability=not-null | accessors=get,init
   ReturnPath: System.String | nullability=nullable | accessors=get,init
-  EmailCheck: System.String | nullability=nullable | accessors=get,init
   ProfileName: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInResponse
@@ -12691,12 +12691,9 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.CompleteTuvimaIdSi
   ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
   Purpose: System.String | nullability=nullable | accessors=get,set
   Person: System.String | nullability=nullable | accessors=get,set
-  EmailMatch: System.String | nullability=nullable | accessors=get,set
   Mfa: System.Boolean | nullability=not-null | accessors=get,set
   ReturnPath: System.String | nullability=nullable | accessors=get,set
   Message: System.String | nullability=nullable | accessors=get,set
-
-MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdEmailMatches
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdLinkPollResponse
   Outcome: System.String | nullability=not-null | accessors=get,set

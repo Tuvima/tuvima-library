@@ -28,6 +28,7 @@ public static class TuvimaSecurityServiceCollectionExtensions
         services.AddScoped<ProfileNoticeService>();
         services.AddScoped<ManagedClientDeviceService>();
         services.AddScoped<ManagedSessionService>();
+        services.AddScoped<ManagedTuvimaIdLinkService>();
         services.AddSingleton<ClientAuthorizationService>();
         services.AddScoped<PhoneBackupProfileService>();
         services.AddSingleton<DeviceActionThrottle>();
@@ -45,6 +46,7 @@ public static class TuvimaSecurityServiceCollectionExtensions
     {
         services.AddSingleton<IPermissionRegistry, PermissionRegistry>();
         services.AddScoped<IRequestAuthorityResolver, RequestAuthorityResolver>();
+        services.AddScoped<TuvimaIdMemberRule>();
         services.AddScoped<DashboardAuthorityProjector>();
         services.AddScoped<IAccountAccessMutationService, AccountAccessMutationService>();
         services.AddScoped<ApplicationAdministrationService>();

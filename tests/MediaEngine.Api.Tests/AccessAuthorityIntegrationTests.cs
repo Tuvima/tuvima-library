@@ -461,7 +461,8 @@ public sealed class AccessAuthorityIntegrationTests : IDisposable
             new ProfileRepository(_database),
             new ProfileAccessRepository(_database),
             new GrantAdminUnlockService(new ProfileAccessRepository(_database), new StubProfilePins(), _clock),
-            CreateDecisions());
+            CreateDecisions(),
+            new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database)));
 
         var projected = await projector.ProjectAsync(_accountId, Profile.SeedProfileId, Guid.NewGuid());
         Assert.True(projected.EffectiveAdministrator);

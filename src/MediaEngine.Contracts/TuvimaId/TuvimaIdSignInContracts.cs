@@ -54,7 +54,7 @@ public static class TuvimaIdSignInBeginOutcomes
     /// <summary>The address the browser used is not one of this server's registered return addresses, so Tuvima ID would refuse it.</summary>
     public const string AddressNotRegistered = "address_not_registered";
 
-    /// <summary>The request was not usable (a bad return path, email or profile name, or a link without a live session).</summary>
+    /// <summary>The request was not usable (a bad return path or profile name, or a link without a live session).</summary>
     public const string BadRequest = "bad_request";
 
     /// <summary>Tuvima ID refused the pushed request (for example the plan is paused or the app is not live).</summary>
@@ -64,7 +64,8 @@ public static class TuvimaIdSignInBeginOutcomes
 /// <summary>
 /// Starts a Tuvima ID sign-in (<see cref="TuvimaIdSignInRoutes.Begin"/>) or a link (<see cref="TuvimaIdSignInRoutes.BeginLink"/>). The request
 /// carries no purpose: which action it is sent to alone decides, so nothing a caller types can turn a sign-in into a link or skip the link's
-/// session checks. Both the email and the profile name travel to Tuvima ID inside the server's own pushed request, never in a browser address.
+/// session checks. The profile name travels to Tuvima ID inside the server's own pushed request, never in a browser address. Library never sends an
+/// email to Tuvima ID (spec sign-in-without-email D3): a Tuvima ID covers a household and is linked by a local sign-in, never by an email match.
 /// </summary>
 public sealed class BeginTuvimaIdSignInRequest
 {
@@ -79,11 +80,7 @@ public sealed class BeginTuvimaIdSignInRequest
     [JsonPropertyName("return_path")]
     public string? ReturnPath { get; init; }
 
-    /// <summary>The email this server holds for the profile being signed in or linked (at most 254 characters). Tuvima ID answers only match or no match. Optional.</summary>
-    [JsonPropertyName("email_check")]
-    public string? EmailCheck { get; init; }
-
-    /// <summary>The Library profile name to show on Tuvima ID for this server (1 to 40 characters). Optional.</summary>
+    /// <summary>The Library profile name to show on Tuvima ID for this server, the profile of the person linking the household (1 to 40 characters). Optional.</summary>
     [JsonPropertyName("profile_name")]
     public string? ProfileName { get; init; }
 }
@@ -136,7 +133,7 @@ public sealed class CompleteTuvimaIdSignInRequest
 /// <summary>What <see cref="CompleteTuvimaIdSignInResponse.Outcome"/> can be.</summary>
 public static class TuvimaIdSignInCompleteOutcomes
 {
-    /// <summary>Tuvima ID's answer checked out. Read <see cref="CompleteTuvimaIdSignInResponse.TransactionTicket"/>, <see cref="CompleteTuvimaIdSignInResponse.Person"/> and <see cref="CompleteTuvimaIdSignInResponse.EmailMatch"/>.</summary>
+    /// <summary>Tuvima ID's answer checked out. Read <see cref="CompleteTuvimaIdSignInResponse.TransactionTicket"/> and <see cref="CompleteTuvimaIdSignInResponse.Person"/>.</summary>
     public const string Verified = "verified";
 
     /// <summary>The sign-in is unknown, ran out, was already used, or was started in another browser.</summary>
@@ -166,23 +163,13 @@ public static class TuvimaIdSignInRefusalCodes
     public const string AdministratorNeedsTwoStep = "administrator_needs_two_step";
 }
 
-/// <summary>Whether the signing-in person's private id is already linked to a Library profile.</summary>
+/// <summary>Whether the signing-in person's private id is already linked to a household on this server (spec sign-in-without-email D3).</summary>
 public static class TuvimaIdPersonStates
 {
-    /// <summary>Already linked: <c>external-session</c> (sign-in) will start a session with the ticket.</summary>
+    /// <summary>Already linked to a household: <c>external-session</c> (sign-in) will start a session on that household's linking profile, and the household's profile choice follows.</summary>
     public const string Known = "known";
 
-    /// <summary>Not seen before. Nothing was created; an invitation or a local confirmation has to link it (spec ID-WP4).</summary>
-    public const string Unknown = "unknown";
-}
-
-/// <summary>What Tuvima ID said about the email the server offered (contract 4.2).</summary>
-public static class TuvimaIdEmailMatches
-{
-    public const string Match = "match";
-    public const string NoMatch = "no_match";
-
-    /// <summary>No email was offered, or Tuvima ID gave no answer (its limit was reached or the check could not run): ask locally.</summary>
+    /// <summary>Not seen before. Nothing was created; an invitation or a one-time local sign-in has to link it.</summary>
     public const string Unknown = "unknown";
 }
 
@@ -206,10 +193,6 @@ public sealed class CompleteTuvimaIdSignInResponse
     /// <summary>One of <see cref="TuvimaIdPersonStates"/>.</summary>
     [JsonPropertyName("person")]
     public string? Person { get; set; }
-
-    /// <summary>One of <see cref="TuvimaIdEmailMatches"/>.</summary>
-    [JsonPropertyName("email_match")]
-    public string? EmailMatch { get; set; }
 
     /// <summary>True when this sign-in used two-step (a passkey or authenticator). Missing counts as false.</summary>
     [JsonPropertyName("mfa")]

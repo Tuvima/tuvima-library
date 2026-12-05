@@ -13,9 +13,25 @@ public sealed class AccountNoticeState(DashboardIdentityClient identity, ILogger
     private readonly HashSet<string> _dismissed = new(StringComparer.Ordinal);
     private Task? _loading;
     private bool _loaded;
+    private bool _localPasswordOffer;
 
     /// <summary>Raised after a notice is dismissed or the dismissed list is loaded.</summary>
     public event Action? Changed;
+
+    /// <summary>
+    /// True when the Engine says to offer this person a password or passkey of their own: they signed in with Tuvima ID, have no other way to
+    /// sign in, and the plan behind Tuvima ID sign-in is ending or has ended. It comes back at every Tuvima ID sign-in until they have one.
+    /// </summary>
+    public bool LocalPasswordOffer
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _localPasswordOffer;
+            }
+        }
+    }
 
     public bool IsDismissed(string noticeKey)
     {
@@ -56,6 +72,7 @@ public sealed class AccountNoticeState(DashboardIdentityClient identity, ILogger
             lock (_gate)
             {
                 _loaded = true;
+                _localPasswordOffer = notices.LocalPasswordOffer;
                 foreach (var key in notices.Dismissed ?? [])
                 {
                     _dismissed.Add(key);

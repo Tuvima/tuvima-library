@@ -135,6 +135,7 @@ public sealed class ProfilePendingPipelineTests : IDisposable
         builder.Services.AddScoped<ISelfServiceAuthorizationService>(sp => (AccountAccessDecisionService)sp.GetRequiredService<IAccountAccessDecisionService>());
         builder.Services.AddScoped<IAuthorizationHandler, EffectiveAdministratorHandler>();
         builder.Services.AddScoped<IAuthorizationHandler, HumanSelfServiceHandler>();
+        builder.Services.AddScoped<TuvimaIdMemberRule>();
         builder.Services.AddAuthentication(TuvimaAuthDefaults.Scheme)
             .AddScheme<AuthenticationSchemeOptions, TuvimaAuthenticationHandler>(TuvimaAuthDefaults.Scheme, _ => { });
         builder.Services.AddAuthorization(options =>
