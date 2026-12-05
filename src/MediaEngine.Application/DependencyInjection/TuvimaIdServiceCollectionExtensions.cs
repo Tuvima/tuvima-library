@@ -21,6 +21,12 @@ public static class TuvimaIdServiceCollectionExtensions
         services.AddSingleton<ITuvimaIdReturnAddressService, TuvimaIdReturnAddressService>();
         services.AddSingleton<ITuvimaIdSignInService, TuvimaIdSignInService>();
         services.AddSingleton<ITuvimaIdLinkService, TuvimaIdLinkService>();
+        services.AddSingleton<ITuvimaIdAvailability, TuvimaIdAvailability>();
+        services.AddSingleton<ITuvimaIdEmailInvitations, TuvimaIdEmailInvitations>();
+        services.AddSingleton<TuvimaIdProfileHints>();
+        services.AddSingleton<TuvimaIdNameSync>();
+        services.AddSingleton<ITuvimaIdNameSync>(provider => provider.GetRequiredService<TuvimaIdNameSync>());
+        services.AddSingleton<MediaEngine.Domain.Contracts.IProfileNameChangeListener>(provider => provider.GetRequiredService<TuvimaIdNameSync>());
 
         // After a restore from Tuvima Cloud the restored server key is replaced at once (spec tuvima-cloud-backup CB-WP4). Nothing runs on its own here:
         // the backup area's worker asks for it, and it does nothing unless a restore left its marker.

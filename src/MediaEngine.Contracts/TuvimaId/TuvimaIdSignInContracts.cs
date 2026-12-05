@@ -18,7 +18,20 @@ public static class TuvimaIdSignInRoutes
     /// </summary>
     public const string BeginLink = "/auth/tuvima/link/begin";
 
+    /// <summary>
+    /// Engine action: starts a Tuvima ID sign-in from an invitation (spec tuvima-id-sign-in, ID-WP4). The invitation was made for one profile and its
+    /// code is Library's own proof (contract 7.1), so nothing about the person is looked up. Nothing is used up here.
+    /// </summary>
+    public const string BeginInvitation = "/auth/tuvima/invitation/begin";
+
+    /// <summary>
+    /// Engine action: links the person's Tuvima ID to the invited profile's household, then uses the invitation up and opens their session, from the
+    /// one-time ticket an invitation sign-in produced. The request is an <c>ExternalSessionRequest</c>.
+    /// </summary>
+    public const string AcceptInvitation = "/auth/tuvima/invitation/accept";
+
     /// <summary>Engine action: finishes a sign-in from what Tuvima ID sent to the callback.</summary>
+
     public const string Complete = "/auth/tuvima/complete";
 
     /// <summary>
@@ -59,6 +72,9 @@ public static class TuvimaIdSignInBeginOutcomes
 
     /// <summary>Tuvima ID refused the pushed request (for example the plan is paused or the app is not live).</summary>
     public const string Rejected = "rejected";
+
+    /// <summary>The invitation code is wrong, used or expired (the same plain answer for all three, so a guess learns nothing).</summary>
+    public const string InvitationInvalid = "invitation_invalid";
 }
 
 /// <summary>
@@ -113,6 +129,34 @@ public sealed class BeginTuvimaIdSignInResponse
     public string? Message { get; set; }
 }
 
+/// <summary>
+/// Starts a Tuvima ID sign-in from an invitation (<see cref="TuvimaIdSignInRoutes.BeginInvitation"/>). The answer is a <see cref="BeginTuvimaIdSignInResponse"/>.
+/// The invited profile's own name is what goes to Tuvima ID (the Engine looks it up); nothing the browser sends can change it.
+/// </summary>
+public sealed class BeginTuvimaIdInvitationRequest
+{
+    /// <summary>The invitation code, as the person was given it.</summary>
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("callback_origin")]
+    public string CallbackOrigin { get; init; } = string.Empty;
+
+    [JsonPropertyName("return_path")]
+    public string? ReturnPath { get; init; }
+
+    /// <summary>
+    /// The <c>tuvima_invite</c> reference that came back with an emailed invitation (contract 7.2), when there was one. Tuvima ID checks it inside the
+    /// pushed request; the Engine only passes it on and then requires the matching claim in the ID token. Optional.
+    /// </summary>
+    [JsonPropertyName("invite_ref")]
+    public string? InviteRef { get; init; }
+
+    /// <summary>Where the browser's own request came from (home network or not), set by the Dashboard; the Engine turns an outside invitation away while away-from-home access is off.</summary>
+    [JsonPropertyName("original_client_ingress")]
+    public string OriginalClientIngress { get; init; } = MediaEngine.Contracts.Authentication.ClientIngressValues.Remote;
+}
+
 /// <summary>What Tuvima ID sent to the callback, plus this browser's binding secret.</summary>
 public sealed class CompleteTuvimaIdSignInRequest
 {
@@ -151,6 +195,12 @@ public static class TuvimaIdSignInCompleteOutcomes
     public const string NeedsLinkAgain = "needs_link_again";
     public const string UnlinkedByTuvimaId = "unlinked_by_tuvima_id";
     public const string ComingSoon = "coming_soon";
+
+    /// <summary>
+    /// The sign-in was for an emailed invitation and Tuvima ID did not return the matching <c>tuvima_invite</c> claim: the person signed in with a Tuvima ID
+    /// whose verified email is not the one the invitation was sent to (contract 4.5 rule 3). Nothing was linked and the invitation was not used up.
+    /// </summary>
+    public const string InvitationEmailMismatch = "invitation_email_mismatch";
 }
 
 /// <summary>
@@ -204,4 +254,72 @@ public sealed class CompleteTuvimaIdSignInResponse
 
     [JsonPropertyName("message")]
     public string? Message { get; set; }
+}
+
+/// <summary>What <see cref="TuvimaIdInvitationResult.Outcome"/> can be (spec tuvima-id-sign-in amendments A7 and A15, contract 7.2).</summary>
+public static class TuvimaIdInvitationOutcomes
+{
+    /// <summary>Tuvima ID accepted the address to mail the invitation to. Whether that address has a Tuvima ID is never learned.</summary>
+    public const string Sent = "sent";
+
+    public const string ComingSoon = "coming_soon";
+    public const string NotLinked = "not_linked";
+    public const string NeedsLinkAgain = "needs_link_again";
+    public const string UnlinkedByTuvimaId = "unlinked_by_tuvima_id";
+
+    /// <summary>Tuvima ID's invitation limits were reached (contract 7.2). <see cref="TuvimaIdInvitationResult.RetryAfterSeconds"/> says when to try again.</summary>
+    public const string LimitReached = "limit_reached";
+
+    public const string Unreachable = "unreachable";
+
+    /// <summary>Tuvima ID did not take the request (for example the plan is paused or the server is suspended).</summary>
+    public const string Rejected = "rejected";
+}
+
+/// <summary>
+/// What asking Tuvima ID to email an invitation did. The invitation link and code the administrator was given are the default and stay valid
+/// whatever this says. Library keeps no copy of the address; <see cref="MaskedEmail"/> is only for showing next to the invitation.
+/// </summary>
+public sealed class TuvimaIdInvitationResult
+{
+    /// <summary>One of <see cref="TuvimaIdInvitationOutcomes"/>.</summary>
+    [JsonPropertyName("outcome")]
+    public string Outcome { get; set; } = TuvimaIdInvitationOutcomes.Sent;
+
+    /// <summary>The address with most of it hidden, for example <c>s***@example.com</c>. Only with <c>sent</c>.</summary>
+    [JsonPropertyName("masked_email")]
+    public string? MaskedEmail { get; set; }
+
+    /// <summary>When Tuvima ID's copy of the invitation ends (at most 14 days; sooner than Library's own invitation when that lasts longer).</summary>
+    [JsonPropertyName("expires_at")]
+    public DateTimeOffset? ExpiresAt { get; set; }
+
+    [JsonPropertyName("retry_after_seconds")]
+    public int? RetryAfterSeconds { get; set; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; set; }
+}
+
+/// <summary>What <see cref="TuvimaIdSignInAvailability.Notice"/> can be (spec tuvima-id-sign-in, ID-WP6; contract section 10).</summary>
+public static class TuvimaIdAvailabilityNotices
+{
+    /// <summary>Tuvima ID sign-in is on but the server could not reach Tuvima ID the last time it tried: the button is shown switched off and says so.</summary>
+    public const string Unreachable = "unreachable";
+}
+
+/// <summary>
+/// Whether the "Sign in with Tuvima ID" button should be offered (spec tuvima-id-sign-in, ID-WP6): this server is linked, holds its key, and the plan it last
+/// proved allows <c>sign_in</c> (active or in grace). Answered before anyone has signed in, so it carries nothing about the plan, the link or any person, and
+/// answering it never calls Tuvima ID. A server that is not linked, whose plan is paused or suspended, or whose plan cannot be checked says
+/// <c>available: false</c> and nothing else: the button is simply not there.
+/// </summary>
+public sealed class TuvimaIdSignInAvailability
+{
+    [JsonPropertyName("available")]
+    public bool Available { get; set; }
+
+    /// <summary>One of <see cref="TuvimaIdAvailabilityNotices"/>, or null when there is nothing to say. Only with <c>available: true</c>.</summary>
+    [JsonPropertyName("notice")]
+    public string? Notice { get; set; }
 }

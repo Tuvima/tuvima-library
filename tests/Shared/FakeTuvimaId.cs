@@ -18,8 +18,10 @@ public sealed record FakeTuvimaIdRequest(string Method, string Path, string Quer
 /// checks, the browser step (<see cref="CompleteBrowserSignIn"/>), the token endpoint's authorization-code grant with PKCE, ID tokens signed with
 /// a key published at the jwks address (claims <c>name</c>, <c>tuvima_email_match</c>, <c>tuvima_mfa</c>), and the contract's return address rules
 /// for registration and <c>PATCH api/servers/me</c>. <c>tuvima_email_check</c> and <c>tuvima_profile_name</c> are honoured only inside the PAR
-/// body. It is a message handler, so no socket is opened. Later packets extend it (invitations, address, doorbell). Every request is recorded in
-/// <see cref="Requests"/>.
+/// body. It is a message handler, so no socket is opened. Invitations by email (<c>POST api/servers/me/invitations</c>, contract 7.2) and the people
+/// name call (<c>PUT api/servers/me/people/{sub}</c>, a <c>sub</c> that never signed in answers 404) follow the contract. <c>tuvima_invite</c> (contract 4.1
+/// and 4.5 rule 3) is answered on the ID token only when the person's verified email is the one that invitation was sent to. Address and doorbell wait for
+/// later packets. Every request is recorded in <see cref="Requests"/>.
 /// </summary>
 public sealed class FakeTuvimaId : HttpMessageHandler
 {
@@ -47,6 +49,9 @@ public sealed class FakeTuvimaId : HttpMessageHandler
     private ECDsa _idKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private int _idKeyNumber = 1;
     private bool _deviceApproved;
+    private readonly HashSet<string> _signedInSubjects = [];
+    private readonly Dictionary<string, string> _personNames = [];
+    private readonly List<FakeInvitation> _invitations = [];
 
     public FakeTuvimaId(TimeProvider? clock = null)
     {
@@ -56,10 +61,13 @@ public sealed class FakeTuvimaId : HttpMessageHandler
 
     private sealed record PushedRequest(string ClientId, Dictionary<string, string> Form, bool Used);
 
-    private sealed record IssuedCode(string ClientId, string RedirectUri, string CodeChallenge, string Nonce, string Subject, string? Name, bool? EmailMatch, bool Mfa);
+    private sealed record IssuedCode(string ClientId, string RedirectUri, string CodeChallenge, string Nonce, string Subject, string? Name, bool? EmailMatch, bool Mfa, string? InviteRef = null);
 
     /// <summary>One person's account on Tuvima ID, as the browser step sees it: their id, their verified email (null = none) and whether they sign in with two-step.</summary>
     public sealed record FakePerson(string PersonId, string? VerifiedEmail = null, bool Mfa = false);
+
+    /// <summary>One email invitation Tuvima ID accepted: what the server asked for (the address only as the fake saw it).</summary>
+    public sealed record FakeInvitation(string Ref, string Email, string ReturnPath, DateTimeOffset ExpiresAt);
 
     private sealed class FakeServer
     {
@@ -164,6 +172,24 @@ public sealed class FakeTuvimaId : HttpMessageHandler
     /// <summary>The form of the last accepted code exchange (client assertion left out): what the token endpoint was sent.</summary>
     public IReadOnlyDictionary<string, string>? LastCodeExchange { get; private set; }
 
+    /// <summary>The email invitations the server asked Tuvima ID to send, in order.</summary>
+    public IReadOnlyList<FakeInvitation> Invitations { get { lock (_gate) { return _invitations.ToArray(); } } }
+
+    /// <summary>While above zero, an invitation request is answered <c>429 invite_limit</c> with this <c>retryAfter</c> (seconds).</summary>
+    public int InviteLimitRetryAfterSeconds { get; set; }
+
+    /// <summary>While true, an invitation request is answered 403 <c>suspended</c>.</summary>
+    public bool RefuseInvitations { get; set; }
+
+    /// <summary>The name Tuvima ID holds for a person on a server: what the last pushed request or <c>PUT people/{sub}</c> said. Null when none.</summary>
+    public string? PersonNameOf(string subject)
+    {
+        lock (_gate)
+        {
+            return _personNames.GetValueOrDefault(subject);
+        }
+    }
+
     /// <summary>The person's private id for a server, as Tuvima ID would make it: different for every server, stable while linked.</summary>
     public static string SubjectFor(string clientId, string personId) =>
         Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(clientId + ":" + personId)));
@@ -220,9 +246,25 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             }
 
             var code = "code-" + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
+            var subject = SubjectFor(pushed.ClientId, person.PersonId);
+            _signedInSubjects.Add(subject);
+            if (pushed.Form.TryGetValue("tuvima_profile_name", out var sentName))
+            {
+                _personNames[subject] = sentName;
+            }
+
+            // Contract 4.5 rule 3: the reference comes back only when the person's verified email is the address that invitation was sent to.
+            string? inviteRef = null;
+            if (pushed.Form.TryGetValue("tuvima_invite", out var sentRef)
+                && _invitations.Any(i => i.Ref == sentRef && person.VerifiedEmail is not null
+                    && string.Equals(i.Email.Trim(), person.VerifiedEmail.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                inviteRef = sentRef;
+            }
+
             _codes[code] = new IssuedCode(
-                pushed.ClientId, redirect, pushed.Form["code_challenge"], pushed.Form["nonce"], SubjectFor(pushed.ClientId, person.PersonId),
-                pushed.Form.GetValueOrDefault("tuvima_profile_name"), emailMatch, person.Mfa);
+                pushed.ClientId, redirect, pushed.Form["code_challenge"], pushed.Form["nonce"], subject,
+                _personNames.GetValueOrDefault(subject), emailMatch, person.Mfa, inviteRef);
             return new Uri($"{redirect}?code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(state)}");
         }
     }
@@ -773,6 +815,11 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             payload["tuvima_email_match"] = match;
         }
 
+        if (issued.InviteRef is { } inviteClaim)
+        {
+            payload["tuvima_invite"] = inviteClaim;
+        }
+
         ShapeNextIdToken?.Invoke(header, payload);
         ShapeNextIdToken = null;
         var key = SignNextIdTokenWith ?? _idKey;
@@ -865,6 +912,11 @@ public sealed class FakeTuvimaId : HttpMessageHandler
         }
 
         if (form.TryGetValue("tuvima_profile_name", out var name) && (name.Length is 0 or > 40))
+        {
+            return "invalid_request";
+        }
+
+        if (form.TryGetValue("tuvima_invite", out var invite) && (invite.Length is 0 or > 200))
         {
             return "invalid_request";
         }
@@ -1157,17 +1209,57 @@ public sealed class FakeTuvimaId : HttpMessageHandler
                     : Json(HttpStatusCode.OK, new { planProof = ProofFor(server) });
             case ("GET", "changes"):
                 return Changes(uri);
+            case ("POST", "invitations"):
+                return Invite(json);
             default:
                 if (method == "PUT" && tail.StartsWith("people/", StringComparison.Ordinal))
                 {
+                    var subject = Uri.UnescapeDataString(tail["people/".Length..]);
                     var personName = (string?)json?["name"];
-                    return string.IsNullOrWhiteSpace(personName) || personName.Length > 40
-                        ? Json(HttpStatusCode.BadRequest, new { error = "bad_name" })
-                        : Empty(HttpStatusCode.NoContent);
+                    if (string.IsNullOrWhiteSpace(personName) || personName.Length > 40)
+                    {
+                        return Json(HttpStatusCode.BadRequest, new { error = "bad_name" });
+                    }
+
+                    if (!_signedInSubjects.Contains(subject))
+                    {
+                        return Json(HttpStatusCode.NotFound, new { error = "not_found" });
+                    }
+
+                    _personNames[subject] = personName;
+                    return Empty(HttpStatusCode.NoContent);
                 }
 
                 return Json(HttpStatusCode.NotFound, new { error = "not_found" });
         }
+    }
+
+    /// <summary>Contract 7.2: always the same 202 for any address (nothing says whether it has a Tuvima ID), with the contract's checks on the body and limits.</summary>
+    private HttpResponseMessage Invite(JsonObject? json)
+    {
+        if (RefuseInvitations)
+        {
+            return Json(HttpStatusCode.Forbidden, new { error = "suspended", reason = "Test suspension." });
+        }
+
+        var email = (string?)json?["email"];
+        var returnPath = (string?)json?["returnPath"];
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@') || email.Length > 254
+            || returnPath is null || !returnPath.StartsWith('/') || returnPath.StartsWith("//", StringComparison.Ordinal)
+            || !DateTimeOffset.TryParse((string?)json?["expiresAt"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var expiresAt)
+            || expiresAt > _clock.GetUtcNow().AddDays(14).AddMinutes(1))
+        {
+            return Json(HttpStatusCode.BadRequest, new { error = "bad_request" });
+        }
+
+        if (InviteLimitRetryAfterSeconds > 0)
+        {
+            return Json(HttpStatusCode.TooManyRequests, new { error = "invite_limit", retryAfter = InviteLimitRetryAfterSeconds });
+        }
+
+        var reference = "inv_" + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(12));
+        _invitations.Add(new FakeInvitation(reference, email, returnPath, expiresAt));
+        return Json(HttpStatusCode.Accepted, new { @ref = reference, expiresAt });
     }
 
     private static bool TryReadKey(JsonNode? node, out ECDsa key)

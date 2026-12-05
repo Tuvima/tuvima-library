@@ -26,7 +26,8 @@ public sealed class AccountAccessMutationService(
     TimeProvider clock,
     IUsableAdministratorService usableAdministrators,
     AuthenticationPolicyMutationGate mutationGate,
-    ILogger<AccountAccessMutationService>? logger = null) : IAccountAccessMutationService
+    ILogger<AccountAccessMutationService>? logger = null,
+    IEnumerable<IProfileNameChangeListener>? nameListeners = null) : IAccountAccessMutationService
 {
     /// <summary>What a person is told when a change would leave nobody able to sign in as a server administrator.</summary>
     public const string LastAdministratorMessage =
@@ -617,6 +618,7 @@ public sealed class AccountAccessMutationService(
             await RequireNotAdministratorProfileAsync(profile, actor, ct).ConfigureAwait(false);
         }
 
+        var nameBefore = profile.DisplayName;
         profile.DisplayName = NormalizeDisplayName(command.DisplayName);
         profile.AvatarColor = NormalizeAvatarColor(command.AvatarColor);
         if (command.AvatarIcon is not null)
@@ -638,6 +640,15 @@ public sealed class AccountAccessMutationService(
         }
 
         await accounts.UpdateManagedProfileAsync(profile, ct).ConfigureAwait(false);
+        if (!string.Equals(nameBefore, profile.DisplayName, StringComparison.Ordinal))
+        {
+            // The name Tuvima ID shows follows the linked profile's name; the listener works in the background and never fails the rename.
+            foreach (var listener in nameListeners ?? [])
+            {
+                await listener.ProfileNameChangedAsync(profile.Id, ct).ConfigureAwait(false);
+            }
+        }
+
         await ChangedAsync(actor, "profile.updated", "profile", profile.Id.ToString("D"),
             actor.AccountId ?? Guid.Empty, profile.Id, ct).ConfigureAwait(false);
         if (kidsBefore != profile.IsKidsProfile)

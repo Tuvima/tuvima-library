@@ -76,6 +76,18 @@ else
         else
         {
             <small>@L["ManagedAccessUserInvite_YouGetACodeA"]</small>
+            @* Optional (spec A7/A15): only while Tuvima ID sign-in is on for this server. The link and code are made either way and stay the default.
+               The address is typed for this one invitation: it is not a sign-in, Library does not keep it, and it is only sent to Tuvima ID to be mailed. *@
+            @if (_tuvimaIdAvailable)
+            {
+                <AppCheckbox @bind-Value="_emailThroughTuvimaId" Label="@L["ManagedAccessUserInvite_EmailThroughTuvimaId"].Value" data-user-invite-tuvima-id />
+                @if (_emailThroughTuvimaId)
+                {
+                    <AppTextField @bind-Value="_invitationEmail" Label="@L["ManagedAccessUserInvite_InvitationEmail"].Value" FullWidth="true" data-user-invite-tuvima-id-email />
+                    <small data-user-invite-tuvima-id-note>@L["ManagedAccessUserInvite_TuvimaIdCardLine"]</small>
+                    <small data-user-invite-tuvima-id-link-note>@L["ManagedAccessUserInvite_TuvimaIdLinkLine"]</small>
+                }
+            }
         }
     </section>
     <div class="invite-form__actions">
@@ -113,6 +125,9 @@ else
     private string _signInName = string.Empty;
     private string _method = InvitationMethod;
     private string _temporaryPassword = string.Empty;
+    private bool _tuvimaIdAvailable;
+    private bool _emailThroughTuvimaId;
+    private string _invitationEmail = string.Empty;
     private string _error = string.Empty;
     private bool _needsPassword;
     private bool _saving;
@@ -139,6 +154,8 @@ else
             await Task.WhenAll(profiles, households);
             Profiles = profiles.Result.Where(profile => profile.User is null).ToList();
             HouseholdOptions = households.Result;
+            // Whether Tuvima ID can email the invitation: the same plain answer the sign-in page reads, with no call to Tuvima ID.
+            _tuvimaIdAvailable = (await Identity.GetSignInMethodsAsync())?.TuvimaId?.Available == true;
         }
 
         _loading = false;
@@ -146,7 +163,10 @@ else
 
     private string Target => Profiles.Count == 0 ? NewPerson : _target ?? ExistingProfile;
 
+    private bool ViaTuvimaId => _tuvimaIdAvailable && _emailThroughTuvimaId && _method == InvitationMethod;
+
     private bool CanSubmit => (_method != TemporaryPasswordMethod || !string.IsNullOrWhiteSpace(_temporaryPassword))
+        && (!ViaTuvimaId || !string.IsNullOrWhiteSpace(_invitationEmail))
         && (Target == ExistingProfile
             ? Guid.TryParse(_profileId, out _)
             : !string.IsNullOrWhiteSpace(_name)
@@ -178,17 +198,22 @@ else
         {
             var useTemporaryPassword = _method == TemporaryPasswordMethod;
             var password = useTemporaryPassword ? _temporaryPassword : null;
+            var viaTuvimaId = ViaTuvimaId;
+            var invitationEmail = viaTuvimaId ? _invitationEmail.Trim() : null;
             var request = Target == ExistingProfile
-                ? new CreateUserRequest(string.IsNullOrWhiteSpace(_signInName) ? null : _signInName.Trim(), _method, ProfileId: Guid.Parse(_profileId), TemporaryPassword: password)
+                ? new CreateUserRequest(string.IsNullOrWhiteSpace(_signInName) ? null : _signInName.Trim(), _method, ProfileId: Guid.Parse(_profileId), TemporaryPassword: password,
+                    EmailInvitationThroughTuvimaId: viaTuvimaId, InvitationEmail: invitationEmail)
                 : new CreateUserRequest(string.IsNullOrWhiteSpace(_signInName) ? null : _signInName.Trim(), _method, TemporaryPassword: password, NewProfile: new NewUserProfileRequest(
                     _name.Trim(),
                     _household == NewHousehold ? null : Guid.Parse(_household),
                     _household == NewHousehold ? _newHouseholdName.Trim() : null,
-                    _isKids));
+                    _isKids), EmailInvitationThroughTuvimaId: viaTuvimaId, InvitationEmail: invitationEmail);
             var result = await Confirmed.RunAsync(() => Identity.CreateUserResultAsync(request));
             if (result.Succeeded && result.Value is not null)
             {
                 _temporaryPassword = string.Empty;
+                // The address was only for this one request: it is cleared as soon as the Engine has answered.
+                _invitationEmail = string.Empty;
                 await Created.InvokeAsync(new UserCreatedEventArgs(result.Value, password));
             }
             else

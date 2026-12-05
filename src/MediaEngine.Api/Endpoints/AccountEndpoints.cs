@@ -10,6 +10,7 @@ using MediaEngine.Application.TuvimaId;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Profiles;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -514,11 +515,26 @@ public static class AccountEndpoints
         group.MapPost("/", async (CreateUserRequest request, HttpContext http, IRequestAuthorityResolver resolver,
             IAccountAccessMutationService mutations, IIdentityRepository identities, IProfileRepository profiles,
             [FromServices] IHouseholdRepository households, IConfigurationLoader configuration,
-            [FromServices] RecentSignInGuard recentSignIn, CancellationToken ct) => await ExecuteAsync(async () =>
+            [FromServices] RecentSignInGuard recentSignIn, [FromServices] ITuvimaIdEmailInvitations? tuvimaInvitations,
+            [FromServices] ILogger<TuvimaIdEmailInvitations> logger, CancellationToken ct) => await ExecuteAsync(async () =>
         {
             if (await recentSignIn.RefuseHumanIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
             {
                 return stale;
+            }
+
+            // The optional email invitation (spec A7 and A15) is checked before anything is made, so a refused request leaves nothing behind. The address
+            // is typed for this one call: it is not an account's email (Library holds none), it is never saved or logged, and only goes to Tuvima ID to be mailed.
+            string? emailTo = null;
+            if (request.EmailInvitationThroughTuvimaId)
+            {
+                if (!string.Equals(request.Method?.Trim(), "invitation", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException("Only an invitation can be sent by email through Tuvima ID.");
+                }
+
+                emailTo = TuvimaIdEmailInvitations.CleanEmail(request.InvitationEmail)
+                    ?? throw new ArgumentException("Enter one email address to send the invitation to.");
             }
 
             var method = request.Method?.Trim().ToLowerInvariant() switch
@@ -540,9 +556,38 @@ public static class AccountEndpoints
                     PublicAddress.IsValid(configuration.LoadNetwork().Remote.PublicHostname)
                         ? configuration.LoadNetwork().Remote.PublicHostname!.Trim().TrimEnd('/')
                         : null);
+            // Optional, chosen by the administrator: Tuvima ID emails the invitation. The link and code made above are the default and stay valid
+            // whatever this answers, and the address is not kept after the call.
+            TuvimaIdInvitationResult? emailed = null;
+            if (emailTo is not null && created.Invitation is { } made)
+            {
+                if (tuvimaInvitations is null)
+                {
+                    emailed = new TuvimaIdInvitationResult { Outcome = TuvimaIdInvitationOutcomes.ComingSoon, Message = "Tuvima ID is coming soon." };
+                }
+                else
+                {
+                    try
+                    {
+                        emailed = await tuvimaInvitations.SendAsync(emailTo, $"/invite/{made.Code}", made.ExpiresAt, ct).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                    {
+                        // The user and their link and code already exist: whatever went wrong while asking Tuvima ID to mail it must never turn this
+                        // into an error that hides them from the administrator. Logged without the address or the code.
+                        logger.LogWarning(ex, "Asking Tuvima ID to email an invitation failed unexpectedly; the invitation link and code were still made.");
+                        emailed = new TuvimaIdInvitationResult
+                        {
+                            Outcome = TuvimaIdInvitationOutcomes.Unreachable,
+                            Message = "Tuvima ID can't be reached right now. Share the link or code instead.",
+                        };
+                    }
+                }
+            }
+
             return Results.Created($"/access/users/{created.User.Id:D}",
                 new CreateUserResponse(await MapUser(created.User, identities, profiles, households, ct), invitation,
-                    created.User.TemporaryPasswordExpiresAt));
+                    created.User.TemporaryPasswordExpiresAt, emailed));
         })).RequireSecuredAccount()
            .RequireAdministratorOrApplication(ApplicationPermissionIds.IdentityUsersWrite)
            .WithName("CreateUser")

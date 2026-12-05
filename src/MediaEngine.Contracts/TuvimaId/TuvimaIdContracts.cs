@@ -127,6 +127,10 @@ public sealed class TuvimaIdPlanResponse
     /// <summary>How many people can sign in only with Tuvima ID (no local password or passkey), so they need one if the plan stops.</summary>
     [JsonPropertyName("people_needing_local_password")]
     public int PeopleNeedingLocalPassword { get; set; }
+
+    /// <summary>How many households use a Tuvima ID on this server (0 shows "Nobody has joined with Tuvima ID yet"). A Tuvima ID covers a household, so this counts households, never who they are.</summary>
+    [JsonPropertyName("households_count")]
+    public int HouseholdsCount { get; set; }
 }
 
 /// <summary>Starts linking. The server name is what the owner sees on Tuvima ID's "Your servers" page (1 to 60 characters); blank uses the Library's own server name.</summary>

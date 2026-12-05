@@ -315,6 +315,162 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         Assert.DoesNotContain(engine.Received, call => call.Path == "/auth/external-session");
     }
 
+    // ---- from an invitation (spec tuvima-id-sign-in, ID-WP4 and ID-WP6) ----------------------------------------------------------------------
+
+    [Fact]
+    public async Task Start_FromAnInvitation_GoesToTheInvitationAction_WithTheCodeAndTheEmailedReference_AndNoEmail()
+    {
+        var engine = new FakeEngine();
+        engine.OnBegin = _ => Json(new BeginTuvimaIdSignInResponse
+        {
+            Outcome = TuvimaIdSignInBeginOutcomes.Started,
+            AuthorizationUrl = "https://id.test/connect/authorize?client_id=srv_1&request_uri=urn%3Athree",
+            BrowserBinding = "invite-binding",
+        });
+        await using var world = await StartWorldAsync(engine);
+
+        using var response = await world.PostStartAsync(new Dictionary<string, string>
+        {
+            ["purpose"] = ExternalIdentityTransactionPurposes.Invitation,
+            ["code"] = "WD5N8RB3CJ",
+            ["inviteRef"] = "inv_abc123",
+            ["email"] = "sam@example.com",
+            ["profileName"] = "Somebody else",
+        });
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var sent = JsonDocument.Parse(Assert.Single(engine.Received, call => call.Path == TuvimaIdSignInRoutes.BeginInvitation).Body).RootElement;
+        Assert.Equal("WD5N8RB3CJ", sent.GetProperty("code").GetString());
+        Assert.Equal("inv_abc123", sent.GetProperty("invite_ref").GetString());
+        Assert.True(sent.TryGetProperty("original_client_ingress", out var ingress) && !string.IsNullOrWhiteSpace(ingress.GetString())); // the Engine decides about outside invitations
+        Assert.DoesNotContain("sam@example.com", sent.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Somebody else", sent.GetRawText(), StringComparison.Ordinal); // the Engine looks the invited profile's name up itself
+        Assert.DoesNotContain(engine.Received, call => call.Path is TuvimaIdSignInRoutes.Begin or TuvimaIdSignInRoutes.BeginLink);
+    }
+
+    [Fact]
+    public async Task Start_FromAnInvitation_WithACodeThatIsNoLongerValid_SaysSoPlainly_WithNoCookie()
+    {
+        var engine = new FakeEngine();
+        engine.OnBegin = _ => Json(new BeginTuvimaIdSignInResponse
+        {
+            Outcome = TuvimaIdSignInBeginOutcomes.InvitationInvalid,
+            Message = "That invitation code is not valid, has expired, or was already used.",
+        });
+        await using var world = await StartWorldAsync(engine);
+
+        using var response = await world.PostStartAsync(new Dictionary<string, string>
+        {
+            ["purpose"] = ExternalIdentityTransactionPurposes.Invitation,
+            ["code"] = "AAAAAAAAAA",
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("invitation code is not valid", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(response.Headers, header => header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith(BindingCookie, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Callback_ForAnInvitation_AcceptsWithTheTicket_SignsThemIn_AndNeverUsesTheOrdinarySessionRoute()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => Verified(body, ticket: "ticket-invite", purpose: ExternalIdentityTransactionPurposes.Invitation, person: TuvimaIdPersonStates.Unknown);
+        engine.OnAccept = _ => Json(SessionFor());
+        await using var world = await StartWorldAsync(engine);
+        world.Client.DefaultRequestHeaders.Add("Cookie", BindingCookie + "=secret-binding");
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/callback?state=s&code=c"));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var accepted = JsonDocument.Parse(Assert.Single(engine.Received, call => call.Path == TuvimaIdSignInRoutes.AcceptInvitation).Body).RootElement;
+        Assert.Equal("ticket-invite", accepted.GetProperty("transaction_ticket").GetString());
+        Assert.DoesNotContain(engine.Received, call => call.Path is "/auth/external-session" or "/auth/external-link");
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"), value => value.StartsWith(".AspNetCore.Cookies=", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Callback_ForAnInvitation_ThatTheEngineRefuses_ShowsItsSentence_AndSignsNobodyIn()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => Verified(body, ticket: "ticket-invite", purpose: ExternalIdentityTransactionPurposes.Invitation, person: TuvimaIdPersonStates.Unknown);
+        engine.OnAccept = _ => new FakeAnswer(HttpStatusCode.Conflict, """{"title":"Conflict","detail":"This Tuvima ID is already linked on this server. Sign in with it instead."}""");
+        await using var world = await StartWorldAsync(engine);
+        world.Client.DefaultRequestHeaders.Add("Cookie", BindingCookie + "=secret-binding");
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/callback?state=s&code=c"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Contains("already linked on this server", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(response.Headers.GetValues("Set-Cookie"), value => value.StartsWith(".AspNetCore.Cookies=", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Callback_ForAnEmailedInvitation_SignedInByAnotherPerson_SaysTheInvitationWentToAnotherAddress()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = _ => Json(new CompleteTuvimaIdSignInResponse
+        {
+            Outcome = TuvimaIdSignInCompleteOutcomes.InvitationEmailMismatch,
+            Message = "This invitation was sent to a different email address. Sign in with that Tuvima ID, or ask the owner for a new invitation.",
+        });
+        await using var world = await StartWorldAsync(engine);
+        world.Client.DefaultRequestHeaders.Add("Cookie", BindingCookie + "=secret-binding");
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/callback?state=s&code=c"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("different email address", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(engine.Received, call => call.Path == TuvimaIdSignInRoutes.AcceptInvitation);
+    }
+
+    [Fact]
+    public async Task TheInvitationPage_AtTheAddressAnEmailedInvitationReturnsTo_OffersTuvimaId_WithTheReference()
+    {
+        var engine = new FakeEngine();
+        engine.OnPreview = _ => Json(new AccountInvitationPreviewResponse("kid@example.test", DateTimeOffset.UtcNow.AddDays(1)));
+        engine.OnMethods = _ => Json(new SignInMethodsResponse(true, false, [], true, new TuvimaIdSignInAvailability { Available = true }));
+        await using var world = await StartWorldAsync(engine);
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/invite/WD5N8RB3CJ?tuvima_invite=inv_abc123"));
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("name=\"purpose\" value=\"invitation\"", html);
+        Assert.Contains("name=\"inviteRef\" value=\"inv_abc123\"", html);
+        Assert.Contains("name=\"password\"", html); // the password is still the default way
+        Assert.DoesNotContain("type=\"email\"", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no-referrer", string.Join(',', response.Headers.GetValues("Referrer-Policy")));
+    }
+
+    [Fact]
+    public async Task TheInvitationPage_OffersNoTuvimaId_WhenTheEngineSaysItIsNotAvailable()
+    {
+        var engine = new FakeEngine();
+        engine.OnPreview = _ => Json(new AccountInvitationPreviewResponse("kid@example.test", DateTimeOffset.UtcNow.AddDays(1)));
+        engine.OnMethods = _ => Json(new SignInMethodsResponse(true, false, [], true, new TuvimaIdSignInAvailability { Available = false }));
+        await using var world = await StartWorldAsync(engine);
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/invite?code=WD5N8RB3CJ"));
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain("Use Tuvima ID", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"password\"", html);
+    }
+
+    [Fact]
+    public async Task TheInvitationPage_AtTheEmailedAddress_WithAWrongCode_SaysSo_AndOffersNoTuvimaId()
+    {
+        var engine = new FakeEngine();
+        engine.OnMethods = _ => Json(new SignInMethodsResponse(true, false, [], true, new TuvimaIdSignInAvailability { Available = true }));
+        await using var world = await StartWorldAsync(engine);
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/invite/AAAAAAAAAA?tuvima_invite=inv_abc123"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.DoesNotContain("Use Tuvima ID", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
     // ---- setup ---------------------------------------------------------------------------------------------------------------------------
 
     private static FakeAnswer Json(object body, HttpStatusCode status = HttpStatusCode.OK) => new(status, JsonSerializer.Serialize(body, body.GetType()));
@@ -409,6 +565,12 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
 
         public Func<string, FakeAnswer>? OnLink { get; set; }
 
+        public Func<string, FakeAnswer>? OnAccept { get; set; }
+
+        public Func<string, FakeAnswer>? OnPreview { get; set; }
+
+        public Func<string, FakeAnswer>? OnMethods { get; set; }
+
         public FakeAnswer Answer(string path, string body)
         {
             lock (_received)
@@ -418,7 +580,10 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
 
             var handler = path switch
             {
-                TuvimaIdSignInRoutes.Begin or TuvimaIdSignInRoutes.BeginLink => OnBegin,
+                TuvimaIdSignInRoutes.Begin or TuvimaIdSignInRoutes.BeginLink or TuvimaIdSignInRoutes.BeginInvitation => OnBegin,
+                TuvimaIdSignInRoutes.AcceptInvitation => OnAccept,
+                "/auth/invitations/preview" => OnPreview,
+                "/auth/sign-in-methods" => OnMethods,
                 TuvimaIdSignInRoutes.Complete => OnComplete,
                 "/auth/external-session" => OnSession,
                 "/auth/external-link" => OnLink,

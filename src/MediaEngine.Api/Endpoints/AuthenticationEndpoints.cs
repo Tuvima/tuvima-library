@@ -35,14 +35,18 @@ public static class AuthenticationEndpoints
         // One call per sign-in page load; nothing is cached. The Dashboard says where the visitor is (header) and
         // whether they came over HTTPS (query); every answer uses the same rules the sign-in actions enforce.
         group.MapGet("/sign-in-methods", async (HttpRequest request, bool? https, IConfigurationLoader configuration,
-            AuthenticationProviderConfigurationService providerConfiguration, IAccountRepository accounts, CancellationToken ct) =>
-            Results.Ok(WithPasswordAvailability(
-                BuildSignInMethods(
-                    providerConfiguration.LoadWithSecrets(),
-                    configuration.LoadNetwork(),
-                    request.Headers[ClientIngressValues.ValidateHeader].ToString(),
-                    https == true),
-                await accounts.GetAllAsync(ct).ConfigureAwait(false))))
+            AuthenticationProviderConfigurationService providerConfiguration, IAccountRepository accounts,
+            [FromServices] ITuvimaIdAvailability? tuvimaId, CancellationToken ct) =>
+            Results.Ok(WithTuvimaId(
+                WithPasswordAvailability(
+                    BuildSignInMethods(
+                        providerConfiguration.LoadWithSecrets(),
+                        configuration.LoadNetwork(),
+                        request.Headers[ClientIngressValues.ValidateHeader].ToString(),
+                        https == true),
+                    await accounts.GetAllAsync(ct).ConfigureAwait(false)),
+                // What the server already holds, never a call to Tuvima ID; a server that is not linked says "not available" and nothing else.
+                tuvimaId is null ? null : await tuvimaId.GetSignInAsync(ct).ConfigureAwait(false))))
             .WithName("GetSignInMethods")
             .Produces<SignInMethodsResponse>()
             .RequireAuthorization(AuthPolicies.DashboardService);
@@ -247,8 +251,12 @@ public static class AuthenticationEndpoints
                 }
 
                 await externalLogins.RecordLoginAsync(linked.Id, ct).ConfigureAwait(false);
+                // A person Tuvima ID vouched for counts as secured away from home (non-administrators only; the identity service decides that part).
+                var byTuvimaId = verified.Provider == TuvimaIdSignInRoutes.Provider && tuvimaSignIn is not null
+                    && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, verified.EngineVerified, ct).ConfigureAwait(false);
                 return Results.Ok(await ToResponseAsync(await identity.CreateExternalSessionAsync(
-                    linked.AccountId, verified.Provider, request.DeviceId, request.DeviceName, request.Client, ct, ClientIngress.ParseCurrentKeepingEvidence(request.OriginalClientIngress)).ConfigureAwait(false), projector, ct));
+                    linked.AccountId, verified.Provider, request.DeviceId, request.DeviceName, request.Client, ct, ClientIngress.ParseCurrentKeepingEvidence(request.OriginalClientIngress),
+                    securedByTuvimaId: byTuvimaId).ConfigureAwait(false), projector, ct));
             }
             catch (OutsideSignInRefusedException refused) { return OutsideRefusal(refused.ReasonCode, refused.Message); }
             catch (KeyNotFoundException ex) { return ApiErrors.NotFound(ex.Message); }
@@ -1054,6 +1062,10 @@ public static class AuthenticationEndpoints
         methods.Password && !accounts.Any(account => account.IsEnabled && !account.IsThisComputerOnly)
             ? methods with { Password = false }
             : methods;
+
+    /// <summary>Adds the "Sign in with Tuvima ID" answer (spec tuvima-id-sign-in, ID-WP6). Without the feature wired in there is nothing to add.</summary>
+    internal static SignInMethodsResponse WithTuvimaId(SignInMethodsResponse methods, TuvimaIdSignInAvailability? availability) =>
+        availability is null ? methods : methods with { TuvimaId = availability };
 
     /// <summary>The configured sign-in providers a visitor may use from where they are.</summary>
     internal static List<AccountExternalProviderResponse> AvailableExternalProviders(

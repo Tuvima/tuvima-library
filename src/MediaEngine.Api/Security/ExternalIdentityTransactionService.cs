@@ -17,7 +17,8 @@ public sealed record VerifiedExternalIdentity(
     Guid? SessionId,
     DateTimeOffset ExpiresAt,
     bool TuvimaMfa = false,
-    bool EngineVerified = false);
+    bool EngineVerified = false,
+    string? InvitationCode = null);
 
 public sealed class ExternalIdentityTransactionService(TimeProvider clock)
 {
@@ -47,7 +48,7 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
             throw new ArgumentException("External identity is invalid.");
         }
 
-        return Store(purpose, request.Provider, request.Issuer, request.Subject, request.Email, request.DisplayName, accountId, sessionId, false, engineVerified: false);
+        return Store(purpose, request.Provider, request.Issuer, request.Subject, request.Email, request.DisplayName, accountId, sessionId, false, engineVerified: false, null);
     }
 
     /// <summary>
@@ -65,9 +66,10 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         string? displayName,
         bool tuvimaMfa,
         Guid? accountId,
-        Guid? sessionId)
+        Guid? sessionId,
+        string? invitationCode = null)
     {
-        if (purpose is not (ExternalIdentityTransactionPurposes.SignIn or ExternalIdentityTransactionPurposes.Link))
+        if (purpose is not (ExternalIdentityTransactionPurposes.SignIn or ExternalIdentityTransactionPurposes.Link or ExternalIdentityTransactionPurposes.Invitation))
         {
             throw new ArgumentException("External identity transaction purpose is invalid.");
         }
@@ -77,8 +79,14 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
             throw new UnauthorizedAccessException("A live account session is required to link an external identity.");
         }
 
+        if (purpose == ExternalIdentityTransactionPurposes.Invitation && string.IsNullOrWhiteSpace(invitationCode))
+        {
+            throw new ArgumentException("An invitation sign-in needs its invitation.");
+        }
+
         ValidateIdentity(provider, issuer, subject);
-        return Store(purpose, provider, issuer, subject, null, displayName, accountId, sessionId, tuvimaMfa, engineVerified: true);
+        return Store(purpose, provider, issuer, subject, null, displayName, accountId, sessionId, tuvimaMfa, engineVerified: true,
+            purpose == ExternalIdentityTransactionPurposes.Invitation ? invitationCode!.Trim() : null);
     }
 
     private ExternalIdentityTransactionResponse Store(
@@ -91,7 +99,8 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
         Guid? accountId,
         Guid? sessionId,
         bool tuvimaMfa,
-        bool engineVerified)
+        bool engineVerified,
+        string? invitationCode)
     {
         var now = clock.GetUtcNow();
         foreach (var expired in transactions.Where(pair => pair.Value.ExpiresAt <= now).Select(pair => pair.Key))
@@ -112,7 +121,8 @@ public sealed class ExternalIdentityTransactionService(TimeProvider clock)
             purpose == ExternalIdentityTransactionPurposes.Link ? sessionId : null,
             expiresAt,
             tuvimaMfa,
-            engineVerified);
+            engineVerified,
+            invitationCode);
         return new ExternalIdentityTransactionResponse(ticket, expiresAt);
     }
 

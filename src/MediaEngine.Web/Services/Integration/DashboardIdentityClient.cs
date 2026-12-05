@@ -847,6 +847,47 @@ public sealed partial class DashboardIdentityClient(
             : null;
     }
 
+    /// <summary>Starts a Tuvima ID sign-in from an invitation. The Engine looks the invited profile up itself; nothing is used up. Null means the Engine could not answer.</summary>
+    public async Task<BeginTuvimaIdSignInResponse?> BeginTuvimaIdInvitationAsync(BeginTuvimaIdInvitationRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.BeginInvitation, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>
+    /// Links the person's Tuvima ID to the invited profile's household, uses the invitation up and opens their session. A refusal that has plain words for
+    /// the person (an administrator without two-step, a sign-in from outside the home network that is not allowed, a household that already has another
+    /// Tuvima ID) comes back in <see cref="TuvimaIdSessionAttempt.RefusalMessage"/>.
+    /// </summary>
+    public async Task<TuvimaIdSessionAttempt> AcceptTuvimaIdInvitationAsync(ExternalSessionRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.AcceptInvitation, request, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return new TuvimaIdSessionAttempt(await response.Content.ReadFromJsonAsync<AuthSessionResponse>(cancellationToken: ct).ConfigureAwait(false), null);
+        }
+
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Conflict)
+        {
+            var failure = response.StatusCode == HttpStatusCode.Conflict ? DashboardAccessMutationFailure.Conflict : DashboardAccessMutationFailure.Forbidden;
+            var (message, code) = await ReadPlainProblemAsync(response, failure, ct, readAnyEngineSentence: true).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.Conflict)
+            {
+                // The Engine's sentence for a refused link says what to do and never whose identity it is.
+                return new TuvimaIdSessionAttempt(null, string.IsNullOrWhiteSpace(message) ? null : message);
+            }
+
+            if (TuvimaIdMessages.ForRefusal(code, message) is { } plain)
+            {
+                return new TuvimaIdSessionAttempt(null, plain);
+            }
+        }
+
+        return new TuvimaIdSessionAttempt(null, null);
+    }
+
     /// <summary>Finishes a Tuvima ID sign-in from what the callback received. Null means the Engine could not answer.</summary>
     public async Task<CompleteTuvimaIdSignInResponse?> CompleteTuvimaIdSignInAsync(CompleteTuvimaIdSignInRequest request, CancellationToken ct = default)
     {
@@ -1335,9 +1376,9 @@ public sealed partial class DashboardIdentityClient(
         if (response.StatusCode == HttpStatusCode.Forbidden)
         {
             var (message, code) = await ReadPlainProblemAsync(response, DashboardAccessMutationFailure.Forbidden, ct, readAnyEngineSentence: true).ConfigureAwait(false);
-            if (code == TuvimaIdSignInRefusalCodes.AdministratorNeedsTwoStep && !string.IsNullOrWhiteSpace(message))
+            if (TuvimaIdMessages.ForRefusal(code, message) is { } plain)
             {
-                return new TuvimaIdSessionAttempt(null, message);
+                return new TuvimaIdSessionAttempt(null, plain);
             }
         }
 

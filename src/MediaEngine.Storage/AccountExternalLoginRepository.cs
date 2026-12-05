@@ -99,7 +99,7 @@ public sealed class AccountExternalLoginRepository : IAccountExternalLoginReposi
         return Task.FromResult(row is null ? null : MapRow(row));
     }
 
-    public Task<HouseholdLoginLinkResult> LinkToHouseholdAsync(AccountExternalLogin login, CancellationToken ct = default)
+    public Task<HouseholdLoginLinkResult> LinkToHouseholdAsync(AccountExternalLogin login, bool allowMove = true, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(login);
 
@@ -130,6 +130,11 @@ public sealed class AccountExternalLoginRepository : IAccountExternalLoginReposi
                 if (same.AccountId == login.AccountId)
                 {
                     return new HouseholdLoginLinkResult(HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount, MapRow(same));
+                }
+
+                if (!allowMove)
+                {
+                    return new HouseholdLoginLinkResult(HouseholdLoginLinkOutcome.HeldByAnotherAccount, null);
                 }
 
                 // The person who held it must still be able to sign in away without it, or the move would shut them out.

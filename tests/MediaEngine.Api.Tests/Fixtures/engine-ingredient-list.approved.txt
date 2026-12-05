@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1379 registrations
+# 1386 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -642,8 +642,11 @@ Singleton MediaEngine.Application.Tools.IToolRequirementsService -> MediaEngine.
 Singleton MediaEngine.Application.Tools.IToolRuntimeProbe -> MediaEngine.Application.Tools.ToolRuntimeProbe
 Singleton MediaEngine.Application.Tools.ToolInstallPlatform -> instance of MediaEngine.Application.Tools.ToolInstallPlatform
 Singleton MediaEngine.Application.Tools.ToolLocationService -> MediaEngine.Application.Tools.ToolLocationService
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdAvailability -> MediaEngine.Application.TuvimaId.TuvimaIdAvailability
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdDiscovery -> MediaEngine.Application.TuvimaId.TuvimaIdDiscovery
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdEmailInvitations -> MediaEngine.Application.TuvimaId.TuvimaIdEmailInvitations
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdLinkService -> MediaEngine.Application.TuvimaId.TuvimaIdLinkService
+Singleton MediaEngine.Application.TuvimaId.ITuvimaIdNameSync -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdPlan -> MediaEngine.Application.TuvimaId.TuvimaIdPlanService
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdReturnAddressService -> MediaEngine.Application.TuvimaId.TuvimaIdReturnAddressService
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdReturnAddressSource -> MediaEngine.Api.Security.TuvimaIdReturnAddressSource
@@ -654,7 +657,9 @@ Singleton MediaEngine.Application.TuvimaId.ITuvimaIdSync -> factory in MediaEngi
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider -> MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions -> instance of MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLocalLink -> MediaEngine.Application.TuvimaId.TuvimaIdLocalLink
+Singleton MediaEngine.Application.TuvimaId.TuvimaIdNameSync -> MediaEngine.Application.TuvimaId.TuvimaIdNameSync
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdPlanProofKeySource -> MediaEngine.Application.TuvimaId.TuvimaIdPlanProofKeySource
+Singleton MediaEngine.Application.TuvimaId.TuvimaIdProfileHints -> MediaEngine.Application.TuvimaId.TuvimaIdProfileHints
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdRestoredKeyRotation -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdServerClient -> MediaEngine.Application.TuvimaId.TuvimaIdServerClient
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdSyncOptions -> instance of MediaEngine.Application.TuvimaId.TuvimaIdSyncOptions
@@ -858,6 +863,7 @@ Scoped    MediaEngine.Domain.Contracts.IProfileContentLimitRepository -> MediaEn
 Singleton MediaEngine.Domain.Contracts.IProfileExtrasRepository -> MediaEngine.Storage.ProfileExtrasRepository
 Singleton MediaEngine.Domain.Contracts.IProfileGridPreferenceRepository -> MediaEngine.Storage.ProfileGridPreferenceRepository
 Singleton MediaEngine.Domain.Contracts.IProfileHeroSettingsRepository -> MediaEngine.Storage.ProfileHeroSettingsRepository
+Singleton MediaEngine.Domain.Contracts.IProfileNameChangeListener -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IProfileNoticeDismissalRepository -> MediaEngine.Storage.ProfileNoticeDismissalRepository
 Singleton MediaEngine.Domain.Contracts.IProfilePersonalMediaRepository -> MediaEngine.Storage.ProfilePersonalMediaRepository
 Singleton MediaEngine.Domain.Contracts.IProfileRepository -> MediaEngine.Storage.ProfileRepository
@@ -964,6 +970,7 @@ Singleton MediaEngine.Domain.Services.TuvimaDataPaths -> factory in MediaEngine.
 Singleton MediaEngine.Domain.Services.WorkClaimRouter -> MediaEngine.Domain.Services.WorkClaimRouter
 Singleton MediaEngine.Identity.Contracts.IAccountExternalLoginService -> MediaEngine.Identity.AccountExternalLoginService
 Singleton MediaEngine.Identity.Contracts.IAuthenticationPolicyProvider -> MediaEngine.Identity.ConfigurationAuthenticationPolicyProvider
+Singleton MediaEngine.Identity.Contracts.IExternalInvitationAcceptance -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
 Singleton MediaEngine.Identity.Contracts.IFirstPartyIdentityService -> MediaEngine.Identity.FirstPartyIdentityService
 Singleton MediaEngine.Identity.Contracts.IFirstRunSetupState -> MediaEngine.Application.Setup.FirstRunSetupState
 Singleton MediaEngine.Identity.Contracts.IOutsideAccessPolicy -> MediaEngine.Identity.ConfigurationOutsideAccessPolicy
