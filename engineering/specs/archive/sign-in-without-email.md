@@ -1,6 +1,6 @@
 # Spec: Sign in without email (Tuvima ID covers a household)
 
-> **Status:** In progress · **Version:** 1 · **Last updated:** 2026-12-04 · **Related docs:** [Users, profiles and households](users-profiles-households.md) (v6, revised by this spec) · [Sign in with Tuvima ID](tuvima-id-sign-in.md) (v3, revised by this spec) · [Away connection, port first](away-connection-port-first.md) · [Remote access](remote-access.md) · [Security model](../../docs/architecture/security.md)
+> **Status:** Built, awaiting Local checks (all packets merged 2026-12-05) · **Version:** 1 · **Last updated:** 2026-12-04 · **Related docs:** [Users, profiles and households](../users-profiles-households.md) (v6, revised by this spec) · [Sign in with Tuvima ID](../tuvima-id-sign-in.md) (v3, revised by this spec) · [Away connection, port first](../away-connection-port-first.md) · [Remote access](../remote-access.md) · [Security model](../../docs/architecture/security.md)
 
 Locked by Shy 2026-12-04 ("lock it and build it"). Proposed 2026-12-03; answers to questions 1A, 2 (not needed), 3A, 4A, 5 yes, 6 yes. Does not rewrite the Locked specs; where they differ, this spec wins once Locked.
 
