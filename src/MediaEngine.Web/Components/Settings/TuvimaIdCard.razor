@@ -14,8 +14,8 @@
 @* Settings > Security > Tuvima ID (spec tuvima-id-sign-in, ID-WP3). For a server administrator only: for anyone else this draws nothing
    and asks the Engine nothing. One quiet card that changes with the link: coming soon, not linked, the code to approve, linked, or
    needing a new link, or locked while the settings PIN has not been entered (every Tuvima ID route on the Engine needs it unlocked).
-   No banner anywhere else. The plan line (ID-WP5) and the count of people who joined with Tuvima ID (ID-WP6)
-   are added to the Linked view by those packets. *@
+   No banner anywhere else. The Linked view also shows the plan line, an amber line while the plan is in grace, paused or suspended,
+   and how many households use a Tuvima ID (a count only, never who they are). *@
 @if (IsServerAdministrator)
 {
     <SettingsSectionPanel Title="@L["TuvimaIdCard_Title"].Value" Class="tuvima-id-card" Actions="@(ShowMenu ? MenuActions : null)">
@@ -171,6 +171,22 @@
             @* For example "This computer's clock is off": the Engine's own words, in amber. *@
             <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-notice>@Link.Status!.Message</AppAlert>
         }
+        @if (Link.Status?.Plan is { } plan)
+        {
+            <p class="tuvima-id-card__note" data-tuvima-id-plan-line>@PlanLine(plan)</p>
+            @if (PlanNotice(plan) is { } planNotice)
+            {
+                @* Grace, paused and suspended are amber and plain: nothing local is lost, renewing brings Tuvima ID sign-in back. *@
+                <AppAlert Tone="AppUiTone.Warning" data-tuvima-id-plan-notice="@plan.State">@planNotice</AppAlert>
+            }
+            <p class="tuvima-id-card__note" data-tuvima-id-households>@(plan.HouseholdsCount > 0
+                ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L[plan.HouseholdsCount == 1 ? "TuvimaIdCard_HouseholdsOne" : "TuvimaIdCard_HouseholdsMany"].Value, plan.HouseholdsCount)
+                : L["TuvimaIdCard_HouseholdsNone"].Value)</p>
+            @if (plan.PeopleNeedingLocalPassword > 0)
+            {
+                <p class="tuvima-id-card__note" data-tuvima-id-needing-password>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[plan.PeopleNeedingLocalPassword == 1 ? "TuvimaIdCard_NeedPasswordOne" : "TuvimaIdCard_NeedPasswordMany"].Value, plan.PeopleNeedingLocalPassword)</p>
+            }
+        }
         <dl class="tuvima-id-card__facts">
             @if (!string.IsNullOrWhiteSpace(Link.Status?.ServerName))
             {
@@ -188,6 +204,30 @@
             </div>
         }
         @UnlinkFailure
+    };
+
+    private string PlanLine(TuvimaIdPlanResponse plan) => plan.State switch
+    {
+        TuvimaIdPlanStates.Active => plan.PaidThrough is { } through
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["TuvimaIdCard_PlanActiveThrough"].Value, through.ToLocalTime().ToString("MMM d, yyyy"))
+            : L["TuvimaIdCard_PlanActive"].Value,
+        TuvimaIdPlanStates.Grace => L["TuvimaIdCard_PlanEnding"].Value,
+        TuvimaIdPlanStates.Paused => L["TuvimaIdCard_PlanPausedLine"].Value,
+        TuvimaIdPlanStates.Suspended => L["TuvimaIdCard_PlanSuspendedLine"].Value,
+        _ => L["TuvimaIdCard_PlanUnknown"].Value,
+    };
+
+    // The amber line, in the Engine's dates. Suspended shows Tuvima's own plain reason when it sent one.
+    private string? PlanNotice(TuvimaIdPlanResponse plan) => plan.State switch
+    {
+        TuvimaIdPlanStates.Grace when plan.PaidThrough is { } ended && plan.GraceUntil is { } pauses
+            => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["TuvimaIdCard_PlanGrace"].Value, ended.ToLocalTime().ToString("MMM d, yyyy"), pauses.ToLocalTime().ToString("MMM d, yyyy")),
+        TuvimaIdPlanStates.Grace => L["TuvimaIdCard_PlanGraceNoDates"].Value,
+        TuvimaIdPlanStates.Paused => L["TuvimaIdCard_PlanPaused"].Value,
+        TuvimaIdPlanStates.Suspended => string.IsNullOrWhiteSpace(plan.SuspendedReason)
+            ? L["TuvimaIdCard_PlanSuspended"].Value
+            : $"{L["TuvimaIdCard_PlanSuspended"].Value} {plan.SuspendedReason}",
+        _ => null,
     };
 
     private RenderFragment UnlinkFailure => __builder =>

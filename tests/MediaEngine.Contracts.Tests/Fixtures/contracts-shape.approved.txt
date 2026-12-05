@@ -888,11 +888,14 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Create
   ProfileId: System.Guid? | nullability=nullable | accessors=get,init
   NewProfile: MediaEngine.Contracts.Authentication.NewUserProfileRequest | nullability=nullable | accessors=get,init
   TemporaryPassword: System.String | nullability=nullable | accessors=get,init
+  EmailInvitationThroughTuvimaId: System.Boolean | nullability=not-null | accessors=get,init
+  InvitationEmail: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.CreateUserResponse
   User: MediaEngine.Contracts.Authentication.UserSummaryResponse | nullability=not-null | accessors=get,init
   Invitation: MediaEngine.Contracts.Authentication.AccountInvitationResponse | nullability=nullable | accessors=get,init
   TemporaryPasswordExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
+  TuvimaIdInvitation: MediaEngine.Contracts.TuvimaId.TuvimaIdInvitationResult | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.DashboardAuthorityResponse
   AccountId: System.Guid | nullability=not-null | accessors=get,init
@@ -1230,6 +1233,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.SignIn
   Passkey: System.Boolean | nullability=not-null | accessors=get,init
   ExternalProviders: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.AccountExternalProviderResponse> | nullability=not-null | accessors=get,init
   InvitationCode: System.Boolean | nullability=not-null | accessors=get,init
+  TuvimaId: MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.SwitchDeviceProfileRequest
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
@@ -12666,6 +12670,12 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TasteViewDto
   People: System.Collections.Generic.List<MediaEngine.Contracts.Taste.TastePersonDto> | nullability=not-null | accessors=get,set
   Suggestions: MediaEngine.Contracts.Taste.TasteSuggestionsDto | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdInvitationRequest
+  Code: System.String | nullability=not-null | accessors=get,init
+  CallbackOrigin: System.String | nullability=not-null | accessors=get,init
+  ReturnPath: System.String | nullability=nullable | accessors=get,init
+  InviteRef: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
   CallbackOrigin: System.String | nullability=not-null | accessors=get,init
   ReturnPath: System.String | nullability=nullable | accessors=get,init
@@ -12695,6 +12705,17 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.CompleteTuvimaIdSi
   ReturnPath: System.String | nullability=nullable | accessors=get,set
   Message: System.String | nullability=nullable | accessors=get,set
 
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdAvailabilityNotices
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdInvitationOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdInvitationResult
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  MaskedEmail: System.String | nullability=nullable | accessors=get,set
+  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  RetryAfterSeconds: System.Int32? | nullability=nullable | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdLinkPollResponse
   Outcome: System.String | nullability=not-null | accessors=get,set
   SubscribeUrl: System.String | nullability=nullable | accessors=get,set
@@ -12715,6 +12736,7 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanRespon
   IdSignInAvailable: System.Boolean | nullability=not-null | accessors=get,set
   IdSignInPaused: System.Boolean | nullability=not-null | accessors=get,set
   PeopleNeedingLocalPassword: System.Int32 | nullability=not-null | accessors=get,set
+  HouseholdsCount: System.Int32 | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanStates
 
@@ -12723,6 +12745,10 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanUnknow
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPollOutcomes
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdRoutes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability
+  Available: System.Boolean | nullability=not-null | accessors=get,set
+  Notice: System.String | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInBeginOutcomes
 

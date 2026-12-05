@@ -40,6 +40,42 @@ public sealed class SignInMethodsTests
     }
 
     [Fact]
+    public void TuvimaId_IsAbsentFromTheAnswer_WhenTheFeatureIsNotWiredIn()
+    {
+        var methods = AuthenticationEndpoints.BuildSignInMethods(Policy(), Network(), ClientIngressValues.HomeNetwork, false);
+
+        Assert.Null(AuthenticationEndpoints.WithTuvimaId(methods, null).TuvimaId);
+    }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(true, MediaEngine.Contracts.TuvimaId.TuvimaIdAvailabilityNotices.Unreachable)]
+    [InlineData(false, null)]
+    public void TuvimaId_IsCarriedAsTheEngineAnswered_AndChangesNothingElse(bool available, string? notice)
+    {
+        var methods = AuthenticationEndpoints.BuildSignInMethods(Policy(), Network(), ClientIngressValues.HomeNetwork, false);
+
+        var result = AuthenticationEndpoints.WithTuvimaId(methods, new MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability { Available = available, Notice = notice });
+
+        Assert.Equal(available, result.TuvimaId!.Available);
+        Assert.Equal(notice, result.TuvimaId.Notice);
+        Assert.Equal(methods with { TuvimaId = result.TuvimaId }, result);
+    }
+
+    [Fact]
+    public void TuvimaId_TravelsOnTheWireUnderItsOwnName()
+    {
+        var methods = AuthenticationEndpoints.BuildSignInMethods(Policy(), Network(), ClientIngressValues.HomeNetwork, false) with
+        {
+            TuvimaId = new MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability { Available = true },
+        };
+
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(methods));
+
+        Assert.True(document.RootElement.GetProperty("tuvima_id").GetProperty("available").GetBoolean());
+    }
+
+    [Fact]
     public void Passkey_IsOffWithoutAPublicAddress_AndOnWithOne()
     {
         var policy = Policy();
@@ -110,7 +146,7 @@ public sealed class SignInMethodsTests
         using var document = JsonDocument.Parse(json);
         var names = document.RootElement.EnumerateObject().Select(property => property.Name).Order().ToArray();
 
-        Assert.Equal(["external_providers", "invitation_code", "passkey", "password"], names);
+        Assert.Equal(["external_providers", "invitation_code", "passkey", "password", "tuvima_id"], names);
         Assert.DoesNotContain("@", json);
         Assert.DoesNotContain("email", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("profile", json, StringComparison.OrdinalIgnoreCase);

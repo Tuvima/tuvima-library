@@ -227,7 +227,8 @@ public sealed class ProfilePendingPipelineTests : IDisposable
         foreach (var type in assemblies.SelectMany(assembly => assembly.GetExportedTypes()))
         {
             if (type.IsGenericTypeDefinition || type.IsEnum || type.IsValueType || type.IsSealed && type.IsAbstract ||
-                typeof(Exception).IsAssignableFrom(type) || typeof(Attribute).IsAssignableFrom(type) ||
+                // A list of listeners that is simply empty when none is built (the profile service takes them as an optional list).
+                typeof(Exception).IsAssignableFrom(type) || type == typeof(IProfileNameChangeListener) || typeof(Attribute).IsAssignableFrom(type) ||
                 type.Namespace?.StartsWith("MediaEngine.Contracts", StringComparison.Ordinal) != false ||
                 !type.IsInterface && (type.IsAbstract || !ServiceSuffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal))))
             {
