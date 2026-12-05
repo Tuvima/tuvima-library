@@ -264,7 +264,8 @@ public sealed class NeedsReviewAccessTests : IDisposable
         new GrantAdminUnlockService(new ProfileAccessRepository(_database), new StubProfilePins(), _clock),
         new AccountAccessDecisionService(new ProfileAccessRepository(_database), new GrantAdminUnlockService(
             new ProfileAccessRepository(_database), new StubProfilePins(), _clock),
-            TestLibraryVisibility.Rule(new VaultLibraryRepository(_database))));
+            TestLibraryVisibility.Rule(new VaultLibraryRepository(_database))),
+        new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database)));
 
     private async Task<Guid> AddKidsProfileAsync(Guid accountId)
     {

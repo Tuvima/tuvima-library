@@ -162,6 +162,89 @@ public sealed class SignInAttemptLimiterTests
     }
 
     [Fact]
+    public void HomeIpv6Visitor_ShareOneAllowanceAcrossItsWholeSixtyFourPrefix()
+    {
+        var limiter = Limiter(new ManualClock());
+        for (var attempt = 0; attempt < SignInAttemptLimiter.HomePerMinute; attempt++)
+        {
+            Assert.Equal(SignInAttemptResult.Allowed, limiter.Acquire(IPAddress.Parse($"fd00:1:2:3::{attempt + 1}"), IngressKind.HomeNetwork, out _));
+        }
+
+        // One device rotating through its addresses takes one slot in the table, and one allowance, not one per address.
+        Assert.Equal(1, limiter.TrackedKeyCount);
+        Assert.Equal(SignInAttemptResult.TooManyAttempts, limiter.Acquire(IPAddress.Parse("fd00:1:2:3:aaaa:bbbb:cccc:dddd"), IngressKind.HomeNetwork, out _));
+        Assert.Equal(SignInAttemptResult.Allowed, limiter.Acquire(IPAddress.Parse("fd00:1:2:4::1"), IngressKind.HomeNetwork, out _));
+    }
+
+    [Fact]
+    public void OneDeviceRotatingIpv6Addresses_CannotFillTheTable()
+    {
+        var limiter = Limiter(new ManualClock());
+        for (var rotation = 0; rotation < SignInAttemptLimiter.MaxTrackedKeys * 2; rotation++)
+        {
+            limiter.Acquire(IPAddress.Parse($"fd00:1:2:3:{rotation:x}::1"), IngressKind.HomeNetwork, out _);
+        }
+
+        Assert.Equal(1, limiter.TrackedKeyCount);
+    }
+
+    [Fact]
+    public void AFullTable_MakesRoomForANewAddress_ByForgettingTheOnesQuietLongest_InsteadOfRefusingEveryone()
+    {
+        var clock = new ManualClock();
+        var limiter = Limiter(clock);
+        var oldest = IPAddress.Parse("192.168.1.1");
+        var newest = IPAddress.Parse("192.168.1.2");
+        for (var attempt = 0; attempt < SignInAttemptLimiter.HomePerMinute; attempt++)
+        {
+            limiter.Acquire(oldest, IngressKind.HomeNetwork, out _);
+        }
+
+        for (var visitor = 0; visitor < SignInAttemptLimiter.MaxTrackedKeys - 2; visitor++)
+        {
+            clock.Now += TimeSpan.FromMilliseconds(1);
+            limiter.Acquire(IPAddress.Parse($"10.{visitor / 65536}.{visitor / 256 % 256}.{visitor % 256}"), IngressKind.HomeNetwork, out _);
+        }
+
+        clock.Now += TimeSpan.FromMilliseconds(1);
+        for (var attempt = 0; attempt < SignInAttemptLimiter.HomePerMinute; attempt++)
+        {
+            limiter.Acquire(newest, IngressKind.HomeNetwork, out _);
+        }
+
+        Assert.Equal(SignInAttemptLimiter.MaxTrackedKeys, limiter.TrackedKeyCount);
+
+        clock.Now += TimeSpan.FromMilliseconds(1);
+        Assert.Equal(SignInAttemptResult.Allowed, limiter.Acquire(IPAddress.Parse("172.16.0.9"), IngressKind.HomeNetwork, out _));
+
+        Assert.True(limiter.TrackedKeyCount <= SignInAttemptLimiter.MaxTrackedKeys);
+        // The address quiet longest was forgotten; the one that has just been trying is still slowed.
+        Assert.Equal(SignInAttemptResult.Allowed, limiter.Acquire(oldest, IngressKind.HomeNetwork, out _));
+        Assert.Equal(SignInAttemptResult.TooManyAttempts, limiter.Acquire(newest, IngressKind.HomeNetwork, out _));
+    }
+
+    [Fact]
+    public void AFullTable_NeverForgetsTheAllOutsideVisitorsTotal()
+    {
+        var clock = new ManualClock();
+        var limiter = Limiter(clock);
+        for (var visitor = 0; visitor < SignInAttemptLimiter.RemoteTotalPerMinute; visitor++)
+        {
+            clock.Now += TimeSpan.FromMilliseconds(1);
+            Assert.Equal(SignInAttemptResult.Allowed, limiter.Acquire(IPAddress.Parse($"203.0.113.{visitor + 1}"), IngressKind.Remote, out _));
+        }
+
+        for (var visitor = 0; visitor < SignInAttemptLimiter.MaxTrackedKeys; visitor++)
+        {
+            clock.Now += TimeSpan.FromMilliseconds(1);
+            limiter.Acquire(IPAddress.Parse($"10.{visitor / 65536}.{visitor / 256 % 256}.{visitor % 256}"), IngressKind.HomeNetwork, out _);
+        }
+
+        clock.Now += TimeSpan.FromMilliseconds(1);
+        Assert.Equal(SignInAttemptResult.TooManyAttempts, limiter.Acquire(IPAddress.Parse("198.51.100.7"), IngressKind.Remote, out _));
+    }
+
+    [Fact]
     public void AllOutsideVisitorsTogether_AreCappedBelowTheEnginesOwnLimit()
     {
         var limiter = Limiter(new ManualClock());

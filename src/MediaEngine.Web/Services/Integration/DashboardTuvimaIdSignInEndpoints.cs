@@ -12,7 +12,8 @@ namespace MediaEngine.Web.Services.Integration;
 /// begin and sends the browser to Tuvima ID; <c>GET /auth/tuvima/callback</c> is the fixed return address every self-hosted app uses (contract
 /// 3.2), which hands what Tuvima ID sent to the Engine and acts on the typed answer. The Engine alone holds the server's key and does all the
 /// checking; this side only keeps a per-browser secret in an HTTP-only cookie so a sign-in cannot be finished in another browser, and never
-/// sees a token, a key or the person's private Tuvima id. The email offered for matching travels in the form body to the Engine, never in an address.
+/// sees a token, a key or the person's private Tuvima id. No email is ever offered to Tuvima ID: one Tuvima ID covers a household and is linked by a
+/// local sign-in (spec sign-in-without-email D3).
 /// </summary>
 internal static class DashboardTuvimaIdSignInEndpoints
 {
@@ -33,7 +34,6 @@ internal static class DashboardTuvimaIdSignInEndpoints
             {
                 CallbackOrigin = $"{context.Request.Scheme}://{context.Request.Host}",
                 ReturnPath = DashboardAuthenticationEndpoints.SafeReturnUrl(form["returnUrl"].ToString()),
-                EmailCheck = form["email"].ToString(),
                 ProfileName = form["profileName"].ToString(),
             };
             var begun = form["purpose"].ToString() == ExternalIdentityTransactionPurposes.Link
@@ -97,7 +97,7 @@ internal static class DashboardTuvimaIdSignInEndpoints
             if (completed.Purpose == ExternalIdentityTransactionPurposes.Link)
             {
                 return await identity.LinkExternalLoginAsync(new LinkAccountExternalLoginRequest { TransactionTicket = ticket }, context.RequestAborted).ConfigureAwait(false) is null
-                    ? Failure("Tuvima ID could not be linked to this profile. Nothing was changed.", StatusCodes.Status400BadRequest)
+                    ? Failure("Tuvima ID could not be linked to this household. Nothing was changed.", StatusCodes.Status400BadRequest)
                     : Results.Redirect(returnUrl);
             }
 

@@ -14,6 +14,11 @@ public sealed class PublicAddressPasskeyOptions(IConfigurationLoader configurati
 {
     public void Configure(IdentityPasskeyOptions options)
     {
+        // Passkey sign-in never asks for a name first (that would show a stranger which names have accounts), so the browser must find the
+        // passkey itself: every new passkey is a discoverable one. A passkey made before this (a non-discoverable one) cannot be found that
+        // way and has to be registered again; there is no name-based fallback (pre-beta, so no conversion either).
+        options.ResidentKeyRequirement = "required";
+
         var network = configuration.LoadNetwork();
         if (!network.HasValidPublicAddress()
             || !Uri.TryCreate(network.Remote.PublicHostname!.Trim(), UriKind.Absolute, out var address))

@@ -74,6 +74,13 @@ public sealed record TuvimaIdLapseNotice(bool NeedsLocalPassword, bool PlanLapsi
 {
     /// <summary>True when the person has only a Tuvima ID sign-in, the plan is ending or has ended, and they have not been told yet.</summary>
     public bool ShouldTell => NeedsLocalPassword && PlanLapsing && !AlreadyTold;
+
+    /// <summary>
+    /// True when a Tuvima ID sign-in should offer this person a password or passkey of their own: they have only the Tuvima ID and the plan is
+    /// ending or has ended. Unlike <see cref="ShouldTell"/> it ignores "told already": without an email Library cannot warn people before
+    /// Tuvima ID sign-in stops, so the offer is made at every Tuvima ID sign-in until they have one (contract section 10).
+    /// </summary>
+    public bool ShouldOfferAtSignIn => NeedsLocalPassword && PlanLapsing;
 }
 
 /// <summary>

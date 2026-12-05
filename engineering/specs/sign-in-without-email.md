@@ -62,8 +62,22 @@ Done-when checks follow the acceptance criteria.
 - L4. Tuvima ID (when live): one ID, two profiles, Kids limits hold.
 
 ## 8. Risks and open questions
-- Tuvima must confirm household-level linking and dropping email-match (message drafted).
+- Tuvima confirmed household-level linking and dropping email-match on 2026-12-05 (section 9).
 - Several documents still describe email accounts; docs pass is part of NE5.
 - Shared household ID gives free switching between profiles; PINs are the only barrier (as at home).
 
 **Plain English summary:** Library stops using email. At home nothing changes. Away, one Tuvima ID covers the family and shows "who's watching?"; if you open your own port, each person has a password or passkey. Lost passwords are fixed with recovery codes or an admin reset, and the sign-in limiter must be switched on first.
+
+## 9. As built and Tuvima's reply (2026-12-05)
+Tuvima replied on household linking (handoff `engineering/handoffs/2026-12-05-tuvima-reply-household-linking.md`; its contract is now `engineering/contracts/self-hosted-apps-contract.md`, amendments 28 and 29). It changes nothing Library already built, and it settles the open questions in section 8 (Tuvima confirmed household-level linking and dropping the email check). Shy decided the admin rule: Tuvima's stricter one.
+
+**Library side, 2026-12-05 (spec `sign-in-without-email` D3 and D5, packet NE3; Tuvima's reply on household linking, 2026-12-04).** Library no longer uses the three email routes above: it never sends `tuvima_email_check`, never reads `tuvima_email_match` and ignores `email_match_changed` (a guard test stops the parameter coming back). An unknown `sub` links only by a one-time local sign-in (a recent sign-in is the proof); the invitation route (7.2, `tuvima_invite`) is not built. What Library does with the contract points:
+>
+1. **One link per household, one linked profile.** Library stores the `sub` against the household and records the **linked profile**, the profile of the person who linked (the profile that did the one-time local sign-in). Moving the link to another person changes it. A Kids profile cannot link, and a `sub` linked in one household is refused in any other.
+2. **Admin stays with the linked profile.** A Tuvima ID sign-in grants administrator powers only to the linked profile, only if it holds an administrator role, and only with `tuvima_mfa: true` (4.5 rule 5). Choosing another profile from the household picker, or switching profile after a Tuvima ID sign-in, never grants them, even for an administrator profile with a PIN: the session acts as a normal member of that profile. (This is stricter than "the PIN is enough"; the PIN prompts are unchanged.) To act as an administrator, a person signs in with their own password or passkey.
+3. **Changes feed.** `person_removed` and `account_closed` for the linked `sub` end the household's Tuvima ID sessions (whatever profile they have switched to) and unlink it; local profiles, data and local passwords stay.
+4. **Plan lapse.** Wording is "local sign-in" (section 10 now says so). During grace, Library offers a local password or passkey at every Tuvima ID sign-in to a person who has only the Tuvima ID (an in-place banner, not a toast, with the Secure account button), because without an email it cannot warn them beforehand. Listing household members who have not set one on the admin card is **not built**: the card shows no plan or people line yet, so there is no natural place.
+5. **Chat seats (Tuvima's final reply, ADR-0432; chat itself is not built).** A seat belongs to the **profile**: any profile that can access the title may chat, as itself. Each household profile gets its own seat carrying that profile's name and the household's shared `sub`. There are no kid seats and no `kid` flag. Owner removal from the whole space is per `sub`.
+6. **`tuvima_profile_name`.** Stays the linked profile's own name (Tuvima's recommendation); not changed.
+
+The server's name (for example "Faruqi Library") is now what people see for the server, and a rename reaches Library as `server_renamed` (contract 3.1 and section 5). Showing it on Library's card is **not built** and is a follow-up.

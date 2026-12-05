@@ -153,6 +153,7 @@ public sealed class DeviceTokenOutsideAccessTests : IDisposable
         builder.Services.AddSingleton<ITwoStepSecretProtector, DataProtectionTwoStepSecretProtector>();
         builder.Services.AddSingleton<IPermissionRegistry, PermissionRegistry>();
         builder.Services.AddScoped<IRequestAuthorityResolver, RequestAuthorityResolver>();
+        builder.Services.AddScoped<TuvimaIdMemberRule>();
         builder.Services.AddAuthentication(TuvimaAuthDefaults.Scheme)
             .AddScheme<AuthenticationSchemeOptions, TuvimaAuthenticationHandler>(TuvimaAuthDefaults.Scheme, _ => { });
         builder.Services.AddAuthorization(options =>

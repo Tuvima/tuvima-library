@@ -13,12 +13,14 @@ public static class TuvimaIdSignIn
 /// <summary>What ending a person's Tuvima ID sign-in did.</summary>
 public sealed record TuvimaIdPersonEndResult(bool Found, int SessionsEnded);
 
-/// <summary>One person's Tuvima ID sign-in, as the lapse and email rules need it. Never carries the person's Tuvima ID identifier.</summary>
+/// <summary>
+/// One household's Tuvima ID sign-in, as the lapse rules need it: the account (and so the profile) of the person who linked it, which is where a
+/// sign-in with that Tuvima ID lands before the household's profile choice. Never carries the Tuvima ID identifier.
+/// </summary>
 public sealed record TuvimaIdLinkedPerson(
     Guid ExternalLoginId,
     Guid AccountId,
     bool NeedsLocalPassword,
-    DateTimeOffset? EmailCheckNeededAt,
     DateTimeOffset? LapseNoticeShownAt);
 
 /// <summary>
@@ -33,12 +35,6 @@ public interface ITuvimaIdPeopleRepository
     /// login opened it, so sessions end only when this was the account's last Tuvima ID login; while the account has another, its sessions are left alone.
     /// </summary>
     Task<TuvimaIdPersonEndResult> EndPersonAsync(string subject, string issuer, DateTimeOffset at, CancellationToken ct = default);
-
-    /// <summary>Tuvima ID said the verified email changed: the email link of that login is not trusted until it is checked again. False when no such login exists.</summary>
-    Task<bool> MarkEmailCheckNeededAsync(string subject, string issuer, DateTimeOffset at, CancellationToken ct = default);
-
-    /// <summary>The login was checked again (or confirmed locally): the email link is trusted once more.</summary>
-    Task ClearEmailCheckNeededAsync(Guid externalLoginId, CancellationToken ct = default);
 
     /// <summary>Every Tuvima ID sign-in held on this server.</summary>
     Task<IReadOnlyList<TuvimaIdLinkedPerson>> GetLinkedPeopleAsync(CancellationToken ct = default);

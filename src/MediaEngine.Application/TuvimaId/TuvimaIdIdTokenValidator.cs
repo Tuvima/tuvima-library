@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace MediaEngine.Application.TuvimaId;
 
 /// <summary>What a checked Tuvima ID token said. <see cref="Subject"/> is the person's private id for this server: never log it or show it.</summary>
-internal sealed record TuvimaIdTokenClaims(string Subject, string? Name, bool? EmailMatch, bool Mfa);
+internal sealed record TuvimaIdTokenClaims(string Subject, string? Name, bool Mfa);
 
 /// <summary>The result of checking an ID token. <see cref="Reason"/> is a short code for logs and tests (never a claim value).</summary>
 internal sealed record TuvimaIdTokenCheck(TuvimaIdTokenClaims? Claims, string? Reason)
@@ -149,12 +149,9 @@ internal sealed class TuvimaIdIdTokenValidator(IHttpClientFactory httpClients, T
             name = null;
         }
 
-        // Missing, or anything but a real true or false, means "ask locally".
-        bool? emailMatch = payload.TryGetProperty("tuvima_email_match", out var match) && match.ValueKind is JsonValueKind.True or JsonValueKind.False
-            ? match.ValueKind == JsonValueKind.True
-            : null;
+        // tuvima_email_match is never read: Library sends no email, so there is nothing to match (spec sign-in-without-email D3).
         var mfa = payload.TryGetProperty("tuvima_mfa", out var factor) && factor.ValueKind == JsonValueKind.True;
-        return new TuvimaIdTokenCheck(new TuvimaIdTokenClaims(subject, name, emailMatch, mfa), null);
+        return new TuvimaIdTokenCheck(new TuvimaIdTokenClaims(subject, name, mfa), null);
     }
 
     private static bool TryFromUnix(long seconds, out DateTimeOffset value)

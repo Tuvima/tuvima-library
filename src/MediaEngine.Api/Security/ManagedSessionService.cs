@@ -121,7 +121,24 @@ public sealed class ManagedSessionService(
     /// <see langword="null"/> for a server administrator (every household), the actor's household for a household
     /// administrator. Anyone else, and any app, is refused.
     /// </summary>
-    private async Task<Guid?> ResolveScopeAsync(RequestAuthority actor, CancellationToken ct)
+    private Task<Guid?> ResolveScopeAsync(RequestAuthority actor, CancellationToken ct) =>
+        ManagedAdministratorScope.ResolveAsync(decisions, actor, ct);
+
+    private static bool InScope(Guid? household, RequestAuthority actor, Account account, Profile? profile) =>
+        ManagedAdministratorScope.Contains(household, actor, account, profile);
+}
+
+/// <summary>
+/// Whose sign-ins an administrator may manage: the one rule the Devices page's sessions and a household's Tuvima ID link share, so they cannot
+/// drift apart.
+/// </summary>
+public static class ManagedAdministratorScope
+{
+    /// <summary>
+    /// <see langword="null"/> for a server administrator (every household), the actor's household for a household
+    /// administrator. Anyone else, and any app, is refused.
+    /// </summary>
+    public static async Task<Guid?> ResolveAsync(IAccountAccessDecisionService decisions, RequestAuthority actor, CancellationToken ct)
     {
         if (actor.PrincipalKind != PrincipalKind.Human)
         {
@@ -142,7 +159,7 @@ public sealed class ManagedSessionService(
         throw new UnauthorizedAccessException("Unlocked administrator authority is required.");
     }
 
-    private static bool InScope(Guid? household, RequestAuthority actor, Account account, Profile? profile)
+    public static bool Contains(Guid? household, RequestAuthority actor, Account account, Profile? profile)
     {
         if (household is not { } own)
         {

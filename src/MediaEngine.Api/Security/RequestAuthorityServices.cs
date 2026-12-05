@@ -47,6 +47,13 @@ public sealed class RequestAuthorityResolver(
         var activeProfile = accountId is { } profileAccount && profileId is { } activeProfileKey
             ? await accounts.GetActiveProfileAccessAsync(profileAccount, activeProfileKey, ct).ConfigureAwait(false)
             : null;
+        // A session a Tuvima ID opened keeps administrator powers to the one profile that Tuvima ID stands for (the person who linked it); the sign-in
+        // handler marks the session when it acts as any other profile of the household, which is then a normal member (contract 4.5 rule 5).
+        if (activeProfile is not null && user.HasClaim(TuvimaClaimTypes.TuvimaIdMemberOnly, "true"))
+        {
+            activeProfile = TuvimaIdMemberRule.AsMember(activeProfile);
+        }
+
         var application = applicationId is { } applicationKey
             ? await applications.GetApplicationAsync(applicationKey, ct).ConfigureAwait(false)
             : null;

@@ -28,7 +28,7 @@ internal static class TuvimaIdSignInEndpoints
                 CancellationToken ct) =>
                 Results.Ok(await signIn.BeginAsync(
                     new TuvimaIdSignInStart(
-                        ExternalIdentityTransactionPurposes.SignIn, request.CallbackOrigin, request.ReturnPath, request.EmailCheck, request.ProfileName, null, null),
+                        ExternalIdentityTransactionPurposes.SignIn, request.CallbackOrigin, request.ReturnPath, request.ProfileName, null, null),
                     ct).ConfigureAwait(false)))
             .WithName("BeginTuvimaIdSignIn")
             .WithSummary("Starts a Tuvima ID sign-in: pushes the signed request and returns the address to send the browser to.")
@@ -59,12 +59,12 @@ internal static class TuvimaIdSignInEndpoints
 
                 return Results.Ok(await signIn.BeginAsync(
                     new TuvimaIdSignInStart(
-                        ExternalIdentityTransactionPurposes.Link, request.CallbackOrigin, request.ReturnPath, request.EmailCheck, request.ProfileName,
+                        ExternalIdentityTransactionPurposes.Link, request.CallbackOrigin, request.ReturnPath, request.ProfileName,
                         authority.AccountId, authority.SessionId),
                     ct).ConfigureAwait(false));
             })
             .WithName("BeginTuvimaIdLink")
-            .WithSummary("Starts linking Tuvima ID to the signed-in profile: needs a live account session and a recent sign-in.")
+            .WithSummary("Starts linking Tuvima ID to the signed-in person's household: needs a live account session and a recent sign-in.")
             .Produces<BeginTuvimaIdSignInResponse>()
             .RequireRateLimiting("authentication")
             .RequireAuthorization(AuthPolicies.DashboardService);
@@ -90,7 +90,7 @@ internal static class TuvimaIdSignInEndpoints
                         : TuvimaIdPersonStates.Known;
                     var ticket = transactions.BeginVerified(
                         verified.Purpose, TuvimaIdSignInRoutes.Provider, verified.Issuer, verified.Subject, verified.DisplayName,
-                        verified.EmailMatch, verified.Mfa, verified.AccountId, verified.SessionId);
+                        verified.Mfa, verified.AccountId, verified.SessionId);
                     return Results.Ok(new CompleteTuvimaIdSignInResponse
                     {
                         Outcome = TuvimaIdSignInCompleteOutcomes.Verified,
@@ -98,12 +98,6 @@ internal static class TuvimaIdSignInEndpoints
                         ExpiresAt = ticket.ExpiresAt,
                         Purpose = verified.Purpose,
                         Person = person,
-                        EmailMatch = verified.EmailMatch switch
-                        {
-                            true => TuvimaIdEmailMatches.Match,
-                            false => TuvimaIdEmailMatches.NoMatch,
-                            _ => TuvimaIdEmailMatches.Unknown,
-                        },
                         Mfa = verified.Mfa,
                         ReturnPath = verified.ReturnPath,
                     });

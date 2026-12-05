@@ -57,8 +57,14 @@ public sealed class FirstPartyIdentityService(
     // Wrong tries for sign-in names that no enabled password account has, kept in memory only (a restart forgets them). They are
     // paused exactly as a real account's are, so a "paused" reply cannot be used to find out which names exist.
     private const string InvalidNameKey = "\0invalid-name";
-    private const int MaxTrackedUnknownNames = 10_000;
-    private readonly ConcurrentDictionary<string, (int Failures, DateTimeOffset PausedUntil)> unknownNameFailures = new(StringComparer.Ordinal);
+    private readonly object unknownNameEvictionGate = new();
+    private readonly ConcurrentDictionary<string, (int Failures, DateTimeOffset PausedUntil, DateTimeOffset LastFailureAt)> unknownNameFailures = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// How many unknown names are remembered at once (default 10,000). When the table is full the names whose last wrong try is oldest are forgotten
+    /// first, so a flood of made-up names can neither grow memory nor stop a new name from being paused. Settable so tests can keep the table small.
+    /// </summary>
+    public int MaxTrackedUnknownNames { get; init; } = 10_000;
 
     private bool UnknownNameIsPaused(string nameKey, DateTimeOffset now) =>
         unknownNameFailures.TryGetValue(nameKey, out var entry) && entry.PausedUntil > now;
@@ -66,30 +72,33 @@ public sealed class FirstPartyIdentityService(
     /// <summary>Counts one wrong try for an unknown name; true when this try used up the allowance and paused the name.</summary>
     private bool RecordUnknownNameFailure(string nameKey, DateTimeOffset now)
     {
-        if (unknownNameFailures.Count >= MaxTrackedUnknownNames)
+        if (unknownNameFailures.Count >= MaxTrackedUnknownNames && !unknownNameFailures.ContainsKey(nameKey))
         {
-            foreach (var expired in unknownNameFailures.Where(pair => pair.Value.PausedUntil <= now && pair.Value.Failures >= MaxFailedAttempts).Select(pair => pair.Key).ToArray())
+            // Full: forget the names that were tried longest ago (a batch, so a flood does not scan the table for every new name). The newest
+            // names, the ones being guessed now, are always kept and so are always paused.
+            lock (unknownNameEvictionGate)
             {
-                unknownNameFailures.TryRemove(expired, out _);
-            }
-
-            if (unknownNameFailures.Count >= MaxTrackedUnknownNames && !unknownNameFailures.ContainsKey(nameKey))
-            {
-                // Full of live entries: a flood of made-up names is not remembered rather than growing without bound.
-                return false;
+                if (unknownNameFailures.Count >= MaxTrackedUnknownNames)
+                {
+                    var batch = Math.Max(1, MaxTrackedUnknownNames / 100);
+                    foreach (var oldest in unknownNameFailures.OrderBy(pair => pair.Value.LastFailureAt).Take(batch).Select(pair => pair.Key).ToArray())
+                    {
+                        unknownNameFailures.TryRemove(oldest, out _);
+                    }
+                }
             }
         }
 
         var paused = false;
         unknownNameFailures.AddOrUpdate(
             nameKey,
-            _ => (1, DateTimeOffset.MinValue),
+            _ => (1, DateTimeOffset.MinValue, now),
             (_, current) =>
             {
                 // Like a real account, the count is not reset when a pause ends: the next wrong try pauses again.
                 var failures = current.Failures + 1;
                 paused = failures >= MaxFailedAttempts;
-                return (failures, paused ? now.Add(LockoutDuration) : DateTimeOffset.MinValue);
+                return (failures, paused ? now.Add(LockoutDuration) : DateTimeOffset.MinValue, now);
             });
         return paused;
     }
