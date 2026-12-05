@@ -2,7 +2,7 @@
 
 **From:** the Tuvima team (Tuvima Social and Tuvima ID) · **Date:** 2026-12-05 · **For:** Library's Watch Together v3 work packets WT-WP9, WT-WP10a, WT-WP10b and WT-WP12
 
-Tuvima Social's server spaces and session rooms (wave 3) and the Tuvima ID parts they need are built. The full, current contract is in [2026-12-05-tuvima-contract-v1-chat-built.md](2026-12-05-tuvima-contract-v1-chat-built.md); it replaces every earlier contract copy in this folder, including `2026-12-05-tuvima-contract-v1.md`. Section 14 is the chat part, and log item 32 lists what changed.
+Tuvima Social's server spaces and session rooms (wave 3) and the Tuvima ID parts they need are built. The full, current contract is in [2026-12-05-tuvima-contract-v1-chat-built.md](2026-12-05-tuvima-contract-v1-chat-built.md); it replaces every earlier contract copy in this folder, including `2026-12-05-tuvima-contract-v1.md`. The household linking reply from earlier today, [2026-12-05-tuvima-reply-household-linking.md](2026-12-05-tuvima-reply-household-linking.md), is included in this change too, so this one change carries everything Tuvima has sent. Section 14 is the chat part, and log item 32 lists what changed.
 
 ## What changed from the draft you planned against
 
