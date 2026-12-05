@@ -67,7 +67,7 @@ public sealed class ThisComputerAccessTests : IDisposable
         _accounts = new AccountRepository(_database);
         _identities = new IdentityRepository(_database);
         _onboarding = new OnboardingRepository(_database);
-        _outsidePolicy = new ConfigurationOutsideAccessPolicy(_configuration, _policyTime);
+        _outsidePolicy = new ConfigurationOutsideAccessPolicy(_configuration, new TuvimaIdLinkRepository(_database), _policyTime);
         _identity = new FirstPartyIdentityService(
             _identities, _accounts, new ProfileRepository(_database),
             new PasswordHasher<AccountCredential>(), new PasswordHasher<ProfileCredential>(),
@@ -1031,6 +1031,7 @@ public sealed class ThisComputerAccessTests : IDisposable
             _configuration, new FixedEnvironment(), new FixedTopology(), [_routerMapper], new NetworkRuntimeState(),
             NullLogger<RouterPortMappingCoordinator>.Instance));
         builder.Services.AddSingleton<IRemoteCheckService>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Networking.ITuvimaAddressService>(new QuietTuvimaAddress());
         builder.Services.AddSingleton<IOutsideAccessGate>(new OutsideAccessGate(_accounts));
         builder.Services.AddSingleton<IOutsideSignInHistory>(new OutsideSignInHistory(_identities));
         var app = builder.Build();
@@ -1222,6 +1223,19 @@ public sealed class ThisComputerAccessTests : IDisposable
             Removed++;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class QuietTuvimaAddress : MediaEngine.Application.Networking.ITuvimaAddressService
+    {
+        public MediaEngine.Application.Networking.TuvimaAddress? Known => null;
+
+        public Task<MediaEngine.Application.Networking.TuvimaAddressResult> GetAsync(CancellationToken ct) =>
+            Task.FromResult(new MediaEngine.Application.Networking.TuvimaAddressResult(MediaEngine.Application.Networking.TuvimaAddressOutcome.NotConfigured));
+
+        public Task<MediaEngine.Application.Networking.TuvimaAddressResult> SetRemoteAccessAsync(bool enabled, int? directPort, CancellationToken ct) => GetAsync(ct);
+
+        public Task<(string? Token, MediaEngine.Application.Networking.TuvimaAddressResult Result)> RequestProbeTokenAsync(CancellationToken ct) =>
+            Task.FromResult<(string?, MediaEngine.Application.Networking.TuvimaAddressResult)>((null, new(MediaEngine.Application.Networking.TuvimaAddressOutcome.NotConfigured)));
     }
 
     private sealed class FixedTopology : INetworkTopologyService

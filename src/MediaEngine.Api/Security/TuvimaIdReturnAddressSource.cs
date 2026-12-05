@@ -9,10 +9,10 @@ namespace MediaEngine.Api.Security;
 /// The server's own home-network origins that are registered with Tuvima ID as return addresses (spec tuvima-id-sign-in A6). There is no single
 /// place in the Engine that already lists them, so this reads the same network settings the rest of the Engine uses: the name devices find the
 /// server by (<c>preferred_server_name</c> with <c>.local</c>), any extra home names the administrator allowed (<c>.local</c>, <c>.lan</c>,
-/// <c>.home.arpa</c> only), this computer, and its private IPv4 addresses, each with the Dashboard's home port. The public address and the
-/// away-from-home address are never included: linking never publishes the server's address (spec P1, A8). Reading makes no call to Tuvima.
+/// <c>.home.arpa</c> only), this computer, and its private IPv4 addresses, each with the Dashboard's home port. The away-from-home
+/// address is included only while the owner has the secure connection on and Tuvima has assigned it (away connection spec C6); linking alone never publishes it (spec P1, A8). Reading makes no call to Tuvima.
 /// </summary>
-public sealed class TuvimaIdReturnAddressSource(IConfigurationLoader configuration, INetworkEnvironmentService environment) : ITuvimaIdReturnAddressSource
+public sealed class TuvimaIdReturnAddressSource(IConfigurationLoader configuration, INetworkEnvironmentService environment, ITuvimaAddressService tuvimaAddress) : ITuvimaIdReturnAddressSource
 {
     public IReadOnlyList<string> GetOrigins()
     {
@@ -58,6 +58,14 @@ public sealed class TuvimaIdReturnAddressSource(IConfigurationLoader configurati
             {
                 origins.Add(Origin(address.Address, port));
             }
+        }
+
+        // Away connection spec C6: once the secure connection is on and Tuvima has given the server its unlisted address, that address with the
+        // outside port (ours is not 443) is one more return address. It is only added while the owner has the door open.
+        if (network.Remote.BuiltInHttps && tuvimaAddress.Known?.Hostname is { Length: > 0 } hostname)
+        {
+            var outside = network.Remote.EffectiveHttpsPort;
+            origins.Add(outside == 443 ? $"https://{hostname}" : $"https://{hostname}:{outside}");
         }
 
         return origins;

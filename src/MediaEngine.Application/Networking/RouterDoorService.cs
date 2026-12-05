@@ -310,9 +310,25 @@ public sealed class RouterDoorService
         await _coordinator.EnsureMappingAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Asks for the certificate (or its renewal) now, when the secure connection is on. The renewal service calls this on its schedule;
+    /// it changes nothing else and is safe to repeat.
+    /// </summary>
+    public async Task<ServerCertificateOutcome?> RenewCertificateAsync(CancellationToken ct)
+    {
+        var settings = _configuration.LoadNetwork();
+        if (!settings.Remote.BuiltInHttps || !_source.IsAvailable)
+        {
+            return null;
+        }
+
+        var hostname = await _source.GetAssignedHostnameAsync(ct).ConfigureAwait(false) ?? CertificateHostname(settings) ?? _source.TestHostname;
+        return hostname is null ? null : await _certificates.EnsureAsync(hostname, ct).ConfigureAwait(false);
+    }
+
     private async Task EnsureCertificateAsync(NetworkSettings settings, CancellationToken ct)
     {
-        var hostname = CertificateHostname(settings) ?? _source.TestHostname;
+        var hostname = await _source.GetAssignedHostnameAsync(ct).ConfigureAwait(false) ?? CertificateHostname(settings) ?? _source.TestHostname;
         if (hostname is not null)
         {
             await _certificates.EnsureAsync(hostname, ct).ConfigureAwait(false);

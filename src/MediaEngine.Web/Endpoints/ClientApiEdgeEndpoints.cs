@@ -34,6 +34,31 @@ public static class ClientApiEdgeEndpoints
         .WithName("DiscoverTuvimaPublicEdge")
         .AllowAnonymous();
 
+        // Tuvima ID's outside check asks for a check word here, over the secure address (contract section 8). The Engine says whether it
+        // asked for that word; anything else is a plain not-found, so the address reveals nothing to anyone else.
+        app.MapGet("/.well-known/tuvima-probe/{token}", async (string token, IHttpClientFactory clients, CancellationToken ct) =>
+        {
+            if (!IsProbeToken(token))
+            {
+                return Results.NotFound();
+            }
+
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, $"/network/away/probe/{Uri.EscapeDataString(token)}");
+                request.Options.Set(DashboardEngineAuthenticationHandler.SuppressSessionToken, true);
+                using var response = await clients.CreateClient("EngineIdentity").SendAsync(request, ct);
+                return response.IsSuccessStatusCode ? Results.Text(token, "text/plain") : Results.NotFound();
+            }
+            catch (HttpRequestException)
+            {
+                // The Engine did not answer: the outside check simply sees "not found" and Tuvima ID tries again later.
+                return Results.NotFound();
+            }
+        })
+        .WithName("AnswerTuvimaProbe")
+        .AllowAnonymous();
+
         app.MapGet("/pair", async (
             string? user_code,
             HttpContext context,
@@ -139,6 +164,10 @@ public static class ClientApiEdgeEndpoints
             ? (await response.Content.ReadFromJsonAsync<PairingReviewResponse>(cancellationToken: ct), false)
             : (null, false);
     }
+
+    /// <summary>A check word is short plain letters, digits, dash, underscore or dot: nothing else is ever passed on to the Engine.</summary>
+    internal static bool IsProbeToken(string? token) =>
+        !string.IsNullOrEmpty(token) && token.Length <= 128 && token.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 
     /// <summary>Shows the pairing screen again with <paramref name="message"/> above the choices; nothing was approved.</summary>
     private static async Task<IResult> RefusedApprovalAsync(
@@ -590,6 +619,7 @@ public static class DoorStatusCodePagesExtensions
 
     public static bool IsDoorPath(PathString path) =>
         path.StartsWithSegments("/.well-known/tuvima", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWithSegments("/.well-known/tuvima-probe", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/pair", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/cast", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase)

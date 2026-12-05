@@ -60,9 +60,9 @@ public sealed partial class SettingsWordingAndDuplicateFactsGuardrailTests
             // Three QR codes that are not the server address: an invitation link, the authenticator-app set-up code, and the
             // Tailscale download page that the away-from-home flow shows so a phone can get the app (spec remote-access WP4), and the On
             // panel's QR of the away-from-home address (not the home address, which stays on General) so a phone off the home network can
-            // try it (spec remote-access D6 and WP6), and the Tuvima ID card's QR of the address that opens Tuvima ID with the linking code
+            // try it, and the away card's QR of the same Tuvima address once the outside check passes (spec remote-access D6 and WP6), and the Tuvima ID card's QR of the address that opens Tuvima ID with the linking code
             // filled in (spec tuvima-id-sign-in, ID-WP3): the address of Tuvima ID's page, never this server's.
-            .Where(path => Path.GetFileName(path) is not ("InvitationShare.razor" or "SecuritySettingsPage.TwoStep.cs" or "RemoteAccessTailscaleSteps.razor" or "RemoteAccessOnPanel.razor" or "TuvimaIdLinkingPanel.razor"))
+            .Where(path => Path.GetFileName(path) is not ("InvitationShare.razor" or "SecuritySettingsPage.TwoStep.cs" or "RemoteAccessTailscaleSteps.razor" or "RemoteAccessOnPanel.razor" or "RemoteAccessAwayCard.razor" or "TuvimaIdLinkingPanel.razor"))
             .Where(path =>
             {
                 var text = File.ReadAllText(path);

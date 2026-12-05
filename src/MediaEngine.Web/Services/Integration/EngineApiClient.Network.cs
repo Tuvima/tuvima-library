@@ -51,6 +51,12 @@ public sealed partial class EngineApiClient
     public Task<RouterDoorStatusDto?> MoveRouterDoorPortAsync(int port, CancellationToken ct = default) =>
         PostNetworkAsync<RouterDoorStatusDto>("POST /network/door/port", "/network/door/port", new RouterDoorPortRequest { Port = port }, ct);
 
+    public Task<AwayConnectionStatusDto?> GetAwayConnectionAsync(CancellationToken ct = default) =>
+        GetAsync<AwayConnectionStatusDto>("GET /network/away", "/network/away", ct: ct);
+
+    public Task<AwayConnectionStatusDto?> CheckAwayConnectionAsync(CancellationToken ct = default) =>
+        PostNetworkAsync<AwayConnectionStatusDto>("POST /network/away/check", "/network/away/check", new { }, ct);
+
     public Task<RemoteOffResultDto?> TurnRemoteOffAsync(CancellationToken ct = default) =>
         PostNetworkAsync<RemoteOffResultDto>("POST /network/remote-off", "/network/remote-off", new { }, ct);
 
