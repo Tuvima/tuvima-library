@@ -13520,6 +13520,9 @@
   <data name="MainLayout_AddAPasswordFirst" xml:space="preserve">
     <value>Add a password to your account first.</value>
   </data>
+  <data name="MainLayout_SetLocalPassword" xml:space="preserve">
+    <value>Tuvima ID sign-in is ending. Add a password or passkey of your own so you can keep signing in.</value>
+  </data>
   <data name="Common_Undo" xml:space="preserve">
     <value>Undo</value>
   </data>

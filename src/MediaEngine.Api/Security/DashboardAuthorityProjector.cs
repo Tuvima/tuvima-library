@@ -10,7 +10,8 @@ public sealed class DashboardAuthorityProjector(
     IProfileRepository profiles,
     IProfileAccessRepository profileAccess,
     IGrantAdminUnlockService unlocks,
-    IAccountAccessDecisionService accountDecisions)
+    IAccountAccessDecisionService accountDecisions,
+    TuvimaIdMemberRule tuvimaIdMembers)
 {
     public async Task<DashboardAuthorityResponse> ProjectAsync(
         Guid accountId,
@@ -24,6 +25,10 @@ public sealed class DashboardAuthorityProjector(
         // The profile being acted as must be one of the user's own household; its roles and version are what the Dashboard shows.
         var activeProfile = await accounts.GetActiveProfileAccessAsync(accountId, profileId, ct).ConfigureAwait(false)
             ?? throw new UnauthorizedAccessException("Active profile is unavailable.");
+        // The Dashboard shows what the Engine will allow: in a Tuvima ID session only the linked profile keeps its administrator roles.
+        activeProfile = await tuvimaIdMembers.ForSessionAsync(sessionId, accountId, activeProfile, ct).ConfigureAwait(false)
+            ?? throw new UnauthorizedAccessException("Active profile is unavailable.");
+
         if (!account.IsEnabled)
         {
             throw new UnauthorizedAccessException("Account is disabled.");

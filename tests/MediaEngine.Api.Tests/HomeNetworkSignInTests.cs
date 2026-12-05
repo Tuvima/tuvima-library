@@ -200,6 +200,7 @@ public sealed class HomeNetworkSignInTests : IDisposable
         builder.Services.AddSingleton<LibraryVisibilityRule>();
         builder.Services.AddScoped<IAccountAccessDecisionService, AccountAccessDecisionService>();
         builder.Services.AddScoped<IAuthorizationHandler, EffectiveAdministratorHandler>();
+        builder.Services.AddScoped<TuvimaIdMemberRule>();
         builder.Services.AddAuthentication(TuvimaAuthDefaults.Scheme)
             .AddScheme<AuthenticationSchemeOptions, TuvimaAuthenticationHandler>(TuvimaAuthDefaults.Scheme, _ => { });
         builder.Services.AddAuthorization(options =>

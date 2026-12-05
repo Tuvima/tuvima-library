@@ -254,6 +254,37 @@ public sealed class TuvimaIdPlanLapseTests : IDisposable
     }
 
     [Fact]
+    public async Task DuringGrace_EveryTuvimaIdSignIn_OffersALocalPasswordToAPersonWhoHasOnlyTheTuvimaId_UntilTheySetOne()
+    {
+        await _world.LinkWithSignedProofsAsync(fake =>
+        {
+            fake.PlanStatus = "grace";
+            fake.PlanPaidThrough = Start.AddDays(-2);
+            fake.PlanGraceUntil = Start.AddDays(5);
+        });
+        var onlyId = TuvimaIdPeopleSeed.Seed(_world);
+        var hasPassword = TuvimaIdPeopleSeed.Seed(_world, withLocalPassword: true);
+
+        // Asked again at every sign-in: nothing is remembered as "told", even once the told-once notice has been marked.
+        Assert.True((await _world.Plan.GetLapseNoticeAsync(onlyId.AccountId)).ShouldOfferAtSignIn);
+        await _world.Plan.MarkLapseNoticeShownAsync(onlyId.AccountId);
+        var again = await _world.Plan.GetLapseNoticeAsync(onlyId.AccountId);
+        Assert.False(again.ShouldTell);
+        Assert.True(again.ShouldOfferAtSignIn);
+
+        Assert.False((await _world.Plan.GetLapseNoticeAsync(hasPassword.AccountId)).ShouldOfferAtSignIn);
+    }
+
+    [Fact]
+    public async Task WhileThePlanIsActive_NoLocalPasswordIsOffered_AtATuvimaIdSignIn()
+    {
+        await _world.LinkWithSignedProofsAsync();
+        var onlyId = TuvimaIdPeopleSeed.Seed(_world);
+
+        Assert.False((await _world.Plan.GetLapseNoticeAsync(onlyId.AccountId)).ShouldOfferAtSignIn);
+    }
+
+    [Fact]
     public async Task WhileThePlanIsActive_NobodyIsToldAnything()
     {
         await _world.LinkWithSignedProofsAsync();

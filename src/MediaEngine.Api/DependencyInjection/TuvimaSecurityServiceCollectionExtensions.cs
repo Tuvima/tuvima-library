@@ -46,6 +46,7 @@ public static class TuvimaSecurityServiceCollectionExtensions
     {
         services.AddSingleton<IPermissionRegistry, PermissionRegistry>();
         services.AddScoped<IRequestAuthorityResolver, RequestAuthorityResolver>();
+        services.AddScoped<TuvimaIdMemberRule>();
         services.AddScoped<DashboardAuthorityProjector>();
         services.AddScoped<IAccountAccessMutationService, AccountAccessMutationService>();
         services.AddScoped<ApplicationAdministrationService>();

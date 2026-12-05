@@ -628,6 +628,7 @@ public sealed class DatabaseStartupSafetyTests
             ("account_passkeys", "account_id"),
             ("account_external_logins", "id"),
             ("account_external_logins", "account_id"),
+            ("account_external_logins", "linked_profile_id"),
             ("account_credentials", "id"),
             ("account_credentials", "account_id"),
             ("auth_sessions", "id"),

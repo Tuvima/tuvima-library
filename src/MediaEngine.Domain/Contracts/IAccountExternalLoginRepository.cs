@@ -36,7 +36,8 @@ public interface IAccountExternalLoginRepository
 {
     /// <summary>
     /// Links an outside identity that stands for a whole household (a Tuvima ID, spec sign-in-without-email D3): a household holds at most one
-    /// link of the login's provider, kept on the account of the person who linked it (that account's profile is the one they are). The checks and
+    /// link of the login's provider, kept on the account of the person who linked it, with that person's profile recorded as the login's
+    /// <see cref="AccountExternalLogin.LinkedProfileId"/> (a move to another person changes it). The checks and
     /// the write happen in one transaction, so two people linking at once cannot both succeed. Moving the link from one person to another also
     /// ends, in that transaction, the Tuvima ID sign-ins the previous holder had open.
     /// </summary>
