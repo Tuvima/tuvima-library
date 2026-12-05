@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0110 remove_tuvima_id_email_check).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0111 tuvima_id_linked_profile).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -28,7 +28,7 @@ CREATE TABLE account_external_logins (
     email         TEXT,
     display_name  TEXT,
     linked_at     TEXT NOT NULL,
-    last_login_at TEXT,
+    last_login_at TEXT, linked_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL,
     UNIQUE(provider, issuer, subject)
 );
 

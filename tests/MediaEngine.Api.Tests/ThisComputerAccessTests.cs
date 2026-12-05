@@ -971,7 +971,8 @@ public sealed class ThisComputerAccessTests : IDisposable
             new ProfileRepository(_database),
             new ProfileAccessRepository(_database),
             new GrantAdminUnlockService(new ProfileAccessRepository(_database), new StubProfilePins(), TimeProvider.System),
-            ProjectorDecisions()));
+            ProjectorDecisions(),
+            new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database))));
         var app = builder.Build();
         app.MapSetupEndpoints();
         return app;
@@ -1005,7 +1006,8 @@ public sealed class ThisComputerAccessTests : IDisposable
             new ProfileRepository(_database),
             new ProfileAccessRepository(_database),
             new GrantAdminUnlockService(new ProfileAccessRepository(_database), new StubProfilePins(), TimeProvider.System),
-            ProjectorDecisions()));
+            ProjectorDecisions(),
+            new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database))));
         builder.Services.AddSingleton(new ExternalIdentityTransactionService(TimeProvider.System));
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<AuthenticationPolicyMutationGate>();

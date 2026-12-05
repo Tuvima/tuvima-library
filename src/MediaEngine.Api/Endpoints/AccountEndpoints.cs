@@ -6,6 +6,7 @@ using MediaEngine.Application.Notifications;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;
+using MediaEngine.Application.TuvimaId;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Profiles;
@@ -352,10 +353,16 @@ public static class AccountEndpoints
         // One-time reminders ("Not now") belong to the signed-in account; the account is never read from the request.
         self.MapGet("/notices", async (HttpContext http, IRequestAuthorityResolver resolver,
             ISelfServiceAuthorizationService decisions, [FromServices] AccountNoticeService notices,
-            CancellationToken ct) =>
+            [FromServices] ITuvimaIdPlan? tuvimaIdPlan, CancellationToken ct) =>
         {
             var authority = await RequireSelfAsync(http, resolver, decisions, ct);
-            return Results.Ok(await notices.ListAsync(authority.AccountId!.Value, ct));
+            var listed = await notices.ListAsync(authority.AccountId!.Value, ct);
+            // At every Tuvima ID sign-in while the plan is ending, a person with only the Tuvima ID is offered a password or passkey of their
+            // own (the Dashboard shows it as an in-place banner). A session no Tuvima ID opened is never offered it.
+            var offer = tuvimaIdPlan is not null
+                && http.User.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true")
+                && (await tuvimaIdPlan.GetLapseNoticeAsync(authority.AccountId.Value, ct)).ShouldOfferAtSignIn;
+            return Results.Ok(listed with { LocalPasswordOffer = offer });
         })
         .WithName("ListAccountNotices")
         .Produces<AccountNoticesResponse>();

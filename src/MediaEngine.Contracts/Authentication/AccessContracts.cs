@@ -125,7 +125,8 @@ public static class AccountNoticeKeys
 }
 
 public sealed record AccountNoticesResponse(
-    [property: JsonPropertyName("dismissed")] IReadOnlyList<string> Dismissed);
+    [property: JsonPropertyName("dismissed")] IReadOnlyList<string> Dismissed,
+    [property: JsonPropertyName("local_password_offer")] bool LocalPasswordOffer = false);
 
 public sealed record AccountSecurityCapabilitiesResponse(
     [property: JsonPropertyName("has_password")] bool HasPassword,

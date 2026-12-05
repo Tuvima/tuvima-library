@@ -57,6 +57,30 @@ internal static class TuvimaIdPeopleSeed
         return connection.ExecuteScalar<int>("SELECT COUNT(*) FROM account_external_logins WHERE account_id = @accountId;", new { accountId });
     }
 
+    /// <summary>Adds another profile (a Kids profile, say) and makes the given session act as it, the way choosing it from the household's profile choice does.</summary>
+    public static Guid SwitchSessionToAnotherProfile(TuvimaIdWorld world, Guid sessionId)
+    {
+        var profileId = Guid.NewGuid();
+        using var connection = world.Database.CreateConnection();
+        connection.Execute(
+            "INSERT INTO profiles (id, display_name, avatar_color, role, created_at) VALUES (@profileId, 'Kid', '#000000', 'RestrictedProfile', @text);" +
+            "UPDATE auth_sessions SET active_profile_id = @profileId WHERE id = @sessionId;",
+            new { profileId, sessionId, text = world.Clock.GetUtcNow().ToString("O") });
+        return profileId;
+    }
+
+    public static bool ProfileExists(TuvimaIdWorld world, Guid profileId)
+    {
+        using var connection = world.Database.CreateConnection();
+        return connection.ExecuteScalar<int>("SELECT COUNT(*) FROM profiles WHERE id = @profileId;", new { profileId }) == 1;
+    }
+
+    public static bool HasLocalPassword(TuvimaIdWorld world, Guid accountId)
+    {
+        using var connection = world.Database.CreateConnection();
+        return connection.ExecuteScalar<int>("SELECT COUNT(*) FROM account_credentials WHERE account_id = @accountId;", new { accountId }) == 1;
+    }
+
     private static void InsertSession(System.Data.IDbConnection connection, Guid id, Guid accountId, Guid profileId, string method, string stamp, string text, DateTimeOffset now) =>
         connection.Execute(
             "INSERT INTO auth_sessions (id, account_id, active_profile_id, token_hash, device_id, device_name, client, authentication_method, security_stamp, created_at, last_seen_at, expires_at) " +

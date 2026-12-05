@@ -19,6 +19,14 @@ public static class SecureAccountPrompt
         user.Identity?.IsAuthenticated == true
         && user.FindFirst("tuvima:authentication_method")?.Value == ThisComputerRequests.AuthenticationMethod;
 
+    /// <summary>
+    /// True when an outside sign-in (Tuvima ID or another linked account) opened the session. Only a hint to ask the Engine: the Engine decides
+    /// whether a Tuvima ID sign-in should be offered a password or passkey of its own (<see cref="AccountNoticeState.LocalPasswordOffer"/>).
+    /// </summary>
+    public static bool IsLinkedAccountSignIn(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true
+        && user.FindFirst("tuvima:authentication_method")?.Value == "Oidc";
+
     /// <summary>The network connection mode that means nothing outside the home network can reach Library.</summary>
     public const string LocalOnlyConnectionMode = "local-only";
 

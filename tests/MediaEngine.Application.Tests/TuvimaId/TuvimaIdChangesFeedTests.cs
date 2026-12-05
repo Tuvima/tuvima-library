@@ -46,6 +46,28 @@ public sealed class TuvimaIdChangesFeedTests : IDisposable
         Assert.Equal(1, TuvimaIdPeopleSeed.ExternalLoginCount(_world, other.AccountId));
     }
 
+    [Theory]
+    [InlineData("person_removed")]
+    [InlineData("account_closed")]
+    public async Task WhenThePersonWhoLinkedTheHouseholdRemovesTheServer_TheWholeHouseholdsTuvimaIdSessionsEnd_AndTheHouseholdIsUnlinked_ButLocalProfilesDataAndPasswordsStay(string type)
+    {
+        await LinkedAsync();
+        var person = TuvimaIdPeopleSeed.Seed(_world, withLocalPassword: true);
+        // The household shares the person's Tuvima ID: someone chose another profile in the same session.
+        var otherProfile = TuvimaIdPeopleSeed.SwitchSessionToAnotherProfile(_world, person.TuvimaSessionId);
+        _world.Fake.QueueChange(type, sub: person.Subject);
+
+        await NextLookAsync();
+
+        Assert.False(TuvimaIdPeopleSeed.SessionIsActive(_world, person.TuvimaSessionId));
+        Assert.Empty(await _world.People.GetForAccountAsync(person.AccountId));
+        Assert.Equal(0, TuvimaIdPeopleSeed.ExternalLoginCount(_world, person.AccountId));
+        Assert.True(TuvimaIdPeopleSeed.AccountExists(_world, person.AccountId));
+        Assert.True(TuvimaIdPeopleSeed.ProfileExists(_world, otherProfile));
+        Assert.True(TuvimaIdPeopleSeed.HasLocalPassword(_world, person.AccountId));
+        Assert.True(TuvimaIdPeopleSeed.SessionIsActive(_world, person.PasswordSessionId));
+    }
+
     [Fact]
     public async Task ARemovedPersonWhoIsNotKnownHere_ChangesNothing_AndTheFeedMovesOn()
     {

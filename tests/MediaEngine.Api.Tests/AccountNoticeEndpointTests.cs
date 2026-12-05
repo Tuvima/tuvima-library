@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Endpoints;
@@ -5,6 +6,8 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Application.Notifications;
+using MediaEngine.Application.TuvimaId;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -30,6 +33,7 @@ public sealed class AccountNoticeEndpointTests : IAsyncLifetime
     private const string AccountHeader = "X-Test-Account";
 
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"tuvima-account-notices-{Guid.NewGuid():N}.db");
+    private readonly SpyPlan _plan = new();
     private DatabaseConnection _database = null!;
     private WebApplication _app = null!;
 
@@ -49,6 +53,7 @@ public sealed class AccountNoticeEndpointTests : IAsyncLifetime
         services.AddSingleton<IAccountNoticeDismissalRepository, AccountNoticeDismissalRepository>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<AccountNoticeService>();
+        services.AddSingleton<ITuvimaIdPlan>(_plan);
         services.AddScoped<IRequestAuthorityResolver, HeaderAuthorityResolver>();
         services.AddScoped<ISelfServiceAuthorizationService, SelfAccountOnlyDecisions>();
         // The other self-service routes are mapped too; they are never called here.
@@ -122,6 +127,36 @@ public sealed class AccountNoticeEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AtATuvimaIdSignIn_DuringGrace_APersonWithOnlyTheTuvimaId_IsOfferedALocalPassword_EveryTime()
+    {
+        var account = SeedAccount();
+        _plan.Notice = new TuvimaIdLapseNotice(NeedsLocalPassword: true, PlanLapsing: true, AlreadyTold: true);
+
+        Assert.True(await OfferedAsync(account, tuvimaIdSession: true));
+        Assert.True(await OfferedAsync(account, tuvimaIdSession: true));
+    }
+
+    [Fact]
+    public async Task ASessionNoTuvimaIdOpened_IsNeverOfferedALocalPassword()
+    {
+        var account = SeedAccount();
+        _plan.Notice = new TuvimaIdLapseNotice(NeedsLocalPassword: true, PlanLapsing: true, AlreadyTold: false);
+
+        Assert.False(await OfferedAsync(account, tuvimaIdSession: false));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task ATuvimaIdSignIn_IsNotOfferedALocalPassword_WhenTheyHaveOneOrThePlanIsNotEnding(bool needsPassword, bool lapsing)
+    {
+        var account = SeedAccount();
+        _plan.Notice = new TuvimaIdLapseNotice(needsPassword, lapsing, AlreadyTold: false);
+
+        Assert.False(await OfferedAsync(account, tuvimaIdSession: true));
+    }
+
+    [Fact]
     public void TheNoticeRoutes_TakeNoAccountFromTheRequest()
     {
         var routes = Endpoints()
@@ -149,17 +184,30 @@ public sealed class AccountNoticeEndpointTests : IAsyncLifetime
         return json.RootElement.GetProperty("dismissed").EnumerateArray().Select(item => item.GetString()!).ToList();
     }
 
+    private async Task<bool> OfferedAsync(Guid account, bool tuvimaIdSession)
+    {
+        var (status, body) = await SendAsync("GET", "/access/self-service/notices", account, tuvimaIdSession: tuvimaIdSession);
+        Assert.Equal(StatusCodes.Status200OK, status);
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.GetProperty("local_password_offer").GetBoolean();
+    }
+
     private async Task<int> DismissAsync(Guid account, string key) =>
         (await SendAsync("POST", "/access/self-service/notices/{key}/dismiss", account, key)).Status;
 
     /// <summary>Runs the mapped route's handler as the given signed-in account and returns the status and body.</summary>
-    private async Task<(int Status, string Body)> SendAsync(string method, string route, Guid account, string? key = null)
+    private async Task<(int Status, string Body)> SendAsync(string method, string route, Guid account, string? key = null, bool tuvimaIdSession = false)
     {
         var endpoint = Endpoints().Single(candidate => candidate.RoutePattern.RawText == route
             && candidate.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains(method));
         await using var scope = _app.Services.CreateAsyncScope();
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
         context.Request.Method = method;
+        if (tuvimaIdSession)
+        {
+            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(TuvimaClaimTypes.TuvimaIdSession, "true")], "test"));
+        }
+
         context.Request.Headers[AccountHeader] = account.ToString("D");
         if (key is not null)
         {
@@ -184,6 +232,21 @@ public sealed class AccountNoticeEndpointTests : IAsyncLifetime
             """,
             new { id, profile = Guid.NewGuid(), now = DateTimeOffset.UtcNow.ToString("O") });
         return id;
+    }
+
+    private sealed class SpyPlan : ITuvimaIdPlan
+    {
+        public TuvimaIdLapseNotice Notice { get; set; } = new(false, false, false);
+
+        public Task<TuvimaIdLapseNotice> GetLapseNoticeAsync(Guid accountId, CancellationToken ct = default) => Task.FromResult(Notice);
+
+        public Task<TuvimaIdPlanFacts> GetAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task<bool> IsFeatureAvailableAsync(string feature, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task<TuvimaIdPlanResponse> GetStatusPlanAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task MarkLapseNoticeShownAsync(Guid accountId, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class HeaderAuthorityResolver : IRequestAuthorityResolver

@@ -48,6 +48,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     private readonly ExternalIdentityTransactionService _transactions = new(TimeProvider.System);
     private readonly SpyTuvimaIdSignIn _signIn = new();
     private readonly AccountExternalLoginService _externalLogins;
+    private readonly TuvimaIdMemberRule _memberRule;
     private readonly WebApplication _app;
 
     public TuvimaIdSignInEndpointTests()
@@ -65,6 +66,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
             new PasswordHasher<AccountCredential>(), new PasswordHasher<ProfileCredential>(),
             _clock, new FixedPolicy());
         _externalLogins = new AccountExternalLoginService(new AccountExternalLoginRepository(_database), _accounts);
+        _memberRule = new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database));
         _configuration = new ConfigurationDirectoryLoader(Path.Combine(_root, "config"));
         _app = BuildApplication();
     }
@@ -548,6 +550,94 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         Assert.Equal(shyProfile, switched.ActiveProfile.Id);
     }
 
+    // ---- the linked profile: the one profile a Tuvima ID stands for (contract 4.5 rule 5, Tuvima reply 2026-12-04) --------------------------
+
+    [Fact]
+    public async Task TheLinkedProfile_IsRecordedWithTheLink_AndMovingTheLinkChangesIt()
+    {
+        var world = await WorldAsync();
+        await _identity.SetTemporaryPasswordAsync(world.Mom.Id, ShyPassword, DateTimeOffset.UtcNow.AddDays(1), mustChange: false);
+
+        var linked = await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Mom");
+
+        Assert.Equal(world.Mom.ProfileId, linked.LinkedProfileId);
+        Assert.Equal(world.Mom.ProfileId, Assert.Single(await _externalLogins.GetByAccountAsync(world.Mom.Id)).LinkedProfileId);
+
+        var moved = await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Shy");
+
+        Assert.Equal(world.Shy.Profile.Id, moved.LinkedProfileId);
+        Assert.Equal(world.Shy.Profile.Id, Assert.Single(await _externalLogins.GetByAccountAsync(world.Shy.Account.Id)).LinkedProfileId);
+    }
+
+    [Fact]
+    public async Task ChoosingAnotherProfileAfterATuvimaIdSignIn_NeverGrantsAdministrator_EvenForAnAdministratorProfileWithAPin()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", null, "Mom");
+        await _identity.SetProfilePinAsync(world.Shy.Profile.Id, "2468");
+        var signedIn = Body(await InvokeAsync("/auth/external-session", SessionRequest(SignInTicket("mom-private-id", mfa: true))));
+        var token = signedIn.GetProperty("session_token").GetString()!;
+        var sessionId = signedIn.GetProperty("session_id").GetGuid();
+
+        // Mom picks Shy's administrator profile and gives its PIN: the PIN prompt is unchanged, and it opens the profile.
+        var switched = await _identity.SwitchActiveProfileAsync(token, world.Shy.Profile.Id, "2468", currentIngress: ClientIngress.HomeNetwork);
+        Assert.Equal(world.Shy.Profile.Id, switched.ActiveProfile.Id);
+
+        // The session acts as a normal member of that profile: the Engine's authority and the Dashboard's both withhold the administrator powers.
+        Assert.False((await AuthorityAsync(world.Mom.Id, world.Shy.Profile.Id, sessionId)).IsEffectiveAdministrator);
+        Assert.False((await ProjectedAsync(world.Mom.Id, world.Shy.Profile.Id, sessionId)).EffectiveAdministrator);
+
+        // The same profile reached by a session no Tuvima ID opened is still an administrator's.
+        Assert.True((await AuthorityAsync(world.Mom.Id, world.Shy.Profile.Id, sessionId, tuvimaIdSession: false)).IsEffectiveAdministrator);
+    }
+
+    [Fact]
+    public async Task TheLinkedProfile_KeepsAdministratorPowers_WhenItHoldsTheRoleAndSignedInWithTwoStep()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "shy-private-id", null, "Shy");
+        var signedIn = Body(await InvokeAsync("/auth/external-session", SessionRequest(SignInTicket("shy-private-id", mfa: true))));
+        var sessionId = signedIn.GetProperty("session_id").GetGuid();
+
+        Assert.True((await AuthorityAsync(world.Shy.Account.Id, world.Shy.Profile.Id, sessionId)).IsEffectiveAdministrator);
+        Assert.True((await ProjectedAsync(world.Shy.Account.Id, world.Shy.Profile.Id, sessionId)).EffectiveAdministrator);
+    }
+
+    [Fact]
+    public async Task WhenTheLinkMovesToAnotherPerson_AdministratorPowersMoveWithIt_AndStayWithThatProfilesOwnRole()
+    {
+        var world = await WorldAsync();
+        await _identity.SetTemporaryPasswordAsync(world.Mom.Id, ShyPassword, DateTimeOffset.UtcNow.AddDays(1), mustChange: false);
+        await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Mom");
+        await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Shy");
+        var signedIn = Body(await InvokeAsync("/auth/external-session", SessionRequest(SignInTicket("household-id", mfa: true))));
+        var sessionId = signedIn.GetProperty("session_id").GetGuid();
+
+        // The account the sign-in opens is now Shy's, the linked profile is Shy's, and Shy's administrator role stands.
+        Assert.Equal(world.Shy.Account.Id, signedIn.GetProperty("account_id").GetGuid());
+        Assert.True((await AuthorityAsync(world.Shy.Account.Id, world.Shy.Profile.Id, sessionId)).IsEffectiveAdministrator);
+        // Mom's profile is a member's whichever way it is reached.
+        Assert.False((await AuthorityAsync(world.Shy.Account.Id, world.Mom.ProfileId, sessionId)).IsEffectiveAdministrator);
+    }
+
+    [Fact]
+    public async Task ALinkWithNoRecordedProfile_GrantsNobodyAdministratorPowers()
+    {
+        var world = await WorldAsync();
+        await new AccountExternalLoginRepository(_database).InsertAsync(new AccountExternalLogin
+        {
+            Id = Guid.NewGuid(),
+            AccountId = world.Shy.Account.Id,
+            Provider = TuvimaIdSignInRoutes.Provider,
+            Issuer = Issuer,
+            Subject = "shy-private-id",
+            LinkedProfileId = null,
+        });
+        var signedIn = Body(await InvokeAsync("/auth/external-session", SessionRequest(SignInTicket("shy-private-id", mfa: true))));
+
+        Assert.False((await AuthorityAsync(world.Shy.Account.Id, world.Shy.Profile.Id, signedIn.GetProperty("session_id").GetGuid())).IsEffectiveAdministrator);
+    }
+
     // ---- setup ---------------------------------------------------------------------------------------------------------------------------
 
     private WebApplication BuildApplication()
@@ -582,7 +672,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         builder.Services.AddSingleton<AuthenticationProviderConfigurationService>();
         builder.Services.AddSingleton(new DashboardAuthorityProjector(
             _accounts, new ProfileRepository(_database), profileAccess,
-            new GrantAdminUnlockService(profileAccess, new StubProfilePins(), TimeProvider.System), decisions));
+            new GrantAdminUnlockService(profileAccess, new StubProfilePins(), TimeProvider.System), decisions, _memberRule));
         var app = builder.Build();
         app.MapAuthenticationEndpoints();
         TuvimaIdSignInEndpoints.MapTuvimaIdSignInEndpoints(app);
@@ -659,6 +749,33 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
 
     private string SignInTicket(string subject, bool mfa) => _transactions.BeginVerified(
         ExternalIdentityTransactionPurposes.SignIn, TuvimaIdSignInRoutes.Provider, Issuer, subject, "Name", mfa, accountId: null, sessionId: null).Ticket;
+
+    /// <summary>The Engine's authority for a request in the session, built the way the authentication handler builds its claims.</summary>
+    private async Task<RequestAuthority> AuthorityAsync(Guid accountId, Guid profileId, Guid sessionId, bool? tuvimaIdSession = null)
+    {
+        var stamp = (await new IdentityRepository(_database).GetSessionByIdAsync(sessionId))!.SecurityStamp;
+        var claims = new List<Claim>
+        {
+            new(TuvimaClaimTypes.PrincipalKind, PrincipalKind.Human.ToString()),
+            new(TuvimaClaimTypes.AccountId, accountId.ToString("D")),
+            new(TuvimaClaimTypes.ActiveProfileId, profileId.ToString("D")),
+            new(TuvimaClaimTypes.SessionId, sessionId.ToString("D")),
+        };
+        if (tuvimaIdSession ?? TuvimaIdMemberRule.IsTuvimaIdSession(stamp))
+        {
+            claims.Add(new Claim(TuvimaClaimTypes.TuvimaIdSession, "true"));
+            if (await _memberRule.IsOtherThanLinkedProfileAsync(accountId, profileId))
+            {
+                claims.Add(new Claim(TuvimaClaimTypes.TuvimaIdMemberOnly, "true"));
+            }
+        }
+
+        var context = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")) };
+        return await new RequestAuthorityResolver(_accounts, new ApplicationRepository(_database)).ResolveAsync(context);
+    }
+
+    private Task<DashboardAuthorityResponse> ProjectedAsync(Guid accountId, Guid profileId, Guid sessionId) =>
+        _app.Services.GetRequiredService<DashboardAuthorityProjector>().ProjectAsync(accountId, profileId, sessionId);
 
     private async Task<bool> IsAdministratorAsync(Guid accountId, Guid profileId)
     {

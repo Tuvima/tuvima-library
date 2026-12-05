@@ -467,6 +467,7 @@
         Notices.Changed += OnNoticesChanged;
         _thisComputerOnly = SecureAccountPrompt.IsThisComputerOnly((await AuthenticationStateProvider.GetAuthenticationStateAsync()).User);
         if (_thisComputerOnly) await Notices.EnsureLoadedAsync();
+        await OfferLocalPasswordAsync();
         AuthenticationStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
         SyncLocationState();
     }
@@ -1072,6 +1073,27 @@
 
     // True while the account works only on this computer (no password).
     private bool _thisComputerOnly;
+
+    // Library holds no email, so it cannot warn people before Tuvima ID sign-in stops: while the plan is ending, a Tuvima ID sign-in by someone with
+    // no password or passkey of their own gets this in-place banner (not a toast), with the Secure account button, every time they sign in.
+    private bool _localPasswordOfferShown;
+
+    private async Task OfferLocalPasswordAsync()
+    {
+        if (!SecureAccountPrompt.IsLinkedAccountSignIn((await AuthenticationStateProvider.GetAuthenticationStateAsync()).User))
+        {
+            return;
+        }
+
+        await Notices.EnsureLoadedAsync();
+        if (_disposed || _localPasswordOfferShown || !Notices.LocalPasswordOffer)
+        {
+            return;
+        }
+
+        _localPasswordOfferShown = true;
+        ShowLayoutNotice(L["MainLayout_SetLocalPassword"].Value, needsPassword: true);
+    }
 
     private void OnNoticesChanged()
     {

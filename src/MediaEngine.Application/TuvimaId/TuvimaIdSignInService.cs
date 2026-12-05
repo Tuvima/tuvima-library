@@ -181,6 +181,8 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
 
         // The profile name is honoured only inside the server's own pushed, signed request (contract 4.1). It goes nowhere else and is not kept.
         // Library never sends an email to Tuvima ID: a household is linked by a local sign-in, not by an email match.
+        // What the name holds stays the linked profile's own name (the person's persona, not the household's); the Tuvima reply of 2026-12-04
+        // recommended it and nothing else is built (contract "Library side" note, point 6).
         if (Clean(start.ProfileName) is { } profileName)
         {
             fields["tuvima_profile_name"] = profileName;
