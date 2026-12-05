@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Antiforgery;
 namespace MediaEngine.Web.Services.Integration;
 
 /// <summary>
-/// The Dashboard's two routes for signing in with Tuvima ID (spec tuvima-id-sign-in, ID-WP2). <c>POST /auth/tuvima/start</c> asks the Engine to
+/// The Dashboard's routes for signing in with Tuvima ID (spec tuvima-id-sign-in, ID-WP2). <c>POST /auth/tuvima/start</c> asks the Engine to
 /// begin and sends the browser to Tuvima ID; <c>GET /auth/tuvima/callback</c> is the fixed return address every self-hosted app uses (contract
 /// 3.2), which hands what Tuvima ID sent to the Engine and acts on the typed answer. The Engine alone holds the server's key and does all the
 /// checking; this side only keeps a per-browser secret in an HTTP-only cookie so a sign-in cannot be finished in another browser, and never
@@ -36,9 +36,21 @@ internal static class DashboardTuvimaIdSignInEndpoints
                 ReturnPath = DashboardAuthenticationEndpoints.SafeReturnUrl(form["returnUrl"].ToString()),
                 ProfileName = form["profileName"].ToString(),
             };
-            var begun = form["purpose"].ToString() == ExternalIdentityTransactionPurposes.Link
+            var purpose = form["purpose"].ToString();
+            var begun = purpose == ExternalIdentityTransactionPurposes.Link
                 ? await identity.BeginTuvimaIdLinkAsync(begin, context.RequestAborted).ConfigureAwait(false)
-                : await identity.BeginTuvimaIdSignInAsync(begin, context.RequestAborted).ConfigureAwait(false);
+                : purpose == ExternalIdentityTransactionPurposes.Invitation
+                    // From an invitation: the code names the profile, and the Engine looks that profile up itself. The emailed invitation's reference, when
+                    // there is one, is only passed on; Tuvima ID and the Engine are what check it.
+                    ? await identity.BeginTuvimaIdInvitationAsync(new BeginTuvimaIdInvitationRequest
+                    {
+                        Code = form["code"].ToString(),
+                        CallbackOrigin = begin.CallbackOrigin,
+                        ReturnPath = begin.ReturnPath,
+                        InviteRef = string.IsNullOrWhiteSpace(form["inviteRef"].ToString()) ? null : form["inviteRef"].ToString().Trim(),
+                        OriginalClientIngress = context.ClientIngress(),
+                    }, context.RequestAborted).ConfigureAwait(false)
+                    : await identity.BeginTuvimaIdSignInAsync(begin, context.RequestAborted).ConfigureAwait(false);
 
             if (begun is not { Outcome: TuvimaIdSignInBeginOutcomes.Started, AuthorizationUrl: { } url, BrowserBinding: { } binding })
             {
@@ -47,7 +59,7 @@ internal static class DashboardTuvimaIdSignInEndpoints
                     context.Response.Headers.RetryAfter = wait.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
-                return Failure(begun?.Message ?? "Tuvima ID can't be reached right now. Your Library sign-in still works.", begun?.Outcome == TuvimaIdSignInBeginOutcomes.Unreachable || begun is null
+                return Failure(TuvimaIdMessages.ForBegin(begun), begun?.Outcome == TuvimaIdSignInBeginOutcomes.Unreachable || begun is null
                     ? StatusCodes.Status503ServiceUnavailable
                     : StatusCodes.Status400BadRequest);
             }
@@ -89,7 +101,7 @@ internal static class DashboardTuvimaIdSignInEndpoints
             if (completed is not { Outcome: TuvimaIdSignInCompleteOutcomes.Verified, TransactionTicket: { } ticket })
             {
                 return Failure(
-                    completed.Message ?? "Tuvima ID sign-in did not finish.",
+                    TuvimaIdMessages.ForComplete(completed),
                     completed.Outcome == TuvimaIdSignInCompleteOutcomes.Unreachable ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status400BadRequest);
             }
 
@@ -99,6 +111,23 @@ internal static class DashboardTuvimaIdSignInEndpoints
                 return await identity.LinkExternalLoginAsync(new LinkAccountExternalLoginRequest { TransactionTicket = ticket }, context.RequestAborted).ConfigureAwait(false) is null
                     ? Failure("Tuvima ID could not be linked to this household. Nothing was changed.", StatusCodes.Status400BadRequest)
                     : Results.Redirect(returnUrl);
+            }
+
+            if (completed.Purpose == ExternalIdentityTransactionPurposes.Invitation)
+            {
+                // The Engine links this Tuvima ID to the invited profile's household first, uses the invitation up second, and opens the session.
+                var invited = await identity.AcceptTuvimaIdInvitationAsync(new ExternalSessionRequest
+                {
+                    TransactionTicket = ticket,
+                    DeviceId = DashboardAuthenticationEndpoints.EnsureDeviceCookie(context),
+                    DeviceName = DashboardAuthenticationEndpoints.SanitizeDeviceName(context.Request.Headers.UserAgent.ToString()),
+                    Client = "Library Dashboard Tuvima ID",
+                    OriginalClientIngress = context.ClientIngress(),
+                    OriginalClientIsHttps = context.Request.IsHttps,
+                }, context.RequestAborted).ConfigureAwait(false);
+                return invited.Session is not { } accepted
+                    ? Failure(invited.RefusalMessage ?? "That invitation could not be used with Tuvima ID. Use the invitation with a password instead.", StatusCodes.Status403Forbidden)
+                    : await DashboardAuthenticationEndpoints.FinishSignInAsync(context, accepted, returnUrl).ConfigureAwait(false);
             }
 
             if (completed.Person != TuvimaIdPersonStates.Known)

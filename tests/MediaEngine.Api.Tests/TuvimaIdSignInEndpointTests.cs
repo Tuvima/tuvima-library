@@ -47,7 +47,10 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     private readonly ConfigurationDirectoryLoader _configuration;
     private readonly ExternalIdentityTransactionService _transactions = new(TimeProvider.System);
     private readonly SpyTuvimaIdSignIn _signIn = new();
+    private readonly SpyNameSync _names = new();
     private readonly AccountExternalLoginService _externalLogins;
+    private readonly RaceLogins _logins;
+    private readonly InvitationDoor _door;
     private readonly TuvimaIdMemberRule _memberRule;
     private readonly WebApplication _app;
 
@@ -66,6 +69,8 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
             new PasswordHasher<AccountCredential>(), new PasswordHasher<ProfileCredential>(),
             _clock, new FixedPolicy());
         _externalLogins = new AccountExternalLoginService(new AccountExternalLoginRepository(_database), _accounts);
+        _logins = new RaceLogins(_externalLogins);
+        _door = new InvitationDoor(_identity);
         _memberRule = new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database));
         _configuration = new ConfigurationDirectoryLoader(Path.Combine(_root, "config"));
         _app = BuildApplication();
@@ -638,6 +643,406 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         Assert.False((await AuthorityAsync(world.Shy.Account.Id, world.Shy.Profile.Id, signedIn.GetProperty("session_id").GetGuid())).IsEffectiveAdministrator);
     }
 
+    // ---- from an invitation: begin ------------------------------------------------------------------------------------------------------------
+
+    private const string InvitationCodeText = "WD5N8RB3CJ";
+
+    [Fact]
+    public async Task InvitationBegin_NamesTheInvitedProfile_PassesTheCodeOn_AndUsesNothingUp()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.BeginInvitation, new BeginTuvimaIdInvitationRequest
+        {
+            Code = "wd5n8-rb3cj",
+            CallbackOrigin = "http://192.168.1.20:5016",
+            ReturnPath = "/invite/" + InvitationCodeText,
+            OriginalClientIngress = ClientIngressValues.HomeNetwork,
+        });
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Equal(TuvimaIdSignInBeginOutcomes.Started, Body(response).GetProperty("outcome").GetString());
+        var start = Assert.IsType<TuvimaIdSignInStart>(_signIn.LastStart);
+        Assert.Equal(ExternalIdentityTransactionPurposes.Invitation, start.Purpose);
+        Assert.Equal(InvitationCodeText, start.InvitationCode);
+        Assert.Equal("Mom", start.ProfileName); // the invited profile's own name, looked up here
+        Assert.Null(start.InviteRef);
+        Assert.Null(start.AccountId);
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText)); // not used up
+    }
+
+    [Fact]
+    public async Task InvitationBegin_IgnoresAnyNameTheBrowserSends_AndPassesTheEmailedReference()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeJsonAsync(
+            TuvimaIdSignInRoutes.BeginInvitation,
+            $$"""{"code":"{{InvitationCodeText}}","callback_origin":"http://192.168.1.20:5016","profile_name":"Somebody else","invite_ref":"inv_abc123","original_client_ingress":"home_network"}""");
+
+        Assert.Equal(TuvimaIdSignInBeginOutcomes.Started, Body(response).GetProperty("outcome").GetString());
+        var start = Assert.IsType<TuvimaIdSignInStart>(_signIn.LastStart);
+        Assert.Equal("Mom", start.ProfileName);
+        Assert.Equal("inv_abc123", start.InviteRef);
+    }
+
+    [Theory]
+    [InlineData("AAAAAAAAAA")]
+    [InlineData("nonsense")]
+    [InlineData("")]
+    public async Task InvitationBegin_WithAWrongCode_SaysSo_AndPushesNothing(string code)
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.BeginInvitation, new BeginTuvimaIdInvitationRequest
+        {
+            Code = code,
+            CallbackOrigin = "http://192.168.1.20:5016",
+            OriginalClientIngress = ClientIngressValues.HomeNetwork,
+        });
+
+        Assert.Equal(TuvimaIdSignInBeginOutcomes.InvitationInvalid, Body(response).GetProperty("outcome").GetString());
+        Assert.Null(_signIn.LastStart);
+    }
+
+    [Fact]
+    public async Task InvitationBegin_ForAnAccountThatAlreadyHasAPassword_SaysTheInvitationIsInvalid()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Shy.Account.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.BeginInvitation, new BeginTuvimaIdInvitationRequest
+        {
+            Code = InvitationCodeText,
+            CallbackOrigin = "http://192.168.1.20:5016",
+            OriginalClientIngress = ClientIngressValues.HomeNetwork,
+        });
+
+        Assert.Equal(TuvimaIdSignInBeginOutcomes.InvitationInvalid, Body(response).GetProperty("outcome").GetString());
+        Assert.Null(_signIn.LastStart);
+    }
+
+    [Fact]
+    public async Task InvitationBegin_FromOutside_WhileAwayFromHomeAccessIsOff_IsRefused_AndPushesNothing()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.BeginInvitation, new BeginTuvimaIdInvitationRequest
+        {
+            Code = InvitationCodeText,
+            CallbackOrigin = "https://library.example",
+            OriginalClientIngress = ClientIngressValues.Outside,
+        });
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, response.StatusCode);
+        Assert.Null(_signIn.LastStart);
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+    }
+
+    [Fact]
+    public async Task InvitationBegin_FromOutside_WhileAwayFromHomeAccessIsOn_Starts()
+    {
+        var world = await WorldAsync();
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.BeginInvitation, new BeginTuvimaIdInvitationRequest
+        {
+            Code = InvitationCodeText,
+            CallbackOrigin = "https://library.example",
+            OriginalClientIngress = ClientIngressValues.Outside,
+        });
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.NotNull(_signIn.LastStart);
+    }
+
+    // ---- from an invitation: complete and accept --------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Complete_ForAnInvitation_KeepsTheCodeInTheOneTimeTicket_NotInTheAnswer()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+        _signIn.Completion = new TuvimaIdSignInCompletion(
+            TuvimaIdSignInCompleteOutcomes.Verified, null,
+            new TuvimaIdVerifiedSignIn(ExternalIdentityTransactionPurposes.Invitation, null, null, Issuer, "mom-private-id", "Mom", false, "/invite/x", InvitationCodeText));
+
+        var completed = await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest());
+
+        var body = Body(completed);
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.Verified, body.GetProperty("outcome").GetString());
+        Assert.DoesNotContain(InvitationCodeText, body.GetRawText(), StringComparison.Ordinal);
+        var accepted = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(body.GetProperty("transaction_ticket").GetString()!));
+        Assert.Equal(StatusCodes.Status200OK, accepted.StatusCode);
+    }
+
+    [Fact]
+    public async Task Accept_LinksTheHousehold_UsesTheCodeUp_OpensTheSession_AndSendsTheName()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+
+        var accepted = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("mom-private-id", mfa: false)));
+
+        Assert.Equal(StatusCodes.Status200OK, accepted.StatusCode);
+        Assert.Equal(world.Mom.Id, Body(accepted).GetProperty("account_id").GetGuid());
+        var link = Assert.Single(await _externalLogins.GetByAccountAsync(world.Mom.Id));
+        Assert.Equal(TuvimaIdSignInRoutes.Provider, link.Provider);
+        Assert.Equal(world.Mom.ProfileId, link.LinkedProfileId);
+        Assert.Null(await _identity.FindInvitationAsync(InvitationCodeText));
+        Assert.Equal([(world.Mom.Id, "mom-private-id")], _names.Healed);
+    }
+
+    [Fact]
+    public async Task Accept_WithATicketThatIsNotAnInvitationOne_IsRefused_AndLinksNothing()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(SignInTicket("mom-private-id", mfa: false)));
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, response.StatusCode);
+        Assert.Empty(await _externalLogins.GetByAccountAsync(world.Mom.Id));
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+    }
+
+    [Fact]
+    public async Task Accept_TheSameTicketTwice_WorksOnlyOnce()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+        var ticket = InvitationTicket("mom-private-id", mfa: false);
+
+        var first = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(ticket));
+        var second = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(ticket));
+
+        Assert.Equal(StatusCodes.Status200OK, first.StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task Accept_WithATuvimaIdAlreadyLinkedHere_AnswersConflict_AndUsesNothingUp()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", null, "Shy");
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("mom-private-id", mfa: true)));
+
+        Assert.Equal(StatusCodes.Status409Conflict, response.StatusCode);
+        Assert.Empty(await _externalLogins.GetByAccountAsync(world.Mom.Id));
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+    }
+
+    [Fact]
+    public async Task Accept_WhenTheHouseholdsMemberHoldsThisTuvimaIdAMomentLater_AnswersConflict_AndNeverMovesItOrEndsTheirSignIns()
+    {
+        var world = await WorldAsync();
+        // Shy can still sign in away without it, so a plain link would have moved it to Mom.
+        var held = await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", null, "Shy");
+        var shyTuvimaIdSession = await _identity.CreateExternalSessionAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, "phone", "Phone", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        await InviteAsync(world.Mom.Id);
+        _logins.HideResolve = true; // the race: nobody held it when the first check looked
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("mom-private-id", mfa: true)));
+
+        Assert.Equal(StatusCodes.Status409Conflict, response.StatusCode);
+        var still = (await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id"))!;
+        Assert.Equal(held.Id, still.Id);
+        Assert.Equal(world.Shy.Account.Id, still.AccountId);
+        Assert.Empty(await _externalLogins.GetByAccountAsync(world.Mom.Id));
+        Assert.Empty(_logins.Unlinked);
+        Assert.Null((await new IdentityRepository(_database).GetSessionByIdAsync(shyTuvimaIdSession.Session.Id))!.RevokedAt);
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+    }
+
+    [Fact]
+    public async Task Accept_WhenTheInvitedProfileAlreadyHoldsThisTuvimaIdAMomentLater_AnswersConflict_AndKeepsTheLink()
+    {
+        var world = await WorldAsync();
+        var held = await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", null, "Mom");
+        await InviteAsync(world.Mom.Id);
+        _logins.HideResolve = true;
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("mom-private-id", mfa: true)));
+
+        Assert.Equal(StatusCodes.Status409Conflict, response.StatusCode);
+        Assert.Equal(held.Id, Assert.Single(await _externalLogins.GetByAccountAsync(world.Mom.Id)).Id);
+        Assert.Empty(_logins.Unlinked);
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+    }
+
+    [Fact]
+    public async Task LinkingForAnInvitation_NeverMovesOrReusesAnExistingLink()
+    {
+        var world = await WorldAsync();
+        var held = await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Shy");
+
+        var movedRefused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Mom", requireNewLink: true));
+        var sameRefused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Shy", requireNewLink: true));
+
+        Assert.Equal(AccountExternalLoginService.AlreadyLinkedMessage, movedRefused.Message);
+        Assert.Equal(AccountExternalLoginService.AlreadyLinkedMessage, sameRefused.Message);
+        Assert.Equal(world.Shy.Account.Id, (await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "household-id"))!.AccountId);
+        Assert.Equal(held.Id, (await _externalLogins.ResolveAsync(TuvimaIdSignInRoutes.Provider, Issuer, "household-id"))!.Id);
+    }
+
+    [Fact]
+    public async Task LinkingForAnInvitation_WhenTheHouseholdHasNoTuvimaId_MakesANewLink()
+    {
+        var world = await WorldAsync();
+
+        var made = await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "household-id", null, "Mom", requireNewLink: true);
+
+        Assert.Equal(world.Mom.Id, made.AccountId);
+        Assert.Equal(made.Id, Assert.Single(await _externalLogins.GetByAccountAsync(world.Mom.Id)).Id);
+    }
+
+    [Fact]
+    public async Task Accept_WhenTheInvitationDisappearsWhileAccepting_AnswersNotFound_NotAServerError()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+        _door.ThrowKeyNotFound = true;
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("mom-private-id", mfa: false)));
+
+        Assert.Equal(StatusCodes.Status404NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Accept_WhenTheHouseholdAlreadyHasAnotherTuvimaId_AnswersConflict_AndUsesNothingUp()
+    {
+        var world = await WorldAsync();
+        await _externalLogins.LinkAsync(world.Shy.Account.Id, TuvimaIdSignInRoutes.Provider, Issuer, "shy-private-id", null, "Shy");
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("mom-private-id", mfa: true)));
+
+        Assert.Equal(StatusCodes.Status409Conflict, response.StatusCode);
+        Assert.Empty(await _externalLogins.GetByAccountAsync(world.Mom.Id));
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+    }
+
+    [Fact]
+    public async Task Accept_ForAnAdministrator_NeedsTwoStep_AndChangesNothingWithout()
+    {
+        var world = await WorldAsync();
+        var second = await AddUserAsync("second@example.com", "Second", ProfileRole.StandardUser, householdId: null, newHouseholdName: "Second household");
+        await InviteAsync(second.Id);
+
+        var refused = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("second-private-id", mfa: false)));
+
+        Assert.Equal(StatusCodes.Status403Forbidden, refused.StatusCode);
+        Assert.Equal(TuvimaIdAdministratorGate.Code, Body(refused).GetProperty("code").GetString());
+        Assert.Empty(await _externalLogins.GetByAccountAsync(second.Id));
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+
+        var withTwoStep = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("second-private-id", mfa: true)));
+        Assert.Equal(StatusCodes.Status200OK, withTwoStep.StatusCode);
+    }
+
+    [Fact]
+    public async Task Accept_WhenTheInvitationWasUsedUpMeanwhile_IsRefused_AndLinksNothing()
+    {
+        var world = await WorldAsync();
+        await InviteAsync(world.Mom.Id);
+        var ticket = InvitationTicket("mom-private-id", mfa: false);
+        var invitation = (await _accounts.GetActiveInvitationAsync(InvitationCode.Hash(InvitationCodeText), DateTimeOffset.UtcNow))!;
+        await _accounts.ConsumeInvitationAsync(invitation.Id, DateTimeOffset.UtcNow);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(ticket));
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, response.StatusCode);
+        Assert.Empty(await _externalLogins.GetByAccountAsync(world.Mom.Id));
+    }
+
+    [Fact]
+    public async Task Accept_ForAKidsProfile_IsRefused_AndUsesNothingUp()
+    {
+        var world = await WorldAsync();
+        var kid = await AddUserAsync("kid@example.com", "Kid", ProfileRole.RestrictedProfile, await HouseholdOfAsync(world.Mom));
+        await InviteAsync(kid.Id);
+
+        var response = await InvokeAsync(TuvimaIdSignInRoutes.AcceptInvitation, SessionRequest(InvitationTicket("kid-private-id", mfa: true)));
+
+        Assert.NotEqual(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Empty(await _externalLogins.GetByAccountAsync(kid.Id));
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+    }
+
+    [Fact]
+    public async Task Accept_FromOutside_WorksForAPersonWhoIsNotAnAdministrator_BecauseTuvimaIdSignedThemIn()
+    {
+        var world = await WorldAsync();
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
+        await InviteAsync(world.Mom.Id);
+
+        var response = await InvokeAsync(
+            TuvimaIdSignInRoutes.AcceptInvitation,
+            SessionRequest(InvitationTicket("mom-private-id", mfa: false), ClientIngressValues.Outside));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Single(await _externalLogins.GetByAccountAsync(world.Mom.Id));
+    }
+
+    [Fact]
+    public async Task Accept_FromOutside_ForAThisComputerOnlyAccount_IsRefusedWithTheStableCode_AndChangesNothing()
+    {
+        var world = await WorldAsync();
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
+        var local = await AddThisComputerOnlyUserAsync("local@example.com", await HouseholdOfAsync(world.Mom));
+        await InviteAsync(local.Id);
+
+        var response = await InvokeAsync(
+            TuvimaIdSignInRoutes.AcceptInvitation,
+            SessionRequest(InvitationTicket("local-private-id", mfa: true), ClientIngressValues.Outside));
+
+        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
+        Assert.Equal(OutsideSignInRefusedException.Code, Body(response).GetProperty("code").GetString());
+        Assert.Empty(await _externalLogins.GetByAccountAsync(local.Id));
+        Assert.NotNull(await _identity.FindInvitationAsync(InvitationCodeText));
+    }
+
+    // ---- outside the home: a Tuvima ID sign-in secures a non-administrator (owner decision, 2026-12-03) ----------------------------------------
+
+    [Fact]
+    public async Task ExternalSession_FromOutside_ForALinkedNonAdministrator_OpensWhenTheEngineVerifiedTheTuvimaId()
+    {
+        var world = await WorldAsync();
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
+        await _externalLogins.LinkAsync(world.Mom.Id, TuvimaIdSignInRoutes.Provider, Issuer, "mom-private-id", null, "Mom");
+
+        var response = await InvokeAsync(
+            "/auth/external-session",
+            SessionRequest(SignInTicket("mom-private-id", mfa: false), ClientIngressValues.Outside));
+
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ExternalSession_FromOutside_ForAnAdministrator_StillNeedsAPasswordOrPasskey()
+    {
+        var world = await WorldAsync();
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
+        var second = await AddUserAsync("second@example.com", "Second", ProfileRole.StandardUser, householdId: null, newHouseholdName: "Second household");
+        await _externalLogins.LinkAsync(second.Id, TuvimaIdSignInRoutes.Provider, Issuer, "second-private-id", null, "Second");
+
+        var response = await InvokeAsync(
+            "/auth/external-session",
+            SessionRequest(SignInTicket("second-private-id", mfa: true), ClientIngressValues.Outside));
+
+        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
+        Assert.Equal(OutsideSignInRefusedException.Code, Body(response).GetProperty("code").GetString());
+    }
+
     // ---- setup ---------------------------------------------------------------------------------------------------------------------------
 
     private WebApplication BuildApplication()
@@ -661,10 +1066,13 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         builder.Services.AddSingleton<IAccountSignInMethodRepository>(_ => null!);
         builder.Services.AddSingleton<IPasskeyHandler<Account>>(_ => null!);
         builder.Services.AddSingleton<UserManager<Account>>(_ => null!);
-        builder.Services.AddSingleton<IAccountExternalLoginService>(_externalLogins);
+        builder.Services.AddSingleton<IAccountExternalLoginService>(_logins);
         builder.Services.AddSingleton<ISelfServiceAuthorizationService>(decisions);
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new RequestAuthorityResolver(_accounts, new ApplicationRepository(_database)));
         builder.Services.AddSingleton<ITuvimaIdSignInService>(_signIn);
+        builder.Services.AddSingleton<IExternalInvitationAcceptance>(_door);
+        builder.Services.AddSingleton(new TuvimaIdProfileHints(_accounts, new ProfileRepository(_database)));
+        builder.Services.AddSingleton<ITuvimaIdNameSync>(_names);
         builder.Services.AddSingleton(_transactions);
         builder.Services.AddSingleton<RecentSignInGuard>();
         builder.Services.AddSingleton(TimeProvider.System);
@@ -684,7 +1092,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         var core = _configuration.LoadCore();
         core.Auth.Mode = "Required";
         core.Auth.ExternalSignInEnabled = true;
-        _configuration.SaveNetwork(new NetworkSettings { Remote = { PublicHostname = "https://library.example" } });
+        _configuration.SaveNetwork(new NetworkSettings { Remote = { ConnectionMode = NetworkConnectionModes.Custom, PublicHostname = "https://library.example" } });
         core.Auth.ExternalProviders =
         [
             new ExternalAuthProviderSettings
@@ -745,6 +1153,40 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         return (await _accounts.GetByIdAsync(account.Id))!;
     }
 
+    private async Task<Account> AddThisComputerOnlyUserAsync(string signInName, Guid householdId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var profile = new Profile { Id = Guid.NewGuid(), DisplayName = "Local", AvatarColor = "#7C4DFF", Role = ProfileRole.StandardUser, CreatedAt = now };
+        var account = new Account
+        {
+            Id = Guid.NewGuid(),
+            SignInName = signInName,
+            NormalizedSignInName = signInName.ToUpperInvariant(),
+            IsEnabled = true,
+            AuthorizationVersion = 1,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        account.MarkThisComputerOnly();
+        await _accounts.CreateAccountAsync(
+            account, new TestGrant(account.Id, profile.Id, IsDefault: true, AdminEnabled: false), newProfile: profile, householdId: householdId);
+        return (await _accounts.GetByIdAsync(account.Id))!;
+    }
+
+    private Task InviteAsync(Guid accountId) =>
+        _accounts.InsertInvitationAsync(new AccountInvitation
+        {
+            Id = Guid.NewGuid(),
+            AccountId = accountId,
+            TokenHash = InvitationCode.Hash(InvitationCodeText),
+            CreatedAt = DateTimeOffset.UtcNow,
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(7),
+        });
+
+    private string InvitationTicket(string subject, bool mfa) => _transactions.BeginVerified(
+        ExternalIdentityTransactionPurposes.Invitation, TuvimaIdSignInRoutes.Provider, Issuer, subject, "Name", mfa, accountId: null, sessionId: null,
+        invitationCode: InvitationCodeText).Ticket;
+
     private async Task<Guid> HouseholdOfAsync(Account account) => (await _accounts.GetHouseholdIdAsync(_database, account.Id))!.Value;
 
     private string SignInTicket(string subject, bool mfa) => _transactions.BeginVerified(
@@ -798,13 +1240,13 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
 
     private static CompleteTuvimaIdSignInRequest CompleteRequest() => new() { State = "state", Code = "code", BrowserBinding = "binding" };
 
-    private static ExternalSessionRequest SessionRequest(string ticket) => new()
+    private static ExternalSessionRequest SessionRequest(string ticket, string ingress = ClientIngressValues.HomeNetwork) => new()
     {
         TransactionTicket = ticket,
         DeviceId = "laptop",
         DeviceName = "Laptop",
         Client = "Library Dashboard Tuvima ID",
-        OriginalClientIngress = ClientIngressValues.HomeNetwork,
+        OriginalClientIngress = ingress,
     };
 
     private static ClaimsPrincipal UserFor(AuthSession session) =>
@@ -864,6 +1306,50 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
 
     private sealed record World(SessionIssueResult Shy, Account Mom);
 
+    /// <summary>The real linking service, except that a test can make the first "is this identity linked?" check see nothing (a race) and see what was taken back.</summary>
+    private sealed class RaceLogins(AccountExternalLoginService inner) : IAccountExternalLoginService
+    {
+        public bool HideResolve { get; set; }
+
+        public List<Guid> Unlinked { get; } = [];
+
+        public Task<IReadOnlyList<AccountExternalLogin>> GetByAccountAsync(Guid accountId, CancellationToken ct = default) => inner.GetByAccountAsync(accountId, ct);
+
+        public Task<AccountExternalLogin?> ResolveAsync(string provider, string issuer, string subject, CancellationToken ct = default) =>
+            HideResolve ? Task.FromResult<AccountExternalLogin?>(null) : inner.ResolveAsync(provider, issuer, subject, ct);
+
+        public Task<AccountExternalLogin> LinkAsync(
+            Guid accountId, string provider, string issuer, string subject, string? email, string? displayName, CancellationToken ct = default, bool requireNewLink = false) =>
+            inner.LinkAsync(accountId, provider, issuer, subject, email, displayName, ct, requireNewLink);
+
+        public Task<AccountExternalLogin?> GetByIdAsync(Guid id, CancellationToken ct = default) => inner.GetByIdAsync(id, ct);
+
+        public Task<bool> RemoveHouseholdLinkAsync(Guid id, CancellationToken ct = default) => inner.RemoveHouseholdLinkAsync(id, ct);
+
+        public Task<bool> UnlinkAsync(Guid id, CancellationToken ct = default)
+        {
+            Unlinked.Add(id);
+            return inner.UnlinkAsync(id, ct);
+        }
+
+        public Task<bool> RecordLoginAsync(Guid id, CancellationToken ct = default) => inner.RecordLoginAsync(id, ct);
+    }
+
+    /// <summary>The real invitation acceptance, except that a test can make it say the account vanished.</summary>
+    private sealed class InvitationDoor(IExternalInvitationAcceptance inner) : IExternalInvitationAcceptance
+    {
+        public bool ThrowKeyNotFound { get; set; }
+
+        public Task<InvitationTarget?> FindInvitationAsync(string code, CancellationToken ct = default) => inner.FindInvitationAsync(code, ct);
+
+        public Task<SessionIssueResult> AcceptInvitationExternallyAsync(
+            string code, string provider, Func<Guid, CancellationToken, Task<Guid>> linkAsync, Func<Guid, CancellationToken, Task> unlinkAsync,
+            string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote) =>
+            ThrowKeyNotFound
+                ? throw new KeyNotFoundException("Account was not found.")
+                : inner.AcceptInvitationExternallyAsync(code, provider, linkAsync, unlinkAsync, deviceId, deviceName, client, ct, ingress);
+    }
+
     private sealed class RequestBodyDetectionFeature : IHttpRequestBodyDetectionFeature
     {
         public bool CanHaveBody => true;
@@ -881,6 +1367,20 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     private sealed class FixedPolicy : IAuthenticationPolicyProvider
     {
         public AuthSettings GetCurrent() => new();
+    }
+
+    /// <summary>A hand-written name sync: records which sign-ins it was asked to heal.</summary>
+    private sealed class SpyNameSync : ITuvimaIdNameSync
+    {
+        public List<(Guid AccountId, string Subject)> Healed { get; } = [];
+
+        public Task SyncProfileAsync(Guid profileId, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task SyncIfDifferentAsync(Guid loginAccountId, string issuer, string subject, string? nameTuvimaIdHolds, CancellationToken ct = default)
+        {
+            Healed.Add((loginAccountId, subject));
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>A hand-written Tuvima ID service: answers what the test says, and records what it was asked.</summary>

@@ -12,7 +12,9 @@ public interface IAccountExternalLoginService
     /// Links an outside sign-in to the account. The provider's email, when given, is kept with the link only; it is never the account's sign-in.
     /// A Tuvima ID is different: it stands for the account's whole household, a household holds at most one, and the account that links it is the
     /// profile the person is (spec sign-in-without-email D3). A Kids profile cannot link one. Refusals are <see cref="InvalidOperationException"/> with
-    /// words that are safe to show and never say whose identity it is.
+    /// words that are safe to show and never say whose identity it is. With <paramref name="requireNewLink"/> true (an invitation) the identity must
+    /// not be linked in the household yet: one the household already holds, under this or another account, is refused with
+    /// <see cref="InvalidOperationException"/> and nothing is moved, ended or changed, so the caller can never mistake an existing link for the one it made.
     /// </summary>
     Task<AccountExternalLogin> LinkAsync(
         Guid accountId,
@@ -21,7 +23,8 @@ public interface IAccountExternalLoginService
         string subject,
         string? email,
         string? displayName,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        bool requireNewLink = false);
 
     Task<AccountExternalLogin?> GetByIdAsync(Guid id, CancellationToken ct = default);
 

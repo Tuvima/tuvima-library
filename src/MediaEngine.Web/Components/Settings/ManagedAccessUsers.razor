@@ -1,6 +1,7 @@
 @namespace MediaEngine.Web.Components.Settings
 @using MediaEngine.Contracts.Authentication
 @using MediaEngine.Contracts.Backups
+@using MediaEngine.Contracts.TuvimaId
 @using MediaEngine.Web.Services.Integration
 @using MediaEngine.Web.Services.Ui
 @inject DashboardIdentityClient Identity
@@ -112,6 +113,11 @@
             {
                 @if (_invitation is not null)
                 {
+                    @* The link and code are the default and work whatever Tuvima ID did with the optional email (spec A7/A15). *@
+                    @if (_tuvimaIdInvitation is { } emailed)
+                    {
+                        <AppAlert Tone="@(emailed.Outcome == TuvimaIdInvitationOutcomes.Sent ? AppUiTone.Success : AppUiTone.Warning)" data-user-invite-tuvima-id-result="@emailed.Outcome">@TuvimaIdInvitationText(emailed)</AppAlert>
+                    }
                     <InvitationShare Code="@_invitation.Code" ExpiresAt="@_invitation.ExpiresAt" PublicAddress="@_invitation.PublicAddress" />
                 }
                 else
@@ -179,6 +185,7 @@
     private List<UserSummaryResponse> _users = [];
     private UserSummaryResponse? _editing;
     private AccountInvitationResponse? _invitation;
+    private TuvimaIdInvitationResult? _tuvimaIdInvitation;
     private UserDeletionPreviewResponse? _preview;
     private UserDrawerMode _mode;
     private IReadOnlyList<AppRowMenuItem> ActionItems(UserSummaryResponse user)
@@ -268,11 +275,33 @@
         if (!CanAct) return;
         var generation = _drawerGeneration;
         _invitation = created.Result.Invitation;
+        _tuvimaIdInvitation = created.Result.TuvimaIdInvitation;
         _issuedTemporaryPassword = created.TemporaryPassword ?? string.Empty;
         _issuedTemporaryPasswordExpiresAt = created.Result.TemporaryPasswordExpiresAt;
         _mode = UserDrawerMode.Created;
         _notice = $"{UserLabel(created.Result.User)} can now sign in to {created.Result.User.ProfileName ?? "their profile"}.";
         await ReloadAll(generation);
+    }
+
+    // What Tuvima ID did with the optional email, in plain words. Only a masked address is ever shown; the address is not kept.
+    private string TuvimaIdInvitationText(TuvimaIdInvitationResult result) => result.Outcome switch
+    {
+        TuvimaIdInvitationOutcomes.Sent => TuvimaIdSentText(result),
+        TuvimaIdInvitationOutcomes.LimitReached => L["ManagedAccessUsers_TuvimaIdLimitReached"].Value,
+        TuvimaIdInvitationOutcomes.Unreachable => L["ManagedAccessUsers_TuvimaIdUnreachable"].Value,
+        TuvimaIdInvitationOutcomes.Rejected => L["ManagedAccessUsers_TuvimaIdRejected"].Value,
+        _ => L["ManagedAccessUsers_TuvimaIdNotSent"].Value,
+    };
+
+    // Tuvima ID's copy lasts at most 14 days: when Library's own invitation lasts longer, the card says so (spec A15).
+    private string TuvimaIdSentText(TuvimaIdInvitationResult result)
+    {
+        var sent = string.IsNullOrWhiteSpace(result.MaskedEmail)
+            ? L["ManagedAccessUsers_TuvimaIdSentNoAddress"].Value
+            : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["ManagedAccessUsers_TuvimaIdSent"].Value, result.MaskedEmail);
+        return result.ExpiresAt is { } emailEnds && _invitation is { } own && own.ExpiresAt > emailEnds
+            ? $"{sent} {string.Format(System.Globalization.CultureInfo.CurrentCulture, L["ManagedAccessUsers_TuvimaIdEmailEndsSooner"].Value, emailEnds.ToLocalTime().ToString("MMM d, yyyy"))}"
+            : sent;
     }
 
     private void GeneratePassword() => _temporaryPassword = TemporaryPasswordGenerator.Generate();
@@ -297,6 +326,7 @@
         _mode = mode;
         _editing = null;
         _invitation = null;
+        _tuvimaIdInvitation = null;
         _preview = null;
         _temporaryPassword = _issuedTemporaryPassword = string.Empty;
         _issuedTemporaryPasswordExpiresAt = null;
@@ -505,6 +535,7 @@
         _saving = false;
         _open = false;
         _invitation = null;
+        _tuvimaIdInvitation = null;
         _temporaryPassword = _issuedTemporaryPassword = string.Empty;
         _restoreFocus = true;
     }

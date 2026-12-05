@@ -23,7 +23,7 @@ public sealed class FirstPartyIdentityService(
     ITwoStepSecretProtector? twoStepSecrets = null,
     INsfwAccessRepository? nsfwAccess = null,
     IFirstRunSetupState? firstRunSetup = null,
-    IOutsideAccessPolicy? outsideAccess = null) : IFirstPartyIdentityService, IHostAdministratorRecoveryService, IHostTwoStepRecoveryService, IProfilePinVerifier, IOutsideSessionEnder
+    IOutsideAccessPolicy? outsideAccess = null) : IFirstPartyIdentityService, IHostAdministratorRecoveryService, IHostTwoStepRecoveryService, IProfilePinVerifier, IOutsideSessionEnder, IExternalInvitationAcceptance
 {
     /// <summary>The name an authenticator app shows for this server.</summary>
     public const string TwoStepIssuer = "Tuvima Library";
@@ -243,11 +243,11 @@ public sealed class FirstPartyIdentityService(
         return await AuthenticateAccountAsync(account, credential, nameKey, password, deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
     }
 
-    public async Task<SessionIssueResult> CreateExternalSessionAsync(Guid accountId, string provider, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote)
+    public async Task<SessionIssueResult> CreateExternalSessionAsync(Guid accountId, string provider, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote, bool securedByTuvimaId = false)
     {
         var account = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException($"Account '{accountId}' was not found.");
         var profile = await OwnProfileAsync(account.Id, ct).ConfigureAwait(false);
-        var issued = await IssueSignInSessionAsync(account, profile, $"external:{provider.Trim().ToLowerInvariant()}", "Oidc", deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
+        var issued = await IssueSignInSessionAsync(account, profile, $"external:{provider.Trim().ToLowerInvariant()}", "Oidc", deviceId, deviceName, client, ingress, ct, securedByTuvimaId: securedByTuvimaId).ConfigureAwait(false);
         await AuditAsync(account.Id, profile.Id, issued.Session.Id, "login_oidc", true, provider, ct).ConfigureAwait(false);
         return issued;
     }
@@ -379,6 +379,98 @@ public sealed class FirstPartyIdentityService(
         var credential = NewAccountCredential(account.Id, password); await identities.UpsertAccountCredentialAsync(credential, ct).ConfigureAwait(false);
         var profile = await OwnProfileAsync(account.Id, ct).ConfigureAwait(false); var issued = await IssueSignInSessionAsync(account, profile, credential.SecurityStamp, "Password", deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
         await AuditAsync(account.Id, profile.Id, issued.Session.Id, "invitation_accepted", true, null, ct).ConfigureAwait(false); return issued;
+    }
+
+    public async Task<InvitationTarget?> FindInvitationAsync(string code, CancellationToken ct = default)
+    {
+        if (InvitationCode.Normalize(code) is not { } normalized)
+        {
+            return null;
+        }
+
+        var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalized), UtcNow, ct).ConfigureAwait(false);
+        var account = invitation is null ? null : await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false);
+        if (invitation is null || account is null || !account.IsEnabled || string.IsNullOrWhiteSpace(account.SignInName)
+            || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
+        {
+            return null;
+        }
+
+        return new InvitationTarget(account.Id, invitation.ExpiresAt);
+    }
+
+    public async Task<SessionIssueResult> AcceptInvitationExternallyAsync(
+        string code,
+        string provider,
+        Func<Guid, CancellationToken, Task<Guid>> linkAsync,
+        Func<Guid, CancellationToken, Task> unlinkAsync,
+        string deviceId,
+        string deviceName,
+        string client,
+        CancellationToken ct = default,
+        string ingress = ClientIngress.Remote)
+    {
+        ArgumentNullException.ThrowIfNull(linkAsync);
+        ArgumentNullException.ThrowIfNull(unlinkAsync);
+        ArgumentException.ThrowIfNullOrWhiteSpace(provider);
+        if (InvitationCode.Normalize(code) is not { } normalizedCode)
+        {
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalizedCode), UtcNow, ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        var account = await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        if (!account.IsEnabled || string.IsNullOrWhiteSpace(account.SignInName)
+            || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
+        {
+            // The same test FindInvitationAsync makes, so a code the begin step turns away is turned away here too.
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        // The same refusals as accepting with a password, and the one the session door would make, all before anything changes: a refused
+        // person must not leave a used-up invitation or a link behind.
+        RefuseOutsideWhileOff(ingress);
+        var outside = !ClientIngress.IsOnLocalNetwork(ingress);
+        if (ClientIngress.ParseCurrent(ingress) == ClientIngress.Remote
+            && await OwnProfileAsync(account.Id, ct).ConfigureAwait(false) is { IsServerAdministrator: true })
+        {
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        var tuvimaId = string.Equals(provider.Trim(), TuvimaIdSignIn.Provider, StringComparison.OrdinalIgnoreCase);
+        if (outside && (account.IsThisComputerOnly || !await IsSecuredForOutsideAsync(account.Id, tuvimaId, ct).ConfigureAwait(false)))
+        {
+            throw new OutsideSignInRefusedException();
+        }
+
+        // Link first, use the code up second: a link that fails (for example the household already has another Tuvima ID, or another request linked
+        // the same one a moment ago) burns nothing.
+        var linkId = await linkAsync(account.Id, ct).ConfigureAwait(false);
+
+        // From here on the link exists, so using the code up and any undo run with CancellationToken.None: a request that is abandoned half way must
+        // never leave a link behind that nobody was let in with.
+        bool consumed;
+        try
+        {
+            consumed = await accounts.ConsumeInvitationAsync(invitation.Id, UtcNow, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Any failure of using the code up takes the link back, then the failure goes on to the caller unchanged.
+            await unlinkAsync(linkId, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        if (!consumed)
+        {
+            // Another request used this code up between the check and now: take the link back, so the code never gives two people the account.
+            await unlinkAsync(linkId, CancellationToken.None).ConfigureAwait(false);
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        var issued = await CreateExternalSessionAsync(account.Id, provider, deviceId, deviceName, client, ct, ingress, securedByTuvimaId: tuvimaId).ConfigureAwait(false);
+        await AuditAsync(account.Id, issued.Profile.Id, issued.Session.Id, "invitation_accepted", true, provider, ct).ConfigureAwait(false);
+        return issued;
     }
 
     public async Task<SessionValidationResult?> ValidateSessionAsync(string plaintextToken, bool touch = true, CancellationToken ct = default, string? currentIngress = null)
@@ -1195,7 +1287,7 @@ public sealed class FirstPartyIdentityService(
     /// picks one of their household's profiles, with its PIN when set (users, profiles and households spec D3). A session that must first
     /// replace a temporary password is not marked: it can do nothing but change the password, and the session that follows is.
     /// </summary>
-    private async Task<SessionIssueResult> IssueSignInSessionAsync(Account account, Profile profile, string stamp, string method, string deviceId, string deviceName, string client, string ingress, CancellationToken ct, bool duringSetup = false)
+    private async Task<SessionIssueResult> IssueSignInSessionAsync(Account account, Profile profile, string stamp, string method, string deviceId, string deviceName, string client, string ingress, CancellationToken ct, bool duringSetup = false, bool securedByTuvimaId = false)
     {
         // The one door every interactive sign-in goes through (password, two-step, passkey, linked sign-in, invitation, this
         // computer): from anywhere that is not this computer or the home network (a forwarded, proxied or tunnelled visitor
@@ -1218,7 +1310,7 @@ public sealed class FirstPartyIdentityService(
             throw OutsideSignInRefusedException.TuvimaIdOnly();
         }
 
-        if (outside && (account.IsThisComputerOnly || !await accounts.IsUserSecuredAsync(account.Id, ct).ConfigureAwait(false)))
+        if (outside && (account.IsThisComputerOnly || !await IsSecuredForOutsideAsync(account.Id, securedByTuvimaId, ct).ConfigureAwait(false)))
         {
             await identities.WriteOutsideSignInAsync(account.Id, profile.Id, null, false, ClientIngress.ParseCurrent(ingress), method, UtcNow, ct).ConfigureAwait(false);
             throw new OutsideSignInRefusedException();
@@ -1310,6 +1402,30 @@ public sealed class FirstPartyIdentityService(
 
     // No policy wired (a host that never configures remote access) means outside access is on: the rules that always apply
     // (a password or passkey is needed) still hold. The Engine always wires the configuration-backed policy.
+    /// <summary>
+    /// Whether this person may sign in from outside the home network: a password or passkey of their own, as always. One owner decision (Shy, 2026-12-03)
+    /// adds a second way: a person the Engine verified through Tuvima ID (<paramref name="securedByTuvimaId"/>) counts as secured too, because Tuvima ID did
+    /// the sign-in. It never applies to an administrator (who keeps the rule above, and needs two-step on Tuvima ID's side besides), nor to a
+    /// this-computer-only account (the callers refuse that first), nor to any other outside sign-in method.
+    /// </summary>
+    private async Task<bool> IsSecuredForOutsideAsync(Guid accountId, bool securedByTuvimaId, CancellationToken ct)
+    {
+        if (await accounts.IsUserSecuredAsync(accountId, ct).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        // Same test the Tuvima ID sign-in uses for "an administrator's account": the profile the person signs in as holds an administrator role.
+        // When that profile cannot be found the answer is no (the safe side).
+        if (!securedByTuvimaId || await accounts.GetDefaultProfileIdAsync(accountId, ct).ConfigureAwait(false) is not { } profileId)
+        {
+            return false;
+        }
+
+        var access = await accounts.GetActiveProfileAccessAsync(accountId, profileId, ct).ConfigureAwait(false);
+        return access is not null && !access.IsServerAdministrator && !access.IsHouseholdAdministrator;
+    }
+
     private bool IsOutsideAccessOn() => outsideAccess?.IsOutsideAccessOn() ?? true;
 
     // The off switch turns away only a request that is clearly from outside (ClientIngress.IsClearlyOutside); the password rule for
