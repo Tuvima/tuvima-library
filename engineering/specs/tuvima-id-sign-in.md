@@ -1,6 +1,6 @@
 # Spec: Sign in to Library with Tuvima ID (and the premium tier behind it)
 
-> **Status:** In progress · **Version:** 3 · **Last updated:** 2026-12-02 · **Related docs:** [Access, identity and remote access review](../plans/access-identity-remote-access-review-2026-10-08.md) (section 7) · User-auth plan decisions D8, D19, D20 · [Backup and restore](backup-and-restore.md) (Q4) · public Tuvima ID and Tuvima Social pages on docs.tuvima.com
+> **Status:** Built, awaiting your Local checks (WP1 to WP6; WP7 later) · **Version:** 3 · **Last updated:** 2026-12-02 · **Related docs:** [Access, identity and remote access review](../plans/access-identity-remote-access-review-2026-10-08.md) (section 7) · User-auth plan decisions D8, D19, D20 · [Backup and restore](backup-and-restore.md) (Q4) · public Tuvima ID and Tuvima Social pages on docs.tuvima.com
 
 > **Pointer (2026-12-04):** the Locked spec [Sign in without email](archive/sign-in-without-email.md) supersedes the email parts of this spec: a Tuvima ID now links to a household (not a profile) by a one-time local sign-in, the email-match route and `email_check` are removed, and Library sends Tuvima ID no email. This spec's body is unchanged.
 
