@@ -10993,6 +10993,23 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AuthSettingsDto
   RestartRequired: System.Boolean | nullability=not-null | accessors=get,init
   ExternalProviders: System.Collections.Generic.List<MediaEngine.Contracts.Settings.ExternalAuthProviderDto> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AwayCertificateStates
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AwayConnectionReasons
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AwayConnectionSituations
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AwayConnectionStatusDto
+  Situation: System.String | nullability=not-null | accessors=get,set
+  Summary: System.String | nullability=not-null | accessors=get,set
+  Reason: System.String | nullability=nullable | accessors=get,set
+  NextStep: System.String | nullability=nullable | accessors=get,set
+  PublicUrl: System.String | nullability=nullable | accessors=get,set
+  CheckedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  CertificateState: System.String | nullability=not-null | accessors=get,set
+  CertificateExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PlainAddressAllowed: System.Boolean | nullability=not-null | accessors=get,set
+
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.BrowseServerFoldersRequest
   StorageLocationId: System.String | nullability=not-null | accessors=get,init
   RelativePath: System.String | nullability=nullable | accessors=get,init

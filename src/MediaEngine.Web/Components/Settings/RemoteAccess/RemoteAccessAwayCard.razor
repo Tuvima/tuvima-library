@@ -1,0 +1,130 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Settings
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient ApiClient
+@inject NavigationManager Nav
+@inject IStringLocalizer<SharedStrings> L
+
+@* The "Tuvima address" part of the door card (away connection spec, section 4): once the secure connection answers, Tuvima's outside check
+   says "Reachable from anywhere" or gives the single likeliest reason and one next step. Tuvima only helps people find the server; video
+   goes straight from this computer. The address is unlisted, not secret. Nothing runs until the door is open; the first look is the check
+   that belongs to opening it, and "Check again" repeats it. *@
+@if (_status is not null)
+{
+    <div class="ra-away" data-away-situation="@_status.Situation">
+        @switch (_status.Situation)
+        {
+            case AwayConnectionSituations.Reachable:
+                <RemoteAccessRow Key="away-check" Tone="AppStatusDotTone.Working" StatusText="@L["RemoteAccessDoorCard_StepDone"].Value"
+                                 Title="@L["RemoteAccessAwayCard_Reachable"].Value" />
+                @if (!string.IsNullOrWhiteSpace(_status.PublicUrl))
+                {
+                    <div class="ra-away__address">
+                        <div class="ra-away__qr" data-away-qr>@((MarkupString)_qr)</div>
+                        <div>
+                            <code data-away-address>@_status.PublicUrl</code>
+                            <div class="ra-away__actions">
+                                <AppCopyButton Label="@L["RemoteAccessOnPanel_CopyAddress"].Value" Text="@_status.PublicUrl" What="@L["RemoteAccessOnPanel_CopyAddressWhat"].Value"
+                                               CopyFailed="ShowFailure" UserAttributes="@CopyAttributes" />
+                            </div>
+                        </div>
+                    </div>
+                }
+                break;
+            case AwayConnectionSituations.NotReachable:
+                <RemoteAccessRow Key="away-check" Tone="AppStatusDotTone.Broken" StatusText="@L["RemoteAccessDoorCard_StepFailed"].Value"
+                                 Title="@L["RemoteAccessAwayCard_NotReachable"].Value" Detail="@_status.NextStep" />
+                break;
+            case AwayConnectionSituations.NotLinked:
+                <p class="ra-door__text ra-door__amber" data-away-note>@L["RemoteAccessAwayCard_NotLinked"]</p>
+                <AppButton Label="@L["RemoteAccessAwayCard_LinkTuvimaId"].Value" OnClick="OpenSecurity" data-away-action="link" />
+                break;
+            case AwayConnectionSituations.PlanRequired:
+                <p class="ra-door__text ra-door__amber" data-away-note>@L["RemoteAccessAwayCard_PlanRequired"]</p>
+                break;
+            case AwayConnectionSituations.TuvimaOffline:
+                <p class="ra-door__text ra-door__amber" data-away-note>@L["RemoteAccessAwayCard_TuvimaOffline"]</p>
+                break;
+            case AwayConnectionSituations.ComingSoon:
+                <p class="ra-door__text" data-away-note>@L["RemoteAccessAwayCard_ComingSoon"]</p>
+                break;
+            default:
+                <p class="ra-door__text" data-away-note>@_status.Summary</p>
+                break;
+        }
+
+        @if (CertificateLine is { } certificate)
+        {
+            <p class="@(_status.CertificateState is AwayCertificateStates.ExpiresSoon or AwayCertificateStates.Expired ? "ra-door__text ra-door__amber" : "ra-door__text")" data-away-certificate="@_status.CertificateState">@certificate</p>
+        }
+
+        @if (_failure is not null)
+        {
+            <p class="ra-door__text ra-door__amber" role="alert" data-away-failure>@_failure</p>
+        }
+
+        @if (_status.Situation is AwayConnectionSituations.Reachable or AwayConnectionSituations.NotReachable or AwayConnectionSituations.TuvimaOffline)
+        {
+            <AppButton Label="@L["RemoteAccessAwayCard_CheckAgain"].Value" Disabled="@_busy" OnClick="CheckAsync" data-away-action="check-again" />
+        }
+    </div>
+}
+
+@code {
+    private static readonly Dictionary<string, object> CopyAttributes = new() { ["data-away-action"] = "copy-address" };
+
+    private AwayConnectionStatusDto? _status;
+    private string? _failure;
+    private string _qr = string.Empty;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var read = await ApiClient.GetAwayConnectionAsync();
+        if (read is null)
+        {
+            return;
+        }
+
+        // The first look is the outside check that belongs to opening the door; it only runs when there is something to check.
+        _status = read.Situation is AwayConnectionSituations.NotReachable or AwayConnectionSituations.Off
+            ? await ApiClient.CheckAwayConnectionAsync() ?? read
+            : read;
+        Remember();
+    }
+
+    private string? CertificateLine => _status?.CertificateState switch
+    {
+        AwayCertificateStates.Ready => L["RemoteAccessAwayCard_CertificateReady"].Value,
+        AwayCertificateStates.Renews => string.Format(L["RemoteAccessAwayCard_CertificateRenews"].Value, _status.CertificateExpiresAt?.ToLocalTime().ToString("d")),
+        AwayCertificateStates.ExpiresSoon => L["RemoteAccessAwayCard_CertificateExpiresSoon"].Value,
+        AwayCertificateStates.Expired => L["RemoteAccessAwayCard_CertificateExpired"].Value,
+        _ => null,
+    };
+
+    private async Task CheckAsync()
+    {
+        _busy = true;
+        _failure = null;
+        StateHasChanged();
+        var answer = await ApiClient.CheckAwayConnectionAsync();
+        if (answer is null)
+        {
+            _failure = L["RemoteAccessDoorCard_Unreachable"].Value;
+        }
+        else
+        {
+            _status = answer;
+            Remember();
+        }
+
+        _busy = false;
+    }
+
+    private void Remember() => _qr = string.IsNullOrWhiteSpace(_status?.PublicUrl) ? string.Empty : QrCodeSvg.Render(_status.PublicUrl);
+
+    private void ShowFailure(string message) => _failure = message;
+
+    private void OpenSecurity() => Nav.NavigateTo("/settings/security");
+}
