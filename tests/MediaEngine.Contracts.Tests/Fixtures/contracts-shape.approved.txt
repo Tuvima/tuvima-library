@@ -12675,6 +12675,7 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdInvit
   CallbackOrigin: System.String | nullability=not-null | accessors=get,init
   ReturnPath: System.String | nullability=nullable | accessors=get,init
   InviteRef: System.String | nullability=nullable | accessors=get,init
+  OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
   CallbackOrigin: System.String | nullability=not-null | accessors=get,init

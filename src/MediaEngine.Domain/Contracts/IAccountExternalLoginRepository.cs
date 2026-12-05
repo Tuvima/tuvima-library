@@ -28,6 +28,12 @@ public enum HouseholdLoginLinkOutcome
     /// away (no password, passkey or other outside sign-in). Nothing changed.
     /// </summary>
     PreviousHolderWouldHaveNoSignIn,
+
+    /// <summary>
+    /// The household already held this very identity under another account and the caller did not allow it to move
+    /// (<c>allowMove: false</c>, used by invitations). Nothing changed: the existing link and its sign-ins are untouched.
+    /// </summary>
+    HeldByAnotherAccount,
 }
 
 public sealed record HouseholdLoginLinkResult(HouseholdLoginLinkOutcome Outcome, AccountExternalLogin? Login);
@@ -39,9 +45,11 @@ public interface IAccountExternalLoginRepository
     /// link of the login's provider, kept on the account of the person who linked it, with that person's profile recorded as the login's
     /// <see cref="AccountExternalLogin.LinkedProfileId"/> (a move to another person changes it). The checks and
     /// the write happen in one transaction, so two people linking at once cannot both succeed. Moving the link from one person to another also
-    /// ends, in that transaction, the Tuvima ID sign-ins the previous holder had open.
+    /// ends, in that transaction, the Tuvima ID sign-ins the previous holder had open. With <paramref name="allowMove"/> false the link is only ever
+    /// created new: an identity the household already holds is answered <see cref="HouseholdLoginLinkOutcome.HeldByAnotherAccount"/> or
+    /// <see cref="HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount"/> and nothing is moved or ended.
     /// </summary>
-    Task<HouseholdLoginLinkResult> LinkToHouseholdAsync(AccountExternalLogin login, CancellationToken ct = default);
+    Task<HouseholdLoginLinkResult> LinkToHouseholdAsync(AccountExternalLogin login, bool allowMove = true, CancellationToken ct = default);
 
     /// <summary>
     /// Removes a household's Tuvima ID link wherever it is held and ends the Tuvima ID sign-ins its holder had open, in one transaction. False when

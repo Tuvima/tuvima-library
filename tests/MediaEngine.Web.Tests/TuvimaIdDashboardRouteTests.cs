@@ -342,6 +342,7 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         var sent = JsonDocument.Parse(Assert.Single(engine.Received, call => call.Path == TuvimaIdSignInRoutes.BeginInvitation).Body).RootElement;
         Assert.Equal("WD5N8RB3CJ", sent.GetProperty("code").GetString());
         Assert.Equal("inv_abc123", sent.GetProperty("invite_ref").GetString());
+        Assert.True(sent.TryGetProperty("original_client_ingress", out var ingress) && !string.IsNullOrWhiteSpace(ingress.GetString())); // the Engine decides about outside invitations
         Assert.DoesNotContain("sam@example.com", sent.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Somebody else", sent.GetRawText(), StringComparison.Ordinal); // the Engine looks the invited profile's name up itself
         Assert.DoesNotContain(engine.Received, call => call.Path is TuvimaIdSignInRoutes.Begin or TuvimaIdSignInRoutes.BeginLink);

@@ -21,6 +21,12 @@ public interface ITuvimaIdEmailInvitations
     Task<TuvimaIdInvitationResult> SendAsync(string email, string returnPath, DateTimeOffset expiresAt, CancellationToken ct = default);
 }
 
+/// <summary>The one implementation of <see cref="ITuvimaIdEmailInvitations"/>: posts the invitation to Tuvima ID.</summary>
+/// <remarks>
+/// The emailed reference (<c>invite_ref</c>) that comes back with an emailed invitation is advisory, not a binding: Library stores nothing that ties the
+/// reference to the invitation code, and the invitation code alone already opens the password route, so checking the reference could not stop anyone who
+/// holds the code. It only lets Tuvima ID and the sign-in screens say the invitation went to another address.
+/// </remarks>
 public sealed class TuvimaIdEmailInvitations(ITuvimaIdServerClient client, TimeProvider clock, ILogger<TuvimaIdEmailInvitations> logger) : ITuvimaIdEmailInvitations
 {
     private static readonly TimeSpan LongestLife = TimeSpan.FromDays(14);

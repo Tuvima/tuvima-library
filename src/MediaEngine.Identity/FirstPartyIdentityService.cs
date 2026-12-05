@@ -420,8 +420,10 @@ public sealed class FirstPartyIdentityService(
 
         var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalizedCode), UtcNow, ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException("The invitation is invalid or expired.");
         var account = await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException("The invitation is invalid or expired.");
-        if (!account.IsEnabled || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
+        if (!account.IsEnabled || string.IsNullOrWhiteSpace(account.SignInName)
+            || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
         {
+            // The same test FindInvitationAsync makes, so a code the begin step turns away is turned away here too.
             throw new UnauthorizedAccessException("The invitation is invalid or expired.");
         }
 
@@ -444,10 +446,25 @@ public sealed class FirstPartyIdentityService(
         // Link first, use the code up second: a link that fails (for example the household already has another Tuvima ID, or another request linked
         // the same one a moment ago) burns nothing.
         var linkId = await linkAsync(account.Id, ct).ConfigureAwait(false);
-        if (!await accounts.ConsumeInvitationAsync(invitation.Id, UtcNow, ct).ConfigureAwait(false))
+
+        // From here on the link exists, so using the code up and any undo run with CancellationToken.None: a request that is abandoned half way must
+        // never leave a link behind that nobody was let in with.
+        bool consumed;
+        try
+        {
+            consumed = await accounts.ConsumeInvitationAsync(invitation.Id, UtcNow, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Any failure of using the code up takes the link back, then the failure goes on to the caller unchanged.
+            await unlinkAsync(linkId, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        if (!consumed)
         {
             // Another request used this code up between the check and now: take the link back, so the code never gives two people the account.
-            await unlinkAsync(linkId, ct).ConfigureAwait(false);
+            await unlinkAsync(linkId, CancellationToken.None).ConfigureAwait(false);
             throw new UnauthorizedAccessException("The invitation is invalid or expired.");
         }
 

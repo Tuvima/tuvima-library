@@ -516,7 +516,7 @@ public static class AccountEndpoints
             IAccountAccessMutationService mutations, IIdentityRepository identities, IProfileRepository profiles,
             [FromServices] IHouseholdRepository households, IConfigurationLoader configuration,
             [FromServices] RecentSignInGuard recentSignIn, [FromServices] ITuvimaIdEmailInvitations? tuvimaInvitations,
-            CancellationToken ct) => await ExecuteAsync(async () =>
+            [FromServices] ILogger<TuvimaIdEmailInvitations> logger, CancellationToken ct) => await ExecuteAsync(async () =>
         {
             if (await recentSignIn.RefuseHumanIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
             {
@@ -561,9 +561,28 @@ public static class AccountEndpoints
             TuvimaIdInvitationResult? emailed = null;
             if (emailTo is not null && created.Invitation is { } made)
             {
-                emailed = tuvimaInvitations is null
-                    ? new TuvimaIdInvitationResult { Outcome = TuvimaIdInvitationOutcomes.ComingSoon, Message = "Tuvima ID is coming soon." }
-                    : await tuvimaInvitations.SendAsync(emailTo, $"/invite/{made.Code}", made.ExpiresAt, ct).ConfigureAwait(false);
+                if (tuvimaInvitations is null)
+                {
+                    emailed = new TuvimaIdInvitationResult { Outcome = TuvimaIdInvitationOutcomes.ComingSoon, Message = "Tuvima ID is coming soon." };
+                }
+                else
+                {
+                    try
+                    {
+                        emailed = await tuvimaInvitations.SendAsync(emailTo, $"/invite/{made.Code}", made.ExpiresAt, ct).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                    {
+                        // The user and their link and code already exist: whatever went wrong while asking Tuvima ID to mail it must never turn this
+                        // into an error that hides them from the administrator. Logged without the address or the code.
+                        logger.LogWarning(ex, "Asking Tuvima ID to email an invitation failed unexpectedly; the invitation link and code were still made.");
+                        emailed = new TuvimaIdInvitationResult
+                        {
+                            Outcome = TuvimaIdInvitationOutcomes.Unreachable,
+                            Message = "Tuvima ID can't be reached right now. Share the link or code instead.",
+                        };
+                    }
+                }
             }
 
             return Results.Created($"/access/users/{created.User.Id:D}",

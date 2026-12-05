@@ -330,6 +330,61 @@ public sealed class TuvimaIdOutsideAndInvitationTests : IDisposable
         Assert.False(linked);
     }
 
+    [Fact]
+    public async Task Accepting_WhenUsingTheCodeUpFails_TakesTheLinkBack_AndTheFailureGoesOn()
+    {
+        await BootstrapOwnerAsync();
+        var invited = await InsertInvitedAccountAsync("family@example.com");
+        await InsertInvitationAsync(invited.Id);
+        var linkId = Guid.NewGuid();
+        Guid? takenBack = null;
+        using (var connection = _database.CreateConnection())
+        {
+            Dapper.SqlMapper.Execute(connection, "CREATE TRIGGER fail_invitation_use BEFORE UPDATE ON account_invitations BEGIN SELECT RAISE(ABORT, 'invitation store unavailable'); END;");
+        }
+
+        await Assert.ThrowsAnyAsync<Exception>(() => _service.AcceptInvitationExternallyAsync(
+            Code, TuvimaIdSignIn.Provider,
+            (_, _) => Task.FromResult(linkId),
+            (id, _) =>
+            {
+                takenBack = id;
+                return Task.CompletedTask;
+            },
+            "phone", "Phone", "Dashboard", ingress: ClientIngress.HomeNetwork));
+
+        Assert.Equal(linkId, takenBack);
+        Assert.Empty(await _service.GetSessionsAsync(invited.Id));
+    }
+
+    [Fact]
+    public async Task Accepting_WhenTheRequestIsCancelledRightAfterTheLink_StillUsesTheCodeUp_AndNeverLeavesALinkWithAnUnusedCode()
+    {
+        await BootstrapOwnerAsync();
+        var invited = await InsertInvitedAccountAsync("family@example.com");
+        await InsertInvitationAsync(invited.Id);
+        using var abandoned = new CancellationTokenSource();
+        var taken = false;
+
+        await Record.ExceptionAsync(() => _service.AcceptInvitationExternallyAsync(
+            Code, TuvimaIdSignIn.Provider,
+            (_, _) =>
+            {
+                abandoned.Cancel(); // the caller gives up just after the link is made
+                return Task.FromResult(Guid.NewGuid());
+            },
+            (_, _) =>
+            {
+                taken = true;
+                return Task.CompletedTask;
+            },
+            "phone", "Phone", "Dashboard", abandoned.Token, ClientIngress.HomeNetwork));
+
+        // The link exists, so the code is used up with it (or both are undone); it is never "linked and the code still usable".
+        var codeStillUsable = await _service.FindInvitationAsync(Code) is not null;
+        Assert.True(taken || !codeStillUsable);
+    }
+
     // ---- setup ----------------------------------------------------------------------------------------------------------------------------
 
     private Task<SessionIssueResult> BootstrapOwnerAsync() =>

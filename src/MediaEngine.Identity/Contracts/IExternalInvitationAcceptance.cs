@@ -24,8 +24,10 @@ public interface IExternalInvitationAcceptance
     /// passkey is refused with <c>outside_needs_password</c> unless the Tuvima ID itself secures it (the owner's decision: a Tuvima ID sign-in counts for a
     /// non-administrator, never for an administrator or a this-computer-only account). Then <paramref name="linkAsync"/> runs with the invited account
     /// and returns the id of the link it made; the invitation is used up only after that succeeded (a link that fails burns nothing), and when another
-    /// request used the code up in the meantime the link just made is taken back with <paramref name="unlinkAsync"/>. Nothing is created: the account
-    /// and profile already exist.
+    /// request used the code up in the meantime (or using it up fails for any reason) the link just made is taken back with
+    /// <paramref name="unlinkAsync"/>; using the code up and taking the link back never observe <paramref name="ct"/>, so an abandoned request cannot leave
+    /// a link behind. <paramref name="linkAsync"/> must return the id of a link it newly made, never an existing one: the undo deletes that id.
+    /// The invited account needs a sign-in name, as <see cref="FindInvitationAsync"/> does. Nothing is created: the account and profile already exist.
     /// </summary>
     Task<SessionIssueResult> AcceptInvitationExternallyAsync(
         string code,
