@@ -1,6 +1,6 @@
 # Spec: Watch Together, Version 4 (chat as built by Tuvima Social; settles D28 and the seat rules)
 
-> **Status:** Draft (proposed 2026-12-06; Shy locks) · **Version:** 4 (amends [Version 3](watch-together-v3.md), which stays as locked) · **Related docs:** [Tuvima contract](../contracts/self-hosted-apps-contract.md) section 14 · [Tuvima's chat-built note](../handoffs/2026-12-05-tuvima-watch-together-chat-built.md) · [Tuvima's household reply](../handoffs/2026-12-05-tuvima-reply-household-linking.md) · [Sign in without email](archive/sign-in-without-email.md)
+> **Status:** Locked (Shy, 2026-12-05 evening; proposed 2026-12-06) · **Version:** 4 (amends [Version 3](watch-together-v3.md), which stays as locked) · **Related docs:** [Tuvima contract](../contracts/self-hosted-apps-contract.md) section 14 · [Tuvima's chat-built note](../handoffs/2026-12-05-tuvima-watch-together-chat-built.md) · [Tuvima's household reply](../handoffs/2026-12-05-tuvima-reply-household-linking.md) · [Sign in without email](archive/sign-in-without-email.md)
 
 Tuvima Social wave 3 is built and the contract's section 14 now says how. This version answers the one open question in Version 3 (D28, the chat pass) and records where Version 3 and the 2026-12-05 pointer are replaced. Nothing here changes what a Locked decision means for people; it fills in how.
 
