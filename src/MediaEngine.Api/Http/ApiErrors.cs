@@ -109,4 +109,15 @@ public static class ApiErrors
             detail: detail,
             statusCode: statusCode,
             title: title);
+
+    /// <summary>
+    /// Same as <see cref="Problem(int, string, string)"/> with a stable machine-readable <c>code</c> (for example <c>chat_unavailable</c>) next to the
+    /// human <c>detail</c>, for a status the named helpers do not cover.
+    /// </summary>
+    public static IResult Problem(int statusCode, string code, string title, string detail) =>
+        Results.Problem(
+            detail: detail,
+            statusCode: statusCode,
+            title: title,
+            extensions: new Dictionary<string, object?> { ["code"] = code });
 }

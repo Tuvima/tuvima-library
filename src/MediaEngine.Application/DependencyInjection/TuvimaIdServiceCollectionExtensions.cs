@@ -18,6 +18,8 @@ public static class TuvimaIdServiceCollectionExtensions
         services.AddSingleton<ITuvimaIdDiscovery, TuvimaIdDiscovery>();
         services.AddSingleton<TuvimaIdServerClient>();
         services.AddSingleton<ITuvimaIdServerClient>(provider => provider.GetRequiredService<TuvimaIdServerClient>());
+        services.AddSingleton<ITuvimaSocialClient, TuvimaSocialClient>();
+        services.AddSingleton<ITuvimaIdHouseholdLogin, TuvimaIdHouseholdLogin>();
         services.AddSingleton<ITuvimaIdReturnAddressService, TuvimaIdReturnAddressService>();
         services.AddSingleton<ITuvimaIdSignInService, TuvimaIdSignInService>();
         services.AddSingleton<ITuvimaIdLinkService, TuvimaIdLinkService>();

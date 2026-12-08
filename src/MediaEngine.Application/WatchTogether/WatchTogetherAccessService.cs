@@ -1,3 +1,4 @@
+using MediaEngine.Application.TuvimaId;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -12,7 +13,8 @@ public sealed class WatchTogetherAccessService(
     IAccountRepository accounts,
     IProfileRepository profiles,
     IOutsideAccessPolicy outsideAccess,
-    IWatchTogetherPresence presence) : IWatchTogetherAccessService
+    IWatchTogetherPresence presence,
+    ITuvimaIdHouseholdLogin tuvimaId) : IWatchTogetherAccessService
 {
     public async ValueTask<WatchTogetherAccessDecision> EvaluateMemberAsync(
         RequestAuthority authority, Guid assetId, bool requestIsOutside, CancellationToken ct = default)
@@ -93,7 +95,7 @@ public sealed class WatchTogetherAccessService(
                 DisplayName = profile.DisplayName,
                 AvatarColor = profile.AvatarColor,
                 IsOnline = online.Contains(profile.Id),
-                AwayReady = awayOn && await accounts.IsUserSecuredAsync(resolved.Account.Id, ct).ConfigureAwait(false),
+                AwayReady = awayOn && await IsAwayReadyAsync(resolved.Account.Id, profile.Id, ct).ConfigureAwait(false),
             });
         }
 
@@ -122,6 +124,15 @@ public sealed class WatchTogetherAccessService(
 
         return without;
     }
+
+    /// <summary>
+    /// Ready to join from away: locally secured with a password or passkey, or signed in with a Tuvima ID. A person who comes in away through the
+    /// household's Tuvima ID has no local secret of their own, so the Tuvima ID counts for every profile under it (spec watch-together-v4, away check).
+    /// Administrator powers are not touched: they stay with the linked profile that has two-step.
+    /// </summary>
+    private async Task<bool> IsAwayReadyAsync(Guid accountId, Guid profileId, CancellationToken ct) =>
+        await accounts.IsUserSecuredAsync(accountId, ct).ConfigureAwait(false)
+        || await tuvimaId.FindForProfileAsync(profileId, ct).ConfigureAwait(false) is not null;
 
     private sealed record ResolvedPerson(Account Account, RequestAuthority Authority);
 

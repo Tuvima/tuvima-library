@@ -21,13 +21,25 @@ public sealed class TuvimaIdConfiguration
     public bool ShowOwnerName { get; set; } = true;
 
     /// <summary>
+    /// Tuvima Social's public address, with a trailing slash (contract 14.1; the local run is <c>http://localhost:5230/</c>). Empty means chat is off:
+    /// the Engine sends nothing to Tuvima Social and Watch Together shows no chat.
+    /// </summary>
+    [JsonPropertyName("social_url")]
+    public string SocialUrl { get; set; } = string.Empty;
+
+    /// <summary>
     /// The issuer as an absolute address with one trailing slash, or null when none is set or the one set is not usable
     /// (it must be https, or http to this computer only).
     /// </summary>
-    public Uri? IssuerOrNull()
+    public Uri? IssuerOrNull() => UsableAddress(IssuerUrl);
+
+    /// <summary>The Tuvima Social address as an absolute address with one trailing slash, or null when none is set or the one set is not usable (https, or http to this computer only).</summary>
+    public Uri? SocialOrNull() => UsableAddress(SocialUrl);
+
+    private static Uri? UsableAddress(string? address)
     {
-        if (string.IsNullOrWhiteSpace(IssuerUrl)
-            || !Uri.TryCreate(IssuerUrl.Trim(), UriKind.Absolute, out var issuer)
+        if (string.IsNullOrWhiteSpace(address)
+            || !Uri.TryCreate(address.Trim(), UriKind.Absolute, out var issuer)
             || !string.IsNullOrEmpty(issuer.UserInfo)
             || !string.IsNullOrEmpty(issuer.Query)
             || !string.IsNullOrEmpty(issuer.Fragment))

@@ -22,7 +22,8 @@ public sealed record TuvimaIdSignInStart(
     Guid? AccountId,
     Guid? SessionId,
     string? InvitationCode = null,
-    string? InviteRef = null);
+    string? InviteRef = null,
+    bool RequestChatPass = false);
 
 /// <summary>
 /// A person Tuvima ID vouched for. <see cref="Subject"/> is the person's private id for this server (never log it or show it); the issuer is
@@ -39,8 +40,25 @@ public sealed record TuvimaIdVerifiedSignIn(
     string? ReturnPath,
     string? InvitationCode = null);
 
-/// <summary>The result of finishing a sign-in. <see cref="Verified"/> is set only with <see cref="TuvimaIdSignInCompleteOutcomes.Verified"/>.</summary>
-public sealed record TuvimaIdSignInCompletion(string Outcome, string? Message = null, TuvimaIdVerifiedSignIn? Verified = null);
+/// <summary>
+/// The chat pass from a sign-in that asked for <c>rooms</c> (contract 14.4, spec watch-together-v4 D28): a bearer secret held only in memory on its way to the
+/// browser session it belongs to. Printing it (a log line, a failed assertion, a debugger string) shows nothing of the secret.
+/// </summary>
+public sealed record TuvimaIdChatPass(string Pass, DateTimeOffset ExpiresAt)
+{
+    public override string ToString() => "TuvimaIdChatPass { Pass = (hidden) }";
+}
+
+/// <summary>
+/// The result of finishing a sign-in. <see cref="Verified"/> is set only with <see cref="TuvimaIdSignInCompleteOutcomes.Verified"/>, and <see cref="ChatPass"/>
+/// only with it too. <see cref="Retry"/> is set only with <see cref="TuvimaIdSignInCompleteOutcomes.RetryWithoutChat"/>: the same sign-in begun again without <c>rooms</c>.
+/// </summary>
+public sealed record TuvimaIdSignInCompletion(
+    string Outcome,
+    string? Message = null,
+    TuvimaIdVerifiedSignIn? Verified = null,
+    TuvimaIdChatPass? ChatPass = null,
+    BeginTuvimaIdSignInResponse? Retry = null);
 
 public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
 {
@@ -48,6 +66,11 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
     private const int MaxProfileNameLength = 40;
     private const int MaxReturnPathLength = 300;
     private static readonly TimeSpan PendingLife = TimeSpan.FromMinutes(10);
+
+    /// <summary>The chat pass lives 6 hours (contract 14.4); a longer answer is cut to this, a shorter one is believed.</summary>
+    private static readonly TimeSpan ChatPassLife = TimeSpan.FromHours(6);
+
+    private const int MaxChatPassLength = 4096;
 
     /// <summary>
     /// After Tuvima ID could not be reached, a new sign-in waits this long before asking again, so a person pressing the button (or a script
@@ -103,7 +126,8 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
         string? ReturnPath,
         DateTimeOffset ExpiresAt,
         string? InvitationCode,
-        string? InviteRef);
+        string? InviteRef,
+        TuvimaIdSignInStart? ChatStart);
 
     public bool IsAvailable => _configuration.Current.IsEnabled;
 
@@ -182,7 +206,9 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
         {
             ["response_type"] = "code",
             ["redirect_uri"] = redirectUri,
-            ["scope"] = "openid profile",
+            // Contract 4.1: `rooms` asks for the chat pass and shows the person one more consent line the first time. The caller decides (the plan
+            // names watch_chat, the server is linked); a caller that asks for no chat never sees it.
+            ["scope"] = start.RequestChatPass ? "openid profile rooms" : "openid profile",
             ["code_challenge"] = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))),
             ["code_challenge_method"] = "S256",
             ["state"] = state,
@@ -228,7 +254,9 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
         var expiresAt = now + PendingLife;
         _pending[Hash(state)] = new PendingSignIn(
             start.Purpose, start.AccountId, start.SessionId, clientId, redirectUri, verifier, nonce,
-            SHA256.HashData(Encoding.UTF8.GetBytes(binding)), start.ReturnPath, expiresAt, start.InvitationCode, start.InviteRef);
+            SHA256.HashData(Encoding.UTF8.GetBytes(binding)), start.ReturnPath, expiresAt, start.InvitationCode, start.InviteRef,
+            // Kept in memory for these few minutes only, and only for a sign-in that asked for chat, so one retry without `rooms` can be made.
+            start.RequestChatPass ? start : null);
 
         return new BeginTuvimaIdSignInResponse
         {
@@ -263,6 +291,17 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
 
         if (!string.IsNullOrWhiteSpace(error))
         {
+            // Tuvima ID would not take `rooms` (the person has not agreed to chat, or chat is off for them): ordinary sign-in must not break over chat, so the
+            // same sign-in is begun once more without it. The retry asks for no chat, so it can never loop.
+            if (pending.ChatStart is { } chatStart && error is "consent_required" or "access_denied")
+            {
+                var again = await BeginAsync(chatStart with { RequestChatPass = false }, ct).ConfigureAwait(false);
+                if (again is { Outcome: TuvimaIdSignInBeginOutcomes.Started, AuthorizationUrl: not null, BrowserBinding: not null })
+                {
+                    return new TuvimaIdSignInCompletion(TuvimaIdSignInCompleteOutcomes.RetryWithoutChat, null, Retry: again);
+                }
+            }
+
             return CompletionForCallbackError(error);
         }
 
@@ -332,7 +371,8 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
             return Done(TuvimaIdSignInCompleteOutcomes.Denied, DeniedMessage);
         }
 
-        // Only the ID token is read. Any access or refresh token in the answer is ignored and never kept (contract 4.5, rule 6).
+        // Only the ID token is read, and, when this sign-in asked for `rooms`, the chat pass (contract 14.4). Any other access token and any refresh
+        // token in the answer is ignored and never kept (contract 4.5, rule 6). The pass is handed on in memory and never stored or logged.
         var check = await _validator.ValidateAsync(idToken, endpoints, clientId, pending.Nonce, ct).ConfigureAwait(false);
         if (check.Claims is not { } claims)
         {
@@ -357,7 +397,31 @@ public sealed class TuvimaIdSignInService : ITuvimaIdSignInService
             null,
             new TuvimaIdVerifiedSignIn(
                 pending.Purpose, pending.AccountId, pending.SessionId, endpoints.Issuer.AbsoluteUri, claims.Subject,
-                claims.Name, claims.Mfa, pending.ReturnPath, pending.InvitationCode));
+                claims.Name, claims.Mfa, pending.ReturnPath, pending.InvitationCode),
+            pending.ChatStart is null ? null : ReadChatPass(call.Body));
+    }
+
+    /// <summary>
+    /// The chat pass out of the token answer, only when it is an access token whose scope names <c>rooms</c> and that still has time left. Anything else
+    /// (no token, another scope, a token with no usable life, an odd shape) is no pass: sign-in goes on without chat.
+    /// </summary>
+    private TuvimaIdChatPass? ReadChatPass(string? body)
+    {
+        if (TuvimaIdJson.String(body, "access_token") is not { Length: > 0 and <= MaxChatPassLength } token
+            || token.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))
+            || TuvimaIdJson.String(body, "scope") is not { } scope
+            || !scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("rooms", StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        var life = TuvimaIdJson.Int(body, "expires_in") is { } seconds ? TimeSpan.FromSeconds(seconds) : ChatPassLife;
+        if (life <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        return new TuvimaIdChatPass(token, _clock.GetUtcNow() + (life > ChatPassLife ? ChatPassLife : life));
     }
 
     // ---- shared pieces ----------------------------------------------------------------------------------------------------------------
