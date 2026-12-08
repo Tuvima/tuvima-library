@@ -1,4 +1,4 @@
-using MediaEngine.Application.TuvimaId;
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;

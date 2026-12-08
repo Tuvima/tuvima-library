@@ -1,7 +1,15 @@
 using MediaEngine.Contracts.TuvimaId;
-using MediaEngine.Domain.Contracts;
 
-namespace MediaEngine.Application.TuvimaId;
+namespace MediaEngine.Application.Services;
+
+/// <summary>The plan names Tuvima ID can put in a plan proof (contract 6). <see cref="WatchChat"/> and <see cref="WatchPlus"/> are only recorded: nothing here acts on them yet (spec A5).</summary>
+public static class TuvimaIdPlanFeatures
+{
+    public const string SignIn = "sign_in";
+    public const string Connect = "connect";
+    public const string WatchChat = "watch_chat";
+    public const string WatchPlus = "watch_plus";
+}
 
 /// <summary>Where this server's plan stands as far as it can tell, never asking Tuvima ID (spec tuvima-id-sign-in, ID-WP5; contract section 10).</summary>
 public enum TuvimaIdPlanState
@@ -85,7 +93,7 @@ public sealed record TuvimaIdLapseNotice(bool NeedsLocalPassword, bool PlanLapsi
 
 /// <summary>
 /// The read side of the plan: everything comes from what the server already holds (the last good plan proof, its key list, the suspension), and
-/// reading never calls Tuvima ID. The plan is judged at the latest time this server has ever seen (kept in the data store), so a clock set back cannot revive an ended proof or undo a pause; a clock set ahead only brings a pause sooner (see <see cref="TuvimaIdPlanService"/>).
+/// reading never calls Tuvima ID. The plan is judged at the latest time this server has ever seen (kept in the data store), so a clock set back cannot revive an ended proof or undo a pause; a clock set ahead only brings a pause sooner (see <c>TuvimaIdPlanService</c>).
 /// </summary>
 public interface ITuvimaIdPlan
 {
