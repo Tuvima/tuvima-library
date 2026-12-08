@@ -75,6 +75,12 @@ internal static class NativeUiTestServices
             provider.GetService<MediaEngine.Web.Services.Playback.PlaybackSessionController>()
                 ?? new MediaEngine.Web.Services.Playback.PlaybackSessionController(null!, null!),
             provider.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()));
+        // Watch together chat: the strip offers it only when the Engine says the server can; the default stub says nothing, so nothing shows.
+        services.TryAddScoped<MediaEngine.Web.Services.WatchTogether.IWatchTogetherChatNoticeStore, MediaEngine.Web.Services.WatchTogether.SessionWatchTogetherChatNoticeStore>();
+        services.TryAddScoped(provider => new MediaEngine.Web.Services.WatchTogether.WatchTogetherChatState(
+            provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault(),
+            provider.GetRequiredService<MediaEngine.Web.Services.WatchTogether.WatchTogetherState>(),
+            provider.GetRequiredService<MediaEngine.Web.Services.WatchTogether.IWatchTogetherChatNoticeStore>()));
         // Live TV: Watch draws its menu entries from whether a source exists; by default the stub says the Engine cannot be reached, so nothing shows.
         services.TryAddScoped(provider => new MediaEngine.Web.Services.LiveTv.LiveTvAvailabilityState(
             provider.GetService<MediaEngine.Web.Services.Integration.IEngineApiClient>() ?? EngineApiClientStub.CreateDefault()));

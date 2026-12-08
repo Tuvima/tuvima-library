@@ -48,6 +48,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     private readonly ExternalIdentityTransactionService _transactions = new(TimeProvider.System);
     private readonly SpyTuvimaIdSignIn _signIn = new();
     private readonly SpyNameSync _names = new();
+    private readonly SpyPlan _plan = new();
     private readonly AccountExternalLoginService _externalLogins;
     private readonly RaceLogins _logins;
     private readonly InvitationDoor _door;
@@ -109,6 +110,82 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         Assert.Equal(ExternalIdentityTransactionPurposes.SignIn, start.Purpose);
         Assert.Null(start.AccountId);
         Assert.Null(start.SessionId);
+    }
+
+    [Fact]
+    public async Task Begin_ForASignIn_AsksForTheChatPass_OnlyWhenThePlanNamesWatchChat()
+    {
+        var request = new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016" };
+
+        _plan.Features = [TuvimaIdPlanFeatures.SignIn];
+        await InvokeAsync(TuvimaIdSignInRoutes.Begin, request);
+        Assert.False(_signIn.LastStart!.RequestChatPass);
+
+        _plan.Features = [TuvimaIdPlanFeatures.SignIn, TuvimaIdPlanFeatures.WatchChat];
+        await InvokeAsync(TuvimaIdSignInRoutes.Begin, request);
+        Assert.True(_signIn.LastStart!.RequestChatPass);
+    }
+
+    [Fact]
+    public async Task BeginLink_NeverAsksForTheChatPass_EvenWhenThePlanNamesWatchChat()
+    {
+        var world = await WorldAsync();
+        _plan.Features = [TuvimaIdPlanFeatures.SignIn, TuvimaIdPlanFeatures.WatchChat];
+        var mom = await _identity.CreateExternalSessionAsync(world.Mom.Id, "google", "laptop", "Laptop", "Dashboard", ingress: ClientIngress.HomeNetwork);
+
+        await InvokeAsync(TuvimaIdSignInRoutes.BeginLink, new BeginTuvimaIdSignInRequest { CallbackOrigin = "http://192.168.1.20:5016" }, UserFor(mom.Session));
+
+        Assert.False(_signIn.LastStart!.RequestChatPass);
+    }
+
+    [Fact]
+    public async Task Complete_HandsTheChatPassToTheDashboardInTheAnswer_AndKeepsItNowhereElse()
+    {
+        await WorldAsync();
+        var expiresAt = DateTimeOffset.UtcNow.AddHours(6);
+        _signIn.Completion = Verified("never-seen", mfa: false) with { ChatPass = new TuvimaIdChatPass("the-chat-pass-secret", expiresAt) };
+
+        var body = Body(await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest()));
+
+        Assert.Equal("the-chat-pass-secret", body.GetProperty("chat_pass").GetString());
+        Assert.Equal(expiresAt, body.GetProperty("chat_pass_expires_at").GetDateTimeOffset());
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, System.Text.Encoding.Latin1);
+            Assert.DoesNotContain("the-chat-pass-secret", reader.ReadToEnd(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Complete_WithNoChatPass_SaysNothingAboutOne()
+    {
+        await WorldAsync();
+        _signIn.Completion = Verified("never-seen", mfa: false);
+
+        var body = Body(await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest()));
+
+        Assert.False(body.TryGetProperty("chat_pass", out var pass) && pass.ValueKind == JsonValueKind.String);
+    }
+
+    [Fact]
+    public async Task Complete_WhenTheServiceBeganTheSignInAgainWithoutChat_SendsTheBrowserOnToTheNewOne()
+    {
+        _signIn.Completion = new TuvimaIdSignInCompletion(
+            TuvimaIdSignInCompleteOutcomes.RetryWithoutChat,
+            Retry: new BeginTuvimaIdSignInResponse
+            {
+                Outcome = TuvimaIdSignInBeginOutcomes.Started,
+                AuthorizationUrl = "https://id.test/connect/authorize?client_id=srv_1&request_uri=urn%3Atwo",
+                BrowserBinding = "second-binding",
+            });
+
+        var body = Body(await InvokeAsync(TuvimaIdSignInRoutes.Complete, CompleteRequest()));
+
+        Assert.Equal(TuvimaIdSignInCompleteOutcomes.RetryWithoutChat, body.GetProperty("outcome").GetString());
+        Assert.Equal("https://id.test/connect/authorize?client_id=srv_1&request_uri=urn%3Atwo", body.GetProperty("authorization_url").GetString());
+        Assert.Equal("second-binding", body.GetProperty("browser_binding").GetString());
+        Assert.False(body.TryGetProperty("transaction_ticket", out var ticket) && ticket.ValueKind == JsonValueKind.String);
     }
 
     [Fact]
@@ -1070,6 +1147,7 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
         builder.Services.AddSingleton<ISelfServiceAuthorizationService>(decisions);
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new RequestAuthorityResolver(_accounts, new ApplicationRepository(_database)));
         builder.Services.AddSingleton<ITuvimaIdSignInService>(_signIn);
+        builder.Services.AddSingleton<ITuvimaIdPlan>(_plan);
         builder.Services.AddSingleton<IExternalInvitationAcceptance>(_door);
         builder.Services.AddSingleton(new TuvimaIdProfileHints(_accounts, new ProfileRepository(_database)));
         builder.Services.AddSingleton<ITuvimaIdNameSync>(_names);
@@ -1384,6 +1462,23 @@ public sealed class TuvimaIdSignInEndpointTests : IDisposable
     }
 
     /// <summary>A hand-written Tuvima ID service: answers what the test says, and records what it was asked.</summary>
+    private sealed class SpyPlan : ITuvimaIdPlan
+    {
+        public IReadOnlyList<string> Features { get; set; } = [];
+
+        public Task<TuvimaIdPlanFacts> GetAsync(CancellationToken ct = default) =>
+            Task.FromResult(new TuvimaIdPlanFacts(TuvimaIdPlanState.Active, null, null, null, null, Features, new Dictionary<string, long>()));
+
+        public async Task<bool> IsFeatureAvailableAsync(string feature, CancellationToken ct = default) =>
+            (await GetAsync(ct).ConfigureAwait(false)).IsFeatureAvailable(feature);
+
+        public Task<TuvimaIdPlanResponse> GetStatusPlanAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task<TuvimaIdLapseNotice> GetLapseNoticeAsync(Guid accountId, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task MarkLapseNoticeShownAsync(Guid accountId, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+
     private sealed class SpyTuvimaIdSignIn : ITuvimaIdSignInService
     {
         public bool IsAvailable => true;

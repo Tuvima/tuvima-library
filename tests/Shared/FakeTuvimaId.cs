@@ -61,7 +61,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
 
     private sealed record PushedRequest(string ClientId, Dictionary<string, string> Form, bool Used);
 
-    private sealed record IssuedCode(string ClientId, string RedirectUri, string CodeChallenge, string Nonce, string Subject, string? Name, bool? EmailMatch, bool Mfa, string? InviteRef = null);
+    private sealed record IssuedCode(string ClientId, string RedirectUri, string CodeChallenge, string Nonce, string Subject, string? Name, bool? EmailMatch, bool Mfa, string? InviteRef = null, bool Rooms = false);
 
     /// <summary>One person's account on Tuvima ID, as the browser step sees it: their id, their verified email (null = none) and whether they sign in with two-step.</summary>
     public sealed record FakePerson(string PersonId, string? VerifiedEmail = null, bool Mfa = false);
@@ -147,6 +147,18 @@ public sealed class FakeTuvimaId : HttpMessageHandler
 
     /// <summary>While true, the browser step ends at the callback with <c>error=access_denied</c> (plan paused, person removed, and so on).</summary>
     public bool RefuseSignIn { get; set; }
+
+    /// <summary>While true, a pushed request whose scope holds <c>rooms</c> ends at the callback with <c>consent_required</c> (the person has not agreed to chat yet, contract 4.4); one without <c>rooms</c> is unaffected.</summary>
+    public bool RefuseRoomsConsent { get; set; }
+
+    /// <summary>The chat pass the fake last issued (what a real token response would hold), so a test can look for it in storage and logs.</summary>
+    public string? LastIssuedChatPass { get; private set; }
+
+    /// <summary>While true, a code exchange for a <c>rooms</c> request answers with the ID token and no chat pass (the plan or consent did not cover it).</summary>
+    public bool WithholdChatPass { get; set; }
+
+    /// <summary>While true, a code exchange for a <c>rooms</c> request answers with an access token whose scope does not name <c>rooms</c>.</summary>
+    public bool ChatPassWithoutRoomsScope { get; set; }
 
     /// <summary>While true, the code exchange is refused with <c>access_denied</c> (the checks run again there, contract 4.6).</summary>
     public bool RefuseCodeExchange { get; set; }
@@ -234,6 +246,12 @@ public sealed class FakeTuvimaId : HttpMessageHandler
             _pushed[query["request_uri"]] = pushed with { Used = true };
             var redirect = pushed.Form["redirect_uri"];
             var state = pushed.Form["state"];
+            var asksForRooms = pushed.Form.GetValueOrDefault("scope")?.Split(' ').Contains("rooms") == true;
+            if (asksForRooms && RefuseRoomsConsent)
+            {
+                return new Uri($"{redirect}?error=consent_required&state={Uri.EscapeDataString(state)}");
+            }
+
             if (RefuseSignIn || (_servers.TryGetValue(pushed.ClientId, out var server) && server.SuspendedReason is not null))
             {
                 return new Uri($"{redirect}?error=access_denied&state={Uri.EscapeDataString(state)}");
@@ -264,7 +282,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
 
             _codes[code] = new IssuedCode(
                 pushed.ClientId, redirect, pushed.Form["code_challenge"], pushed.Form["nonce"], subject,
-                _personNames.GetValueOrDefault(subject), emailMatch, person.Mfa, inviteRef);
+                _personNames.GetValueOrDefault(subject), emailMatch, person.Mfa, inviteRef, asksForRooms);
             return new Uri($"{redirect}?code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(state)}");
         }
     }
@@ -831,6 +849,20 @@ public sealed class FakeTuvimaId : HttpMessageHandler
         SignNextIdTokenAsDer = false;
         var idToken = $"{input}.{Base64Url.EncodeToString(signature)}";
         // A real Tuvima ID may send more; Library must keep none of it.
+        if (issued.Rooms && !WithholdChatPass)
+        {
+            // Contract 14.4: asking for rooms adds an access token with scope rooms, good for 6 hours: the chat pass.
+            LastIssuedChatPass = "chat-pass-" + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(24));
+            return Json(HttpStatusCode.OK, new
+            {
+                access_token = LastIssuedChatPass,
+                token_type = "Bearer",
+                expires_in = 21600,
+                scope = ChatPassWithoutRoomsScope ? "openid profile" : "openid profile rooms",
+                id_token = idToken,
+            });
+        }
+
         return Json(HttpStatusCode.OK, new { access_token = "user-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken });
     }
 
@@ -885,7 +917,7 @@ public sealed class FakeTuvimaId : HttpMessageHandler
 
     private static string? RefusalOf(Dictionary<string, string> form, FakeServer server)
     {
-        if (form.GetValueOrDefault("response_type") != "code" || form.GetValueOrDefault("scope") != "openid profile")
+        if (form.GetValueOrDefault("response_type") != "code" || form.GetValueOrDefault("scope") is not ("openid profile" or "openid profile rooms"))
         {
             return "invalid_request";
         }

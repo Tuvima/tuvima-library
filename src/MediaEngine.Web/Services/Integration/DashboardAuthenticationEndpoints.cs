@@ -451,6 +451,8 @@ public static class DashboardAuthenticationEndpoints
             await antiforgery.ValidateRequestAsync(context).ConfigureAwait(false);
             if (Guid.TryParse(context.User.FindFirstValue("tuvima:session_id"), out var sessionId))
             {
+                // The chat pass belongs to this session and is forgotten with it (spec watch-together-v4 D28), first, whatever the Engine answers.
+                context.RequestServices.GetService<DashboardChatPassStore>()?.Remove(sessionId);
                 await identity.RevokeSessionAsync(sessionId, context.RequestAborted).ConfigureAwait(false);
             }
 

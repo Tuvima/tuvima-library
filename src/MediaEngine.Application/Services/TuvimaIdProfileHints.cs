@@ -1,6 +1,6 @@
 using MediaEngine.Domain.Contracts;
 
-namespace MediaEngine.Application.TuvimaId;
+namespace MediaEngine.Application.Services;
 
 /// <summary>
 /// The profile name to show on Tuvima ID for a profile (spec tuvima-id-sign-in amendment A3; contract 4.1 <c>tuvima_profile_name</c>). The Engine, never the

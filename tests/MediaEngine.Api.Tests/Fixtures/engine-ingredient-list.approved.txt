@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1386 registrations
+# 1391 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -602,8 +602,12 @@ Singleton MediaEngine.Application.Services.IPersonPresenceReadService -> MediaEn
 Singleton MediaEngine.Application.Services.IPersonWorksReadService -> MediaEngine.Application.ReadServices.PersonWorksReadService
 Singleton MediaEngine.Application.Services.IProfileOverviewReadService -> MediaEngine.Application.ReadServices.ProfileOverviewReadService
 Singleton MediaEngine.Application.Services.IReviewQueueReadService -> MediaEngine.Application.ReadServices.ReviewQueueReadService
+Singleton MediaEngine.Application.Services.ITuvimaIdHouseholdLogin -> MediaEngine.Application.TuvimaId.TuvimaIdHouseholdLogin
+Singleton MediaEngine.Application.Services.ITuvimaIdPlan -> MediaEngine.Application.TuvimaId.TuvimaIdPlanService
+Singleton MediaEngine.Application.Services.ITuvimaSocialClient -> MediaEngine.Application.TuvimaId.TuvimaSocialClient
 Scoped    MediaEngine.Application.Services.IUniversalSearchReadService -> MediaEngine.Api.Services.ReadServices.UniversalSearchReadService
 Singleton MediaEngine.Application.Services.IWorkDetailReadService -> MediaEngine.Application.ReadServices.WorkDetailReadService
+Singleton MediaEngine.Application.Services.TuvimaIdProfileHints -> MediaEngine.Application.Services.TuvimaIdProfileHints
 Singleton MediaEngine.Application.Settings.ImportFolderApplier -> MediaEngine.Application.Settings.ImportFolderApplier
 Singleton MediaEngine.Application.Settings.LibraryKindListService -> MediaEngine.Application.Settings.LibraryKindListService
 Scoped    MediaEngine.Application.Settings.LibrarySettingsReadService -> MediaEngine.Application.Settings.LibrarySettingsReadService
@@ -647,7 +651,6 @@ Singleton MediaEngine.Application.TuvimaId.ITuvimaIdDiscovery -> MediaEngine.App
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdEmailInvitations -> MediaEngine.Application.TuvimaId.TuvimaIdEmailInvitations
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdLinkService -> MediaEngine.Application.TuvimaId.TuvimaIdLinkService
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdNameSync -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
-Singleton MediaEngine.Application.TuvimaId.ITuvimaIdPlan -> MediaEngine.Application.TuvimaId.TuvimaIdPlanService
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdReturnAddressService -> MediaEngine.Application.TuvimaId.TuvimaIdReturnAddressService
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdReturnAddressSource -> MediaEngine.Api.Security.TuvimaIdReturnAddressSource
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdServerClient -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
@@ -659,7 +662,6 @@ Singleton MediaEngine.Application.TuvimaId.TuvimaIdLinkOptions -> instance of Me
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdLocalLink -> MediaEngine.Application.TuvimaId.TuvimaIdLocalLink
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdNameSync -> MediaEngine.Application.TuvimaId.TuvimaIdNameSync
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdPlanProofKeySource -> MediaEngine.Application.TuvimaId.TuvimaIdPlanProofKeySource
-Singleton MediaEngine.Application.TuvimaId.TuvimaIdProfileHints -> MediaEngine.Application.TuvimaId.TuvimaIdProfileHints
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdRestoredKeyRotation -> factory in MediaEngine.Application.DependencyInjection.TuvimaIdServiceCollectionExtensions
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdServerClient -> MediaEngine.Application.TuvimaId.TuvimaIdServerClient
 Singleton MediaEngine.Application.TuvimaId.TuvimaIdSyncOptions -> instance of MediaEngine.Application.TuvimaId.TuvimaIdSyncOptions
@@ -713,6 +715,8 @@ Scoped    MediaEngine.Application.View.ViewUploadRequestService -> MediaEngine.A
 Scoped    MediaEngine.Application.WatchTogether.IWatchTogetherAccessService -> MediaEngine.Application.WatchTogether.WatchTogetherAccessService
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncementSettingsSource -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementSettingsSource
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncer -> factory in MediaEngine.Application.DependencyInjection.TuvimaWatchTogetherServiceCollectionExtensions
+Singleton MediaEngine.Application.WatchTogether.IWatchTogetherChatLifecycle -> factory in MediaEngine.Application.DependencyInjection.TuvimaWatchTogetherAreaServiceCollectionExtensions
+Scoped    MediaEngine.Application.WatchTogether.IWatchTogetherChatService -> MediaEngine.Application.WatchTogether.WatchTogetherChatService
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherPresence -> factory in MediaEngine.Api.DependencyInjection.TuvimaWatchTogetherServiceCollectionExtensions
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherPublisher -> factory in MediaEngine.Api.DependencyInjection.TuvimaWatchTogetherServiceCollectionExtensions
 Scoped    MediaEngine.Application.WatchTogether.IWatchTogetherService -> MediaEngine.Application.WatchTogether.WatchTogetherService
@@ -721,6 +725,7 @@ Scoped    MediaEngine.Application.WatchTogether.IWatchTogetherTitleAccess -> Med
 Singleton MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementReach -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementReach
 Singleton MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementService -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementService
 Singleton MediaEngine.Application.WatchTogether.WatchTogetherAnnouncer -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncer
+Singleton MediaEngine.Application.WatchTogether.WatchTogetherChatRooms -> MediaEngine.Application.WatchTogether.WatchTogetherChatRooms
 Singleton MediaEngine.Application.Webhooks.IWebhookDnsResolver -> MediaEngine.Application.Webhooks.WebhookDnsResolver
 Singleton MediaEngine.Application.Webhooks.IWebhookTransport -> MediaEngine.Application.Webhooks.WebhookTransport
 Singleton MediaEngine.Application.Webhooks.WebhookDestinationPolicy -> MediaEngine.Application.Webhooks.WebhookDestinationPolicy

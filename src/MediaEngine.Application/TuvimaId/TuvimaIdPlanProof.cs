@@ -5,15 +5,6 @@ using System.Text.Json;
 
 namespace MediaEngine.Application.TuvimaId;
 
-/// <summary>The plan names Tuvima ID can put in a plan proof (contract 6). <see cref="WatchChat"/> and <see cref="WatchPlus"/> are only recorded: nothing here acts on them yet (spec A5).</summary>
-public static class TuvimaIdPlanFeatures
-{
-    public const string SignIn = "sign_in";
-    public const string Connect = "connect";
-    public const string WatchChat = "watch_chat";
-    public const string WatchPlus = "watch_plus";
-}
-
 /// <summary>What the plan proof says the owner's plan is right now (contract 6).</summary>
 public enum TuvimaIdPlanStatus
 {

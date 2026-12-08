@@ -13,7 +13,7 @@ namespace MediaEngine.Api.Security;
 /// a person signs in locally, with their own password or passkey.
 /// </summary>
 /// <remarks>
-/// Decided, and nothing to build here yet (chat itself is not built; contract "Library side" note, points 5 and 6): a Watch Together chat seat belongs
+/// Decided (contract "Library side" note, points 5 and 6; Watch Together chat is built, spec watch-together-v4): a Watch Together chat seat belongs
 /// to the profile, not to the linked profile alone. Any profile that can watch the title may join, kids included under the parent-switch rules, each
 /// carrying its own name and the household's shared Tuvima ID (contract 14.3). <c>tuvima_profile_name</c> stays the linked profile's own name.
 /// </remarks>

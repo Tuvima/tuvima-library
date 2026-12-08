@@ -1,3 +1,4 @@
+using MediaEngine.Application.Services;
 using MediaEngine.Application.TuvimaId;
 
 namespace MediaEngine.Application.DependencyInjection;
@@ -18,6 +19,8 @@ public static class TuvimaIdServiceCollectionExtensions
         services.AddSingleton<ITuvimaIdDiscovery, TuvimaIdDiscovery>();
         services.AddSingleton<TuvimaIdServerClient>();
         services.AddSingleton<ITuvimaIdServerClient>(provider => provider.GetRequiredService<TuvimaIdServerClient>());
+        services.AddSingleton<ITuvimaSocialClient, TuvimaSocialClient>();
+        services.AddSingleton<ITuvimaIdHouseholdLogin, TuvimaIdHouseholdLogin>();
         services.AddSingleton<ITuvimaIdReturnAddressService, TuvimaIdReturnAddressService>();
         services.AddSingleton<ITuvimaIdSignInService, TuvimaIdSignInService>();
         services.AddSingleton<ITuvimaIdLinkService, TuvimaIdLinkService>();

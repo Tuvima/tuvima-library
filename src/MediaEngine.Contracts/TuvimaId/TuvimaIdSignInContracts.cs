@@ -201,6 +201,13 @@ public static class TuvimaIdSignInCompleteOutcomes
     /// whose verified email is not the one the invitation was sent to (contract 4.5 rule 3). Nothing was linked and the invitation was not used up.
     /// </summary>
     public const string InvitationEmailMismatch = "invitation_email_mismatch";
+
+    /// <summary>
+    /// Tuvima ID would not take the request for the chat pass (<c>rooms</c>) on this sign-in (<c>consent_required</c> or <c>access_denied</c>), so the Engine
+    /// started the same sign-in once more without <c>rooms</c>: ordinary sign-in never breaks over chat (spec watch-together-v4 D28). Send the browser to
+    /// <see cref="CompleteTuvimaIdSignInResponse.AuthorizationUrl"/> with the new <see cref="CompleteTuvimaIdSignInResponse.BrowserBinding"/>. It happens at most once per sign-in.
+    /// </summary>
+    public const string RetryWithoutChat = "retry_without_chat";
 }
 
 /// <summary>
@@ -254,6 +261,25 @@ public sealed class CompleteTuvimaIdSignInResponse
 
     [JsonPropertyName("message")]
     public string? Message { get; set; }
+
+    /// <summary>
+    /// The chat pass (contract 14.4): a bearer secret good for a few hours, only with <c>verified</c> and only when the sign-in asked for <c>rooms</c> and Tuvima
+    /// ID granted it. The Dashboard keeps it in memory for that browser session alone; it is never stored and never logged anywhere.
+    /// </summary>
+    [JsonPropertyName("chat_pass")]
+    public string? ChatPass { get; set; }
+
+    /// <summary>When <see cref="ChatPass"/> stops working. Only with a pass.</summary>
+    [JsonPropertyName("chat_pass_expires_at")]
+    public DateTimeOffset? ChatPassExpiresAt { get; set; }
+
+    /// <summary>With <c>retry_without_chat</c>: where to send the browser next. Holds nothing but the server's client id and a one-time request reference.</summary>
+    [JsonPropertyName("authorization_url")]
+    public string? AuthorizationUrl { get; set; }
+
+    /// <summary>With <c>retry_without_chat</c>: the secret for this browser only, as in <see cref="BeginTuvimaIdSignInResponse.BrowserBinding"/>.</summary>
+    [JsonPropertyName("browser_binding")]
+    public string? BrowserBinding { get; set; }
 }
 
 /// <summary>What <see cref="TuvimaIdInvitationResult.Outcome"/> can be (spec tuvima-id-sign-in amendments A7 and A15, contract 7.2).</summary>
@@ -322,4 +348,30 @@ public sealed class TuvimaIdSignInAvailability
     /// <summary>One of <see cref="TuvimaIdAvailabilityNotices"/>, or null when there is nothing to say. Only with <c>available: true</c>.</summary>
     [JsonPropertyName("notice")]
     public string? Notice { get; set; }
+}
+
+/// <summary>
+/// What the Dashboard's own <c>GET /api/chat/pass</c> answers to the signed-in browser (spec watch-together-v4 D28, contract 14.4): the chat pass from this
+/// browser session's Tuvima ID sign-in. The pass is a bearer secret: same-origin, <c>Cache-Control: no-store</c>, never in an address or a log. 204 when there is none.
+/// </summary>
+public sealed class ChatPassResponse
+{
+    [JsonPropertyName("pass")]
+    public string Pass { get; set; } = string.Empty;
+
+    [JsonPropertyName("expiresAt")]
+    public DateTimeOffset ExpiresAt { get; set; }
+}
+
+/// <summary>
+/// What <c>GET /api/chat/pass/status</c> answers: whether this browser session holds a chat pass, and whether it could be offered "Sign in with Tuvima ID to chat"
+/// (signed in with a Library sign-in, no pass yet, Tuvima ID available). It carries no pass and nothing about the person.
+/// </summary>
+public sealed class ChatPassStatusResponse
+{
+    [JsonPropertyName("hasPass")]
+    public bool HasPass { get; set; }
+
+    [JsonPropertyName("canOffer")]
+    public bool CanOffer { get; set; }
 }

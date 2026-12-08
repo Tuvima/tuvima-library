@@ -74,6 +74,10 @@ internal class EngineApiClientStub : DispatchProxy
         _handlers[nameof(IEngineApiClient.GetWatchTogetherAnnouncementSettingsAsync)] =
             _ => Task.FromResult(MediaEngine.Web.Services.WatchTogether.WatchTogetherOutcome<MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementSettingsDto>.Down());
 
+        // Most tests do not care about chat: the Engine says nothing about it, so the strip offers none.
+        _handlers[nameof(IEngineApiClient.GetWatchTogetherChatStatusAsync)] =
+            _ => Task.FromResult(MediaEngine.Web.Services.WatchTogether.WatchTogetherOutcome<MediaEngine.Contracts.WatchTogether.WatchTogetherChatStatusDto>.Down());
+
         // Most tests do not care about the editor's Series block: an item with no Series support shows nothing.
         _handlers[nameof(IEngineApiClient.GetSeriesPlacementAsync)] =
             _ => Task.FromResult<SeriesPlacementDto?>(new SeriesPlacementDto { SupportsSeries = false });

@@ -32,7 +32,7 @@ public interface IWatchTogetherAccessService
 {
     /// <summary>
     /// May this signed-in person start or join a session about <paramref name="assetId"/>? Requires a signed-in person with a profile, access to the title, and for a
-    /// Kid's profile a parent's yes. A request clearly from outside the home also needs away access on and a person with a password or passkey.
+    /// Kid's profile a parent's yes. A request clearly from outside the home also needs away access on and a person with a password, a passkey or a Tuvima ID.
     /// </summary>
     ValueTask<WatchTogetherAccessDecision> EvaluateMemberAsync(
         RequestAuthority authority, Guid assetId, bool requestIsOutside, CancellationToken ct = default);

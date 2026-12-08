@@ -274,7 +274,7 @@ public sealed record WatchTogetherInviteeDto
     /// <summary>This person has the Library open or an app connected right now.</summary>
     [JsonPropertyName("isOnline")] public bool IsOnline { get; init; }
 
-    /// <summary>True when the person could join from away (they have a password or passkey and the Library allows away access).</summary>
+    /// <summary>True when the person could join from away (they have a password, a passkey or a Tuvima ID and the Library allows away access).</summary>
     [JsonPropertyName("awayReady")] public bool AwayReady { get; init; }
 }
 
