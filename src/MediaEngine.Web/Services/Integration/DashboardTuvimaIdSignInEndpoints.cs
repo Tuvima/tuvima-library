@@ -64,17 +64,11 @@ internal static class DashboardTuvimaIdSignInEndpoints
                     : StatusCodes.Status400BadRequest);
             }
 
-            context.Response.Cookies.Append(BindingCookie, binding, new CookieOptions
-            {
-                HttpOnly = true,
-                IsEssential = true,
-                SameSite = SameSiteMode.Lax,
-                Secure = context.Request.IsHttps,
-                Path = "/auth/tuvima",
-                MaxAge = TimeSpan.FromMinutes(10),
-            });
+            AppendBindingCookie(context, binding);
             return Results.Redirect(url);
         }).AllowAnonymous();
+
+        app.MapDashboardChatPassEndpoints();
 
         app.MapGet(TuvimaIdSignInRoutes.CallbackPath, async Task<IResult> (HttpContext context, DashboardIdentityClient identity) =>
         {
@@ -96,6 +90,13 @@ internal static class DashboardTuvimaIdSignInEndpoints
             if (completed is null)
             {
                 return Failure("Library could not reach its Engine just now. Try again in a moment.", StatusCodes.Status503ServiceUnavailable);
+            }
+
+            if (completed is { Outcome: TuvimaIdSignInCompleteOutcomes.RetryWithoutChat, AuthorizationUrl: { } retryUrl, BrowserBinding: { } retryBinding })
+            {
+                // Tuvima ID would not take the chat request, so the Engine began the same sign-in again without it (once): on to that one, with its own binding.
+                AppendBindingCookie(context, retryBinding);
+                return Results.Redirect(retryUrl);
             }
 
             if (completed is not { Outcome: TuvimaIdSignInCompleteOutcomes.Verified, TransactionTicket: { } ticket })
@@ -125,9 +126,13 @@ internal static class DashboardTuvimaIdSignInEndpoints
                     OriginalClientIngress = context.ClientIngress(),
                     OriginalClientIsHttps = context.Request.IsHttps,
                 }, context.RequestAborted).ConfigureAwait(false);
-                return invited.Session is not { } accepted
-                    ? Failure(invited.RefusalMessage ?? "That invitation could not be used with Tuvima ID. Use the invitation with a password instead.", StatusCodes.Status403Forbidden)
-                    : await DashboardAuthenticationEndpoints.FinishSignInAsync(context, accepted, returnUrl).ConfigureAwait(false);
+                if (invited.Session is not { } accepted)
+                {
+                    return Failure(invited.RefusalMessage ?? "That invitation could not be used with Tuvima ID. Use the invitation with a password instead.", StatusCodes.Status403Forbidden);
+                }
+
+                KeepChatPass(context, completed, accepted.SessionId);
+                return await DashboardAuthenticationEndpoints.FinishSignInAsync(context, accepted, returnUrl).ConfigureAwait(false);
             }
 
             if (completed.Person != TuvimaIdPersonStates.Known)
@@ -146,12 +151,39 @@ internal static class DashboardTuvimaIdSignInEndpoints
                 OriginalClientIngress = context.ClientIngress(),
                 OriginalClientIsHttps = context.Request.IsHttps,
             }, context.RequestAborted).ConfigureAwait(false);
-            return attempt.Session is not { } issued
-                ? Failure(attempt.RefusalMessage ?? "Tuvima ID could not sign you in here. Use your Library sign-in.", StatusCodes.Status403Forbidden)
-                : await DashboardAuthenticationEndpoints.FinishSignInAsync(context, issued, returnUrl).ConfigureAwait(false);
+            if (attempt.Session is not { } issued)
+            {
+                return Failure(attempt.RefusalMessage ?? "Tuvima ID could not sign you in here. Use your Library sign-in.", StatusCodes.Status403Forbidden);
+            }
+
+            KeepChatPass(context, completed, issued.SessionId);
+            return await DashboardAuthenticationEndpoints.FinishSignInAsync(context, issued, returnUrl).ConfigureAwait(false);
         }).AllowAnonymous();
 
         return app;
+    }
+
+    private static void AppendBindingCookie(HttpContext context, string binding) =>
+        context.Response.Cookies.Append(BindingCookie, binding, new CookieOptions
+        {
+            HttpOnly = true,
+            IsEssential = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = context.Request.IsHttps,
+            Path = "/auth/tuvima",
+            MaxAge = TimeSpan.FromMinutes(10),
+        });
+
+    /// <summary>
+    /// Keeps the chat pass this sign-in brought (spec watch-together-v4 D28) in memory for the session that was just opened, and nowhere else. It is only
+    /// read back by <c>GET /api/chat/pass</c> for that session, and forgotten at sign-out or when it ends. It is never logged and never put in an address.
+    /// </summary>
+    private static void KeepChatPass(HttpContext context, CompleteTuvimaIdSignInResponse completed, Guid sessionId)
+    {
+        if (!string.IsNullOrWhiteSpace(completed.ChatPass) && completed.ChatPassExpiresAt is { } expiresAt)
+        {
+            context.RequestServices.GetRequiredService<DashboardChatPassStore>().Put(sessionId, completed.ChatPass, expiresAt);
+        }
     }
 
     private static IResult Failure(string message, int status) =>

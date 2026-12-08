@@ -4,7 +4,7 @@ using MediaEngine.Domain.Authorization;
 namespace MediaEngine.Application.WatchTogether;
 
 /// <summary>Why a call was refused, with the HTTP status the endpoint answers and a plain sentence the app may show.</summary>
-public sealed record WatchTogetherFailure(string Code, string Message, int Status);
+public sealed record WatchTogetherFailure(string Code, string Message, int Status, int? RetryAfterSeconds = null);
 
 public readonly record struct WatchTogetherCall<T>(T? Value, WatchTogetherFailure? Failure = null)
 {

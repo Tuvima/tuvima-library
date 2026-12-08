@@ -46,7 +46,7 @@ public sealed class WatchTogetherPermissionTests : IDisposable
         _profiles = new ProfileRepository(_database);
         _settings = new WatchTogetherSettingsRepository(_database);
         _sessions = new WatchTogetherSessionService(_publisher, new WatchTogetherClock(Now), MediaEngine.Application.WatchTogether.NullWatchTogetherAnnouncer.Instance);
-        _access = new WatchTogetherAccessService(_titles, _settings, _accounts, _profiles, _outside, new NoOnePresent());
+        _access = new WatchTogetherAccessService(_titles, _settings, _accounts, _profiles, _outside, new NoOnePresent(), new NoTuvimaId());
         _announcementSettings = new WatchTogetherAnnouncementSettingsSource(new NotificationRepository(_database), TimeProvider.System, NullLogger<WatchTogetherAnnouncementSettingsSource>.Instance);
         _service = new WatchTogetherService(_sessions, _access, _settings, _profiles, _announcementSettings);
     }
@@ -585,6 +585,11 @@ public sealed class WatchTogetherPermissionTests : IDisposable
         public bool On { get; set; }
 
         public bool IsOutsideAccessOn() => On;
+    }
+
+    private sealed class NoTuvimaId : MediaEngine.Application.TuvimaId.ITuvimaIdHouseholdLogin
+    {
+        public Task<AccountExternalLogin?> FindForProfileAsync(Guid profileId, CancellationToken ct = default) => Task.FromResult<AccountExternalLogin?>(null);
     }
 
     private sealed class NoOnePresent : IWatchTogetherPresence

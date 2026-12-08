@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 442 logger names
+# 445 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -276,6 +276,7 @@ Other	MediaEngine.Application.TuvimaId.TuvimaIdReturnAddressService
 Other	MediaEngine.Application.TuvimaId.TuvimaIdServerClient
 Other	MediaEngine.Application.TuvimaId.TuvimaIdSyncHostedService
 Other	MediaEngine.Application.TuvimaId.TuvimaIdSyncService
+Other	MediaEngine.Application.TuvimaId.TuvimaSocialClient
 Other	MediaEngine.Application.Unmatched.UnmatchedAssetService
 Other	MediaEngine.Application.Unmatched.UnmatchedRetryHostedService
 Other	MediaEngine.Application.Upkeep.AssetExportService
@@ -359,6 +360,8 @@ Playback	MediaEngine.Application.Playback.ScrubPreviewSettingsService
 Playback	MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementService
 Playback	MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementSettingsSource
 Playback	MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementWorker
+Playback	MediaEngine.Application.WatchTogether.WatchTogetherChatPublisher
+Playback	MediaEngine.Application.WatchTogether.WatchTogetherChatRooms
 Playback	MediaEngine.Application.WatchTogether.WatchTogetherSweepWorker
 Providers	MediaEngine.Api.Services.Plugins.Sources.LiveMetadataProviders
 Providers	MediaEngine.Api.Services.UniverseEnrichmentService

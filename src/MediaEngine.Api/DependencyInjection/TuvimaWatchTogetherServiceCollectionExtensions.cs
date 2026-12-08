@@ -18,7 +18,11 @@ public static class TuvimaWatchTogetherServiceCollectionExtensions
 
         // One object is both the publisher the rooms call and the presence list the invite window reads; it needs the live channel's hub and registry.
         services.AddSingleton<WatchTogetherLiveChannel>();
-        services.AddSingleton<IWatchTogetherPublisher>(provider => provider.GetRequiredService<WatchTogetherLiveChannel>());
+        // The rooms publish through the chat-aware publisher: it passes everything to the live channel and also closes a session's chat room when it ends and removes a seat when a profile leaves.
+        services.AddSingleton<IWatchTogetherPublisher>(provider => new WatchTogetherChatPublisher(
+            provider.GetRequiredService<WatchTogetherLiveChannel>(),
+            provider.GetRequiredService<IWatchTogetherChatLifecycle>(),
+            provider.GetRequiredService<ILogger<WatchTogetherChatPublisher>>()));
         services.AddSingleton<IWatchTogetherPresence>(provider => provider.GetRequiredService<WatchTogetherLiveChannel>());
         services.AddTuvimaWatchTogetherArea();
         services.AddHostedService<WatchTogetherSweepWorker>();

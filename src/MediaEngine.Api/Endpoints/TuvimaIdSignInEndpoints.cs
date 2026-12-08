@@ -32,10 +32,12 @@ internal static class TuvimaIdSignInEndpoints
         group.MapPost("/begin", async (
                 BeginTuvimaIdSignInRequest request,
                 [FromServices] ITuvimaIdSignInService signIn,
+                [FromServices] ITuvimaIdPlan plan,
                 CancellationToken ct) =>
                 Results.Ok(await signIn.BeginAsync(
                     new TuvimaIdSignInStart(
-                        ExternalIdentityTransactionPurposes.SignIn, request.CallbackOrigin, request.ReturnPath, request.ProfileName, null, null),
+                        ExternalIdentityTransactionPurposes.SignIn, request.CallbackOrigin, request.ReturnPath, request.ProfileName, null, null,
+                        RequestChatPass: await ChatPassAllowedAsync(plan, ct).ConfigureAwait(false)),
                     ct).ConfigureAwait(false)))
             .WithName("BeginTuvimaIdSignIn")
             .WithSummary("Starts a Tuvima ID sign-in: pushes the signed request and returns the address to send the browser to.")
@@ -82,6 +84,7 @@ internal static class TuvimaIdSignInEndpoints
                 [FromServices] IExternalInvitationAcceptance invitations,
                 [FromServices] TuvimaIdProfileHints hints,
                 [FromServices] ITuvimaIdSignInService signIn,
+                [FromServices] ITuvimaIdPlan plan,
                 [FromServices] IConfigurationLoader configuration,
                 CancellationToken ct) =>
             {
@@ -105,7 +108,8 @@ internal static class TuvimaIdSignInEndpoints
                 var name = await hints.NameForAccountAsync(target.AccountId, ct).ConfigureAwait(false);
                 return Results.Ok(await signIn.BeginAsync(
                     new TuvimaIdSignInStart(
-                        ExternalIdentityTransactionPurposes.Invitation, request.CallbackOrigin, request.ReturnPath, name, null, null, code, request.InviteRef),
+                        ExternalIdentityTransactionPurposes.Invitation, request.CallbackOrigin, request.ReturnPath, name, null, null, code, request.InviteRef,
+                        RequestChatPass: await ChatPassAllowedAsync(plan, ct).ConfigureAwait(false)),
                     ct).ConfigureAwait(false));
             })
             .WithName("BeginTuvimaIdInvitation")
@@ -125,6 +129,18 @@ internal static class TuvimaIdSignInEndpoints
                 CancellationToken ct) =>
             {
                 var completion = await signIn.CompleteAsync(request.State, request.Code, request.Error, request.BrowserBinding, ct).ConfigureAwait(false);
+                if (completion is { Outcome: TuvimaIdSignInCompleteOutcomes.RetryWithoutChat, Retry: { } retry })
+                {
+                    // Tuvima ID would not take `rooms`: the same sign-in was begun again without it, so the browser is sent on to that one.
+                    return Results.Ok(new CompleteTuvimaIdSignInResponse
+                    {
+                        Outcome = TuvimaIdSignInCompleteOutcomes.RetryWithoutChat,
+                        AuthorizationUrl = retry.AuthorizationUrl,
+                        BrowserBinding = retry.BrowserBinding,
+                        ExpiresAt = retry.ExpiresAt,
+                    });
+                }
+
                 if (completion.Verified is not { } verified)
                 {
                     return Results.Ok(new CompleteTuvimaIdSignInResponse { Outcome = completion.Outcome, Message = completion.Message });
@@ -163,6 +179,9 @@ internal static class TuvimaIdSignInEndpoints
                         Person = person,
                         Mfa = verified.Mfa,
                         ReturnPath = verified.ReturnPath,
+                        // The chat pass goes to the Dashboard in this one answer and nowhere else: it is not stored here and never logged.
+                        ChatPass = completion.ChatPass?.Pass,
+                        ChatPassExpiresAt = completion.ChatPass?.ExpiresAt,
                     });
                 }
                 catch (ArgumentException)
@@ -283,4 +302,8 @@ internal static class TuvimaIdSignInEndpoints
 
         return routes;
     }
+
+    /// <summary>Whether a sign-in should ask for the chat pass: the plan this server last proved names <c>watch_chat</c> (contract 14.4). Reads what the server already holds.</summary>
+    private static Task<bool> ChatPassAllowedAsync(ITuvimaIdPlan plan, CancellationToken ct) =>
+        plan.IsFeatureAvailableAsync(TuvimaIdPlanFeatures.WatchChat, ct);
 }
