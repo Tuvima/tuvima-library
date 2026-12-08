@@ -43,11 +43,11 @@ public sealed class WatchTogetherAccessService(
 
         if (requestIsOutside
             && (!outsideAccess.IsOutsideAccessOn()
-                || !await accounts.IsUserSecuredAsync(authority.AccountId!.Value, ct).ConfigureAwait(false)))
+                || !await IsAwayReadyAsync(authority.AccountId!.Value, profileId, ct).ConfigureAwait(false)))
         {
             return WatchTogetherAccessDecision.No(
                 WatchTogetherRefusals.NotSetUpForAway,
-                "Not set up for away. Away access has to be on, and the person needs a password or passkey.");
+                "Not set up for away. Away access has to be on, and the person needs a password, a passkey or a Tuvima ID.");
         }
 
         return WatchTogetherAccessDecision.Yes;

@@ -4,6 +4,7 @@
 @implements IDisposable
 @inject WatchTogetherState Together
 @inject WatchTogetherLauncher Launcher
+@inject WatchTogetherChatState Chat
 @inject IStringLocalizer<SharedStrings> L
 
 @* The small "who is here" strip (watch-together spec section 4; mock-up 4 and 5). A "Together" badge, everyone in the room as a small round picture,
@@ -28,6 +29,17 @@
                     </li>
                 }
             </ul>
+            @if (Chat.CanChat)
+            {
+                <AppButton ButtonStyle="@(Chat.PanelOpen ? AppButtonStyle.Filled : AppButtonStyle.Outlined)" Size="AppControlSize.Compact" OnClick="ToggleChat" aria-expanded="@(Chat.PanelOpen ? "true" : "false")" data-watch-together-chat-toggle>
+                    @WatchTogetherChatWording.ChatLabel
+                    @if (Chat.Unread)
+                    {
+                        <span class="watch-together-strip__unread" data-watch-together-chat-unread aria-hidden="true"></span>
+                        <span class="sr-only">@WatchTogetherChatWording.UnreadLabel</span>
+                    }
+                </AppButton>
+            }
             <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="InviteAsync" data-watch-together-invite>@L["WatchTogetherStrip_Invite"]</AppButton>
             <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="LeaveAsync" data-watch-together-leave>@L["WatchTogetherStrip_Leave"]</AppButton>
         </div>
@@ -52,6 +64,7 @@
                 </span>
             }
         </div>
+        <WatchTogetherChatPanel Sheet="@BelowHeader" />
     </aside>
 }
 
@@ -59,7 +72,11 @@
     /// <summary>True on a phone, where the header takes the top row and the strip starts under it.</summary>
     [Parameter] public bool BelowHeader { get; set; }
 
-    protected override void OnInitialized() => Together.Changed += HandleChanged;
+    protected override void OnInitialized()
+    {
+        Together.Changed += HandleChanged;
+        Chat.Changed += HandleChanged;
+    }
 
     private void HandleChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -80,5 +97,11 @@
 
     private void DismissNotice() => Together.ClearNotice();
 
-    public void Dispose() => Together.Changed -= HandleChanged;
+    private void ToggleChat() => Chat.TogglePanel();
+
+    public void Dispose()
+    {
+        Together.Changed -= HandleChanged;
+        Chat.Changed -= HandleChanged;
+    }
 }

@@ -1,0 +1,167 @@
+/* The chat panel under the Watch Together strip: a card on a computer or tablet, a bottom sheet on a phone. Colours come from the shared tokens only. */
+.wtc {
+    display: grid;
+    gap: 8px;
+    width: min(360px, calc(100vw - 32px));
+    max-height: min(70dvh, 560px);
+    overflow: hidden auto;
+    padding: 12px;
+    border: 1px solid var(--playback-hairline);
+    border-radius: 3px;
+    background: var(--playback-surface);
+    color: var(--playback-text);
+    font-size: var(--tl-type-caption-size);
+}
+
+.wtc--closed {
+    display: none;
+}
+
+/* A phone: the panel is a bottom sheet over the picture. */
+.wtc--sheet {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 4;
+    width: auto;
+    max-height: 70dvh;
+    border-radius: 3px 3px 0 0;
+    padding-bottom: max(12px, var(--tl-safe-area-bottom));
+}
+
+.wtc__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wtc__heading {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--tl-type-body-size);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wtc__count {
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: var(--tl-accent-primary-soft);
+}
+
+.wtc__card,
+.wtc__menu {
+    display: grid;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--playback-hairline);
+    border-radius: 3px;
+    background: var(--tl-bg-surface-raised);
+}
+
+.wtc__card-title,
+.wtc__menu-title {
+    margin: 0;
+    font-size: var(--tl-type-body-size);
+}
+
+.wtc__points {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-left: 18px;
+}
+
+.wtc__offer,
+.wtc__body,
+.wtc__status {
+    margin: 0;
+    color: var(--tl-text-secondary);
+}
+
+.wtc__actions,
+.wtc__reactions,
+.wtc__reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wtc__note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: 3px;
+    background: var(--tl-bg-surface-raised);
+    color: var(--playback-text);
+}
+
+.wtc__room {
+    display: grid;
+    gap: 8px;
+}
+
+.wtc__room--hidden {
+    display: none;
+}
+
+.wtc__list {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-height: 120px;
+    max-height: 240px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.wtc__typing {
+    min-height: 1.2em;
+    margin: 0;
+    color: var(--tl-text-secondary);
+}
+
+.wtc__composer {
+    display: flex;
+    gap: 6px;
+}
+
+.wtc__people {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wtc__person {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wtc__person-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The text boxes are made by the browser's chat client inside these mounts. */
+.wtc__input-mount {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.wtc__note-mount--hidden {
+    display: none;
+}

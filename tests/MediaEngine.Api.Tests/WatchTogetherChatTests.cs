@@ -630,6 +630,46 @@ public sealed class WatchTogetherChatTests : IDisposable
         Assert.False(invitees["Tuvima friend"]);
     }
 
+    [Fact]
+    public async Task APersonJoiningFromAway_IsLetInByATuvimaId_ExactlyWhenAwayReadySaysSo()
+    {
+        var host = await NewPersonAsync("Host");
+        var tuvima = await NewPersonAsync("Tuvima friend");
+        var secured = await NewPersonAsync("Secured", password: true);
+        var homeOnly = await NewPersonAsync("Home only");
+        foreach (var person in new[] { host, tuvima, secured, homeOnly })
+        {
+            _titles.Allow(person.Profile.Id, Film);
+        }
+
+        await LinkTuvimaIdAsync(tuvima, subject: "friend-id");
+        var access = new WatchTogetherAccessService(_titles, _settings, _accounts, _profiles, new SwitchOutsideAccess { On = true }, new NoOnePresent(), _household);
+        var ready = await InviteesAwayAsync(host, awayOn: true);
+
+        foreach (var person in new[] { tuvima, secured, homeOnly })
+        {
+            var decision = await access.EvaluateMemberAsync(await AuthorityAsync(person), Film, requestIsOutside: true);
+            Assert.Equal(ready[person.Profile.DisplayName], decision.Allowed);
+        }
+
+        var refused = await access.EvaluateMemberAsync(await AuthorityAsync(homeOnly), Film, requestIsOutside: true);
+        Assert.Equal(WatchTogetherRefusals.NotSetUpForAway, refused.Reason);
+    }
+
+    [Fact]
+    public async Task ATuvimaIdDoesNotLetAPersonInFromAway_WhileAwayAccessIsOff()
+    {
+        var tuvima = await NewPersonAsync("Tuvima friend");
+        _titles.Allow(tuvima.Profile.Id, Film);
+        await LinkTuvimaIdAsync(tuvima, subject: "friend-id");
+        var access = new WatchTogetherAccessService(_titles, _settings, _accounts, _profiles, new SwitchOutsideAccess { On = false }, new NoOnePresent(), _household);
+
+        var decision = await access.EvaluateMemberAsync(await AuthorityAsync(tuvima), Film, requestIsOutside: true);
+
+        Assert.False(decision.Allowed);
+        Assert.Equal(WatchTogetherRefusals.NotSetUpForAway, decision.Reason);
+    }
+
     // ---- the actions over HTTP ----------------------------------------------------------------------------------------
 
     [Fact]
