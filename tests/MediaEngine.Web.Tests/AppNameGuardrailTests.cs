@@ -123,6 +123,15 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "stored with Tuvima. Tuvima can't read it", "The company, which cannot read or reset a sealed cloud backup (Tuvima Cloud backup spec D2, D3): the plain no-recovery wording."),
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima can't reset it", "The company, which cannot read or reset a sealed cloud backup (Tuvima Cloud backup spec D2, D3): the plain no-recovery wording."),
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Chat is part of Tuvima.", "The company's subscription: the one quiet line on the Watch together Chat card, worded by Locked spec watch-together-v2 D16."),
+        new("src/MediaEngine.Api/Endpoints/WatchTogetherChatEndpoints.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app); these are the Engine's action summaries for developers."),
+        new("src/MediaEngine.Application/TuvimaId/TuvimaSocialClient.cs", "Tuvima Social", "Tuvima Social is the company's separate chat service (its own product, not this app); these are log lines naming it (contract section 14)."),
+        new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatRooms.cs", "Tuvima Social", "Tuvima Social is the company's separate chat service (its own product, not this app); these are log lines naming it (contract section 14)."),
+        new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatService.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
+        new("src/MediaEngine.Application/WatchTogether/WatchTogetherAccessService.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
+        new("src/MediaEngine.Web/Services/WatchTogether/WatchTogetherChatWording.cs", "through Tuvima", "Tuvima is the company that runs chat for self-hosted apps: the first-use card and its one line are fixed by Locked specs watch-together-v3 D15 and v4 D28."),
+        new("src/MediaEngine.Web/Services/WatchTogether/WatchTogetherChatWording.cs", "Tuvima can read it", "Tuvima is the company that runs chat: the first-use card must say who can read it (watch-together-v3 D15)."),
+        new("src/MediaEngine.Web/Services/WatchTogether/WatchTogetherChatWording.cs", "Tuvima staff", "Tuvima is the company whose staff receive reports (watch-together-v3 D15)."),
+        new("src/MediaEngine.Web/Services/WatchTogether/WatchTogetherChatWording.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
     ];
 
     [Fact]

@@ -83,3 +83,13 @@
     color: var(--playback-text);
     font-size: var(--tl-type-caption-size);
 }
+
+/* A quiet dot on the Chat button while messages wait in the closed panel. */
+.watch-together-strip__unread {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--playback-accent);
+}
