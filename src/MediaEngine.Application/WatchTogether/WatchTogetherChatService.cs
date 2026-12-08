@@ -1,4 +1,4 @@
-using MediaEngine.Application.TuvimaId;
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.WatchTogether;
 using MediaEngine.Domain.Authorization;
 
@@ -121,7 +121,7 @@ public sealed class WatchTogetherChatService(
             Address = address.AbsoluteUri,
             Heading = heading.Value,
             Seat = seat,
-            ExpiresAtUtc = clock.GetUtcNow() + TuvimaSocialClient.TicketLifetime,
+            ExpiresAtUtc = clock.GetUtcNow() + TuvimaSocialTickets.Lifetime,
             Caps = Caps,
         });
     }

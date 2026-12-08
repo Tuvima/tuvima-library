@@ -587,7 +587,7 @@ public sealed class WatchTogetherPermissionTests : IDisposable
         public bool IsOutsideAccessOn() => On;
     }
 
-    private sealed class NoTuvimaId : MediaEngine.Application.TuvimaId.ITuvimaIdHouseholdLogin
+    private sealed class NoTuvimaId : MediaEngine.Application.Services.ITuvimaIdHouseholdLogin
     {
         public Task<AccountExternalLogin?> FindForProfileAsync(Guid profileId, CancellationToken ct = default) => Task.FromResult<AccountExternalLogin?>(null);
     }

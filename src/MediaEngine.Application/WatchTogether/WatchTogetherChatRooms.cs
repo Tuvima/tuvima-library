@@ -1,5 +1,7 @@
+using System.Buffers.Text;
 using System.Collections.Concurrent;
-using MediaEngine.Application.TuvimaId;
+using System.Security.Cryptography;
+using MediaEngine.Application.Services;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Application.WatchTogether;
@@ -148,7 +150,7 @@ public sealed class WatchTogetherChatRooms(ITuvimaSocialClient social, TimeProvi
 
             if (!state.Seats.TryGetValue(profileId, out var seat))
             {
-                seat = TuvimaIdJose.NewRandomId();
+                seat = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
                 state.Seats[profileId] = seat;
             }
 
