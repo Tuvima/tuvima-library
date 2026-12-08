@@ -1,0 +1,49 @@
+/* The rows and text boxes of Watch Together chat that the browser's chat client draws (plain text only, wwwroot/js/watch-together-chat.js); the panel is Components/Player/WatchTogetherChatPanel.razor. Tokens only. */
+.wtc__list .wtc-msg {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--playback-control-target);
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: var(--tl-bg-surface-raised);
+}
+
+.wtc__list .wtc-msg--own {
+    background: var(--tl-accent-primary-soft);
+}
+
+.wtc__list .wtc-msg[hidden] {
+    display: none;
+}
+
+.wtc__list .wtc-msg__name {
+    flex: none;
+    font-weight: var(--tl-type-label-weight, 600);
+}
+
+.wtc__list .wtc-msg__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.wtc__list .wtc-msg__more {
+    flex: none;
+    min-width: var(--playback-control-target);
+    min-height: var(--playback-control-target);
+    border: 0;
+    background: transparent;
+    color: var(--tl-text-secondary);
+    cursor: pointer;
+}
+
+.wtc__list .wtc-note {
+    padding: 2px 6px;
+    color: var(--tl-text-secondary);
+}
+
+.wtc__note-mount .wtc__note-box {
+    width: 100%;
+}

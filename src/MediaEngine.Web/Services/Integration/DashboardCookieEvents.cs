@@ -31,6 +31,11 @@ public sealed class DashboardCookieEvents(
             // Throttling, timeouts and Engine restarts must not permanently log the user out.
             if (validation.Invalid)
             {
+                if (context.Principal is { } ended && DashboardChatPassEndpoints.SessionOf(ended) is { } endedSession)
+                {
+                    context.HttpContext.RequestServices.GetService<DashboardChatPassStore>()?.Remove(endedSession);
+                }
+
                 await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).ConfigureAwait(false);
             }
             return;

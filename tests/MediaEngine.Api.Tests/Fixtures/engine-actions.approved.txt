@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1195 actions
+# 1200 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -241,6 +241,7 @@ GET	/api/v1/watch-together/estimate	policy authenticated_user	-
 GET	/api/v1/watch-together/invitees	policy authenticated_user	-
 GET	/api/v1/watch-together/invites	policy authenticated_user	-
 GET	/api/v1/watch-together/sessions/{sessionId:guid}	policy authenticated_user	-
+GET	/api/v1/watch-together/sessions/{sessionId:guid}/chat	policy authenticated_user	-
 GET	/api/v1/watch-together/settings	policy authenticated_user	-
 GET	/api/v1/weekly-digests/	policy authenticated_user	-
 GET	/approvals/	policy administrator	-
@@ -718,7 +719,11 @@ POST	/api/v1/vault/libraries/	DenyAnonymousAuthorization + EffectiveAdministrato
 POST	/api/v1/vault/libraries/{libraryId}/folders	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/vault/libraries/{libraryId}/remove	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/vault/search	policy authenticated_user	-
+POST	/api/v1/watch-together/chat/removals	policy administrator	-
+POST	/api/v1/watch-together/chat/removals/undo	policy administrator	-
 POST	/api/v1/watch-together/sessions	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/chat	policy authenticated_user	-
+POST	/api/v1/watch-together/sessions/{sessionId:guid}/chat/seat	policy authenticated_user	-
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/control	policy authenticated_user	-
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/decline	policy authenticated_user	-
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/invite	policy authenticated_user	-

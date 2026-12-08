@@ -471,6 +471,180 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         Assert.DoesNotContain("Use Tuvima ID", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
+    // ---- the chat pass (spec watch-together-v4 D28) ------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Callback_WithAChatPass_KeepsItForThatSessionOnly_AndServesItNoStoreToThatBrowser()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => VerifiedWithPass("pass-secret-1", DateTimeOffset.UtcNow.AddHours(6));
+        engine.OnSession = _ => Json(SessionFor());
+        await using var world = await StartWorldAsync(engine);
+        var signedIn = await world.SignInAsync();
+
+        using var served = await world.GetAsync("/api/chat/pass", signedIn.SessionCookie);
+
+        Assert.Equal(HttpStatusCode.OK, served.StatusCode);
+        Assert.Contains("no-store", Assert.Single(served.Headers.GetValues("Cache-Control")));
+        var body = JsonDocument.Parse(await served.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("pass-secret-1", body.GetProperty("pass").GetString());
+        Assert.True(body.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddHours(5));
+        // The pass never rides in an address, a cookie or the redirect that finishes the sign-in.
+        Assert.DoesNotContain("pass-secret-1", signedIn.Location, StringComparison.Ordinal);
+        Assert.DoesNotContain(signedIn.SetCookies, value => value.Contains("pass-secret-1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ChatPass_WithoutASignedInSession_Is401_AndNeverShowsAnotherSessionsPass()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => VerifiedWithPass("pass-secret-2", DateTimeOffset.UtcNow.AddHours(6));
+        engine.OnSession = _ => Json(SessionFor());
+        await using var world = await StartWorldAsync(engine);
+        await world.SignInAsync();
+
+        using var anonymous = await world.GetAsync("/api/chat/pass", cookie: null);
+        using var anonymousStatus = await world.GetAsync("/api/chat/pass/status", cookie: null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousStatus.StatusCode);
+        Assert.DoesNotContain("pass-secret-2", await anonymous.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ChatPass_ForADifferentSignedInSession_IsNoContent()
+    {
+        var engine = new FakeEngine();
+        var passes = 0;
+        engine.OnComplete = body => passes++ == 0 ? VerifiedWithPass("pass-secret-3", DateTimeOffset.UtcNow.AddHours(6)) : Verified(body, "ticket-2");
+        engine.OnSession = _ => Json(SessionFor());
+        await using var world = await StartWorldAsync(engine);
+        await world.SignInAsync();
+        var second = await world.SignInAsync();
+
+        using var served = await world.GetAsync("/api/chat/pass", second.SessionCookie);
+
+        Assert.Equal(HttpStatusCode.NoContent, served.StatusCode);
+        Assert.Contains("no-store", Assert.Single(served.Headers.GetValues("Cache-Control")));
+    }
+
+    [Fact]
+    public async Task ChatPass_FromAnotherSite_IsRefused_EvenWithTheSignInCookie()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => VerifiedWithPass("pass-secret-4", DateTimeOffset.UtcNow.AddHours(6));
+        engine.OnSession = _ => Json(SessionFor());
+        await using var world = await StartWorldAsync(engine);
+        var signedIn = await world.SignInAsync();
+
+        using var crossSite = await world.GetAsync("/api/chat/pass", signedIn.SessionCookie, fetchSite: "cross-site");
+        using var sameOrigin = await world.GetAsync("/api/chat/pass", signedIn.SessionCookie, fetchSite: "same-origin");
+
+        Assert.Equal(HttpStatusCode.Forbidden, crossSite.StatusCode);
+        Assert.DoesNotContain("pass-secret-4", await crossSite.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, sameOrigin.StatusCode);
+    }
+
+    [Fact]
+    public void ChatPass_IsForgotten_WhenItsOwnExpiryPasses()
+    {
+        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var store = new DashboardChatPassStore(clock);
+        var session = Guid.NewGuid();
+
+        store.Put(session, "short-lived", clock.GetUtcNow().AddMinutes(30));
+        Assert.Equal("short-lived", store.Get(session)!.Pass);
+        clock.Advance(TimeSpan.FromMinutes(31));
+
+        Assert.Null(store.Get(session));
+    }
+
+    [Fact]
+    public async Task ChatPass_IsDeletedAtSignOut_AndNeverServedAfterwards()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = body => VerifiedWithPass("pass-secret-5", DateTimeOffset.UtcNow.AddHours(6));
+        engine.OnSession = _ => Json(SessionFor());
+        await using var world = await StartWorldAsync(engine);
+        var signedIn = await world.SignInAsync();
+        using (var before = await world.GetAsync("/api/chat/pass", signedIn.SessionCookie))
+        {
+            Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        }
+
+        using var signedOut = await world.PostLogoutAsync(signedIn.SessionCookie);
+        using var after = await world.GetAsync("/api/chat/pass", signedIn.SessionCookie);
+
+        Assert.True((int)signedOut.StatusCode is >= 300 and < 400);
+        Assert.Equal(HttpStatusCode.NoContent, after.StatusCode);
+        Assert.Equal(0, world.Passes.HeldCount);
+    }
+
+    [Fact]
+    public async Task ChatPassStatus_SaysWhetherAPassIsHeld_AndOffersTuvimaIdOnlyToALocalSignInWithoutOne()
+    {
+        var engine = new FakeEngine();
+        engine.OnMethods = _ => Json(new SignInMethodsResponse(true, false, [], true, new TuvimaIdSignInAvailability { Available = true }));
+        engine.OnComplete = body => VerifiedWithPass("pass-secret-6", DateTimeOffset.UtcNow.AddHours(6));
+        engine.OnSession = _ => Json(SessionFor());
+        await using var world = await StartWorldAsync(engine);
+        var withPass = await world.SignInAsync();
+        engine.OnComplete = body => Verified(body, "ticket-2");
+        engine.OnSession = _ => Json(SessionFor(method: "Password"));
+        var local = await world.SignInAsync();
+        engine.OnSession = _ => Json(SessionFor(method: "Oidc"));
+        var tuvimaWithoutPass = await world.SignInAsync();
+
+        var held = await world.StatusAsync(withPass.SessionCookie);
+        var offered = await world.StatusAsync(local.SessionCookie);
+        var notOffered = await world.StatusAsync(tuvimaWithoutPass.SessionCookie);
+
+        Assert.True(held.GetProperty("hasPass").GetBoolean());
+        Assert.False(held.GetProperty("canOffer").GetBoolean());
+        Assert.False(offered.GetProperty("hasPass").GetBoolean());
+        Assert.True(offered.GetProperty("canOffer").GetBoolean());
+        Assert.False(notOffered.GetProperty("hasPass").GetBoolean());
+        Assert.False(notOffered.GetProperty("canOffer").GetBoolean());
+        Assert.DoesNotContain("pass-secret-6", held.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ChatPassStatus_DoesNotOfferTuvimaId_WhenItIsNotAvailableOnThisServer()
+    {
+        var engine = new FakeEngine();
+        engine.OnMethods = _ => Json(new SignInMethodsResponse(true, false, [], true, new TuvimaIdSignInAvailability { Available = false }));
+        engine.OnComplete = body => Verified(body, "ticket-1");
+        engine.OnSession = _ => Json(SessionFor(method: "Password"));
+        await using var world = await StartWorldAsync(engine);
+        var local = await world.SignInAsync();
+
+        var status = await world.StatusAsync(local.SessionCookie);
+
+        Assert.False(status.GetProperty("canOffer").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheEngineBeganTheSignInAgainWithoutChat_SendsTheBrowserOn_WithTheNewBindingCookie()
+    {
+        var engine = new FakeEngine();
+        engine.OnComplete = _ => Json(new CompleteTuvimaIdSignInResponse
+        {
+            Outcome = TuvimaIdSignInCompleteOutcomes.RetryWithoutChat,
+            AuthorizationUrl = "https://id.test/connect/authorize?client_id=srv_1&request_uri=urn%3Atwo",
+            BrowserBinding = "second-binding",
+        });
+        await using var world = await StartWorldAsync(engine);
+        world.Client.DefaultRequestHeaders.Add("Cookie", BindingCookie + "=first-binding");
+
+        using var response = await world.Client.GetAsync(new Uri(world.Address, "/auth/tuvima/callback?state=s&error=consent_required"));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("https://id.test/connect/authorize?client_id=srv_1&request_uri=urn%3Atwo", response.Headers.Location!.ToString());
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"), value => value.StartsWith(BindingCookie + "=second-binding", StringComparison.Ordinal));
+        Assert.DoesNotContain(engine.Received, call => call.Path == "/auth/external-session");
+        Assert.Equal("consent_required", JsonDocument.Parse(Assert.Single(engine.Received, call => call.Path == TuvimaIdSignInRoutes.Complete).Body).RootElement.GetProperty("error").GetString());
+    }
+
     // ---- setup ---------------------------------------------------------------------------------------------------------------------------
 
     private static FakeAnswer Json(object body, HttpStatusCode status = HttpStatusCode.OK) => new(status, JsonSerializer.Serialize(body, body.GetType()));
@@ -489,14 +663,26 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
             ReturnPath = "/read",
         });
 
-    private static AuthSessionResponse SessionFor() => new()
+    private static FakeAnswer VerifiedWithPass(string pass, DateTimeOffset expiresAt) =>
+        Json(new CompleteTuvimaIdSignInResponse
+        {
+            Outcome = TuvimaIdSignInCompleteOutcomes.Verified,
+            TransactionTicket = "ticket-pass",
+            Purpose = ExternalIdentityTransactionPurposes.SignIn,
+            Person = TuvimaIdPersonStates.Known,
+            ReturnPath = "/read",
+            ChatPass = pass,
+            ChatPassExpiresAt = expiresAt,
+        });
+
+    private static AuthSessionResponse SessionFor(string method = "Oidc") => new()
     {
         SessionId = Guid.NewGuid(),
         SessionToken = "session-token",
         AccountId = Guid.NewGuid(),
         ActiveProfileId = Guid.NewGuid(),
         DisplayName = "Sam",
-        AuthenticationMethod = "Oidc",
+        AuthenticationMethod = method,
         ExpiresAt = DateTimeOffset.UtcNow.AddHours(8),
         Authority = new DashboardAuthorityResponse(Guid.NewGuid(), Guid.NewGuid(), true, true, 1, 1, false, false, null, 0, [], [], ["profile.switch"]),
     };
@@ -514,6 +700,8 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         builder.Services.AddHttpClient();
         builder.Services.AddSingleton(new SignInAttemptLimiter(new IngressClassifier(proxyPort: null, trustedLocalNetworks: null)));
         builder.Services.AddScoped(sp => new DashboardIdentityClient(sp.GetRequiredService<IHttpClientFactory>()));
+        var passes = new DashboardChatPassStore();
+        builder.Services.AddSingleton(passes);
 
         // The Engine this Dashboard talks to.
         var engineApp = WebApplication.CreateBuilder();
@@ -541,7 +729,16 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         await app.StartAsync();
         var address = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
         var handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
-        return new World(app, engineHost, address, new HttpClient(handler));
+        return new World(app, engineHost, address, new HttpClient(handler), passes);
+    }
+
+    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset _now = now;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan by) => _now += by;
     }
 
     private sealed record FakeAnswer(HttpStatusCode Status, string Body);
@@ -593,9 +790,67 @@ public sealed class TuvimaIdDashboardRouteTests : IDisposable
         }
     }
 
-    private sealed class World(WebApplication dashboard, WebApplication engine, Uri address, HttpClient client) : IAsyncDisposable
+    private sealed record SignedIn(string SessionCookie, string Location, string[] SetCookies);
+
+    private sealed class World(WebApplication dashboard, WebApplication engine, Uri address, HttpClient client, DashboardChatPassStore passes) : IAsyncDisposable
     {
         public Uri Address { get; } = address;
+
+        public DashboardChatPassStore Passes { get; } = passes;
+
+        /// <summary>Finishes a Tuvima ID sign-in at the callback, as the browser would, and returns the sign-in cookie it was given.</summary>
+        public async Task<SignedIn> SignInAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Address, "/auth/tuvima/callback?state=s&code=c"));
+            request.Headers.Add("Cookie", BindingCookie + "=secret-binding");
+            using var response = await Client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            var cookies = response.Headers.GetValues("Set-Cookie").ToArray();
+            var session = cookies.Single(value => value.StartsWith(".AspNetCore.Cookies=", StringComparison.Ordinal)).Split(';')[0];
+            return new SignedIn(session, response.Headers.Location!.OriginalString, cookies);
+        }
+
+        public async Task<HttpResponseMessage> GetAsync(string path, string? cookie, string? fetchSite = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Address, path));
+            if (cookie is not null)
+            {
+                request.Headers.Add("Cookie", cookie);
+            }
+
+            if (fetchSite is not null)
+            {
+                request.Headers.Add("Sec-Fetch-Site", fetchSite);
+            }
+
+            return await Client.SendAsync(request);
+        }
+
+        public async Task<JsonElement> StatusAsync(string cookie)
+        {
+            using var response = await GetAsync("/api/chat/pass/status", cookie);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("no-store", Assert.Single(response.Headers.GetValues("Cache-Control")));
+            return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+        }
+
+        public async Task<HttpResponseMessage> PostLogoutAsync(string sessionCookie)
+        {
+            // The form token is made for the signed-in person, as the page does.
+            using var tokenRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(Address, "/test/antiforgery"));
+            tokenRequest.Headers.Add("Cookie", sessionCookie);
+            using var tokenResponse = await Client.SendAsync(tokenRequest);
+            var token = await tokenResponse.Content.ReadAsStringAsync();
+            var antiforgeryCookie = tokenResponse.Headers.GetValues("Set-Cookie")
+                .Select(value => value.Split(';')[0])
+                .Single(value => value.StartsWith(".AspNetCore.Antiforgery", StringComparison.Ordinal));
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Address, "/auth/logout"))
+            {
+                Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }),
+            };
+            request.Headers.Add("Cookie", $"{antiforgeryCookie}; {sessionCookie}");
+            return await Client.SendAsync(request);
+        }
 
         public HttpClient Client { get; } = client;
 

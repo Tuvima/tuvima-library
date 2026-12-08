@@ -144,6 +144,8 @@ public static class DashboardEngineClientExtensions
         collection.AddSingleton<IOutsideAddressSource, EngineOutsideAddressSource>();
         collection.AddSingleton<SignInAttemptLimiter>();
         collection.AddSingleton<SetupSignInHandoff>();
+        // The chat pass from a Tuvima ID sign-in (spec watch-together-v4 D28): in memory only, by session, never stored or logged.
+        collection.AddSingleton<DashboardChatPassStore>();
         collection.AddClientApiProxyClient(new Uri(apiBase));
         collection.AddHealthChecks()
             .AddCheck<DashboardEngineHealthCheck>("engine_liveness", tags: ["readiness"]);

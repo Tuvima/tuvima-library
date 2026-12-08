@@ -18,6 +18,12 @@ internal static class TuvimaIdJose
     public const string AssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
     public const string AssertionHeaderType = "client-authentication+jwt";
 
+    /// <summary>The <c>typ</c> of a server note, the note a server signs to call Tuvima Social (contract 14.2).</summary>
+    public const string ServerNoteHeaderType = "tuvima-server+jwt";
+
+    /// <summary>The <c>typ</c> of a seat ticket, the note a server signs to give one profile a seat in a chat room (contract 14.3).</summary>
+    public const string SeatTicketHeaderType = "tuvima-seat+jwt";
+
     public static ECDsa NewKey() => ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
     /// <summary>True for a P-256 key, the only curve the contract accepts.</summary>
@@ -70,6 +76,21 @@ internal static class TuvimaIdJose
         var signature = key.SignData(Encoding.ASCII.GetBytes(signingInput), HashAlgorithmName.SHA256);
         return $"{signingInput}.{Base64Url.EncodeToString(signature)}";
     }
+
+    /// <summary>
+    /// A signed JWT for Tuvima Social (contract 14.2 and 14.3): header <c>alg</c> ES256, the given <c>typ</c> and <c>kid</c> (the key's RFC 7638
+    /// thumbprint, the same one Tuvima ID holds for the server), the given claims, and an ES256 signature in the compact (r then s) form JWS needs.
+    /// </summary>
+    public static string CreateSignedJwt(ECDsa key, string type, JsonObject claims)
+    {
+        var header = new JsonObject { ["alg"] = "ES256", ["typ"] = type, ["kid"] = Thumbprint(key) };
+        var signingInput = $"{Encode(header)}.{Encode(claims)}";
+        var signature = key.SignData(Encoding.ASCII.GetBytes(signingInput), HashAlgorithmName.SHA256);
+        return $"{signingInput}.{Base64Url.EncodeToString(signature)}";
+    }
+
+    /// <summary>A new random identifier (16 random bytes, base64url, 22 characters): a <c>jti</c> or a seat.</summary>
+    public static string NewRandomId() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
 
     private static string Encode(JsonObject node) => Base64Url.EncodeToString(Encoding.UTF8.GetBytes(node.ToJsonString(JsonSerializerOptions.Default)));
 }

@@ -12690,6 +12690,14 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignI
   RetryAfterSeconds: System.Int32? | nullability=nullable | accessors=get,set
   Message: System.String | nullability=nullable | accessors=get,set
 
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.ChatPassResponse
+  Pass: System.String | nullability=not-null | accessors=get,set
+  ExpiresAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.ChatPassStatusResponse
+  HasPass: System.Boolean | nullability=not-null | accessors=get,set
+  CanOffer: System.Boolean | nullability=not-null | accessors=get,set
+
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.CompleteTuvimaIdSignInRequest
   State: System.String | nullability=not-null | accessors=get,init
   Code: System.String | nullability=nullable | accessors=get,init
@@ -12705,6 +12713,10 @@ MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.CompleteTuvimaIdSi
   Mfa: System.Boolean | nullability=not-null | accessors=get,set
   ReturnPath: System.String | nullability=nullable | accessors=get,set
   Message: System.String | nullability=nullable | accessors=get,set
+  ChatPass: System.String | nullability=nullable | accessors=get,set
+  ChatPassExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  AuthorizationUrl: System.String | nullability=nullable | accessors=get,set
+  BrowserBinding: System.String | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdAvailabilityNotices
 
@@ -13625,6 +13637,39 @@ MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTog
   TotalMbps: System.Double | nullability=not-null | accessors=get,init
   PerPersonText: System.String | nullability=not-null | accessors=get,init
   TotalText: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatCapsDto
+  People: System.Int32 | nullability=not-null | accessors=get,init
+  Chars: System.Int32 | nullability=not-null | accessors=get,init
+  Rooms: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatErrors
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatReasons
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatRemovalDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatRoutes
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatSeatDto
+  Ticket: System.String | nullability=not-null | accessors=get,init
+  Address: System.String | nullability=not-null | accessors=get,init
+  Heading: System.String | nullability=not-null | accessors=get,init
+  Seat: System.String | nullability=not-null | accessors=get,init
+  ExpiresAtUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  Caps: MediaEngine.Contracts.WatchTogether.WatchTogetherChatCapsDto | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatStatusDto
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  Available: System.Boolean | nullability=not-null | accessors=get,init
+  On: System.Boolean | nullability=not-null | accessors=get,init
+  Reason: System.String | nullability=nullable | accessors=get,init
+  Heading: System.String | nullability=nullable | accessors=get,init
+  Caps: MediaEngine.Contracts.WatchTogether.WatchTogetherChatCapsDto | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatSwitchDto
+  On: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherClientMethods
 
