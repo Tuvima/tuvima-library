@@ -467,6 +467,18 @@
     },
     playbackPreferences: function () { return get('/api/v1/devices/current/playback-preferences'); },
 
+    /* Watch Together (watch-together spec v1): the Engine's own action routes. A TV holds no live channel, so it reads the
+     * waiting invitations and the room on a short timer and reports its player's place (see watch-together.js). */
+    watch: {
+      invites: function () { return get('/api/v1/watch-together/invites'); },
+      session: function (id) { return get('/api/v1/watch-together/sessions/' + enc(id)); },
+      join: function (id) { return request('POST', '/api/v1/watch-together/sessions/' + enc(id) + '/join'); },
+      decline: function (id) { return request('POST', '/api/v1/watch-together/sessions/' + enc(id) + '/decline'); },
+      leave: function (id) { return request('POST', '/api/v1/watch-together/sessions/' + enc(id) + '/leave'); },
+      control: function (id, body) { return request('POST', '/api/v1/watch-together/sessions/' + enc(id) + '/control', body); },
+      report: function (id, body) { return request('POST', '/api/v1/watch-together/sessions/' + enc(id) + '/report', body); }
+    },
+
     /* Bookmarks of a video (the Engine's player routes; the Engine decides who sees what: isYours, inEveryone). */
     bookmarks: function (workId) { return get('/api/v1/player/audiobooks/' + enc(workId) + '/bookmarks'); },
     createBookmark: function (workId, body) { return request('POST', '/api/v1/player/audiobooks/' + enc(workId) + '/bookmarks', body); },

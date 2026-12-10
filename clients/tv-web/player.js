@@ -44,6 +44,7 @@
   }
 
   var hlsLoading = null;
+  var openCount = 0; // players on screen now; the page holds back an invitation while one plays
 
   function loadHlsLibrary() {
     if (global.Hls) { return Promise.resolve(global.Hls); }
@@ -81,9 +82,13 @@
    *   getNext() -> Promise<{assetId, title, ...}|null>, getEpisodes() -> Promise<detail of the show>,
    *   onSwitch(item) / onNext(item): start another episode }.
    * info: { season, episode, number, title, year, description } for the line under the title and the paused details.
+   * watch (Watch Together): { session, selfProfileId } when the player was opened by joining a room. It then starts where the
+   *   room is, stays in step with it (watch-together.js), and Back leaves the room. onClose(result) carries watchSwitch (the room
+   *   moved to another file: open the player again with the same room) or watchEnded (the room is over: a plain sentence).
    */
   function open(options) {
     if (TV.perf) { TV.perf.playbackBegin(); }
+    openCount++;
     var assetId = options.assetId;
     var workId = options.workId || '';
     var root = el('div', 'player');
@@ -91,6 +96,9 @@
     video.setAttribute('playsinline', '');
     var status = el('div', 'player-status', 'Preparing playback...');
     var overlay = el('div', 'player-overlay');
+    var watch = options.watch || null;
+    var follower = null;
+    var together = null; // the small "Together" strip at the top right, only in a room
 
     // Bottom left: the title, the one line, and (while paused) a short description.
     var details = el('div', 'player-details');
@@ -131,6 +139,10 @@
     root.appendChild(overlay);
     root.appendChild(upNext);
     root.appendChild(panel);
+    if (watch) {
+      together = el('div', 'player-together');
+      root.appendChild(together);
+    }
     document.body.appendChild(root);
 
     var state = {
@@ -159,6 +171,11 @@
       nextTimer: null,
       mediaErrors: 0,
       networkErrors: 0,
+      buffering: false,
+      watchExit: 'leave', // 'leave' (Back or Leave), 'keep' (the room moved to another file) or 'ended' (the room is over)
+      watchMessage: '',
+      watchSwitch: null,
+      watchTimer: null,
       lastPosition: 0,
       started: false,
       ended: false,
@@ -366,7 +383,7 @@
 
     function buildTools() {
       var specs = L.toolsFor(state.kind, toolCaps());
-      var sig = state.kind + '|' + specs.map(function (t) { return t.key + ':' + t.label; }).join(',');
+      var sig = state.kind + '|' + (watch ? 'together|' : '') + specs.map(function (t) { return t.key + ':' + t.label; }).join(',');
       if (sig === state.toolSig) { return; }
       state.toolSig = sig;
       var keep = TV.nav.remember();
@@ -379,7 +396,14 @@
         state.tools[spec.key] = b;
         toolsRow.appendChild(b);
       });
-      toolsRow.hidden = !specs.length;
+      if (watch) {
+        // Leave goes last in the tool row; Back leaves too.
+        var leaveButton = button('watch-leave', TV.watchTogether.WORDS.leave);
+        leaveButton.className = 'btn focusable tool-btn';
+        leaveButton.addEventListener('click', function () { close(); });
+        toolsRow.appendChild(leaveButton);
+      }
+      toolsRow.hidden = !specs.length && !watch;
       paintTools();
       if (keep && keep.indexOf('tool-') === 0 && toolsRow.querySelector('[data-key="' + keep + '"]')) { TV.nav.restore(toolsRow, keep); }
     }
@@ -1125,8 +1149,10 @@
       state.skip = L.skipSeconds(state.prefs, device);
       state.autoplay = L.autoplayOn(state.prefs, device);
       state.appearance = L.appearanceOf(state.prefs, device);
-      state.speed = L.clampSpeed(device.speed || (state.prefs && state.prefs.defaultPlaybackSpeed) || 1);
-      video.playbackRate = state.speed;
+      if (!watch) { // in a room the speed is the room's
+        state.speed = L.clampSpeed(device.speed || (state.prefs && state.prefs.defaultPlaybackSpeed) || 1);
+        video.playbackRate = state.speed;
+      }
       applyAppearance();
       paintTransport();
     }
@@ -1316,7 +1342,8 @@
       hls.autoLevelCapping = best;
     }
 
-    async function startPlayback(url, startAt) {
+    // autoplay is false only for a room that is paused when this person joins: the picture loads and waits there.
+    async function startPlayback(url, startAt, autoplay) {
       var Hls = await loadHlsLibrary();
       if (state.closed) { return; }
       if (Hls && Hls.isSupported()) {
@@ -1327,6 +1354,7 @@
         state.hls = hls;
         hls.on(Hls.Events.MANIFEST_PARSED, function () {
           capLevel(hls);
+          if (autoplay === false) { return; }
           var promise = video.play();
           if (promise && promise.catch) { promise.catch(function () { showOverlay(); }); }
         });
@@ -1348,6 +1376,7 @@
             video.currentTime = startAt;
           });
         }
+        if (autoplay === false) { return; }
         var started = video.play();
         if (started && started.catch) { started.catch(function () { showOverlay(); }); }
         return;
@@ -1459,6 +1488,8 @@
     video.addEventListener('playing', function () {
       if (!state.started && TV.perf) { TV.perf.playbackStarted(); }
       state.started = true;
+      state.buffering = false;
+      if (watch) { state.ended = false; } // the room may seek back after the film ended
       showStatus('');
       if (Math.abs(video.playbackRate - state.speed) > 0.001) { video.playbackRate = state.speed; }
       paintTransport();
@@ -1472,7 +1503,7 @@
       if (!state.closed) { beat(false, false); }
     });
     video.addEventListener('play', function () { paintTransport(); paintPausedClass(); });
-    video.addEventListener('waiting', function () { showStatus('Buffering...'); });
+    video.addEventListener('waiting', function () { state.buffering = true; showStatus('Buffering...'); });
     video.addEventListener('seeked', function () { beat(false, false); });
     video.addEventListener('error', function () {
       if (!state.hls) { fail('Playback stopped: the video could not be played.'); }
@@ -1481,6 +1512,8 @@
       state.ended = true;
       beat(true, true);
       paintPausedClass();
+      // In a room the film ending is the room's business: the host picks what is next, and everyone leaves with Back.
+      if (watch) { return; }
       if (options.getNext) {
         options.getNext().then(function (next) {
           if (state.closed) { return; }
@@ -1498,8 +1531,10 @@
     function teardown() {
       if (state.closed) { return; }
       state.closed = true;
+      openCount--;
       global.clearInterval(state.beat);
       global.clearInterval(state.nextTimer);
+      global.clearInterval(state.watchTimer);
       global.clearTimeout(state.hideTimer);
       if (state.finder) { state.finder.close(); state.finder = null; }
       TV.nav.setKeyHandler(null);
@@ -1519,7 +1554,65 @@
       var ended = state.ended;
       if (!ended) { beat(true, false); }
       teardown();
-      if (options.onClose) { options.onClose({ position: position, ended: ended }); }
+      // Back or Leave leaves the room (best effort). A room that moved to another file, or ended, is already settled.
+      if (follower && state.watchExit === 'leave') { follower.leave(); } else if (follower) { follower.stop(); }
+      if (options.onClose) {
+        options.onClose({
+          position: position,
+          ended: ended,
+          watchSwitch: state.watchExit === 'keep' ? state.watchSwitch : null,
+          watchEnded: state.watchExit === 'ended' ? state.watchMessage : ''
+        });
+      }
+    }
+
+    /* ---- Watch Together: stay in step with the room (watch-together.js) ---- */
+
+    function paintTogether(view) {
+      if (!together) { return; }
+      var WT = TV.watchTogether.WORDS;
+      together.textContent = '';
+      together.appendChild(el('span', 'pt-badge', WT.together));
+      if (view.people) { together.appendChild(el('span', 'pt-people', view.people)); }
+      [view.action, view.catchingUp ? WT.catchingUp : '', view.slow ? WT.slowConnection : '', view.notice].forEach(function (line) {
+        if (line) { together.appendChild(el('span', 'pt-chip', line)); }
+      });
+    }
+
+    function startFollowing() {
+      if (follower) { return; }
+      follower = TV.watchTogether.createFollower({
+        api: TV.api.watch,
+        session: watch.session,
+        selfProfileId: watch.selfProfileId,
+        player: {
+          assetId: assetId,
+          ready: function () { return !state.closed && (state.started || video.readyState >= 1); },
+          isPlaying: function () { return !video.paused && !video.ended; },
+          position: function () { return video.currentTime || 0; },
+          rate: function () { return video.playbackRate || 1; },
+          isBuffering: function () { return state.buffering; },
+          play: resumePlay,
+          pause: function () { video.pause(); },
+          seek: function (seconds) { video.currentTime = Math.max(0, seconds); updateProgress(); },
+          // The room's speed (or a small catch-up nudge): kept in step with the player's own speed so the next
+          // 'playing' event does not put it back, and never saved as this person's choice.
+          setRate: function (rate) { state.speed = rate; video.playbackRate = rate; }
+        },
+        onChange: paintTogether,
+        onTitle: function (session) {
+          state.watchExit = 'keep';
+          state.watchSwitch = session;
+          close();
+        },
+        onEnded: function (message) {
+          state.watchExit = 'ended';
+          state.watchMessage = message;
+          close();
+        }
+      });
+      paintTogether(follower.view());
+      state.watchTimer = global.setInterval(function () { follower.step(); }, follower.TICK_MS);
     }
 
     applyAppearance();
@@ -1565,7 +1658,12 @@
         }
 
         var startAt = 0;
-        if (!options.restart) {
+        var autoplay = true;
+        if (watch) {
+          // The room's place, as the Engine sent it when this person joined; the first report then puts the player exactly in step.
+          startAt = Math.max(0, Number(watch.session.positionSeconds) || 0);
+          autoplay = watch.session.state === 'playing';
+        } else if (!options.restart) {
           var resume = manifest.resume || {};
           var completed = (resume.progressPct || 0) >= 95;
           startAt = !completed && resume.positionSeconds > 10 ? resume.positionSeconds : 0;
@@ -1590,7 +1688,8 @@
           });
         }
         if (workId) { loadBookmarks(); }
-        await startPlayback(TV.api.absolute(manifest.hlsUrl), startAt);
+        if (watch) { startFollowing(); }
+        await startPlayback(TV.api.absolute(manifest.hlsUrl), startAt, autoplay);
       } catch (error) {
         if (state.closed) { return; }
         if (error && error.status === 403) { fail('This profile cannot play this title.'); }
@@ -1617,5 +1716,5 @@
     return 0;
   }
 
-  TV.player = { open: open, formatTime: L.formatTime, toVtt: toVtt, authorize: authorize };
+  TV.player = { open: open, isOpen: function () { return openCount > 0; }, formatTime: L.formatTime, toVtt: toVtt, authorize: authorize };
 })(window);

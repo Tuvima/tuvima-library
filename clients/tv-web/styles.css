@@ -416,6 +416,27 @@ h2 { font-size: 1.15rem; font-weight: 600; }
   padding: 0 var(--margin-x);
 }
 
+/* Watch Together: who is here and the one quiet note, top right inside the safe margin. Always visible, never focusable. */
+.player-together {
+  position: absolute;
+  top: var(--margin-y);
+  right: var(--margin-x);
+  max-width: calc(900 * var(--px));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(12 * var(--px));
+  font-size: calc(26 * var(--px));
+}
+.player.panel-open .player-together { right: calc(700 * var(--px) + var(--margin-x)); }
+.pt-badge, .pt-people, .pt-chip {
+  padding: calc(8 * var(--px)) calc(20 * var(--px));
+  border-radius: calc(30 * var(--px));
+  background: rgba(20, 21, 26, 0.78);
+}
+.pt-badge { font-weight: 700; }
+.pt-people, .pt-chip { color: #b6c2d6; }
+
 /* The controls overlay: details bottom left, the timeline, the transport row and the tool row. It appears on any key. */
 .player-overlay {
   position: absolute;

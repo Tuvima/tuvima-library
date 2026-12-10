@@ -9,6 +9,8 @@ import com.tuvima.library.core.PreferencesServerAddressStore
 import com.tuvima.library.core.SecureTokenStore
 import com.tuvima.library.core.StorageCap
 import com.tuvima.library.core.TuvimaClient
+import com.tuvima.library.core.WatchTogetherRoom
+import com.tuvima.library.core.watchTogetherApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -94,6 +96,24 @@ class TuvimaMobileApplication : Application() {
 
     /** What this phone keeps for each person while they play (skip seconds, Autoplay, speed, subtitles): the Engine has no write route for these. */
     internal val playerChoices: PhoneDeviceStore by lazy { PhoneDeviceStore(this) }
+
+    /** The scope the video screen leaves a Watch Together room in when it closes (the screen's own scope is gone by then). */
+    internal val togetherScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+
+    private var togetherRoom: WatchTogetherRoom? = null
+    private var togetherClient: TuvimaClient? = null
+
+    /**
+     * The one Watch Together room this phone is in, and the invitations waiting for the person (spec watch-together-v5 WP4). One per paired
+     * client, shared by the shell (which finds invitations and joins) and the video screen (which keeps in step); call it on the main thread.
+     */
+    internal fun together(client: TuvimaClient): WatchTogetherRoom {
+        togetherRoom?.takeIf { togetherClient === client }?.let { return it }
+        return WatchTogetherRoom(client.watchTogetherApi(), activeProfileId = { client.currentProfileId() }).also {
+            togetherRoom = it
+            togetherClient = client
+        }
+    }
 
     /** The music and audiobook screens' hold on the media service: the mini player, the Now playing screen and every Play on a song or book. */
     internal val audio: AudioPlayerHost by lazy { AudioPlayerHost(this) }
