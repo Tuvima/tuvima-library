@@ -380,6 +380,7 @@ private fun toolIcon(key: String): String = when (key) {
     "lyrics" -> "♪"
     "chapters" -> "☰"
     "together-leave" -> "👥"
+    "together-chat" -> "🗨"
     else -> ""
 }
 

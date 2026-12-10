@@ -8,9 +8,13 @@ import com.tuvima.library.core.NetworkChangeWatcher
 import com.tuvima.library.core.PreferencesServerAddressStore
 import com.tuvima.library.core.SecureTokenStore
 import com.tuvima.library.core.StorageCap
+import com.tuvima.library.core.OkHttpChatSocketFactory
 import com.tuvima.library.core.TuvimaClient
+import com.tuvima.library.core.WatchTogetherChatController
+import com.tuvima.library.core.WatchTogetherChatKeeper
 import com.tuvima.library.core.WatchTogetherRoom
 import com.tuvima.library.core.watchTogetherApi
+import com.tuvima.library.core.watchTogetherChatApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -114,6 +118,15 @@ class TuvimaMobileApplication : Application() {
             togetherClient = client
         }
     }
+
+    // Watch Together chat (spec watch-together-v5 WP8): one chat for the profile in use, in memory only (no chat and no chat pass is ever stored).
+    // Where Tuvima ID is and which app the device sign-in code is for come from the Engine's chat status; until it gives them the panel says
+    // "Chat is unavailable" in place of the code.
+    private val chatKeeper by lazy { WatchTogetherChatKeeper(togetherScope, OkHttpChatSocketFactory()) }
+
+    /** The chat for the signed-in profile (a different profile gets a new one, with no pass). Call it on the main thread. */
+    internal fun chat(client: TuvimaClient): WatchTogetherChatController =
+        chatKeeper.controller(client, client.currentProfileId()) { client.watchTogetherChatApi() }
 
     /** The music and audiobook screens' hold on the media service: the mini player, the Now playing screen and every Play on a song or book. */
     internal val audio: AudioPlayerHost by lazy { AudioPlayerHost(this) }

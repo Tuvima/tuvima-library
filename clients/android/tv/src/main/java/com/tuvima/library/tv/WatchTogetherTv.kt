@@ -45,6 +45,7 @@ import com.tuvima.library.core.TuvimaHttpException
 import com.tuvima.library.core.TvScreenKind
 import com.tuvima.library.core.TvTogetherRules
 import com.tuvima.library.core.WatchTogetherCall
+import com.tuvima.library.core.WatchTogetherChatController
 import com.tuvima.library.core.WatchTogetherDriver
 import com.tuvima.library.core.WatchTogetherIds
 import com.tuvima.library.core.WatchTogetherInvite
@@ -58,6 +59,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
@@ -66,7 +69,7 @@ import java.io.IOException
 // video while the room plays in step. The room, the polling and the staying in step are `core` (WatchTogetherRoom, WatchTogetherDriver, shared
 // with the phone); this file is only the screens and the glue to the television player. The television follows the room's changes and never
 // picks another episode itself (TvTogetherRules). The remote is the only input: the card's two buttons take focus, the strip takes none, and
-// leaving is a tool of the player's own tool row. No toasts, no chat here (a later wave). Written without the Android SDK to hand: uncompiled.
+// leaving is a tool of the player's own tool row. Chat (read-only) is in WatchTogetherChatTv.kt. No toasts. Written without the Android SDK to hand: uncompiled.
 
 /** What the name of a title is worth waiting for before an invitation or a join goes on without it. */
 private const val TITLE_WAIT_MS = 1_500L
@@ -319,9 +322,12 @@ internal class TvTogether private constructor(
     player: WatchTogetherPlayerPort,
     private val screenScope: CoroutineScope,
     private val appScope: CoroutineScope,
+    /** Chat for the room (spec watch-together-v5 WP10): read-only on a television. It follows this room and is closed with the screen. */
+    val chat: WatchTogetherChatController,
 ) {
     private val driver = WatchTogetherDriver(room, player)
     private var job: Job? = null
+    private var chatJobs = emptyList<Job>()
 
     val state: StateFlow<WatchTogetherRoomState> get() = room.state
 
@@ -331,12 +337,26 @@ internal class TvTogether private constructor(
         job = screenScope.launch {
             driver.run(onError = { failure -> android.util.Log.w(TAG, "A Watch together look at the player failed", failure) })
         }
+        if (chatJobs.none { it.isActive }) {
+            // Chat follows the room this screen is in, and looks at its own clock once a second (typing, the 6-hour pass).
+            chatJobs = listOf(
+                screenScope.launch { room.state.map { it.session?.sessionId }.distinctUntilChanged().collect { chat.follow(it) } },
+                screenScope.launch {
+                    while (true) {
+                        chat.tick()
+                        delay(CHAT_TICK_MS)
+                    }
+                },
+            )
+        }
     }
 
     /** Stops looking (the screen went away); nothing is reported while stopped, and what the player did meanwhile is not the person's doing. */
     fun stop() {
         job?.cancel()
         job = null
+        chatJobs.forEach { it.cancel() }
+        chatJobs = emptyList()
         driver.settle()
     }
 
@@ -350,6 +370,7 @@ internal class TvTogether private constructor(
     /** The screen is closing for good: leave the room and forget any note about it. */
     fun close() {
         stop()
+        chat.close()
         appScope.launch {
             room.leave()
             room.clearNotice()
@@ -358,6 +379,7 @@ internal class TvTogether private constructor(
 
     companion object {
         private const val TAG = "TvTogether"
+        private const val CHAT_TICK_MS = 1_000L
 
         fun forJoinedRoom(
             application: TuvimaTvApplication,
@@ -370,7 +392,7 @@ internal class TvTogether private constructor(
             val room = application.together(client)
             // Only a screen opened by joining the room this app is in follows a room; a stale extra after a restart finds no room.
             if (!WatchTogetherIds.same(room.state.value.session?.sessionId, id)) return null
-            return TvTogether(room, player, screenScope, application.togetherScope)
+            return TvTogether(room, player, screenScope, application.togetherScope, application.chat(client))
         }
     }
 }

@@ -36,6 +36,8 @@ struct TVPlayerScreenState: Equatable {
     var subtitleFraction = 0.0533
     /// The Watch Together room this player is in (or a note about one that just ended); nil when it plays alone.
     var together: WatchTogetherStrip?
+    /// The latest few lines of the room's chat, read only (spec watch-together-v5, WP10); empty unless this television joined chat.
+    var chatStrip: [String] = []
 }
 
 /// Where the Lyrics panel is in reading the song's lyrics.
@@ -77,6 +79,8 @@ final class TVPlayerController: ObservableObject {
     let request: TVPlayRequest
     /// The Watch Together room this player joined; nil when it plays alone (spec watch-together-v5, WP6).
     let room: WatchTogetherRoom?
+    /// The room's chat, read only; nil when the television is not in a room or cannot chat.
+    let chat: WatchTogetherChat?
     private let onClose: () -> Void
 
     // What is playing.
@@ -159,10 +163,14 @@ final class TVPlayerController: ObservableObject {
 
     static let tickSeconds = 0.25
 
-    init(api: TuvimaAPIClient, request: TVPlayRequest, room: WatchTogetherRoom? = nil, onClose: @escaping () -> Void) {
+    init(
+        api: TuvimaAPIClient, request: TVPlayRequest, room: WatchTogetherRoom? = nil, chat: WatchTogetherChat? = nil,
+        onClose: @escaping () -> Void
+    ) {
         self.api = api
         self.request = request
         self.room = room
+        self.chat = chat
         self.onClose = onClose
         assetID = request.assetID
         kind = PlaybackStart.kind(entityType: request.entityType) ?? .film
@@ -597,7 +605,8 @@ final class TVPlayerController: ObservableObject {
             shuffle: shuffle, repeatChoice: repeatChoice
         )
         next.tools = TVPlayerLogic.tools(
-            kind: kind, hasEpisodes: !show.all.isEmpty, canBookmark: canBookmark, hasChapters: !chapters.isEmpty, inRoom: inRoom
+            kind: kind, hasEpisodes: !show.all.isEmpty, canBookmark: canBookmark, hasChapters: !chapters.isEmpty, inRoom: inRoom,
+            chat: chatOffered
         )
         focus = focus.kept(transportCount: next.transport.count, toolCount: next.tools.count, panelOpen: panelID != nil)
         next.focus = focus
@@ -627,6 +636,7 @@ final class TVPlayerController: ObservableObject {
             style: next.subtitleStyle, profileSize: preferences?.subtitleSize
         )
         next.together = room.flatMap { WatchTogetherStripLogic.strip($0.state) }
+        next.chatStrip = chat.map { TVPanels.chatStrip($0.state) } ?? []
         if next != screen { screen = next }
         updateNowPlayingIfCardChanged()
     }

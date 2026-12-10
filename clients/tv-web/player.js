@@ -99,6 +99,9 @@
     var watch = options.watch || null;
     var follower = null;
     var together = null; // the small "Together" strip at the top right, only in a room
+    var chat = (watch && watch.chat) || null; // the room's chat (watch-together-chat.js); owned by app.js so it outlives one file
+    var chatStrip = null; // the latest chat lines, read only, bottom left; nothing for a TV that cannot chat
+    var chatListening = null;
 
     // Bottom left: the title, the one line, and (while paused) a short description.
     var details = el('div', 'player-details');
@@ -142,6 +145,11 @@
     if (watch) {
       together = el('div', 'player-together');
       root.appendChild(together);
+    }
+    if (chat) {
+      chatStrip = el('div', 'player-chat');
+      chatStrip.hidden = true;
+      root.appendChild(chatStrip);
     }
     document.body.appendChild(root);
 
@@ -377,13 +385,14 @@
     function toolCaps() {
       return {
         hasEpisodes: !!options.getEpisodes && !state.episodesFailed && !(state.seasons && !state.seasons.length),
-        canBookmark: !!workId
+        canBookmark: !!workId,
+        canChat: !!chat && chat.surface() !== 'nothing'
       };
     }
 
     function buildTools() {
       var specs = L.toolsFor(state.kind, toolCaps());
-      var sig = state.kind + '|' + (watch ? 'together|' : '') + specs.map(function (t) { return t.key + ':' + t.label; }).join(',');
+      var sig = state.kind + '|' + (watch ? 'together|' : '') + (toolCaps().canChat ? 'chat|' : '') + specs.map(function (t) { return t.key + ':' + t.label; }).join(',');
       if (sig === state.toolSig) { return; }
       state.toolSig = sig;
       var keep = TV.nav.remember();
@@ -579,6 +588,7 @@
       else if (name === 'bookmarks') { renderBookmarks(); }
       else if (name === 'settings') { renderSettings(); }
       else if (name === 'lyrics') { renderLyrics(); }
+      else if (name === 'chat') { renderChat(); }
       if (keep && panel.querySelector('[data-key="' + keep + '"]')) { TV.nav.restore(panel, keep); }
       else if (focusKey !== undefined || keep) { TV.nav.first(panel); }
     }
@@ -617,6 +627,7 @@
       }
       if (name === 'bookmarks') { return 'bm-add'; }
       if (name === 'settings') { return 'set-speed'; }
+      if (name === 'chat' && chat) { return TV.watchTogetherChat.panelModel(chat.state()).focusKey; }
       return '';
     }
 
@@ -640,6 +651,7 @@
         });
       }
       if (name === 'audio') { checkSubtitleSources(); }
+      if (name === 'chat' && chat) { chat.openPanel(); }
       renderPanel(panelRootFocus() || '');
     }
 
@@ -664,6 +676,7 @@
 
     // Drops what only the panel being left was using.
     function leavePanel() {
+      if (state.panel.open === 'chat' && chat) { chat.closePanel(); }
       state.lyricsGeneration++;
       state.lyricsScroller = null;
       state.lyricsLines = [];
@@ -773,6 +786,52 @@
         return;
       }
       switchTo(item);
+    }
+
+    /* ---- Chat panel (Watch Together) ---- */
+
+    // Read only: the latest lines, the four reactions on the remote and "Chat on your phone". What is drawn comes from
+    // TV.watchTogetherChat.panelModel; a TV without a Tuvima ID pairing never gets here (the tool is absent).
+    function renderChat() {
+      if (!chat) { return; }
+      var model = TV.watchTogetherChat.panelModel(chat.state());
+      var frame = panelFrame(model.title);
+      model.items.forEach(function (item) {
+        if (item.type === 'heading') { frame.body.appendChild(el('div', 'panel-heading', item.text)); }
+        else if (item.type === 'note') { frame.body.appendChild(el('div', 'panel-note', item.text)); }
+        else if (item.type === 'code') { frame.body.appendChild(el('div', 'chat-code', item.text)); }
+        else if (item.type === 'switch') {
+          frame.body.appendChild(switchRow(item.key, item.text, item.on, function () { chat.setChat(!chat.state().isOn); }));
+        } else if (item.type === 'row') {
+          frame.body.appendChild(panelRow(item.key, item.text, { onSelect: function () { onChatRow(item.key); } }));
+        }
+      });
+      frameDone(frame);
+    }
+
+    function onChatRow(key) {
+      if (!chat) { return; }
+      if (key === 'chat-accept') { chat.acceptCard(); }
+      else if (key === 'chat-decline') { closePanel(); } // "Not now": nothing is saved, the card is offered again next time
+      else if (key === 'chat-retry') { chat.retry(); }
+      else if (key === 'chat-dismiss') { chat.clearNote(); }
+      else if (key.indexOf('react:') === 0) { chat.react(key.slice(6)); }
+    }
+
+    function paintChatStrip() {
+      if (!chatStrip || !chat) { return; }
+      var lines = TV.watchTogetherChat.stripLines(chat.state());
+      chatStrip.textContent = '';
+      lines.forEach(function (line) { chatStrip.appendChild(el('div', 'chat-line', line)); });
+      chatStrip.hidden = !lines.length;
+    }
+
+    function onChatChange() {
+      if (state.closed) { return; }
+      if (state.panel.open === 'chat' && chat.surface() === 'nothing') { closePanel(); } // chat went away (signed out of Tuvima ID, no plan)
+      buildTools();
+      paintChatStrip();
+      if (state.panel.open === 'chat') { renderPanel(); }
     }
 
     /* ---- Audio & subtitles panel ---- */
@@ -1536,6 +1595,7 @@
       global.clearInterval(state.nextTimer);
       global.clearInterval(state.watchTimer);
       global.clearTimeout(state.hideTimer);
+      if (chatListening) { chatListening(); chatListening = null; }
       if (state.finder) { state.finder.close(); state.finder = null; }
       TV.nav.setKeyHandler(null);
       TV.nav.popBack(backHandler);
@@ -1615,6 +1675,7 @@
       state.watchTimer = global.setInterval(function () { follower.step(); }, follower.TICK_MS);
     }
 
+    if (chat) { chatListening = chat.subscribe(onChatChange); }
     applyAppearance();
     buildTransport();
     buildTools();

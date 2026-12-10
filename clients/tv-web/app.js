@@ -761,15 +761,37 @@
 
   // Plays the room's file from the room's place. When the room moves to another file the player closes and this opens it again
   // for the new file (the person stays in the room); when the room ends the person is told in a plain sentence.
+  // The room's chat (watch-together-chat.js): one controller for the room the TV is in, kept across the player closing and
+  // reopening for the room's next file. It reads only from the Engine and talks to Tuvima Social itself; a TV not paired with
+  // Tuvima ID gets "hidden" from the Engine and draws nothing. Where Tuvima ID is and this app's client id are not told to the
+  // apps yet (config null), so the chat sign-in code reads "Chat is unavailable" until they are.
+  var roomChat = null;
+  function chatFor(session) {
+    var WTC = TV.watchTogetherChat;
+    if (!roomChat) {
+      roomChat = WTC.createChat({
+        api: api.watch,
+        pass: WTC.createPass({ config: null, fetch: function (url, init) { return global.fetch(url, init); } }),
+        openSocket: function (address) { return new global.WebSocket(address); }
+      });
+    }
+    roomChat.follow(session.sessionId);
+    return roomChat;
+  }
+  function leaveChat() { if (roomChat) { roomChat.follow(''); } }
+  // Signing out lets go of the room, the messages and the chat pass.
+  function dropChat() { if (roomChat) { roomChat.reset(); } }
+
   function playTogether(session) {
     var returnKey = nav.remember();
     TV.player.open({
       assetId: session.assetId,
       workId: session.workId || '',
       title: WT.WORDS.title,
-      watch: { session: session, selfProfileId: api.profileId() },
+      watch: { session: session, selfProfileId: api.profileId(), chat: chatFor(session) },
       onClose: function (result) {
         if (result && result.watchSwitch) { playTogether(result.watchSwitch); return; }
+        leaveChat(); // Back, Leave or the room ending: chat is let go of with the room and nothing of it is kept
         if (currentScreen) { currentScreen.focusKey = returnKey; show(currentScreen); }
         if (result && result.watchEnded) { noticeDialog(result.watchEnded); }
       }
@@ -1461,7 +1483,7 @@
             : 'Too many switches. Try again in a minute.';
           return;
         }
-        if (error.status === 401) { await api.signOut(); go('pair', { message: 'Pair this TV again to continue.' }, { root: true }); return; }
+        if (error.status === 401) { dropChat(); await api.signOut(); go('pair', { message: 'Pair this TV again to continue.' }, { root: true }); return; }
         message.textContent = errorMessage(error);
         return;
       }
@@ -1530,14 +1552,14 @@
     setting('profile', 'Profile', who && who.name ? who.name : 'Switch', function () { go('profiles', {}, { root: true }); });
     setting('server', 'Server', api.server().replace(/^https?:\/\//, ''), async function () {
       if (await confirmDialog('Connect to a different server? This TV will be signed out.', 'Change server')) {
-        await api.signOut();
+        dropChat(); await api.signOut();
         api.forgetServer();
         go('connect', {}, { root: true });
       }
     });
     setting('signout', 'Sign out of this TV', 'Remove', async function () {
       if (await confirmDialog('Remove this TV from your library? You can pair it again at any time.', 'Sign out')) {
-        await api.signOut();
+        dropChat(); await api.signOut();
         go('pair', {}, { root: true });
       }
     });

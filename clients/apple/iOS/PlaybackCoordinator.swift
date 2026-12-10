@@ -149,11 +149,12 @@ final class PlaybackCoordinator: ObservableObject {
     func attachOffline(_ manager: OfflineDownloadManager) { offline = manager }
 
     /// The room of the server just connected to (nil after a sign-out). A link to an earlier room lets go of it first.
-    func attachTogether(_ room: WatchTogetherRoom?) {
+    func attachTogether(_ room: WatchTogetherRoom?, chat: WatchTogetherChat? = nil) {
         together?.closed(tellServer: false)
         together = room.map { room in
             TogetherLink(
                 room: room,
+                chat: chat,
                 player: TogetherPlayer(playback: self),
                 isLooking: { [weak self] in self?.togetherMayLook ?? false }
             )

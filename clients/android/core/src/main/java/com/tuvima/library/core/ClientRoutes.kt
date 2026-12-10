@@ -184,6 +184,17 @@ object ClientRoutes {
     /** POST: the player's place; the answer says what to do to stay in step. */
     fun watchTogetherReport(sessionId: String): String = "${watchTogetherSession(sessionId)}/report"
 
+    // ---- Watch Together chat (spec watch-together-v5, WP8 and WP10): the Engine says whether chat is on and makes the seat ticket; chat text never goes through it. ----
+
+    /** GET: whether chat is available and on for a room (and why not); POST `{ "on": bool }`: turn it on or off for the room. */
+    fun watchTogetherChat(sessionId: String): String = "${watchTogetherSession(sessionId)}/chat"
+
+    /** POST: a fresh seat ticket (valid 2 minutes, used once) and the room connection address for this person's own profile. */
+    fun watchTogetherChatSeat(sessionId: String): String = "${watchTogetherChat(sessionId)}/seat"
+
+    /** GET: the first-use card's wording and whether this profile has agreed; PUT `{ "agreed": bool }`: sets or clears the answer. */
+    const val WATCH_TOGETHER_CHAT_CARD = "$API/watch-together/chat/card"
+
     fun details(entityType: String, id: String): String =
         "$API/details/${encode(entityType)}/${encode(id)}"
 

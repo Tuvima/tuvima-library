@@ -7,9 +7,13 @@ import com.tuvima.library.core.ClientCapabilities
 import com.tuvima.library.core.NetworkChangeWatcher
 import com.tuvima.library.core.PreferencesServerAddressStore
 import com.tuvima.library.core.SecureTokenStore
+import com.tuvima.library.core.OkHttpChatSocketFactory
 import com.tuvima.library.core.TuvimaClient
+import com.tuvima.library.core.WatchTogetherChatController
+import com.tuvima.library.core.WatchTogetherChatKeeper
 import com.tuvima.library.core.WatchTogetherRoom
 import com.tuvima.library.core.watchTogetherApi
+import com.tuvima.library.core.watchTogetherChatApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,6 +51,15 @@ class TuvimaTvApplication : Application() {
             togetherClient = client
         }
     }
+
+    // Watch Together chat (spec watch-together-v5 WP10): one chat for the profile in use, in memory only. A television reads and reacts, never writes.
+    // Where Tuvima ID is and which app the device sign-in code is for come from the Engine's chat status; until it gives them the overlay says
+    // "Chat is unavailable" in place of the code.
+    private val chatKeeper by lazy { WatchTogetherChatKeeper(togetherScope, OkHttpChatSocketFactory()) }
+
+    /** The chat for the signed-in profile (a different profile gets a new one, with no pass). Call it on the main thread. */
+    internal fun chat(client: TuvimaClient): WatchTogetherChatController =
+        chatKeeper.controller(client, client.currentProfileId()) { client.watchTogetherChatApi() }
 
     fun connect(serverAddress: String): TuvimaClient {
         getSharedPreferences("tuvima_tv", MODE_PRIVATE).edit().putString("server", serverAddress).apply()

@@ -434,7 +434,7 @@ globalThis.fetch = async (url, init) => {
 };
 
 const client = path.join(__dirname, '..', '..', 'clients', 'tv-web');
-['api.js', 'tv-rules.js', 'perf.js', 'universe.js', 'nav.js', 'find-another.js', 'watch-together.js', 'player-logic.js', 'player.js'].forEach((f) => require(path.join(client, f)));
+['api.js', 'tv-rules.js', 'perf.js', 'universe.js', 'nav.js', 'find-another.js', 'watch-together.js', 'watch-together-chat.js', 'player-logic.js', 'player.js'].forEach((f) => require(path.join(client, f)));
 
 // Runs the captured 500 ms timers (the player's look at itself) with the clock, the fake video and the Engine moving together.
 async function driveClock(ms) {

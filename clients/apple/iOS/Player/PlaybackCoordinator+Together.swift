@@ -19,12 +19,15 @@ struct TogetherTitle: Equatable {
 @MainActor
 final class TogetherLink {
     let room: WatchTogetherRoom
+    /// The room's chat (spec watch-together-v5, WP9); it follows the room by itself and holds nothing while the room is not joined.
+    let chat: WatchTogetherChat?
     private let driver: WatchTogetherDriver
     private let isLooking: @MainActor () -> Bool
     private var task: Task<Void, Never>?
 
-    init(room: WatchTogetherRoom, player: any WatchTogetherPlayerPort, isLooking: @escaping @MainActor () -> Bool) {
+    init(room: WatchTogetherRoom, chat: WatchTogetherChat? = nil, player: any WatchTogetherPlayerPort, isLooking: @escaping @MainActor () -> Bool) {
         self.room = room
+        self.chat = chat
         self.driver = WatchTogetherDriver(room: room, player: player)
         self.isLooking = isLooking
     }

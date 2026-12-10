@@ -4,8 +4,8 @@ import UIKit
 
 // Watch Together on the iPhone and iPad (spec watch-together-v5, WP6): an invitation card over the app, Join, and a small strip over
 // the video while the room plays in step. The room, the polling and the staying in step are `TuvimaCore` (`WatchTogetherRoom`,
-// `WatchTogetherDriver`); this file is only the screens. Dark only, the existing tokens, 44 pt controls, no toasts. No chat here
-// (a later wave).
+// `WatchTogetherDriver`); this file is only the screens. Dark only, the existing tokens, 44 pt controls, no toasts. Chat is in
+// `WatchTogetherChatViews.swift`.
 
 /// The invitation card and the note under it, drawn over the whole shell (as the Dashboard draws its invite banner). It asks the
 /// Engine for waiting invitations about every two seconds while the app is on screen and no room is joined (the app has no live
@@ -135,13 +135,18 @@ struct WatchTogetherNoteCard: View {
 /// The strip over the video, kept up to date as the room changes.
 struct WatchTogetherStripHost: View {
     @ObservedObject var room: WatchTogetherRoom
+    /// The room's chat; its button sits under the strip only where the Engine says chat can be offered (see `WatchTogetherChatEntry`).
+    var chat: WatchTogetherChat?
     let onLeave: () -> Void
 
     var body: some View {
         if let strip = WatchTogetherStripLogic.strip(room.state) {
-            WatchTogetherStripView(strip: strip, onLeave: onLeave, onCloseNotice: { room.clearNotice() })
-                .padding(.horizontal, TuvimaTokens.space3)
-                .padding(.top, TuvimaTokens.space2)
+            VStack(alignment: .trailing, spacing: 6) {
+                WatchTogetherStripView(strip: strip, onLeave: onLeave, onCloseNotice: { room.clearNotice() })
+                if let chat, strip.inRoom { WatchTogetherChatEntry(chat: chat) }
+            }
+            .padding(.horizontal, TuvimaTokens.space3)
+            .padding(.top, TuvimaTokens.space2)
         }
     }
 }

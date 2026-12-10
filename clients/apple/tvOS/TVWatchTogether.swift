@@ -4,7 +4,7 @@ import TuvimaCore
 // Watch Together on the Apple TV (spec watch-together-v5, WP6): an invitation card while the person is browsing, and a line over the
 // player while the room plays in step. The room, the polling and the staying in step are `TuvimaCore` (`WatchTogetherRoom`,
 // `WatchTogetherDriver`); this file is only the screens. Dark only, the television's sizes (text of 24 or more), no toasts. No chat
-// here (a later wave).
+// here (see `TVPlayerController+Chat.swift`).
 
 /// Looks for invitations about every two seconds while the person is browsing and no room is joined (the app has no live channel).
 /// An invitation covers the screen with Join and Not now, so the remote has only those to press; the Menu button is Not now. A join
@@ -159,5 +159,29 @@ struct TVTogetherStrip: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
             .background(TVPlayerColors.shell.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+/// The latest few lines of the room's chat over the picture, read only (spec watch-together-v5, WP10): at the left, away from the strip at the
+/// top right and the controls at the bottom, at the television's smallest text size. It appears once chat has been joined.
+struct TVChatStrip: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .font(.system(size: 26))
+                    .foregroundStyle(TVPlayerColors.text)
+                    .lineLimit(2)
+                    .frame(maxWidth: 700, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .background(TVPlayerColors.shell.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .padding(.leading, 96)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .allowsHitTesting(false)
     }
 }

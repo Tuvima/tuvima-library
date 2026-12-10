@@ -95,8 +95,11 @@ import com.tuvima.library.core.TvSeason
 import com.tuvima.library.core.TvSkip
 import com.tuvima.library.core.TvSubtitleAppearance
 import com.tuvima.library.core.TvSubtitleTrack
+import com.tuvima.library.core.TvChatButton
+import com.tuvima.library.core.TvChatRules
 import com.tuvima.library.core.TvTogetherRules
 import com.tuvima.library.core.TvZone
+import com.tuvima.library.core.WatchTogetherChatUiState
 import com.tuvima.library.core.WatchTogetherIds
 import com.tuvima.library.core.WatchTogetherPlayerPort
 import com.tuvima.library.core.WatchTogetherPlayerSnapshot
@@ -107,6 +110,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -134,6 +139,10 @@ class PlaybackActivity : ComponentActivity() {
 
     // Watch Together (spec watch-together-v5 WP5): set when this screen was opened by joining a room. It keeps this player in step with the room.
     private var together: TvTogether? = null
+
+    // Watch Together chat (spec watch-together-v5 WP10): the overlay the player's Chat tool opens, and which of its buttons the remote is on.
+    private var chatOpen by mutableStateOf(false)
+    private var chatFocus by mutableStateOf(0)
 
     /** True from the moment a title starts opening until its picture is on the player, so the room is never compared with a half-changed screen. */
     private var opening = false
@@ -238,6 +247,12 @@ class PlaybackActivity : ComponentActivity() {
             TogetherPlayer(),
             lifecycleScope,
         )
+        // The Chat tool comes and goes with the room's chat (on, off, hidden): the tool row is built again when that changes.
+        together?.let { link ->
+            lifecycleScope.launch {
+                link.chat.state.map { TvChatRules.showTool(it) }.distinctUntilChanged().collect { rebuild() }
+            }
+        }
         // The stock controller is off: the app draws its own controls from the contract.
         playerView = PlayerView(this).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -262,6 +277,10 @@ class PlaybackActivity : ComponentActivity() {
                                     onCloseNotice = { link.clearNotice() },
                                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 64.dp),
                                 )
+                                // Read-only chat: the latest lines and the overlay with the reactions; nothing at all unless the Engine says chat is this person's.
+                                val chatState by link.chat.state.collectAsState()
+                                TvChatStrip(chatState)
+                                if (chatOpen) TvChatOverlay(chatState, chatFocus.coerceIn(0, (TvChatRules.overlayButtons(chatState).size - 1).coerceAtLeast(0)))
                             }
                         }
                     }
@@ -572,14 +591,17 @@ class PlaybackActivity : ComponentActivity() {
         val transport = TvPlayerLogic.transport(
             kind, skip(), playing, canPrevious, canNext, shuffleOn = player.shuffleModeEnabled, repeat = repeatMode(),
         )
-        val tools = TvTogetherRules.tools(
-            TvPlayerLogic.tools(
-                kind,
-                hasEpisodes = TvEpisodes.flatten(seasons).isNotEmpty(),
-                canBookmark = workId != null && kind != TvMediaKind.Music,
-                hasChapters = chapters.isNotEmpty(),
+        val tools = TvChatRules.tools(
+            TvTogetherRules.tools(
+                TvPlayerLogic.tools(
+                    kind,
+                    hasEpisodes = TvEpisodes.flatten(seasons).isNotEmpty(),
+                    canBookmark = workId != null && kind != TvMediaKind.Music,
+                    hasChapters = chapters.isNotEmpty(),
+                ),
+                roomNow,
             ),
-            roomNow,
+            chatUiNow(),
         )
         val panel = panelId?.let { currentPanel(it, position, duration) }
         val next = nextEpisode()
@@ -765,6 +787,38 @@ class PlaybackActivity : ComponentActivity() {
     /** True while this screen is in a room it joined: the television then follows the room and never picks another episode itself. */
     private fun inRoom(): Boolean = together?.state?.value?.inSession == true
 
+    // ---- Watch Together chat (read-only on a television) -----------------------------------------------------------------
+
+    private fun chatUiNow(): WatchTogetherChatUiState = together?.chat?.state?.value ?: WatchTogetherChatUiState()
+
+    private fun openChat() {
+        val link = together ?: return
+        chatOpen = true
+        chatFocus = 0
+        lifecycleScope.launch { link.chat.openPanel() }
+    }
+
+    private fun closeChat() {
+        chatOpen = false
+        together?.chat?.closePanel()
+    }
+
+    private fun onChatKey(action: TvKeyAction) {
+        val chat = together?.chat ?: run { chatOpen = false; return }
+        val buttons = TvChatRules.overlayButtons(chat.state.value)
+        when (action) {
+            TvKeyAction.Back -> closeChat()
+            TvKeyAction.Select -> when (val button = buttons.getOrNull(chatFocus)) {
+                TvChatButton.Accept -> { chatFocus = 0; lifecycleScope.launch { chat.acceptCard() } }
+                TvChatButton.Decline, TvChatButton.Close -> closeChat()
+                TvChatButton.NewCode -> chat.newCode()
+                is TvChatButton.React -> chat.react(button.code)
+                null -> Unit
+            }
+            else -> chatFocus = TvChatRules.moveFocus(chatFocus, action, buttons.size)
+        }
+    }
+
     /** The Leave tool: out of the room, and the video carries on as an ordinary one with its own controls again. */
     private fun leaveRoom() {
         together?.leaveRoom()
@@ -884,6 +938,11 @@ class PlaybackActivity : ComponentActivity() {
         }
         val action = TvRemoteKeys.actionFor(event.keyCode) ?: return super.dispatchKeyEvent(event)
         val down = event.action == KeyEvent.ACTION_DOWN
+        // The chat overlay, when open, takes the remote: arrows move along its buttons, Select presses one, Back closes it.
+        if (chatOpen) {
+            if (down && event.repeatCount == 0) onChatKey(action)
+            return true
+        }
         val model = findModel
         if (model != null) {
             val key = findKeyOf(action) ?: return super.dispatchKeyEvent(event)
@@ -936,6 +995,7 @@ class PlaybackActivity : ComponentActivity() {
 
     /** Back from the system (a gesture or a key the activity did not see): the same order as the Back key. */
     private fun handleBack() {
+        if (chatOpen) { closeChat(); return }
         if (findModel != null) { findModel?.press(FindAnotherKey.Back); return }
         if (!::player.isInitialized || ui.status != null) { finish(); return }
         onKey(TvKeyAction.Back)
@@ -975,7 +1035,11 @@ class PlaybackActivity : ComponentActivity() {
         when (focus.zone) {
             TvZone.Timeline -> player.playWhenReady = !player.playWhenReady
             TvZone.Tools -> ui.tools.getOrNull(focus.toolIndex)?.let { tool ->
-                if (tool.key == TvTogetherRules.LEAVE_TOOL_KEY) leaveRoom() else TvPlayerLogic.panelOf(tool.key)?.let { openPanel(it) }
+                when (tool.key) {
+                    TvTogetherRules.LEAVE_TOOL_KEY -> leaveRoom()
+                    TvChatRules.CHAT_TOOL_KEY -> openChat()
+                    else -> TvPlayerLogic.panelOf(tool.key)?.let { openPanel(it) }
+                }
             }
             else -> ui.transport.getOrNull(focus.transportIndex)?.let { pressControl(it.key, it.dimmed) }
         }
