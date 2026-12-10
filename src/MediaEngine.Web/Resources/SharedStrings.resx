@@ -16802,6 +16802,12 @@
   <data name="WatchTogetherSettings_Description" xml:space="preserve">
     <value>Watch the same film or episode in step with people on this Library.</value>
   </data>
+  <data name="WatchTogetherSettings_ChatCardSeen" xml:space="preserve">
+    <value>Chat card seen</value>
+  </data>
+  <data name="WatchTogetherSettings_ChatCardShowAgain" xml:space="preserve">
+    <value>Show it again</value>
+  </data>
   <data name="WatchTogetherSettings_AllowInvites" xml:space="preserve">
     <value>Allow invitations</value>
   </data>

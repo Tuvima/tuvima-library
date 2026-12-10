@@ -34,8 +34,8 @@
             @if (IsSelf && _chatCardSeen)
             {
                 <div class="wt-settings__chat-card" data-watch-together-chat-card-row>
-                    <span>Chat card seen</span>
-                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Normal" OnClick="ShowChatCardAgainAsync" Disabled="@_busy" data-watch-together-chat-card-again>Show it again</AppButton>
+                    <span>@L["WatchTogetherSettings_ChatCardSeen"].Value</span>
+                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Normal" OnClick="ShowChatCardAgainAsync" Disabled="@_busy" data-watch-together-chat-card-again>@L["WatchTogetherSettings_ChatCardShowAgain"].Value</AppButton>
                 </div>
             }
             <AppSavedNote @ref="_saved" />
