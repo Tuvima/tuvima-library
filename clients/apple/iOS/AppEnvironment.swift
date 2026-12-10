@@ -13,6 +13,8 @@ final class AppEnvironment: ObservableObject {
 
     @Published private(set) var api: TuvimaAPIClient?
     @Published private(set) var pendingDetail: NativeDetailLink?
+    /// The Watch Together room of the connected server: invitations waiting and the room this device is in.
+    @Published private(set) var together: WatchTogetherRoom?
     /// Bumped after a profile switch so the shell and its pages load again for the new person.
     @Published private(set) var sessionRevision = 0
     let playback = PlaybackCoordinator()
@@ -44,6 +46,9 @@ final class AppEnvironment: ObservableObject {
         playback.attach(value)
         downloads.attach(value)
         saved.attach(value)
+        let room = WatchTogetherRoom(api: WatchTogetherEngine(api: value), activeProfileID: { [weak value] in await value?.currentProfileID })
+        together = room
+        playback.attachTogether(room)
         return value
     }
 
@@ -54,6 +59,7 @@ final class AppEnvironment: ObservableObject {
         Task { await current?.signOut() }
         downloads.clearAll()
         saved.reset()
+        letGoOfTogether()
         api = nil
         UserDefaults.standard.removeObject(forKey: "tuvima.server")
     }
@@ -69,6 +75,7 @@ final class AppEnvironment: ObservableObject {
         }
         downloads.clearAll()
         saved.reset()
+        letGoOfTogether()
         api = nil
         UserDefaults.standard.removeObject(forKey: "tuvima.server")
     }
@@ -80,8 +87,15 @@ final class AppEnvironment: ObservableObject {
         playback.stop(tellServer: false)
         downloads.clearAll()
         saved.reset()
+        letGoOfTogether()
         api = nil
         UserDefaults.standard.removeObject(forKey: "tuvima.server")
+    }
+
+    /// The room belongs to the server and the person that were signed in: it is forgotten, and the Engine drops a silent member itself.
+    private func letGoOfTogether() {
+        playback.attachTogether(nil)
+        together = nil
     }
 
     /// Called after the app switched to another person: stops playback and reloads the screens.

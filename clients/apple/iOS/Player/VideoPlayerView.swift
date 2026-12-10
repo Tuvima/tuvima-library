@@ -95,6 +95,9 @@ struct VideoPlayerView: View {
     private var ready: some View {
         VStack(spacing: 0) {
             if controlsShown { VideoTopBar(duration: clock.duration, panel: $panel) }
+            if let link = playback.together {
+                WatchTogetherStripHost(room: link.room, onLeave: { Task { await link.leave() } })
+            }
             Spacer(minLength: 0)
             HStack(alignment: .bottom) {
                 // The paused details sit at the bottom left; they hide while a panel or the end card is up.

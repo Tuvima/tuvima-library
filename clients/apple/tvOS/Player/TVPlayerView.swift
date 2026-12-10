@@ -124,6 +124,7 @@ struct TVPlayerOverlay: View {
             } else {
                 nowPlaying
             }
+            if let strip = state.together { TVTogetherStrip(strip: strip) }
             if let panel = state.panel {
                 TVSidePanel(panel: panel, state: state)
                     .frame(maxWidth: .infinity, alignment: .trailing)

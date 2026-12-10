@@ -69,7 +69,12 @@ extension TVPlayerController {
         switch focus.zone {
         case .timeline: togglePlay()
         case .tools:
-            if screen.tools.indices.contains(focus.toolIndex), let id = TVPanelID.of(tool: screen.tools[focus.toolIndex].key) {
+            guard screen.tools.indices.contains(focus.toolIndex) else { return }
+            let tool = screen.tools[focus.toolIndex].key
+            if tool == TVPlayerLogic.leaveTogetherTool {
+                // Not a panel: leaving the room acts at once and the person carries on watching on their own.
+                leaveRoom()
+            } else if let id = TVPanelID.of(tool: tool) {
                 openPanel(id)
             }
         default:

@@ -8,6 +8,8 @@ import com.tuvima.library.core.NetworkChangeWatcher
 import com.tuvima.library.core.PreferencesServerAddressStore
 import com.tuvima.library.core.SecureTokenStore
 import com.tuvima.library.core.TuvimaClient
+import com.tuvima.library.core.WatchTogetherRoom
+import com.tuvima.library.core.watchTogetherApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +27,25 @@ class TuvimaTvApplication : Application() {
         NetworkChangeWatcher(this, CoroutineScope(SupervisorJob() + Dispatchers.Default)) {
             client?.refreshServerAddress()
         }.start()
+    }
+
+    /** The scope the player screen leaves a Watch Together room in when it closes (the screen's own scope is gone by then). */
+    internal val togetherScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+
+    private var togetherRoom: WatchTogetherRoom? = null
+    private var togetherClient: TuvimaClient? = null
+
+    /**
+     * The one Watch Together room this television is in, and the invitations waiting for the person (spec watch-together-v5 WP5). One per
+     * paired client, shared by the browsing screens (which find invitations and join) and the player (which keeps in step); call it on the
+     * main thread.
+     */
+    internal fun together(client: TuvimaClient): WatchTogetherRoom {
+        togetherRoom?.takeIf { togetherClient === client }?.let { return it }
+        return WatchTogetherRoom(client.watchTogetherApi(), activeProfileId = { client.currentProfileId() }).also {
+            togetherRoom = it
+            togetherClient = client
+        }
     }
 
     fun connect(serverAddress: String): TuvimaClient {

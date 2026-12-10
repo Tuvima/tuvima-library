@@ -32,6 +32,10 @@ struct ShellView: View {
         .overlay {
             if model.menuOpen && !usesSidebar { ShellMenu(model: model) }
         }
+        // A Watch Together invitation floats over the page, whichever page it is.
+        .overlay(alignment: .top) {
+            if let room = environment.together { WatchTogetherInviteHost(room: room) }
+        }
         .fullScreenCover(isPresented: $model.searchOpen) {
             SearchView(onCancel: { model.searchOpen = false })
                 .id(environment.sessionRevision)
