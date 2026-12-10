@@ -50,6 +50,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         Guid approvedByProfileId,
         string scopes,
         DateTimeOffset now,
+        bool approvedWithTuvimaId = false,
         CancellationToken ct = default) =>
         db.ExecuteWriteAsync((conn, tx, token) =>
         {
@@ -61,6 +62,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
                     account_id = @accountId,
                     approved_by_profile_id = @approvedByProfileId,
                     approved_scopes = @scopes,
+                    approved_with_tuvima_id = @approvedWithTuvimaId,
                     decided_at = @now
                 WHERE id = @requestId
                   AND status = 'pending'
@@ -73,6 +75,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
                 accountId,
                 approvedByProfileId,
                 scopes,
+                approvedWithTuvimaId = approvedWithTuvimaId ? 1 : 0,
                 now = Iso(now),
             }, tx) == 1;
         }, ct);
@@ -347,10 +350,10 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         conn.Execute("""
             INSERT INTO client_devices
                 (id, application_id, account_id, profile_id, device_name, device_class, client_id, client_name, client_version,
-                 scopes, capabilities_json, created_at, last_seen_at, revoked_at, revoked_reason)
+                 scopes, capabilities_json, created_at, last_seen_at, revoked_at, revoked_reason, paired_with_tuvima_id)
             VALUES
                 (@Id, @ApplicationId, @AccountId, @ProfileId, @DeviceName, @DeviceClass, @ClientId, @ClientName, @ClientVersion,
-                 @Scopes, @CapabilitiesJson, @CreatedAt, @LastSeenAt, @RevokedAt, @RevokedReason);
+                 @Scopes, @CapabilitiesJson, @CreatedAt, @LastSeenAt, @RevokedAt, @RevokedReason, @PairedWithTuvimaId);
             """, new
         {
             value.Id,
@@ -368,6 +371,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
             LastSeenAt = Iso(value.LastSeenAt),
             RevokedAt = value.RevokedAt is null ? null : Iso(value.RevokedAt.Value),
             value.RevokedReason,
+            PairedWithTuvimaId = value.PairedWithTuvimaId ? 1 : 0,
         }, tx);
 
     private static void InsertToken(System.Data.IDbConnection conn, System.Data.IDbTransaction tx, ClientToken value) =>
@@ -411,7 +415,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
                poll_interval_seconds AS PollIntervalSeconds, last_polled_at AS LastPolledAt,
                profile_id AS ProfileId, account_id AS AccountId, approved_by_profile_id AS ApprovedByProfileId,
                created_at AS CreatedAt, expires_at AS ExpiresAt, decided_at AS DecidedAt,
-               consumed_at AS ConsumedAt
+               consumed_at AS ConsumedAt, approved_with_tuvima_id AS ApprovedWithTuvimaId
         FROM device_pairing_requests
         """;
 
@@ -420,7 +424,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
                client_id AS ClientId, client_name AS ClientName, client_version AS ClientVersion,
                scopes AS Scopes, capabilities_json AS CapabilitiesJson, created_at AS CreatedAt,
                last_seen_at AS LastSeenAt, revoked_at AS RevokedAt, revoked_reason AS RevokedReason,
-               backup_profile_id AS BackupProfileId
+               backup_profile_id AS BackupProfileId, paired_with_tuvima_id AS PairedWithTuvimaId
         FROM client_devices
         """;
 
@@ -438,7 +442,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
                d.client_version AS ClientVersion, d.scopes AS DeviceScopes,
                d.capabilities_json AS CapabilitiesJson, d.created_at AS DeviceCreatedAt,
                d.last_seen_at AS DeviceLastSeenAt, d.revoked_at AS DeviceRevokedAt,
-               d.revoked_reason AS DeviceRevokedReason
+               d.revoked_reason AS DeviceRevokedReason, d.paired_with_tuvima_id AS DevicePairedWithTuvimaId
         FROM client_tokens t
         JOIN client_devices d ON d.id = t.device_id
         """;
@@ -487,6 +491,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         ExpiresAt = ParseRequired(row.ExpiresAt),
         DecidedAt = Parse(row.DecidedAt),
         ConsumedAt = Parse(row.ConsumedAt),
+        ApprovedWithTuvimaId = row.ApprovedWithTuvimaId,
     };
 
     private static ClientToken MapToken(TokenDeviceRow row) => new()
@@ -524,6 +529,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         ClientVersion = row.ClientVersion,
         Scopes = row.Scopes,
         BackupProfileId = row.BackupProfileId,
+        PairedWithTuvimaId = row.PairedWithTuvimaId,
         CapabilitiesJson = row.CapabilitiesJson,
         CreatedAt = ParseRequired(row.CreatedAt),
         LastSeenAt = ParseRequired(row.LastSeenAt),
@@ -548,6 +554,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         LastSeenAt = ParseRequired(row.DeviceLastSeenAt),
         RevokedAt = Parse(row.DeviceRevokedAt),
         RevokedReason = row.DeviceRevokedReason,
+        PairedWithTuvimaId = row.DevicePairedWithTuvimaId,
     };
 
     private static string Iso(DateTimeOffset value) => value.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
@@ -578,6 +585,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         public string ExpiresAt { get; init; } = "";
         public string? DecidedAt { get; init; }
         public string? ConsumedAt { get; init; }
+        public bool ApprovedWithTuvimaId { get; init; }
     }
 
     private class DeviceRow
@@ -598,6 +606,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         public string? RevokedAt { get; init; }
         public string? RevokedReason { get; init; }
         public Guid? BackupProfileId { get; init; }
+        public bool PairedWithTuvimaId { get; init; }
     }
 
     private sealed class TokenDeviceRow
@@ -635,5 +644,6 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         public string DeviceLastSeenAt { get; init; } = "";
         public string? DeviceRevokedAt { get; init; }
         public string? DeviceRevokedReason { get; init; }
+        public bool DevicePairedWithTuvimaId { get; init; }
     }
 }

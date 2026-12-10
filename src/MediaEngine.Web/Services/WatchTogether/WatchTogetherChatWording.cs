@@ -3,8 +3,7 @@ using MediaEngine.Contracts.WatchTogether;
 namespace MediaEngine.Web.Services.WatchTogether;
 
 /// <summary>
-/// Every sentence the Watch Together chat shows, in one place (watch-together spec v3 D15, v4 D31 to D33). The first-use card is fixed by the spec and
-/// reviewed with the company's lawyer before beta, and so is any wording about children: change it here and nowhere else. "Library" is the app;
+/// Every sentence the Watch Together chat shows, in one place (watch-together spec v3 D15, v4 D31 to D33). Wording about children is reviewed with the company's lawyer before beta: change it here and nowhere else. The first-use card's wording lives on the Engine (spec v5 D34), so every app shows the same text. "Library" is the app;
 /// "Tuvima" is only the company that runs chat, and "Tuvima ID" is the separate sign-in service. Nothing here is built from a person's chat text.
 /// </summary>
 public static class WatchTogetherChatWording
@@ -19,30 +18,14 @@ public static class WatchTogetherChatWording
 
     public const string CloseLabel = "Close chat";
 
-    public const string FirstUseTitle = "Before you chat";
-
-    /// <summary>The first-use card, one point per line (spec v3 D15): shown once for each profile.</summary>
-    public static readonly IReadOnlyList<string> FirstUsePoints =
-    [
-        "Chat goes through Tuvima, not through this Library.",
-        "It is not end-to-end encrypted.",
-        "Tuvima can read it while it is kept.",
-        "It is kept only while the session lasts, and deleted within 10 minutes after it ends.",
-        "Reports go to Tuvima staff with a few earlier messages.",
-        "The film and your Library's details are never sent.",
-    ];
-
-    public const string FirstUseAccept = "Chat";
-
-    public const string FirstUseDecline = "Not now";
-
     public const string LapseTitle = "Chat is paused";
 
     public const string LapseBody = "The plan that covers chat has ended. Watching together carries on as before.";
 
     public const string Unavailable = "Chat is unavailable";
 
-    public const string NeedsTuvimaId = "To chat, sign in to Library with Tuvima ID.";
+    /// <summary>The one quiet line when the 6-hour chat pass ends mid-film (watch-together spec v5 D37). Shown only to a person signed in with Tuvima ID.</summary>
+    public const string PassEnded = "Sign in again to keep chatting";
 
     public const string Connecting = "Joining the chat";
 
@@ -155,7 +138,8 @@ public static class WatchTogetherChatWording
     public static string? NoteForRefusal(string? code, WatchTogetherChatCapsDto caps) => code switch
     {
         WatchTogetherChatErrors.RoomLimit => RoomsNote(caps.Rooms),
-        WatchTogetherChatErrors.NeedsTuvimaId => NeedsTuvimaId,
+        // Chat is never shown to someone who is not signed in with Tuvima ID, so no screen says anything about it (watch-together spec v5 D36).
+        WatchTogetherChatErrors.Hidden => null,
         WatchTogetherChatErrors.ChatOff => ChatOffNote,
         WatchTogetherChatErrors.NotInPlan => null,
         _ => Unavailable,

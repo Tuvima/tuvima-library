@@ -18,4 +18,10 @@ public interface IWatchTogetherSettingsRepository
 
     /// <summary>Remembers (or replaces) the settings. Throws <see cref="KeyNotFoundException"/> when the profile does not exist.</summary>
     Task SaveAsync(Guid profileId, WatchTogetherProfileSettings settings, CancellationToken ct = default);
+
+    /// <summary>True once the profile has agreed to the chat first-use card (watch-together spec v5 D34). One yes or no, never any chat.</summary>
+    Task<bool> GetChatCardAgreedAsync(Guid profileId, CancellationToken ct = default);
+
+    /// <summary>Records (or clears) the profile's answer to the chat first-use card. Throws <see cref="KeyNotFoundException"/> when the profile does not exist.</summary>
+    Task SetChatCardAgreedAsync(Guid profileId, bool agreed, CancellationToken ct = default);
 }

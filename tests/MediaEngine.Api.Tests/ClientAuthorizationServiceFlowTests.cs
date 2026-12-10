@@ -264,6 +264,45 @@ public sealed class ClientAuthorizationServiceFlowTests : IDisposable
         Assert.False(MediaEngine.Domain.Authorization.ClientIngress.IsLanOnlyToken(tokens.AccessToken));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnAppPairedFromATuvimaIdSignIn_IsMarkedSo_AndALocalPairingIsNot(bool tuvimaId)
+    {
+        // Watch Together chat (spec v5 D36) is offered only to people signed in with Tuvima ID, and an app has no sign-in of its own: it counts
+        // when the person who approved its pairing was signed in that way. The mark survives token refreshes.
+        var started = await _authorization.BeginAsync(new DeviceAuthorizationRequest
+        {
+            ClientId = "tuvima-tv",
+            ClientName = "TV",
+            ClientVersion = "1",
+            DeviceName = "Living room",
+            DeviceClass = "television",
+            Scope = "library.read",
+            Capabilities = new ClientCapabilitiesDto(),
+        }, "https://library.example");
+        Assert.True(await _authorization.DecideAsync(
+            new PairingDecisionRequest { UserCode = started.UserCode, Approved = true, Scopes = ["library.read"] },
+            Account.SeedAccountId,
+            Profile.SeedProfileId,
+            Profile.SeedProfileId,
+            default,
+            approvedWithTuvimaId: tuvimaId));
+
+        var token = Assert.IsType<OAuthTokenResponse>((await ExchangeTvAsync(started)).Success);
+        var identity = Assert.IsType<ClientAccessIdentity>(await _authorization.ValidateAccessTokenAsync(token.AccessToken));
+        Assert.Equal(tuvimaId, identity.Device.PairedWithTuvimaId);
+
+        var refreshed = Assert.IsType<OAuthTokenResponse>((await _authorization.ExchangeAsync(new OAuthTokenRequest
+        {
+            GrantType = ClientAuthorizationService.RefreshGrantType,
+            ClientId = "tuvima-tv",
+            RefreshToken = token.RefreshToken,
+        })).Success);
+        var again = Assert.IsType<ClientAccessIdentity>(await _authorization.ValidateAccessTokenAsync(refreshed.AccessToken));
+        Assert.Equal(tuvimaId, again.Device.PairedWithTuvimaId);
+    }
+
     private async Task<OAuthTokenResponse> IssueTvTokenAsync()
     {
         var started = await StartApprovedTvPairingAsync();

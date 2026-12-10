@@ -138,7 +138,7 @@ public sealed class WatchTogetherChatComponentTests : AsyncBunitContext
 
         var card = cut.WaitForElement("[data-watch-together-chat-first-use]");
 
-        foreach (var point in WatchTogetherChatWording.FirstUsePoints)
+        foreach (var point in SessionWatchTogetherChatNoticeStore.CardPoints)
         {
             Assert.Contains(point, card.TextContent);
         }
@@ -309,16 +309,36 @@ public sealed class WatchTogetherChatComponentTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task AProfileNotUnderATuvimaId_IsToldHowToChat_AndNoRoomStarts()
+    public async Task AProfileNotSignedInWithTuvimaId_SeesNoChatAtAll_NoButton_NoPanel_NoCard_NoSentence_AndNoRoomStarts()
     {
-        await WireAsync();
-        _status = new() { SessionId = RoomId, Available = true, On = true, Reason = WatchTogetherChatReasons.NeedsTuvimaId };
+        // Spec v5 D36: the Engine says "hidden" and the Dashboard draws nothing about chat.
+        await WireAsync(agreed: false);
+        _status = new() { SessionId = RoomId, Available = false, On = false, Reason = WatchTogetherChatReasons.Hidden };
         await _chat.RefreshAsync();
         var cut = Render<WatchTogetherStrip>();
         _chat.OpenPanel();
 
-        Assert.Equal("To chat, sign in to Library with Tuvima ID.", cut.WaitForElement("[data-watch-together-chat-needs-id]").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-watch-together-chat-toggle]"));
+        Assert.Empty(cut.FindAll("[data-watch-together-chat]"));
+        Assert.Empty(cut.FindAll("[data-watch-together-chat-first-use]"));
+        Assert.Empty(cut.FindAll("[data-watch-together-chat-lapse]"));
+        Assert.DoesNotContain("Tuvima ID", cut.Markup);
         Assert.DoesNotContain(_module.Invocations, call => call.Identifier == "start");
+    }
+
+    [Fact]
+    public async Task APassThatEndsMidFilm_ShowsOneQuietLine_AndLeavesPlaybackAlone()
+    {
+        await WireAsync();
+        var cut = Render<WatchTogetherStrip>();
+        _chat.OpenPanel();
+        _chat.SetPassStatus(hasPass: true);
+        Assert.Empty(cut.FindAll("[data-watch-together-chat-pass-ended]"));
+
+        _chat.SetPassStatus(hasPass: false);
+
+        Assert.Equal("Sign in again to keep chatting", cut.WaitForElement("[data-watch-together-chat-pass-ended]").TextContent.Trim());
+        Assert.NotNull(_together.Session);
     }
 
     [Fact]

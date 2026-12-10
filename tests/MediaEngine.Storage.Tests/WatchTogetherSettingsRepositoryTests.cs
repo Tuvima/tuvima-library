@@ -31,6 +31,46 @@ public sealed class WatchTogetherSettingsRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task TheChatCardAnswer_StartsAsNo_IsKeptPerProfile_AndCanBeCleared()
+    {
+        var alex = SeedProfile("Alex");
+        var maya = SeedProfile("Maya");
+
+        Assert.False(await _repository.GetChatCardAgreedAsync(alex));
+
+        await _repository.SetChatCardAgreedAsync(alex, true);
+        Assert.True(await _repository.GetChatCardAgreedAsync(alex));
+        Assert.False(await _repository.GetChatCardAgreedAsync(maya));
+
+        await _repository.SetChatCardAgreedAsync(alex, false);
+        Assert.False(await _repository.GetChatCardAgreedAsync(alex));
+    }
+
+    [Fact]
+    public async Task TheChatCardAnswer_LeavesInvitesAndKidsChoicesAlone_InEitherOrder()
+    {
+        var alex = SeedProfile("Alex");
+        var maya = SeedProfile("Maya");
+
+        // An answer first gives the defaults for the rest; a settings save afterwards keeps the answer.
+        await _repository.SetChatCardAgreedAsync(alex, true);
+        Assert.Equal(WatchTogetherProfileSettings.Default, await _repository.GetAsync(alex));
+        await _repository.SaveAsync(alex, new WatchTogetherProfileSettings(false, true));
+        Assert.True(await _repository.GetChatCardAgreedAsync(alex));
+        Assert.Equal(new WatchTogetherProfileSettings(false, true), await _repository.GetAsync(alex));
+
+        await _repository.SaveAsync(maya, new WatchTogetherProfileSettings(false, false));
+        await _repository.SetChatCardAgreedAsync(maya, true);
+        Assert.Equal(new WatchTogetherProfileSettings(false, false), await _repository.GetAsync(maya));
+    }
+
+    [Fact]
+    public async Task TheChatCardAnswer_ForAProfileThatDoesNotExist_IsRefused()
+    {
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _repository.SetChatCardAgreedAsync(Guid.NewGuid(), true));
+    }
+
+    [Fact]
     public async Task SavedSettings_AreReadBackAndReplacedInTheSameRow()
     {
         var profile = SeedProfile("Alex");

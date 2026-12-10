@@ -26,7 +26,7 @@ public static class WatchTogetherChatEndpoints
                 CancellationToken ct) =>
             Answer(context, await service.GetStatusAsync(await authorities.ResolveAsync(context, ct), sessionId, ct)))
             .WithName("GetWatchTogetherChatStatus")
-            .WithSummary("Whether chat is available and on for a session, why not when it is not (not_in_plan, unavailable, needs_tuvima_id, off), the room heading and the caps. Members only.")
+            .WithSummary("Whether chat is available and on for a session, why not when it is not (not_in_plan, unavailable, hidden, off; hidden means the caller is not signed in with Tuvima ID, so no chat is drawn at all), the room heading and the caps. Members only.")
             .Produces<WatchTogetherChatStatusDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -63,6 +63,31 @@ public static class WatchTogetherChatEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireClientScope(ClientApiScopes.PlaybackWrite);
+
+        group.MapGet(WatchTogetherChatRoutes.Card, async (
+                HttpContext context,
+                IRequestAuthorityResolver authorities,
+                IWatchTogetherChatCardService cards,
+                CancellationToken ct) =>
+            Answer(context, await cards.GetAsync(await authorities.ResolveAsync(context, ct), ct)))
+            .WithName("GetWatchTogetherChatCard")
+            .WithSummary("The first-use chat card's wording (one text for every app) and whether the caller's profile has agreed to it.")
+            .Produces<WatchTogetherChatCardDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireClientScope(ClientApiScopes.PlaybackRead);
+
+        group.MapPut(WatchTogetherChatRoutes.Card, async (
+                WatchTogetherChatCardAnswerDto request,
+                HttpContext context,
+                IRequestAuthorityResolver authorities,
+                IWatchTogetherChatCardService cards,
+                CancellationToken ct) =>
+            Answer(context, await cards.SetAgreedAsync(await authorities.ResolveAsync(context, ct), request.Agreed, ct)))
+            .WithName("SetWatchTogetherChatCard")
+            .WithSummary("The caller's profile agrees to the chat card (true) or asks to see it again (false). Kept once per profile, on every device.")
+            .Produces<WatchTogetherChatCardDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireClientScope(ClientApiScopes.PlaybackWrite);
 
         group.MapPost(WatchTogetherChatRoutes.Removals, async (

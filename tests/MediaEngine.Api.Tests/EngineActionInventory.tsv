@@ -300,6 +300,7 @@ POST	/api/v1/vault/search	dashboard
 GET	/api/v1/vault/studios	dashboard
 GET	/api/v1/vault/tags	dashboard
 GET	/api/v1/watch-together/announcements/	dashboard
+GET	/api/v1/watch-together/chat/card	dashboard,apps
 GET	/api/v1/watch-together/estimate	dashboard
 GET	/api/v1/watch-together/invitees	dashboard
 GET	/api/v1/watch-together/invites	dashboard
@@ -317,6 +318,7 @@ POST	/api/v1/watch-together/sessions/{sessionId:guid}/invite	dashboard
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/join	dashboard
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/leave	dashboard
 POST	/api/v1/watch-together/sessions/{sessionId:guid}/report	dashboard
+PUT	/api/v1/watch-together/chat/card	dashboard,apps
 PUT	/api/v1/watch-together/announcements/	dashboard
 PUT	/api/v1/watch-together/settings/{profileId:guid}	dashboard
 GET	/api/v1/view/galleries	apps

@@ -1,32 +1,39 @@
+using MediaEngine.Contracts.WatchTogether;
+using MediaEngine.Web.Services.Integration;
+
 namespace MediaEngine.Web.Services.WatchTogether;
 
 /// <summary>
-/// Where "this profile has read the chat card" is kept (watch-together spec v3 D15, v4 WT-WP12): once for each profile, so it follows the person
-/// to every device. It holds one yes or no and never any chat.
+/// Where "this profile has read the chat card" and the card's wording are kept (watch-together spec v5 D34): on the Engine, once for each profile, so
+/// the answer follows the person to every device and every app. It holds one yes or no and never any chat.
 /// </summary>
 public interface IWatchTogetherChatNoticeStore
 {
+    /// <summary>The card's wording and the profile's answer; null when the Engine could not be asked.</summary>
+    ValueTask<WatchTogetherChatCardDto?> GetCardAsync(Guid profileId);
+
     /// <summary>True once the profile has agreed to the first-use card.</summary>
     ValueTask<bool> HasSeenFirstUseAsync(Guid profileId);
 
     /// <summary>Remembers that the profile has agreed.</summary>
     ValueTask MarkFirstUseSeenAsync(Guid profileId);
+
+    /// <summary>Forgets the answer, so the card is shown again (Settings, "Show it again").</summary>
+    ValueTask ClearFirstUseAsync(Guid profileId);
 }
 
-/// <summary>
-/// The first-use choice kept for this browser session only. The profile's settings on the Engine have no place for it yet (the existing per-profile
-/// maps accept only their own named keys, validated by the Engine), so until the Engine adds one this store forgets when the page is closed and the
-/// card is shown again: the safe way round, since the person is told more often, never less.
-/// </summary>
-public sealed class SessionWatchTogetherChatNoticeStore : IWatchTogetherChatNoticeStore
+/// <summary>The Engine's own record of the answer. The Engine acts for the signed-in profile, so the profile id only says whose answer this is.</summary>
+public sealed class EngineWatchTogetherChatNoticeStore(IEngineApiClient api) : IWatchTogetherChatNoticeStore
 {
-    private readonly HashSet<Guid> _seen = [];
-
-    public ValueTask<bool> HasSeenFirstUseAsync(Guid profileId) => ValueTask.FromResult(_seen.Contains(profileId));
-
-    public ValueTask MarkFirstUseSeenAsync(Guid profileId)
+    public async ValueTask<WatchTogetherChatCardDto?> GetCardAsync(Guid profileId)
     {
-        _seen.Add(profileId);
-        return ValueTask.CompletedTask;
+        var outcome = await api.GetWatchTogetherChatCardAsync();
+        return outcome.IsOk ? outcome.Value : null;
     }
+
+    public async ValueTask<bool> HasSeenFirstUseAsync(Guid profileId) => (await GetCardAsync(profileId))?.Agreed == true;
+
+    public async ValueTask MarkFirstUseSeenAsync(Guid profileId) => await api.SetWatchTogetherChatCardAsync(true);
+
+    public async ValueTask ClearFirstUseAsync(Guid profileId) => await api.SetWatchTogetherChatCardAsync(false);
 }

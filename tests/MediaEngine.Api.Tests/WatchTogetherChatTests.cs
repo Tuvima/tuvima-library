@@ -130,7 +130,7 @@ public sealed class WatchTogetherChatTests : IDisposable
         Assert.True(turned.On);
         Assert.True(after.On);
         Assert.Null(after.Reason);
-        Assert.Equal(WatchTogetherChatReasons.NeedsTuvimaId, guestView.Reason);
+        Assert.Equal(WatchTogetherChatReasons.Hidden, guestView.Reason);
     }
 
     [Fact]
@@ -295,9 +295,87 @@ public sealed class WatchTogetherChatTests : IDisposable
 
         var refused = await _chat.GetSeatAsync(await AuthorityAsync(guest), false, session, default);
 
-        Assert.Equal(WatchTogetherChatErrors.NeedsTuvimaId, refused.Failure!.Code);
+        Assert.Equal(WatchTogetherChatErrors.Hidden, refused.Failure!.Code);
         Assert.Equal(403, refused.Failure.Status);
         Assert.Empty(_social.Tickets);
+    }
+
+    [Fact]
+    public async Task ALocalSignIn_SeesNoChatAtAll_AndCannotSwitchItOnOrTakeASeat()
+    {
+        // Spec v5 D36: chat belongs to people signed in with Tuvima ID. A person signed in with a password gets a status that says "hidden" and nothing
+        // else, whatever the plan says, and every chat action refuses without ever reaching Tuvima Social.
+        var (host, _, session) = await HostWithGuestAsync();
+        await LinkTuvimaIdAsync(host);
+        await _chat.SetChatAsync(await AuthorityAsync(host), session, on: true, default);
+        _social.Calls.Clear();
+        var local = await AuthorityAsync(host, signedInWithTuvimaId: false);
+
+        var status = (await _chat.GetStatusAsync(local, session, default)).Value!;
+        var turnOff = await _chat.SetChatAsync(local, session, on: false, default);
+        var seat = await _chat.GetSeatAsync(local, false, session, default);
+
+        Assert.False(status.Available);
+        Assert.False(status.On);
+        Assert.Equal(WatchTogetherChatReasons.Hidden, status.Reason);
+        Assert.Null(status.Heading);
+        Assert.Equal(WatchTogetherChatErrors.Hidden, turnOff.Failure!.Code);
+        Assert.Equal(403, turnOff.Failure.Status);
+        Assert.Equal(WatchTogetherChatErrors.Hidden, seat.Failure!.Code);
+        Assert.Empty(_social.Calls);
+        Assert.Empty(_social.Tickets);
+    }
+
+    [Fact]
+    public async Task ALocalSignIn_InTheSameSession_DoesNotStopATuvimaIdPersonChatting()
+    {
+        var (host, guest, session) = await HostWithGuestAsync();
+        await LinkTuvimaIdAsync(host);
+
+        var localView = (await _chat.GetStatusAsync(await AuthorityAsync(guest, signedInWithTuvimaId: false), session, default)).Value!;
+        var turned = (await _chat.SetChatAsync(await AuthorityAsync(host), session, on: true, default)).Value!;
+        var tuvimaView = (await _chat.GetStatusAsync(await AuthorityAsync(host), session, default)).Value!;
+
+        Assert.Equal(WatchTogetherChatReasons.Hidden, localView.Reason);
+        Assert.True(turned.On);
+        Assert.True(tuvimaView.On);
+        Assert.Null(tuvimaView.Reason);
+    }
+
+    [Fact]
+    public async Task TheChatCard_IsKeptOncePerProfile_AndCanBeTakenBack()
+    {
+        var host = await NewPersonAsync("Maya");
+        var other = await NewPersonAsync("Sam");
+        var cards = new WatchTogetherChatCardService(_settings);
+        var mine = await AuthorityAsync(host);
+
+        var first = (await cards.GetAsync(mine, default)).Value!;
+        var agreed = (await cards.SetAgreedAsync(mine, true, default)).Value!;
+        // "On every device" is the same profile reaching the Engine again, as a Tuvima ID browser or a paired app.
+        var elsewhere = (await cards.GetAsync(await AuthorityAsync(host, signedInWithTuvimaId: true), default)).Value!;
+        var someoneElse = (await cards.GetAsync(await AuthorityAsync(other), default)).Value!;
+        var again = (await cards.SetAgreedAsync(mine, false, default)).Value!;
+
+        Assert.False(first.Agreed);
+        Assert.Equal(WatchTogetherChatCardWording.Title, first.Title);
+        Assert.Equal(WatchTogetherChatCardWording.Points, first.Points);
+        Assert.True(agreed.Agreed);
+        Assert.True(elsewhere.Agreed);
+        Assert.False(someoneElse.Agreed);
+        Assert.False(again.Agreed);
+        // The card never touches the person's other Watch Together choices.
+        Assert.Equal(WatchTogetherProfileSettings.Default, await _settings.GetAsync(host.Profile.Id));
+    }
+
+    [Fact]
+    public async Task TheChatCard_RefusesAnonymousCallers()
+    {
+        var cards = new WatchTogetherChatCardService(_settings);
+
+        var refused = await cards.GetAsync(new RequestAuthority(PrincipalKind.Anonymous, false), default);
+
+        Assert.Equal(403, refused.Failure!.Status);
     }
 
     [Fact]
@@ -310,7 +388,7 @@ public sealed class WatchTogetherChatTests : IDisposable
 
         var refused = await _chat.GetSeatAsync(await AuthorityAsync(host), false, session, default);
 
-        Assert.Equal(WatchTogetherChatErrors.NeedsTuvimaId, refused.Failure!.Code);
+        Assert.Equal(WatchTogetherChatErrors.Hidden, refused.Failure!.Code);
     }
 
     [Fact]
@@ -684,6 +762,8 @@ public sealed class WatchTogetherChatTests : IDisposable
             ("/api/v1/watch-together/sessions/{sessionId:guid}/chat/seat", "POST"),
             ("/api/v1/watch-together/chat/removals", "POST"),
             ("/api/v1/watch-together/chat/removals/undo", "POST"),
+            ("/api/v1/watch-together/chat/card", "GET"),
+            ("/api/v1/watch-together/chat/card", "PUT"),
         })
         {
             var endpoint = host.Find(route, method);
@@ -778,12 +858,16 @@ public sealed class WatchTogetherChatTests : IDisposable
         return list.Invitees.ToDictionary(invitee => invitee.DisplayName, invitee => invitee.AwayReady);
     }
 
-    private async Task<RequestAuthority> AuthorityAsync(Person person)
+    /// <summary>The person as a Tuvima ID sign-in sees them: chat is shown only to people signed in this way (spec v5 D36).</summary>
+    private Task<RequestAuthority> AuthorityAsync(Person person) => AuthorityAsync(person, signedInWithTuvimaId: true);
+
+    private async Task<RequestAuthority> AuthorityAsync(Person person, bool signedInWithTuvimaId)
     {
         var access = await _accounts.GetActiveProfileAccessAsync(person.Account.Id, person.Profile.Id);
         return new RequestAuthority(
                 PrincipalKind.Human, true, person.Account.Id, person.Profile.Id, AccountEnabled: true,
-                AccountAuthorizationVersion: person.Account.AuthorizationVersion)
+                AccountAuthorizationVersion: person.Account.AuthorizationVersion,
+                SignedInWithTuvimaId: signedInWithTuvimaId)
             .WithActiveProfile(access);
     }
 
@@ -1019,6 +1103,18 @@ public sealed class WatchTogetherChatTests : IDisposable
             Task.FromResult(Answer(true));
     }
 
+    /// <summary>Enough of the settings store for the route-shape tests: the card routes only need to be wired, not to read anything.</summary>
+    private sealed class NoSettings : IWatchTogetherSettingsRepository
+    {
+        public Task<WatchTogetherProfileSettings> GetAsync(Guid profileId, CancellationToken ct = default) => Task.FromResult(WatchTogetherProfileSettings.Default);
+
+        public Task SaveAsync(Guid profileId, WatchTogetherProfileSettings settings, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task<bool> GetChatCardAgreedAsync(Guid profileId, CancellationToken ct = default) => Task.FromResult(false);
+
+        public Task SetChatCardAgreedAsync(Guid profileId, bool agreed, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
     private sealed class FixedResolver : IRequestAuthorityResolver
     {
         public ValueTask<RequestAuthority> ResolveAsync(HttpContext context, CancellationToken ct = default) =>
@@ -1038,6 +1134,7 @@ public sealed class WatchTogetherChatTests : IDisposable
             builder.Services.AddLogging();
             builder.Services.AddSingleton<IRequestAuthorityResolver>(new FixedResolver());
             builder.Services.AddSingleton(chat);
+            builder.Services.AddSingleton<IWatchTogetherChatCardService>(new WatchTogetherChatCardService(new NoSettings()));
             var app = builder.Build();
             app.MapWatchTogetherChatEndpoints();
             return Task.FromResult(new EndpointHost(app));

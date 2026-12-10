@@ -68,6 +68,9 @@ public sealed class WatchTogetherChatState : IDisposable
     /// <summary>The profile has agreed to the first-use card.</summary>
     public bool FirstUseAccepted { get; private set; }
 
+    /// <summary>The first-use card's wording, read from the Engine (one text for every app); null until it answered.</summary>
+    public WatchTogetherChatCardDto? Card { get; private set; }
+
     /// <summary>The server's own name from the room, then from the Engine, then "Chat".</summary>
     public string Heading => !string.IsNullOrWhiteSpace(_roomHeading) ? _roomHeading! : !string.IsNullOrWhiteSpace(Status?.Heading) ? Status!.Heading! : WatchTogetherChatWording.ChatLabel;
 
@@ -82,8 +85,10 @@ public sealed class WatchTogetherChatState : IDisposable
     /// <summary>"Try again" makes sense (the chat service was busy or unreachable).</summary>
     public bool CanRetry { get; private set; }
 
-    /// <summary>This browser holds no chat pass, and "Sign in with Tuvima ID to chat" could be offered. Told by the page's own pass-status route.</summary>
-    public bool OfferTuvimaIdSignIn { get; private set; }
+    /// <summary>
+    /// The 6-hour chat pass ended while the person was chatting (watch-together spec v5 D37): one quiet line says so. The film is never touched.
+    /// </summary>
+    public bool PassEnded { get; private set; }
 
     public WatchTogetherChatMenuTarget? Menu { get; private set; }
 
@@ -100,8 +105,6 @@ public sealed class WatchTogetherChatState : IDisposable
     /// <summary>The plan that covered chat has lapsed after the person had agreed to chat: the quiet "Chat is paused" card replaces the chat controls.</summary>
     public bool ShowLapseCard => Status is { Available: false, Reason: WatchTogetherChatReasons.NotInPlan } && FirstUseAccepted;
 
-    public bool NeedsTuvimaId => Status?.Reason == WatchTogetherChatReasons.NeedsTuvimaId;
-
     public bool IsRemoved(Guid profileId) => _removed.Contains(profileId);
 
     public bool IsMuted(string seat) => _muted.Contains(seat);
@@ -111,6 +114,7 @@ public sealed class WatchTogetherChatState : IDisposable
     public event Action? Changed;
 
     private string? _roomHeading;
+    private bool _hadPass;
 
     // -- Following the room ------------------------------------------------------------------------------------------
 
@@ -147,7 +151,8 @@ public sealed class WatchTogetherChatState : IDisposable
         Note = null;
         Unread = false;
         CanRetry = false;
-        OfferTuvimaIdSignIn = false;
+        PassEnded = false;
+        _hadPass = false;
         Menu = null;
         ReportingOpen = false;
         _removed.Clear();
@@ -171,24 +176,34 @@ public sealed class WatchTogetherChatState : IDisposable
 
         // An answer that did not come (the Engine could not be reached, or refused) leaves chat out of the strip: playback is what matters.
         Status = outcome.IsOk ? outcome.Value : null;
-        if (_together.ActiveProfileId is { } profile)
+        if (_together.ActiveProfileId is { } profile && Status is { Available: true } or { Reason: WatchTogetherChatReasons.NotInPlan })
         {
-            FirstUseAccepted = await _notices.HasSeenFirstUseAsync(profile);
+            // Only a person chat is offered to (or whose plan lapsed) has a card to read; nobody else is asked anything.
+            Card = await _notices.GetCardAsync(profile);
+            FirstUseAccepted = Card?.Agreed == true;
         }
 
         RaiseChanged();
     }
 
-    /// <summary>Lets the panel record what the page's pass-status route said (no secret in it).</summary>
-    public void SetPassStatus(bool hasPass, bool canOffer)
+    /// <summary>
+    /// Lets the panel record what the page's pass-status route said (no secret in it). A pass that was held and is gone means it ended (D37): the
+    /// panel then shows "Sign in again to keep chatting". A person who never held a pass is told nothing.
+    /// </summary>
+    public void SetPassStatus(bool hasPass)
     {
-        var offer = !hasPass && canOffer;
-        if (OfferTuvimaIdSignIn == offer)
+        if (hasPass)
+        {
+            _hadPass = true;
+        }
+
+        var ended = !hasPass && _hadPass;
+        if (PassEnded == ended)
         {
             return;
         }
 
-        OfferTuvimaIdSignIn = offer;
+        PassEnded = ended;
         RaiseChanged();
     }
 
@@ -229,6 +244,7 @@ public sealed class WatchTogetherChatState : IDisposable
         }
 
         FirstUseAccepted = true;
+        Card = Card is null ? null : Card with { Agreed = true };
         RaiseChanged();
     }
 
