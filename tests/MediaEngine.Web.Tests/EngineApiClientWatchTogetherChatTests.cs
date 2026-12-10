@@ -64,6 +64,25 @@ public sealed class EngineApiClientWatchTogetherChatTests
     }
 
     [Fact]
+    public async Task TheCardCalls_ReadTheWordingAndTheAnswer_AndPutOnlyTheAnswer()
+    {
+        var (client, seen) = Build(_ => Json(HttpStatusCode.OK, """{"title":"Before you chat","points":["One.","Two."],"accept":"Chat","decline":"Not now","agreed":true}"""));
+
+        var read = await client.GetWatchTogetherChatCardAsync();
+        var set = await client.SetWatchTogetherChatCardAsync(false);
+
+        Assert.True(read.IsOk);
+        Assert.Equal(["One.", "Two."], read.Value!.Points);
+        Assert.True(read.Value.Agreed);
+        Assert.True(set.IsOk);
+        Assert.Equal([HttpMethod.Get, HttpMethod.Put], seen.Select(call => call.Method));
+        Assert.All(seen, call => Assert.Equal("/api/v1/watch-together/chat/card", call.Path));
+        using var body = JsonDocument.Parse(seen[1].Body);
+        Assert.False(body.RootElement.GetProperty("agreed").GetBoolean());
+        Assert.Single(body.RootElement.EnumerateObject());
+    }
+
+    [Fact]
     public async Task TheSeatCall_PostsNoBody_AndReadsTheTicketAndAddress()
     {
         var (client, seen) = Build(_ => Json(HttpStatusCode.OK, """{"ticket":"t1","address":"wss://social.example/v1/rooms","heading":"Faruqi Library","seat":"s1","expiresAtUtc":"2026-12-06T10:00:00+00:00","caps":{"people":25,"chars":500,"rooms":3}}"""));
@@ -98,7 +117,7 @@ public sealed class EngineApiClientWatchTogetherChatTests
 
     [Theory]
     [InlineData(HttpStatusCode.Forbidden, WatchTogetherChatErrors.NotInPlan)]
-    [InlineData(HttpStatusCode.Forbidden, WatchTogetherChatErrors.NeedsTuvimaId)]
+    [InlineData(HttpStatusCode.Forbidden, WatchTogetherChatErrors.Hidden)]
     [InlineData(HttpStatusCode.Conflict, WatchTogetherChatErrors.RoomLimit)]
     [InlineData(HttpStatusCode.Conflict, WatchTogetherChatErrors.ChatOff)]
     public async Task ARefusal_CarriesTheEnginesCodeAndSentence(HttpStatusCode status, string code)

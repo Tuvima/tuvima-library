@@ -21,7 +21,7 @@ public sealed class WatchTogetherChatService(
         var member = Member(caller, sessionId);
         return member.Failure is { } failure
             ? WatchTogetherCall<WatchTogetherChatStatusDto>.Fail(failure)
-            : WatchTogetherCall<WatchTogetherChatStatusDto>.Ok(await StatusAsync(member.ProfileId, sessionId, ct).ConfigureAwait(false));
+            : WatchTogetherCall<WatchTogetherChatStatusDto>.Ok(await StatusAsync(caller, member.ProfileId, sessionId, ct).ConfigureAwait(false));
     }
 
     public async Task<WatchTogetherCall<WatchTogetherChatStatusDto>> SetChatAsync(RequestAuthority caller, Guid sessionId, bool on, CancellationToken ct)
@@ -30,6 +30,11 @@ public sealed class WatchTogetherChatService(
         if (member.Failure is { } failure)
         {
             return WatchTogetherCall<WatchTogetherChatStatusDto>.Fail(failure);
+        }
+
+        if (!caller.SignedInWithTuvimaId)
+        {
+            return WatchTogetherCall<WatchTogetherChatStatusDto>.Fail(HiddenFailure());
         }
 
         if (on)
@@ -52,7 +57,7 @@ public sealed class WatchTogetherChatService(
             await rooms.TurnOffAsync(sessionId, ct).ConfigureAwait(false);
         }
 
-        return WatchTogetherCall<WatchTogetherChatStatusDto>.Ok(await StatusAsync(member.ProfileId, sessionId, ct).ConfigureAwait(false));
+        return WatchTogetherCall<WatchTogetherChatStatusDto>.Ok(await StatusAsync(caller, member.ProfileId, sessionId, ct).ConfigureAwait(false));
     }
 
     public async Task<WatchTogetherCall<WatchTogetherChatSeatDto>> GetSeatAsync(
@@ -62,6 +67,12 @@ public sealed class WatchTogetherChatService(
         if (member.Failure is { } failure)
         {
             return WatchTogetherCall<WatchTogetherChatSeatDto>.Fail(failure);
+        }
+
+        // Chat is for people signed in with Tuvima ID only (watch-together spec v5 D36): anyone else gets nothing, and no screen words it.
+        if (!caller.SignedInWithTuvimaId)
+        {
+            return WatchTogetherCall<WatchTogetherChatSeatDto>.Fail(HiddenFailure());
         }
 
         // The ticket goes only to a member who may watch the title right now (the person's own access, judged for the title the room is on now).
@@ -91,8 +102,7 @@ public sealed class WatchTogetherChatService(
         var login = await tuvimaId.FindForProfileAsync(member.ProfileId, ct).ConfigureAwait(false);
         if (login is null)
         {
-            return WatchTogetherCall<WatchTogetherChatSeatDto>.Fail(
-                new WatchTogetherFailure(WatchTogetherChatErrors.NeedsTuvimaId, "Sign in with Tuvima ID to chat.", 403));
+            return WatchTogetherCall<WatchTogetherChatSeatDto>.Fail(HiddenFailure());
         }
 
         var seat = await rooms.SeatAsync(sessionId, member.ProfileId, ct).ConfigureAwait(false);
@@ -165,8 +175,14 @@ public sealed class WatchTogetherChatService(
         return result.IsOk ? WatchTogetherCall<bool>.Ok(true) : WatchTogetherCall<bool>.Fail(FromSocial(result, notFoundMeansNeverChatted: true));
     }
 
-    private async Task<WatchTogetherChatStatusDto> StatusAsync(Guid profileId, Guid sessionId, CancellationToken ct)
+    private async Task<WatchTogetherChatStatusDto> StatusAsync(RequestAuthority caller, Guid profileId, Guid sessionId, CancellationToken ct)
     {
+        // Not signed in with Tuvima ID: chat is not theirs to see, whatever the plan says (watch-together spec v5 D36). The answer says nothing else.
+        if (!caller.SignedInWithTuvimaId)
+        {
+            return new WatchTogetherChatStatusDto { SessionId = sessionId, Available = false, On = false, Reason = WatchTogetherChatReasons.Hidden, Caps = Caps };
+        }
+
         var on = rooms.IsOn(sessionId);
         var reason = await AvailabilityReasonAsync(ct).ConfigureAwait(false);
         string? heading = null;
@@ -187,7 +203,7 @@ public sealed class WatchTogetherChatService(
         if (available)
         {
             reason = await tuvimaId.FindForProfileAsync(profileId, ct).ConfigureAwait(false) is null
-                ? WatchTogetherChatReasons.NeedsTuvimaId
+                ? WatchTogetherChatReasons.Hidden
                 : on ? null : WatchTogetherChatReasons.Off;
         }
 
@@ -238,6 +254,9 @@ public sealed class WatchTogetherChatService(
         && caller.ActiveProfileInUserHousehold
             ? caller.ActiveProfileId
             : null;
+
+    private static WatchTogetherFailure HiddenFailure() =>
+        new(WatchTogetherChatErrors.Hidden, "Chat is not available.", 403);
 
     private static WatchTogetherFailure NotSignedInFailure() =>
         new(WatchTogetherRefusals.NotSignedIn, "Sign in as a person with a profile to watch together.", 403);

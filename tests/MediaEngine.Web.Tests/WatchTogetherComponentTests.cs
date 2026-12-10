@@ -40,6 +40,7 @@ public sealed class WatchTogetherComponentTests : AsyncBunitContext
     private bool _awayOn = true;
     private bool _kidsProfile;
     private WatchTogetherState _state = default!;
+    private readonly SessionWatchTogetherChatNoticeStore _notices = new();
 
     private static WatchTogetherSessionDto Room(long version = 1) => new()
     {
@@ -116,6 +117,7 @@ public sealed class WatchTogetherComponentTests : AsyncBunitContext
         });
         _state = new WatchTogetherState(api, _live, new FixedProfile(Me), _clock);
         Services.AddSingleton(api);
+        Services.AddSingleton<MediaEngine.Web.Services.WatchTogether.IWatchTogetherChatNoticeStore>(_notices);
         Services.AddSingleton(_state);
         Services.AddSingleton<IAppDialogService>(new PlaylistChoiceDialogService());
         Services.AddSingleton(new PlaybackSessionController(null!, null!, preferences: new ProfilePreferences(Me)));
@@ -298,6 +300,37 @@ public sealed class WatchTogetherComponentTests : AsyncBunitContext
 
         var parent = Render<WatchTogetherProfileSettings>(p => p.Add(c => c.ProfileId, Maya).Add(c => c.IsSelf, false));
         parent.WaitForAssertion(() => Assert.Equal(3, parent.FindAll("[role=\"switch\"], input[type=\"checkbox\"]").Count));
+    }
+
+    [Fact]
+    public async Task ProfileSettings_ShowTheChatCardRowOnlyToAPersonWhoAgreedToIt_AndShowItAgainClearsTheAnswer()
+    {
+        Wire();
+        var other = Render<WatchTogetherProfileSettings>(p => p.Add(c => c.ProfileId, Me).Add(c => c.IsSelf, true));
+        other.WaitForAssertion(() => Assert.NotNull(other.Find("[data-profile-section=\"watch-together\"]")));
+        Assert.Empty(other.FindAll("[data-watch-together-chat-card-row]"));
+
+        await _notices.MarkFirstUseSeenAsync(Me);
+        var cut = Render<WatchTogetherProfileSettings>(p => p.Add(c => c.ProfileId, Me).Add(c => c.IsSelf, true));
+        cut.WaitForAssertion(() => Assert.Contains("Chat card seen", cut.Find("[data-watch-together-chat-card-row]").TextContent));
+
+        cut.Find("[data-watch-together-chat-card-again]").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-watch-together-chat-card-row]")));
+        Assert.False(await _notices.HasSeenFirstUseAsync(Me));
+    }
+
+    [Fact]
+    public async Task ProfileSettings_NeverShowTheChatCardRowOnSomeoneElsesProfile()
+    {
+        Wire();
+        _kidsProfile = true;
+        await _notices.MarkFirstUseSeenAsync(Maya);
+
+        var parent = Render<WatchTogetherProfileSettings>(p => p.Add(c => c.ProfileId, Maya).Add(c => c.IsSelf, false));
+        parent.WaitForAssertion(() => Assert.NotNull(parent.Find("[data-profile-section=\"watch-together\"]")));
+
+        Assert.Empty(parent.FindAll("[data-watch-together-chat-card-row]"));
     }
 
     [Fact]

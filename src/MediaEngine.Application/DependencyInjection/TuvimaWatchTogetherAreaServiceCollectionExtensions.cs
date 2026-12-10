@@ -13,6 +13,7 @@ public static class TuvimaWatchTogetherAreaServiceCollectionExtensions
         services.AddSingleton<WatchTogetherChatRooms>();
         services.AddSingleton<IWatchTogetherChatLifecycle>(provider => provider.GetRequiredService<WatchTogetherChatRooms>());
         services.AddScoped<IWatchTogetherChatService, WatchTogetherChatService>();
+        services.AddScoped<IWatchTogetherChatCardService, WatchTogetherChatCardService>();
         services.AddScoped<IWatchTogetherService, WatchTogetherService>();
         return services;
     }

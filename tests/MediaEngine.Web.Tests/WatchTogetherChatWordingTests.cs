@@ -4,35 +4,11 @@ using MediaEngine.Web.Services.WatchTogether;
 namespace MediaEngine.Web.Tests;
 
 /// <summary>
-/// The chat wording lives in one class (watch-together spec v3 D15, v4 D32 and D33). The first-use card says the six things the spec fixes, the quiet
+/// The chat wording lives in one class (watch-together spec v3 D15, v4 D32 and D33). The quiet
 /// notes carry the caps Social reports, and the codes the screens send are exactly the ones the chat service accepts.
 /// </summary>
 public sealed class WatchTogetherChatWordingTests
 {
-    private static string Card => string.Join(' ', WatchTogetherChatWording.FirstUsePoints);
-
-    [Fact]
-    public void TheFirstUseCard_SaysChatGoesThroughTuvima_IsNotEndToEndEncrypted_AndTuvimaCanReadItWhileItIsKept()
-    {
-        Assert.Contains("goes through Tuvima", Card);
-        Assert.Contains("not end-to-end encrypted", Card);
-        Assert.Contains("Tuvima can read it while it is kept", Card);
-    }
-
-    [Fact]
-    public void TheFirstUseCard_SaysChatIsKeptOnlyWhileTheSessionLastsAndDeletedWithinTenMinutes()
-    {
-        Assert.Contains("only while the session lasts", Card);
-        Assert.Contains("within 10 minutes", Card);
-    }
-
-    [Fact]
-    public void TheFirstUseCard_SaysReportsGoToStaffWithAFewEarlierMessages_AndFilmAndLibraryDetailsAreNeverSent()
-    {
-        Assert.Contains("Reports go to Tuvima staff with a few earlier messages", Card);
-        Assert.Contains("The film and your Library's details are never sent", Card);
-    }
-
     [Fact]
     public void TheOfferLine_IsTheOneTuvimaIdShowsOnItsConsentPage()
     {
@@ -93,10 +69,12 @@ public sealed class WatchTogetherChatWordingTests
     [Fact]
     public void NoSentenceCallsTheAppTuvima()
     {
-        var sentences = WatchTogetherChatWording.FirstUsePoints
-            .Append(WatchTogetherChatWording.LapseBody)
-            .Append(WatchTogetherChatWording.NeedsTuvimaId)
-            .Append(WatchTogetherChatWording.Empty);
+        var sentences = new[]
+        {
+            WatchTogetherChatWording.LapseBody,
+            WatchTogetherChatWording.PassEnded,
+            WatchTogetherChatWording.Empty,
+        };
 
         foreach (var sentence in sentences)
         {

@@ -133,7 +133,8 @@ public sealed class ClientAuthorizationService(
         Guid accountId,
         Guid profileId,
         Guid approvedByProfileId,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool approvedWithTuvimaId = false)
     {
         var pairing = await repository.GetPairingByUserCodeHashAsync(Hash(NormalizeUserCode(request.UserCode)), ct).ConfigureAwait(false);
         if (pairing is null)
@@ -191,6 +192,7 @@ public sealed class ClientAuthorizationService(
             approvedByProfileId,
             JoinScopes(request.Approved ? approved : []),
             timeProvider.GetUtcNow(),
+            request.Approved && approvedWithTuvimaId,
             ct).ConfigureAwait(false);
     }
 
@@ -441,6 +443,7 @@ public sealed class ClientAuthorizationService(
             CapabilitiesJson = pairing.CapabilitiesJson,
             CreatedAt = now,
             LastSeenAt = now,
+            PairedWithTuvimaId = pairing.ApprovedWithTuvimaId,
         };
 
         if (!await repository.ConsumePairingAsync(pairing, device, access.Entity, refresh.Entity, now, ct).ConfigureAwait(false))

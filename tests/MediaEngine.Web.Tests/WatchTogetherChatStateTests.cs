@@ -187,7 +187,7 @@ public sealed class WatchTogetherChatStateTests
     }
 
     [Theory]
-    [InlineData(WatchTogetherChatErrors.NeedsTuvimaId)]
+    [InlineData(WatchTogetherChatErrors.Hidden)]
     [InlineData(WatchTogetherChatErrors.ChatOff)]
     [InlineData(WatchTogetherChatErrors.Unavailable)]
     public async Task ARefusedSeat_AnswersTheCodeAndNeverATicket(string code)
@@ -330,14 +330,14 @@ public sealed class WatchTogetherChatStateTests
     }
 
     [Fact]
-    public async Task ASeatStoppedForNeedingATuvimaId_SaysSoPlainly()
+    public async Task ASeatStoppedBecauseChatIsHidden_NeverMentionsTuvimaId()
     {
         var harness = new Harness();
         await harness.InRoomAndAgreedAsync();
 
-        harness.Chat.ApplyClientEvent("stopped", WatchTogetherChatErrors.NeedsTuvimaId, 0);
+        harness.Chat.ApplyClientEvent("stopped", WatchTogetherChatErrors.Hidden, 0);
 
-        Assert.Equal("To chat, sign in to Library with Tuvima ID.", harness.Chat.Note);
+        Assert.DoesNotContain("Tuvima ID", harness.Chat.Note);
     }
 
     [Fact]
@@ -437,15 +437,22 @@ public sealed class WatchTogetherChatStateTests
     }
 
     [Fact]
-    public async Task ThePassStatus_OffersTheTuvimaIdSignInOnlyWithoutAPass()
+    public async Task ThePassStatus_SaysItEndedOnlyAfterAPassWasHeld()
     {
         var harness = new Harness();
         await harness.InRoomAndAgreedAsync();
 
-        harness.Chat.SetPassStatus(hasPass: false, canOffer: true);
-        Assert.True(harness.Chat.OfferTuvimaIdSignIn);
+        // A person who never held a pass is told nothing (spec v5 D37: the line is for someone whose pass ended).
+        harness.Chat.SetPassStatus(hasPass: false);
+        Assert.False(harness.Chat.PassEnded);
 
-        harness.Chat.SetPassStatus(hasPass: true, canOffer: true);
-        Assert.False(harness.Chat.OfferTuvimaIdSignIn);
+        harness.Chat.SetPassStatus(hasPass: true);
+        Assert.False(harness.Chat.PassEnded);
+
+        harness.Chat.SetPassStatus(hasPass: false);
+        Assert.True(harness.Chat.PassEnded);
+
+        harness.Chat.SetPassStatus(hasPass: true);
+        Assert.False(harness.Chat.PassEnded);
     }
 }

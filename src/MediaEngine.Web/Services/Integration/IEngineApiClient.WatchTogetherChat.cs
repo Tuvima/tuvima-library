@@ -14,6 +14,12 @@ public partial interface IEngineApiClient
     /// <summary>POST /api/v1/watch-together/sessions/{id}/chat/seat - a fresh seat ticket (2 minutes, used once) and the room connection address for the caller's own profile.</summary>
     Task<WatchTogetherOutcome<WatchTogetherChatSeatDto>> GetWatchTogetherChatSeatAsync(Guid sessionId, CancellationToken ct = default);
 
+    /// <summary>GET /api/v1/watch-together/chat/card - the first-use card's wording (one text, kept on the Engine) and whether the signed-in profile has agreed.</summary>
+    Task<WatchTogetherOutcome<WatchTogetherChatCardDto>> GetWatchTogetherChatCardAsync(CancellationToken ct = default);
+
+    /// <summary>PUT /api/v1/watch-together/chat/card - the profile agrees to the card (true) or asks to see it again (false); kept once per profile, on every device.</summary>
+    Task<WatchTogetherOutcome<WatchTogetherChatCardDto>> SetWatchTogetherChatCardAsync(bool agreed, CancellationToken ct = default);
+
     /// <summary>POST /api/v1/watch-together/chat/removals - an administrator removes the Tuvima ID a profile sits under from this server's chat.</summary>
     Task<WatchTogetherOutcome<bool>> RemoveWatchTogetherChatPersonAsync(Guid profileId, CancellationToken ct = default);
 
