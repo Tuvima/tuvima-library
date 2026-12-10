@@ -127,6 +127,12 @@ public sealed class TuvimaAuthenticationHandler(
             };
             claims.AddRange(ClientAuthorizationService.SplitScopes(client.Token.Scopes)
                 .Select(scope => new Claim(TuvimaClaimTypes.Scope, scope)));
+            if (client.Device.PairedWithTuvimaId)
+            {
+                // The person who paired this app was signed in with Tuvima ID: its chat may be offered (watch-together spec v5 D36).
+                claims.Add(new Claim(TuvimaClaimTypes.TuvimaIdSession, "true"));
+            }
+
             if (client.Account.MustChangePassword)
             {
                 // A paired app cannot be used to get around choosing a new password first.

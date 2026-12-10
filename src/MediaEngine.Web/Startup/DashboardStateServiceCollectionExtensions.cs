@@ -54,7 +54,7 @@ public static class DashboardStateServiceCollectionExtensions
             services.GetRequiredService<TimeProvider>()));
         collection.AddScoped<MediaEngine.Web.Services.WatchTogether.WatchTogetherLauncher>();
         // Watch Together chat: the room's switches and notes (never a message: the browser draws the list), and where "has read the chat card" is kept.
-        collection.AddScoped<MediaEngine.Web.Services.WatchTogether.IWatchTogetherChatNoticeStore, MediaEngine.Web.Services.WatchTogether.SessionWatchTogetherChatNoticeStore>();
+        collection.AddScoped<MediaEngine.Web.Services.WatchTogether.IWatchTogetherChatNoticeStore, MediaEngine.Web.Services.WatchTogether.EngineWatchTogetherChatNoticeStore>();
         collection.AddScoped<MediaEngine.Web.Services.WatchTogether.WatchTogetherChatState>();
         // Live TV and recording (spec live-tv-and-dvr WP6): whether Watch shows Live TV at all, the guide window, the player's stream and the Recordings page.
         collection.AddScoped<MediaEngine.Web.Services.LiveTv.LiveTvAvailabilityState>();

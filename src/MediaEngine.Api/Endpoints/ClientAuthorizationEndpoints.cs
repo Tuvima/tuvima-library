@@ -134,7 +134,7 @@ public static class ClientAuthorizationEndpoints
             {
                 var profileId = RequiredGuidClaim(user, TuvimaClaimTypes.ActiveProfileId);
                 var accountId = RequiredGuidClaim(user, TuvimaClaimTypes.AccountId);
-                return await authorization.DecideAsync(request, accountId, profileId, profileId, ct)
+                return await authorization.DecideAsync(request, accountId, profileId, profileId, ct, user.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true"))
                     ? Results.NoContent()
                     : ApiErrors.NotFound("The pairing code is invalid, expired, or already decided.");
             }

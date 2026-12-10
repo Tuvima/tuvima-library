@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0111 tuvima_id_linked_profile).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0112 watch_together_chat_card).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -506,7 +506,7 @@ CREATE TABLE client_devices (
     revoked_at        TEXT,
     revoked_reason    TEXT,
     backup_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL
-);
+, paired_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (paired_with_tuvima_id IN (0, 1)));
 
 CREATE TABLE client_tokens (
     id              BLOB NOT NULL PRIMARY KEY,
@@ -730,7 +730,7 @@ CREATE TABLE device_pairing_requests (
     expires_at             TEXT NOT NULL,
     decided_at             TEXT,
     consumed_at            TEXT
-);
+, approved_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (approved_with_tuvima_id IN (0, 1)));
 
 CREATE TABLE device_photo_downloads (
     device_id    BLOB NOT NULL REFERENCES client_devices(id) ON DELETE CASCADE,
@@ -2603,7 +2603,7 @@ CREATE TABLE profile_watch_together_settings (
     allow_invites INTEGER NOT NULL DEFAULT 1 CHECK (allow_invites IN (0, 1)),
     kids_may_join INTEGER NOT NULL DEFAULT 0 CHECK (kids_may_join IN (0, 1)),
     updated_at    TEXT    NOT NULL   -- ISO 8601 UTC
-);
+, chat_card_agreed INTEGER NOT NULL DEFAULT 0 CHECK (chat_card_agreed IN (0, 1)));
 
 CREATE TABLE profile_work_preferences (
     profile_id                 BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,

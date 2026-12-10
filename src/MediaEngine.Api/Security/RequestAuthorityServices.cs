@@ -64,7 +64,8 @@ public sealed class RequestAuthorityResolver(
             ApplicationEnabled: application?.IsEnabled == true,
             AccountAuthorizationVersion: account?.AuthorizationVersion ?? 0,
             ApplicationAuthorizationVersion: application?.AuthorizationVersion ?? 0,
-            ApplicationIsAdministrator: application?.IsAdministrator == true)
+            ApplicationIsAdministrator: application?.IsAdministrator == true,
+            SignedInWithTuvimaId: user.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true"))
             .WithActiveProfile(activeProfile);
     }
 
