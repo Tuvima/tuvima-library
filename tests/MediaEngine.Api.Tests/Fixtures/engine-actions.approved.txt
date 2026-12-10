@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1200 actions
+# 1202 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -237,6 +237,7 @@ GET	/api/v1/view/places	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/places/{key}/items	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/timeline	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/watch-together/announcements/	policy administrator	-
+GET	/api/v1/watch-together/chat/card	policy authenticated_user	-
 GET	/api/v1/watch-together/estimate	policy authenticated_user	-
 GET	/api/v1/watch-together/invitees	policy authenticated_user	-
 GET	/api/v1/watch-together/invites	policy authenticated_user	-
@@ -1087,6 +1088,7 @@ PUT	/api/v1/vault/images/{imageId:guid}/favorite	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/tags	policy authenticated_user	-
 PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/api/v1/watch-together/announcements/	policy administrator	-
+PUT	/api/v1/watch-together/chat/card	policy authenticated_user	-
 PUT	/api/v1/watch-together/settings/{profileId:guid}	policy authenticated_user	-
 PUT	/auth/profiles/{profileId:guid}/pin	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 PUT	/backup/cloud/enabled	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-

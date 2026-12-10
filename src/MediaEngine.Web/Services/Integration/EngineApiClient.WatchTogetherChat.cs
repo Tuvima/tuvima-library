@@ -21,6 +21,13 @@ public sealed partial class EngineApiClient
         WatchTogetherSendAsync<object, WatchTogetherChatSeatDto>(
             HttpMethod.Post, $"{WatchTogetherBase}/sessions/{sessionId:D}{WatchTogetherChatRoutes.Seat}", null, ct);
 
+    public Task<WatchTogetherOutcome<WatchTogetherChatCardDto>> GetWatchTogetherChatCardAsync(CancellationToken ct = default) =>
+        WatchTogetherGetAsync<WatchTogetherChatCardDto>($"{WatchTogetherBase}{WatchTogetherChatRoutes.Card}", ct);
+
+    public Task<WatchTogetherOutcome<WatchTogetherChatCardDto>> SetWatchTogetherChatCardAsync(bool agreed, CancellationToken ct = default) =>
+        WatchTogetherSendAsync<WatchTogetherChatCardAnswerDto, WatchTogetherChatCardDto>(
+            HttpMethod.Put, $"{WatchTogetherBase}{WatchTogetherChatRoutes.Card}", new WatchTogetherChatCardAnswerDto { Agreed = agreed }, ct);
+
     public Task<WatchTogetherOutcome<bool>> RemoveWatchTogetherChatPersonAsync(Guid profileId, CancellationToken ct = default) =>
         WatchTogetherChatNoContentAsync($"{WatchTogetherBase}{WatchTogetherChatRoutes.Removals}", profileId, ct);
 

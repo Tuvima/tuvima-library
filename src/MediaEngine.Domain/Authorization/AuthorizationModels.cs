@@ -15,6 +15,10 @@ namespace MediaEngine.Domain.Authorization;
 /// </param>
 /// <param name="ProfileAuthorizationVersion">The active profile's authorization version; it changes whenever that profile's access does.</param>
 /// <param name="ActiveProfileIsServerAdministrator">The active profile holds the server administrator role.</param>
+/// <param name="SignedInWithTuvimaId">
+/// The person signed in with Tuvima ID: a Dashboard session a Tuvima ID sign-in opened, or an app paired by one. Chat is shown only to them
+/// (watch-together spec v5 D36); everything else about the person is unchanged.
+/// </param>
 /// <param name="ActiveProfileHouseholdId">The household of the active profile.</param>
 /// <param name="ActiveProfileIsHouseholdAdministrator">
 /// The active profile holds the household administrator role and a user is attached to it (a household administrator always has a user).
@@ -37,7 +41,8 @@ public sealed record RequestAuthority(
     bool ApplicationIsAdministrator = false,
     bool ActiveProfileIsRestricted = false,
     Guid? ActiveProfileHouseholdId = null,
-    bool ActiveProfileIsHouseholdAdministrator = false)
+    bool ActiveProfileIsHouseholdAdministrator = false,
+    bool SignedInWithTuvimaId = false)
 {
     public bool HasHumanContext =>
         PrincipalKind is PrincipalKind.Human or PrincipalKind.DelegatedUserClient &&

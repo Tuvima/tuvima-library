@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1391 registrations
+# 1392 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -715,6 +715,7 @@ Scoped    MediaEngine.Application.View.ViewUploadRequestService -> MediaEngine.A
 Scoped    MediaEngine.Application.WatchTogether.IWatchTogetherAccessService -> MediaEngine.Application.WatchTogether.WatchTogetherAccessService
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncementSettingsSource -> MediaEngine.Application.WatchTogether.WatchTogetherAnnouncementSettingsSource
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherAnnouncer -> factory in MediaEngine.Application.DependencyInjection.TuvimaWatchTogetherServiceCollectionExtensions
+Scoped    MediaEngine.Application.WatchTogether.IWatchTogetherChatCardService -> MediaEngine.Application.WatchTogether.WatchTogetherChatCardService
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherChatLifecycle -> factory in MediaEngine.Application.DependencyInjection.TuvimaWatchTogetherAreaServiceCollectionExtensions
 Scoped    MediaEngine.Application.WatchTogether.IWatchTogetherChatService -> MediaEngine.Application.WatchTogether.WatchTogetherChatService
 Singleton MediaEngine.Application.WatchTogether.IWatchTogetherPresence -> factory in MediaEngine.Api.DependencyInjection.TuvimaWatchTogetherServiceCollectionExtensions

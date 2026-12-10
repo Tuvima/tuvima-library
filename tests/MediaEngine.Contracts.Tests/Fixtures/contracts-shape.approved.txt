@@ -13643,6 +13643,16 @@ MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTog
   Chars: System.Int32 | nullability=not-null | accessors=get,init
   Rooms: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatCardAnswerDto
+  Agreed: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatCardDto
+  Title: System.String | nullability=not-null | accessors=get,init
+  Points: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  Accept: System.String | nullability=not-null | accessors=get,init
+  Decline: System.String | nullability=not-null | accessors=get,init
+  Agreed: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatErrors
 
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatReasons

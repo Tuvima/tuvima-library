@@ -129,9 +129,9 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatService.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
         new("src/MediaEngine.Application/WatchTogether/WatchTogetherAccessService.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
         new("src/MediaEngine.Web/Services/WatchTogether/WatchTogetherChatWording.cs", "through Tuvima", "Tuvima is the company that runs chat for self-hosted apps: the first-use card and its one line are fixed by Locked specs watch-together-v3 D15 and v4 D28."),
-        new("src/MediaEngine.Web/Services/WatchTogether/WatchTogetherChatWording.cs", "Tuvima can read it", "Tuvima is the company that runs chat: the first-use card must say who can read it (watch-together-v3 D15)."),
-        new("src/MediaEngine.Web/Services/WatchTogether/WatchTogetherChatWording.cs", "Tuvima staff", "Tuvima is the company whose staff receive reports (watch-together-v3 D15)."),
-        new("src/MediaEngine.Web/Services/WatchTogether/WatchTogetherChatWording.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
+        new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatCardService.cs", "through Tuvima", "Tuvima is the company that runs chat for self-hosted apps: the first-use card is fixed by Locked specs watch-together-v3 D15 and v5 D34."),
+        new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatCardService.cs", "Tuvima can read it", "Tuvima is the company that runs chat: the first-use card must say who can read it (watch-together-v3 D15)."),
+        new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatCardService.cs", "Tuvima staff", "Tuvima is the company whose staff receive reports (watch-together-v3 D15)."),
     ];
 
     [Fact]

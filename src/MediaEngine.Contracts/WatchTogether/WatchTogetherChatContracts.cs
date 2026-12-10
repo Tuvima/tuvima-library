@@ -18,6 +18,9 @@ public static class WatchTogetherChatRoutes
     /// <summary>POST <see cref="WatchTogetherChatRemovalDto"/>, administrators only: removes the profile's Tuvima ID from the server's chat. Under <c>{Base}</c>.</summary>
     public const string Removals = "/chat/removals";
 
+    /// <summary>GET: the first-use card's wording and whether the caller's profile has agreed (<see cref="WatchTogetherChatCardDto"/>). PUT <see cref="WatchTogetherChatCardAnswerDto"/>: sets or clears the answer. Under <c>{Base}</c>.</summary>
+    public const string Card = "/chat/card";
+
     /// <summary>POST <see cref="WatchTogetherChatRemovalDto"/>, administrators only: lets them back. Under <c>{Base}</c>.</summary>
     public const string RemovalsUndo = "/chat/removals/undo";
 }
@@ -31,8 +34,11 @@ public static class WatchTogetherChatReasons
     /// <summary>Chat is not reachable: no Tuvima Social address, or Tuvima Social cannot be asked. Playback is unaffected.</summary>
     public const string Unavailable = "unavailable";
 
-    /// <summary>The caller's profile is not under a Tuvima ID, so it has no seat. Offer "Sign in with Tuvima ID to chat".</summary>
-    public const string NeedsTuvimaId = "needs_tuvima_id";
+    /// <summary>
+    /// The caller is not signed in with Tuvima ID, so chat is not for them (watch-together spec v5 D36). Draw no chat control, card or sentence at all:
+    /// watching together carries on as before.
+    /// </summary>
+    public const string Hidden = "hidden";
 
     /// <summary>Chat is available but nobody has turned it on for this session.</summary>
     public const string Off = "off";
@@ -49,7 +55,8 @@ public static class WatchTogetherChatErrors
     /// <summary>The server already has the most chat rooms open (HTTP 409).</summary>
     public const string RoomLimit = "chat_room_limit";
 
-    public const string NeedsTuvimaId = "needs_tuvima_id";
+    /// <summary>The caller is not signed in with Tuvima ID (HTTP 403). No screen words this: chat is simply not shown to them.</summary>
+    public const string Hidden = "chat_hidden";
 
     /// <summary>Chat is off for this session, so there is no room to take a seat in.</summary>
     public const string ChatOff = "chat_off";
@@ -111,4 +118,29 @@ public sealed record WatchTogetherChatSeatDto
 public sealed record WatchTogetherChatRemovalDto
 {
     [JsonPropertyName("profileId")] public Guid ProfileId { get; init; }
+}
+
+/// <summary>
+/// The first-use card ("Before you chat") and this profile's answer (watch-together spec v5 D34). One wording, kept on the Engine, for every app and the
+/// Dashboard; one yes per profile, kept on the Engine, so agreeing on a phone means the TV and the browser do not ask again. It holds no chat.
+/// </summary>
+public sealed record WatchTogetherChatCardDto
+{
+    [JsonPropertyName("title")] public string Title { get; init; } = string.Empty;
+
+    /// <summary>The points, one per line, in order.</summary>
+    [JsonPropertyName("points")] public IReadOnlyList<string> Points { get; init; } = [];
+
+    [JsonPropertyName("accept")] public string Accept { get; init; } = string.Empty;
+
+    [JsonPropertyName("decline")] public string Decline { get; init; } = string.Empty;
+
+    /// <summary>This profile has agreed to the card.</summary>
+    [JsonPropertyName("agreed")] public bool Agreed { get; init; }
+}
+
+/// <summary>Sets the profile's answer to the card: true when the person chose Chat, false for "Show it again" in Settings.</summary>
+public sealed record WatchTogetherChatCardAnswerDto
+{
+    [JsonPropertyName("agreed")] public bool Agreed { get; init; }
 }

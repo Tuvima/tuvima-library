@@ -13,7 +13,7 @@ public sealed class WatchTogetherChatContractTests
             SessionId = Guid.NewGuid(),
             Available = true,
             On = false,
-            Reason = WatchTogetherChatReasons.NeedsTuvimaId,
+            Reason = WatchTogetherChatReasons.Hidden,
             Heading = "Faruqi Library",
         };
 
@@ -23,7 +23,7 @@ public sealed class WatchTogetherChatContractTests
         Assert.Equal(status.SessionId, back.SessionId);
         Assert.True(back.Available);
         Assert.False(back.On);
-        Assert.Equal("needs_tuvima_id", back.Reason);
+        Assert.Equal("hidden", back.Reason);
         Assert.Equal("Faruqi Library", back.Heading);
         Assert.Equal((25, 500, 3), (back.Caps.People, back.Caps.Chars, back.Caps.Rooms));
         foreach (var name in new[] { "sessionId", "available", "on", "reason", "heading", "caps" })
@@ -59,10 +59,10 @@ public sealed class WatchTogetherChatContractTests
     [Fact]
     public void TheReasonAndErrorWords_AreStable()
     {
-        Assert.Equal(["not_in_plan", "unavailable", "needs_tuvima_id", "off"],
-            new[] { WatchTogetherChatReasons.NotInPlan, WatchTogetherChatReasons.Unavailable, WatchTogetherChatReasons.NeedsTuvimaId, WatchTogetherChatReasons.Off });
-        Assert.Equal(["chat_not_in_plan", "chat_unavailable", "chat_room_limit", "needs_tuvima_id", "chat_off"],
-            new[] { WatchTogetherChatErrors.NotInPlan, WatchTogetherChatErrors.Unavailable, WatchTogetherChatErrors.RoomLimit, WatchTogetherChatErrors.NeedsTuvimaId, WatchTogetherChatErrors.ChatOff });
+        Assert.Equal(["not_in_plan", "unavailable", "hidden", "off"],
+            new[] { WatchTogetherChatReasons.NotInPlan, WatchTogetherChatReasons.Unavailable, WatchTogetherChatReasons.Hidden, WatchTogetherChatReasons.Off });
+        Assert.Equal(["chat_not_in_plan", "chat_unavailable", "chat_room_limit", "chat_hidden", "chat_off"],
+            new[] { WatchTogetherChatErrors.NotInPlan, WatchTogetherChatErrors.Unavailable, WatchTogetherChatErrors.RoomLimit, WatchTogetherChatErrors.Hidden, WatchTogetherChatErrors.ChatOff });
     }
 
     [Fact]
@@ -71,5 +71,20 @@ public sealed class WatchTogetherChatContractTests
         Assert.Equal("""{"on":true}""", JsonSerializer.Serialize(new WatchTogetherChatSwitchDto { On = true }));
         var profile = Guid.NewGuid();
         Assert.Equal($$"""{"profileId":"{{profile}}"}""", JsonSerializer.Serialize(new WatchTogetherChatRemovalDto { ProfileId = profile }));
+    }
+
+    [Fact]
+    public void TheChatCard_UsesItsWireNames_AndTheRoute()
+    {
+        var card = new WatchTogetherChatCardDto { Title = "Before you chat", Points = ["One.", "Two."], Accept = "Chat", Decline = "Not now", Agreed = true };
+
+        var json = JsonSerializer.Serialize(card);
+        var back = JsonSerializer.Deserialize<WatchTogetherChatCardDto>(json)!;
+
+        Assert.Equal("""{"title":"Before you chat","points":["One.","Two."],"accept":"Chat","decline":"Not now","agreed":true}""", json);
+        Assert.Equal(["One.", "Two."], back.Points);
+        Assert.True(back.Agreed);
+        Assert.Equal("""{"agreed":false}""", JsonSerializer.Serialize(new WatchTogetherChatCardAnswerDto { Agreed = false }));
+        Assert.Equal("/chat/card", WatchTogetherChatRoutes.Card);
     }
 }

@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1699; api=0; web-client=56
+# scopes: contracts=1701; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -16089,6 +16089,20 @@
   Chars: System.Int32 | json=chars | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Rooms: System.Int32 | json=rooms | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"people":7,"chars":7,"rooms":7}
+
+[contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherChatCardAnswerDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Agreed: System.Boolean | json=agreed | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"agreed":true}
+
+[contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherChatCardDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Points: System.Collections.Generic.IReadOnlyList<System.String> | json=points | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Accept: System.String | json=accept | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Decline: System.String | json=decline | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Agreed: System.Boolean | json=agreed | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"title":"sample","points":[],"accept":"sample","decline":"sample","agreed":true}
 
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherChatRemovalDto
   kind=class | converter=default | number-handling=default | unmapped=default
