@@ -1,6 +1,6 @@
 # Spec: Watch Together, Version 5 (chat in the phone and TV apps, a first-use card that really shows once, and chat shown only to people signed in with Tuvima ID)
 
-> **Status:** In progress (Locked by Shy, 2026-12-10) · **Version:** 5 (amends [Version 4](watch-together-v4.md), which stays as locked) · **Last updated:** 2026-12-09 · **Related docs:** [Watch Together v3](watch-together-v3.md) · [Watch Together v4](watch-together-v4.md) · [Tuvima contract](../contracts/self-hosted-apps-contract.md) section 14 · [Sign in without email](archive/sign-in-without-email.md) · [Reply to Tuvima on chat](../handoffs/2026-12-06-library-reply-chat-built.md)
+> **Status:** Built (Locked by Shy, 2026-12-10; built 2026-12-10, Local checks L20 to L29 in the batch list) · **Version:** 5 (amends [Version 4](watch-together-v4.md), which stays as locked) · **Last updated:** 2026-12-09 · **Related docs:** [Watch Together v3](watch-together-v3.md) · [Watch Together v4](watch-together-v4.md) · [Tuvima contract](../contracts/self-hosted-apps-contract.md) section 14 · [Sign in without email](archive/sign-in-without-email.md) · [Reply to Tuvima on chat](../handoffs/2026-12-06-library-reply-chat-built.md)
 
 ## 1. Goal
 
