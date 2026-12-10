@@ -12,7 +12,8 @@ public sealed class WatchTogetherChatService(
     ITuvimaIdPlan plan,
     ITuvimaIdHouseholdLogin tuvimaId,
     TuvimaIdProfileHints hints,
-    TimeProvider clock) : IWatchTogetherChatService
+    TimeProvider clock,
+    MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider? idConfiguration = null) : IWatchTogetherChatService
 {
     private static readonly WatchTogetherChatCapsDto Caps = new();
 
@@ -215,6 +216,8 @@ public sealed class WatchTogetherChatService(
             Reason = reason,
             Heading = heading,
             Caps = Caps,
+            TuvimaIdAddress = idConfiguration?.Current.IssuerOrNull()?.AbsoluteUri,
+            TuvimaIdClientId = idConfiguration is { } c && c.Current.IsEnabled ? c.Current.ClientId : null,
         };
     }
 

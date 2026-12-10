@@ -49,6 +49,8 @@ import com.tuvima.library.core.PhoneShellLogic
 import com.tuvima.library.core.TuvimaClient
 import com.tuvima.library.core.TuvimaHttpException
 import com.tuvima.library.core.WatchTogetherCall
+import com.tuvima.library.core.WatchTogetherChatController
+import com.tuvima.library.core.WatchTogetherChatUiState
 import com.tuvima.library.core.WatchTogetherDriver
 import com.tuvima.library.core.WatchTogetherIds
 import com.tuvima.library.core.WatchTogetherInvite
@@ -62,13 +64,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 // Watch Together on the phone and tablet (spec watch-together-v5, WP4): an invitation card over the app, Join, and a small strip over the video
 // while the room plays in step. The room, the polling and the staying in step are `core` (WatchTogetherRoom, WatchTogetherDriver); this file
-// is only the screens and the glue to the video player. Dark only, existing tokens, 44 dp controls, no toasts. No chat here (a later wave).
+// is only the screens and the glue to the video player. Dark only, existing tokens, 44 dp controls, no toasts. Chat is in WatchTogetherChatUi.kt.
 
 /** What the name of a title is worth waiting for before an invitation or a join goes on without it. */
 private const val TITLE_WAIT_MS = 1_500L
@@ -270,6 +274,9 @@ internal fun WatchTogetherStrip(
     onLeave: () -> Unit,
     onCloseNotice: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Chat for this room (spec watch-together-v5 WP8); null or hidden draws nothing about chat. */
+    chat: WatchTogetherChatUiState? = null,
+    onChat: () -> Unit = {},
 ) {
     val session = state.session
     val notice = state.notice
@@ -278,6 +285,7 @@ internal fun WatchTogetherStrip(
         state.actionLabel,
         WatchTogetherWording.CATCHING_UP.takeIf { state.catchingUp },
         WatchTogetherWording.SLOW_CONNECTION.takeIf { state.suggestLowerQuality },
+        chat?.let(::chatStripLine),
     )
     Column(
         modifier.widthIn(max = 320.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -297,6 +305,7 @@ internal fun WatchTogetherStrip(
                     fontSize = 13.sp,
                 )
                 session.members.take(MAX_SHOWN_MEMBERS).forEach { MemberDot(it) }
+                if (chat != null) WatchTogetherChatButton(chat, onChat)
                 TextButton(
                     onClick = onLeave,
                     modifier = Modifier.defaultMinSize(minWidth = TuvimaTokens.tapTarget, minHeight = TuvimaTokens.tapTarget),
@@ -365,9 +374,12 @@ internal class VideoTogether private constructor(
     player: WatchTogetherPlayerPort,
     private val screenScope: CoroutineScope,
     private val appScope: CoroutineScope,
+    /** Chat for the room (spec watch-together-v5 WP8). It follows this room and is closed with the screen. */
+    val chat: WatchTogetherChatController,
 ) {
     private val driver = WatchTogetherDriver(room, player)
     private var job: Job? = null
+    private var chatJobs = emptyList<Job>()
 
     val state: StateFlow<WatchTogetherRoomState> get() = room.state
 
@@ -377,12 +389,26 @@ internal class VideoTogether private constructor(
         job = screenScope.launch {
             driver.run(onError = { failure -> android.util.Log.w(TAG, "A Watch together look at the player failed", failure) })
         }
+        if (chatJobs.none { it.isActive }) {
+            // Chat follows the room this screen is in, and looks at its own clock once a second (typing, the 6-hour pass).
+            chatJobs = listOf(
+                screenScope.launch { room.state.map { it.session?.sessionId }.distinctUntilChanged().collect { chat.follow(it) } },
+                screenScope.launch {
+                    while (true) {
+                        chat.tick()
+                        delay(CHAT_TICK_MS)
+                    }
+                },
+            )
+        }
     }
 
     /** Stops looking (the screen went away, or the person left); nothing is reported while stopped. */
     fun stop() {
         job?.cancel()
         job = null
+        chatJobs.forEach { it.cancel() }
+        chatJobs = emptyList()
         driver.settle()
     }
 
@@ -396,6 +422,7 @@ internal class VideoTogether private constructor(
     /** The screen is closing for good: leave the room and forget any note about it. */
     fun close() {
         stop()
+        chat.close()
         appScope.launch {
             room.leave()
             room.clearNotice()
@@ -404,6 +431,7 @@ internal class VideoTogether private constructor(
 
     companion object {
         private const val TAG = "VideoTogether"
+        private const val CHAT_TICK_MS = 1_000L
 
         fun forJoinedRoom(
             application: TuvimaMobileApplication,
@@ -416,7 +444,7 @@ internal class VideoTogether private constructor(
             val room = application.together(client)
             // Only a screen opened by joining the room this app is in follows a room; a stale extra after a restart finds no room.
             if (!WatchTogetherIds.same(room.state.value.session?.sessionId, id)) return null
-            return VideoTogether(room, player, screenScope, application.togetherScope)
+            return VideoTogether(room, player, screenScope, application.togetherScope, application.chat(client))
         }
     }
 }

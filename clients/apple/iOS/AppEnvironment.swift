@@ -15,6 +15,8 @@ final class AppEnvironment: ObservableObject {
     @Published private(set) var pendingDetail: NativeDetailLink?
     /// The Watch Together room of the connected server: invitations waiting and the room this device is in.
     @Published private(set) var together: WatchTogetherRoom?
+    /// The chat of that room (spec watch-together-v5, WP9). It draws nothing for a locally signed-in app: the Engine says "hidden".
+    private(set) var togetherChat: WatchTogetherChat?
     /// Bumped after a profile switch so the shell and its pages load again for the new person.
     @Published private(set) var sessionRevision = 0
     let playback = PlaybackCoordinator()
@@ -48,7 +50,10 @@ final class AppEnvironment: ObservableObject {
         saved.attach(value)
         let room = WatchTogetherRoom(api: WatchTogetherEngine(api: value), activeProfileID: { [weak value] in await value?.currentProfileID })
         together = room
-        playback.attachTogether(room)
+        // The chat pass is kept in memory only, and Tuvima ID's address for the device sign-in comes from the Engine's chat status (see TuvimaIDChatConfiguration).
+        let chat = WatchTogetherChat(api: WatchTogetherChatEngine(api: value), passes: TuvimaIDChatPass(configuration: nil), room: room)
+        togetherChat = chat
+        playback.attachTogether(room, chat: chat)
         return value
     }
 
@@ -95,6 +100,8 @@ final class AppEnvironment: ObservableObject {
     /// The room belongs to the server and the person that were signed in: it is forgotten, and the Engine drops a silent member itself.
     private func letGoOfTogether() {
         playback.attachTogether(nil)
+        togetherChat?.reset()
+        togetherChat = nil
         together = nil
     }
 

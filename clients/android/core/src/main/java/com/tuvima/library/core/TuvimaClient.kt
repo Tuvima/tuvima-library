@@ -726,6 +726,26 @@ class TuvimaClient(
             requestJson("POST", ClientRoutes.watchTogetherReport(sessionId), watchTogetherReportBody(positionSeconds, isBuffering)),
         )
 
+    /** Whether chat is available and on for a room, and why not (hidden means this person is not signed in with Tuvima ID: draw no chat at all). */
+    suspend fun watchTogetherChatStatus(sessionId: String): WatchTogetherChatStatus =
+        parseWatchTogetherChatStatus(requestJson("GET", ClientRoutes.watchTogetherChat(sessionId)))
+
+    /** Turns chat on or off for the room (any member may). Off closes the chat room and leaves playback alone. */
+    suspend fun setWatchTogetherChat(sessionId: String, on: Boolean): WatchTogetherChatStatus =
+        parseWatchTogetherChatStatus(requestJson("POST", ClientRoutes.watchTogetherChat(sessionId), watchTogetherChatSwitchBody(on)))
+
+    /** A fresh seat ticket for this person's own profile. The ticket works once and for two minutes: ask again for every connection. */
+    suspend fun watchTogetherChatSeat(sessionId: String): WatchTogetherChatSeat =
+        parseWatchTogetherChatSeat(requestJson("POST", ClientRoutes.watchTogetherChatSeat(sessionId), JSONObject()))
+
+    /** The first-use card's wording and whether this profile has agreed (kept on the Engine, one answer on every device). */
+    suspend fun watchTogetherChatCard(): WatchTogetherChatCard =
+        parseWatchTogetherChatCard(requestJson("GET", ClientRoutes.WATCH_TOGETHER_CHAT_CARD))
+
+    /** Records that this profile agreed to the card (true) or asked to see it again (false). */
+    suspend fun setWatchTogetherChatCard(agreed: Boolean): WatchTogetherChatCard =
+        parseWatchTogetherChatCard(requestJson("PUT", ClientRoutes.WATCH_TOGETHER_CHAT_CARD, watchTogetherChatCardBody(agreed)))
+
     /** The people this paired app may switch to. */
     suspend fun deviceProfiles(): List<DeviceProfile> =
         parseDeviceProfiles(requestJson("GET", ClientRoutes.DEVICE_PROFILES))

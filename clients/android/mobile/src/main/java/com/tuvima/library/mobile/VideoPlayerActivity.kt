@@ -68,6 +68,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1485,12 +1486,18 @@ class VideoPlayerActivity : ComponentActivity() {
             }
             together?.let { link ->
                 val roomState by link.state.collectAsState()
+                val chatState by link.chat.state.collectAsState()
+                val chatScope = rememberCoroutineScope()
                 WatchTogetherStrip(
                     state = roomState,
                     onLeave = { link.leaveRoom() },
                     onCloseNotice = { link.clearNotice() },
                     modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 64.dp, end = 8.dp),
+                    chat = chatState,
+                    onChat = { chatScope.launch { link.chat.openPanel() } },
                 )
+                // The chat panel (a sheet on a phone, docked on a tablet): drawn only when the person opened it and chat is theirs to see.
+                WatchTogetherChatPanel(link.chat)
             }
             val sheetClient = (application as TuvimaMobileApplication).client
             when (sheet) {

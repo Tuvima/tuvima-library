@@ -217,8 +217,27 @@ only: Previous, Next, the Episodes tool and the end card's auto-play are off, an
 title instead of closing. The tool row ends with **Leave Watch together** (a television has no Leave button to point at); Back from
 the player also leaves. A line about the room (it ended, a join was refused) stays 8 seconds.
 
-Not done here: chat (a later wave), the invitation card while the video is on screen (nothing is asked then), and a check on a real
+Not done here: the invitation card while the video is on screen (nothing is asked then), and a check on a real
 device: this code was written without a Swift compiler and has not been built or run.
+
+### Watch Together chat (spec `watch-together-v5`, WP9 and WP10)
+
+Same behaviour as the Dashboard's chat. The Engine only reports whether chat is on (`GET`/`POST .../sessions/{id}/chat`), holds the
+first-use card and this profile's answer (`GET`/`PUT .../chat/card`) and signs a seat ticket (`POST .../chat/seat`); the words go
+straight to Tuvima Social over a `URLSessionWebSocketTask` whose first frame is `{ t: "join", ticket, pass }`. A locally signed-in app
+(status `hidden`) shows nothing about chat. Nothing is stored: the 6-hour chat pass, the names and the messages live in memory.
+
+- **iPhone**: a chat button (only when chat is not hidden) opens a sheet; **iPad**: a docked panel. First-use card (Chat, Not now), messages,
+  reactions row, mute, block and report, the caps notes, "Chat is unavailable" and "Chat is paused". When the pass ends a quiet "Sign in
+  again to keep chatting" shows and playback is never interrupted; with Tuvima ID but no pass the app shows the large device sign-in code.
+- **Apple TV**: read-only. A Chat tool in the player's tool row opens a panel (card, latest messages, four reactions, "Chat on your
+  phone", the sign-in code at sofa size) and a three-line strip sits over the picture. No mute, block, report or writing.
+
+Shared logic (`WatchTogetherChat*.swift`, `TVChatPanel.swift`) is in `Shared/` with XCTests (`WatchTogetherChat*Tests.swift`,
+`TVChatPanelTests.swift`). The Swift in this wave was written without a Swift compiler: it has not been built, and its tests have not
+run. Gaps: no Engine route hands a native app a chat pass, and the apps learn Tuvima ID's address and their client id from the Engine's chat status
+(`tuvimaIdAddress`, `tuvimaIdClientId`; `TuvimaIDChatPass.learnTuvimaID`), and until a status gives both the code step reads "Chat is unavailable". The code-screen wording
+("Approve this code at Tuvima ID to chat") is new and not in a spec.
 
 ## Signing, TestFlight and the App Store
 

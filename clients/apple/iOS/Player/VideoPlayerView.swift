@@ -26,6 +26,8 @@ struct VideoPlayerView: View {
             case .failed(let message): failed(message)
             case .ready: ready
             }
+            // The chat panel: docked at the side on an iPad, a sheet on an iPhone. Nothing is drawn unless the Engine says chat can be offered.
+            if let chat = playback.together?.chat { WatchTogetherChatLayer(chat: chat) }
         }
         .foregroundStyle(.white)
         .allowsVideoRotation(true)
@@ -96,7 +98,7 @@ struct VideoPlayerView: View {
         VStack(spacing: 0) {
             if controlsShown { VideoTopBar(duration: clock.duration, panel: $panel) }
             if let link = playback.together {
-                WatchTogetherStripHost(room: link.room, onLeave: { Task { await link.leave() } })
+                WatchTogetherStripHost(room: link.room, chat: link.chat, onLeave: { Task { await link.leave() } })
             }
             Spacer(minLength: 0)
             HStack(alignment: .bottom) {

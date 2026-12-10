@@ -30,6 +30,8 @@ final class TVAppModel: ObservableObject {
     @Published private(set) var player: TVPlayerController?
     /// The Watch Together room of the connected server: the invitations waiting and the room this television is in.
     @Published private(set) var together: WatchTogetherRoom?
+    /// The room's chat, read only on a television (spec watch-together-v5, WP10).
+    private(set) var togetherChat: WatchTogetherChat?
     /// tvOS refused local network access to the typed or saved address.
     @Published private(set) var localNetworkRefused = false
     /// Counts connections, so a page loads again after one.
@@ -83,7 +85,12 @@ final class TVAppModel: ObservableObject {
             return
         }
         api = client
-        together = WatchTogetherRoom(api: WatchTogetherEngine(api: client), activeProfileID: { [weak client] in await client?.currentProfileID })
+        let room = WatchTogetherRoom(api: WatchTogetherEngine(api: client), activeProfileID: { [weak client] in await client?.currentProfileID })
+        together = room
+        // The chat pass is kept in memory only, and Tuvima ID's address for the device sign-in comes from the Engine's chat status (see TuvimaIDChatConfiguration).
+        togetherChat = WatchTogetherChat(
+            api: WatchTogetherChatEngine(api: client), passes: TuvimaIDChatPass(configuration: nil), room: room, canWrite: false
+        )
         UserDefaults.standard.set(address, forKey: Self.serverKey)
         guard let target = ServerDiscoveryRules.localTarget(address) else {
             localNetworkRefused = false
@@ -168,6 +175,7 @@ final class TVAppModel: ObservableObject {
         let current = api
         Task { await current?.signOut() }
         api = nil
+        letGoOfChat()
         together = nil
         path = []
         localNetworkRefused = false
@@ -179,9 +187,16 @@ final class TVAppModel: ObservableObject {
         probe.cancel()
         task?.cancel()
         api = nil
+        letGoOfChat()
         together = nil
         localNetworkRefused = false
         phase = .server
+    }
+
+    /// The chat and its pass belong to the person that was signed in: they are dropped with the server.
+    private func letGoOfChat() {
+        togetherChat?.reset()
+        togetherChat = nil
     }
 
     private func sessionRevoked() {
@@ -209,7 +224,7 @@ final class TVAppModel: ObservableObject {
             entityType: "work",
             entityID: workID ?? session.assetID
         )
-        player = TVPlayerController(api: api, request: request, room: room) { [weak self] in self?.closePlayer() }
+        player = TVPlayerController(api: api, request: request, room: room, chat: togetherChat) { [weak self] in self?.closePlayer() }
     }
 
     /// The name of a room's title from its page, or nil when the server cannot give it quickly (the generic line stands).
