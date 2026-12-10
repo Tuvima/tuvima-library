@@ -692,6 +692,90 @@
     });
   }
 
+  /* ------------------------------------------------------------------ Watch Together */
+
+  // An invitation shows as a window over whatever the person is doing (never over a playing picture), read about every 2 seconds.
+  // Join opens the player where the room is and keeps it in step; Not now turns it down; Back hides it. A refusal is said in
+  // the window itself, never as a toast. Chat is a later wave.
+  var WT = TV.watchTogether;
+  var closeInvite = null;
+
+  function noticeDialog(message) {
+    return openDialog(function (box, done) {
+      box.appendChild(el('h2', '', message));
+      var row = el('div', 'button-row');
+      row.appendChild(button(WT.WORDS.close, 'dialog-ok', function () { done(true); }, 'primary'));
+      box.appendChild(row);
+    });
+  }
+
+  function canPromptInvite() {
+    if (!api.isSignedIn() || !api.hasServer() || TV.player.isOpen() || !dialogRoot.hidden || !currentScreen) { return false; }
+    return ['start', 'connect', 'pair'].indexOf(currentScreen.name) < 0;
+  }
+
+  function showInvite(invite) {
+    var joining = false;
+    openDialog(function (box, done) {
+      closeInvite = function () { done('gone'); };
+      box.appendChild(el('h2', '', WT.inviteLine(invite)));
+      var problem = el('p', 'muted', '');
+      problem.hidden = true;
+      box.appendChild(problem);
+      var row = el('div', 'button-row');
+      row.appendChild(button(WT.WORDS.notNow, 'watch-decline', function () { if (!joining) { done('decline'); } }));
+      var join = button(WT.WORDS.join, 'watch-join', async function () {
+        if (joining) { return; }
+        joining = true;
+        join.textContent = WT.WORDS.joining;
+        problem.hidden = true;
+        try {
+          done({ joined: await api.watch.join(invite.sessionId) });
+        } catch (error) {
+          joining = false;
+          join.textContent = WT.WORDS.join;
+          if (error && (error.status === 404 || error.code === 'not-found' || error.code === 'not-invited')) { done('gone'); return; }
+          problem.textContent = (error && error.name === 'ApiError' && error.message) || WT.WORDS.couldNotJoin;
+          problem.hidden = false;
+        }
+      }, 'primary');
+      row.appendChild(join);
+      box.appendChild(row);
+    }).then(function (answer) {
+      closeInvite = null;
+      inviteWatcher.handled(invite);
+      if (answer === 'decline') {
+        api.watch.decline(invite.sessionId).catch(function () { /* An invitation the Engine did not hear about simply expires with the room. */ });
+      } else if (answer && answer.joined) {
+        playTogether(answer.joined);
+      }
+    });
+  }
+
+  var inviteWatcher = WT.createInviteWatcher({
+    invites: function () { return api.watch.invites(); },
+    canPrompt: canPromptInvite,
+    onInvite: showInvite,
+    onGone: function () { if (closeInvite) { closeInvite(); } }
+  });
+
+  // Plays the room's file from the room's place. When the room moves to another file the player closes and this opens it again
+  // for the new file (the person stays in the room); when the room ends the person is told in a plain sentence.
+  function playTogether(session) {
+    var returnKey = nav.remember();
+    TV.player.open({
+      assetId: session.assetId,
+      workId: session.workId || '',
+      title: WT.WORDS.title,
+      watch: { session: session, selfProfileId: api.profileId() },
+      onClose: function (result) {
+        if (result && result.watchSwitch) { playTogether(result.watchSwitch); return; }
+        if (currentScreen) { currentScreen.focusKey = returnKey; show(currentScreen); }
+        if (result && result.watchEnded) { noticeDialog(result.watchEnded); }
+      }
+    });
+  }
+
   /* ------------------------------------------------------------------ screens: connect and pair */
 
   screens.connect = async function (params, ctx) {
@@ -1542,9 +1626,13 @@
     go('pair', { message: 'This TV was signed out. Pair it again to continue.' }, { root: true });
   });
 
-  global.TV.app = { go: go, back: goBack, refresh: refreshCurrent, toast: toast, screens: screens };
+  global.TV.app = {
+    go: go, back: goBack, refresh: refreshCurrent, toast: toast, screens: screens,
+    watchTogether: { pollInvites: function () { return inviteWatcher.poll(); }, playTogether: playTogether }
+  };
 
   applyDisplaySettings();
   show({ name: 'start', params: {}, focusKey: null });
   probeSpeedOnce();
+  global.setInterval(function () { if (api.isSignedIn() && api.hasServer()) { inviteWatcher.poll(); } }, WT.POLL_MS);
 })(window);

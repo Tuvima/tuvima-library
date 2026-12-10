@@ -161,6 +161,29 @@ object ClientRoutes {
     fun playlistItems(id: String, cursor: String? = null, limit: Int = PlaylistsLogic.SONGS_PAGE): String =
         paged("$API/collections/${encode(id)}/items", cursor, limit.coerceIn(1, 200))
 
+    // ---- Watch Together (spec watch-together-v5, WP4): plain calls under /api/v1/watch-together. The apps have no live channel, so they poll. ----
+
+    /** GET: the invitations waiting for the signed-in person. */
+    const val WATCH_TOGETHER_INVITES = "$API/watch-together/invites"
+
+    /** GET: the room as a member sees it. */
+    fun watchTogetherSession(sessionId: String): String = "$API/watch-together/sessions/${encode(sessionId)}"
+
+    /** POST: join a room the person was invited to. */
+    fun watchTogetherJoin(sessionId: String): String = "${watchTogetherSession(sessionId)}/join"
+
+    /** POST: turn an invitation down (204). */
+    fun watchTogetherDecline(sessionId: String): String = "${watchTogetherSession(sessionId)}/decline"
+
+    /** POST: leave a room (204). */
+    fun watchTogetherLeave(sessionId: String): String = "${watchTogetherSession(sessionId)}/leave"
+
+    /** POST: play, pause, seek, change speed or change the title for everyone. */
+    fun watchTogetherControl(sessionId: String): String = "${watchTogetherSession(sessionId)}/control"
+
+    /** POST: the player's place; the answer says what to do to stay in step. */
+    fun watchTogetherReport(sessionId: String): String = "${watchTogetherSession(sessionId)}/report"
+
     fun details(entityType: String, id: String): String =
         "$API/details/${encode(entityType)}/${encode(id)}"
 

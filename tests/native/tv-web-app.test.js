@@ -115,6 +115,7 @@ require(path.join(client, 'perf.js'));
 require(path.join(client, 'universe.js'));
 require(path.join(client, 'nav.js'));
 require(path.join(client, 'find-another.js'));
+require(path.join(client, 'watch-together.js'));
 require(path.join(client, 'player-logic.js'));
 require(path.join(client, 'player.js'));
 

@@ -43,6 +43,16 @@ as a Tizen or webOS app.
   the transport and tool rows with right-hand panels, paused details, and an
   Up next end card from `/api/v1/details/show/{id}/next-episodes` (see Player
   below).
+- **Watch together** (`watch-together.js`): no live channel, so the TV reads
+  `GET /api/v1/watch-together/invites` and the room (`GET .../sessions/{id}`) about every
+  2 seconds. An invitation shows as a window ("Alex invited you to watch together", Join,
+  Not now; never over a playing picture). Join (`POST .../join`) opens the player at the
+  room's place; the player reports its place about every 2 seconds (`POST .../report`) and
+  does what the Engine's advice says (hold, jump, small speed nudge), the same mapping as
+  the Dashboard. A pause, play, jump or speed change on the TV is sent to the room
+  (`POST .../control`); a room change of file opens that file here. Leave (a button in the
+  tool row, or Back) calls `POST .../leave`; a room that ended is said in a plain sentence.
+  Chat is a later wave and is not here.
 - **Profiles**: `GET /api/v1/devices/current/profiles` and
   `POST /api/v1/devices/current/switch-profile`. A person without an avatar
   shows their initials. `428` opens an on-screen PIN pad; `403`, `409` and `429`

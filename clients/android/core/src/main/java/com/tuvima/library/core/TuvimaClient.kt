@@ -694,6 +694,38 @@ class TuvimaClient(
     suspend fun universe(qid: String): UniverseDetail =
         parseUniverseDetail(requestJson("GET", ClientRoutes.universe(qid)), ::absolute, qid)
 
+    // ---- Watch Together (spec watch-together-v5, WP4): the app polls and reports; see WatchTogetherApi for the calls that never throw ----
+
+    /** The invitations waiting for the signed-in person. */
+    suspend fun watchTogetherInvites(): List<WatchTogetherInvite> =
+        parseWatchTogetherInvites(requestJson("GET", ClientRoutes.WATCH_TOGETHER_INVITES))
+
+    /** The room as a member sees it. */
+    suspend fun watchTogetherSession(sessionId: String): WatchTogetherSession =
+        parseWatchTogetherSession(requestJson("GET", ClientRoutes.watchTogetherSession(sessionId)))
+
+    /** Joins a room the person was invited to. */
+    suspend fun joinWatchTogether(sessionId: String): WatchTogetherSession =
+        parseWatchTogetherSession(requestJson("POST", ClientRoutes.watchTogetherJoin(sessionId), JSONObject()))
+
+    /** Turns an invitation down. Returns the HTTP status; 204 is success. */
+    suspend fun declineWatchTogether(sessionId: String): Int =
+        requestStatus("POST", ClientRoutes.watchTogetherDecline(sessionId), JSONObject())
+
+    /** Leaves a room. Returns the HTTP status; 204 is success. */
+    suspend fun leaveWatchTogether(sessionId: String): Int =
+        requestStatus("POST", ClientRoutes.watchTogetherLeave(sessionId), JSONObject())
+
+    /** Plays, pauses, seeks, changes the speed or changes the title for everyone, and returns the room as it is now. */
+    suspend fun controlWatchTogether(sessionId: String, request: WatchTogetherControl): WatchTogetherSession =
+        parseWatchTogetherSession(requestJson("POST", ClientRoutes.watchTogetherControl(sessionId), request.toJson()))
+
+    /** Tells the Engine where this player is; the answer says what to do to stay within about 1.5 seconds of the room. */
+    suspend fun reportWatchTogether(sessionId: String, positionSeconds: Double, isBuffering: Boolean): WatchTogetherSyncAdvice =
+        parseWatchTogetherAdvice(
+            requestJson("POST", ClientRoutes.watchTogetherReport(sessionId), watchTogetherReportBody(positionSeconds, isBuffering)),
+        )
+
     /** The people this paired app may switch to. */
     suspend fun deviceProfiles(): List<DeviceProfile> =
         parseDeviceProfiles(requestJson("GET", ClientRoutes.DEVICE_PROFILES))
