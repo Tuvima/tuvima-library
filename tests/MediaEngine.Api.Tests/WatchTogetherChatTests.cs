@@ -73,7 +73,7 @@ public sealed class WatchTogetherChatTests : IDisposable
         _sessions = new WatchTogetherSessionService(publisher, new WatchTogetherClock(Now), MediaEngine.Application.WatchTogether.NullWatchTogetherAnnouncer.Instance);
         _access = new WatchTogetherAccessService(_titles, _settings, _accounts, _profiles, new SwitchOutsideAccess(), new NoOnePresent(), _household);
         _chat = new WatchTogetherChatService(
-            _sessions, _access, _rooms, _social, _plan, _household, new TuvimaIdProfileHints(_accounts, _profiles), new WatchTogetherClock(Now));
+            _sessions, _access, _rooms, _social, _plan, _household, new TuvimaIdProfileHints(_accounts, _profiles), new WatchTogetherClock(Now), _configuration);
     }
 
     // ---- when chat is available ----------------------------------------------------------------------------------------
