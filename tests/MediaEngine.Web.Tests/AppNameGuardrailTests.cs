@@ -132,6 +132,16 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatCardService.cs", "through Tuvima", "Tuvima is the company that runs chat for self-hosted apps: the first-use card is fixed by Locked specs watch-together-v3 D15 and v5 D34."),
         new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatCardService.cs", "Tuvima can read it", "Tuvima is the company that runs chat: the first-use card must say who can read it (watch-together-v3 D15)."),
         new("src/MediaEngine.Application/WatchTogether/WatchTogetherChatCardService.cs", "Tuvima staff", "Tuvima is the company whose staff receive reports (watch-together-v3 D15)."),
+        new("clients/android/core/src/main/java/com/tuvima/library/core/WatchTogetherChatWording.kt", "through Tuvima", "Tuvima is the company that runs chat for self-hosted apps; the first-use offer line is fixed by Locked specs watch-together-v3 D15 and v5 D34."),
+        new("clients/android/core/src/test/java/com/tuvima/library/core/WatchTogetherChatKeeperTest.kt", "Tuvima ID was asked", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app); this is a code comment or test name, not words a person reads."),
+        new("clients/apple/Shared/WatchTogetherChatModels.swift", "through Tuvima", "Tuvima is the company that runs chat for self-hosted apps; the first-use offer line is fixed by Locked specs watch-together-v3 D15 and v5 D34."),
+        new("clients/apple/Shared/WatchTogetherChatModels.swift", "Tuvima ID to chat", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app); the chat sign-in code screen names it (watch-together-v5 D38)."),
+        new("clients/apple/Tests/TuvimaCoreTests/TVChatPanelTests.swift", "Tuvima ID to chat", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app); the chat sign-in code screen names it (watch-together-v5 D38)."),
+        new("clients/apple/Tests/TuvimaCoreTests/WatchTogetherChatFakes.swift", "Chat goes through Tuvima", "Tuvima is the company that runs chat for self-hosted apps; the first-use offer line is fixed by Locked specs watch-together-v3 D15 and v5 D34."),
+        new("clients/tv-web/player.js", "Tuvima ID, no plan", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app); this is a code comment or test name, not words a person reads."),
+        new("clients/tv-web/watch-together-chat.js", "through Tuvima", "Tuvima is the company that runs chat for self-hosted apps; the first-use offer line is fixed by Locked specs watch-together-v3 D15 and v5 D34."),
+        new("clients/tv-web/watch-together-chat.js", "Tuvima ID could not be asked", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app); this is a code comment or test name, not words a person reads."),
+        new("clients/tv-web/watch-together-chat.js", "Tuvima ID to chat", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app); the chat sign-in code screen names it (watch-together-v5 D38)."),
     ];
 
     [Fact]
