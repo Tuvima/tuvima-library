@@ -32,6 +32,10 @@ PdfPig 0.1.16 (Apache License 2.0) reads the embedded text layer of PDFs, and Do
 
 hls.js 1.7.3 (Dailymotion and the hls.js contributors, Apache License 2.0) plays adaptive HLS video in browsers that cannot play it natively, in the Dashboard player and in the TV web client. Its file is bundled unmodified under `src/MediaEngine.Web/wwwroot/vendor/hls/` and `clients/tv-web/vendor/` together with its license, and is always loaded from the app itself, never from a CDN. Project: <https://github.com/video-dev/hls.js>.
 
+## OkHttp (Android apps, Watch Together chat)
+
+OkHttp 4.12.0 (Square, Inc., Apache License 2.0, <https://github.com/square/okhttp>) opens the one live connection (a WebSocket) from the Android phone, tablet and TV apps to Tuvima Social for Watch Together chat. It carries the seat ticket and chat pass in the room's first message and the chat messages themselves; nothing it carries is stored, and chat never passes through the Library's Engine. Its licence is the Apache License 2.0 at <https://www.apache.org/licenses/LICENSE-2.0>.
+
 ## PDF.js (Documents viewer)
 
 PDF.js (pdfjs-dist 5.4.149, Mozilla, Apache License 2.0) draws PDFs and finds words inside them in the View Documents viewer. Its files are bundled unmodified under `src/MediaEngine.Web/wwwroot/vendor/pdfjs/` together with its license, and are always loaded from the Dashboard itself, never from a CDN. The document is read in the browser on the user's computer; nothing is sent to any other service.

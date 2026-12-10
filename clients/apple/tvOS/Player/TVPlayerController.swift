@@ -34,6 +34,10 @@ struct TVPlayerScreenState: Equatable {
     var subtitleStyle = SubtitleAppearance.styles[0]
     var subtitleBackground = SubtitleAppearance.backgrounds[0]
     var subtitleFraction = 0.0533
+    /// The Watch Together room this player is in (or a note about one that just ended); nil when it plays alone.
+    var together: WatchTogetherStrip?
+    /// The latest few lines of the room's chat, read only (spec watch-together-v5, WP10); empty unless this television joined chat.
+    var chatStrip: [String] = []
 }
 
 /// Where the Lyrics panel is in reading the song's lyrics.
@@ -73,6 +77,10 @@ final class TVPlayerController: ObservableObject {
     let player = AVPlayer()
     let api: TuvimaAPIClient
     let request: TVPlayRequest
+    /// The Watch Together room this player joined; nil when it plays alone (spec watch-together-v5, WP6).
+    let room: WatchTogetherRoom?
+    /// The room's chat, read only; nil when the television is not in a room or cannot chat.
+    let chat: WatchTogetherChat?
     private let onClose: () -> Void
 
     // What is playing.
@@ -145,6 +153,9 @@ final class TVPlayerController: ObservableObject {
     private var sinceHeartbeat = 0.0
     private var recoveries = 0
     private var playedSeconds = 0.0
+    /// The look at the player and the room while this television is in one, and when the line about the room first showed.
+    var togetherTask: Task<Void, Never>?
+    var noticeShownAt: Date?
     var debounce = TVRemoteDebounce()
     var commandTokens: [(MPRemoteCommand, Any)] = []
     var cardArtwork: (asset: UUID, image: UIImage)?
@@ -152,9 +163,14 @@ final class TVPlayerController: ObservableObject {
 
     static let tickSeconds = 0.25
 
-    init(api: TuvimaAPIClient, request: TVPlayRequest, onClose: @escaping () -> Void) {
+    init(
+        api: TuvimaAPIClient, request: TVPlayRequest, room: WatchTogetherRoom? = nil, chat: WatchTogetherChat? = nil,
+        onClose: @escaping () -> Void
+    ) {
         self.api = api
         self.request = request
+        self.room = room
+        self.chat = chat
         self.onClose = onClose
         assetID = request.assetID
         kind = PlaybackStart.kind(entityType: request.entityType) ?? .film
@@ -167,6 +183,7 @@ final class TVPlayerController: ObservableObject {
                 self?.tick()
             }
         }
+        if let room, room.state.inSession { startTogether(room) }
     }
 
     // MARK: Starting and switching
@@ -340,8 +357,12 @@ final class TVPlayerController: ObservableObject {
     var autoplay: Bool { PlayerSettingsRules.autoplay(preferences, device) }
     var repeatChoice: RepeatChoice { device.repeatChoice ?? .off }
 
-    var nextEpisode: ShowEpisode? { kind.isVideo && kind != .film ? show.neighbours(of: assetID).next : nil }
-    var previousEpisode: ShowEpisode? { kind.isVideo && kind != .film ? show.neighbours(of: assetID).previous : nil }
+    /// Inside a Watch Together room the television follows the room and never picks an episode itself: Previous, Next, the Episodes
+    /// list and the end card's auto-play are all off, so one remote cannot pull the others away.
+    var inRoom: Bool { room?.state.inSession == true }
+
+    var nextEpisode: ShowEpisode? { kind.isVideo && kind != .film && !inRoom ? show.neighbours(of: assetID).next : nil }
+    var previousEpisode: ShowEpisode? { kind.isVideo && kind != .film && !inRoom ? show.neighbours(of: assetID).previous : nil }
 
     func resume() {
         guard player.currentItem != nil else { return }
@@ -414,10 +435,28 @@ final class TVPlayerController: ObservableObject {
         load(episode.assetID)
     }
 
+    /// The room moved to another file: this television follows it (the place in the old one goes to the Engine first).
+    func followRoom(assetID wanted: UUID, workID wantedWork: UUID?) {
+        guard wanted != assetID else { return }
+        if !ended { report(leaving: true) }
+        workID = wantedWork ?? show.find(wanted)?.workID
+        recoveries = 0
+        seasonIndex = show.seasons.firstIndex { $0.episodes.contains { $0.assetID == wanted } } ?? 0
+        load(wanted)
+    }
+
     private func itemEnded() {
         if TVPlayback.replaysAtEnd(kind: kind, repeatChoice: repeatChoice) {
             seek(to: 0)
             player.play()
+            return
+        }
+        if inRoom {
+            // Inside a room the end of an episode waits for the room's next title: the player does not close, and there is no end card.
+            report(finished: true)
+            ended = true
+            wantsPlay = false
+            rebuild()
             return
         }
         report(finished: true)
@@ -450,6 +489,7 @@ final class TVPlayerController: ObservableObject {
 
     private func tick() {
         guard !closed, player.currentItem != nil else { return }
+        expireTogetherNotice()
         if wantsPlay {
             sinceHeartbeat += Self.tickSeconds
             if sinceHeartbeat >= 15 { report() }
@@ -565,7 +605,8 @@ final class TVPlayerController: ObservableObject {
             shuffle: shuffle, repeatChoice: repeatChoice
         )
         next.tools = TVPlayerLogic.tools(
-            kind: kind, hasEpisodes: !show.all.isEmpty, canBookmark: canBookmark, hasChapters: !chapters.isEmpty
+            kind: kind, hasEpisodes: !show.all.isEmpty, canBookmark: canBookmark, hasChapters: !chapters.isEmpty, inRoom: inRoom,
+            chat: chatOffered
         )
         focus = focus.kept(transportCount: next.transport.count, toolCount: next.tools.count, panelOpen: panelID != nil)
         next.focus = focus
@@ -594,6 +635,8 @@ final class TVPlayerController: ObservableObject {
         next.subtitleFraction = SubtitleAppearance.sizeFraction(
             style: next.subtitleStyle, profileSize: preferences?.subtitleSize
         )
+        next.together = room.flatMap { WatchTogetherStripLogic.strip($0.state) }
+        next.chatStrip = chat.map { TVPanels.chatStrip($0.state) } ?? []
         if next != screen { screen = next }
         updateNowPlayingIfCardChanged()
     }
@@ -638,6 +681,8 @@ final class TVPlayerController: ObservableObject {
         guard !closed else { return }
         if !ended { report(leaving: true) }
         closed = true
+        // Closing the player is leaving the room.
+        leaveTogether()
         generation += 1
         loadTask?.cancel()
         tickTask?.cancel()

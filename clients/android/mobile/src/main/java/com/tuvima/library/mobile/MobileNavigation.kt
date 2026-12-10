@@ -20,6 +20,8 @@ internal data class PlayRequest(
     val workId: String? = null,
     /** The cover for the lock screen and the Now playing screen (a song or an audiobook). */
     val artworkUrl: String? = null,
+    /** Set when this play is the person joining a Watch Together room: the video screen then keeps itself in step with that room. */
+    val togetherSessionId: String? = null,
 )
 
 /** A full-screen page shown over the tabs. The back button or gesture removes the top one. */

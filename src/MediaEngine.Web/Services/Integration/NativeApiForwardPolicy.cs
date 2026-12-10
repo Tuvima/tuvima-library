@@ -118,6 +118,15 @@ public static class NativeApiForwardPolicy
         Of(Read, "player/audiobooks/[^/]+/chapter-overrides"),
         Of([..Read, ..Write], "progress/.*"),
         Of([..Read, ..Write], "profile-state/.*"),
+
+        // Watch Together: what an app does as a guest (see invitations, join, play in step, leave, and the chat status, seat and first-use card).
+        // Starting a session, inviting people, the invitee list, announcements, settings and chat removals are the Dashboard's, not the app surface.
+        Of(Read, "watch-together/invites"),
+        Of(Read, $"watch-together/sessions/{Guid}"),
+        Of(["POST"], $"watch-together/sessions/{Guid}/(?:join|decline|leave|control|report)"),
+        Of(Read, $"watch-together/sessions/{Guid}/chat"),
+        Of(["POST"], $"watch-together/sessions/{Guid}/chat/seat"),
+        Of(["GET", "PUT"], "watch-together/chat/card"),
     ];
 
     public static NativeApiForwardDecision Evaluate(string method, string? clientPath, bool hasBearerToken)

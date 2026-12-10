@@ -186,6 +186,59 @@ Siri capability and a SiriKit media intents extension; neither is set up, so the
 request. Offline, downloaded titles are not listed in the car. Signed builds need Apple's CarPlay Audio entitlement
 (not requested yet); the Simulator's CarPlay screen (I/O, External Displays) needs a signed-to-run-locally build.
 
+## Watch Together
+
+Spec `watch-together-v5`, WP6. The iPhone, iPad and Apple TV apps can receive a Watch Together invitation, join, play in step
+(pause, seek, speed and episode change both ways) and leave, over the Engine's existing `/api/v1/watch-together` routes only (no
+new Engine work, no live channel: the apps poll). The rules are in `Shared/` so they are tested without a player, and port the Android
+core (`WatchTogether*.kt`) and the Dashboard's `WatchTogetherAdvicePlan` and `WatchTogetherLocalActionDetector`:
+
+- `WatchTogetherModels.swift`: the wire shapes, the answer type (`WatchTogetherCall`: ok, refused with the Engine's own sentence, or
+  down) and the seven-call `WatchTogetherServing` protocol. `TuvimaAPIClient+WatchTogether.swift` holds the routes, the calls and the
+  real `WatchTogetherEngine`.
+- `WatchTogetherRoom.swift`: the one room this app is in and the invitations waiting. `GET /invites` about every 2 seconds while no
+  room is joined; in a room the player's place goes to `POST /report` about every 2 seconds and a newer `version` in the answer
+  triggers `GET /sessions/{id}`; a player that cannot report reads the session every 2 seconds, and a 404 or not-member answer means
+  the room ended.
+- `WatchTogetherSync.swift` and `WatchTogetherDriver.swift`: the advice plan (none, nudge, seek, hold onto play, pause, seek and
+  speed), the local-action detector (what the person did goes to the room; what the room made the player do never echoes back) and
+  the driver that looks at the player every half second through a `WatchTogetherPlayerPort`.
+
+**iPhone and iPad** (`iOS/WatchTogetherViews.swift`, `iOS/Player/PlaybackCoordinator+Together.swift`): an invitation card floats
+over the shell ("Maya invited you to watch together", the title, Join, Not now; a refusal such as "ask a parent" is said in the
+card). Join opens the title in the one video player. A small strip over the picture shows "Together", everyone in the room, who just
+paused or jumped, "Catching up" and the slow-connection note, with **Leave** (the person carries on alone). Closing the video also
+leaves the room. Going to the background pauses the video and stops looking, so that pause is not sent to the room. Picking another
+episode in the Episodes panel changes it for everyone.
+
+**Apple TV** (`tvOS/TVWatchTogether.swift`, `tvOS/Player/TVPlayerController+Together.swift`): an invitation covers the screen while the
+person is browsing, with **Join** (focused) and **Not now** (the Menu button is Not now). Inside a room the television follows the room
+only: Previous, Next, the Episodes tool and the end card's auto-play are off, and the end of an episode waits for the room's next
+title instead of closing. The tool row ends with **Leave Watch together** (a television has no Leave button to point at); Back from
+the player also leaves. A line about the room (it ended, a join was refused) stays 8 seconds.
+
+Not done here: the invitation card while the video is on screen (nothing is asked then), and a check on a real
+device: this code was written without a Swift compiler and has not been built or run.
+
+### Watch Together chat (spec `watch-together-v5`, WP9 and WP10)
+
+Same behaviour as the Dashboard's chat. The Engine only reports whether chat is on (`GET`/`POST .../sessions/{id}/chat`), holds the
+first-use card and this profile's answer (`GET`/`PUT .../chat/card`) and signs a seat ticket (`POST .../chat/seat`); the words go
+straight to Tuvima Social over a `URLSessionWebSocketTask` whose first frame is `{ t: "join", ticket, pass }`. A locally signed-in app
+(status `hidden`) shows nothing about chat. Nothing is stored: the 6-hour chat pass, the names and the messages live in memory.
+
+- **iPhone**: a chat button (only when chat is not hidden) opens a sheet; **iPad**: a docked panel. First-use card (Chat, Not now), messages,
+  reactions row, mute, block and report, the caps notes, "Chat is unavailable" and "Chat is paused". When the pass ends a quiet "Sign in
+  again to keep chatting" shows and playback is never interrupted; with Tuvima ID but no pass the app shows the large device sign-in code.
+- **Apple TV**: read-only. A Chat tool in the player's tool row opens a panel (card, latest messages, four reactions, "Chat on your
+  phone", the sign-in code at sofa size) and a three-line strip sits over the picture. No mute, block, report or writing.
+
+Shared logic (`WatchTogetherChat*.swift`, `TVChatPanel.swift`) is in `Shared/` with XCTests (`WatchTogetherChat*Tests.swift`,
+`TVChatPanelTests.swift`). The Swift in this wave was written without a Swift compiler: it has not been built, and its tests have not
+run. Gaps: no Engine route hands a native app a chat pass, and the apps learn Tuvima ID's address and their client id from the Engine's chat status
+(`tuvimaIdAddress`, `tuvimaIdClientId`; `TuvimaIDChatPass.learnTuvimaID`), and until a status gives both the code step reads "Chat is unavailable". The code-screen wording
+("Approve this code at Tuvima ID to chat") is new and not in a spec.
+
 ## Signing, TestFlight and the App Store
 
 `release/testflight.sh` archives the iPhone and iPad app, signs it with an App Store Connect key read from the
@@ -205,7 +258,9 @@ switch), and `OfflineLogicTests.swift` (the offline rules above and the device-d
 `FindAnotherSheetTests.swift` (the phone sheet), `TVPlayerTests.swift` (the television's keys, focus, panels, Find
 another focus and browse rules), `ServerDiscoveryTests.swift` (first connect),
 `EditInBrowserTests.swift` and
-`ListsFixtureTests.swift` and `ListsLogicTests.swift` (the list pages' wire shapes, routes, rules and words). The `TuvimaCoreTests`
+`ListsFixtureTests.swift` and `ListsLogicTests.swift` (the list pages' wire shapes, routes, rules and words) and the
+`WatchTogether*Tests.swift` files (Watch Together's wire shapes, advice plan, detector, room and player driver, against a
+hand-written stand-in for the Engine). The `TuvimaCoreTests`
 target in `project.yml` runs them on a Mac and CI runs them on every change that touches the apps
 (`.github/workflows/native-clients.yml`, job **iOS and CarPlay**, which also builds the Apple TV app). After `xcodegen generate`:
 

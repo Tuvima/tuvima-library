@@ -62,11 +62,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,6 +154,8 @@ import com.tuvima.library.core.TvSeason
 import com.tuvima.library.core.TvSkip
 import com.tuvima.library.core.TvSubtitleAppearance
 import com.tuvima.library.core.TvSubtitleTrack
+import com.tuvima.library.core.WatchTogetherPlayerPort
+import com.tuvima.library.core.WatchTogetherPlayerSnapshot
 import com.tuvima.library.core.VideoAccessibility
 import com.tuvima.library.core.VideoKeyCommand
 import com.tuvima.library.core.VideoKeys
@@ -233,6 +237,8 @@ class VideoPlayerActivity : ComponentActivity() {
     private var subtitle: String? = null
     private var showId: String? = null
     private var workId: String? = null
+    // Watch Together (spec watch-together-v5 WP4): set when this screen was opened by joining a room. It keeps this player in step with the room.
+    private var together: VideoTogether? = null
     private var showTitle by mutableStateOf<String?>(null)
     private var kind by mutableStateOf(TvMediaKind.Film)
 
@@ -359,6 +365,12 @@ class VideoPlayerActivity : ComponentActivity() {
         }
         val app = application as TuvimaMobileApplication
         device = app.playerChoices.load(app.client?.currentProfileId())
+        together = VideoTogether.forJoinedRoom(
+            app,
+            intent.getStringExtra(EXTRA_TOGETHER_SESSION),
+            TogetherPlayer(),
+            lifecycleScope,
+        )
         // A downloaded title knows its own work, so its bookmarks work with no help from the screen that started it.
         if (workId == null) workId = app.offline.store().record(assetId)?.workId?.takeIf(String::isNotBlank)
         requestedOrientation = when (OrientationPolicy.ruleFor(ScreenKind.Video)) {
@@ -404,10 +416,13 @@ class VideoPlayerActivity : ComponentActivity() {
         super.onStart()
         started = true
         connect()
+        together?.start()
     }
 
     override fun onStop() {
         started = false
+        // Nothing is reported while the screen is away (the video pauses with it); coming back puts the player in step again.
+        together?.stop()
         // A window on screen keeps playing; with the screen off nothing does.
         val interactive = getSystemService(PowerManager::class.java)?.isInteractive != false
         releaseController(VideoSessionPolicy.onScreenStop(isFinishing, inPictureInPicture = inPip && interactive))
@@ -501,6 +516,8 @@ class VideoPlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Closing the video leaves the room; the phone has no other place a room shows.
+        if (isFinishing) together?.close() else together?.stop()
         findModel?.close()
         pipReceiver?.let { runCatching { unregisterReceiver(it) } }
         pipReceiver = null
@@ -678,6 +695,64 @@ class VideoPlayerActivity : ComponentActivity() {
 
     private fun seekToSeconds(seconds: Double) {
         controller?.seekTo((seconds * 1000).toLong())
+    }
+
+    // ---- Watch Together --------------------------------------------------------------------------------------------
+
+    /** What Watch Together sees of this player, and the few things it may do to it (play, pause, seek, speed, open the room's title). */
+    private inner class TogetherPlayer : WatchTogetherPlayerPort {
+        override fun snapshot(): WatchTogetherPlayerSnapshot? {
+            val active = controller ?: return null
+            // Connecting, failed or between two titles: there is no picture to compare yet.
+            if (uiState != VideoUiState.Ready || assetId.isBlank()) return null
+            return WatchTogetherPlayerSnapshot(
+                assetId = assetId,
+                workId = workId,
+                // Wanting it to play is what counts: a stall while buffering is not a pause.
+                isPlaying = active.playWhenReady && active.playbackState != Player.STATE_ENDED,
+                positionSeconds = positionSeconds(),
+                rate = active.playbackParameters.speed.toDouble(),
+                isBuffering = buffering,
+            )
+        }
+
+        override fun play() {
+            controller?.play()
+        }
+
+        override fun pause() {
+            controller?.pause()
+        }
+
+        override fun seekTo(seconds: Double) = seekToSeconds(seconds)
+
+        // The room's speed, not the person's own choice, so it is not remembered on this phone.
+        override fun changeRate(rate: Double) {
+            controller?.setPlaybackSpeed(TvPlayerLogic.clampSpeed(rate).toFloat())
+        }
+
+        override fun openTitle(assetId: String, workId: String?): Boolean = followRoom(assetId, workId)
+    }
+
+    /** The room moved to another file: this screen follows it the way it follows an episode picked from the Episodes panel. */
+    private fun followRoom(newAssetId: String, newWorkId: String?): Boolean {
+        if (advancing || !started) return false
+        playEpisode(
+            NextEpisode(workId = newWorkId, assetId = newAssetId, title = "", seasonNumber = null, episodeNumber = null, stillUrl = null),
+            previousEnded = false,
+        )
+        // The name of the new title, when the server can give it; the old name stays until then.
+        val client = (application as TuvimaMobileApplication).client
+        if (client != null && !newWorkId.isNullOrBlank()) {
+            lifecycleScope.launch {
+                val line = togetherTitle(client, newWorkId) ?: return@launch
+                if (assetId == newAssetId) {
+                    title = line.title
+                    subtitle = line.subtitle
+                }
+            }
+        }
+        return true
     }
 
     // ---- what a tap on a panel row does -----------------------------------------------------------------------------
@@ -1409,6 +1484,21 @@ class VideoPlayerActivity : ComponentActivity() {
                     }
                 }
             }
+            together?.let { link ->
+                val roomState by link.state.collectAsState()
+                val chatState by link.chat.state.collectAsState()
+                val chatScope = rememberCoroutineScope()
+                WatchTogetherStrip(
+                    state = roomState,
+                    onLeave = { link.leaveRoom() },
+                    onCloseNotice = { link.clearNotice() },
+                    modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 64.dp, end = 8.dp),
+                    chat = chatState,
+                    onChat = { chatScope.launch { link.chat.openPanel() } },
+                )
+                // The chat panel (a sheet on a phone, docked on a tablet): drawn only when the person opened it and chat is theirs to see.
+                WatchTogetherChatPanel(link.chat)
+            }
             val sheetClient = (application as TuvimaMobileApplication).client
             when (sheet) {
                 Sheet.None -> Unit
@@ -1797,9 +1887,19 @@ class VideoPlayerActivity : ComponentActivity() {
         private const val NEXT_EPISODES_COUNT = 10
         private const val EXTRA_SHOW_ID = "show_id"
         private const val EXTRA_WORK_ID = "work_id"
+        private const val EXTRA_TOGETHER_SESSION = "together_session"
 
-        fun intent(context: Context, assetId: String, title: String?, subtitle: String?, showId: String? = null, workId: String? = null): Intent =
+        fun intent(
+            context: Context,
+            assetId: String,
+            title: String?,
+            subtitle: String?,
+            showId: String? = null,
+            workId: String? = null,
+            togetherSessionId: String? = null,
+        ): Intent =
             Intent(context, VideoPlayerActivity::class.java)
+                .putExtra(EXTRA_TOGETHER_SESSION, togetherSessionId)
                 .putExtra(TuvimaMediaLibraryService.EXTRA_ASSET_ID, assetId)
                 .putExtra(TuvimaMediaLibraryService.EXTRA_TITLE, title)
                 .putExtra(TuvimaMediaLibraryService.EXTRA_SUBTITLE, subtitle)

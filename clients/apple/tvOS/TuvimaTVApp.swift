@@ -36,6 +36,10 @@ struct TVRootView: View {
                     .opacity(model.player == nil ? 1 : 0)
             case .error(let message): TVErrorScreen(message: message)
             }
+            // An invitation is looked for only where the person is browsing, not over the player or the connect pages.
+            if case .ready = model.phase, model.player == nil, let room = model.together {
+                TVTogetherHost(room: room)
+            }
             if let player = model.player {
                 TVPlayerScreen(player: player)
                     .id(ObjectIdentifier(player))

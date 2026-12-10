@@ -35,6 +35,7 @@ extension TVPlayerController {
         case .lyrics: TVPanels.lyrics(hasLyrics: hasLyrics, canFind: canFindLyrics)
         case .chapters:
             TVPanels.chapters(chapters, position: position, duration: duration, wholeBook: device.timelineWholeBook ?? false)
+        case .chat: TVPanels.chat(chat?.state ?? WatchTogetherChatState())
         }
     }
 
@@ -59,6 +60,7 @@ extension TVPlayerController {
             confirmDelete = nil
             loadBookmarks()
         case .lyrics: openLyrics()
+        case .chat: chat?.openPanel()
         default: break
         }
         panelFocus = TVPanelFocus(panel(id).initialIndex)
@@ -70,6 +72,7 @@ extension TVPlayerController {
     /// Closing a panel never changes playback.
     func closePanel() {
         if panelID == .lyrics { closeLyrics() }
+        if panelID == .chat { chat?.closePanel() }
         panelID = nil
         focus.zone = .tools
         focus.panelOpen = false
@@ -178,6 +181,8 @@ extension TVPlayerController {
             if let index = Int(value), chapters.indices.contains(index) { seek(to: chapters[index].startSeconds) }
         case .lyrics:
             if key == "find" && canFindLyrics { openFind(.lyrics) }
+        case .chat:
+            activateChat(key)
         case .playbackInformation, nil:
             break
         }

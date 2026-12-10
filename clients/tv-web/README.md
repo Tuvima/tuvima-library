@@ -43,6 +43,28 @@ as a Tizen or webOS app.
   the transport and tool rows with right-hand panels, paused details, and an
   Up next end card from `/api/v1/details/show/{id}/next-episodes` (see Player
   below).
+- **Watch together** (`watch-together.js`): no live channel, so the TV reads
+  `GET /api/v1/watch-together/invites` and the room (`GET .../sessions/{id}`) about every
+  2 seconds. An invitation shows as a window ("Alex invited you to watch together", Join,
+  Not now; never over a playing picture). Join (`POST .../join`) opens the player at the
+  room's place; the player reports its place about every 2 seconds (`POST .../report`) and
+  does what the Engine's advice says (hold, jump, small speed nudge), the same mapping as
+  the Dashboard. A pause, play, jump or speed change on the TV is sent to the room
+  (`POST .../control`); a room change of file opens that file here. Leave (a button in the
+  tool row, or Back) calls `POST .../leave`; a room that ended is said in a plain sentence.
+  Chat is below.
+- **Watch together chat** (`watch-together-chat.js`, spec `watch-together-v5` WP10, decisions D34 to D38): read only. The
+  Engine says whether chat can be offered (`GET .../sessions/{id}/chat`), keeps the first-use card and this profile's answer
+  (`GET` and `PUT .../chat/card`) and signs a seat ticket (`POST .../chat/seat`); it never sees a message. The words go straight to
+  Tuvima Social over one WebSocket whose first frame is `{ t: "join", ticket, pass }`. A TV not paired with Tuvima ID gets the status
+  `hidden` and draws nothing about chat. Otherwise the player gains a **Chat** tool: the first-use card (Chat or Not now), then the
+  latest messages, four reactions on the remote (Laugh, Wow, Heart, Sad; at most five a second) and "Chat on your phone" (a TV does not
+  write, mute, block or report), plus a three-line strip over the picture while the panel is closed. After the 6-hour chat pass ends a
+  quiet "Sign in again to keep chatting" line shows and playback is never touched. A TV holding no pass signs in for chat with the device
+  flow (a large code approved at Tuvima ID, scope `rooms`). Nothing is stored: the pass and messages live in memory and go when the room
+  is left. Tuvima ID's address and this app's client id come from the Engine's chat status (`tuvimaIdAddress`, `tuvimaIdClientId`; `createPass().learn`), and
+  the code step reads "Chat is unavailable" until a status gives both (and Tuvima ID would need to allow this app's origin for the browser calls).
+  Tests: `tests/native/tv-web-chat.test.js`.
 - **Profiles**: `GET /api/v1/devices/current/profiles` and
   `POST /api/v1/devices/current/switch-profile`. A person without an avatar
   shows their initials. `428` opens an on-screen PIN pad; `403`, `409` and `429`
@@ -195,6 +217,7 @@ client once from the Dashboard's address with `?perf=1` to switch it on, or set 
 | `universe.js` | Universe page logic (totals, cast and adaptation lines, which rows each Series shows); no DOM |
 | `nav.js` | Key map and spatial navigation |
 | `find-another.js` | Find another (subtitles): the one-second rest rule, read-once cache, key map and wording (no DOM, Node-testable) and the window |
+| `watch-together-chat.js` | Watch Together chat (read only): surface rules, frames, retry rules, room log, the chat pass and device sign-in, panel and strip models (no DOM, Node-testable) |
 | `player-logic.js` | Player decisions with no DOM: transport and tool rows, the tv-keys key map, panel state, the one line, end card, episode and bookmark rows, skip seconds (Node-testable) |
 | `player.js` | hls.js player: controls overlay, the four side panels and Lyrics, captions, resume, heartbeat, end card |
 | `app.js` | Screens and routing |

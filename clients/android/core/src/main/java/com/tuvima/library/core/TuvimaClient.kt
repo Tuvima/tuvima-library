@@ -694,6 +694,58 @@ class TuvimaClient(
     suspend fun universe(qid: String): UniverseDetail =
         parseUniverseDetail(requestJson("GET", ClientRoutes.universe(qid)), ::absolute, qid)
 
+    // ---- Watch Together (spec watch-together-v5, WP4): the app polls and reports; see WatchTogetherApi for the calls that never throw ----
+
+    /** The invitations waiting for the signed-in person. */
+    suspend fun watchTogetherInvites(): List<WatchTogetherInvite> =
+        parseWatchTogetherInvites(requestJson("GET", ClientRoutes.WATCH_TOGETHER_INVITES))
+
+    /** The room as a member sees it. */
+    suspend fun watchTogetherSession(sessionId: String): WatchTogetherSession =
+        parseWatchTogetherSession(requestJson("GET", ClientRoutes.watchTogetherSession(sessionId)))
+
+    /** Joins a room the person was invited to. */
+    suspend fun joinWatchTogether(sessionId: String): WatchTogetherSession =
+        parseWatchTogetherSession(requestJson("POST", ClientRoutes.watchTogetherJoin(sessionId), JSONObject()))
+
+    /** Turns an invitation down. Returns the HTTP status; 204 is success. */
+    suspend fun declineWatchTogether(sessionId: String): Int =
+        requestStatus("POST", ClientRoutes.watchTogetherDecline(sessionId), JSONObject())
+
+    /** Leaves a room. Returns the HTTP status; 204 is success. */
+    suspend fun leaveWatchTogether(sessionId: String): Int =
+        requestStatus("POST", ClientRoutes.watchTogetherLeave(sessionId), JSONObject())
+
+    /** Plays, pauses, seeks, changes the speed or changes the title for everyone, and returns the room as it is now. */
+    suspend fun controlWatchTogether(sessionId: String, request: WatchTogetherControl): WatchTogetherSession =
+        parseWatchTogetherSession(requestJson("POST", ClientRoutes.watchTogetherControl(sessionId), request.toJson()))
+
+    /** Tells the Engine where this player is; the answer says what to do to stay within about 1.5 seconds of the room. */
+    suspend fun reportWatchTogether(sessionId: String, positionSeconds: Double, isBuffering: Boolean): WatchTogetherSyncAdvice =
+        parseWatchTogetherAdvice(
+            requestJson("POST", ClientRoutes.watchTogetherReport(sessionId), watchTogetherReportBody(positionSeconds, isBuffering)),
+        )
+
+    /** Whether chat is available and on for a room, and why not (hidden means this person is not signed in with Tuvima ID: draw no chat at all). */
+    suspend fun watchTogetherChatStatus(sessionId: String): WatchTogetherChatStatus =
+        parseWatchTogetherChatStatus(requestJson("GET", ClientRoutes.watchTogetherChat(sessionId)))
+
+    /** Turns chat on or off for the room (any member may). Off closes the chat room and leaves playback alone. */
+    suspend fun setWatchTogetherChat(sessionId: String, on: Boolean): WatchTogetherChatStatus =
+        parseWatchTogetherChatStatus(requestJson("POST", ClientRoutes.watchTogetherChat(sessionId), watchTogetherChatSwitchBody(on)))
+
+    /** A fresh seat ticket for this person's own profile. The ticket works once and for two minutes: ask again for every connection. */
+    suspend fun watchTogetherChatSeat(sessionId: String): WatchTogetherChatSeat =
+        parseWatchTogetherChatSeat(requestJson("POST", ClientRoutes.watchTogetherChatSeat(sessionId), JSONObject()))
+
+    /** The first-use card's wording and whether this profile has agreed (kept on the Engine, one answer on every device). */
+    suspend fun watchTogetherChatCard(): WatchTogetherChatCard =
+        parseWatchTogetherChatCard(requestJson("GET", ClientRoutes.WATCH_TOGETHER_CHAT_CARD))
+
+    /** Records that this profile agreed to the card (true) or asked to see it again (false). */
+    suspend fun setWatchTogetherChatCard(agreed: Boolean): WatchTogetherChatCard =
+        parseWatchTogetherChatCard(requestJson("PUT", ClientRoutes.WATCH_TOGETHER_CHAT_CARD, watchTogetherChatCardBody(agreed)))
+
     /** The people this paired app may switch to. */
     suspend fun deviceProfiles(): List<DeviceProfile> =
         parseDeviceProfiles(requestJson("GET", ClientRoutes.DEVICE_PROFILES))

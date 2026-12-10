@@ -113,6 +113,17 @@ struct TVSidePanel: View {
             }
             .overlay(Capsule().stroke(focused ? .white : C.line, lineWidth: focused ? 3 : 2))
             .padding(.bottom, 8)
+        case .code(let value):
+            // Read from the sofa: far larger than any other line of the panel, with wide spacing between the characters.
+            Text(value)
+                .font(.system(size: 72, weight: .bold, design: .monospaced))
+                .foregroundStyle(C.text)
+                .tracking(6)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+                .accessibilityLabel(value.map(String.init).joined(separator: " "))
         case let .toggle(_, label, on):
             HStack {
                 Text(label).font(.system(size: 26)).foregroundStyle(C.secondary)

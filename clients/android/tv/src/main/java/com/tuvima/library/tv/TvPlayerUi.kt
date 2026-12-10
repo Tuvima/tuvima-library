@@ -379,6 +379,8 @@ private fun toolIcon(key: String): String = when (key) {
     "playback-settings" -> "⚙"
     "lyrics" -> "♪"
     "chapters" -> "☰"
+    "together-leave" -> "👥"
+    "together-chat" -> "🗨"
     else -> ""
 }
 

@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.tuvima.library.core.DeviceProfile
@@ -126,6 +127,8 @@ internal fun MobileShell(
         epoch += 1
         // The new person has their own downloads; start their queue and sync their offline progress.
         application.offline.onProfileActivated()
+        // A Watch Together room belongs to the profile that joined it; the new person starts with none (the Engine drops a silent member itself).
+        application.together(client).reset()
         // The system media service holds the previous person's access; stopping it makes the next play start fresh.
         context.stopService(Intent(context, TuvimaMediaLibraryService::class.java))
     }
@@ -331,6 +334,11 @@ internal fun MobileShell(
                     },
                     onClose = { searchOpen = false },
                 )
+            }
+
+            // An invitation to watch together (spec watch-together-v5 WP4): over everything but Now playing and the menu, so it is never missed.
+            key(epoch) {
+                WatchTogetherInviteHost(application, client, play, Modifier.align(Alignment.TopCenter))
             }
 
             if (nowPlayingOpen) {
