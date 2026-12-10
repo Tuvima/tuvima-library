@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1392 registrations
+# 1393 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -602,6 +602,7 @@ Singleton MediaEngine.Application.Services.IPersonPresenceReadService -> MediaEn
 Singleton MediaEngine.Application.Services.IPersonWorksReadService -> MediaEngine.Application.ReadServices.PersonWorksReadService
 Singleton MediaEngine.Application.Services.IProfileOverviewReadService -> MediaEngine.Application.ReadServices.ProfileOverviewReadService
 Singleton MediaEngine.Application.Services.IReviewQueueReadService -> MediaEngine.Application.ReadServices.ReviewQueueReadService
+Singleton MediaEngine.Application.Services.ITuvimaIdAddress -> MediaEngine.Application.TuvimaId.TuvimaIdAddress
 Singleton MediaEngine.Application.Services.ITuvimaIdHouseholdLogin -> MediaEngine.Application.TuvimaId.TuvimaIdHouseholdLogin
 Singleton MediaEngine.Application.Services.ITuvimaIdPlan -> MediaEngine.Application.TuvimaId.TuvimaIdPlanService
 Singleton MediaEngine.Application.Services.ITuvimaSocialClient -> MediaEngine.Application.TuvimaId.TuvimaSocialClient

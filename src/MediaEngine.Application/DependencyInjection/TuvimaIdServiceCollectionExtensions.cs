@@ -39,6 +39,7 @@ public static class TuvimaIdServiceCollectionExtensions
             () => provider.GetRequiredService<MediaEngine.Domain.Contracts.IConfigurationLoader>().ConfigDirectoryPath,
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<TuvimaIdRestoredKeyRotation>>()));
         services.AddSingleton<ITuvimaIdPlan, TuvimaIdPlanService>();
+        services.AddSingleton<ITuvimaIdAddress, TuvimaIdAddress>();
         services.AddSingleton<TuvimaIdPlanProofKeySource>();
         services.AddSingleton(TuvimaIdSyncOptions.Default);
         services.AddSingleton<TuvimaIdSyncService>();
