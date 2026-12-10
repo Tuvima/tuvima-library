@@ -13677,6 +13677,8 @@ MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTog
   Reason: System.String | nullability=nullable | accessors=get,init
   Heading: System.String | nullability=nullable | accessors=get,init
   Caps: MediaEngine.Contracts.WatchTogether.WatchTogetherChatCapsDto | nullability=not-null | accessors=get,init
+  TuvimaIdAddress: System.String | nullability=nullable | accessors=get,init
+  TuvimaIdClientId: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatSwitchDto
   On: System.Boolean | nullability=not-null | accessors=get,init

@@ -35,6 +35,7 @@
     lessons: 'Lessons',
     audioSubtitles: 'Audio & subtitles',
     bookmarks: 'Bookmarks',
+    chat: 'Chat',
     playbackSettings: 'Playback settings',
     lyrics: 'Lyrics',
     close: 'Close',
@@ -240,7 +241,7 @@
 
   /**
    * The tool row, in the Dashboard's order without Volume, Fullscreen, Close and Picture in picture (a television owns
-   * them). A tool the media or the app does not support is absent. caps: { hasEpisodes, canBookmark }
+   * them). A tool the media or the app does not support is absent. caps: { hasEpisodes, canBookmark, canChat }
    */
   function toolsFor(kind, caps) {
     var c = caps || {};
@@ -252,6 +253,7 @@
     }
     tools.push({ key: 'audio-subtitles', label: WORDS.audioSubtitles });
     if (c.canBookmark) { tools.push({ key: 'bookmarks', label: WORDS.bookmarks }); }
+    if (c.canChat) { tools.push({ key: 'chat', label: WORDS.chat }); }
     tools.push({ key: 'playback-settings', label: WORDS.playbackSettings });
     return tools;
   }
@@ -261,6 +263,7 @@
     episodes: 'episodes',
     'audio-subtitles': 'audio',
     bookmarks: 'bookmarks',
+    chat: 'chat',
     'playback-settings': 'settings',
     lyrics: 'lyrics'
   };

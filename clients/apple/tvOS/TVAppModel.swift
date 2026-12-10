@@ -28,6 +28,10 @@ final class TVAppModel: ObservableObject {
     @Published private(set) var phase = Phase.server
     @Published var path: [TVRoute] = []
     @Published private(set) var player: TVPlayerController?
+    /// The Watch Together room of the connected server: the invitations waiting and the room this television is in.
+    @Published private(set) var together: WatchTogetherRoom?
+    /// The room's chat, read only on a television (spec watch-together-v5, WP10).
+    private(set) var togetherChat: WatchTogetherChat?
     /// tvOS refused local network access to the typed or saved address.
     @Published private(set) var localNetworkRefused = false
     /// Counts connections, so a page loads again after one.
@@ -81,6 +85,12 @@ final class TVAppModel: ObservableObject {
             return
         }
         api = client
+        let room = WatchTogetherRoom(api: WatchTogetherEngine(api: client), activeProfileID: { [weak client] in await client?.currentProfileID })
+        together = room
+        // The chat pass is kept in memory only, and Tuvima ID's address for the device sign-in comes from the Engine's chat status (see TuvimaIDChatConfiguration).
+        togetherChat = WatchTogetherChat(
+            api: WatchTogetherChatEngine(api: client), passes: TuvimaIDChatPass(configuration: nil), room: room, canWrite: false
+        )
         UserDefaults.standard.set(address, forKey: Self.serverKey)
         guard let target = ServerDiscoveryRules.localTarget(address) else {
             localNetworkRefused = false
@@ -165,6 +175,8 @@ final class TVAppModel: ObservableObject {
         let current = api
         Task { await current?.signOut() }
         api = nil
+        letGoOfChat()
+        together = nil
         path = []
         localNetworkRefused = false
         phase = .server
@@ -175,8 +187,16 @@ final class TVAppModel: ObservableObject {
         probe.cancel()
         task?.cancel()
         api = nil
+        letGoOfChat()
+        together = nil
         localNetworkRefused = false
         phase = .server
+    }
+
+    /// The chat and its pass belong to the person that was signed in: they are dropped with the server.
+    private func letGoOfChat() {
+        togetherChat?.reset()
+        togetherChat = nil
     }
 
     private func sessionRevoked() {
@@ -187,6 +207,32 @@ final class TVAppModel: ObservableObject {
     func play(_ request: TVPlayRequest) {
         guard let api, player == nil else { return }
         player = TVPlayerController(api: api, request: request) { [weak self] in self?.closePlayer() }
+    }
+
+    /// Joins the room an invitation names and opens its title; the player then keeps itself in step with the room.
+    func joinTogether(_ invite: WatchTogetherInvite) async {
+        guard let room = together, player == nil else { return }
+        let call = await room.join(invite)
+        guard case .ok(let session) = call else { return }
+        let workID = session.workID ?? invite.workID
+        let name = await togetherTitle(workID: workID)
+        // The room may have ended, or this television moved on, while the title was being named.
+        guard let api, player == nil, room.state.inSession else { return }
+        let request = TVPlayRequest(
+            assetID: session.assetID,
+            title: name ?? WatchTogetherWording.fallbackTitle,
+            entityType: "work",
+            entityID: workID ?? session.assetID
+        )
+        player = TVPlayerController(api: api, request: request, room: room, chat: togetherChat) { [weak self] in self?.closePlayer() }
+    }
+
+    /// The name of a room's title from its page, or nil when the server cannot give it quickly (the generic line stands).
+    func togetherTitle(workID: UUID?) async -> String? {
+        guard let id = WatchTogetherIDs.real(workID), let api else { return nil }
+        return await briefly(seconds: 1.5) { () async throws -> String in
+            try TVDetail.parse(try await api.fetchData(path: ClientRoutes.details(entityType: "work", id: id))).page.title
+        }
     }
 
     func closePlayer() {

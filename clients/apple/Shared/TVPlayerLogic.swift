@@ -158,6 +158,8 @@ public enum TVControlsFocus {
 public enum TVPanelID: Equatable, Sendable {
     case episodes, audioSubtitles, subtitleAppearance, bookmarks, playbackSettings, speed, skipBack, skipForward
     case playbackInformation, lyrics, chapters
+    /// Watch Together chat, read only on a television (spec watch-together-v5, WP10).
+    case chat
 
     /// The tool that stays highlighted while the panel (or one of its nested views) is open.
     public var tool: String {
@@ -168,8 +170,12 @@ public enum TVPanelID: Equatable, Sendable {
         case .playbackSettings, .speed, .skipBack, .skipForward, .playbackInformation: "playback-settings"
         case .lyrics: "lyrics"
         case .chapters: "chapters"
+        case .chat: TVPanelID.chatTool
         }
     }
+
+    /// The key of the Chat tool in a Watch Together room.
+    public static let chatTool = "chat"
 
     /// The panel one level up from a nested view, or nil at the top of a panel.
     public var parent: TVPanelID? {
@@ -189,6 +195,7 @@ public enum TVPanelID: Equatable, Sendable {
         case "playback-settings": .playbackSettings
         case "lyrics": .lyrics
         case "chapters": .chapters
+        case chatTool: .chat
         default: nil
         }
     }
@@ -197,24 +204,32 @@ public enum TVPanelID: Equatable, Sendable {
 public enum TVPlayerLogic {
     /// The overlay hides after this long with no input.
     public static let overlayHideSeconds = 5.0
+    /// The key of the tool-row entry that leaves a Watch Together room (it acts at once and opens no panel).
+    public static let leaveTogetherTool = "together-leave"
     /// Play is third of five for every media; focus starts there.
     public static let playIndex = 2
 
     /// The television's tool row: the Dashboard's order without Volume (the remote owns it), Fullscreen, Close and
     /// Picture in picture (a television is already full screen). A song has Lyrics, an audiobook Chapters. A tool the
-    /// media or the app does not support is absent.
-    public static func tools(kind: PlaybackKind, hasEpisodes: Bool, canBookmark: Bool, hasChapters: Bool) -> [PlayerControl] {
+    /// media or the app does not support is absent. Inside a Watch Together room the television follows the room and never picks an
+    /// episode itself, so the Episodes tool goes and "Leave Watch together" is added at the end (spec watch-together-v5, WP6).
+    public static func tools(
+        kind: PlaybackKind, hasEpisodes: Bool, canBookmark: Bool, hasChapters: Bool, inRoom: Bool = false, chat: Bool = false
+    ) -> [PlayerControl] {
         switch kind {
         case .music: return [PlayerControl("lyrics", "Lyrics")]
         case .audiobook: return hasChapters ? [PlayerControl("chapters", "Chapters")] : []
         case .episode, .film, .lesson:
             var list: [PlayerControl] = []
-            if hasEpisodes && kind != .film {
+            if hasEpisodes && kind != .film && !inRoom {
                 list.append(PlayerControl("episodes", kind == .lesson ? "Lessons" : "Episodes"))
             }
             list.append(PlayerControl("audio-subtitles", "Audio & subtitles"))
             if canBookmark { list.append(PlayerControl("bookmarks", "Bookmarks")) }
             list.append(PlayerControl("playback-settings", "Playback settings"))
+            // Chat sits before Leave, and only where the Engine says this television can chat (paired with Tuvima ID, plan in place).
+            if inRoom && chat { list.append(PlayerControl(TVPanelID.chatTool, WatchTogetherChatWording.chatLabel)) }
+            if inRoom { list.append(PlayerControl(leaveTogetherTool, WatchTogetherWording.leaveTool)) }
             return list
         }
     }

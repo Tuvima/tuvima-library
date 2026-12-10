@@ -87,6 +87,12 @@ public sealed record WatchTogetherChatStatusDto
     [JsonPropertyName("heading")] public string? Heading { get; init; }
 
     [JsonPropertyName("caps")] public WatchTogetherChatCapsDto Caps { get; init; } = new();
+
+    /// <summary>Where Tuvima ID is (an address, not a secret). Only so a TV or phone app can show its own sign-in code when it holds no chat pass (spec v5 D38). Null when hidden or not set.</summary>
+    [JsonPropertyName("tuvimaIdAddress")] public string? TuvimaIdAddress { get; init; }
+
+    /// <summary>Which app the sign-in code is for. Null when hidden or Tuvima ID is not set up.</summary>
+    [JsonPropertyName("tuvimaIdClientId")] public string? TuvimaIdClientId { get; init; }
 }
 
 public sealed record WatchTogetherChatSwitchDto

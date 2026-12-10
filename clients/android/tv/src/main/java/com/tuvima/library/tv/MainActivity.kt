@@ -124,6 +124,17 @@ class MainActivity : ComponentActivity() {
                                 .putExtra(PlaybackActivity.ENTITY_ID, entityId),
                         )
                     },
+                    // Joining a Watch Together invitation (spec watch-together-v5 WP5): the player opens on the room's title and follows the room.
+                    playTogether = { assetId, title, entityType, entityId, sessionId ->
+                        startActivity(
+                            Intent(this, PlaybackActivity::class.java)
+                                .putExtra(PlaybackActivity.ASSET_ID, assetId)
+                                .putExtra(PlaybackActivity.TITLE, title)
+                                .putExtra(PlaybackActivity.ENTITY_TYPE, entityType)
+                                .putExtra(PlaybackActivity.ENTITY_ID, entityId)
+                                .putExtra(PlaybackActivity.TOGETHER_SESSION, sessionId),
+                        )
+                    },
                 )
             }
         }
@@ -217,6 +228,7 @@ private fun TuvimaTvRoot(
     application: TuvimaTvApplication,
     exit: () -> Unit,
     play: (String, String?, String, String) -> Unit,
+    playTogether: (String, String?, String, String, String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var state: TvState by remember { mutableStateOf(TvState.Server) }
@@ -519,6 +531,10 @@ private fun TuvimaTvRoot(
                 }
             }
             if (confirmExit) LeaveConfirmation(stay = { confirmExit = false }, leave = exit)
+            // An invitation to watch together: over everything the person is browsing, so it is never missed.
+            activeClient?.let { client ->
+                TvTogetherInviteHost(application, client, screenKind(current), playTogether)
+            }
         }
     }
 }

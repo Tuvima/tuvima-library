@@ -16127,7 +16127,9 @@
   Reason: System.String | json=reason | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Heading: System.String | json=heading | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Caps: MediaEngine.Contracts.WatchTogether.WatchTogetherChatCapsDto | json=caps | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"sessionId":"11111111-2222-3333-4444-555555555555","available":true,"on":true,"reason":"sample","heading":"sample","caps":null}
+  TuvimaIdAddress: System.String | json=tuvimaIdAddress | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  TuvimaIdClientId: System.String | json=tuvimaIdClientId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"sessionId":"11111111-2222-3333-4444-555555555555","available":true,"on":true,"reason":"sample","heading":"sample","caps":null,"tuvimaIdAddress":"sample","tuvimaIdClientId":"sample"}
 
 [contracts] MediaEngine.Contracts.WatchTogether.WatchTogetherChatSwitchDto
   kind=class | converter=default | number-handling=default | unmapped=default

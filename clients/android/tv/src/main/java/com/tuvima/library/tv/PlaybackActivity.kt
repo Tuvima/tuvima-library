@@ -14,14 +14,21 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -88,7 +95,14 @@ import com.tuvima.library.core.TvSeason
 import com.tuvima.library.core.TvSkip
 import com.tuvima.library.core.TvSubtitleAppearance
 import com.tuvima.library.core.TvSubtitleTrack
+import com.tuvima.library.core.TvChatButton
+import com.tuvima.library.core.TvChatRules
+import com.tuvima.library.core.TvTogetherRules
 import com.tuvima.library.core.TvZone
+import com.tuvima.library.core.WatchTogetherChatUiState
+import com.tuvima.library.core.WatchTogetherIds
+import com.tuvima.library.core.WatchTogetherPlayerPort
+import com.tuvima.library.core.WatchTogetherPlayerSnapshot
 import com.tuvima.library.core.findAnotherApi
 import com.tuvima.library.core.TvPlayerLogic.PLAY_INDEX
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +110,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -120,6 +136,16 @@ class PlaybackActivity : ComponentActivity() {
     private var entityId: String = ""
     private val client get() = (application as TuvimaTvApplication).client
         ?: error("The television is not connected to a Library server.")
+
+    // Watch Together (spec watch-together-v5 WP5): set when this screen was opened by joining a room. It keeps this player in step with the room.
+    private var together: TvTogether? = null
+
+    // Watch Together chat (spec watch-together-v5 WP10): the overlay the player's Chat tool opens, and which of its buttons the remote is on.
+    private var chatOpen by mutableStateOf(false)
+    private var chatFocus by mutableStateOf(0)
+
+    /** True from the moment a title starts opening until its picture is on the player, so the room is never compared with a half-changed screen. */
+    private var opening = false
 
     /** Everything the screen draws; [rebuild] recomputes it from the fields below whenever one changes. */
     private var ui by mutableStateOf(TvPlayerScreenState(status = "Starting…"))
@@ -215,20 +241,48 @@ class PlaybackActivity : ComponentActivity() {
         displayModes = TvDisplayModeSwitcher(this)
         title = itemName.orEmpty()
         kind = guessKind()
+        together = TvTogether.forJoinedRoom(
+            application as TuvimaTvApplication,
+            intent.getStringExtra(TOGETHER_SESSION),
+            TogetherPlayer(),
+            lifecycleScope,
+        )
+        // The Chat tool comes and goes with the room's chat (on, off, hidden): the tool row is built again when that changes.
+        together?.let { link ->
+            lifecycleScope.launch {
+                link.chat.state.map { TvChatRules.showTool(it) }.distinctUntilChanged().collect { rebuild() }
+            }
+        }
         // The stock controller is off: the app draws its own controls from the contract.
         playerView = PlayerView(this).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             useController = false
         }
         // The overlay is a second view above the player view, so it always draws over the video surface.
+        val link = together
         val overlay = ComposeView(this).apply {
             setContent {
                 CompositionLocalProvider(LocalTvDisplay provides tvDisplay) {
                     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8852FC))) {
-                        TvPlayerOverlay(
-                            ui.copy(lyrics = lyrics, find = findState, itemName = itemName, languageChoices = findLanguages),
-                            imageLoader,
-                        )
+                        Box(Modifier.fillMaxSize()) {
+                            TvPlayerOverlay(
+                                ui.copy(lyrics = lyrics, find = findState, itemName = itemName, languageChoices = findLanguages),
+                                imageLoader,
+                            )
+                            // Who is in the room, who just paused, and a note; it takes no focus (the remote belongs to the player).
+                            if (link != null) {
+                                val roomState by link.state.collectAsState()
+                                TvTogetherStrip(
+                                    state = roomState,
+                                    onCloseNotice = { link.clearNotice() },
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 64.dp),
+                                )
+                                // Read-only chat: the latest lines and the overlay with the reactions; nothing at all unless the Engine says chat is this person's.
+                                val chatState by link.chat.state.collectAsState()
+                                TvChatStrip(chatState)
+                                if (chatOpen) TvChatOverlay(chatState, chatFocus.coerceIn(0, (TvChatRules.overlayButtons(chatState).size - 1).coerceAtLeast(0)))
+                            }
+                        }
                     }
                 }
             }
@@ -246,7 +300,8 @@ class PlaybackActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 startPlayer()
-                openAsset(assetId, restart = false)
+                // In a room the room's place is the start (the first answer puts the player in step), not this profile's saved place.
+                openAsset(assetId, restart = together != null)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -322,8 +377,17 @@ class PlaybackActivity : ComponentActivity() {
     }
 
     /** Plays [id] from the start of the screen's life or after a switch of episode; the screen keeps its show, panels aside. */
-    @OptIn(UnstableApi::class)
     private suspend fun openAsset(id: String, restart: Boolean) {
+        opening = true
+        try {
+            startAsset(id, restart)
+        } finally {
+            opening = false
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private suspend fun startAsset(id: String, restart: Boolean) {
         val next = awaitPlayableManifest(id)
         assetId = id
         manifest = next
@@ -511,10 +575,15 @@ class PlaybackActivity : ComponentActivity() {
         val duration = durationSeconds()
         val playing = player.playWhenReady
         val neighbours = TvEpisodes.neighbours(seasons, assetId)
+        val roomNow = inRoom()
         val canPrevious: Boolean
         val canNext: Boolean
         when (kind) {
-            TvMediaKind.Episode -> { canPrevious = neighbours.previous != null; canNext = neighbours.next != null }
+            // Inside a Watch Together room the television follows the room: it never picks another episode itself.
+            TvMediaKind.Episode -> {
+                canPrevious = neighbours.previous != null && TvTogetherRules.mayChangeTitle(roomNow)
+                canNext = neighbours.next != null && TvTogetherRules.mayChangeTitle(roomNow)
+            }
             TvMediaKind.Audiobook -> { canPrevious = TvChapters.hasPrevious(chapters, position); canNext = TvChapters.hasNext(chapters, position) }
             TvMediaKind.Music -> { canPrevious = TvPlayerLogic.musicCanPrevious(position, false); canNext = false }
             else -> { canPrevious = false; canNext = false }
@@ -522,15 +591,21 @@ class PlaybackActivity : ComponentActivity() {
         val transport = TvPlayerLogic.transport(
             kind, skip(), playing, canPrevious, canNext, shuffleOn = player.shuffleModeEnabled, repeat = repeatMode(),
         )
-        val tools = TvPlayerLogic.tools(
-            kind,
-            hasEpisodes = TvEpisodes.flatten(seasons).isNotEmpty(),
-            canBookmark = workId != null && kind != TvMediaKind.Music,
-            hasChapters = chapters.isNotEmpty(),
+        val tools = TvChatRules.tools(
+            TvTogetherRules.tools(
+                TvPlayerLogic.tools(
+                    kind,
+                    hasEpisodes = TvEpisodes.flatten(seasons).isNotEmpty(),
+                    canBookmark = workId != null && kind != TvMediaKind.Music,
+                    hasChapters = chapters.isNotEmpty(),
+                ),
+                roomNow,
+            ),
+            chatUiNow(),
         )
         val panel = panelId?.let { currentPanel(it, position, duration) }
         val next = nextEpisode()
-        val card = if (endShownAt > 0L && next != null) {
+        val card = if (endShownAt > 0L && next != null && TvTogetherRules.mayChangeTitle(roomNow)) {
             val offer = endOffer(position, duration)
             val remaining = if (offer == NextEpisodeOffer.Countdown) NextEpisodeLogic.secondsLeft((endElapsedMs / 1000).toInt()) else null
             TvPlayerLogic.endCard(next.title, kind, remaining)
@@ -653,7 +728,8 @@ class PlaybackActivity : ComponentActivity() {
 
     private fun onTick() {
         if (!::player.isInitialized || manifest == null || switching) return
-        if (kind == TvMediaKind.Episode && nextEpisode() != null) {
+        // Inside a room there is no "Up next" card and no auto-play: the room decides what plays next and the player follows it.
+        if (kind == TvMediaKind.Episode && nextEpisode() != null && TvTogetherRules.mayChangeTitle(inRoom())) {
             val position = positionSeconds()
             val duration = durationSeconds()
             val ended = player.playbackState == Player.STATE_ENDED
@@ -683,6 +759,8 @@ class PlaybackActivity : ComponentActivity() {
 
     /** Plays another episode of the show in this same screen: the saved position of the old one goes to the Engine first. */
     private fun switchEpisode(episode: TvEpisode) {
+        // Every way of picking another episode (Previous, Next, the Episodes list, the end card) comes through here; inside a room none may.
+        if (!TvTogetherRules.mayChangeTitle(inRoom())) return
         if (episode.assetId.equals(assetId, ignoreCase = true)) { player.play(); return }
         switching = true
         sendHeartbeat()
@@ -702,6 +780,127 @@ class PlaybackActivity : ComponentActivity() {
                 ui = ui.copy(status = problem)
             }
         }
+    }
+
+    // ---- Watch Together ---------------------------------------------------------------------------------------------------
+
+    /** True while this screen is in a room it joined: the television then follows the room and never picks another episode itself. */
+    private fun inRoom(): Boolean = together?.state?.value?.inSession == true
+
+    // ---- Watch Together chat (read-only on a television) -----------------------------------------------------------------
+
+    private fun chatUiNow(): WatchTogetherChatUiState = together?.chat?.state?.value ?: WatchTogetherChatUiState()
+
+    private fun openChat() {
+        val link = together ?: return
+        chatOpen = true
+        chatFocus = 0
+        lifecycleScope.launch { link.chat.openPanel() }
+    }
+
+    private fun closeChat() {
+        chatOpen = false
+        together?.chat?.closePanel()
+    }
+
+    private fun onChatKey(action: TvKeyAction) {
+        val chat = together?.chat ?: run { chatOpen = false; return }
+        val buttons = TvChatRules.overlayButtons(chat.state.value)
+        when (action) {
+            TvKeyAction.Back -> closeChat()
+            TvKeyAction.Select -> when (val button = buttons.getOrNull(chatFocus)) {
+                TvChatButton.Accept -> { chatFocus = 0; lifecycleScope.launch { chat.acceptCard() } }
+                TvChatButton.Decline, TvChatButton.Close -> closeChat()
+                TvChatButton.NewCode -> chat.newCode()
+                is TvChatButton.React -> chat.react(button.code)
+                null -> Unit
+            }
+            else -> chatFocus = TvChatRules.moveFocus(chatFocus, action, buttons.size)
+        }
+    }
+
+    /** The Leave tool: out of the room, and the video carries on as an ordinary one with its own controls again. */
+    private fun leaveRoom() {
+        together?.leaveRoom()
+        rebuild()
+    }
+
+    /** What Watch Together sees of this player, and the few things it may do to it (play, pause, seek, speed, open the room's title). */
+    private inner class TogetherPlayer : WatchTogetherPlayerPort {
+        override fun snapshot(): WatchTogetherPlayerSnapshot? {
+            // Connecting, failed or between two titles: there is no picture to compare yet.
+            if (!TvTogetherRules.playerReady(::player.isInitialized, manifest != null, ui.status != null, opening || switching)) return null
+            return WatchTogetherPlayerSnapshot(
+                assetId = assetId,
+                workId = workId,
+                // Wanting it to play is what counts: a stall while buffering is not a pause.
+                isPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
+                positionSeconds = positionSeconds(),
+                rate = player.playbackParameters.speed.toDouble(),
+                isBuffering = player.playbackState == Player.STATE_BUFFERING,
+            )
+        }
+
+        override fun play() {
+            player.playWhenReady = true
+        }
+
+        override fun pause() {
+            player.playWhenReady = false
+        }
+
+        override fun seekTo(seconds: Double) {
+            player.seekTo((seconds * 1000).toLong())
+        }
+
+        // The room's speed, not the person's own choice, so it is not saved on this television.
+        override fun changeRate(rate: Double) {
+            player.setPlaybackSpeed(TvPlayerLogic.clampSpeed(rate).toFloat())
+        }
+
+        override fun openTitle(assetId: String, workId: String?): Boolean = followRoom(assetId, workId)
+    }
+
+    /** The room moved to another file: this screen opens it the way it opens an episode picked from the Episodes list, from the start. */
+    private fun followRoom(newAssetId: String, newWorkId: String?): Boolean {
+        if (!::player.isInitialized || opening || switching) return false
+        val page = WatchTogetherIds.guidOrNull(newWorkId)
+        if (showId == null || TvEpisodes.find(seasons, newAssetId) == null) {
+            // Not an episode of the show on screen (another show, or a film): forget the old one so its names and list do not stay.
+            showId = null
+            seasons = emptyList()
+            seasonIndex = 0
+            title = ""
+            line = ""
+            description = ""
+            rating = ""
+            artworkUrl = null
+            yearText = null
+            subtitleLine = null
+            contentRating = null
+            itemName = null
+            entityType = if (page != null) "work" else ""
+            entityId = page.orEmpty()
+        }
+        workId = page
+        switching = true
+        sendHeartbeat()
+        endShownAt = 0L
+        endElapsedMs = 0L
+        lifecycleScope.launch {
+            try {
+                // openAsset reads the details itself (once).
+                openAsset(newAssetId, restart = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "The room's title could not start", error)
+                switching = false
+                problem = failureSentence(error)
+                ui = ui.copy(status = problem)
+            }
+        }
+        return true
     }
 
     // ---- the remote -------------------------------------------------------------------------------------------------------
@@ -739,6 +938,11 @@ class PlaybackActivity : ComponentActivity() {
         }
         val action = TvRemoteKeys.actionFor(event.keyCode) ?: return super.dispatchKeyEvent(event)
         val down = event.action == KeyEvent.ACTION_DOWN
+        // The chat overlay, when open, takes the remote: arrows move along its buttons, Select presses one, Back closes it.
+        if (chatOpen) {
+            if (down && event.repeatCount == 0) onChatKey(action)
+            return true
+        }
         val model = findModel
         if (model != null) {
             val key = findKeyOf(action) ?: return super.dispatchKeyEvent(event)
@@ -791,6 +995,7 @@ class PlaybackActivity : ComponentActivity() {
 
     /** Back from the system (a gesture or a key the activity did not see): the same order as the Back key. */
     private fun handleBack() {
+        if (chatOpen) { closeChat(); return }
         if (findModel != null) { findModel?.press(FindAnotherKey.Back); return }
         if (!::player.isInitialized || ui.status != null) { finish(); return }
         onKey(TvKeyAction.Back)
@@ -829,7 +1034,13 @@ class PlaybackActivity : ComponentActivity() {
     private fun pressFocused() {
         when (focus.zone) {
             TvZone.Timeline -> player.playWhenReady = !player.playWhenReady
-            TvZone.Tools -> ui.tools.getOrNull(focus.toolIndex)?.let { tool -> TvPlayerLogic.panelOf(tool.key)?.let { openPanel(it) } }
+            TvZone.Tools -> ui.tools.getOrNull(focus.toolIndex)?.let { tool ->
+                when (tool.key) {
+                    TvTogetherRules.LEAVE_TOOL_KEY -> leaveRoom()
+                    TvChatRules.CHAT_TOOL_KEY -> openChat()
+                    else -> TvPlayerLogic.panelOf(tool.key)?.let { openPanel(it) }
+                }
+            }
             else -> ui.transport.getOrNull(focus.transportIndex)?.let { pressControl(it.key, it.dimmed) }
         }
     }
@@ -1295,7 +1506,14 @@ class PlaybackActivity : ComponentActivity() {
         rebuild()
     }
 
+    override fun onStart() {
+        super.onStart()
+        together?.start()
+    }
+
     override fun onStop() {
+        // Nothing is reported while the screen is away (the video pauses with it); coming back puts the player in step again.
+        together?.stop()
         if (::player.isInitialized) {
             player.pause()
             sendHeartbeat(final = true)
@@ -1304,6 +1522,8 @@ class PlaybackActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Closing the player leaves the room; the television has no other place a room shows.
+        if (isFinishing) together?.close() else together?.stop()
         findModel?.close()
         tickJob?.cancel()
         if (::player.isInitialized) player.release()
@@ -1321,6 +1541,9 @@ class PlaybackActivity : ComponentActivity() {
         /** The detail page the player was started from (its type, such as `tvShow` or `movie`, and id); optional. */
         const val ENTITY_TYPE = "entity_type"
         const val ENTITY_ID = "entity_id"
+
+        /** The Watch Together room this screen was opened by joining (optional); the screen then plays in step with it. */
+        const val TOGETHER_SESSION = "together_session"
 
         private const val TICK_MS = 500L
         private const val TAG = "PlaybackActivity"

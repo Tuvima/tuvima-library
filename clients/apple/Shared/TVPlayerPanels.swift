@@ -62,6 +62,8 @@ public enum TVItem: Equatable, Sendable {
     /// A two-way choice (Mine | Global, Chapter | Whole book): one focus stop that Left and Right change.
     case segment(key: String, options: [TVChoice], selected: String)
     case toggle(key: String, label: String, on: Bool)
+    /// A short code the person must read from the sofa (the Watch Together chat's device sign-in, spec watch-together-v5 D38). Cannot be selected.
+    case code(String)
 
     /// Nil for something that cannot take focus.
     public var focusKey: String? {
