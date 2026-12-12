@@ -1,6 +1,6 @@
 # Tuvima documentation index
 
-> **Status:** Current · **Last updated:** 2026-10-17 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
+> **Status:** Current · **Last updated:** 2026-12-12 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
 
 Every documentation file in the repository, one line each, with its status. Two homes:
 
@@ -25,6 +25,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
+| [Ingestion reliability and speed across Tuvima Library and Tuvima.Wikidata](specs/ingestion-reliability-and-speed.md) | Draft (v2, 2026-12-12). Preserve moved titles and lookup outcomes, resume interrupted work, and measure time to Ready across both repositories. |
 | [Spec: Details page bottom (chips, Your copy row with File details panel, quiet Sources, Show missing removed, video folder dropdown)](specs/archive/details-page-bottom.md) | Built, awaiting Local checks (v4.2 revision, 2026-11-14; issues #981, #982, #984, #985, #998; amends the Locked editor and details page v4.1; mockups `design/mockups/details-page-bottom.html`) |
 | [Spec: Setup, settings menu and Activity fixes (setup Continue, same-height Activity tiles, folder picker layout, red dot menus)](specs/setup-settings-activity-fixes.md) | Built, awaiting your Local checks (v1, 2026-11-17; batch rows L1 to L4; issues #1038, #1039, #1041, #1060, #1066, #1067; D1 to D11, WP1 to WP4) |
 | [Spec: Details page and tile fixes (quadrant group and person tiles, Pick up tiles, Continue page, collection page, episode frames)](specs/archive/details-and-tile-fixes.md) | Built, awaiting your Local checks (PR 1093, 2026-11-17; v1, D1 to D11, WP1 to WP8; #1052 parked for a screenshot; mockups `design/mockups/details-and-tile-fixes.html`) |
