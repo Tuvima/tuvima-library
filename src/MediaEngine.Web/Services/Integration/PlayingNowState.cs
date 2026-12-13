@@ -57,7 +57,10 @@ public sealed class PlayingNowState(IEngineApiClient api) : IDisposable
             }
 
             if (session is not null)
+            {
                 session.OnAuthorityChanged += Forget;
+            }
+
             _loop = new CancellationTokenSource();
             _ = RunAsync(_loop.Token);
         }
@@ -76,7 +79,10 @@ public sealed class PlayingNowState(IEngineApiClient api) : IDisposable
             _loop?.Dispose();
             _loop = null;
             if (session is not null)
+            {
                 session.OnAuthorityChanged -= Forget;
+            }
+
             Interlocked.Increment(ref _generation);
             Current = null;
             LastUpdated = null;
@@ -104,7 +110,10 @@ public sealed class PlayingNowState(IEngineApiClient api) : IDisposable
         lock (_gate)
         {
             if (generation != _generation || ct.IsCancellationRequested || _disposed)
+            {
                 return;
+            }
+
             IsUnreachable = list is null;
             if (list is not null)
             {
@@ -185,7 +194,10 @@ public sealed class PlayingNowState(IEngineApiClient api) : IDisposable
             _loop?.Dispose();
             _loop = null;
             if (session is not null)
+            {
                 session.OnAuthorityChanged -= Forget;
+            }
+
             Interlocked.Increment(ref _generation);
             Current = null;
             LastUpdated = null;

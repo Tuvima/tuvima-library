@@ -11,7 +11,8 @@ public sealed class ServerActivityTests : AsyncBunitContext
 {
     private static DeliveryReportDto Example() => new()
     {
-        KeepDays = 30, TimeZone = "America/Chicago",
+        KeepDays = 30,
+        TimeZone = "America/Chicago",
         Days = [new(new(2026, 12, 12), 2, 1200, 2)],
         Sessions =
         [

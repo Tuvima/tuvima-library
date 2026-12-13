@@ -45,7 +45,9 @@ public static class TranscodingSettingsEndpoints
                 var current = configLoader.LoadTranscoding();
                 if (context.Request.Headers.IfMatch is { Count: > 0 } expected
                     && !expected.Contains(Revision(SettingsContractMapper.ToContract(current))))
+                {
                     return ApiErrors.Problem(StatusCodes.Status412PreconditionFailed, "Settings changed", "Reload the playback settings and try again.");
+                }
 
                 return Save(request, configLoader, context, current);
             }

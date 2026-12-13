@@ -37,7 +37,10 @@ public sealed class PlayingNowTests : IDisposable
     public void Dispose()
     {
         if (_database.IsValueCreated)
+        {
             _database.Value.Dispose();
+        }
+
         Directory.Delete(_root, recursive: true);
     }
 
@@ -516,7 +519,10 @@ public sealed class PlayingNowTests : IDisposable
     {
         var asset = Guid.NewGuid();
         for (var i = 0; i < jobCount; i++)
+        {
             Begin(asset, () => Task.CompletedTask);
+        }
+
         var one = Watch(asset, PlaybackTelemetryStates.Playing);
         _registry.ObserveWatch(one);
         _clock.Advance(TimeSpan.FromSeconds(1));

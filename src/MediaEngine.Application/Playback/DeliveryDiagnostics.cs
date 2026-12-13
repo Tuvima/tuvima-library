@@ -17,7 +17,9 @@ public sealed class DeliveryDiagnostics(PlaybackActivityRegistry registry, Deliv
     public ServerLoadDto[] Performance()
     {
         lock (_samples)
+        {
             return _samples.Where(s => s.At > clock.GetUtcNow().AddMinutes(-15)).ToArray();
+        }
     }
 
     internal async Task SampleAsync(double? share, CancellationToken ct)
@@ -41,12 +43,17 @@ public sealed class DeliveryDiagnostics(PlaybackActivityRegistry registry, Deliv
         {
             _samples.Enqueue(sample);
             while (_samples.Count > 180)
+            {
                 _samples.Dequeue();
+            }
         }
 
         var batch = new List<DeliveryInterval>();
         while (batch.Count < 512 && registry.Intervals.TryRead(out var item))
+        {
             batch.Add(item);
+        }
+
         if (batch.Count > 0 || now >= _nextExpiry)
         {
             await store.AppendAsync(batch, now.ToUnixTimeMilliseconds(), now >= _nextExpiry, ct).ConfigureAwait(false);
@@ -76,26 +83,41 @@ public sealed class DeliveryDiagnostics(PlaybackActivityRegistry registry, Deliv
             var row = group.First();
             var library = row.LibraryId.ToString("D");
             if (hidden.Contains(library))
+            {
                 continue;
+            }
+
             intervals.AddRange(group);
             var methods = group.Where(r => r.EndMs > r.StartMs).Reverse().Select(r => r.Method).Distinct().ToArray();
             sessions.Add(new DeliverySessionDto
             {
-                ProfileId = row.ProfileId, Profile = row.Profile, Title = row.Title, Device = row.Device, Client = row.Client,
-                Library = names[library].FirstOrDefault()?.Name, Kind = row.Kind, MediaType = row.MediaType,
-                Connection = row.Connection, Outcome = row.Outcome,
+                ProfileId = row.ProfileId,
+                Profile = row.Profile,
+                Title = row.Title,
+                Device = row.Device,
+                Client = row.Client,
+                Library = names[library].FirstOrDefault()?.Name,
+                Kind = row.Kind,
+                MediaType = row.MediaType,
+                Connection = row.Connection,
+                Outcome = row.Outcome,
                 StartedAt = TimeZoneInfo.ConvertTime(DateTimeOffset.Parse(row.StartedAt, CultureInfo.InvariantCulture), zone),
                 LastSeen = TimeZoneInfo.ConvertTime(DateTimeOffset.Parse(row.LastSeen, CultureInfo.InvariantCulture), zone),
-                PositionSeconds = row.PositionSeconds, DurationSeconds = row.DurationSeconds,
+                PositionSeconds = row.PositionSeconds,
+                DurationSeconds = row.DurationSeconds,
                 StartedInRange = group.Any(r => r.IsStart && r.StartMs >= range[0]),
                 ViewerSeconds = group.Sum(r => Math.Min(r.EndMs, range[^1]) - Math.Max(r.StartMs, range[0])) / 1000d,
-                Methods = methods, Method = methods.MaxBy(Cost) ?? "unknown",
+                Methods = methods,
+                Method = methods.MaxBy(Cost) ?? "unknown",
             });
         }
         return new DeliveryReportDto
         {
-            KeepDays = keep, TimeZone = zone.Id, AsOf = TimeZoneInfo.ConvertTime(now, zone),
-            Truncated = rows.Count > DeliveryHistoryStore.Limit, Sessions = sessions,
+            KeepDays = keep,
+            TimeZone = zone.Id,
+            AsOf = TimeZoneInfo.ConvertTime(now, zone),
+            Truncated = rows.Count > DeliveryHistoryStore.Limit,
+            Sessions = sessions,
             Days = Summarize(intervals, first, range),
         };
     }
@@ -114,7 +136,10 @@ public sealed class DeliveryDiagnostics(PlaybackActivityRegistry registry, Deliv
         {
             var midnight = first.AddDays(i).ToDateTime(TimeOnly.MinValue);
             while (zone.IsInvalidTime(midnight))
+            {
                 midnight = midnight.AddMinutes(1);
+            }
+
             var offset = zone.IsAmbiguousTime(midnight) ? zone.GetAmbiguousTimeOffsets(midnight).Max() : zone.GetUtcOffset(midnight);
             return new DateTimeOffset(midnight, offset).ToUnixTimeMilliseconds();
         }).ToArray();
@@ -132,9 +157,15 @@ public sealed class DeliveryDiagnostics(PlaybackActivityRegistry registry, Deliv
                 var start = Math.Max(interval.StartMs, range[i]);
                 var end = Math.Min(interval.EndMs, range[i + 1]);
                 if (start >= end)
+                {
                     continue;
+                }
+
                 if (interval.IsStart && start == interval.StartMs)
+                {
                     starts++;
+                }
+
                 total += end - start;
                 edges.Add((start, 1));
                 edges.Add((end, -1));
@@ -144,7 +175,10 @@ public sealed class DeliveryDiagnostics(PlaybackActivityRegistry registry, Deliv
             var peak = 0;
             var active = 0;
             foreach (var edge in edges)
+            {
                 peak = Math.Max(peak, active += edge.Delta);
+            }
+
             days[i] = new DeliveryDayDto(first.AddDays(i), starts, total / 1000d, peak);
         }
         return days;

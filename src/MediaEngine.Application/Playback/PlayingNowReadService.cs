@@ -42,13 +42,19 @@ public sealed class PlayingNowReadService(
             {
                 var readers = sessions.Where(w => w.PackageId == encode.Id).Take(2).ToArray();
                 if (readers is [var reader])
+                {
                     watch = reader;
+                }
                 else if (readers.Length == 0 && conversions[encode.AssetId].Count() == 1 && sessions.Count() == 1
                     && sessions.First() is { PackageId: null, ReadDirectly: false } only)
+                {
                     watch = only;
+                }
 
                 if (watch is not null)
+                {
                     combined.Add(watch.PlayerSessionId);
+                }
             }
 
             var watched = !offline && registry.HasViewer(encode, now, pausedFor);

@@ -732,7 +732,9 @@ public sealed partial class EngineApiClient
     private void RememberRevision(TranscodingSettings settings, HttpResponseMessage response)
     {
         if (response.Headers.ETag is { } revision)
+        {
             _revisions.Add(settings, revision);
+        }
     }
 
     public Task<TranscodingSettings?> GetTranscodingSettingsAsync(CancellationToken ct = default) =>
@@ -744,10 +746,16 @@ public sealed partial class EngineApiClient
         {
             using var request = new HttpRequestMessage(HttpMethod.Put, "/settings/transcoding") { Content = JsonContent.Create(settings) };
             if (baseline is not null && _revisions.TryGetValue(baseline, out var revision))
+            {
                 request.Headers.IfMatch.Add(revision);
+            }
+
             using var response = await _http.SendAsync(request, ct);
             if (response.StatusCode == System.Net.HttpStatusCode.PreconditionFailed)
+            {
                 throw new TranscodingConflictException();
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 return null;
@@ -755,7 +763,10 @@ public sealed partial class EngineApiClient
 
             var saved = await response.Content.ReadFromJsonAsync<TranscodingSettings>(cancellationToken: ct);
             if (saved is not null)
+            {
                 RememberRevision(saved, response);
+            }
+
             return saved;
         }
         catch (TranscodingConflictException) { throw; }

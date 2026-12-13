@@ -82,7 +82,10 @@ public static class StreamEndpoints
 
             await ByteRangeResponder.WriteFileAsync(ctx, streamer, asset.FilePathRoot, mimeType, headOnly: false, ct);
             if (ctx.Response.StatusCode is 200 or 206 && ctx.Response.ContentLength is { } bytes)
+            {
                 activity.NoteBytes(bytes);
+            }
+
             return Results.Empty;
         })
         .WithName("StreamAsset")
