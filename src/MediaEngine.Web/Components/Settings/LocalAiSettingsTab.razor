@@ -68,7 +68,10 @@
 
             <LocalAiUsagePanel View="LocalAiUsagePanel.LocalAiUsageView.Plugins" />
 
-            <SettingsAdvancedLinkRow Title="AI features are plugins" Description="Smart labelling, vibe tags and the other AI features are switched on, approved and changed on the Plugins page. Turning one on for the first time may download an AI model." Href="/settings/plugins" ActionLabel="Open Plugins" />
+            @if (SettingsNav.IsVisible(SettingsSection.Plugins, true))
+            {
+                <SettingsAdvancedLinkRow Title="AI features are plugins" Description="Smart labelling, vibe tags and the other AI features are switched on, approved and changed on the Plugins page. Turning one on for the first time may download an AI model." Href="/settings/plugins" ActionLabel="Open Plugins" />
+            }
 
             @* The resource profile, benchmark and model files sit on this same tab, on every device. *@
             <ModelsTab />

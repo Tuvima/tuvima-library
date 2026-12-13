@@ -145,6 +145,23 @@ public sealed class LibraryFoldersTabTests : AsyncBunitContext
     private static IReadOnlyList<AngleSharp.Dom.IElement> Rows<T>(IRenderedComponent<T> cut) where T : Microsoft.AspNetCore.Components.IComponent => cut.FindAll("tbody tr");
 
     [Fact]
+    public void WaitingForSource_OpensServerConnectionsInsteadOfReportingAnOfflineFolder()
+    {
+        var library = _configuration.Libraries.Single(item => item.Id == MoviesId);
+        var issues = library.Sources.ToDictionary(source => source.Path, _ => LibraryFolderHealth.WaitingForSource);
+        var cut = Render<LibraryShell>(parameters => parameters
+            .Add(x => x.Library, library)
+            .Add(x => x.Configuration, _configuration)
+            .Add(x => x.Kinds, LibraryKindsTestData.Catalog)
+            .Add(x => x.PathIssues, issues));
+
+        var link = cut.WaitForElement("[data-strip='source'] a");
+        Assert.Equal("/settings/connections", link.GetAttribute("href"));
+        Assert.Equal("Review connections", Text(link));
+        Assert.Empty(cut.FindAll("[data-strip='offline']"));
+    }
+
+    [Fact]
     public void TheLibraryHeaderHasNoRenamePencilBecauseLibrariesKeepTheirFixedNames()
     {
         var cut = OpenPage();

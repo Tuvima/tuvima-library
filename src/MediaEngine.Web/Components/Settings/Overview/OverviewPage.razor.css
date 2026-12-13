@@ -51,8 +51,7 @@
     color: var(--tl-text-primary);
     font-size: var(--tl-type-page-title-size);
     font-weight: var(--tl-type-page-title-weight);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .overview-header__joined {

@@ -16,7 +16,7 @@ public sealed class OperationsRecentlyAddedGuardrailTests
         Assert.DoesNotContain("MediaEditorLauncher", review, StringComparison.Ordinal);
         Assert.Contains("<AppRowMenu", row, StringComparison.Ordinal);
         Assert.Contains("data-testid=\"library-status-line\"", statusLine, StringComparison.Ordinal);
-        Assert.Contains("<LibraryActivityPage", Read("src/MediaEngine.Web/Components/Settings/General/GeneralPage.razor"), StringComparison.Ordinal);
+        Assert.Contains("<LibraryActivityPage", Read("src/MediaEngine.Web/Components/Settings/PlayingNow/ServerActivityPage.razor"), StringComparison.Ordinal);
         Assert.Contains("<NeedsReviewPageContent", settings, StringComparison.Ordinal);
         Assert.DoesNotContain("<IngestionSettingsTab", settings, StringComparison.Ordinal);
     }

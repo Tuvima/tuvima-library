@@ -70,7 +70,7 @@ public sealed partial class UiShellRenderTests
     }
 
     [Fact]
-    public void LibraryActivityTab_LivesUnderGeneral_AndIsNotAMenuRow()
+    public void LibraryJobs_UseTheOriginalAddressAndAppearUnderServerActivity()
     {
         UseLandingApi();
 
@@ -81,7 +81,7 @@ public sealed partial class UiShellRenderTests
             Assert.Empty(cut.FindAll("nav.settings-breadcrumbs"));
             var links = cut.FindAll(".media-section-shell__tree-link");
             Assert.DoesNotContain(links, link => link.TextContent.Contains("Recently Added", StringComparison.Ordinal));
-            Assert.DoesNotContain(links, link => link.TextContent.Contains("Activity", StringComparison.Ordinal));
+            Assert.Single(links, link => link.QuerySelector(".media-section-shell__tree-label")?.TextContent.Trim() == "Activity");
             Assert.Single(links, link => link.QuerySelector(".media-section-shell__tree-label")?.TextContent.Trim() == "General");
         });
     }

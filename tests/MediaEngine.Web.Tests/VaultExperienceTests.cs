@@ -1115,6 +1115,19 @@ public sealed class VaultExperienceTests : AsyncBunitContext
 
 
     [Fact]
+    public void MyAccess_DoesNotDescribeAnotherPersonsHiddenSetting()
+    {
+        UseEngine();
+        _mode = null;
+        var cut = Render<VaultProfileSettings>(parameters => parameters
+            .Add(p => p.Person, Person(Me)).Add(p => p.IsSelf, true).Add(p => p.IsAdministrator, true));
+
+        cut.WaitForAssertion(() => Assert.Contains("Allow Vault mode on my profile", cut.Markup));
+        Assert.DoesNotContain("other people", cut.Markup);
+        Assert.DoesNotContain("Lets them", cut.Markup);
+    }
+
+    [Fact]
     public async Task AnAdministrator_SetsAnotherAdultsAccess_WithTheirOwnPin_AndClosingItNeedsNone()
     {
         UseEngine();

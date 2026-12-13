@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0113 current_person_credits).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0114 delivery_history).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -693,6 +693,21 @@ CREATE TABLE data_store_upgrades (
     fingerprint    TEXT    NOT NULL,
     applied_at     TEXT    NOT NULL,
     engine_version TEXT    NOT NULL
+);
+
+CREATE TABLE delivery_history_policy (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    keep_days INTEGER NOT NULL CHECK (keep_days IN (0, 1, 7, 30)),
+    collecting_since INTEGER NOT NULL
+);
+
+CREATE TABLE delivery_intervals (
+    session_id BLOB NOT NULL REFERENCES personal_activity(telemetry_session_id) ON DELETE CASCADE,
+    end_ms INTEGER NOT NULL,
+    start_ms INTEGER NOT NULL,
+    is_start INTEGER NOT NULL,
+    method TEXT NOT NULL,
+    PRIMARY KEY(session_id, end_ms)
 );
 
 CREATE TABLE device_downloads (
@@ -4275,6 +4290,8 @@ CREATE INDEX ix_collection_view_sources_collection
 
 CREATE INDEX ix_collection_view_sources_owner
     ON collection_view_sources(owner_profile_id, source_kind, collection_id, id);
+
+CREATE INDEX ix_delivery_intervals_time ON delivery_intervals(end_ms);
 
 CREATE INDEX ix_doc_field_values_field
     ON doc_field_values(field_id, item_id);

@@ -3,13 +3,23 @@
 @inject IStringLocalizer<SharedStrings> L
 
 @* The tabs of one person's page on the Household page: Profile, Preferences, Access & safety and Activity. Same shared tab, one link per tab. *@
-<AppCountTabs Tabs="@Items"
+@if (Phone)
+    {
+        <AppSelect Native="true" Value="@ActiveRoute" AriaLabel="@L["ProfileTabs_ProfileSections"].Value"
+                   ValueChanged="@(route => OpenAsync(route ?? string.Empty))"
+                   Options="@(Items.Select(item => new AppSelectOption(item.Key, item.Label)).ToArray())" />
+    }
+    else
+    {
+        <AppCountTabs Tabs="@Items"
               Selected="@ActiveRoute"
               SelectedChanged="OpenAsync"
               AriaLabel="@L["ProfileTabs_ProfileSections"].Value"
               Class="settings-page-tabs" />
+    }
 
 @code {
+    [Parameter] public bool Phone { get; set; }
     [Parameter, EditorRequired] public Guid ProfileId { get; set; }
 
     /// <summary>The open tab: empty for Profile, otherwise <c>preferences</c>, <c>access</c> or <c>activity</c>.</summary>

@@ -17,15 +17,20 @@
         {
             <AppSkeleton Height="56px" />
         }
+        else if (_loadError is not null)
+        {
+            <AppAlert Tone="AppUiTone.Warning" Dense="true" data-live-tv-permission-problem>@_loadError</AppAlert>
+            <AppButton Label="@L["Common_Retry"].Value" OnClick="LoadAsync" data-live-tv-retry />
+        }
         else
         {
             @foreach (var person in _people)
             {
                 var current = person;
                 <div class="live-tv-permissions__row" data-live-tv-permission="@current.ProfileId">
-                    <AppSwitchRow Label="@current.Name" Description="@Note(current)" Value="@current.CanRecord"
+                    <AppSwitchRow Label="@current.Name" Description="@Note(current)" Value="@current.CanRecord" Disabled="@current.IsAdministrator"
                                   ValueChanged="@(on => SetAsync(current, on))" />
-                    @if (!current.IsDefault)
+                    @if (!current.IsAdministrator && !current.IsDefault)
                     {
                         <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="@(() => SetAsync(current, null))" data-live-tv-permission-default>@L["LiveTvSettings_UseDefault"]</AppButton>
                     }
@@ -38,20 +43,20 @@
 @code {
     private readonly List<LiveTvRecordingPermissionDto> _people = [];
     private bool _loading = true;
+    private string? _loadError;
     private string? _problem;
 
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadAsync();
-        _loading = false;
-    }
+    protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
+        _loading = true;
+        _loadError = null;
         var outcome = await Api.GetLiveTvRecordingPermissionsAsync();
+        _loading = false;
         if (!outcome.IsOk)
         {
-            _problem = outcome.Message;
+            _loadError = outcome.Message;
             return;
         }
 
@@ -61,8 +66,10 @@
 
     private string Note(LiveTvRecordingPermissionDto person)
     {
-        var kind = person.IsAdministrator ? L["LiveTvSettings_PermissionAdministrator"].Value
-            : person.IsKids ? L["LiveTvSettings_PermissionKids"].Value
+        if (person.IsAdministrator)
+            return L["LiveTvSettings_PermissionAdministrator"].Value;
+
+        var kind = person.IsKids ? L["LiveTvSettings_PermissionKids"].Value
             : L["LiveTvSettings_PermissionMember"].Value;
         return person.IsDefault ? $"{kind} · {L["LiveTvSettings_PermissionDefault"].Value}" : kind;
     }
