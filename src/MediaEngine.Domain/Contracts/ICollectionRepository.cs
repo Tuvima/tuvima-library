@@ -21,6 +21,9 @@ public interface ICollectionRepository
     /// </summary>
     Task<IReadOnlyList<Collection>> GetAllAsync(CancellationToken ct = default);
 
+    /// <summary>Collection definitions, audience and relationships for membership resolution, without member metadata.</summary>
+    Task<IReadOnlyList<Collection>> GetMembershipDefinitionsAsync(CancellationToken ct = default) => GetAllAsync(ct);
+
     /// <summary>
     /// Finds a collection by its display name (case-insensitive).
     /// Returns null when no collection with that name exists.

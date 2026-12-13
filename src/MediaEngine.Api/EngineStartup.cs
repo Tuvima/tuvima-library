@@ -4,6 +4,8 @@ using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Startup;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Schema.Upgrades;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.Options;
 using Serilog;
 
 namespace MediaEngine.Api;
@@ -55,6 +57,10 @@ internal static class EngineStartup
 
     public static void Run(WebApplication app)
     {
+        var json = app.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+        app.Lifetime.ApplicationStarted.Register(() => DetailJsonWarmup.Schedule(
+            json, app.Lifetime.ApplicationStopping, ex => Log.Warning(ex, "Could not prepare detail JSON")));
+
         try
         {
             app.Run();

@@ -5,7 +5,9 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Persons;
@@ -27,6 +29,21 @@ using SeriesManifestItemDto = MediaEngine.Domain.Models.SeriesManifestItemDto;
 using SeriesManifestViewDto = MediaEngine.Domain.Models.SeriesManifestViewDto;
 
 namespace MediaEngine.Application.Details.Internals;
+
+internal enum AlbumPart { Full, Main, MoreBy }
+
+internal sealed record AlbumPageRequest(AlbumPart Part, IDisplayProjectionReadService Display, bool ScopedTracks = true);
+
+internal sealed record CollectionPageSelection(
+    IReadOnlyList<CollectionItemDto> Items,
+    ContentGroupDto? AudioSeries = null,
+    IReadOnlyList<CollectionSystemViewDetailWorkReadModel>? AudioRows = null,
+    bool Forbidden = false)
+{
+    public Guid[] MemberIds => AudioRows is null
+        ? Items.Select(item => item.WorkId).Distinct().ToArray()
+        : AudioRows.Select(row => row.WorkId).Distinct().ToArray();
+}
 
 internal sealed partial class DetailCompositionOrchestrator
 {
@@ -70,6 +87,28 @@ internal sealed partial class DetailCompositionOrchestrator
         return (episodes, episodeValueMaps);
     }
 
+    // Resolve rules once for this profile. Both the access projection and composition use the same membership.
+    internal async Task<CollectionPageSelection> PrepareCollectionAsync(Guid collectionId, Guid? profileId, CancellationToken ct)
+    {
+        if (_collectionCatalog is not null)
+        {
+            var profile = profileId.HasValue && _profiles is not null
+                ? await _profiles.GetByIdAsync(profileId.Value, ct)
+                : null;
+            var result = await _collectionCatalog.GetItemsAsync(collectionId, profile, int.MaxValue, ct);
+            if (result.Found)
+                return new(result.Items, Forbidden: result.Forbidden);
+        }
+
+        // A virtual audiobook series has no collection row. Its id is derived from the browse group.
+        var group = await LoadAudiobookSeriesSystemViewGroupAsync(collectionId, ct);
+        if (group is null || _collectionBrowse is null)
+            return new([]);
+        var rows = await _collectionBrowse.GetSystemViewDetailWorksAsync(
+            "series", group.DisplayName, "Audiobooks", group.Creator, ct, rootWorkId: group.RootWorkId);
+        return new([], group, rows);
+    }
+
     private async Task<DetailPageViewModel?> BuildCollectionAsync(
         Guid collectionId,
         DetailEntityType entityType,
@@ -81,7 +120,9 @@ internal sealed partial class DetailCompositionOrchestrator
         Guid? profileId = null,
         string? selectedContainerId = null,
         IReadOnlyList<DisplayWorkRow>? authorizedWorks = null,
-        SequenceWindowRequest? sequenceWindow = null)
+        SequenceWindowRequest? sequenceWindow = null,
+        AlbumPageRequest? album = null,
+        CollectionPageSelection? collection = null)
     {
         // Windowing is opt-in (the caller sends sequenceLimit); a request without sequence parameters gets the whole
         // list exactly as before, so older clients keep working.
@@ -92,12 +133,49 @@ internal sealed partial class DetailCompositionOrchestrator
         var rawRow = await DetailCollectionReadRepository.FindCollectionRowAsync(conn, collectionId, ct);
 
         var hasCollectionRow = rawRow is not null;
-        var musicAlbumGroup = !hasCollectionRow && entityType == DetailEntityType.MusicAlbum
-            ? await LoadMusicAlbumSystemViewGroupAsync(collectionId, ct)
+        // The album projection has already merged split roots and applied the current viewer's access.
+        // Reuse that membership only for a virtual album, never for a structural collection or a broad reference read.
+        var scopedTracks = !hasCollectionRow && album is { ScopedTracks: true } ? authorizedWorks : null;
+        if (scopedTracks is not null)
+        {
+            var roots = scopedTracks.Select(track => track.RootWorkId).ToHashSet();
+            if (!roots.Contains(collectionId))
+                return null;
+
+            if (album?.Part == AlbumPart.MoreBy)
+            {
+                // Most albums carry their own artist. Only fall back to assembling tracks when their
+                // per-file credits are needed to reproduce the primary artist chosen by the main page.
+                var artistValues = await LoadCanonicalMapAsync(collectionId, ct);
+                var artistCredits = await BuildCollectionTextCreditsAsync(collectionId, entityType, artistValues, ct, artistOnly: true);
+                if (artistCredits.Count == 0)
+                {
+                    var trackIds = scopedTracks.Select(track => track.WorkId).Distinct().ToList();
+                    var creditedWorks = await LoadMusicAlbumSystemViewWorksAsync(trackIds, ct);
+                    artistCredits = await BuildCollectionCreditsAsync(collectionId, collectionId,
+                        MergeMusicAlbumManifestTracks(creditedWorks, artistValues, null), entityType, artistValues, ct);
+                }
+                return new DetailPageViewModel
+                {
+                    Id = collectionId.ToString("D"),
+                    EntityType = entityType,
+                    MusicAlbumCompanion = await BuildMusicAlbumCompanionAsync(
+                        collectionId, roots, artistCredits, album, scopedTracks, ct),
+                };
+            }
+        }
+        var selection = !hasCollectionRow && entityType == DetailEntityType.MusicAlbum && _collectionBrowse is not null
+            ? await _collectionBrowse.SelectMusicAlbumAsync(collectionId,
+                scopedTracks is null ? authorizedWorks?.Select(work => work.WorkId).ToHashSet() : null, ct, scopedTracks)
             : null;
-        var audiobookSeriesGroup = !hasCollectionRow && entityType == DetailEntityType.Collection
-            ? await LoadAudiobookSeriesSystemViewGroupAsync(collectionId, ct)
-            : null;
+        var musicAlbumGroup = selection?.Group;
+        if (entityType == DetailEntityType.Collection)
+        {
+            collection ??= await PrepareCollectionAsync(collectionId, profileId, ct);
+            if (collection.Forbidden)
+                return null;
+        }
+        var audiobookSeriesGroup = hasCollectionRow ? null : collection?.AudioSeries;
         var row = hasCollectionRow
             ? new CollectionDetailRow(
                 Guid.Parse(StringValue(rawRow!.Id) ?? collectionId.ToString("D")),
@@ -160,28 +238,12 @@ internal sealed partial class DetailCompositionOrchestrator
             : entityType is DetailEntityType.TvShow or DetailEntityType.MusicAlbum
                 ? collectionId
                 : audiobookSeriesGroup?.RootWorkId;
-        IReadOnlyList<CollectionItemDto> resolvedCollectionItems = [];
-        if (hasCollectionRow
-            && entityType == DetailEntityType.Collection
-            && _collectionCatalog is not null)
-        {
-            Profile? activeProfile = profileId.HasValue && _profiles is not null
-                ? await _profiles.GetByIdAsync(profileId.Value, ct)
-                : null;
-            var resolvedItems = await _collectionCatalog.GetItemsAsync(
-                collectionId,
-                activeProfile,
-                int.MaxValue,
-                ct);
-            resolvedCollectionItems = resolvedItems.Found && !resolvedItems.Forbidden
-                ? resolvedItems.Items
-                : [];
-        }
+        IReadOnlyList<CollectionItemDto> resolvedCollectionItems = collection?.Items ?? [];
 
-        var ownedWorks = musicAlbumGroup is not null
-            ? await LoadMusicAlbumSystemViewWorksAsync(musicAlbumGroup, ct)
+        var ownedWorks = selection is not null
+            ? await LoadMusicAlbumSystemViewWorksAsync(selection.TrackIds, ct)
             : audiobookSeriesGroup is not null
-                ? await LoadAudiobookSeriesSystemViewWorksAsync(audiobookSeriesGroup, ct)
+                ? MapAudiobookSeriesWorks(audiobookSeriesGroup, collection!.AudioRows!)
                 : await LoadCollectionWorksAsync(
                     collectionId,
                     rootWorkId,
@@ -194,7 +256,7 @@ internal sealed partial class DetailCompositionOrchestrator
             ownedWorks = NormalizeStandardCollectionWorks(ownedWorks, resolvedCollectionItems);
         }
         IReadOnlySet<Guid>? authorizedDisplayWorkIds = null;
-        if (authorizedWorks is not null && _collectionCatalog is not null)
+        if (selection is null && authorizedWorks is not null && _collectionCatalog is not null)
         {
             authorizedDisplayWorkIds = (await _collectionCatalog.GetDisplayWorkIdsAsync(
                     authorizedWorks.Select(work => work.WorkId),
@@ -240,6 +302,20 @@ internal sealed partial class DetailCompositionOrchestrator
         var works = entityType == DetailEntityType.MusicAlbum
             ? MergeMusicAlbumManifestTracks(ownedWorks, values, row.CoverUrl)
             : ownedWorks;
+
+        // Recheck the source album and resolve the artist from its own credits on every shelf request.
+        // No artist id is accepted from the browser. Skip the hero, sequence, player and file add-ons.
+        if (album?.Part == AlbumPart.MoreBy)
+        {
+            var credits = await BuildCollectionCreditsAsync(collectionId, rootWorkId, works, entityType, values, ct);
+            return new DetailPageViewModel
+            {
+                Id = collectionId.ToString("D"),
+                EntityType = entityType,
+                MusicAlbumCompanion = await BuildMusicAlbumCompanionAsync(
+                    rootWorkId ?? collectionId, selection?.RootIds, credits, album, authorizedWorks, ct),
+            };
+        }
 
         Dictionary<Guid, Dictionary<string, string>>? episodeValueMaps = null;
         var enrichedEpisodeIds = new HashSet<Guid>();
@@ -372,8 +448,10 @@ internal sealed partial class DetailCompositionOrchestrator
         var musicAlbumCompanion = entityType == DetailEntityType.MusicAlbum
             ? await BuildMusicAlbumCompanionAsync(
                 rootWorkId ?? collectionId,
-                musicAlbumGroup?.RootWorkId,
+                selection?.RootIds,
                 contributorGroups,
+                album,
+                authorizedWorks,
                 ct)
             : null;
         var heroProgress = BuildCollectionHeroProgress(entityType, works);
@@ -382,7 +460,12 @@ internal sealed partial class DetailCompositionOrchestrator
             works,
             selectedContainerId,
             ct);
-        var displayWorks = MergeCollectionManifestPlaceholders(entityType, works, manifest);
+        // Albums already have their track order and missing tracks. Only series and shows need
+        // the sequence rail. Keep the authoritative total for other media groups.
+        var usesSequence = UsesCollectionSequence(entityType);
+        var displayWorks = usesSequence && manifest?.Items.Count > 0
+            ? MergeCollectionManifestPlaceholders(entityType, works, manifest)
+            : works;
         var expectedTotal = AuthoritativeManifestTotal(manifest);
         var artwork = BuildArtwork(
             entityType,
@@ -423,7 +506,7 @@ internal sealed partial class DetailCompositionOrchestrator
             entityType == DetailEntityType.TvShow ? rootWorkId ?? collectionId : null,
             sameFileLinks,
             sequenceWindow);
-        var sequencePlacement = BuildPlacement(displayWorks);
+        var sequencePlacement = usesSequence ? BuildPlacement(displayWorks) : null;
         if (entityType == DetailEntityType.TvShow && sequencePlacement is not null)
         {
             // The first pass only decided which episodes this response carries. Read their descriptions and stills
@@ -698,21 +781,10 @@ internal sealed partial class DetailCompositionOrchestrator
             SystemViewGroupIdentity.CreateId(group, "Audiobooks", "series") == systemViewGroupId);
     }
 
-    private async Task<IReadOnlyList<CollectionWorkSummary>> LoadAudiobookSeriesSystemViewWorksAsync(
+    private static IReadOnlyList<CollectionWorkSummary> MapAudiobookSeriesWorks(
         ContentGroupDto group,
-        CancellationToken ct)
+        IReadOnlyList<CollectionSystemViewDetailWorkReadModel> rows)
     {
-        if (_collectionBrowse is null)
-        {
-            return [];
-        }
-
-        var rows = await _collectionBrowse.GetSystemViewDetailWorksAsync(
-            "series",
-            group.DisplayName,
-            "Audiobooks",
-            group.Creator,
-            ct, rootWorkId: group.RootWorkId);
         var previewsByWorkId = group.PreviewItems
             .GroupBy(item => item.WorkId)
             .ToDictionary(items => items.Key, items => items.First());
@@ -801,23 +873,8 @@ internal sealed partial class DetailCompositionOrchestrator
             InitialTab = "details",
         };
 
-    private async Task<ContentGroupDto?> LoadMusicAlbumSystemViewGroupAsync(
-        Guid rootWorkId,
-        CancellationToken ct)
-    {
-        if (_collectionBrowse is null)
-        {
-            return null;
-        }
-
-        // Same-named album roots share one group, so any member root id resolves to it.
-        return await _collectionBrowse
-            .GetMusicAlbumGroupForRootAsync(rootWorkId, ct)
-            .ConfigureAwait(false);
-    }
-
     private async Task<IReadOnlyList<CollectionWorkSummary>> LoadMusicAlbumSystemViewWorksAsync(
-        ContentGroupDto group,
+        IReadOnlyList<Guid> trackIds,
         CancellationToken ct)
     {
         if (_collectionBrowse is null)
@@ -825,12 +882,7 @@ internal sealed partial class DetailCompositionOrchestrator
             return [];
         }
 
-        var rows = await _collectionBrowse.GetSystemViewDetailWorksAsync(
-            "album",
-            group.DisplayName,
-            "Music",
-            group.Creator,
-            ct);
+        var rows = await _collectionBrowse.GetMusicAlbumTracksAsync(trackIds, ct);
         return SortMusicAlbumTracks(rows.Select((row, index) =>
         {
             var durationSource = StringHelpers.FirstNonBlankOr(string.Empty, row.DurationSecondsValue, row.Duration, row.Runtime);
@@ -864,8 +916,10 @@ internal sealed partial class DetailCompositionOrchestrator
 
     private async Task<MusicAlbumCompanionViewModel> BuildMusicAlbumCompanionAsync(
         Guid currentAlbumRootWorkId,
-        Guid? currentAlbumGroupRootWorkId,
+        IReadOnlySet<Guid>? currentAlbumRoots,
         IReadOnlyList<CreditGroupViewModel> contributorGroups,
+        AlbumPageRequest? album,
+        IReadOnlyList<DisplayWorkRow>? authorizedWorks,
         CancellationToken ct)
     {
         var primaryArtist = contributorGroups
@@ -887,17 +941,18 @@ internal sealed partial class DetailCompositionOrchestrator
                 : null,
         };
 
-        if (!hasResolvedArtist || _collectionBrowse is null)
+        if (!hasResolvedArtist || _collectionBrowse is null || album?.Part == AlbumPart.Main)
         {
             return companion;
         }
 
-        var ownedAlbumRootIds = await LoadOwnedMusicAlbumRootIdsForArtistAsync(primaryArtistId, ct);
+        var creditedTracks = await LoadOwnedMusicAlbumCreditsAsync(primaryArtistId, ct);
+        var ownedAlbumRootIds = creditedTracks.Select(track => track.RootId).ToHashSet();
         ownedAlbumRootIds.Remove(currentAlbumRootWorkId);
-        if (currentAlbumGroupRootWorkId.HasValue)
+        if (currentAlbumRoots is not null)
         {
-            // The current album's group may be represented by a same-named sibling root.
-            ownedAlbumRootIds.Remove(currentAlbumGroupRootWorkId.Value);
+            // A multi-disc release can span more than two roots, each with its own artist credit.
+            ownedAlbumRootIds.ExceptWith(currentAlbumRoots);
         }
 
         if (ownedAlbumRootIds.Count == 0)
@@ -905,9 +960,21 @@ internal sealed partial class DetailCompositionOrchestrator
             return companion;
         }
 
-        var albumGroups = await _collectionBrowse
-            .GetSystemViewGroupsAsync("Music", "album", ct)
-            .ConfigureAwait(false);
+        var candidates = album?.Display is { } display
+            ? await display.LoadAlbumTrackRowsAsync(ownedAlbumRootIds, ct)
+            : authorizedWorks;
+        var visible = candidates?.Select(work => (work.WorkId, work.AssetId)).ToHashSet();
+        if (visible is not null)
+        {
+            // A visible track by a different artist on a compilation cannot authorize a hidden credit.
+            ownedAlbumRootIds.IntersectWith(creditedTracks.Where(track => visible.Contains((track.WorkId, track.AssetId))).Select(track => track.RootId));
+            if (ownedAlbumRootIds.Count == 0)
+            {
+                return companion;
+            }
+        }
+        var albumGroups = await _collectionBrowse.GetMusicAlbumsForRootsAsync(
+            ownedAlbumRootIds, candidates, ct).ConfigureAwait(false);
         var moreByAlbums = albumGroups
             .Where(group => group.RootWorkId.HasValue
                 && ownedAlbumRootIds.Contains(group.RootWorkId.Value))
@@ -949,14 +1016,12 @@ internal sealed partial class DetailCompositionOrchestrator
         };
     }
 
-    private async Task<HashSet<Guid>> LoadOwnedMusicAlbumRootIdsForArtistAsync(
+    private async Task<IEnumerable<(Guid RootId, Guid WorkId, Guid AssetId)>> LoadOwnedMusicAlbumCreditsAsync(
         Guid personId,
         CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
-        var rows = await DetailCollectionReadRepository.FindOwnedMusicAlbumRootIdsForArtistAsync(conn, personId, ct);
-
-        return rows.ToHashSet();
+        return await DetailCollectionReadRepository.FindOwnedMusicAlbumCreditsAsync(conn, personId, ct);
     }
 
     private static int ResolveOwnedTrackOrdinal(string? trackNumber, int zeroBasedIndex)

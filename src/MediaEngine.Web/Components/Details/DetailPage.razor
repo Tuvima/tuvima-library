@@ -95,8 +95,7 @@ else if (Model is not null)
 
         @* Hero first: the top of the page (cover, title, facts, Play and the tabs) is drawn on its own, then the episodes, cast and the rest follow
            in the very next pass, so the first thing a phone receives and paints is small (issue 1262). *@
-        @if (_belowHeroReady)
-        {
+        <DetailBody>
             @if (ShowPrimaryModuleAfterNavigation)
             {
                 <section class="tl-detail-page__primary-content">
@@ -175,7 +174,7 @@ else if (Model is not null)
                     <DetailsTab Model="Model" />
                 }
             </section>
-        }
+        </DetailBody>
     </article>
     </CascadingValue>
     </CascadingValue>

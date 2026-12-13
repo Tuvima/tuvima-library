@@ -43,8 +43,9 @@ public static partial class PersonCreditSql
     /// the show/album, work and file is decided with a window over (file, credit key) rather than by joining a CTE back to itself.
     /// </para>
     /// </remarks>
-    public static string ScopedCreditsCte(string resultName, string assetIdsSelect, string prefix)
+    public static string ScopedCreditsCte(string resultName, string assetIdsSelect, string prefix, bool artistOnly = false)
     {
+        var keys = artistOnly ? "'artist'" : CreditKeys;
         ValidateIdentifier(resultName, nameof(resultName));
         ValidateIdentifier(prefix, nameof(prefix));
         ArgumentException.ThrowIfNullOrWhiteSpace(assetIdsSelect);
@@ -97,7 +98,7 @@ public static partial class PersonCreditSql
                 FROM {entities} scope
                 CROSS JOIN canonical_value_arrays cva
                     ON cva.entity_id = scope.entity_id
-                WHERE cva.key IN ({CreditKeys})
+                WHERE cva.key IN ({keys})
                   AND NULLIF(TRIM(cva.value), '') IS NOT NULL
             ),
             -- Each entity's provider claims are read once. A show's own entity can hold tens of thousands of them, and reading
@@ -110,7 +111,7 @@ public static partial class PersonCreditSql
                 FROM (SELECT DISTINCT entity_id FROM {entities}) one
                 CROSS JOIN metadata_claims mc
                     ON mc.entity_id = one.entity_id
-                WHERE mc.claim_key IN ({CreditKeys})
+                WHERE mc.claim_key IN ({keys})
                   AND NULLIF(TRIM(mc.claim_value), '') IS NOT NULL
             ),
             {candidates} AS MATERIALIZED (
@@ -144,7 +145,7 @@ public static partial class PersonCreditSql
                 FROM {entities} scope
                 CROSS JOIN canonical_values cv
                     ON cv.entity_id = scope.entity_id
-                WHERE cv.key IN ({CreditKeys})
+                WHERE cv.key IN ({keys})
                   AND NULLIF(TRIM(cv.value), '') IS NOT NULL
             ),
             {selectedCredits} AS MATERIALIZED (
@@ -235,8 +236,9 @@ public static partial class PersonCreditSql
     /// Every step is <c>MATERIALIZED</c> because SQLite copies a CTE's definition at every place it is named.
     /// The stored credit rows are read once each, by the persons' names and ids.
     /// </remarks>
-    public static string CandidateAssetsCte(string resultName, string personsSelect, string prefix)
+    public static string CandidateAssetsCte(string resultName, string personsSelect, string prefix, bool artistOnly = false)
     {
+        var keys = artistOnly ? "'artist'" : CreditKeys;
         ValidateIdentifier(resultName, nameof(resultName));
         ValidateIdentifier(prefix, nameof(prefix));
         ArgumentException.ThrowIfNullOrWhiteSpace(personsSelect);
@@ -263,20 +265,20 @@ public static partial class PersonCreditSql
                 SELECT cva.entity_id
                 FROM {prefix}match_resolved match_person
                 CROSS JOIN canonical_value_arrays cva
-                WHERE cva.key IN ({CreditKeys})
+                WHERE cva.key IN ({keys})
                   AND (TRIM(cva.value) = match_person.name COLLATE NOCASE
                        OR NULLIF(TRIM(cva.value_qid), '') = match_person.wikidata_qid COLLATE NOCASE)
                 UNION
                 SELECT mc.entity_id
                 FROM {prefix}match_resolved match_person
                 CROSS JOIN metadata_claims mc
-                WHERE mc.claim_key IN ({CreditKeys})
+                WHERE mc.claim_key IN ({keys})
                   AND TRIM(mc.claim_value) = match_person.name COLLATE NOCASE
                 UNION
                 SELECT cv.entity_id
                 FROM {prefix}match_resolved match_person
                 CROSS JOIN canonical_values cv
-                WHERE cv.key IN ({CreditKeys})
+                WHERE cv.key IN ({keys})
                   AND TRIM(cv.value) = match_person.name COLLATE NOCASE
             ),
             {resultName} AS MATERIALIZED (

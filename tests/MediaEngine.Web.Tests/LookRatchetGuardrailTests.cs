@@ -186,7 +186,6 @@ public sealed class LookRatchetGuardrailTests
     private static readonly Dictionary<string, (int Max, string Reason)> OffScaleFontSizeAllowlist = new(StringComparer.Ordinal)
     {
         ["Components/Details/DetailHeroContent.razor.css"] = (26, "The details hero: its title and facts scale with the screen (D8 hero)."),
-        ["Components/Details/DetailHeroSkeleton.razor.css"] = (1, "The loading stand-in for the details hero title scales with it."),
         ["Components/Details/SequencePlacementPanel.razor.css"] = (3, "The series hero title and position number scale with the screen (D8 hero)."),
         ["Components/Details/GeneratedIdentity.razor.css"] = (1, "The letter drawn on a generated cover scales with the cover; it is artwork, not text."),
         ["Components/Cinematic/"] = (4, "The hero carousel: its title scales with the screen (D8 hero)."),

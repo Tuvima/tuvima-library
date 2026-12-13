@@ -1,8 +1,11 @@
 @namespace MediaEngine.Web.Components.Details
 @using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient ApiClient
+@implements IDisposable
 @inject IStringLocalizer<SharedStrings> L
 
-@if (Model.MusicAlbumCompanion is { MoreByAlbums.Count: > 0 } companion)
+@if ((_loaded ?? Model.MusicAlbumCompanion) is { MoreByAlbums.Count: > 0 } companion)
 {
     <div class="tl-music-album-series-rail">
         <AppSectionRow Title="@MoreByTitle(companion)"
@@ -44,6 +47,57 @@
 
 @code {
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
+
+    private DetailPageViewModel? _requested;
+    private MusicAlbumCompanionViewModel? _loaded;
+    private CancellationTokenSource? _pending;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_requested, Model))
+        {
+            _pending?.Cancel();
+            _requested = null;
+            _loaded = null;
+        }
+    }
+
+    // Wait until the tracks and controls have rendered. A missing or failed shelf leaves playback alone.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ReferenceEquals(_requested, Model))
+        {
+            return;
+        }
+        _requested = Model;
+        if (Model.MusicAlbumCompanion is not { MoreByAlbums.Count: 0 } artist ||
+            !Guid.TryParse(artist.PrimaryArtistId, out var artistId) || !Guid.TryParse(Model.Id, out var albumId))
+        {
+            return;
+        }
+
+        using var request = _pending = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            var result = await ApiClient.GetAlbumMoreByAsync(albumId, request.Token);
+            if (!request.IsCancellationRequested && result is { MoreByAlbums.Count: > 0 } &&
+                Guid.TryParse(result.PrimaryArtistId, out var returnedArtist) && returnedArtist == artistId)
+            {
+                _loaded = result;
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(_pending, request))
+            {
+                _pending = null;
+            }
+        }
+    }
+
+    public void Dispose() => _pending?.Cancel();
 
     private static string AlbumCount(int count) => count == 1 ? "1 album" : $"{count} albums";
 

@@ -2373,6 +2373,7 @@ input.app-control.tl-input-slot,
     animation: app-skeleton-shimmer 1.4s infinite linear;
 }
 
+.app-skeleton--fill { width: 100%; height: 100%; min-height: 0; }
 .app-skeleton--sized { min-height: 0; }
 .app-skeleton--sized.app-skeleton--rect { border-radius: 0; }
 .app-skeleton--text { transform: scale(1, 0.6); transform-origin: 0 60%; border-radius: 4px; }
@@ -4064,6 +4065,13 @@ dialog.tl-details-overlay {
     box-shadow: var(--tl-shadow-lg);
     /* Makes the window the containing block for anything the page fixes in place (its loading bar), so it stays inside. */
     contain: layout;
+}
+
+/* While the first request is pending, the dialog still owns focus, Escape and Close.
+   Let the originating shelf show through until the complete hero can be drawn. */
+dialog.tl-details-overlay:has(.tl-detail-route-pending) {
+    background: transparent;
+    box-shadow: none;
 }
 
 /* The window is shown non-modal (see above), so the browser draws no ::backdrop; the host's own backdrop element dims the page. This keeps the

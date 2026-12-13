@@ -23,7 +23,7 @@
                     <img class="tl-detail-media-stage__cover"
                          src="@ForegroundArtworkUrl"
                          srcset="@ForegroundArtworkSrcSet"
-                         sizes="(max-width: 720px) 62vw, 34vw"
+                         sizes="@ForegroundSizes"
                          alt=""
                          @onerror="HandleForegroundImageError" />
                 </div>
@@ -106,9 +106,11 @@
         : null;
     private string? HeroImageUrl => !_imageFailed
         ? MediaTileArtworkUrl.Sized(HeroImageCandidate, "m") ?? HeroImageCandidate : null;
-    private string? HeroImageSrcSet => MediaTileArtworkUrl.SrcSet(
-        HeroArtwork.SmallUrl, HeroArtwork.MediumUrl, HeroArtwork.LargeUrl,
-        HeroImageWidthPx, HeroImageHeightPx);
+    // The album atmosphere is blurred. Keep the largest copy for the sharp cover.
+    private string? HeroImageSrcSet => IsMusicAlbumBackdrop
+        ? MediaTileArtworkUrl.SrcSetByLongSide(HeroImageCandidate, includeLarge: false)
+        : MediaTileArtworkUrl.SrcSet(HeroArtwork.SmallUrl, HeroArtwork.MediumUrl, HeroArtwork.LargeUrl,
+            HeroImageWidthPx, HeroImageHeightPx);
     private HeroArtworkMode EffectiveMode => string.IsNullOrWhiteSpace(HeroImageUrl)
         ? HeroArtworkMode.Placeholder
         : HeroArtwork.Mode;
@@ -121,7 +123,11 @@
     private string? ForegroundArtworkSrcSet => MediaTileArtworkUrl.SrcSet(
         MediaTileArtworkUrl.Sized(ForegroundArtworkUrl, "s"),
         MediaTileArtworkUrl.Sized(ForegroundArtworkUrl, "m"),
-        MediaTileArtworkUrl.Sized(ForegroundArtworkUrl, "l"), CoverWidthPx, CoverHeightPx);
+        MediaTileArtworkUrl.Sized(ForegroundArtworkUrl, "l"), CoverWidthPx, CoverHeightPx)
+        ?? MediaTileArtworkUrl.SrcSetByLongSide(ForegroundArtworkUrl);
+    private string ForegroundSizes => IsMusicAlbumBackdrop
+        ? "(width < 840px) min(38vw, 38svh), (max-width: 1180px) min(32vw, 52svh), (max-height: 760px) min(32vw, 52svh), min(34vw, 58svh)"
+        : "(max-width: 720px) 62vw, 34vw";
     private bool ShowAlbumForeground => EntityType == DetailEntityType.MusicAlbum
         && !string.IsNullOrWhiteSpace(ForegroundArtworkUrl);
     private HeroForegroundTreatment ForegroundTreatment => EntityType switch

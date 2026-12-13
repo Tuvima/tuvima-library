@@ -266,7 +266,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         string groupValue,
         string? mediaType,
         string? artistName,
-        CancellationToken ct, Guid? rootWorkId = null)
+        CancellationToken ct, Guid? rootWorkId = null, IReadOnlyList<Guid>? albumTracks = null)
     {
         ct.ThrowIfCancellationRequested();
         var sortFields = groupField.ToLowerInvariant() switch
@@ -286,10 +286,15 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             ? "COALESCE(p.id, w.id)"
             : "COALESCE(gp.id, p.id, w.id)";
 
-        using var conn = db.CreateConnection();
-        var rows = conn.Query<TRow>(new CommandDefinition(
-            $"""
-            WITH matched_works AS (
+        var members = albumTracks is not null
+            ? $"""
+                SELECT w.id AS work_id FROM works w
+                WHERE w.id IN (SELECT unhex(value) FROM json_each(@AlbumTracks))
+                  AND w.media_type = 'Music'
+                  AND {WorkReadinessSql.ReadyWorkPredicate("w")}
+                  AND {VaultSql.NotVaultEntity("w.id")}
+                """
+            : $"""
                 SELECT DISTINCT e.work_id
                 FROM editions e
                 INNER JOIN media_assets ma ON ma.edition_id = e.id
@@ -342,6 +347,12 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                   )
                   AND {WorkReadinessSql.ReadyWorkPredicate("w")}
                   AND {VaultSql.NotVaultEntity("w.id")}
+            """;
+        using var conn = db.CreateConnection();
+        var rows = conn.Query<TRow>(new CommandDefinition(
+            $"""
+            WITH matched_works AS (
+                {members}
             ),
             work_data AS (
                 SELECT
@@ -462,6 +473,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             {
                 GroupField = groupField,
                 GroupValue = groupValue,
+                AlbumTracks = GuidSql.ToJsonHexArray(albumTracks ?? []),
                 RootWorkId = rootWorkId,
                 ArtistName = string.IsNullOrWhiteSpace(artistName) ? null : artistName,
                 IsMusicAlbumGroup = isMusicAlbumGroup ? 1 : 0,
@@ -600,11 +612,15 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         """;
 
     /// <summary>The Music Works the library can show, for the album and artist fallback.</summary>
-    public Task<List<Guid>> ReadReadyMusicWorkIdsAsync(CancellationToken ct)
+    public Task<List<Guid>> ReadReadyMusicWorkIdsAsync(CancellationToken ct, IReadOnlySet<Guid>? roots = null)
     {
         ct.ThrowIfCancellationRequested();
         using var conn = db.CreateConnection();
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
+        var rootFilter = roots is null ? "" : """
+              AND (w.parent_work_id IN (SELECT unhex(value) FROM json_each(@roots))
+                   OR (w.parent_work_id IS NULL AND w.id IN (SELECT unhex(value) FROM json_each(@roots))))
+            """;
         return Task.FromResult<List<Guid>>((conn.Query<Guid>(new CommandDefinition(
             $"""
             SELECT DISTINCT w.id
@@ -612,10 +628,12 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             INNER JOIN editions e ON e.work_id = w.id
             INNER JOIN media_assets ma ON ma.edition_id = e.id
             WHERE w.media_type = 'Music'
+              {rootFilter}
               AND {WorkReadinessSql.ReadyWorkPredicate("w")}
               AND {VaultSql.NotVaultEntity("w.id")}
               AND {visibleAssetPredicate}
             """,
+            new { roots = roots is null ? null : GuidSql.ToJsonHexArray(roots) },
             cancellationToken: ct)))
             .ToList());
     }
@@ -635,46 +653,68 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                  INNER JOIN editions e ON e.work_id = c.id
                  INNER JOIN media_assets ma ON ma.edition_id = e.id
                  INNER JOIN canonical_values cv ON cv.entity_id = ma.id AND cv.key = 'album'
-                 WHERE c.media_type = 'Music' AND COALESCE(c.parent_work_id, c.id) = @RootWorkId
+                 WHERE c.media_type = 'Music' AND (c.parent_work_id = @RootWorkId OR (c.id = @RootWorkId AND c.parent_work_id IS NULL))
                  LIMIT 1))
             WHERE EXISTS (
                 SELECT 1
                 FROM works c
                 INNER JOIN editions e ON e.work_id = c.id
                 INNER JOIN media_assets ma ON ma.edition_id = e.id
-                WHERE c.media_type = 'Music' AND COALESCE(c.parent_work_id, c.id) = @RootWorkId);
+                WHERE c.media_type = 'Music' AND (c.parent_work_id = @RootWorkId OR (c.id = @RootWorkId AND c.parent_work_id IS NULL)));
             """,
             new { RootWorkId = GuidSql.ToBlob(rootWorkId) },
             cancellationToken: ct));
     }
 
-    /// <summary>The album artist of a Music root Work, or null.</summary>
-    public static string? ReadMusicAlbumArtist(IDbConnection conn, Guid rootWorkId, CancellationToken ct)
+    // Match the same album name and per-root album artist as the browse grid. Only the matching
+    // names need an artist lookup. A partial artist tag on a compilation must not split the root.
+    public static IReadOnlyList<(Guid WorkId, Guid RootWorkId)> ReadAlbumMembers(IDbConnection conn, Guid rootWorkId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return conn.ExecuteScalar<string?>(new CommandDefinition(
-            """
-            -- readiness: artist of one album root, looked up by id
-            SELECT cva.value
-            FROM canonical_value_arrays cva
-            WHERE cva.key IN ('album_artist', 'artist')
-              AND TRIM(cva.value) <> ''
-              AND (cva.entity_id = @RootWorkId
-                   OR cva.entity_id IN (
-                        SELECT c.id FROM works c
-                        WHERE c.media_type = 'Music' AND COALESCE(c.parent_work_id, c.id) = @RootWorkId)
-                   OR cva.entity_id IN (
-                        SELECT ma.id FROM works c
-                        INNER JOIN editions e ON e.work_id = c.id
-                        INNER JOIN media_assets ma ON ma.edition_id = e.id
-                        WHERE c.media_type = 'Music' AND COALESCE(c.parent_work_id, c.id) = @RootWorkId))
-            ORDER BY CASE cva.key WHEN 'album_artist' THEN 1 ELSE 2 END,
-                     CASE WHEN cva.entity_id = @RootWorkId THEN 0 ELSE 1 END,
-                     cva.ordinal
-            LIMIT 1;
-            """,
-            new { RootWorkId = GuidSql.ToBlob(rootWorkId) },
-            cancellationToken: ct));
+        var name = ReadMusicAlbumName(conn, rootWorkId, ct);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return [];
+        }
+
+        return conn.Query<(Guid, Guid)>(new CommandDefinition(
+            $"""
+            WITH named AS MATERIALIZED (
+                SELECT entity_id, key FROM canonical_values
+                WHERE key IN ('album','title') AND value = @name COLLATE NOCASE
+            ),
+            candidates AS (
+                SELECT w.id FROM named n JOIN works w ON w.parent_work_id = n.entity_id
+                UNION SELECT entity_id FROM named
+                UNION SELECT e.work_id FROM named n JOIN media_assets ma ON ma.id = n.entity_id
+                      JOIN editions e ON e.id = ma.edition_id WHERE n.key = 'album'
+            ),
+            work_assets AS MATERIALIZED (
+                SELECT w.id AS WorkId, ma.id AS AssetId, COALESCE(w.parent_work_id, w.id) AS RootWorkId
+                FROM candidates c
+                JOIN works w ON w.id = c.id
+                JOIN editions e ON e.work_id = w.id
+                JOIN media_assets ma ON ma.edition_id = e.id
+                WHERE w.media_type = 'Music' AND ma.status = 'Normal' AND ma.is_orphaned = 0
+                    AND {WorkReadinessSql.ReadyWorkPredicate("w")}
+                    AND {VaultSql.NotVaultEntity("w.id")}
+                    AND {HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root")}
+            ),
+            artists AS (
+                SELECT wa.*, {MusicAlbumArtistSql} AS AlbumArtistRaw
+                FROM work_assets wa
+                WHERE COALESCE(
+                    (SELECT value FROM canonical_values WHERE entity_id = wa.RootWorkId AND key = 'album'),
+                    (SELECT value FROM canonical_values WHERE entity_id = wa.RootWorkId AND key = 'title'),
+                    (SELECT value FROM canonical_values WHERE entity_id = wa.AssetId AND key = 'album')
+                ) = @name COLLATE NOCASE
+            ),
+            keyed AS MATERIALIZED (
+                SELECT r.*, {MusicAlbumArtistKeySql} AS AlbumArtistKey FROM artists r
+            )
+            SELECT DISTINCT WorkId, RootWorkId FROM keyed
+            WHERE AlbumArtistKey IN (SELECT AlbumArtistKey FROM keyed WHERE RootWorkId = @rootWorkId);
+            """, new { rootWorkId, name, IsMusicAlbumGroup = 1 }, cancellationToken: ct)).AsList();
     }
 
     /// <summary>

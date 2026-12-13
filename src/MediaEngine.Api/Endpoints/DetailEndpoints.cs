@@ -30,6 +30,7 @@ public static class DetailEndpoints
             int? sequenceLimit,
             string? sequenceCurrent,
             bool? sequenceOnly,
+            string? albumPart,
             HttpContext httpContext,
             DetailComposerService composer,
             ContributorReadiness readiness,
@@ -46,13 +47,28 @@ public static class DetailEndpoints
 
             var timing = System.Diagnostics.Stopwatch.StartNew();
             parsedType = await composer.ResolveVideoSeriesTypeAsync(parsedType, id, ct);
+            if (albumPart is not null && (parsedType != DetailEntityType.MusicAlbum || albumPart is not ("main" or "moreBy")))
+            {
+                return ApiErrors.BadRequest("An album part must be main or moreBy and requires a music album.");
+            }
+            var album = parsedType == DetailEntityType.MusicAlbum
+                ? new AlbumPageRequest(albumPart switch
+                {
+                    "main" => AlbumPart.Main,
+                    "moreBy" => AlbumPart.MoreBy,
+                    _ => AlbumPart.Full,
+                }, display)
+                : null;
             var presentationContext = DetailComposerService.ParseContext(context);
             var resolver = httpContext.RequestServices.GetRequiredService<IRequestAuthorityResolver>();
-            // Who is asking and which works they may see do not depend on each other, so they are read side by side.
+            // Collection rules can depend on the active profile. Other reads can run alongside authority resolution.
             var authorityTask = resolver.ResolveAsync(httpContext, ct).AsTask();
-            var authorizedWorksTask = IsWorkDetail(parsedType) || parsedType is DetailEntityType.Person
-                ? display.LoadDetailWorksAsync(id, ct)
-                : display.LoadWorksAsync(ct);
+            var collection = parsedType == DetailEntityType.Collection
+                ? await composer.PrepareCollectionAsync(id, (await authorityTask).ActiveProfileId, ct)
+                : null;
+            if (collection?.Forbidden == true)
+                return ApiErrors.NotFound($"No detail page found for {entityType} '{id}'.");
+            var authorizedWorksTask = display.LoadForPageAsync(parsedType, id, ct, containerId, collection?.MemberIds);
             await Task.WhenAll(authorityTask, authorizedWorksTask);
             var authority = await authorityTask;
             var authorizedWorks = await authorizedWorksTask;
@@ -85,10 +101,11 @@ public static class DetailEndpoints
                 IsWorkDetail(parsedType) ? CreateUniverseLinkResolver(httpContext, authority.ActiveProfileId) : null,
                 parsedType is DetailEntityType.Person
                     ? await httpContext.RequestServices.GetRequiredService<IViewerAccessService>().GetCatalogueAsync(ct)
-                    : null);
+                    : null,
+                album, collection);
             var compositionMs = timing.Elapsed.TotalMilliseconds - projectionMs;
             var extrasStart = timing.Elapsed.TotalMilliseconds;
-            if (detail is not null)
+            if (detail is not null && album?.Part != AlbumPart.MoreBy)
             {
                 // Four independent add-ons, each writing only its own part of the page, so they run side by side instead of one after another:
                 // credit readiness; the item's Unmatched state and actions (administrators, single-item pages only); the title's Extras (they carry the
