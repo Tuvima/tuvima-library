@@ -11,6 +11,7 @@ using MediaEngine.Providers.Contracts;
 using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
+using MediaEngine.Providers.Workers.WikidataBridge;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tuvima.Wikidata;
@@ -414,6 +415,10 @@ public sealed partial class ReconciliationAdapter
                 }
             }
 
+            if (input is { MediaType: MediaType.Comics, ComicVolume: not null }
+                && (libResult.MatchedBy != BridgeResolutionStrategy.BridgeId || input.IssueNumber is null)
+                && !await VerifyComicRunAsync(input, finalWorkQid, ct).ConfigureAwait(false)) return;
+
             results[correlationKey] = new WikidataResolveResult
             {
                 Found = true,
@@ -488,7 +493,10 @@ public sealed partial class ReconciliationAdapter
             if (input is not null && input.MediaType != MediaType.Unknown)
             {
                 if (input.MediaType == MediaType.Comics && libResult.MatchedBy == BridgeResolutionStrategy.BridgeId
-                    && !ComicIssueEvidence.Matches(input.BridgeIds, collectedBridgeIds))
+                    && !(input.ComicVolume is { } volume && input.IssueNumber is null
+                        && input.IsComicRunLookup
+                            ? collectedBridgeIds.GetValueOrDefault(BridgeIdKeys.ComicVineId) == volume
+                            : ComicIssueEvidence.Matches(input.BridgeIds, collectedBridgeIds)))
                     continue;
 
                 if (input.MediaType == MediaType.Music
@@ -498,6 +506,11 @@ public sealed partial class ReconciliationAdapter
                         Name, finalQid, correlationKey);
                     continue;
                 }
+
+                // Ongoing comic runs are a subclass of comic series. Only an exact, typed volume
+                // lookup can use this relationship. The existing exclusions still apply.
+                if (IsExactOngoingRun(input, instanceOfQids, collectedBridgeIds))
+                    instanceOfQids = [.. instanceOfQids, "Q14406742"];
 
                 if (!ValidateP31ForMediaType(instanceOfQids, finalWorkQid, input.MediaType, input.ResolutionScope))
                 {
@@ -542,6 +555,17 @@ public sealed partial class ReconciliationAdapter
                         .Where(c => c.Key == MetadataFieldConstants.Title)
                         .Select(c => c.Value)
                         .Append(attempt.Candidate?.Label);
+                    if (input.RequireBookEvidence)
+                    {
+                        var entity = (await _reconciler!.GetEntitiesAsync([finalWorkQid], resolveEntityLabels: false,
+                            input.FileLanguage ?? "en", ct).ConfigureAwait(false)).GetValueOrDefault(finalWorkQid);
+                        if (entity is null) continue;
+                        var titles = names.Concat(entity.Aliases).Append(entity.Label)
+                            .Concat(entity.Claims.GetValueOrDefault("P1476")?.Select(c => c.Value?.RawValue) ?? []);
+                        var authors = workClaims.Where(c => c.Key == MetadataFieldConstants.Author).Select(c => c.Value);
+                        if (!BookEvidence.Confirms(input.Title, input.SeriesTitle, input.Author, titles, authors)) continue;
+                        names = titles;
+                    }
                     if (!BookTitleMatches(input.Title, input.SeriesTitle, names)
                         || !AuthorAgreesWithFile(input.Author, workClaims)
                         || !BookPositionAgrees(input, workClaims, attempt.UsePrimaryRollup && finalWorkQid == finalQid ? libResult.Series : []))

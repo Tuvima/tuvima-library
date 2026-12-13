@@ -132,6 +132,7 @@ public static class BaselineExport
         public string Role { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? Qid { get; set; }
+        public bool HasPortrait { get; set; }
     }
 
     private sealed class TrackRow
@@ -182,6 +183,7 @@ public static class BaselineExport
         public ILookup<Guid, ValueRow> Values { get; set; } = null!;
         public ILookup<Guid, ArrayRow> Arrays { get; set; } = null!;
         public ILookup<Guid, ClaimRow> Claims { get; set; } = null!;
+        public Dictionary<Guid, string> RecordingIds { get; } = [];
         public Dictionary<Guid, JobRow> Jobs { get; set; } = [];
         public List<ReviewRow> Reviews { get; set; } = [];
         public ILookup<Guid, ArtworkRow> Artwork { get; set; } = null!;
@@ -244,7 +246,8 @@ public static class BaselineExport
             FROM entity_artwork_links l JOIN artwork_assets a ON a.id = l.artwork_asset_id
             """).ToLookup(row => row.EntityId);
         data.People = connection.Query<PersonRow>("""
-            SELECT l.media_asset_id AS AssetId, l.role AS Role, p.name AS Name, p.wikidata_qid AS Qid
+            SELECT l.media_asset_id AS AssetId, l.role AS Role, p.name AS Name, p.wikidata_qid AS Qid,
+                   COALESCE(p.local_headshot_path, '') <> '' AS HasPortrait
             FROM primary_person_media_credits l JOIN persons p ON p.id = l.person_id
             """).ToLookup(row => row.AssetId);
         data.Tracks = connection.Query<TrackRow>("""
@@ -340,6 +343,20 @@ public static class BaselineExport
     private static BaselineRecord Assemble(ExportData data, BaselineRunInfo runInfo, BaselineNormalizer normalizer)
     {
         var record = new BaselineRecord();
+        // Secondary parts have no identity job. Carry only a unique, confirmed link from
+        // this same recording and work, without assigning any job or edition identifier.
+        foreach (var recording in data.Assets
+            .Where(a => data.Works[a.WorkId].MediaType == "Audiobooks")
+            .GroupBy(a => (a.WorkId, Key: data.Values[a.Id].FirstOrDefault(v => v.Key == "audiobook_recording_key")?.Value)))
+        {
+            if (string.IsNullOrWhiteSpace(recording.Key.Key)) continue;
+            var ids = recording.SelectMany(a => data.Values[a.Id])
+                .Where(v => v.Key == "wikidata_qid" && !v.Conflicted && !v.NeedsReview)
+                .Select(v => v.Value).Distinct().ToList();
+            if (ids.Count != 1) continue;
+            foreach (var part in recording.Where(a => !data.Jobs.ContainsKey(a.Id)))
+                data.RecordingIds[part.Id] = ids[0];
+        }
         var pathOf = data.Assets.ToDictionary(asset => asset.Id, asset => normalizer.RelativePath(asset.Path));
         var assetsByWork = data.Assets.GroupBy(asset => asset.WorkId)
             .ToDictionary(group => group.Key, group => group.Select(asset => pathOf[asset.Id]).Order(StringComparer.Ordinal).ToList());
@@ -400,7 +417,8 @@ public static class BaselineExport
             ResolvedQid = job?.ResolvedQid,
             Outcome = job?.Outcome,
             Title = ScalarValue(data, asset.Id, "title", normalizer),
-            WikidataQid = QidOf(data, work, asset.Id),
+            WikidataQid = QidOf(data, work, asset.Id) ?? data.RecordingIds.GetValueOrDefault(asset.Id),
+            RecordingQid = data.RecordingIds.GetValueOrDefault(asset.Id),
         };
 
         foreach (var (scope, id) in scopes)
@@ -452,7 +470,7 @@ public static class BaselineExport
         }
 
         item.People = data.People[asset.Id]
-            .Select(person => new BaselinePerson { Role = person.Role, Name = person.Name, Qid = person.Qid })
+            .Select(person => new BaselinePerson { Role = person.Role, Name = person.Name, Qid = person.Qid, HasPortrait = person.HasPortrait })
             .OrderBy(person => person.Role, StringComparer.Ordinal).ThenBy(person => person.Name, StringComparer.Ordinal)
             .ThenBy(person => person.Qid, StringComparer.Ordinal)
             .ToList();
@@ -532,7 +550,7 @@ public static class BaselineExport
     {
         foreach (var group in data.Artwork[entityId].GroupBy(link => link.Role))
         {
-            var chosen = group.Where(link => link.Preferred != 0).OrderBy(link => link.SortOrder).FirstOrDefault();
+            var chosen = group.Where(link => link.Preferred != 0).OrderBy(link => link.SortOrder).ThenBy(link => link.ContentHash, StringComparer.Ordinal).FirstOrDefault();
             if (chosen is null)
             {
                 continue;

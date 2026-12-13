@@ -192,6 +192,26 @@ public sealed class AdapterFallbackTests
         }));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AppleBooks_EqualTitlesPreferTheFullBylineRegardlessOfOrder(bool extraFirst)
+    {
+        var config = LoadExampleConfig("apple_api");
+        var exact = new { trackId = 101, trackName = "Test Book", artistName = "A. B. Writer" };
+        var other = new { trackId = 102, trackName = "Test Book", artistName = "A. B. Writer & Another Name" };
+        var payload = JsonSerializer.Serialize(new { results = extraFirst ? new[] { other, exact } : new[] { exact, other } });
+        var adapter = new ConfigDrivenAdapter(config,
+            BuildFactory(config.Name, new RoutingStubHttpMessageHandler(_ => JsonResponse(payload))),
+            NullLogger<ConfigDrivenAdapter>.Instance, NullProviderHealthMonitor.Instance);
+        var claims = await adapter.FetchAsync(new ProviderLookupRequest
+        {
+            EntityId = Guid.NewGuid(), EntityType = EntityType.MediaAsset, MediaType = MediaType.Books,
+            Title = "Test Book", Author = "A.B. Writer", FileLanguage = "en", BaseUrl = "https://itunes.apple.com",
+        });
+        Assert.Contains(claims, claim => claim.Key == "apple_books_id" && claim.Value == "101");
+    }
+
     [Fact]
     public async Task AppleBooks_EmptyIsbnLookup_DoesNotLimitTitleCandidates()
     {

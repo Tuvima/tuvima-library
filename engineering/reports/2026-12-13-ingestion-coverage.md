@@ -2,6 +2,8 @@
 
 13 December 2026 · [Ingestion verification](2026-12-12-wikidata-reliability.md) · Final live scan `20261213-001137-wd-stable`
 
+[Follow-up results](2026-12-13-ingestion-coverage-results.md) compare this reference with a new catalogue after the matching and retry changes.
+
 ## What the counts mean
 
 All 74 files were usable. **49 files had a Wikidata ID, representing 34 distinct IDs.** An ID may belong to an album, show, comic run or written work. Of those 49 files, 28 had a direct work QID. The other 21 were music and TV files with a resolved identity. The 14 private View files and four sidecars are outside these counts.

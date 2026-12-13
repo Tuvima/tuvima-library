@@ -32,6 +32,11 @@ internal sealed class BridgeJobContext
     public string? AlbumHint { get; }
     public string? ArtistHint { get; }
     public string? SeriesHint { get; }
+    public bool BookSourceConflict { get; set; }
+    public string? ComicVolume { get; init; }
+    public string? ComicWriter { get; init; }
+    public string? ComicPublisher { get; init; }
+    public string? ComicStartYear { get; init; }
     public string? SeriesPosition { get; init; }
     public string? LanguageHint { get; }
     public int? SeasonNumber { get; }

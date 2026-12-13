@@ -78,7 +78,7 @@ public sealed class BridgeContextLoader
         var entityIds = contextEntityIds.ToList();
         var allBridgeIds = await _bridgeIdRepo.GetByEntitiesAsync(entityIds, ct);
         var allCanonicals = await _canonicalRepo.GetByEntitiesAsync(entityIds, ct);
-        var credits = jobs.Any(job => string.Equals(job.MediaType, nameof(MediaType.Music), StringComparison.OrdinalIgnoreCase))
+        var credits = jobs.Any(job => job.MediaType is nameof(MediaType.Music) or nameof(MediaType.Comics))
             ? await _arrayRepo.GetAllByEntitiesAsync(entityIds, ct).ConfigureAwait(false) : null;
 
         // ── Phase 3: Build job contexts ───────────────────────────────────────
@@ -166,6 +166,11 @@ public sealed class BridgeContextLoader
                 EpisodeNumber: episodeNumber,
                 IssueNumber: issueNumber)
             {
+                ComicVolume = ComicVolumeOf(canonicals, mediaType, lineage?.TargetForParentScope),
+                ComicWriter = mediaType == MediaType.Comics
+                    ? credits?.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("author")?.FirstOrDefault()?.Value : null,
+                ComicPublisher = ComicPublisherOf(credits, mediaType, lineage?.TargetForParentScope),
+                ComicStartYear = canonicals.FirstOrDefault(c => c.Key == "series_start_year" && c.EntityId == lineage?.TargetForParentScope)?.Value,
                 SeriesPosition = canonicals.FirstOrDefault(c => c.Key == MetadataFieldConstants.SeriesPosition)?.Value,
                 Operation = operationByJobId.GetValueOrDefault(job.Id)
             };
@@ -188,6 +193,7 @@ public sealed class BridgeContextLoader
             contexts.Add(context);
         }
 
+        await _settings.CheckBookSourcesAsync(contexts, ct);
         return (contexts, lineagesByEntity);
     }
 }

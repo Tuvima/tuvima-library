@@ -79,6 +79,15 @@ public sealed class RetailClaimWriter
     {
         using var parentLock = await SharedParentIdentity.AcquireForLineageAsync(lineage, ct).ConfigureAwait(false);
 
+        // Preserve the original provider order only when separate credits on this file
+        // independently name exactly the same people. Never split a band or pen name on '&'.
+        if (provider.ProviderId == WellKnownProviders.AppleApi && job.MediaType == nameof(MediaType.Books)
+            && claims.Any(c => c.Key == MetadataFieldConstants.Author && c.Value.Contains(" & ", StringComparison.Ordinal)))
+        {
+            var authors = await _arrayRepo.GetValuesAsync(job.EntityId, MetadataFieldConstants.Author, ct);
+            claims = SeparateAuthors(claims, authors);
+        }
+
         // Phase 3c: pass lineage so parent-scope claims mirror
         // onto the parent Work (book series → series Work,
         // audiobook series → series Work, etc.).
@@ -191,6 +200,19 @@ public sealed class RetailClaimWriter
         return ClaimScopeCatalog.IsParentScoped(key, lineage.MediaType)
             ? lineage.TargetForParentScope
             : lineage.TargetForSelfScope;
+    }
+
+    internal static IReadOnlyList<ProviderClaim> SeparateAuthors(IReadOnlyList<ProviderClaim> claims,
+        IReadOnlyList<CanonicalArrayEntry> authors)
+    {
+        var credits = claims.Where(c => c.Key == MetadataFieldConstants.Author).ToArray();
+        if (credits.Length != 1 || authors.Count < 2) return claims;
+        var parts = credits[0].Value.Split(" & ", StringSplitOptions.TrimEntries);
+        if (parts.Length != authors.Count || parts.Distinct(StringComparer.OrdinalIgnoreCase).Count() != parts.Length
+            || !parts.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(authors.Select(a => a.Value.Trim())))
+            return claims;
+        return claims.Where(c => c.Key != MetadataFieldConstants.Author)
+            .Concat(parts.Select(name => credits[0] with { Value = name })).ToList();
     }
 
     internal async Task PersistProviderProvenanceAsync(

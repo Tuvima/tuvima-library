@@ -54,6 +54,22 @@ public sealed class VideosPipelineTests : IDisposable
 
     public void Dispose() => _h.Dispose();
 
+    [Fact]
+    public async Task LocalChannelAndDescriptionDoNotCreateAPersonOrRequestAnOnlineMatch()
+    {
+        var path = Write("Course/01 - Lesson.mp4");
+        File.WriteAllText(Path.ChangeExtension(path, ".info.json"), """{"uploader":"Lecture archive"}""");
+        File.WriteAllText(Path.ChangeExtension(path, ".description"), "Introduction to geography");
+        await RunAsync(1);
+        var asset = await _h.Assets.FindByPathRootAsync(path);
+        var values = await _h.Canonicals.GetByEntityAsync(asset!.Id);
+        Assert.Contains(values, v => v.Key == "video_channel" && v.Value == "Lecture archive");
+        Assert.Contains(values, v => v.Key == "description" && v.Value == "Introduction to geography");
+        using var conn = _h.Db.Connection.CreateConnection();
+        Assert.Equal(0, conn.ExecuteScalar<int>("SELECT COUNT(*) FROM identity_jobs"));
+        Assert.Equal(0, conn.ExecuteScalar<int>("SELECT COUNT(*) FROM person_media_links"));
+    }
+
     private string Write(string relative)
     {
         var path = Path.Combine(_videos, relative.Replace('/', Path.DirectorySeparatorChar));
