@@ -18,6 +18,19 @@ public sealed partial class UiShellRenderTests
 {
     private const string NotAvailableTitle = "Not available in this build";
 
+    // The Dashboard package and the connected Engine can have different build configurations.
+    private static void AssertToolForDashboardBuild(IRenderedComponent<Settings> cut, string toolSelector)
+    {
+        const string excluded = "This internal tool is not included in this build.";
+#if DEBUG
+        Assert.Single(cut.FindAll(toolSelector));
+        Assert.DoesNotContain(excluded, cut.Markup, StringComparison.Ordinal);
+#else
+        Assert.Empty(cut.FindAll(toolSelector));
+        Assert.Contains(excluded, cut.Markup, StringComparison.Ordinal);
+#endif
+    }
+
     // Registers an Engine that answers the development-tools question as given; null stands for an Engine that cannot be asked.
     private EngineApiClientStub UseDevelopmentTools(DevelopmentToolsResponse? answer)
     {
@@ -63,7 +76,7 @@ public sealed partial class UiShellRenderTests
     }
 
     [Fact]
-    public void ReleaseEngine_KeepsTheProviderTester_ButDropsBothDevelopmentSubPagesFromMenuAndPhoneSelector()
+    public void ReleaseEngine_KeepsTheProviderRoute_ButDropsBothDevelopmentSubPagesFromMenuAndPhoneSelector()
     {
         var engine = UseDevelopmentTools(new DevelopmentToolsResponse(EnrichmentTester: false, DevelopmentData: false));
 
@@ -71,8 +84,7 @@ public sealed partial class UiShellRenderTests
 
         cut.WaitForAssertion(() =>
         {
-            // Developer Tools opens on the Provider Tester, which uses ordinary search actions and needs no development build.
-            Assert.Single(cut.FindAll("[data-temporary-tool='provider-tester']"));
+            AssertToolForDashboardBuild(cut, "[data-temporary-tool='provider-tester']");
             Assert.Contains(nameof(IEngineApiClient.GetDevelopmentToolsAsync), engine.Calls);
 
             Assert.Contains("Developer Tools", MenuLabels(cut));
@@ -96,7 +108,7 @@ public sealed partial class UiShellRenderTests
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Single(cut.FindAll("[data-temporary-tool='provider-tester']"));
+            AssertToolForDashboardBuild(cut, "[data-temporary-tool='provider-tester']");
             var labels = TabLabels(cut);
             Assert.DoesNotContain("Enrichment Tester", labels);
             Assert.DoesNotContain("Development data", labels);
@@ -120,13 +132,13 @@ public sealed partial class UiShellRenderTests
     }
 
     [Fact]
-    public void DevelopmentEngine_OpensTheDevelopmentDataPage_WithoutTheNotAvailableState()
+    public void DevelopmentEngine_OffersDevelopmentData_SubjectToDashboardPackaging()
     {
         UseDevelopmentTools(new DevelopmentToolsResponse(EnrichmentTester: true, DevelopmentData: true));
 
         var cut = OpenSettingsAt("development-data");
 
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-temporary-page='development-tools']")));
+        cut.WaitForAssertion(() => AssertToolForDashboardBuild(cut, "[data-temporary-page='development-tools']"));
         Assert.DoesNotContain(NotAvailableTitle, cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Development data", TabLabels(cut));
     }
